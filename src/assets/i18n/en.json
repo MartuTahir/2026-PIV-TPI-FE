@@ -11060,6 +11060,15 @@
         "course": "Course",
         "format": "Format"
       },
+      "filters": {
+        "bar": "Export filters",
+        "searchPlaceholder": "Search by report, course or format",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "from": "Created from",
+        "to": "Created to",
+        "moreLabel": "Filter by creation date"
+      },
       "types": {
         "cohortSummary": "Course summary",
         "teacherPanel": "Teacher panel",
@@ -11097,6 +11106,7 @@
       },
       "jobs": {
         "label": "Exports of this session",
+        "noun": "exports",
         "availableUntil": "Available until",
         "download": "Download",
         "downloading": "Downloading…",

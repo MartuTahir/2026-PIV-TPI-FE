@@ -11060,6 +11060,15 @@
         "course": "Curso",
         "format": "Formato"
       },
+      "filters": {
+        "bar": "Filtros das exportações",
+        "searchPlaceholder": "Buscar por relatório, curso ou formato",
+        "clearSearch": "Limpar busca",
+        "status": "Status",
+        "from": "Criado de",
+        "to": "Criado até",
+        "moreLabel": "Filtrar por data de criação"
+      },
       "types": {
         "cohortSummary": "Resumo do curso",
         "teacherPanel": "Painel docente",
@@ -11097,6 +11106,7 @@
       },
       "jobs": {
         "label": "Exportações desta sessão",
+        "noun": "exportações",
         "availableUntil": "Disponível até",
         "download": "Baixar",
         "downloading": "Baixando…",
