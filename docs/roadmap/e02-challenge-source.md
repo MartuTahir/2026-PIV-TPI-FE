@@ -34,6 +34,11 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
    back «Volver a «Contenido»» and returns to this page with `resume=content`. The page
    keeps itself in the browser session meanwhile and reopens «Contenido» as it was left,
    reading whether the repository is ready (generated, still being created, or failed).
+   When the editor comes back from saving the content (its hand-back state carries
+   `contentSaved`, which the way back without saving leaves out), the page does not stop
+   on «Contenido»: once the map, the course's AI and the repository are read, it goes on
+   to «Revisión» and saves there, landing on the unit as «Guardar» does. A repository not
+   ready, or a step that lacks a value, leaves it open for the teacher.
    From then on the definition and rules are the Motor's: those steps stay, out of
    reach. A practical challenge written now has to be generated to go on; «Más tarde»
    leaves it for later. Skipped for an existing challenge.
