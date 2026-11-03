@@ -34070,11 +34070,6 @@
       "body": "The student starts with this text. You can include a hint or the outline of the query.",
       "file": "starter.sql"
     },
-    "source": {
-      "label": "Answer file in the repository",
-      "hint": "Optional. With a file here, the student solves the exercise in the desktop app (when the platform enables it) and delivers that file of the repository. Empty, it is solved in the browser.",
-      "placeholder": "solution.sql"
-    },
     "datasets": {
       "title": "Datasets",
       "hint": "Load the rows used to run the student's query and the teacher's solution.",
