@@ -594,6 +594,22 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // The challenges of the course with their submission counts, the way into each tracking.
+        // Same capability the tracking of a challenge asks for.
+        path: 'grades/submissions',
+        title: titleOf('courses.routes.gradesSubmissions.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-submissions-page/cohort-submissions-page.component').then(
+            m => m.CohortSubmissionsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesSubmissions.title',
+          description: 'courses.routes.gradesSubmissions.description',
+        },
+      },
+      {
         // TEMPORARY, while the challenges screen is retired: the professor's manual correction
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',

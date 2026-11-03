@@ -17814,6 +17814,10 @@
         "title": "Open answer grading",
         "description": "Open answers of theoretical challenges waiting for a grade."
       },
+      "gradesSubmissions": {
+        "title": "Submissions",
+        "description": "The course challenges with how many students submitted, passed or are waiting for grading."
+      },
       "gradesAppeals": {
         "title": "Appeals",
         "description": "Open question grades that students asked to review."
@@ -20077,14 +20081,9 @@
         "activeFilters": "Active filters",
         "removeFilter": "Remove filter {{ filter }}",
         "clearAll": "Clear all",
-        "submissionsOf": "View submissions: {{ challenge }}",
         "challenge": "Challenge",
         "allChallenges": "All challenges",
-        "searchChallenge": "Search challenge",
-        "searchChallengePlaceholder": "Search by title...",
-        "noChallengesFound": "No challenges found",
         "submissions": "View submissions",
-        "reviewQueue": "Submissions to review",
         "recalculate": "Recalculate grades"
       },
       "table": {
@@ -21738,6 +21737,37 @@
         "failed": "We couldn't load the courses of this subject."
       }
     },
+    "submissions": {
+      "title": "Submissions",
+      "noun": "challenges",
+      "range": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
+      "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
+      "caption": "Submissions by challenge",
+      "search": "Search challenge",
+      "noMatch": "No challenge matches the search",
+      "actions": "Actions",
+      "tracking": "View tracking",
+      "columns": {
+        "challenge": "Challenge",
+        "type": "Type",
+        "submitted": "Submitted",
+        "passed": "Passed",
+        "pending": "Pending grading"
+      },
+      "types": {
+        "PRACTICAL": "Practical",
+        "THEORETICAL": "Theoretical",
+        "unknown": "No type"
+      },
+      "empty": {
+        "title": "This course has no challenges yet",
+        "description": "Once the roadmap has challenges, their submissions show up here."
+      },
+      "error": {
+        "title": "The submissions could not be loaded",
+        "description": "Try again in a moment."
+      }
+    },
     "reviewQueue": {
       "title": "Submissions to review",
       "description": "The submissions of a challenge ordered by which to look at first. The level comes from the review signals the attempt left and its similarity with other submissions of the course. It orders the review: it is not a verdict and it does not change the grade.",
@@ -22816,8 +22846,6 @@
     },
     "group": {
       "untitled": "Untitled challenge ({{ position }})",
-      "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
-      "closes": "Grading closes {{ timeLeft }}",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
@@ -22830,24 +22858,41 @@
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
-      "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
       "nextChallenge": "Continue with {{ title }}",
-      "status": "Answer {{ position }} of {{ total }} · {{ done }} graded · {{ left }} pending",
       "stripLabel": "Answers of this challenge",
       "previous": "Previous",
       "previousLabel": "Previous answer",
       "next": "Next",
       "nextLabel": "Next answer",
-      "stripHint": "Select an answer to see it or grade it again.",
       "chipScore": "{{ points }}/{{ scale }}",
-      "chipPending": "Pending",
-      "chipGradedLabel": "Answer {{ position }}, graded: {{ points }} of {{ scale }}",
-      "chipPendingLabel": "Answer {{ position }}, pending",
       "savedNext": "Saved: {{ points }} of {{ max }}. Now answer {{ position }} of {{ total }}.",
       "savedLast": "Saved: {{ points }} of {{ max }}. No pending answers left.",
-      "savedChange": "Change saved: {{ points }} of {{ max }}."
+      "savedChange": "Change saved: {{ points }} of {{ max }}.",
+      "barTitle": "{{ title }} · Grade pending answers",
+      "teacherDueBadge": "Your deadline ends {{ timeLeft }} · then the AI grades",
+      "flaggedCount": "{{ count }} to review",
+      "railTitle": "Answers",
+      "filterLabel": "Filter answers",
+      "filterPending": "Pending",
+      "filterAll": "All",
+      "searchLabel": "Search by student",
+      "searchPlaceholder": "Search student",
+      "searchClear": "Clear search",
+      "searchEmpty": "No answer matches the search.",
+      "legendDone": "Graded",
+      "legendPending": "Pending",
+      "legendReview": "Review",
+      "rowFallback": "Answer {{ position }}",
+      "rowGradedLabel": "{{ name }}, graded: {{ points }} of {{ scale }}",
+      "rowPendingLabel": "{{ name }}, pending",
+      "rowReviewLabel": "{{ name }}, pending, needs review",
+      "showStatement": "Show full statement",
+      "hideStatement": "Show less",
+      "teacherDueExplanation": "If you do not grade it before then, the AI does ({{ when }}).",
+      "closesBadge": "Closes {{ timeLeft }}",
+      "closesExplanation": "Grading closes on {{ when }}."
     },
     "row": {
       "suspect": "Suspicious",
@@ -22889,19 +22934,18 @@
     "feedback": {
       "sent": "What you wrote to the student",
       "none": "No feedback: the student only sees the grade.",
-      "label": "Feedback for the student (optional)",
-      "hint": "The student will see the grade and this feedback.",
+      "label": "Feedback · the student sees it",
       "useAsBase": "Use the AI justification as a starting point",
       "replaceTitle": "Replace the feedback?",
       "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
       "replaceConfirm": "Replace",
       "replaceCancel": "Cancel",
-      "accept": "Accept suggestion",
-      "acceptLabel": "Accept the AI suggestion: {{ points }}",
       "acceptConfirmTitle": "Settle the grade the AI suggests?",
       "acceptConfirmMessage": "{{ points }} / {{ scale }} is settled as the grade of this answer, with the feedback you wrote. To change it later you will have to give a reason.",
       "acceptConfirm": "Settle suggested grade",
-      "acceptCancel": "Cancel"
+      "acceptCancel": "Cancel",
+      "placeholder": "Optional",
+      "acceptPoints": "Accept {{ points }} / {{ scale }}"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
