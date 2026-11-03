@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { expect, vi } from 'vitest';
+import { GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -183,6 +185,36 @@ describe('ChestDetailManagePageComponent', () => {
     );
 
     expect(hidden).toEqual(['Rara:', 'Común:']);
+  });
+
+  it('shows a coins prize as a coin named by its amount, of type Monedas (DEC-035 H6)', () => {
+    chestSignal.set({
+      ...MOCK_CHEST_DRAFT,
+      prizes: [
+        MOCK_CHEST_DRAFT.prizes[0],
+        {
+          ...MOCK_CHEST_DRAFT.prizes[1],
+          rewardKind: 'COINS',
+          itemType: null,
+          coinAmount: 1500,
+          itemValue: 1500,
+          name: 'Etiqueta del backend',
+        },
+      ],
+      warnings: [
+        { code: 'PRIZE_WORTH_MORE_THAN_CHEST', message: 'Mensaje del backend', prizePosition: 1 },
+      ],
+    });
+    fixture.detectChanges();
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('1.500 monedas vale más que el cofre.');
+    expect(text).toContain('Monedas');
+    expect(text).not.toContain('Etiqueta del backend');
+    const kinds = fixture.debugElement
+      .queryAll(By.directive(GenericItemIcon))
+      .map(icon => (icon.componentInstance as GenericItemIcon).kind());
+    expect(kinds).toContain('coin');
   });
 
   it('says that a rarity with weight 0 never comes out', () => {

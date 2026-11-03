@@ -202,6 +202,8 @@ export function worldSectionOf(section: Section, input: WorldSectionInput = {}):
       iconKey,
     );
     built.challenge = node.type === 'theoretical-challenge' ? 'theoretical' : 'practical';
+    // The recovery node gives a life back: its ring and heart come from the policy, not the icon.
+    if (node.livesPolicy === 'RECOVERY') built.recovery = true;
     return { ...built, ...metadataOf(node.id) };
   });
   if (modules.length === 0 && (chestsByTower.get(contentStretchId)?.length ?? 0) > 0) {

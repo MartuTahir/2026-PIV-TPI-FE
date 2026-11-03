@@ -18,6 +18,11 @@
           <span class="visually-hidden">{{ row.statusLabel }}</span>
         </generic-tooltip>
         <span class="compact-node-name">{{ row.title }}</span>
+        @if (row.isExam) {
+          <span class="exam-cloud" role="img" [attr.aria-label]="'roadmapLabels.nodeType.boss' | t">
+            <app-exam-cloud aria-hidden="true" />
+          </span>
+        }
         @if (row.next) {
           <generic-tooltip [text]="'unitNodeList.next' | t">
             <generic-icon name="star" [size]="12" />
@@ -115,6 +120,15 @@
               (focusout)="highlighted.emit(null)"
             >
               <div class="node-head">
+                @if (row.isExam) {
+                  <span
+                    class="exam-cloud"
+                    role="img"
+                    [attr.aria-label]="'roadmapLabels.nodeType.boss' | t"
+                  >
+                    <app-exam-cloud aria-hidden="true" />
+                  </span>
+                }
                 <generic-icon class="node-type" [name]="row.typeIcon" [size]="18" />
                 <h4 class="node-title">
                   @if (row.action && !row.action.button) {

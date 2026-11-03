@@ -16,7 +16,7 @@ import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { errorStatus, HttpGenericService } from '../../../../core/http';
+import { errorStatus, HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -351,8 +351,9 @@ export class ChatDeskComponent {
       if (this.isProfessor() || this.isAdmin()) {
         this.adminDirectoryLoading.set(true);
       }
+      // The desk says a failed read of the courses itself (loadError).
       const coursesSub = this.coursesApi
-        .getMyCohorts('ACTIVE')
+        .getMyCohorts('ACTIVE', undefined, { quiet: true })
         .pipe(
           switchMap(cohorts => {
             if (cohorts.length === 0) return of([] as DeskCourse[]);
@@ -537,6 +538,8 @@ export class ChatDeskComponent {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseId)}/participants?role=${role}&page=0&size=100`,
+        // A failure leaves the directory without that role (catchError below): no toast.
+        { context: skipErrorToast() },
       )
       .pipe(catchError(() => of({ content: [] })));
   }

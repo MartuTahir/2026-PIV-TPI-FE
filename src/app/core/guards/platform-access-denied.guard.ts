@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
+import { platformNavigation } from '../layout/navigation/navigation';
 import { safeReturnUrl } from '../utils/safe-return-url';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
@@ -16,6 +17,7 @@ function destinationCapability(path: string): Capability | null {
     return 'readPlatformAccess';
   }
   if (path === '/platform/accounts') return 'readPlatformAccounts';
+  if (path === '/platform/legal/terms') return 'manageTerms';
   return null;
 }
 
@@ -35,9 +37,14 @@ export const platformAccessDeniedGuard: CanActivateFn = (_route, state) => {
       if (candidate && capability && permissions.can(capability)) {
         return router.parseUrl(candidate);
       }
-      return permissions.can('readPlatformOrganizations')
-        ? router.createUrlTree(['/platform'])
-        : true;
+      if (permissions.can('readPlatformOrganizations')) return router.createUrlTree(['/platform']);
+      // Sent here from the platform home it cannot open (an account that only manages the terms,
+      // say): open the first destination the account has instead of a dead end. Only from the home:
+      // opening this page directly, or being denied a page asked for by name, keeps the explanation.
+      // No loop: that destination passes the same capability check, and a later denial of it comes
+      // back with its own returnUrl, which is not the home.
+      const first = platformNavigation(c => permissions.can(c)).primary[0];
+      return destination === '/platform' && first ? router.createUrlTree([first.path]) : true;
     }),
     catchError(() => of(true)),
   );

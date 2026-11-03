@@ -58,7 +58,7 @@
           @if (state() !== 'denied' && showRangeControls()) {
             <div class="telemetry-context-range">
               <p class="telemetry-context-label">
-                {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone } }}
+                {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone() } }}
               </p>
               <p class="telemetry-range">{{ rangeLabel() }}</p>
               @if (showReviewSignals()) {

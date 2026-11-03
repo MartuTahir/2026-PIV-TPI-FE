@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { SKIP_ERROR_TOAST, type RequestOptions } from '../../../../../core/http';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -479,9 +480,19 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(dialog(fixture)?.textContent).toContain('material retirado');
     answer(fixture, 'Aprobar igual');
 
-    expect(generator['approveDraft']).toHaveBeenLastCalledWith('cohort-1', 'req-1', {
-      acknowledgeRetiredSources: true,
-    });
+    const [cohortId, requestId, approval, options] = generator['approveDraft'].mock.lastCall as [
+      string,
+      string,
+      unknown,
+      RequestOptions,
+    ];
+    expect([cohortId, requestId, approval]).toEqual([
+      'cohort-1',
+      'req-1',
+      { acknowledgeRetiredSources: true },
+    ]);
+    // The page says a failed approval itself: no global toast.
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(text(fixture)).toContain('Aprobada');
   });
 
@@ -1335,7 +1346,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels[0]).toBe('Cursos');
+    expect(labels[0]).toBe('Mis cursos');
     expect(labels.at(-1)).toBe('Banco de preguntas');
   });
 
@@ -1363,7 +1374,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     answer(fixture, 'Aprobar la versión');
 
     expect(generator['approveDraft']).toHaveBeenCalledTimes(1);
-    expect(generator['approveDraft']).toHaveBeenCalledWith('cohort-1', 'req-1', {});
+    const [cohortId, requestId, approval, options] = generator['approveDraft'].mock.calls[0] as [
+      string,
+      string,
+      unknown,
+      RequestOptions,
+    ];
+    expect([cohortId, requestId, approval]).toEqual(['cohort-1', 'req-1', {}]);
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(text(fixture)).toMatch(/preguntas? al banco/);
     expect(text(fixture)).not.toContain('Aprobar el conjunto');
     expect(text(fixture)).toContain('Abrir una versión nueva');

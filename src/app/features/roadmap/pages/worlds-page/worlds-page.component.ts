@@ -67,6 +67,7 @@ import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
+import { WorldEntryPrefetch } from '../../engine/world-entry-prefetch.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
@@ -186,6 +187,17 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
+            <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
+            <a
+              genericButton
+              variant="secondary"
+              class="worlds-ranking"
+              [routerLink]="rankingLink()"
+              [state]="{ scene: '3d' }"
+            >
+              <generic-icon name="trophy" [size]="16" aria-hidden="true" />
+              {{ 'courses.nav.ranking' | t }}
+            </a>
             <generic-button
               variant="secondary"
               [ariaLabel]="'worldMenu.title' | t"
@@ -513,10 +525,17 @@ export class WorldsPageComponent implements OnDestroy {
     }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
+  protected readonly rankingLink = computed(() => [
+    '/courses',
+    this.course()?.id ?? this.courseId,
+    'ranking',
+  ]);
   private readonly roles = inject(RoadmapRoleService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
+  /** Warms the heavy rigs of Adventure Mode as soon as the student asks to enter a world. */
+  private readonly entryPrefetch = inject(WorldEntryPrefetch);
   private readonly syncChannel = inject(SyncChannelService);
   /** Last visited island, retained solely as the return location for this course. */
   private readonly docks = inject(ArchipelagoDockService);
@@ -631,6 +650,7 @@ export class WorldsPageComponent implements OnDestroy {
     this.outOfLives.set(null);
     if (!node) return;
     const link = this.playLink(node.sectionId);
+    this.entryPrefetch.warm();
     void this.router.navigate([link], {
       queryParams: { ...this.noticeQuery(), node: node.nodeId },
     });
@@ -641,6 +661,7 @@ export class WorldsPageComponent implements OnDestroy {
     const sectionId = this.outOfLives()?.sectionId;
     this.outOfLives.set(null);
     if (sectionId) {
+      this.entryPrefetch.warm();
       void this.router.navigate([this.playLink(sectionId)], {
         queryParams: this.noticeQuery(),
       });
@@ -1096,6 +1117,8 @@ export class WorldsPageComponent implements OnDestroy {
     const id = this.chosenId();
     if (!course || !id || this.lockMessage(id)) return;
     this.docks.remember(course.id, id);
+    // The world and its loading screen ask for these rigs first: warm them while the route changes.
+    this.entryPrefetch.warm();
     void this.router.navigate(['/roadmap/play', course.id, id], { queryParams: this.unitQuery() });
   }
 

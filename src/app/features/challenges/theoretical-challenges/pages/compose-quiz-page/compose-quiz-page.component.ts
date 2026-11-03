@@ -5,7 +5,6 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -64,15 +63,21 @@ import {
   GenericStepper,
   GenericTitle,
   GenericTextarea,
+  GenericSwitch,
+  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
-import { errorCodeMessage, HttpGenericService } from '../../../../../core/http';
+import {
+  errorCodeMessage,
+  HttpGenericService,
+  withSkipErrorToast,
+  skipErrorToast,
+} from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -105,7 +110,6 @@ import {
   rebalancePoints,
   toCents,
 } from '../../data-access/quiz-points';
-import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -146,6 +150,17 @@ import {
   ReviewDetail,
 } from '../../ui/quiz-composer/quiz-composer.models';
 import { QuizEditSeed, quizEditSeed } from '../../ui/quiz-composer/quiz-edit-seed';
+import {
+  DEFAULT_DRAW_COUNT,
+  POOL_RULE,
+  adjacentFittingCount,
+  clampDrawCount,
+  nearestFittingCount,
+  excludedPositions,
+  poolPointsFit,
+  poolRules,
+  poolShareCents,
+} from '../../ui/quiz-composer/quiz-pool-rules';
 import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-row.component';
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
@@ -210,6 +225,8 @@ interface PendingSave {
   navigation: NavigationMode;
   levelKind: LevelKind;
   randomOrder: boolean;
+  /** Question pool: how many questions each student gets, or null when every question is fixed. */
+  drawCount: number | null;
   writes: BankWrite[];
   /** The edits that recalculate: they are sent with `recalculationConfirmed`. */
   confirmedKeys: ReadonlySet<string>;
@@ -321,7 +338,9 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericSpinner,
     GenericStepper,
     GenericTitle,
+    GenericSwitch,
     GenericTextarea,
+    GenericTooltip,
     GenericViewToggle,
     RouterLink,
     TPipe,
@@ -622,7 +641,7 @@ export class ComposeQuizPageComponent {
     return id
       ? {
           url: `/course/course-cohorts/${encodeURIComponent(id)}`,
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          context: skipErrorToast(),
         }
       : undefined;
   });
@@ -638,7 +657,7 @@ export class ComposeQuizPageComponent {
     if (!id) return undefined;
     return {
       url: `/course/course-cohorts/${encodeURIComponent(id)}`,
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     };
   });
   private readonly editorCourseAi = computed(() =>
@@ -748,6 +767,47 @@ export class ComposeQuizPageComponent {
   /** Whether each attempt draws its own question order (HU100); off keeps the professor's order. */
   readonly randomOrder = signal(false);
   /**
+   * Question pool: whether each student gets only some of the questions, drawn for them. While it is on
+   * the points are not typed (every question is worth the same) and the order is random by itself.
+   */
+  readonly randomDraw = signal(false);
+  /** How many questions each student gets, as asked; `drawAmount` is the one that applies. */
+  readonly drawCount = signal(DEFAULT_DRAW_COUNT);
+  /** Why the draw cannot be turned on for the quiz being edited, or null when it can. */
+  readonly drawBlocked = signal<'wizard' | 'unsupported' | null>(null);
+  /** The amount of questions each student gets, between 1 and the questions of the quiz. */
+  readonly drawAmount = computed(() => clampDrawCount(this.drawCount(), this.selected().length));
+  /** The amount the stepper goes to with "fewer", or null when there is none that closes. */
+  readonly drawLess = computed(() =>
+    adjacentFittingCount(
+      this.drawAmount(),
+      -1,
+      this.selected().length,
+      this.fullScore(),
+      this.gradeScale(),
+    ),
+  );
+  /** The amount the stepper goes to with "more", or null when there is none that closes. */
+  readonly drawMore = computed(() =>
+    adjacentFittingCount(
+      this.drawAmount(),
+      1,
+      this.selected().length,
+      this.fullScore(),
+      this.gradeScale(),
+    ),
+  );
+  /** What each question is worth while the draw is on. */
+  readonly drawShareLabel = computed(() =>
+    formatCents(poolShareCents(this.fullScore(), this.drawAmount()), this.i18n.locale()),
+  );
+  /** Positions of the open questions, which the draw cannot hold; empty while it is off. */
+  readonly drawExcluded = computed(() =>
+    this.randomDraw()
+      ? excludedPositions(this.selected().map(selection => this.typeOf(selection)))
+      : [],
+  );
+  /**
    * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
    * and the walkway, the only level the game builds, always goes.
    */
@@ -791,6 +851,12 @@ export class ComposeQuizPageComponent {
   /** The question order the student gets, for the review (HU100). */
   readonly randomOrderLabel = computed(() => {
     this.i18n.lang();
+    if (this.randomDraw()) {
+      return this.i18n.t('myQuiz.draw.reviewValue', {
+        count: this.drawAmount(),
+        total: this.selected().length,
+      });
+    }
     return this.i18n.t(
       this.randomOrder() ? 'myQuiz.mode.randomOrderOn' : 'myQuiz.mode.randomOrderOff',
     );
@@ -806,15 +872,18 @@ export class ComposeQuizPageComponent {
     );
   });
 
+  // The bank panel shows a failed read in its own error state.
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
     this.bankOpen()
-      ? bankPageRequest({
-          type: this.bankType(),
-          page: this.bankPage(),
-          size: this.bankPageSize(),
-          q: this.bankSearch(),
-          category: this.bankCategory(),
-        })
+      ? withSkipErrorToast(
+          bankPageRequest({
+            type: this.bankType(),
+            page: this.bankPage(),
+            size: this.bankPageSize(),
+            q: this.bankSearch(),
+            category: this.bankCategory(),
+          }),
+        )
       : undefined,
   );
 
@@ -897,8 +966,11 @@ export class ComposeQuizPageComponent {
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore(), this.i18n.locale()));
+  /** What one student can score: every question while all are fixed, K of the same value with the draw on. */
   readonly totalCents = computed(() =>
-    this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
+    this.randomDraw()
+      ? poolShareCents(this.fullScore(), this.drawAmount()) * this.drawAmount()
+      : this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
   /** Whether the points add up to the full score within the tolerance the backend accepts. */
@@ -922,8 +994,9 @@ export class ComposeQuizPageComponent {
       pointsInput: selection.pointsInput,
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
+      pointsHidden: this.randomDraw(),
+      excludedFromDraw: this.drawExcluded().includes(index + 1),
       pendingBankWrite: selection.kind === 'draft' || !!selection.request,
-      classicOnly: this.isClassicOnly(selection),
     }));
   });
 
@@ -947,11 +1020,16 @@ export class ComposeQuizPageComponent {
     if (list.length === 0) {
       return { text: this.i18n.t('myQuiz.validation.noQuestions'), position: null };
     }
+    if (this.randomDraw()) return this.drawProblem();
     const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     for (const kind of ['empty', 'invalid', 'notPositive'] as const) {
       // What is fixed already passing the full score is the cause; the automatic rows at zero
-      // are only its effect, so the overshoot is said first.
-      if (kind === 'notPositive' && this.totalCents() > this.fullScore()) {
+      // are only its effect, so the overshoot is said first, unless it stays inside the tolerance the backend accepts (6 x 16,67).
+      if (
+        kind === 'notPositive' &&
+        this.totalCents() > this.fullScore() &&
+        !this.sumWithinTolerance()
+      ) {
         return this.pointsOverProblem(firstFixed);
       }
       const positions = list.flatMap((selection, index) =>
@@ -981,6 +1059,30 @@ export class ComposeQuizPageComponent {
     }
     return this.pointsOverProblem(firstFixed);
   });
+
+  /**
+   * What is wrong with a quiz where each student gets some of the questions: an open one, which the
+   * professor grades and the draw cannot hold, or an amount whose equal split does not add up to the
+   * full score. Same messages as the backend (`content.draw_rule.*`, `points_total_mismatch`).
+   */
+  private drawProblem(): { text: string; position: number | null } | null {
+    const [firstOpen] = this.drawExcluded();
+    if (firstOpen !== undefined) {
+      return {
+        text: this.i18n.t('myQuiz.draw.openNotAllowed', {
+          positions: this.drawExcluded().join(', '),
+        }),
+        position: firstOpen,
+      };
+    }
+    if (!poolPointsFit(this.drawAmount(), this.fullScore(), this.gradeScale())) {
+      return {
+        text: this.i18n.t('myQuiz.draw.splitDoesNotFit', { count: this.drawAmount() }),
+        position: null,
+      };
+    }
+    return null;
+  }
 
   /** The problem of the points passing the full score, pointing at the first fixed question. */
   private pointsOverProblem(position: number): { text: string; position: number } {
@@ -1133,6 +1235,9 @@ export class ComposeQuizPageComponent {
         this.selected.set(seed.selections);
         this.navigation.set(seed.navigation);
         this.randomOrder.set(seed.randomOrder);
+        this.randomDraw.set(seed.drawCount !== null);
+        this.drawCount.set(seed.drawCount ?? DEFAULT_DRAW_COUNT);
+        this.drawBlocked.set(this.drawBlockOf(seed));
         this.editLoad.set('ready');
       },
       error: (error: unknown) =>
@@ -1404,6 +1509,51 @@ export class ComposeQuizPageComponent {
   onRandomOrderChange(value: boolean): void {
     this.randomOrder.set(value);
   }
+
+  /**
+   * Turns on or off the draw of questions for each student. On, every question takes the same points;
+   * off, they go back to the automatic split.
+   */
+  onRandomDrawChange(value: boolean): void {
+    if (this.drawBlocked() !== null) return;
+    this.randomDraw.set(value);
+    if (value) {
+      // Not clamped to the questions loaded so far: `drawAmount` does it, so questions added after
+      // turning the draw on do not find the amount stuck at 1.
+      this.drawCount.set(
+        nearestFittingCount(DEFAULT_DRAW_COUNT, this.fullScore(), this.gradeScale()),
+      );
+      this.selected.update(list => this.withDrawPoints(list));
+      return;
+    }
+    this.updateSelections(list => list.map(selection => ({ ...selection, locked: false })));
+  }
+
+  /**
+   * Changes how many questions each student gets.
+   * @param count the new amount; it stays between 1 and the questions of the quiz
+   */
+  onDrawCountChange(count: number): void {
+    this.drawCount.set(clampDrawCount(count, this.selected().length));
+    this.selected.update(list => this.withDrawPoints(list));
+  }
+
+  /**
+   * Moves the amount of questions each student gets to the next one whose split closes.
+   * @param direction -1 for fewer, 1 for more
+   */
+  onDrawStep(direction: -1 | 1): void {
+    const next = direction < 0 ? this.drawLess() : this.drawMore();
+    if (next !== null) this.onDrawCountChange(next);
+  }
+
+  /** Takes the open questions out of the quiz: the draw cannot hold them. */
+  removeOpenQuestions(): void {
+    this.updateSelections(list =>
+      list.filter(selection => this.typeOf(selection) !== 'OPEN_ANSWER'),
+    );
+    this.drawCount.set(this.drawAmount());
+  }
   // ── Editor drawer ───────────────────────────────────────────────────
 
   /** Opens the editor for a new question; the professor picks its type first. */
@@ -1534,7 +1684,9 @@ export class ComposeQuizPageComponent {
     if (
       this.selected() === seed?.selections &&
       this.navigation() === seed.navigation &&
-      this.randomOrder() === seed.randomOrder
+      this.randomOrder() === seed.randomOrder &&
+      this.randomDraw() === (seed.drawCount !== null) &&
+      (!this.randomDraw() || this.drawAmount() === seed.drawCount)
     ) {
       return true;
     }
@@ -1602,6 +1754,8 @@ export class ComposeQuizPageComponent {
     const navigation = this.navigation();
     const levelKind = this.levelKind();
     const randomOrder = this.randomOrder();
+    // Question pool: read with the rest, so the request matches what the professor saw.
+    const drawCount = this.randomDraw() ? this.drawAmount() : null;
 
     // HU51: one authoring link for the whole save, read now: the page is reused across challenges, so the
     // first visit's snapshot may be stale. Its course goes to the new questions (HU111) and the composition
@@ -1649,9 +1803,13 @@ export class ComposeQuizPageComponent {
         (selection, index) => selection.pointsInput !== edit.selections[index]?.pointsInput,
       ) &&
       navigation === edit.navigation &&
-      randomOrder === edit.randomOrder;
+      randomOrder === edit.randomOrder &&
+      // The backend refuses loose points on a quiz with a pool: it is composed again instead.
+      drawCount === null &&
+      edit.drawCount === null &&
+      !edit.preserved.drawRules;
     if (pointsOnly && edit) {
-      const items = this.composeRequest(selections, gradeScale, new Map());
+      const items = this.composeRequest(selections, gradeScale, new Map(), false);
       this.submitting.set(true);
       this.submitError.set(null);
       this.cancelSave();
@@ -1734,6 +1892,7 @@ export class ComposeQuizPageComponent {
             navigation,
             levelKind,
             randomOrder,
+            drawCount,
             writes,
             confirmedKeys: new Set(recalculating.map(preview => preview.key)),
           };
@@ -1949,6 +2108,7 @@ export class ComposeQuizPageComponent {
       navigation,
       levelKind,
       randomOrder,
+      drawCount,
       writes,
       confirmedKeys,
     } = save;
@@ -1987,12 +2147,20 @@ export class ComposeQuizPageComponent {
               const savedByKey = new Map(
                 bankWrites.map((write, index) => [write.key, savedItems[index]]),
               );
-              const items = this.composeRequest(selections, gradeScale, savedByKey);
+              const items = this.composeRequest(
+                selections,
+                gradeScale,
+                savedByKey,
+                drawCount !== null,
+                edit,
+              );
               if (edit && targetContentId) {
                 return this.contentCatalog.update(targetContentId, {
                   content: this.editRequest(id, items, edit, {
                     navigation,
-                    randomOrder,
+                    // With the draw on every student gets their own order: it is not a choice any more.
+                    randomOrder: randomOrder || drawCount !== null,
+                    drawCount,
                     courseCohortId: context.courseCohortId,
                   }),
                   questionEdits: copyEdits.map(write => ({
@@ -2001,16 +2169,20 @@ export class ComposeQuizPageComponent {
                   })),
                 });
               }
-              return this.contentCatalog.compose(
+              const composed = [
                 id,
                 items,
                 CLASSIC_PRESENTATION,
                 navigation,
                 levelKind,
-                randomOrder,
+                randomOrder || drawCount !== null,
                 // HU51: the course of the authoring context, only when the page was opened from one.
                 context.courseCohortId,
-              );
+              ] as const;
+              // Question pool: the rules go as one more argument only when the draw is on.
+              return drawCount === null
+                ? this.contentCatalog.compose(...composed)
+                : this.contentCatalog.compose(...composed, poolRules(drawCount));
             }),
           );
         }),
@@ -2100,8 +2272,26 @@ export class ComposeQuizPageComponent {
   private updateSelections(change: (list: QuizSelection[]) => QuizSelection[], split = true): void {
     this.selected.update(list => {
       const next = change(list);
+      if (this.randomDraw()) return this.withDrawPoints(next);
       return split ? rebalancePoints(next, this.fullScore(), this.i18n.locale()) : next;
     });
+  }
+
+  /**
+   * Gives every question the same points, the full score split between the K a student gets. They
+   * are not typed while the draw is on, and the backend asks the questions of a rule to be worth the
+   * same, so no leftover cent is handed to one of them.
+   */
+  private withDrawPoints(list: QuizSelection[]): QuizSelection[] {
+    const amount = clampDrawCount(this.drawCount(), list.length);
+    const share = formatCents(poolShareCents(this.fullScore(), amount), this.i18n.locale());
+    return list.map(selection => ({ ...selection, pointsInput: share, locked: false }));
+  }
+
+  /** Why the draw switch is not available for a quiz that was saved, or null when it is. */
+  private drawBlockOf(seed: QuizEditSeed): 'wizard' | 'unsupported' | null {
+    if (seed.preserved.quizMode === 'WIZARD') return 'wizard';
+    return seed.preserved.drawRules && seed.drawCount === null ? 'unsupported' : null;
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
@@ -2148,23 +2338,6 @@ export class ComposeQuizPageComponent {
     return selection.kind === 'draft' ? selection.type : selection.item.type;
   }
 
-  /**
-   * D-D (6.3): whether the arcade could not show the question whole. The bank listing carries no
-   * options, so a bank question is judged by its statement until its detail has been opened.
-   * @param selection a question of the quiz
-   * @returns true when the student can only answer it in the classic view
-   */
-  private isClassicOnly(selection: QuizSelection): boolean {
-    const statement =
-      selection.request?.statement ?? (selection.kind === 'bank' ? selection.item.statement : '');
-    const payload =
-      selection.request?.payload ??
-      (selection.kind === 'bank'
-        ? this.previewItems().get(selection.item.itemVersionId)?.payload
-        : undefined);
-    return !isArcadeCompatible({ statement, payload });
-  }
-
   private selectionStatement(selection: QuizSelection): string {
     const raw =
       selection.request?.statement ?? (selection.kind === 'bank' ? selection.item.statement : '');
@@ -2209,7 +2382,11 @@ export class ComposeQuizPageComponent {
     selections: QuizSelection[],
     gradeScale: GradeScale,
     savedByKey: ReadonlyMap<string, TheoryItemBase>,
+    pool: boolean,
+    edit?: QuizEditSeed | null,
   ): ComposeQuestionRequest[] {
+    // A quiz saved as a pool the composer shows as a switch: turning it off makes every question fixed.
+    const keepsSavedRules = !pool && !!edit && edit.drawCount === null;
     return selections.flatMap((selection, index) => {
       const item =
         savedByKey.get(selection.key) ?? (selection.kind === 'bank' ? selection.item : undefined);
@@ -2219,7 +2396,8 @@ export class ComposeQuizPageComponent {
               itemVersionId: item.itemVersionId,
               order: index + 1,
               points: toStoredCents(toCents(selection.pointsInput), gradeScale) / 100,
-              ...(selection.kind === 'bank' && selection.drawRule !== undefined
+              ...(pool ? { drawRule: POOL_RULE } : {}),
+              ...(keepsSavedRules && selection.kind === 'bank' && selection.drawRule !== undefined
                 ? { drawRule: selection.drawRule }
                 : {}),
             },
@@ -2236,11 +2414,22 @@ export class ComposeQuizPageComponent {
     challengeId: string,
     items: ComposeQuestionRequest[],
     edit: QuizEditSeed,
-    options: { navigation: NavigationMode; randomOrder: boolean; courseCohortId?: string },
+    options: {
+      navigation: NavigationMode;
+      randomOrder: boolean;
+      drawCount: number | null;
+      courseCohortId?: string;
+    },
   ): ComposeContentRequest {
     const { presentationMode, levelKind, gradeScale, quizMode, drawRules } = edit.preserved;
-    // A rule none of the questions on screen names any more would be refused by the backend.
-    const keptRules = drawRules?.filter(rule => items.some(item => item.drawRule === rule.rule));
+    // A rule none of the questions on screen names any more would be refused by the backend. A pool the
+    // composer shows as the draw switch is rewritten from the switch, not sent back as it was read.
+    const keptRules =
+      options.drawCount === null
+        ? edit.drawCount === null
+          ? drawRules?.filter(rule => items.some(item => item.drawRule === rule.rule))
+          : undefined
+        : poolRules(options.drawCount);
     return {
       challengeId,
       items,
@@ -2293,6 +2482,9 @@ export class ComposeQuizPageComponent {
     this.submitError.set(null);
     this.navigation.set('FREE');
     this.randomOrder.set(false);
+    this.randomDraw.set(false);
+    this.drawCount.set(DEFAULT_DRAW_COUNT);
+    this.drawBlocked.set(null);
     this.openDetails.set(new Set());
     this.bankOpen.set(false);
     this.previewItems.set(new Map());

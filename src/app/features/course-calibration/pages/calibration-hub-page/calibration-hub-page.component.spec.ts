@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CourseAiSettingsComponent } from '../../../courses/pages/course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -16,8 +16,8 @@ import {
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {}
 
 const resource = <T>(value: T | undefined, error?: unknown) => ({
   value: signal(value),
@@ -61,8 +61,8 @@ describe('CalibrationHubPageComponent', () => {
         },
       ],
     }).overrideComponent(CalibrationHubPageComponent, {
-      remove: { imports: [CourseAiSettingsComponent] },
-      add: { imports: [SettingsStub] },
+      remove: { imports: [CourseAiHeaderComponent] },
+      add: { imports: [HeaderStub] },
     });
     fixture = TestBed.createComponent(CalibrationHubPageComponent);
     fixture.detectChanges();
@@ -84,7 +84,7 @@ describe('CalibrationHubPageComponent', () => {
     expect(host().querySelector('.none')?.textContent).toContain('No existe calibración');
   });
 
-  it('offers the four ways in, with "Armar a mano" not available yet', () => {
+  it('offers the four ways in, all of them available', () => {
     create(undefined, new HttpErrorResponse({ status: 404 }));
     const titles = [...host().querySelectorAll('.option-title')].map(item =>
       item.textContent?.trim(),
@@ -96,8 +96,8 @@ describe('CalibrationHubPageComponent', () => {
       'Lanzar calibración',
     ]);
     const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];
-    expect(actions.map(action => action.disabled)).toEqual([true, false, false, false]);
-    expect(host().querySelectorAll('.option')[0].textContent).toContain('Todavía no disponible.');
+    expect(actions.map(action => action.disabled)).toEqual([false, false, false, false]);
+    expect(host().textContent).not.toContain('Todavía no disponible');
     expect(host().textContent).not.toMatch(/golden set|preset/i);
   });
 

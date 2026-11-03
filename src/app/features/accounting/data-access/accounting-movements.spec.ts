@@ -1,5 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../core/format';
 import type {
   BackendCoinsMovement,
   BackendLivesMovement,
@@ -52,6 +61,28 @@ const life = (id: string, quantity: number, at: string): BackendLivesMovement =>
   reversionOfId: null,
   reversedByEntryId: null,
 });
+
+/** The real formatter over stubbed system settings: SYS-02 is `timeZone`. */
+const formatIn = (timeZone: string): RegionalFormatService => {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: SystemSettingsService,
+        useValue: createSystemSettingsStub({
+          ...DEFAULT_SYSTEM_SETTINGS,
+          timeZone,
+        }),
+      },
+    ],
+  });
+  return TestBed.inject(RegionalFormatService);
+};
+
+/** Zone of the machine running the specs, so local-time fixtures keep their day. */
+const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 const xpMovement = (
   xp: number,
@@ -139,9 +170,77 @@ describe('accounting movements', () => {
   });
 
   it('groups by day naming yesterday', () => {
-    const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
+    const groups = groupMovementsByDay(
+      movements,
+      SPANISH_DAYS,
+      formatIn(BROWSER_ZONE),
+      new Date('2026-10-08T12:00:00'),
+    );
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+
+  it('groups by the SYS-02 day, whatever the browser zone is', () => {
+    const rows = toWalletMovements(
+      [coin('late', 10, '2026-10-20T12:00:00Z'), coin('early', 10, '2026-10-20T00:30:00Z')],
+      [],
+      translateEs,
+    );
+
+    const groups = groupMovementsByDay(
+      rows,
+      SPANISH_DAYS,
+      formatIn('America/Argentina/Buenos_Aires'),
+      new Date('2026-10-25T12:00:00Z'),
+    );
+
+    // 00:30 UTC is still the 19th in Buenos Aires: two groups, not one.
+    expect(groups.map(group => group.key)).toEqual(['2026-10-20', '2026-10-19']);
+    expect(groups.map(group => group.movements.map(row => row.id))).toEqual([
+      ['coins-late'],
+      ['coins-early'],
+    ]);
+    expect(groups.map(group => group.label)).toEqual(['20/10/2026', '19/10/2026']);
+  });
+
+  it('names today and yesterday by the SYS-02 day, not the browser one', () => {
+    const rows = toWalletMovements(
+      [coin('today', 10, '2026-10-20T12:00:00Z'), coin('yesterday', 10, '2026-10-20T00:30:00Z')],
+      [],
+      translateEs,
+    );
+
+    // 01:00 UTC on the 21st is still the 20th (22:00) in Buenos Aires.
+    const groups = groupMovementsByDay(
+      rows,
+      SPANISH_DAYS,
+      formatIn('America/Argentina/Buenos_Aires'),
+      new Date('2026-10-21T01:00:00Z'),
+    );
+
+    expect(groups.map(group => group.label)).toEqual(['Hoy', 'Ayer']);
+  });
+
+  it('finds yesterday across a daylight saving change without subtracting 24 hours', () => {
+    // Madrid went back to winter time on 2026-10-25: that day has 25 hours.
+    const rows = toWalletMovements(
+      [
+        coin('now', 10, '2026-10-26T08:00:00Z'),
+        coin('yesterday', 10, '2026-10-25T00:30:00Z'),
+        coin('before', 10, '2026-10-24T12:00:00Z'),
+      ],
+      [],
+      translateEs,
+    );
+
+    const groups = groupMovementsByDay(
+      rows,
+      SPANISH_DAYS,
+      formatIn('Europe/Madrid'),
+      new Date('2026-10-26T09:00:00Z'),
+    );
+
+    expect(groups.map(group => group.label)).toEqual(['Hoy', 'Ayer', '24/10/2026']);
   });
 });
 
@@ -237,6 +336,14 @@ describe('movement origin and state', () => {
 
     expect(settled.title).toBe('Aporte a una meta colectiva');
     expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
+  });
+
+  it('names the coins prize of a chest and counts it as gained (DEC-034)', () => {
+    const [prize] = rowOf([coin('c', 150, at, null, 'CHEST_REWARD_CREDIT')]);
+
+    expect(prize.title).toBe('Recompensa de un cofre');
+    expect(prize.reversal).toBe(false);
+    expect(summarizeMovements([prize]).coinsGained).toBe(150);
   });
 
   it('names every ledger entry of a grade rectification as a correction', () => {

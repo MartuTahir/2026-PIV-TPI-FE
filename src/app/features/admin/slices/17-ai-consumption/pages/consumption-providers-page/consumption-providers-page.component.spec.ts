@@ -14,10 +14,10 @@ import {
   ProvidersConsumption,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import {
   ConsumptionProvidersPageComponent,
   SEARCH_DEBOUNCE_MS,
-  formatDateTime,
 } from './consumption-providers-page.component';
 
 const PAGE_URL = '/admin/ai-consumption/providers';
@@ -139,6 +139,7 @@ describe('ConsumptionProvidersPageComponent', () => {
           { path: 'admin/ai-consumption/providers', component: ConsumptionProvidersPageComponent },
         ]),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         { provide: AiConsumptionService, useValue: mockService },
         { provide: PermissionsService, useValue: { can: () => canEditFunds } },
       ],
@@ -278,7 +279,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     // THEN: one formatting for both views, including the date and time of the last update
     expect(component.rows()[0]['fundedLabel']).toBe(anthropic.funded);
     expect(component.rows()[1]['fundedLabel']).toBe(openai.funded);
-    expect(openai.lastUpdate).toBe(formatDateTime('2026-10-01T10:00:00Z', 'es-AR'));
+    expect(openai.lastUpdate).toBe('01/10/2026 07:00');
     expect(anthropic.lastUpdate).toBeNull();
     expect(firstCard?.textContent).toContain(anthropic.funded);
     expect(firstCard?.textContent).toContain(anthropic.consumedPct);
@@ -660,20 +661,5 @@ describe('ConsumptionProvidersPageComponent', () => {
 
     expect(keysResource.reload).toHaveBeenCalled();
     expect(mockResource.reload).toHaveBeenCalled();
-  });
-});
-
-describe('formatDateTime', () => {
-  it('formatDateTime_isoMoment_keepsTheHourAndMinute', () => {
-    // GIVEN / WHEN
-    const text = formatDateTime('2026-10-01T10:05:00Z', 'es-AR');
-
-    // THEN: the funds update is a moment, so the time is there, not only the day
-    expect(text).toMatch(/\d{1,2}:\d{2}/);
-    expect(text).toContain('2026');
-  });
-
-  it('formatDateTime_notADate_returnsItAsItCame', () => {
-    expect(formatDateTime('not-a-date', 'es-AR')).toBe('not-a-date');
   });
 });

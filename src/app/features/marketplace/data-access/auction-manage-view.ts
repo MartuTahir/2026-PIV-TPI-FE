@@ -1,5 +1,6 @@
 import type { GenericMenuItem, ItemKind } from '@2026-p4-fe/ui';
 
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
 import { ItemType } from './catalog-manage.models';
@@ -169,18 +170,16 @@ export function auctionLotSummary(
 }
 
 /**
- * `dd/MM/yyyy HH:mm`, in the browser's local time, of a tpi-market date-time. tpi-market sends
+ * A tpi-market date-time with the system settings (SYS-02 zone, SYS-03 pattern). tpi-market sends
  * them in UTC without offset (`2026-10-28T12:00:00` is 09:00 in Argentina; see
  * `parseMarketDateTime`), so showing the digits as they come would be three hours ahead.
  */
-export function formatAuctionDateTime(iso: string | null | undefined): string {
+export function formatAuctionDateTime(
+  iso: string | null | undefined,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = parseMarketDateTime(iso);
-  if (!date) return '';
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
+  return date ? format.dateTime(date) : '';
 }
 
 /**
@@ -261,7 +260,11 @@ export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): str
 }
 
 /** Builds the card of one auction; the actions follow its state. */
-export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): AuctionCardView {
+export function toAuctionCardView(
+  i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+  auction: AuctionListItem,
+): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
   const number = new Intl.NumberFormat(i18n.locale());
@@ -286,13 +289,13 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
       : t('bid.none');
   const timeText =
     group === 'SCHEDULED'
-      ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt) })
+      ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt, format) })
       : group === 'DRAFT'
         ? t('notScheduled')
         : group === 'CANCELLED'
           ? t('cancelled')
           : auction.endsAt
-            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt) })
+            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) })
             : '';
   return {
     id: auction.id,

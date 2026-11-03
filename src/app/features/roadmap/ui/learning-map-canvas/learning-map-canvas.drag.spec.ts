@@ -42,6 +42,9 @@ function pointer(
   });
   Object.defineProperty(event, 'pointerId', { value: pointerId });
   target.dispatchEvent(event);
+  if (type === 'pointermove') {
+    (fixture.componentInstance as unknown as { flushPointerMove(): void }).flushPointerMove();
+  }
 }
 
 // The drag auto-pans on animation frames. jsdom runs real frames (pretendToBeVisual) and reports
@@ -421,6 +424,7 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
     viewport().dispatchEvent(
       new WheelEvent('wheel', { deltaY: -60, clientX: -400, clientY: -450, bubbles: true }),
     );
+    (fixture.componentInstance as unknown as { flushWheel(): void }).flushWheel();
     fixture.detectChanges();
 
     // zoomAt keeps the world point under Q fixed, so Q is the same in world coordinates.
@@ -565,13 +569,15 @@ describe('manual region placement', () => {
     localStorage.removeItem('roadmap.visual-layout.test.routes');
   });
 
-  it('moves the region and its node by pointer and saves a local visual preference', () => {
+  it('moves the region and its node by pointer and saves a local visual preference', async () => {
     const beforeRegion = layout().regions.get('u1')!;
     const beforeNode = layout().nodes.get('A')!;
     const move = host().querySelector<HTMLElement>('.region-name')!;
     pointer(move, 'pointerdown', 100, 100);
     pointer(move, 'pointermove', 150, 130);
     pointer(move, 'pointerup', 150, 130);
+    vi.advanceTimersToNextFrame();
+    await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
     expect(layout().regions.get('u1')!.x).toBe(beforeRegion.x + 50);
     expect(layout().regions.get('u1')!.y).toBe(beforeRegion.y + 30);
