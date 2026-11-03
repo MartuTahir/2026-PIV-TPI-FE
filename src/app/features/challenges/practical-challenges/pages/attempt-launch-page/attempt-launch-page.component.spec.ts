@@ -842,7 +842,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         elementOf(fixture).querySelectorAll('.brief-chips generic-badge'),
         chip => chip.textContent?.trim(),
       );
-      expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Código base + tests']);
+      expect(chips).toEqual(['Java', 'Dificultad: Fácil', 'Código base + tests']);
     });
 
     it('shows badge skeletons while the challenge facts load', () => {

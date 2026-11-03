@@ -1,3 +1,5 @@
+import '@angular/compiler';
+import { describe, expect, it } from 'vitest';
 import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PARAMETER_VALUE_DISPLAY } from './parameter-value-labels';
 import {

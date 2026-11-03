@@ -48,7 +48,6 @@ export interface PodiumSceneContent {
   texts: PodiumStageTexts & {
     title: string;
     board: string;
-    you: string;
     cutP90: string;
     cutP10: string;
     level: string;
@@ -228,7 +227,6 @@ export class PodiumScene {
       title: content.texts.board,
       xp: content.texts.xp,
       score: content.texts.score,
-      you: content.texts.you,
       cutP90: content.texts.cutP90,
       cutP10: content.texts.cutP10,
       level: content.texts.level,

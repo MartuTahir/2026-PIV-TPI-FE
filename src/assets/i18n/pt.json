@@ -1490,6 +1490,34 @@
       "barTotal": "Total {{ value }} de 100",
       "reward": "Recompensa",
       "xpBoostMarketLink": "Obter mais no mercado"
+    },
+    "inline": {
+      "title": "Resposta do aluno",
+      "failed": "Não conseguimos carregar a resposta do aluno",
+      "failedBody": "Tente novamente em alguns segundos.",
+      "bugs": {
+        "hint": "As linhas que o aluno marcou: sublinhadas em verde as que coincidem com um bug e em vermelho as que não. Mantenha o olho pressionado para ver as respostas corretas.",
+        "revealHint": "Você está vendo os bugs que marcou ao criar o desafio. Solte o botão para voltar à resposta do aluno.",
+        "reveal": "Mantenha pressionado para ver as respostas corretas",
+        "revealing": "Mostrando as respostas corretas",
+        "summary": "Intervalos marcados: {{ marked }}. Corretos: {{ right }}. Incorretos: {{ wrong }}. Bugs do desafio: {{ bugs }}.",
+        "none": "O aluno não marcou nenhuma linha.",
+        "keySummary": "Bugs do desafio: {{ bugs }}.",
+        "codeLabel": "Código com as linhas que o aluno marcou",
+        "keyCodeLabel": "Código com os bugs do desafio",
+        "rightTag": "Correto",
+        "wrongTag": "Incorreto",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Passe o mouse sobre uma lacuna ou foque nela para ver se a resposta está correta.",
+        "summary": "Lacunas corretas: {{ right }} de {{ total }}.",
+        "right": "A resposta está correta",
+        "wrong": "A resposta correta era {{ expected }}",
+        "empty": "Sem resposta",
+        "blankRight": "Lacuna {{ n }}: {{ answer }}. A resposta está correta.",
+        "blankWrong": "Lacuna {{ n }}: {{ answer }}. A resposta correta era {{ expected }}."
+      }
     }
   },
   "challengeForm": {
@@ -13285,6 +13313,8 @@
           "share": "{{ share }} % de alunos com risco calculado",
           "noStudentsTitle": "Sem alunos com risco calculado",
           "noStudentsDescription": "O risco aparece quando os alunos do curso começam a resolver desafios.",
+          "noCourseDataTitle": "Ainda não há dados deste curso",
+          "noCourseDataDescription": "O painel docente é preenchido quando o curso tem alunos ou professores e começa a registrar atividade.",
           "approval": "Aprovação do curso {{ rate }} %",
           "computedAt": "Calculado {{ when }}",
           "worsenedOne": "1 piorou",
@@ -15818,6 +15848,8 @@
     },
     "cinematic": {
       "title": "Apresentação do pódio",
+      "sound": "Ativar música",
+      "mute": "Silenciar música",
       "skip": "Pular apresentação",
       "replay": "Ver apresentação do pódio",
       "level": "Nível {{ level }}",
@@ -21570,6 +21602,12 @@
         "attempts": "Tentativas",
         "attemptsOf": "{{ used }} de {{ total }} usadas",
         "attemptsTotal": "{{ total }} no total",
+        "attemptsFreeOf": "Não gasta vidas: {{ used }} de {{ total }} vezes",
+        "attemptsFreeTotal": "Não gasta vidas: {{ total }} vezes",
+        "attemptsFreeUsed": "Não gasta vidas: 0; a próxima tentativa consome uma vida",
+        "attemptsFreeNone": "Não gasta vidas: 0; cada tentativa consome uma vida",
+        "recoveryAttempts": "Abre sem vidas; ao aprovar recupera uma vida",
+        "lives": "Vidas",
         "unlimited": "Sem limite",
         "time": "Tempo",
         "minutes": "{{ minutes }} min",
@@ -23208,6 +23246,16 @@
     "coinsBoostApplied": "O boost foi aplicado às moedas que você ganhou."
   },
   "hexWorld": {
+    "emotes": {
+      "title": "Danças",
+      "open": "Abrir as danças",
+      "help": "Segure B, escolha com o mouse e solte para dançar",
+      "wheel": "Roda de danças",
+      "none": "Solte para cancelar",
+      "page": "{{ page }} / {{ pages }}",
+      "chosen": "Dança escolhida: {{ name }}",
+      "noneChosen": "Nenhuma dança escolhida"
+    },
     "readingFailed": "Não foi possível verificar seu progresso de leitura. Tente novamente para ver o status atualizado.",
     "zoneLinks": "Zonas desta ilha",
     "zoneLinkBack": "Voltar para {{ name }}",
@@ -23384,9 +23432,9 @@
       "milestone": "Marco"
     },
     "difficulty": {
-      "easy": "Básica",
-      "medium": "Média",
-      "hard": "Avançada"
+      "easy": "Fácil",
+      "medium": "Médio",
+      "hard": "Difícil"
     },
     "livesPolicy": {
       "STANDARD": "Comum (requer vidas)",
@@ -23855,9 +23903,9 @@
       "noTimeLimit": "Sem limite de tempo",
       "inheritedMinutes": "{{ minutes }} min · definido pelo desafio",
       "ownMinutes": "{{ minutes }} min · somente este nó",
-      "unlimitedRetries": "Tentativas ilimitadas",
-      "inheritedRetries": "{{ retries }} tentativas · definidas pelo desafio",
-      "ownRetries": "{{ retries }} tentativas · somente este nó",
+      "unlimitedRetries": "Tentativas sem gastar vida ilimitadas",
+      "inheritedRetries": "Não gasta vidas: {{ retries }} · definidas pelo desafio",
+      "ownRetries": "Não gasta vidas: {{ retries }} · somente este nó",
       "inheritedDifficulty": "{{ value }} · {{ xp }} XP · definido pelo desafio",
       "ownDifficulty": "{{ value }} · {{ xp }} XP · somente este nó",
       "livesSummary": "Consome vida: {{ consume }} · Recuperação: {{ recovery }}",
@@ -24146,8 +24194,8 @@
     "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“Desde” deve ser anterior a “até”.",
     "allowedRetries": "Novas tentativas permitidas",
-    "allowedRetriesHint": "Vazio = usa o do desafio escolhido. 0 = sem novas tentativas.",
-    "challengeLimitsHint": "Vazio = usa o do desafio escolhido. 0 tentativas = sem tentativas; tempo vazio = sem limite.",
+    "allowedRetriesHint": "Vazio = usa as do desafio escolhido. 0 = nenhuma tentativa sem gastar vida: cada tentativa consome uma vida.",
+    "challengeLimitsHint": "Vazio = usa as do desafio escolhido. 0 tentativas = nenhuma tentativa sem gastar vida: cada tentativa consome uma vida; tempo vazio = sem limite.",
     "timeLimit": "Limite de tempo (minutos)",
     "timeLimitHint": "Vazio = sem limite de tempo.",
     "countInvalid": "Digite um número inteiro de 0 ou mais.",
@@ -26272,9 +26320,9 @@
       "SQL_QUERY": "Consulta SQL"
     },
     "difficulty": {
-      "BASIC": "Básico",
+      "BASIC": "Fácil",
       "MEDIUM": "Médio",
-      "ADVANCED": "Avançado"
+      "ADVANCED": "Difícil"
     },
     "contextTitle": "Enunciado",
     "modalityTerm": "Modalidade",
@@ -28130,7 +28178,15 @@
       "blankRight": "Lacuna {{ n }}: correta",
       "blankWrong": "Lacuna {{ n }}: incorreta",
       "loading": "Carregando o resultado…",
-      "failed": "O resultado não pôde ser carregado."
+      "failed": "O resultado não pôde ser carregado.",
+      "rightCount": "Acertos: {{ n }}",
+      "wrongCount": "Erros: {{ n }}",
+      "ruleAllOrNothingBugs": "Correção tudo ou nada: a nota é 100 só se os intervalos marcados coincidirem exatamente com os bugs do desafio. Com um intervalo a mais ou a menos, a nota é 0.",
+      "ruleAllOrNothingBlanks": "Correção tudo ou nada: a nota é 100 só se todas as lacunas estiverem corretas. Com uma lacuna incorreta, a nota é 0.",
+      "ruleProportional": "Correção proporcional: a nota é a porcentagem de lacunas corretas.",
+      "answerOptions": "Resposta com blocos: o aluno escolheu cada lacuna entre os blocos de código definidos pelo docente.",
+      "answerWritten": "Resposta escrita: o aluno escreveu o código de cada lacuna.",
+      "answerMixed": "Resposta mista: algumas lacunas foram preenchidas com blocos definidos pelo docente e outras foram escritas."
     },
     "submit": {
       "title": "Entrega",
@@ -31380,6 +31436,16 @@
   "practicalAttempt": {
     "routeTitle": "Desafio prático"
   },
+  "challengeRubricPage": {
+    "title": "Rúbrica do corretor",
+    "subtitle": "Critérios com que a IA corrige as entregas deste desafio.",
+    "leave": {
+      "title": "Alterações não salvas",
+      "message": "Sair agora descarta as alterações da rúbrica. Sair mesmo assim?",
+      "confirm": "Sair sem salvar",
+      "stay": "Continuar editando"
+    }
+  },
   "llmGradingRubric": {
     "title": "Rubrica do Avaliador LLM",
     "intro": "Defina os critérios públicos com seu peso e as instruções particulares que orientam o avaliador. Os pesos somam exatamente 100 e os critérios são definidos para cada tentativa quando ela começa.",
@@ -33174,9 +33240,9 @@
       "PRACTICAL": "Prático"
     },
     "difficulty": {
-      "BASIC": "Básica",
-      "MEDIUM": "Média",
-      "ADVANCED": "Avançada"
+      "BASIC": "Fácil",
+      "MEDIUM": "Médio",
+      "ADVANCED": "Difícil"
     },
     "status": {
       "DRAFT": "Rascunho",

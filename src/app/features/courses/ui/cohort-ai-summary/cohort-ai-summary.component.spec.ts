@@ -83,7 +83,8 @@ describe('CohortAiSummaryComponent', () => {
     const text = host.textContent ?? '';
     expect(text).toContain('Consumo de tutores de IA');
     expect(text).toContain('120');
-    expect(text).toContain('45000');
+    // The tokens use the SYS-04 number format (es-AR by default): thousands split with a dot.
+    expect(text).toContain('45.000');
     expect(text).toContain('$1.45');
     expect(host.querySelector('app-dashboard-accessible-chart')).not.toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();

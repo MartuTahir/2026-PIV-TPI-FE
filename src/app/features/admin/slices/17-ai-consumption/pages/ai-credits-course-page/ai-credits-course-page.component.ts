@@ -879,7 +879,7 @@ export class AiCreditsCoursePageComponent {
   private featureRow(group: CourseCreditGroup): FeatureRow {
     const locale = this.i18n.locale();
     const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.format.number(n) };
     const { usage, costs } = group.totals;
     // A feature the screen does not know, or none at all, keeps a neutral label.
     const label = domainLabel(group.key ?? '', this.i18n);

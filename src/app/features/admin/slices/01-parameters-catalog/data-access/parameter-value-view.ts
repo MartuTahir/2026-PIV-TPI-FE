@@ -1,3 +1,4 @@
+import { formatPlatformNumber } from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
 import {
   entryLabelOf,
@@ -147,7 +148,7 @@ function formatPrimitive(
   if (typeof value === 'string') {
     return { text: value };
   }
-  const text = `${display.prefix ?? ''}${value.toLocaleString(i18n.locale())}`;
+  const text = `${display.prefix ?? ''}${formatPlatformNumber(value, undefined, i18n.locale())}`;
   const unit = unitOf(i18n, display);
   return unit ? { text, unit } : { text };
 }
