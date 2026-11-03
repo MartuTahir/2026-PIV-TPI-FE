@@ -1235,7 +1235,7 @@
           "useRegrade": "Use this grade",
           "finalLabel": "Solution grade (0 to 100)",
           "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
-          "reasonLabel": "Reason for the grade",
+          "reasonLabel": "Reason for the grade (optional)",
           "line": "Grade in force: {{ quality }} (revision {{ revision }})",
           "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
           "adjustAction": "Adjust grade",
@@ -1244,7 +1244,7 @@
           "minimums": {
             "failedNotice": "This attempt did not meet the required minimums of the grading plan. If you only change the grade, the student will still fail.",
             "waiveLabel": "Pass even though it does not meet the required minimums",
-            "waiveNotice": "You are going to waive the required minimums of this attempt. If the grade reaches the passing threshold, the student passes, receives the coins and the experience, and the challenges that depend on this one unlock. The decision is recorded with your name and the reason.",
+            "waiveNotice": "You are going to waive the required minimums of this attempt. If the grade reaches the passing threshold, the student passes, receives the coins and the experience, and the challenges that depend on this one unlock. The decision is recorded with your name and, if you write one, the reason.",
             "confirmTitle": "Pass without meeting the minimums?",
             "confirmMessage": "Check the grade and the reason. A later adjustment without this option applies the minimums again.",
             "confirmAction": "Pass anyway"
@@ -1255,7 +1255,6 @@
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
             },
             "reason": {
-              "required": "The reason is required to confirm a grade.",
               "tooLong": "The reason is too long (2000 characters at most)."
             }
           }
