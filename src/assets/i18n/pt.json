@@ -1614,7 +1614,7 @@
       "fields": "Verifique os campos marcados e tente novamente.",
       "settings": "Revise as configurações avançadas e tente novamente.",
       "title": "O título deve ter entre 1 e 100 caracteres.",
-      "description": "A descrição pode ter até 500 caracteres.",
+      "description": "A descrição pode ter até 20.000 caracteres.",
       "type": "Selecione um tipo de desafio na lista.",
       "difficulty": "Selecione uma dificuldade na lista.",
       "retries": "Revise a quantidade de novas tentativas e insira outro valor.",
@@ -3628,7 +3628,6 @@
     "description": "Ele é salvo como HTML. A prévia mostra como ficará nos Desafios; scripts, <style> e imagens são removidos.",
     "challengeCard": "O que é e quando é entregue",
     "rulesCard": "Como é corrigido e o que ganha",
-    "hiddenFormat": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
     "ariaLabel": "Ajuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Pontuação mínima para aprovação"
@@ -15734,7 +15733,6 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
-      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
@@ -22615,6 +22613,15 @@
     "gradeLabel": "Nota (0 a {{ max }})",
     "saving": "Salvando...",
     "settle": "Registrar nota",
+    "saveAndContinue": "Salvar e continuar",
+    "saveAndFinish": "Salvar e finalizar",
+    "saveChange": "Salvar alteração",
+    "leave": {
+      "title": "Sair sem salvar a correção?",
+      "message": "Há notas ou devolutivas sem salvar. Se você sair desta seção, essas alterações serão perdidas.",
+      "confirm": "Sair sem salvar",
+      "cancel": "Continuar corrigindo"
+    },
     "historyTitle": "Histórico de correção auditado",
     "historyLoading": "Carregando histórico...",
     "errorTitle": "Não foi possível concluir a correção",
@@ -32672,9 +32679,8 @@
       "retriesLabel": "Novas tentativas",
       "timeHours": "Horas",
       "timeMinutes": "Minutos",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Máximo {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto."
     },
     "ui": {
@@ -32768,11 +32774,6 @@
       "codeTitle": "Código (Ctrl+E)",
       "linkTitle": "Link (Ctrl+K), somente na descrição",
       "listTitle": "Lista (Ctrl+Shift+8), apenas na descrição",
-      "modeLabel": "Como escrever o título e a descrição",
-      "richMode": "Texto formatado",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formato oculto",
-      "hiddenFormatTitle": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Endereço do link",
       "addLink": "Adicionar",
@@ -35646,7 +35647,12 @@
       "modeLabel": "O aluno precisa concluir",
       "modeAll": "Todos",
       "modeAny": "Algum",
-      "prerequisitesHint": "O que o aluno precisa concluir antes de poder começar este desafio.",
+      "prerequisitesHint": "Selecione o desafio ou a unidade que desbloqueia este nó.",
+      "examMode": "Modo prova",
+      "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
+      "examGoToRules": "Defina em Regras",
+      "examNoLives": "Uma prova é feita sem vidas.",
+      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",
