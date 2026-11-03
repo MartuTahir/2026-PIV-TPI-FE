@@ -229,6 +229,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
             m => m.CourseHtmlPageViewPageComponent,
           ),
+        // «Marcar como leído» registers the reading through the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
@@ -262,6 +264,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
           ),
+        // «Marcar como leído» registers the reading through the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       {
         path: 'repositories/:contentId/file',
