@@ -1490,6 +1490,34 @@
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
       "xpBoostMarketLink": "Get more in the marketplace"
+    },
+    "inline": {
+      "title": "Student answer",
+      "failed": "We could not load the student answer",
+      "failedBody": "Try again in a few seconds.",
+      "bugs": {
+        "hint": "The lines the student marked: underlined in green when they match a bug and in red when they do not. Press and hold the eye to see the correct answers.",
+        "revealHint": "You are seeing the bugs you marked when you created the challenge. Release the button to go back to the student answer.",
+        "reveal": "Press and hold to see the correct answers",
+        "revealing": "Showing the correct answers",
+        "summary": "Marked ranges: {{ marked }}. Right: {{ right }}. Wrong: {{ wrong }}. Bugs in the challenge: {{ bugs }}.",
+        "none": "The student did not mark any line.",
+        "keySummary": "Bugs in the challenge: {{ bugs }}.",
+        "codeLabel": "Code with the lines the student marked",
+        "keyCodeLabel": "Code with the bugs of the challenge",
+        "rightTag": "Right",
+        "wrongTag": "Wrong",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Hover over a blank or focus it to see whether the answer is right.",
+        "summary": "Right blanks: {{ right }} of {{ total }}.",
+        "right": "The answer is right",
+        "wrong": "The right answer was {{ expected }}",
+        "empty": "No answer",
+        "blankRight": "Blank {{ n }}: {{ answer }}. The answer is right.",
+        "blankWrong": "Blank {{ n }}: {{ answer }}. The right answer was {{ expected }}."
+      }
     }
   },
   "challengeForm": {
@@ -27892,7 +27920,15 @@
       "blankRight": "Blank {{ n }}: right",
       "blankWrong": "Blank {{ n }}: wrong",
       "loading": "Loading the result…",
-      "failed": "The result could not be loaded."
+      "failed": "The result could not be loaded.",
+      "rightCount": "Right: {{ n }}",
+      "wrongCount": "Wrong: {{ n }}",
+      "ruleAllOrNothingBugs": "All-or-nothing grading: the grade is 100 only when the marked ranges match the bugs of the challenge exactly. With one range too many or too few, the grade is 0.",
+      "ruleAllOrNothingBlanks": "All-or-nothing grading: the grade is 100 only when every blank is right. With one wrong blank, the grade is 0.",
+      "ruleProportional": "Proportional grading: the grade is the percentage of right blanks.",
+      "answerOptions": "Block answers: the student picked each blank from the code blocks the teacher defined.",
+      "answerWritten": "Written answers: the student wrote the code of each blank.",
+      "answerMixed": "Mixed answers: some blanks were filled with blocks the teacher defined and others were written."
     },
     "submit": {
       "title": "Submission",

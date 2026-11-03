@@ -1490,6 +1490,34 @@
       "barTotal": "Total {{ value }} de 100",
       "reward": "Recompensa",
       "xpBoostMarketLink": "Obter mais no mercado"
+    },
+    "inline": {
+      "title": "Resposta do aluno",
+      "failed": "Não conseguimos carregar a resposta do aluno",
+      "failedBody": "Tente novamente em alguns segundos.",
+      "bugs": {
+        "hint": "As linhas que o aluno marcou: sublinhadas em verde as que coincidem com um bug e em vermelho as que não. Mantenha o olho pressionado para ver as respostas corretas.",
+        "revealHint": "Você está vendo os bugs que marcou ao criar o desafio. Solte o botão para voltar à resposta do aluno.",
+        "reveal": "Mantenha pressionado para ver as respostas corretas",
+        "revealing": "Mostrando as respostas corretas",
+        "summary": "Intervalos marcados: {{ marked }}. Corretos: {{ right }}. Incorretos: {{ wrong }}. Bugs do desafio: {{ bugs }}.",
+        "none": "O aluno não marcou nenhuma linha.",
+        "keySummary": "Bugs do desafio: {{ bugs }}.",
+        "codeLabel": "Código com as linhas que o aluno marcou",
+        "keyCodeLabel": "Código com os bugs do desafio",
+        "rightTag": "Correto",
+        "wrongTag": "Incorreto",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Passe o mouse sobre uma lacuna ou foque nela para ver se a resposta está correta.",
+        "summary": "Lacunas corretas: {{ right }} de {{ total }}.",
+        "right": "A resposta está correta",
+        "wrong": "A resposta correta era {{ expected }}",
+        "empty": "Sem resposta",
+        "blankRight": "Lacuna {{ n }}: {{ answer }}. A resposta está correta.",
+        "blankWrong": "Lacuna {{ n }}: {{ answer }}. A resposta correta era {{ expected }}."
+      }
     }
   },
   "challengeForm": {
@@ -15734,7 +15762,6 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
-      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
@@ -28025,7 +28052,15 @@
       "blankRight": "Lacuna {{ n }}: correta",
       "blankWrong": "Lacuna {{ n }}: incorreta",
       "loading": "Carregando o resultado…",
-      "failed": "O resultado não pôde ser carregado."
+      "failed": "O resultado não pôde ser carregado.",
+      "rightCount": "Acertos: {{ n }}",
+      "wrongCount": "Erros: {{ n }}",
+      "ruleAllOrNothingBugs": "Correção tudo ou nada: a nota é 100 só se os intervalos marcados coincidirem exatamente com os bugs do desafio. Com um intervalo a mais ou a menos, a nota é 0.",
+      "ruleAllOrNothingBlanks": "Correção tudo ou nada: a nota é 100 só se todas as lacunas estiverem corretas. Com uma lacuna incorreta, a nota é 0.",
+      "ruleProportional": "Correção proporcional: a nota é a porcentagem de lacunas corretas.",
+      "answerOptions": "Resposta com blocos: o aluno escolheu cada lacuna entre os blocos de código definidos pelo docente.",
+      "answerWritten": "Resposta escrita: o aluno escreveu o código de cada lacuna.",
+      "answerMixed": "Resposta mista: algumas lacunas foram preenchidas com blocos definidos pelo docente e outras foram escritas."
     },
     "submit": {
       "title": "Entrega",
