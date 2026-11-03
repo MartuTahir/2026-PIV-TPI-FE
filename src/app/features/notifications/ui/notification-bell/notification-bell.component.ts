@@ -25,7 +25,6 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { valueOr } from '../../../../core/http';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
@@ -142,11 +141,9 @@ export class NotificationBellComponent {
   readonly routePrefix = input('');
 
   private readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
-  private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
+  private readonly pendingInvitations = this.invitationsApi.pending(computed(() => false));
   /** Pending course-group invites, shown on the invitations shortcut. */
-  protected readonly invitationCount = computed(() =>
-    this.isStudent() ? (valueOr(this.pendingInvitations, undefined)?.length ?? 0) : 0,
-  );
+  protected readonly invitationCount = computed(() => 0);
 
   /**
    * Chat notices stay in the list only for a role that has the panel. Anyone else
