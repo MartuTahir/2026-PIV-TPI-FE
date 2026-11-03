@@ -1529,6 +1529,8 @@
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
     "backToCourse": "Voltar ao curso",
+    "backToNode": "Voltar ao nó",
+    "cancelToNode": "Cancelar e voltar ao nó",
     "courseCrumb": "Curso",
     "backToList": "Voltar à lista",
     "close": "Fechar",
@@ -8022,25 +8024,13 @@
         "hearts": "Baú de Vidas"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Podem ser escolhidas",
-          "blocked": "Não podem ser escolhidas"
-        },
         "state": {
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "soldOut": "esgotada",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — indisponível: {{ reason }}",
-        "keptOption": "{{ name }} — a cópia salva é mantida",
         "blocked": {
           "TTL_BOOST": "boost por tempo",
           "INCOMPLETE": "configuração incompleta"
-        },
-        "rowError": {
-          "blocked": "Esta oferta não pode ser prêmio ({{ reason }}). Escolha outra.",
-          "rejected": "O mercado não aceitou esta oferta como prêmio. Escolha outra."
         },
         "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
         "createOffer": "Criar uma oferta",
@@ -8076,8 +8066,6 @@
         "editTitle": "Editar baú",
         "editSubtitle": "Modifique a configuração do baú.",
         "backToSection": "Voltar para baús",
-        "createFailedTitle": "Não foi possível criar o baú",
-        "editFailedTitle": "Não foi possível atualizar o baú",
         "loadFailedTitle": "Não foi possível carregar os baús",
         "readOnlyTitle": "Modo somente leitura",
         "readOnlyCreate": "Você não tem permissão para criar baús neste curso.",
@@ -8144,54 +8132,18 @@
         },
         "form": {
           "nameLabel": "Nome do baú",
-          "namePlaceholder": "Ex. Baú da Fortuna",
-          "descriptionLabel": "Descrição",
-          "descriptionPlaceholder": "Explique brevemente o que este baú oferece...",
           "priceLabel": "Preço em moedas",
           "pricePlaceholder": "Ex. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades aos estudantes",
-          "showProbabilitiesHint": "Os estudantes poderão ver as probabilidades de cada prêmio antes de abrir o baú.",
-          "weightsSectionTitle": "Pesos de raridade",
-          "weightsSectionDescription": "Distribua os pesos para cada categoria de raridade (padrão 60/25/12/3).",
-          "weightCommon": "Comum",
-          "weightRare": "Rara",
-          "weightEpic": "Épica",
-          "weightLegendary": "Lendária",
-          "limitSectionTitle": "Limite de compra",
-          "limitEnable": "Definir limite de compra por estudante",
-          "limitMaxLabel": "Quantidade máxima",
           "limitMaxError": "Digite um número inteiro de 1 a 999.",
-          "limitPeriodLabel": "Período",
-          "prizesSectionTitle": "Prêmios disponíveis",
-          "prizesSectionDescription": "Selecione ofertas do curso do tipo equipamento ou vida para incluir como prêmios.",
-          "addPrize": "Adicionar prêmio",
-          "selectOfferPlaceholder": "Selecionar oferta...",
-          "noOffersAvailable": "Não há ofertas de equipamento ou vida disponíveis neste curso.",
-          "prizeOffer": "Oferta",
-          "offerOption": "{{ name }} ({{ price }} moedas)",
-          "prizeRarity": "Raridade",
           "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
-          "prizeProbability": "Probabilidade",
-          "removePrize": "Remover prêmio",
-          "saveDraft": "Salvar rascunho",
-          "saveChanges": "Salvar alterações",
           "publishNow": "Salvar e publicar",
           "warningsTitle": "Avisos de configuração",
-          "conflictTitle": "Conflito de versão",
-          "conflictMessage": "O baú foi modificado por outro usuário.",
-          "reload": "Recarregar",
-          "cancel": "Cancelar",
-          "saveSuccess": "Baú salvo com sucesso.",
-          "noPrizesError": "O baú precisa de pelo menos um prêmio.",
-          "weightRangeError": "Digite um número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 moedas.",
           "limitMaxHint": "De 1 a 999.",
-          "addCoinsPrize": "Adicionar prêmio de moedas",
-          "prizeColumn": "Prêmio",
           "coinAmountLabel": "Quantidade de moedas",
           "coinAmountHint": "De 1 a 999.999 moedas.",
-          "coinAmountError": "Digite um número inteiro de 1 a 999.999.",
-          "coinsUnavailable": "Os prêmios de moedas ainda não estão habilitados. Remova este prêmio ou escolha uma oferta."
+          "coinAmountError": "Digite um número inteiro de 1 a 999.999."
         },
         "list": {
           "countOne": "1 baú",
@@ -8339,10 +8291,6 @@
           "rarities": "Raridades",
           "review": "Revisar"
         },
-        "pending": {
-          "rarities": "Aqui você vai definir o peso de cada raridade. Esta etapa ainda não está disponível.",
-          "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
-        },
         "frozenNotice": "Os prêmios e pesos de raridade ficam fixos porque este baú já foi publicado.",
         "data": {
           "title": "Dados do baú",
@@ -8397,6 +8345,31 @@
             "add": "Adicionar moedas"
           }
         },
+        "rarities": {
+          "description": "Ao abrir o baú, primeiro é sorteada uma raridade pelo seu peso e depois um prêmio dessa raridade, com chances iguais.",
+          "moveHint": "Mova um prêmio com as setas ou arrastando-o.",
+          "weightLabel": "Peso",
+          "weightAria": "Peso de {{ rarity }}",
+          "weightError": "Digite um número inteiro de 0 a {{ max }}.",
+          "nothingToDraw": "Nenhuma raridade com prêmios tem peso: o baú não pode ser sorteado. Dê peso a uma raridade com prêmios ou mova um prêmio para uma raridade com peso.",
+          "resetWeights": "Restaurar pesos",
+          "weightsReset": "Pesos restaurados para 60, 25, 12 e 3.",
+          "resuggestAll": "Voltar ao sugerido",
+          "allResuggested": "Todos os prêmios voltaram à raridade sugerida.",
+          "suggested": "Sugerida",
+          "picked": "Escolhida · sugerida: {{ rarity }}",
+          "pickedNoSuggestion": "Escolhida",
+          "resetPrize": "Voltar {{ name }} à raridade sugerida, {{ rarity }}",
+          "moveDown": "Baixar {{ name }} para {{ rarity }}",
+          "moveUp": "Subir {{ name }} para {{ rarity }}",
+          "moved": "{{ name }} passou para {{ rarity }}: {{ probability }}.",
+          "movedNoDraw": "{{ name }} passou para {{ rarity }}.",
+          "share": "{{ share }} do sorteio",
+          "empty": "Sem prêmios: este peso fica fora do sorteio",
+          "countNone": "Sem prêmios",
+          "dropHint": "Solte um prêmio aqui",
+          "probabilityLabel": "Probabilidade:"
+        },
         "help": {
           "showProbabilities": {
             "title": "Mostrar probabilidades",
@@ -8430,6 +8403,55 @@
           "prizesRequired": "Escolha pelo menos um prêmio para o baú.",
           "prizesTooMany": "Um baú pode ter até {{ max }} prêmios.",
           "prizesBlocked": "Remova {{ names }}: boosts por tempo não podem ser prêmio."
+        },
+        "review": {
+          "hint": "Revise o baú antes de salvá-lo ou publicá-lo. Para mudar algo, volte à sua etapa com as etapas acima.",
+          "hintFrozen": "Revise o baú antes de salvar as alterações. Para mudar algo, volte à sua etapa com as etapas acima.",
+          "statusNew": "Não salvo",
+          "probabilitiesLabel": "Probabilidades",
+          "probabilitiesShown": "Visíveis para os estudantes",
+          "probabilitiesHidden": "Ocultas para os estudantes",
+          "warningsTitle": "Avisos",
+          "warningsHint": "Não impedem salvar nem publicar o baú.",
+          "noWarnings": "Sem avisos",
+          "publishConfirmMessage": "O baú vai aparecer na loja do curso. A partir desse momento seus prêmios e pesos ficam fixos.",
+          "actions": {
+            "saveDraft": "Salvar rascunho",
+            "saveChanges": "Salvar alterações",
+            "publish": "Publicar baú",
+            "deactivate": "Desativar",
+            "reactivate": "Reativar",
+            "saving": "Salvando…",
+            "publishing": "Publicando…",
+            "deactivating": "Desativando…",
+            "reactivating": "Reativando…",
+            "reloading": "Recarregando…"
+          },
+          "reload": "Recarregar baú",
+          "failedTitle": {
+            "saveDraft": "Não conseguimos salvar o rascunho",
+            "saveChanges": "Não conseguimos salvar as alterações",
+            "publish": "Não conseguimos publicar o baú",
+            "deactivate": "Não conseguimos desativar o baú",
+            "reactivate": "Não conseguimos reativar o baú",
+            "reload": "Não conseguimos recarregar o baú"
+          },
+          "failed": {
+            "saveDraft": "O rascunho não foi salvo. Tente de novo em alguns segundos.",
+            "saveChanges": "As alterações não foram salvas. Tente de novo em alguns segundos."
+          },
+          "versionConflict": "Alguém salvou alterações neste baú enquanto você o editava. Recarregue-o para ver a versão atual: o que você mudou aqui não foi salvo.",
+          "stateConflict": "Alguém publicou, desativou ou reativou o baú enquanto você o tinha aberto. Recarregue-o para ver como ficou: se você tinha mudado algo aqui, não foi salvo.",
+          "savedNote": "As alterações, sim, foram salvas.",
+          "fieldsRejected": "O Mercado não aceitou alguns dados. Marcamos na sua etapa: corrija-os e tente de novo.",
+          "fieldRejected": "O Mercado não aceitou este valor. Revise-o e tente de novo.",
+          "refusedPrizes": "Prêmios que não podem ser dados: {{ names }}.",
+          "reloadedTitle": "Carregamos a versão salva do baú",
+          "reloadedMessage": "O que você tinha mudado não foi salvo. Revise o baú e salve-o de novo.",
+          "saved": {
+            "saveDraft": "Você salvou “{{ name }}” como rascunho.",
+            "saveChanges": "Você salvou as alterações de “{{ name }}”."
+          }
         }
       }
     }
@@ -10992,7 +11014,15 @@
       "distribution": {
         "title": "Distribuição por estrelas",
         "oneStar": "1 estrela",
-        "stars": "{{ count }} estrelas"
+        "stars": "{{ count }} estrelas",
+        "chartCaption": "Quantidade de respostas por estrelas"
+      },
+      "npsChart": {
+        "title": "Distribuição do NPS",
+        "caption": "Quantidade de respostas de promotores, neutros e detratores",
+        "promoters": "Promotores",
+        "passives": "Neutros",
+        "detractors": "Detratores"
       },
       "empty": {
         "title": "Sem KPIs",
@@ -12954,8 +12984,7 @@
           "clearSearch": "Limpar busca",
           "adjustmentInfo": "Informações do ajuste",
           "confirmTitle": "Criar este parâmetro do sistema?",
-          "confirmMessage": "É um parâmetro do sistema. Revise o valor inicial antes de continuar.",
-          "courseDisabledHint": "A criação de parâmetros só é permitida em Parâmetros do sistema."
+          "confirmMessage": "É um parâmetro do sistema. Revise o valor inicial antes de continuar."
         },
         "help": {
           "catalog": {
@@ -19454,14 +19483,16 @@
           "body": "Corpo",
           "back": "Costas",
           "hands": "Mãos",
-          "pet": "Animal de estimação"
+          "pet": "Animal de estimação",
+          "dialogue": "Diálogo"
         },
         "categoryHint": {
           "head": "Rosto, cabelo, barba e acessórios",
           "body": "Armadura, classe, calças e botas",
           "back": "Mochila, capa e guitarra",
           "hands": "Armas, periféricos e acessórios em mãos",
-          "pet": "Companheiros voadores e terrestres"
+          "pet": "Companheiros voadores e terrestres",
+          "dialogue": "Frases que seu personagem diz ao interagir com os alunos"
         },
         "subtab": {
           "headStyle": "Rosto / Classe",
@@ -19662,7 +19693,17 @@
           "skeletonRogue": "Esqueleto ladino",
           "skeletonMinion": "Esqueleto minion",
           "mannequin": "Manequim"
-        }
+        },
+        "dialogueTitle": "Frases do seu personagem",
+        "dialogueSubtitle": "Configure até 3 frases. Quando os alunos falarem com seu personagem no mapa, uma será dita ao acaso.",
+        "dialogueLabel1": "Diálogo 1 (padrão)",
+        "dialogueLabel2": "Diálogo 2 (opcional)",
+        "dialogueLabel3": "Diálogo 3 (opcional)",
+        "dialoguePlaceholder": "Escreva uma frase aqui (máximo 200 caracteres)...",
+        "defaultGreeting": "Olá!",
+        "defaultGreetingWithName": "Olá, eu sou {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Falha ao salvar o personagem. Verifique sua conexão e tente novamente."
       },
       "backToCourse": "Voltar ao curso",
       "sceneAria": "Cenário 3D interativo do cais",
@@ -22282,6 +22323,7 @@
     "saveContent": "Salvar conteúdo",
     "saveAndReturn": "Salvar conteúdo e voltar ao catálogo",
     "saveAndReturnToCourse": "Salvar e voltar ao curso",
+    "saveAndReturnToNode": "Salvar e voltar ao nó",
     "saveAndReturnToCatalog": "Salvar e voltar ao catálogo",
     "addFileTitle": "Adicionar arquivo",
     "addProjectFileTitle": "Adicionar arquivo ao projeto",
@@ -25081,7 +25123,7 @@
       "unavailable": "O serviço de desafios não está respondendo no momento. Tente de novo em alguns segundos.",
       "generic": "Ocorreu um problema ao preparar sua tentativa. Tente novamente em alguns instantes.",
       "gitNotConfigured": "Você deve configurar sua conta {{ provider }} primeiro.",
-      "preparing": "Este desafio ainda está sendo preparado. Tente novamente em um ou dois minutos."
+      "preparing": "Este desafio ainda não está disponível para iniciar uma tentativa. Se continuar assim, peça ao seu professor para publicá-lo."
     },
     "linkGitAccount": "Vincular minha conta"
   },
@@ -27562,8 +27604,10 @@
     "statementPreviewTab": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",
+    "exitNode": "Voltar ao nó",
     "exitBlockedPrompt": "Há um prompt de IA aguardando sua aprovação. Revise e aprove para sair.",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
+    "exitNodeHint": "Fecha a edição e volta ao nó do roadmap. Se houver alterações não salvas, pergunta antes.",
     "exitChallenges": "Voltar à edição",
     "exitChallengesHint": "Fecha o editor e volta aos dados básicos do desafio. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",

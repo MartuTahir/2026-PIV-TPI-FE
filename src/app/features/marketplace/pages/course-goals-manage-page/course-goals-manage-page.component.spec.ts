@@ -1351,7 +1351,7 @@ describe('CourseGoalsManagePageComponent', () => {
         });
       await settle();
       const [triggerA, triggerB] = Array.from(
-        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card .card-actions button'),
       ).filter(b => b.textContent?.trim() === 'Publicar meta');
 
       // A: opened and dismissed, so focus sits on A's button.

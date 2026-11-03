@@ -337,8 +337,9 @@
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
         [class.hud-dialogue-beside-contents]="contentsOpen()"
-        [speaker]="talk.character.name | t"
+        [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
+        [avatarConfig]="talk.avatarConfig ?? null"
         [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
@@ -806,7 +807,11 @@
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.name | t"
+        [characterName]="
+          npc.role === 'professor' && npc.character.displayName
+            ? ('courses.harbor.hud.professorPrefix' | t: { name: npc.character.displayName })
+            : (npc.character.displayName ?? (npc.character.name | t))
+        "
         (talk)="openTalk()"
       />
     } @else if (nearMarket()) {

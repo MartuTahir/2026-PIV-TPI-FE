@@ -28,7 +28,8 @@
   }
   <!-- One row per option: the mark on the left says which ones are right. -->
   <ol #optionsList class="options-list">
-    @for (opt of options(); track $index) {
+    @for (optionId of optionIds(); track optionId) {
+      @let opt = options()[$index];
       <li
         class="option-row"
         [class.is-correct]="isCorrect($index)"

@@ -9,6 +9,8 @@ export interface PracticalLaunchProgress {
   readonly failure: string | null;
   /** The refusal is fixed by linking a Git account in the profile, not by retrying alone. */
   readonly gitLinkRequired?: boolean;
+  /** Retrying will not help by itself (e.g. the challenge is not published), so it is not the main action. */
+  readonly retryIsSecondary?: boolean;
   /**
    * Whether the node lets this attempt use the assistant, as the gate answered it. Absent while
    * the gate was not consulted, so the screen says nothing it does not know.
@@ -190,6 +192,7 @@ export class PracticalLaunchHandoff {
       phase: 'preparing',
       failure: null,
       gitLinkRequired: false,
+      retryIsSecondary: false,
     }));
   }
 
@@ -197,9 +200,16 @@ export class PracticalLaunchHandoff {
    * The request was refused.
    * @param failure the reason, in words
    * @param gitLinkRequired whether the student must link a Git account before trying again
+   * @param retryIsSecondary whether retrying alone is unlikely to help, so it is demoted
    */
-  fail(failure: string, gitLinkRequired = false): void {
-    this.updateProgress(current => ({ ...current, phase: 'failed', failure, gitLinkRequired }));
+  fail(failure: string, gitLinkRequired = false, retryIsSecondary = false): void {
+    this.updateProgress(current => ({
+      ...current,
+      phase: 'failed',
+      failure,
+      gitLinkRequired,
+      retryIsSecondary,
+    }));
   }
 
   /**
