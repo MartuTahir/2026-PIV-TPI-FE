@@ -261,8 +261,6 @@ interface TechnologyRow {
   readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
-  /** Whether the reason is a half of the composition already taken, which is not painted. */
-  readonly reasonIsBlocker: boolean;
   readonly picked: boolean;
   readonly disabled: boolean;
   /** The option alone, as the kit radio group takes it (a mutable list). */
@@ -970,7 +968,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           : blocked != null
             ? this.blockReason(blocked)
             : '',
-      reasonIsBlocker: !blockedByModality && blocked != null,
       picked: row.checked,
       disabled,
       radio: [{ value: row.id, label, disabled }],
@@ -1092,6 +1089,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () =>
       this.form.selection.chosenFunction() ?? this.form.selection.result()?.executionFunction ?? '',
   );
+  /**
+   * Whether the function control can be offered at all. Both halves taken means the language fits
+   * nowhere in this composition, so the control would be dead: the row keeps its badge instead.
+   */
+  readonly offersFunctionChoice = computed(() => this.form.selection.functionBlocks().length < 2);
   /**
    * Technologies that answer what the backend asked (the backend a frontend needs), each offered
    * as one short action. Any other question is only explained by the state.
