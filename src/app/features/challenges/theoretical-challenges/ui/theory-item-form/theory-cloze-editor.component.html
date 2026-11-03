@@ -51,7 +51,7 @@
   }
   <!-- One card per gap, in the order they appear in the text. -->
   <ol class="row-list">
-    @for (blank of blanks(); track $index; let b = $index) {
+    @for (blank of blanks(); track blank.id; let b = $index) {
       <li class="sub-card">
         <div class="sub-card-head cloze-blank-head">
           <span class="row">
@@ -80,7 +80,8 @@
         }
         @switch (blank.type) {
           @case ('MULTIPLE_CHOICE') {
-            @for (opt of blank.options; track $index; let j = $index) {
+            @for (optionId of blank.optionIds; track optionId; let j = $index) {
+              @let opt = blank.options[j];
               <div class="row">
                 <button
                   type="button"
@@ -143,7 +144,8 @@
             />
           }
           @case ('SHORT_ANSWER') {
-            @for (answer of blank.answers; track $index; let j = $index) {
+            @for (answerId of blank.answerIds; track answerId; let j = $index) {
+              @let answer = blank.answers[j];
               <div class="row">
                 <generic-input
                   [placeholder]="'theoryForm.acceptedN' | t: { n: j + 1 }"

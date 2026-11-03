@@ -425,6 +425,14 @@
   color: var(--tpi-danger);
 }
 
+/* A resource was published (editor hosted on a page): confirmed in the action bar. */
+.published-note {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
 @media (width >= 640px) {
   .field-grid {
     grid-template-columns: 1fr 1fr;

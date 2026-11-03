@@ -2289,6 +2289,19 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
+  it('names the roadmap node as the way back when a node opened the flow', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', nodeUnitId: 'unit-7', returnUrl: RETURN_URL }),
+    );
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.backLabelKey()).toBe('challengeForm.backToNode');
+    expect(fixture.componentInstance.saveAndReturnLabelKey()).toBe(
+      'contentPage.saveAndReturnToNode',
+    );
+  });
+
   it('returns to the authoring return URL only after the content save succeeds', () => {
     useContext();
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
