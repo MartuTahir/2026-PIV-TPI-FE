@@ -19,6 +19,7 @@ import {
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
+import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
@@ -2153,6 +2154,45 @@ describe('PracticalReviewPageComponent', () => {
       expect(panel().querySelector('app-submission-code-viewer')).toBeNull();
       expect(panel().querySelector('.code-line-wrong')?.textContent).toContain('int a = 1;');
       expectNoGitReads();
+    });
+
+    it('lets the teacher adjust the grade of an inline answer, with no code review round', async () => {
+      const grades = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      const action = fixture.debugElement.query(By.directive(GradeAdjustActionComponent));
+      expect(action).not.toBeNull();
+      (action.componentInstance as GradeAdjustActionComponent).adjust.emit({
+        quality: 80,
+        reason: 'Marcó bien el bug principal.',
+      });
+      await tick();
+
+      const adjust = http.expectOne(grades);
+      expect(adjust.request.method).toBe('POST');
+      expect(adjust.request.body).toEqual({
+        quality: 80,
+        reason: 'Marcó bien el bug principal.',
+        code_review_id: null,
+      });
+      adjust.flush(
+        { adjustment_id: 'j1', grade_revision: 2 },
+        { status: 201, statusText: 'Created' },
+      );
+      await tick();
+      http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
+      http.expectOne(grades).flush({
+        attempt_id: 'a1',
+        current_revision: 2,
+        current_quality: 80,
+        required_minimums_met: null,
+        adjustments: [],
+      });
+      await tick();
+
+      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
     });
 
     it('shows the answer of each blank of a code completion answer', async () => {

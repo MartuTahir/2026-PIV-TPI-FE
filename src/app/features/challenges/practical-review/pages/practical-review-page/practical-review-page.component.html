@@ -71,6 +71,16 @@
             <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
             <app-help-hint [title]="tab.titleKey | t" [steps]="[tab.descriptionKey | t]" />
           </div>
+          <!-- The grade of an inline answer is adjusted next to the title: it has no code viewer to
+               hold it, and on the title row it costs no extra scroll. -->
+          @if (tab.id === 'technical' && inlineDelivery() && inlineReview()) {
+            <app-grade-adjust-action
+              [gradeAdjustments]="gradeInfo()"
+              [busy]="reviewBusy()"
+              [error]="reviewError()"
+              (adjust)="adjustGrade($event)"
+            />
+          }
         </header>
         @switch (tab.id) {
           @case ('summary') {
@@ -137,8 +147,9 @@
           @case ('technical') {
             @if (canInspectSubmission()) {
               <ng-container [ngTemplateOutlet]="codeContent" />
-              <!-- An inline answer is graded by rules, never run: there is no run data to report. -->
-              @if (!isSqlReview() && !inlineAnswer()) {
+              <!-- An inline answer is graded by rules, never run: there is no run data to report.
+                   Wait for the challenge type, so the notice does not flash for an inline one. -->
+              @if (!isSqlReview() && !inlineAnswer() && !codeChallenge.isLoading()) {
                 <ng-container [ngTemplateOutlet]="runContent" />
               }
             }

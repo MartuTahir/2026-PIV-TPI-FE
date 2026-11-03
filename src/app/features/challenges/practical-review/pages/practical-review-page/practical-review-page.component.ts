@@ -121,6 +121,7 @@ import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.c
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
+import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
 import { InlineBugReviewComponent } from '../../ui/inline-bug-review/inline-bug-review.component';
 import { InlineCompletionReviewComponent } from '../../ui/inline-completion-review/inline-completion-review.component';
 import {
@@ -257,6 +258,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     InlineResultComponent,
     InlineBugReviewComponent,
     InlineCompletionReviewComponent,
+    GradeAdjustActionComponent,
     GradingFeedbackComponent,
   ],
   templateUrl: './practical-review-page.component.html',
@@ -814,7 +816,11 @@ export class PracticalReviewPageComponent {
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
-  private readonly inlineResultResource = this.inlineApi.resultResource(this.inlineResultId);
+  // Quiet for the teacher: a refused read leaves the "correction unavailable" notice, never a toast.
+  private readonly inlineResultResource = this.inlineApi.resultResource(
+    this.inlineResultId,
+    this.isTeacher,
+  );
   /** The grade of an inline attempt, with the verdict of each item. */
   readonly inlineResult = computed(() => {
     const wire = this.inlineResultResource.hasValue()
@@ -1090,7 +1096,10 @@ export class PracticalReviewPageComponent {
     );
   }
 
-  /** Confirms a grade for the newest published round, apart from any publication. */
+  /**
+   * Confirms a grade for the newest published round, apart from any publication. An inline answer
+   * has no rounds, so its grade names none, as the back allows.
+   */
   adjustGrade(change: GradeChange): void {
     const attemptId = this.attemptId();
     if (!attemptId) return;
