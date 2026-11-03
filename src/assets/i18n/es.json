@@ -23229,6 +23229,16 @@
     "coinsBoostApplied": "El boost se aplicó a las monedas que ganaste."
   },
   "hexWorld": {
+    "emotes": {
+      "title": "Bailes",
+      "open": "Abrir los bailes",
+      "help": "Mantené B, elegí con el mouse y soltá para bailar",
+      "wheel": "Rueda de bailes",
+      "none": "Soltá para cancelar",
+      "page": "{{ page }} / {{ pages }}",
+      "chosen": "Baile elegido: {{ name }}",
+      "noneChosen": "Ningún baile elegido"
+    },
     "readingFailed": "No pudimos consultar tu progreso de lectura. Volvé a intentarlo para ver el estado actualizado.",
     "zoneLinks": "Zonas de esta isla",
     "zoneLinkBack": "Volver a {{ name }}",
