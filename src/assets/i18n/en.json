@@ -24773,6 +24773,7 @@
     }
   },
   "requirementsPicker": {
+    "pickedNodeCount": "{{ n }} selected",
     "subtitleNode": "Choose what the student completes before entering.",
     "subtitleUnit": "Choose what the student completes before entering.",
     "back": "Back",
