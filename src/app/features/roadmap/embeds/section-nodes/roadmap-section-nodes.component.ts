@@ -2282,7 +2282,9 @@ export class RoadmapSectionNodesComponent {
         this.store.updateAiUsage(nodeId, usesAi, close, failed);
       };
       const saveRules = (): void => {
-        if (r.ruleIds === undefined) {
+        // A recovery node keeps no rules: the store removes its prerequisites (and every reference
+        // to it) after the edit, so the rule the dialog still holds must not be written back.
+        if (dto.livesPolicy === 'RECOVERY' || r.ruleIds === undefined) {
           saveEffects();
           return;
         }

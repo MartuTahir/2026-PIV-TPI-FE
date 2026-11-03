@@ -70,15 +70,6 @@
                   <generic-icon [name]="challengeIconName(node)" [size]="20" />
                 </span>
                 <span class="node-copy">
-                  @if (node.type === 'boss') {
-                    <span
-                      class="exam-cloud"
-                      role="img"
-                      [attr.aria-label]="'roadmapLabels.nodeType.boss' | t"
-                    >
-                      <app-exam-cloud aria-hidden="true" />
-                    </span>
-                  }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-title">{{ node.name }}</span>
                   } @else if (studentNodeState(node) === 'available') {

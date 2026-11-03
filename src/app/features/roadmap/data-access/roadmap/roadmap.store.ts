@@ -45,7 +45,13 @@ import {
   zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
-import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  needsRuleTree,
+  replaceElement,
+  ruleLeaves,
+  withoutElement,
+} from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -1362,10 +1368,29 @@ export class RoadmapStore {
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
     this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
       next: saved => {
+        // A recovery node can own no rule and cannot be a prerequisite: the edit that turns it into
+        // one (or finds it still carrying rules) clears them, in its own rule and in the others'.
+        const cleanup =
+          dto.livesPolicy === 'RECOVERY' && this.recoveryCleanupNeeded(activityId, before);
         // An edit with nothing to write comes back as the node already on screen: it was not
         // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
-        if (before && sameData(saved, before)) {
+        if (before && sameData(saved, before) && !cleanup) {
           onOk();
+          return;
+        }
+        if (cleanup) {
+          this.clearRecoveryRules(
+            activityId,
+            () => {
+              this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+              onOk();
+            },
+            err => {
+              this.reload();
+              this.feedback.error(this.message(err, 'roadmapStore.recoveryRulesFailed'));
+              onError(err);
+            },
+          );
           return;
         }
         this.reload();
@@ -1381,6 +1406,80 @@ export class RoadmapStore {
           return;
         }
         this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
+      },
+    });
+  }
+
+  /**
+   * Whether a recovery node still carries rules a legacy edit left behind: its own, or the rules
+   * of other nodes that require it. A recovery node may have none of those.
+   */
+  private recoveryCleanupNeeded(activityId: string, before: Activity | undefined): boolean {
+    if (before?.livesPolicy !== 'RECOVERY') return true;
+    // A flat rule lives only in the connections; the tree lives in the activity.
+    if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
+    const ownTree = combinedRuleOf(before);
+    if (ownTree && ruleLeaves(ownTree).length > 0) return true;
+    return withSubsections(this.sections()).some(other => {
+      if (other.id === activityId) return false;
+      const rule = combinedRuleOf(other);
+      return (
+        prerequisitesOf(this.connections(), other.id).includes(activityId) ||
+        (!!rule && ruleLeaves(rule).includes(activityId))
+      );
+    });
+  }
+
+  /**
+   * Removes the rules that a recovery node cannot keep: its own prerequisites and every reference
+   * to it as a prerequisite of another node. One reload after the batch, so the screen shows the
+   * cleaned graph.
+   */
+  private clearRecoveryRules(
+    activityId: string,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    const requests: Observable<unknown>[] = [
+      this.port.updateRules(courseCohortId, activityId, 'AND', []),
+    ];
+    for (const other of withSubsections(this.sections()).flatMap(section => section.activities)) {
+      if (other.id === activityId) continue;
+      const rule = combinedRuleOf(other);
+      const flat = prerequisitesOf(this.connections(), other.id);
+      const inTree = !!rule && ruleLeaves(rule).includes(activityId);
+      if (!inTree && !flat.includes(activityId)) continue;
+      if (inTree) {
+        const pruned = withoutElement(rule, activityId);
+        requests.push(
+          needsRuleTree(pruned)
+            ? this.port.updateRuleTree(courseCohortId, other.id, pruned)
+            : this.port.updateRules(courseCohortId, other.id, pruned.op, ruleLeaves(pruned)),
+        );
+        continue;
+      }
+      requests.push(
+        this.port.updateRules(
+          courseCohortId,
+          other.id,
+          other.prerequisiteMode ?? 'AND',
+          flat.filter(id => id !== activityId),
+        ),
+      );
+    }
+    forkJoin(requests).subscribe({
+      next: () => {
+        this.reload();
+        onOk();
+      },
+      error: err => {
+        this.reload();
         onError(err);
       },
     });

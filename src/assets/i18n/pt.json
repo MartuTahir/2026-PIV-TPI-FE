@@ -24827,6 +24827,7 @@
     "networkFailed": "A conexão não pôde ser estabelecida. Verifique sua conexão e tente a ação novamente.",
     "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso.",
     "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode removê-lo nem mudar o perfil.",
+    "recoveryRulesFailed": "O nó ficou como recuperação, mas não foi possível remover seus pré-requisitos. Revise as regras da unidade e tente novamente.",
     "templateOk": "Roteiro criado a partir do template",
     "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo."
   },

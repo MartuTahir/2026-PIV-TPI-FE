@@ -78,7 +78,6 @@ import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
 import { LIVES_POLICY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
-import { ExamCloudComponent } from '../../../roadmap/ui/exam-cloud/exam-cloud.component';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -119,7 +118,6 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     SectionResourceListComponent,
     TPipe,
     ChallengeEntryConfirmComponent,
-    ExamCloudComponent,
   ],
   templateUrl: './section-resources-container.component.html',
   styleUrl: './section-resources-container.component.css',

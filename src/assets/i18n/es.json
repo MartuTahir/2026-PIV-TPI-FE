@@ -24827,6 +24827,7 @@
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
     "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso.",
     "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés quitarlo ni cambiarle el perfil.",
+    "recoveryRulesFailed": "El nodo quedó como recuperación, pero no pudimos quitar sus prerrequisitos. Revisá las reglas de la unidad y volvé a intentar.",
     "templateOk": "Roadmap creado a partir de la plantilla",
     "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
   },

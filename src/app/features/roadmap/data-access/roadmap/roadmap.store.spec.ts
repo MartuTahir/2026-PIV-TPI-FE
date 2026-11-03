@@ -2093,6 +2093,26 @@ describe('RoadmapStore', () => {
     });
   });
 
+  describe('a node turned into recovery', () => {
+    it('clears its own prerequisites and removes it from the rules of other nodes', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const [, second, third] = section.activities.filter(isEditableActivity);
+      // The seed chains its nodes: second requires the first, third requires second.
+      expect(store.connections().filter(c => c.nodeDestinationId === second.id)).toHaveLength(1);
+      expect(store.connections().filter(c => c.nodeDestinationId === third.id)).toHaveLength(1);
+
+      const onOk = vi.fn();
+      store.editActivity(section.id, second.id, { ...second, livesPolicy: 'RECOVERY' }, onOk);
+
+      const saved = store.sectionById(section.id)?.activities.find(a => a.id === second.id);
+      expect(saved?.livesPolicy).toBe('RECOVERY');
+      expect(store.connections().some(c => c.nodeDestinationId === second.id)).toBe(false);
+      expect(store.connections().some(c => c.nodeDestinationId === third.id)).toBe(false);
+      expect(onOk).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('moveActivityTo() preserves prerequisite rules', () => {
     function openUnit(): { section: Section; first: Activity; second: Activity; third: Activity } {
       store.open(COURSE_SEED_ID);

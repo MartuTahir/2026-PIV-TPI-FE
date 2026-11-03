@@ -24827,6 +24827,7 @@
     "networkFailed": "A connection could not be established. Check your connection and try the action again.",
     "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course.",
     "lastRecoveryNode": "The course needs at least one recovery node: you cannot remove it or change its profile.",
+    "recoveryRulesFailed": "The node is now a recovery one, but its prerequisites could not be removed. Check the unit rules and try again.",
     "templateOk": "Roadmap created from the template",
     "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
   },
