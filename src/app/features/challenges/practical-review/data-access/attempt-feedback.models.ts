@@ -454,8 +454,9 @@ export const NODE_ATTEMPT_STATES = [
 ] as const;
 
 /**
- * `GET /engine-challenge/courses/{courseId}/students/me/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
- * of Motor: which attempt counts for the node, by the challenge rule, and the attempts left.
+ * `GET /engine-challenge/courses/{courseId}/students/{studentId}/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
+ * of Motor (`students/me` for the signed-in student): which attempt counts for the node, by the
+ * challenge rule, and the attempts left.
  */
 export interface NodeCountedAttempt {
   state: string;
@@ -473,7 +474,7 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
-  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  /** The reviewed student, when the caller is not its owner; absent reads the caller's own. */
   studentId?: string;
 }
 
