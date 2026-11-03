@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericTable,
@@ -44,6 +44,7 @@ const UNREADABLE_AMOUNT = '—';
       [caption]="'admin.aiConsumption.users.coursesCaption' | t"
       rowKey="key"
       (sortChange)="onSortChange($event.key, $event.direction)"
+      (rowClick)="open($event)"
     >
       <ng-template genericTableCell="course" let-row>
         <a
@@ -83,6 +84,7 @@ const UNREADABLE_AMOUNT = '—';
 })
 export class CoursesTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Courses of the page, already in the order the page sorted them. */
@@ -138,6 +140,11 @@ export class CoursesTableComponent {
       { key: 'tokens', header: this.t('tokens'), align: 'right', sortable: true },
     ];
   });
+
+  /** The whole row opens the course; the link stays for keyboard and screen readers. */
+  protected open(row: GenericTableRow): void {
+    void this.router.navigate(['/admin/ai-consumption/users/course', row['key']]);
+  }
 
   /** Reports the column and direction the admin picked on a header. */
   protected onSortChange(key: string, direction: string): void {

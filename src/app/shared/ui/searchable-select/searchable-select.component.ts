@@ -52,7 +52,7 @@ export function normalize(text: string): string {
   },
   template: `
     <div class="field tpi-field">
-      <label [for]="id + '-input'">
+      <label [for]="id + '-input'" [class.tpi-sr-only]="labelHidden()">
         {{ label() }}
         @if (required()) {
           <span class="field-required">({{ requiredText() }})</span>
@@ -335,6 +335,9 @@ export class SearchableSelectComponent {
   private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('inputRef');
 
   readonly label = input.required<string>();
+
+  /** Hides the label visually; it still names the control through `<label for>`. */
+  readonly labelHidden = input(false);
   readonly options = input<SearchableSelectOption[]>([]);
   /** Value of the picked option; empty when nothing is picked. */
   readonly value = input('');
