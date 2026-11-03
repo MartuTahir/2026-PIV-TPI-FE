@@ -1235,7 +1235,7 @@
           "useRegrade": "Usar esta nota",
           "finalLabel": "Nota de la solución (0 a 100)",
           "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
-          "reasonLabel": "Motivo de la nota",
+          "reasonLabel": "Motivo de la nota (opcional)",
           "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
           "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
           "adjustAction": "Ajustar nota",
@@ -1244,7 +1244,7 @@
           "minimums": {
             "failedNotice": "Este intento no cumplió los mínimos obligatorios del plan de corrección. Si solo cambiás la nota, el alumno va a seguir desaprobado.",
             "waiveLabel": "Aprobar aunque no cumpla los mínimos obligatorios",
-            "waiveNotice": "Vas a dispensar los mínimos obligatorios de este intento. Si la nota alcanza el umbral de aprobación, el alumno aprueba, recibe las monedas y la experiencia, y se desbloquean los desafíos que dependen de este. La decisión queda registrada con tu nombre y el motivo.",
+            "waiveNotice": "Vas a dispensar los mínimos obligatorios de este intento. Si la nota alcanza el umbral de aprobación, el alumno aprueba, recibe las monedas y la experiencia, y se desbloquean los desafíos que dependen de este. La decisión queda registrada con tu nombre y, si lo escribís, el motivo.",
             "confirmTitle": "¿Aprobar sin cumplir los mínimos?",
             "confirmMessage": "Revisá la nota y el motivo. Un ajuste posterior sin esta opción vuelve a aplicar los mínimos.",
             "confirmAction": "Aprobar igualmente"
@@ -1255,7 +1255,6 @@
               "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
             },
             "reason": {
-              "required": "El motivo es obligatorio para confirmar una nota.",
               "tooLong": "El motivo es demasiado largo (2000 caracteres como máximo)."
             }
           }
