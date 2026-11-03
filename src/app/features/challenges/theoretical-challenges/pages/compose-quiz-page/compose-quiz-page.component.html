@@ -560,7 +560,13 @@
             <app-theory-item-form
               class="editor-form"
               [type]="type"
-              [item]="state.key === null ? null : editorItem()"
+              [item]="
+                state.key === null
+                  ? type === state.seed?.type
+                    ? editorSeed()
+                    : null
+                  : editorItem()
+              "
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
               [courseHasAi]="courseHasAi()"
@@ -579,7 +585,13 @@
           </p>
         }
         @if (bankCreateError()) {
-          <generic-callout tone="danger" [title]="bankCreateError()" />
+          <generic-callout tone="danger" [title]="bankCreateError()">
+            @if (bankFailed()) {
+              <generic-button action variant="ghost" size="sm" (click)="recoverFailedQuestion()">
+                {{ 'myQuiz.bank.recoverQuestion' | t }}
+              </generic-button>
+            }
+          </generic-callout>
         }
       }
       @if (editorProblems().length) {

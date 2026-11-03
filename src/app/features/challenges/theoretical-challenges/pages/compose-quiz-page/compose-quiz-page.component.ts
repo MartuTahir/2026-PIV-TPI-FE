@@ -259,6 +259,8 @@ interface EditorState {
    * and added to the quiz, instead of waiting for the quiz to be saved as a unique question.
    */
   intoBank?: boolean;
+  /** A question that could not be created, put back so the professor can fix it and send it again. */
+  seed?: TheoryItemRequest;
 }
 
 /** The steps of the composition, in order. */
@@ -601,6 +603,10 @@ export class ComposeQuizPageComponent {
   readonly bankCreateError = signal('');
   /** The last question the drawer added to the quiz, so the editor that stays open can say so. */
   readonly bankAdded = signal('');
+  /** The last question the bank refused, with what the backend said of its fields, to write it again. */
+  readonly bankFailed = signal<{ request: TheoryItemRequest; fieldErrors: FieldErrors } | null>(
+    null,
+  );
   /** The form of a new category in the drawer. */
   readonly categoryFormOpen = signal(false);
   readonly categoryName = signal('');
@@ -1013,6 +1019,7 @@ export class ComposeQuizPageComponent {
       locked: selection.locked,
       pointsHidden: this.randomDraw(),
       excludedFromDraw: this.drawExcluded().includes(index + 1),
+      pendingBankWrite: selection.kind === 'bank' && !!selection.request,
     }));
   });
 
@@ -1154,6 +1161,12 @@ export class ComposeQuizPageComponent {
       : null;
   });
 
+  /** The question put back after the bank refused it: the form of its type starts from it. */
+  readonly editorSeed = computed<TheoryItem | null>(() => {
+    const seed = this.editor()?.seed;
+    return seed ? itemFromRequest(seed) : null;
+  });
+
   /** Whether the bank question the editor opened failed to load, so it can be retried. */
   readonly editorLoadFailed = computed(() => {
     const state = this.editor();
@@ -1188,6 +1201,10 @@ export class ComposeQuizPageComponent {
       if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
     });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    // A category error belongs to the form that showed it: closing the form or the drawer drops it.
+    effect(() => {
+      if (!this.categoryFormOpen() || !this.bankOpen()) this.categoryError.set('');
+    });
     effect(() => {
       this.i18n.lang();
       // Embedded, the page that holds it names the tab.
@@ -1686,6 +1703,22 @@ export class ComposeQuizPageComponent {
     this.closeEditor();
   }
 
+  /** Opens the editor again with the question the bank refused, so it is not written from scratch. */
+  recoverFailedQuestion(): void {
+    const failed = this.bankFailed();
+    if (!failed) return;
+    this.bankFailed.set(null);
+    this.bankCreateError.set('');
+    this.openEditor({
+      key: null,
+      type: failed.request.type,
+      visited: [failed.request.type],
+      fieldErrors: failed.fieldErrors,
+      intoBank: true,
+      seed: failed.request,
+    });
+  }
+
   /**
    * Creates a question of the bank in the background and adds it to the quiz once it is saved, so
    * the professor can write the next one without waiting.
@@ -1695,6 +1728,7 @@ export class ComposeQuizPageComponent {
   private createInBank(request: TheoryItemRequest, cohortId: string): void {
     const requestedChallengeId = this.challengeId();
     this.bankCreateError.set('');
+    this.bankFailed.set(null);
     this.bankCreating.update(count => count + 1);
     this.bankService
       .createItem(request, cohortId)
@@ -1707,8 +1741,12 @@ export class ComposeQuizPageComponent {
           this.bank.reload();
           this.bankAdded.set(statementText(request.statement).trim());
         },
-        error: () => {
+        error: (error: unknown) => {
           this.bankCreating.update(count => count - 1);
+          this.bankFailed.set({
+            request,
+            fieldErrors: parseBackendError(this.i18n, error).fieldErrors,
+          });
           this.bankCreateError.set(
             this.i18n.t('myQuiz.bank.createFailed', {
               statement: statementText(request.statement).trim(),

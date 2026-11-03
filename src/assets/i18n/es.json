@@ -5966,6 +5966,7 @@
         "stay": "Seguir editando"
       },
       "addToQuiz": "Agregar al cuestionario",
+      "pendingBankWrite": "Se guarda en el banco",
       "questionAdded": "Agregada al cuestionario: «{{ statement }}». Podés escribir la siguiente.",
       "keepChanges": "Guardar cambios",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
@@ -6180,6 +6181,7 @@
       "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo.",
       "createQuestion": "Crear pregunta",
       "createCategory": "Crear categoría",
+      "recoverQuestion": "Volver a editarla",
       "creatingQuestions": "Creando preguntas… ({{ count }})",
       "createFailed": "No se pudo crear la pregunta «{{ statement }}». Probá de nuevo."
     },

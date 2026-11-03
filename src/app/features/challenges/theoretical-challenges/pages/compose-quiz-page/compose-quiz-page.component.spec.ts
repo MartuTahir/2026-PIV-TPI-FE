@@ -361,6 +361,55 @@ describe('ComposeQuizPageComponent', () => {
   const points = (): string[] => page.selected().map(selection => selection.pointsInput);
 
   describe('creating from the bank drawer', () => {
+    it('keeps the question that the bank refused and puts it back in the editor', async () => {
+      createItem.mockReturnValueOnce(throwError(() => new Error('400')));
+      await start();
+      page.bankOpen.set(true);
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      const form = editorForm();
+      form.statement.set('Se pierde si falla.');
+      form.openInstructions.set('Justificá tu respuesta.');
+      page.confirmEditor();
+      fixture.detectChanges();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.bankCreateError()).toContain('Se pierde si falla.');
+      expect(page.bankFailed()?.request.statement).toBe('Se pierde si falla.');
+
+      page.recoverFailedQuestion();
+      await answerCourse();
+
+      expect(page.bankCreateError()).toBe('');
+      expect(page.bankFailed()).toBeNull();
+      expect(page.editor()).toMatchObject({ key: null, intoBank: true, type: 'OPEN_ANSWER' });
+      expect(editorForm().statement()).toBe('Se pierde si falla.');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    it('drops the error of the category form when the form closes', () => {
+      page.categoryFormOpen.set(true);
+      page.bankOpen.set(true);
+      page.categoryError.set('Ya existe.');
+      fixture.detectChanges();
+      expect(page.categoryError()).toBe('Ya existe.');
+
+      page.categoryFormOpen.set(false);
+      fixture.detectChanges();
+
+      expect(page.categoryError()).toBe('');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
     it('creates the question in the bank at once and adds it to the quiz, drawer still open', async () => {
       await start();
       page.bankOpen.set(true);
@@ -873,6 +922,8 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
       expect(page.questionRows()[0].statement).toBe('HTTP no guarda estado.');
+      // A unique question never says it goes to the bank: it does not.
+      expect(page.questionRows()[0].pendingBankWrite).toBe(false);
       expect(createItem).not.toHaveBeenCalled();
     });
 
@@ -1216,6 +1267,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(getItem).toHaveBeenCalledWith(1);
       editorForm().statement.set('¿Complejidad de la búsqueda binaria?');
       page.confirmEditor();
+      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
 
       page.save();
 
@@ -1242,6 +1294,7 @@ describe('ComposeQuizPageComponent', () => {
       page.editQuestion('bank-10');
       editorForm();
       page.confirmEditor();
+      expect(page.questionRows()[0].pendingBankWrite).toBe(false);
       page.save();
 
       expect(updateItem).not.toHaveBeenCalled();

@@ -104,4 +104,6 @@ export interface QuizQuestionRow {
   pointsHidden?: boolean;
   /** Question pool: an open question, which the draw cannot hold. */
   excludedFromDraw?: boolean;
+  /** A bank question edited here: saving writes the edit to the bank as a new version. */
+  pendingBankWrite: boolean;
 }

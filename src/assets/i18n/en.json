@@ -5966,6 +5966,7 @@
         "stay": "Keep editing"
       },
       "addToQuiz": "Add to quiz",
+      "pendingBankWrite": "Saved to the bank",
       "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
       "keepChanges": "Save changes",
       "lockPoints": "Fix the score of question {{ position }}",
@@ -6180,6 +6181,7 @@
       "addAllFailed": "The questions of the filter could not be fetched. Try again.",
       "createQuestion": "Create question",
       "createCategory": "Create category",
+      "recoverQuestion": "Edit it again",
       "creatingQuestions": "Creating questions… ({{ count }})",
       "createFailed": "The question «{{ statement }}» could not be created. Try again."
     },
