@@ -722,7 +722,7 @@ export class HarborAvatarHudComponent {
     while (list.length <= idx) {
       list.push('');
     }
-    list[idx] = text.slice(0, 200);
+    list[idx] = text.slice(0, MAX_DIALOGUE_LENGTH);
     this.dialogues.set(list);
   }
 

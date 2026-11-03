@@ -222,10 +222,10 @@ export class CharacterModalComponent {
     this.draft.set(config);
     this.saved.set(config);
     this.avatars.flush();
+    this.avatarChanged.emit();
 
     if (!this.canEditDialogues()) {
       this.applied.set(true);
-      this.avatarChanged.emit();
       return;
     }
 
@@ -240,7 +240,6 @@ export class CharacterModalComponent {
       next: () => {
         this.savedDialogues.set([...fallbackDialogues]);
         this.applied.set(true);
-        this.avatarChanged.emit();
       },
       error: () => {
         this.toast.error(

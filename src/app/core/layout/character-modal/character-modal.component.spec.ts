@@ -296,7 +296,7 @@ describe('CharacterModalComponent', () => {
     fixture.detectChanges();
 
     expect(mockAvatarService.save).toHaveBeenCalled();
-    expect(avatarChangedSpy).not.toHaveBeenCalled();
+    expect(avatarChangedSpy).toHaveBeenCalled();
     expect(component.dirty()).toBe(true);
     expect(mockToastService.error).toHaveBeenCalled();
   });

@@ -915,6 +915,16 @@ export class World3dService {
     this.groups.set(key, arr);
   }
 
+  private groupRemove(o: THREE.Object3D): void {
+    for (const [key, arr] of this.groups) {
+      const idx = arr.indexOf(o);
+      if (idx !== -1) {
+        arr.splice(idx, 1);
+        if (arr.length === 0) this.groups.delete(key);
+      }
+    }
+  }
+
   /** Tints a tile by cloning materials (SkeletonUtils.clone shares materials). */
   private sand(g: THREE.Group, hex: number, flat: boolean): void {
     if (!hex) return;
@@ -3601,9 +3611,11 @@ export class World3dService {
       p.ctl.dispose();
       p.build?.detach();
       if (p.build?.groundPet) {
+        this.groupRemove(p.build.groundPet);
         this.disposeThreeHierarchy(p.build.groundPet);
         this.scene?.remove(p.build.groundPet);
       }
+      this.groupRemove(p.root);
       this.disposeThreeHierarchy(p.root);
       this.scene?.remove(p.root);
       const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
@@ -3612,15 +3624,33 @@ export class World3dService {
     this.professorNpcs = [];
   }
 
+  private disposeMaterial(mat: THREE.Material): void {
+    const withMaps = mat as THREE.Material & {
+      map?: THREE.Texture | null;
+      normalMap?: THREE.Texture | null;
+      roughnessMap?: THREE.Texture | null;
+      metalnessMap?: THREE.Texture | null;
+      emissiveMap?: THREE.Texture | null;
+      alphaMap?: THREE.Texture | null;
+    };
+    withMaps.map?.dispose();
+    withMaps.normalMap?.dispose();
+    withMaps.roughnessMap?.dispose();
+    withMaps.metalnessMap?.dispose();
+    withMaps.emissiveMap?.dispose();
+    withMaps.alphaMap?.dispose();
+    mat.dispose();
+  }
+
   private disposeThreeHierarchy(root: THREE.Object3D): void {
     root.traverse(obj => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh;
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
         mesh.geometry?.dispose();
         if (Array.isArray(mesh.material)) {
-          mesh.material.forEach(m => m.dispose());
-        } else {
-          mesh.material?.dispose();
+          mesh.material.forEach(m => this.disposeMaterial(m));
+        } else if (mesh.material) {
+          this.disposeMaterial(mesh.material);
         }
       }
     });
@@ -3814,6 +3844,12 @@ export class World3dService {
           professor: prof,
           dialogues: prof.dialogues,
         };
+
+        const tileGroup = roadMap.get(`${startTile.q},${startTile.r}`)?.group ?? '__start';
+        this.groupAdd(this.groupKey(tileGroup), model);
+        if (build.groundPet) {
+          this.groupAdd(this.groupKey(tileGroup), build.groundPet);
+        }
 
         const npcEntry = { ctl, spot, top, root: model, build };
         this.npcs.push(npcEntry);
