@@ -9425,7 +9425,6 @@
         "expiredText": "O prazo de correção terminou e a tentativa foi encerrada sem nota.",
         "viewAnswers": "Ver minhas respostas",
         "viewSummary": "Ver resumo",
-        "showDetail": "Ver detalhes nesta tela",
         "closedTitle": "A tentativa foi encerrada",
         "closedText": "O tempo acabou e esse desafio fecha sem entrega no vencimento, portanto não há nota.",
         "rejectedTitle": "Entrega atrasada recusada",
@@ -18498,6 +18497,7 @@
       "presentationHint": "Aparência e comportamento do bloco dentro do curso.",
       "design": "Layout",
       "accentColor": "Cor da seção",
+      "accentColorReset": "Remover a cor da seção",
       "icon": "Ícone",
       "collapsible": "Permitir recolher a seção",
       "collapsedByDefault": "Comece a dobrar",
@@ -18519,7 +18519,8 @@
       "displayOptions": {
         "CARD": "Cartão",
         "BANNER": "Banner em destaque",
-        "COMPACT": "Compacto"
+        "COMPACT": "Compacto",
+        "PAINTED": "Pintada"
       },
       "editorMode": "Modo de edição",
       "modeVisual": "Visual",
@@ -26153,42 +26154,7 @@
   },
   "attemptResult": {
     "summary": {
-      "correct": "Corretas",
-      "ofLimit": "de {{ limit }}",
-      "xp": "Experiência",
-      "map": "Suas perguntas",
-      "verdict": {
-        "passed": {
-          "title": "Você passou!",
-          "message": "Você superou o mínimo deste desafio."
-        },
-        "failed": {
-          "title": "Você não atingiu o mínimo",
-          "message": "Revise suas respostas para ver o que pode melhorar."
-        }
-      },
-      "title": "Resultado do desafio",
-      "score": "Pontuação",
-      "inReview": "Em correção",
-      "noAnswers": "Sem respostas",
-      "noGrade": "Sem nota",
-      "answered": "Perguntas respondidas",
-      "answeredValue": "{{ answered }} de {{ total }}",
-      "time": "Tempo",
-      "coins": "Moedas",
-      "lives": "Vidas",
-      "calculating": "Calculando…",
-      "noData": "Sem dados",
-      "pending": "Pendente",
-      "backToRoadmap": "Voltar ao roadmap",
-      "backToCourse": "Voltar ao curso"
-    },
-    "outcome": {
-      "pending": "Correção pendente",
-      "correct": "Correto",
-      "partial": "Parcialmente correto",
-      "incorrect": "Incorreto",
-      "penalized": "Incorreto, com penalidade"
+      "ofLimit": "de {{ limit }}"
     },
     "notice": {
       "DEADLINE_PASSED": {
@@ -26224,26 +26190,64 @@
         "message": "Você entregou depois do prazo e este desafio não aceita entregas atrasadas, então não há nota."
       }
     },
-    "question": "Pergunta",
     "result": "Resultado",
-    "partialCorrection": "Correção parcial",
     "yourGrade": "Sua nota:",
-    "correctOne": "{{ correct }} de {{ total }} pergunta correta",
-    "correctMany": "{{ correct }} de {{ total }} perguntas corretas",
-    "detail": "Detalhe por pergunta",
-    "points": "{{ points }} pts",
+    "correctOne": "{{ correct }} de {{ total }} pergunta correta ({{ percent }}%)",
+    "correctMany": "{{ correct }} de {{ total }} perguntas corretas ({{ percent }}%)",
+    "gradeOutOf": "/ {{ scale }}",
+    "verdict": {
+      "passed": "Aprovado",
+      "failed": "Reprovado"
+    },
+    "attempt": {
+      "title": "Sua tentativa",
+      "number": "Nº da tentativa: {{ number }}",
+      "deliveredAt": "Data de entrega: {{ date }}",
+      "duration": "Tempo:",
+      "durationFormat": {
+        "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "ms": "{{ minutes }} min {{ seconds }} s",
+        "s": "{{ seconds }} s"
+      }
+    },
     "reward": {
       "title": "Recompensa da tentativa",
-      "heading": "Recompensas",
       "correcting": "Corrigindo sua entrega…",
       "settling": "Calculando suas moedas e suas vidas…",
-      "coinsLabel": "Moedas",
+      "coinsLabel": "Moedas ganhas",
       "livesLabel": "Vidas",
-      "xpLabel": "XP",
+      "xpLabel": "XP adquirido",
       "adjusted": "Ajuste por mudança de nota",
-      "nothing": "Sua entrega não mudou suas moedas nem suas vidas.",
+      "coins": {
+        "none": "Você não ganhou moedas nesta tentativa.",
+        "unavailable": "Não conseguimos ler suas moedas desta tentativa.",
+        "unconfirmed": "Não foi possível confirmar."
+      },
+      "xp": {
+        "none": "Você não ganhou XP nesta tentativa."
+      },
+      "lives": {
+        "lost": "Você perdeu uma vida.",
+        "shielded": "Você não perdeu uma vida: o escudo a protegeu.",
+        "unchanged": "Suas vidas não mudaram.",
+        "unknown": "Ainda não conseguimos confirmar o que aconteceu com suas vidas."
+      },
+      "items": {
+        "heading": "Itens consumidos",
+        "none": "Nenhum item foi consumido nesta tentativa.",
+        "unavailable": "Não conseguimos ler os itens usados. Tente de novo mais tarde.",
+        "consumed": "O item foi consumido.",
+        "charge": "Uma carga foi consumida: restam {{ left }}/{{ max }}.",
+        "loading": "Lendo os itens da tentativa…",
+        "pending": "Ainda estamos confirmando se algum item foi consumido.",
+        "used": "Usado nesta tentativa."
+      },
       "pendingManual": "Pendente de correção. Você verá suas moedas e suas vidas quando o professor corrigir sua entrega.",
-      "timeout": "Suas moedas e suas vidas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas."
+      "timeout": "Suas moedas e suas vidas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas.",
+      "unconfirmed": "Não conseguimos confirmar suas moedas nem suas vidas desta tentativa. Confira na sua economia.",
+      "timeoutCoins": "Suas moedas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas.",
+      "unconfirmedCoins": "Não conseguimos confirmar suas moedas desta tentativa. Confira na sua economia.",
+      "notConfirmed": "Ainda não confirmado."
     },
     "manuallyAdjusted": "Nota ajustada pelo professor"
   },
@@ -33335,11 +33339,6 @@
       "title": "Texto inicial do editor",
       "body": "O aluno começa com este texto. Você pode incluir uma dica ou a estrutura da consulta.",
       "file": "editor-inicial.sql"
-    },
-    "source": {
-      "label": "Arquivo da resposta no repositório",
-      "hint": "Opcional. Com um arquivo aqui, o aluno resolve o exercício no app de desktop (quando a plataforma habilita) e entrega esse arquivo do repositório. Vazio, é resolvido no navegador.",
-      "placeholder": "solution.sql"
     },
     "datasets": {
       "title": "Conjuntos de dados",
