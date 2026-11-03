@@ -94,6 +94,10 @@
         <div class="row-action">
           @if (!canMutate()) {
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+          } @else if (canClone()) {
+            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort()">
+              {{ 'courses.card.clone' | t }}
+            </generic-button>
           }
         </div>
       </div>
