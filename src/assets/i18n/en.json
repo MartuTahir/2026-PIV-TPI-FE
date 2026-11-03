@@ -1614,7 +1614,7 @@
       "fields": "The server did not accept the marked fields. Fix them and try again.",
       "settings": "The server did not accept a value of the advanced settings. Check its tabs and try again.",
       "title": "The server did not accept this title. It must have between 1 and 100 characters.",
-      "description": "The server did not accept this description. It can have up to 500 characters.",
+      "description": "The server did not accept this description. It can have up to 20,000 characters.",
       "type": "The server did not accept this type. Pick one from the list.",
       "difficulty": "The server did not accept this difficulty. Pick one from the list.",
       "retries": "The server did not accept this number of retries. Try another value.",
