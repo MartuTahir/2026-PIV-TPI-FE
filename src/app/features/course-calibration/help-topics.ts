@@ -16,7 +16,9 @@ export type CalibrationHelpId =
   | 'cases'
   | 'launch'
   | 'history'
-  | 'newCases';
+  | 'newCases'
+  | 'maxToPass'
+  | 'maxError';
 
 const STEPS: Record<CalibrationHelpId, 1 | 2> = {
   calibration: 2,
@@ -34,6 +36,8 @@ const STEPS: Record<CalibrationHelpId, 1 | 2> = {
   launch: 1,
   history: 2,
   newCases: 2,
+  maxToPass: 2,
+  maxError: 2,
 };
 
 const topic = (id: CalibrationHelpId): HelpTopic => {

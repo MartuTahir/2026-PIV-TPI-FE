@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { CohortParticipant } from './cohort-participant.models';
 import {
@@ -22,6 +24,9 @@ import {
   gradedColumns,
   orderedBreakdown,
 } from './cohort-grades.view';
+
+// The score formatting reads the locale data the app registers at startup (provide-i18n.ts).
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 const column = (challengeId: string, mandatory = true): GradebookColumn => ({
   challengeId,
@@ -434,6 +439,35 @@ describe('gradebookCsv', () => {
       'Alumno;Legajo;Node c1;Nota final;Estado',
       '"Pérez; Ana ""Anita""";41200;75,5;75,5;Aprobado',
       'Gómez, Luis;;Sin empezar;;Sin empezar',
+      '',
+    ]);
+  });
+
+  it('separates with commas in en-US and keeps a name that holds a comma in one cell', () => {
+    const rows = gradebookRows(
+      [
+        { userId: 'u1', fullName: 'Doe, Jane', studentNumber: '41200', groupIds: [] },
+        { userId: 'u2', fullName: 'Pérez; Ana', studentNumber: null, groupIds: [] },
+      ],
+      [column('c1')],
+      matrix({
+        rows: [
+          {
+            studentId: 'u1',
+            finalScore: 75.5,
+            status: 'APPROVED',
+            cells: [cell({ challengeId: 'c1', countedScore: 75.5, status: 'COMPLETED' })],
+          },
+        ],
+      }),
+    );
+
+    const csv = gradebookCsv([column('c1')], rows, labels, 'en-US');
+
+    expect(csv.slice(1).split('\r\n')).toEqual([
+      'Alumno,Legajo,Node c1,Nota final,Estado',
+      '"Doe, Jane",41200,75.5,75.5,Aprobado',
+      'Pérez; Ana,,Sin empezar,,Sin empezar',
       '',
     ]);
   });

@@ -222,4 +222,8 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     SUMMARY_OWNER,
     'updated by Bruno Gianoli (Group 06, Backoffice), 2026-10-27',
   ],
+  myAiCredits: [
+    `${AI_CREDITS_CONTRACT} (STUDENT reads GET /me/ai-consumption without USD; available deducts consumed and reserved; credits are a budget, not money)`,
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
+  ],
 };

@@ -147,8 +147,22 @@
   text-align: center;
 }
 
+.hud-reserved-lives generic-button {
+  width: 100%;
+  margin-top: 0;
+}
+
 .hud-panel-center generic-button {
   margin-inline: auto;
+}
+
+.hud-panel-center .feedback-item-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hud-panel-center .feedback-item-actions generic-button {
+  margin-inline: 0;
 }
 
 /* The title on the left and the close button on the right, on one row. */
@@ -330,6 +344,17 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Reserved-lives notice: the message uses the panel width, and its action sits under it instead
+   of squeezing the text into a narrow column. */
+.hud-reserved-lives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
 .hex-overlay {
   position: absolute;
   inset: 0;
@@ -345,16 +370,6 @@
 .hex-overlay-error {
   gap: var(--space-3);
   background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
-}
-
-.hex-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: min(80%, 28rem);
-  margin-top: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
 }
 
 .hud-btn {

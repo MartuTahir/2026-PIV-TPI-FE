@@ -1,4 +1,6 @@
 import { HttpRequest, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../core/config/system-settings/system-settings.testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -107,6 +109,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     TestBed.configureTestingModule({
       providers: [
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapRect } from './map-layout';
 import {
   FIT_MAX_ZOOM,
-  KEEP_VISIBLE,
+  MAX_PAN,
   MAX_ZOOM,
   MIN_ZOOM,
   centreOn,
@@ -19,27 +19,6 @@ import {
 /** Where a world point lands on screen under a camera (`translate(x, y) scale(zoom)`). */
 function toScreen(camera: MapCamera, worldX: number, worldY: number): { x: number; y: number } {
   return { x: camera.x + worldX * camera.zoom, y: camera.y + worldY * camera.zoom };
-}
-
-/** Screen pixels of `content` that stay inside the viewport, per axis. */
-function visibleShare(
-  camera: MapCamera,
-  content: MapRect,
-  viewport: ViewportSize,
-): { x: number; y: number } {
-  const left = camera.x + content.x * camera.zoom;
-  const top = camera.y + content.y * camera.zoom;
-  const right = left + content.width * camera.zoom;
-  const bottom = top + content.height * camera.zoom;
-  return {
-    x: Math.min(viewport.width, right) - Math.max(0, left),
-    y: Math.min(viewport.height, bottom) - Math.max(0, top),
-  };
-}
-
-/** The documented keep-visible rule: 20% of the viewport side, between 120 and 320 px. */
-function expectedKeep(viewportSide: number, contentSide: number): number {
-  return Math.min(contentSide, Math.max(120, Math.min(viewportSide * 0.2, 320)));
 }
 
 const VIEWPORT: ViewportSize = { width: 1400, height: 800 };
@@ -176,111 +155,30 @@ describe('map camera', () => {
     expect(camera.zoom).toBe(MIN_ZOOM);
   });
 
-  // Rule: panning past the edges is allowed, but a viewport-sized share of the content stays
-  // visible, larger on large screens (clampCamera doc).
-  // Given a camera pushed very far to the bottom right on a large and on a small viewport
-  // When it is clamped
-  // Then more content stays visible on the large viewport, and the map never leaves the screen
-  it('lets the camera go past the content but keeps a viewport-sized share of it visible', () => {
-    const content = { x: 0, y: 0, width: 2000, height: 1500 };
-    const far = clampCamera({ x: 99999, y: 99999, zoom: 1 }, content, { width: 1600, height: 900 });
-    const farSmallScreen = clampCamera({ x: 99999, y: 0, zoom: 1 }, content, {
-      width: 700,
-      height: 500,
-    });
-
-    // On a large viewport more stays visible than on a small one.
-    expect(1600 - far.x).toBeGreaterThan(700 - farSmallScreen.x);
-    expect(far.x).toBeLessThan(1600);
-    expect(far.y).toBeLessThan(900);
-  });
-
-  // Rule: whatever the pan direction and zoom, at least keepVisible pixels of content stay on
-  // screen per axis: 20% of the side, between 120 and 320 px (layout doc, «Camera math»).
-  // Given cameras flung far in every direction, at several zooms and viewport sizes
-  // When each one is clamped
-  // Then the visible share of the content on each axis is at least the documented amount
-  it('always leaves the documented share of the content on screen, in every direction', () => {
-    const content = { x: 40, y: 40, width: 3000, height: 2200 };
-    const viewports: ViewportSize[] = [
-      { width: 500, height: 400 },
-      { width: 1000, height: 700 },
-      { width: 2400, height: 1400 },
-    ];
-    const far = [-1e6, -5000, 0, 5000, 1e6];
-    for (const viewport of viewports) {
-      for (const zoom of [MIN_ZOOM, 0.7, 1, MAX_ZOOM]) {
-        for (const x of far) {
-          for (const y of far) {
-            const camera = clampCamera({ x, y, zoom }, content, viewport);
-            const share = visibleShare(camera, content, viewport);
-            const keepX = expectedKeep(viewport.width, content.width * zoom);
-            const keepY = expectedKeep(viewport.height, content.height * zoom);
-
-            expect(camera.zoom).toBe(zoom);
-            expect(share.x).toBeGreaterThanOrEqual(keepX - 1e-6);
-            expect(share.y).toBeGreaterThanOrEqual(keepY - 1e-6);
-          }
+  it('allows free panning in every direction independently of content and viewport', () => {
+    for (const zoom of [MIN_ZOOM, 1, MAX_ZOOM]) {
+      for (const x of [-50_000, 50_000]) {
+        for (const y of [-50_000, 50_000]) {
+          const camera = { x: x * zoom, y: y * zoom, zoom };
+          expect(clampCamera(camera)).toEqual(camera);
         }
       }
     }
   });
 
-  // Rule: the kept share is bounded: 120 px on small screens, 20% in between, 320 px at most
-  // (KEEP_VISIBLE is the 160 px base of that rule).
-  // Given a large content box and cameras pushed far to the right
-  // When they are clamped on 500, 1000 and 2000 px wide viewports
-  // Then exactly 120, 200 and 320 px of content stay visible
-  it('keeps 120 px on small screens, 20% of the side in between and 320 px at most', () => {
-    const content = { x: 0, y: 0, width: 4000, height: 3000 };
-    const shares = [500, 1000, 2000].map(width => {
-      const viewport = { width, height: 600 };
-      const camera = clampCamera({ x: 1e6, y: 0, zoom: 1 }, content, viewport);
-      return visibleShare(camera, content, viewport).x;
-    });
-
-    expect(shares).toEqual([KEEP_VISIBLE * 0.75, 200, KEEP_VISIBLE * 2]);
-  });
-
-  // Rule: the kept share never exceeds the content, so a small map is kept entirely on screen.
-  // Given a 100 × 80 content box at zoom 1
-  // When the camera is flung far away in either direction
-  // Then the whole box stays inside the viewport
-  it('keeps a map smaller than the kept share entirely on screen', () => {
-    const content = { x: 40, y: 40, width: 100, height: 80 };
-    for (const position of [-1e6, 1e6]) {
-      const camera = clampCamera({ x: position, y: position, zoom: 1 }, content, VIEWPORT);
-      const share = visibleShare(camera, content, VIEWPORT);
-
-      expect(share.x).toBeCloseTo(content.width);
-      expect(share.y).toBeCloseTo(content.height);
+  it('limits only extreme translations in world pixels', () => {
+    for (const zoom of [MIN_ZOOM, 1, MAX_ZOOM]) {
+      expect(clampCamera({ x: 1e9, y: -1e9, zoom })).toEqual({
+        x: MAX_PAN * zoom,
+        y: -MAX_PAN * zoom,
+        zoom,
+      });
     }
   });
 
-  // Rule: clamping only bites past the edges; a camera that already shows the map is untouched,
-  // so «Ajustar» followed by setCamera does not shift the view.
-  // Given the camera «Ajustar» produced for a content box
-  // When it is clamped
-  // Then it comes back unchanged
-  it('leaves a camera that already shows the content untouched', () => {
-    const content = { x: 40, y: 40, width: 2400, height: 1300 };
-    const fitted = fitCamera(content, VIEWPORT);
-
-    expect(clampCamera(fitted, content, VIEWPORT)).toEqual(fitted);
-  });
-
-  // Rule: before the viewport is measured, or with no content, the clamp has nothing to keep and
-  // must not move the camera (map-camera.ts guard).
-  // Given a zero-width viewport, and separately an empty content box
-  // When a far-away camera is clamped
-  // Then the camera is returned as it was
-  it('does not clamp before the viewport is measured or when there is no content', () => {
-    const camera = { x: 5000, y: -5000, zoom: 1 };
-
-    expect(
-      clampCamera(camera, { x: 0, y: 0, width: 800, height: 600 }, { width: 0, height: 0 }),
-    ).toBe(camera);
-    expect(clampCamera(camera, { x: 0, y: 0, width: 0, height: 0 }, VIEWPORT)).toBe(camera);
+  it('leaves the fitted camera unchanged', () => {
+    const fitted = fitCamera({ x: 40, y: 40, width: 2400, height: 1300 }, VIEWPORT);
+    expect(clampCamera(fitted)).toEqual(fitted);
   });
 
   // Rule: the minimap and keyboard focus centre a world point without changing the zoom

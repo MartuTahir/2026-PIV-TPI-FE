@@ -1,9 +1,9 @@
-import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButtonStyle, GenericSkeleton, Tone } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HistoryRun, isFinalRun, meetsPar14, runTone } from '../../data-access/calibration.models';
 import { CourseCalibrationRunsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
@@ -26,6 +26,7 @@ export const RUNS_LOOKED_AT = 100;
 export class GoldenSetRunsPanelComponent {
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
   readonly goldenSetVersionId = input.required<string>();
@@ -71,8 +72,8 @@ export class GoldenSetRunsPanelComponent {
     return runTone(run.state);
   }
 
-  /** @param run a run @returns when it was created, in the active locale */
+  /** @param run a run @returns when it was created, with the configured regional format */
   date(run: HistoryRun): string {
-    return run.created_at ? formatDate(run.created_at, 'short', this.i18n.locale()) : '—';
+    return run.created_at ? this.regionalFormat.dateTime(run.created_at) : '—';
   }
 }

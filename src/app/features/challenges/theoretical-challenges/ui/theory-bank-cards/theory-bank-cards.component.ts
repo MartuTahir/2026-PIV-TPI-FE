@@ -9,6 +9,7 @@ import {
   GenericTableAction,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import { TheoryItemSummary, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
@@ -237,6 +238,7 @@ interface BankCard {
 })
 export class TheoryBankCardsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
@@ -275,7 +277,7 @@ export class TheoryBankCardsComponent {
       usage: formatUsage(this.i18n, item.usedInContents),
       used: item.usedInContents > 0,
       edited: this.i18n.t('theoryBankUi.cards.edited', {
-        date: formatBankDate(item.createdAt, this.i18n.locale()),
+        date: formatBankDate(item.createdAt, this.regionalFormat),
       }),
     }));
   });

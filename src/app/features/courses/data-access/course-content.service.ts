@@ -287,8 +287,8 @@ export class CourseContentService {
    * storage down the call fails and the content is kept.
    *
    * @param courseContentId Identifier of the content.
-   * @param options `quiet` for a best-effort cleanup whose failure the caller absorbs: the
-   *   person never asked for it, so it must not toast.
+   * @param options `quiet` when the caller says the failure itself, or for a best-effort cleanup
+   *   whose failure it absorbs: the person never asked for it, so it must not toast.
    */
   deleteContent(courseContentId: string, options: { quiet?: boolean } = {}): Observable<void> {
     return this.httpService.delete<void>(

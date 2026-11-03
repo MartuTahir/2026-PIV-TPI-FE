@@ -4,6 +4,7 @@ import {
   handsBackSavedContent,
   nodeHandBackState,
   readChallengeAuthoringContext,
+  returnsToNode,
 } from './challenge-authoring-context.util';
 
 const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -256,5 +257,19 @@ describe('nodeHandBackState', () => {
     expect(
       readChallengeAuthoringContext(convertToParamMap({ nodeId: 'a b', publishVisible: 'yes' })),
     ).toEqual({});
+  });
+});
+
+describe('returnsToNode', () => {
+  it('goes back to the node when a node opened the flow with a way back', () => {
+    expect(returnsToNode({ nodeUnitId: 'u1', returnUrl: '/courses/1/general' })).toBe(true);
+  });
+
+  it('names the course without a node, and «Contenido» when that step waits', () => {
+    expect(returnsToNode({ returnUrl: '/courses/1/general' })).toBe(false);
+    expect(returnsToNode({ nodeUnitId: 'u1' })).toBe(false);
+    expect(
+      returnsToNode({ nodeUnitId: 'u1', returnUrl: '/courses/1/general', returnTo: 'content' }),
+    ).toBe(false);
   });
 });

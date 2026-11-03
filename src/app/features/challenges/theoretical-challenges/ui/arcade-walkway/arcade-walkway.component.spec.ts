@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
+import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
@@ -11,10 +12,7 @@ import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
   ArcadeWalkwayComponent,
-  AUTO_DETAIL_MS,
   MACHINE_CLOSE_MS,
-  PIXEL_COVER_MS,
-  PIXEL_REVEAL_MS,
   SPOT_GAP,
   NPC_SPACING,
   NPC_SPACING_SHARE,
@@ -87,6 +85,204 @@ describe('ArcadeWalkwayComponent', () => {
     walkway.playerX.set(walkway.npcX(index) - TALK_RANGE / 2);
     fixture.detectChanges();
   };
+
+  for (const world of ['MEADOW', 'SPACE'] as const) {
+    it(`uses ${world} modular artwork for questions, delivery and results without changing other worlds`, () => {
+      const theme = world === 'MEADOW' ? 'meadow' : 'space';
+      const host = render('FREE', {}, world);
+      fixture.componentRef.setInput('interactive', false);
+      fixture.componentRef.setInput('autopilot', true);
+      walkway.openIndex.set(0);
+      fixture.detectChanges();
+      expect(
+        host.querySelector(`.question-dialog.${theme}-panel app-arcade-${theme}-frame`),
+      ).not.toBeNull();
+      expect(host.querySelector('.dialog-ribbon')?.textContent).toContain('Pregunta');
+      expect(host.querySelector('app-arcade-pirate-frame')).toBeNull();
+      const code = Array.from({ length: 15 }, (_, index) => `const value${index} = ${index};`).join(
+        '\n',
+      );
+      fixture.componentRef.setInput('questions', [
+        {
+          ...questions[0],
+          statement: `Read the full program.\n\n\`\`\`typescript\n${code}\n\`\`\``,
+          payload: {
+            multipleAnswers: true,
+            options: ['A long explanation. '.repeat(30), 'Another explanation. '.repeat(30)],
+          },
+        },
+        ...questions.slice(1),
+      ]);
+      fixture.detectChanges();
+      expect(host.querySelector('.question-dialog.wide')).not.toBeNull();
+      expect(host.querySelector('.dialog-scroll')?.textContent).toContain('value14');
+      expect(host.querySelector('.dialog-scroll .dialog-actions')).toBeNull();
+      expect(host.querySelector('.question-dialog > .dialog-actions button')).not.toBeNull();
+      walkway.closeDialog();
+      walkway.confirmingExit.set(true);
+      fixture.detectChanges();
+      expect(
+        host.querySelector(`[arcadeDeliverySign].${theme}-panel app-arcade-${theme}-frame`),
+      ).not.toBeNull();
+      walkway.confirmingExit.set(false);
+      walkway.tourDone.set(true);
+      fixture.detectChanges();
+      expect(
+        host.querySelector(`[arcadeFinishSign].${theme}-panel app-arcade-${theme}-frame`),
+      ).not.toBeNull();
+      fixture.componentRef.setInput('world', 'SNOW');
+      fixture.detectChanges();
+      expect(host.querySelector(`app-arcade-${theme}-frame`)).toBeNull();
+    });
+  }
+
+  it('compacts short Japan questions and keeps long questions in the complete reading panel', () => {
+    const host = render('FREE', {}, 'JAPAN');
+    fixture.componentRef.setInput('interactive', false);
+    fixture.componentRef.setInput('autopilot', true);
+    walkway.openIndex.set(0);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.question-dialog.japan-compact')).not.toBeNull();
+    expect(host.querySelectorAll('.japan-compact-header').length).toBe(1);
+    expect(host.querySelector('.dialog-portrait')).not.toBeNull();
+    expect(host.querySelector('.dialog-scroll .dialog-actions')).toBeNull();
+
+    fixture.componentRef.setInput('questions', [
+      { ...questions[0], statement: 'Read the complete explanation. '.repeat(100) },
+      ...questions.slice(1),
+    ]);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog.wide')).not.toBeNull();
+    expect(host.querySelector('.japan-compact-header')).toBeNull();
+    expect(host.querySelector('.question-dialog > .dialog-actions button')).not.toBeNull();
+
+    fixture.componentRef.setInput('world', 'DESERT');
+    fixture.detectChanges();
+    expect(host.querySelector('.japan-compact')).toBeNull();
+  });
+
+  it('uses one grass surface with soil fill in Japan while retaining its platform and ladder layout', () => {
+    const japan = sceneArt('JAPAN');
+    const pirate = sceneArt('PIRATE_ISLAND');
+    expect(japan.floor).toBe(pirate.floor);
+    expect(japan.layers.at(-1)?.image).toBe(pirate.layers.at(-1)?.image);
+    expect(japan.terrain?.platformFill).toBe(pirate.terrain?.platformFill);
+    expect(japan.terrain?.platformTop).toBe(pirate.terrain?.platformTop);
+    expect(japan.terrain?.pattern).toEqual([0, 1, 2, 1, 0]);
+    expect(japan.terrain?.levelStep).toBe(17.8);
+    expect(japan.terrain?.ladder).toContain('/japan/');
+  });
+
+  it('jumps directly from a ladder to the selected HUD question without another automatic walk', () => {
+    render('FREE', {}, 'PIRATE_ISLAND');
+    walkway.measure(1000, 600);
+    fixture.componentRef.setInput('autopilot', true);
+    const ladder = walkway.terrain().ladders[0];
+    walkway.playerX.set(ladder.x);
+    walkway.playerLevel.set((ladder.low + ladder.high) / 2);
+    walkway.playerMode.set('climb');
+    walkway.playerLadder.set(0);
+    const walker = walkway as unknown as { autoWalkTo: (x: number, arrive: () => void) => void };
+    const walk = vi.spyOn(walker, 'autoWalkTo').mockImplementation(() => undefined);
+    walkway.jumpTo(2);
+    expect(walk).not.toHaveBeenCalled();
+    expect(walkway.playerMode()).toBe('walk');
+    expect(walkway.grounded()).toBe(true);
+    expect(walkway.openIndex()).toBe(2);
+    expect(Math.abs(walkway.playerX() - walkway.npcX(2))).toBeLessThanOrEqual(walkway.talkReach());
+    walkway.jumpTo(0);
+    expect(walkway.openIndex()).toBe(0);
+    expect(walkway.grounded()).toBe(true);
+    expect(walkway.playerMode()).toBe('walk');
+  });
+
+  it('shows an actionable empty-submission sign after delivery without waiting for outcomes', () => {
+    const host = render('FREE', {}, 'PIRATE_ISLAND');
+    const leave = vi.fn();
+    walkway.leave.subscribe(leave);
+    walkway.confirmExit();
+    fixture.componentRef.setInput('submitted', true);
+    fixture.componentRef.setInput('delivery', 'sent');
+    fixture.componentRef.setInput('outcomes', null);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    walkway.finishSpecialFinale();
+    fixture.detectChanges();
+    expect(host.querySelector('.finish-sign')).toBeNull();
+    fixture.componentRef.setInput('delivery', 'idle');
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(host.querySelector('.finish-title')?.textContent).toContain(
+      'No respondiste ninguna pregunta',
+    );
+    const detail = host.querySelector<HTMLButtonElement>('.finish-detail')!;
+    expect(detail.textContent).toContain('Ver resultado');
+    detail.click();
+    expect(walkway.reviewIndex()).toBe(0);
+    expect(walkway.reviewView()?.status).toBe('No respondiste esta pregunta.');
+    walkway.closeReview();
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('.finish-back')!.click();
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps bridge geometry and prop labels independent of answer length', () => {
+    const host = render();
+    const missing = (label: string): StudentQuestion => ({
+      itemVersionId: 9901,
+      statement: 'Complete ___',
+      type: 'MISSING_WORD',
+      points: 10,
+      payload: { text: 'Complete ___', gaps: [{ options: [label, 'other'] }] },
+    });
+    fixture.componentRef.setInput('questions', [missing('short')]);
+    fixture.detectChanges();
+    const exit = walkway.doorX();
+    fixture.componentRef.setInput('questions', [missing('very long answer '.repeat(100))]);
+    fixture.detectChanges();
+    expect(walkway.doorX()).toBe(exit);
+    expect(Array.from(host.querySelectorAll('.plank-word')).map(node => node.textContent)).toEqual([
+      'A',
+      'B',
+    ]);
+  });
+
+  it('resumes autopilot at the unanswered question selected in classic mode', () => {
+    fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture.componentRef.setInput('questions', questions);
+    fixture.componentRef.setInput('answers', { 7: { selectedIndexes: [0] } });
+    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('startIndex', 1);
+    fixture.componentRef.setInput('autopilot', true);
+    const go = vi
+      .spyOn(fixture.componentInstance, 'goToQuestion')
+      .mockImplementation(() => undefined);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(go).toHaveBeenCalledWith(1);
+  });
+
+  it('continues to the exit after delivering the last question even when earlier ones are pending', () => {
+    render('FREE', { 9: { selectedIndexes: [0] } });
+    const walker = walkway as unknown as {
+      enactAnswer: (index: number, then: () => void) => void;
+      autoWalkTo: (x: number, arrive: () => void) => void;
+    };
+    vi.spyOn(walker, 'enactAnswer').mockImplementation((_index, then) => then());
+    const walk = vi.spyOn(walker, 'autoWalkTo').mockImplementation((_x, arrive) => arrive());
+    fixture.componentRef.setInput('autopilot', true);
+    fixture.detectChanges();
+    TestBed.tick();
+    walkway.playerX.set(walkway.npcX(2) - walkway.talkDistance());
+    walkway.openIndex.set(2);
+    fixture.detectChanges();
+    walk.mockClear();
+    walkway.closeDialog();
+    expect(walk.mock.calls.at(-1)?.[0]).toBe(walkway.doorX());
+    expect(walkway.confirmingExit()).toBe(true);
+    expect(walkway.pendingCount()).toBe(2);
+  });
 
   it('places one character per question and the door after the last one', () => {
     const host = render();
@@ -205,6 +401,42 @@ describe('ArcadeWalkwayComponent', () => {
 
     expect(walkway.nextLabel()).toBe('Ir a la salida');
     walkway.goToNext();
+    expect(walkway.nearby()).toBe('door');
+  });
+
+  it('stands beside and faces a character reached from the left', () => {
+    render();
+    walkway.goToNext();
+
+    // Side by side: the sprites apart, whatever the size of the scene, and still within reach.
+    const distance = walkway.npcX(0) - walkway.playerX();
+    expect(distance).toBeCloseTo(walkway.talkDistance());
+    expect(distance).toBeGreaterThan(TALK_RANGE / 2);
+    expect(distance).toBeLessThanOrEqual(walkway.talkReach());
+    expect(walkway.facingLeft()).toBe(false);
+    expect(walkway.nearby()).toBe(0);
+  });
+
+  it('keeps the arrival side and faces left when returning in FREE mode', () => {
+    render();
+    walkway.visited.set(new Set([1, 2]));
+    walkway.playerX.set(walkway.npcX(0) + TALK_RANGE * 2);
+    walkway.goToNext();
+
+    const distance = walkway.playerX() - walkway.npcX(0);
+    expect(distance).toBeCloseTo(walkway.talkDistance());
+    expect(distance).toBeGreaterThan(TALK_RANGE / 2);
+    expect(distance).toBeLessThanOrEqual(walkway.talkReach());
+    expect(walkway.facingLeft()).toBe(true);
+    expect(walkway.nearby()).toBe(0);
+  });
+
+  it('does not jump back to a previous character in FORWARD_ONLY mode', () => {
+    render('FORWARD_ONLY');
+    walkway.playerX.set(walkway.npcX(2) + TALK_RANGE);
+    walkway.goToNext();
+
+    expect(walkway.openIndex()).toBeNull();
     expect(walkway.nearby()).toBe('door');
   });
 
@@ -409,6 +641,45 @@ describe('ArcadeWalkwayComponent', () => {
       expect(scene?.petSize).toBeLessThan(scene.spriteSize);
     }
   });
+
+  for (const world of ROADMAP_WORLDS) {
+    it(`bounds background surfaces and offscreen animations in a long ${world} level`, () => {
+      const host = render('FREE', {}, world);
+      fixture.componentRef.setInput('interactive', false);
+      const longRun = Array.from({ length: 80 }, (_, index) => ({
+        ...questions[0],
+        itemVersionId: 100 + index,
+      }));
+      fixture.componentRef.setInput('questions', longRun);
+      fixture.detectChanges();
+      walkway.measure(1280, 720);
+      for (const at of [0, 40, 79]) {
+        walkway.playerX.set(walkway.npcX(at));
+        fixture.detectChanges();
+        const layers = Array.from(host.querySelectorAll<HTMLElement>('.layer'));
+        expect(layers.length).toBe(sceneArt(world).layers.length);
+        for (const layer of layers) {
+          expect(Number.parseFloat(layer.style.width)).toBeLessThanOrEqual(3082);
+        }
+        const sprites = Array.from(host.querySelectorAll<HTMLElement>('.npc .sprite'));
+        expect(sprites.length).toBe(80);
+        expect(
+          sprites.filter(sprite => sprite.style.animationPlayState === 'running').length,
+        ).toBeLessThan(12);
+        expect(sprites[at].style.animationPlayState).toBe('running');
+        expect(sprites[at === 0 ? 79 : 0].style.animationPlayState).toBe('paused');
+      }
+      // Review glides must cover the full interpolated path, including distant jumps.
+      walkway.emptySubmission.set(true);
+      fixture.componentRef.setInput('submitted', true);
+      fixture.detectChanges();
+      expect(walkway.renderedLayers()[0].backgroundPosition).toBe('520px');
+      expect(walkway.renderedLayers()[0].left).toBe(-520);
+      expect(walkway.renderedLayers()[0].width).toBe(
+        walkway.layerWidth(sceneArt(world).layers[0].depth),
+      );
+    });
+  }
 
   describe('in each scene', () => {
     /** Five characters: more than any scene draws, so they take turns. */
@@ -640,17 +911,24 @@ describe('ArcadeWalkwayComponent', () => {
       return fixture.nativeElement as HTMLElement;
     };
 
-    const standAtDoor = (index: number, choice: number): void => {
-      walkway.playerX.set(walkway.spotX(index, choice));
+    const standAtDoor = (index: number, _choice: number): void => {
+      walkway.playerX.set(walkway.spotX(index, 0));
       fixture.detectChanges();
     };
 
-    it('puts one door per option after its character, and none for the other types', () => {
+    /** Opens the selector of the question's single chest and confirms the option at that position. */
+    const pickOption = (question: number, position: number): void => {
+      walkway.useSpot(question, 0);
+      walkway.choiceValue.set(String(position));
+      walkway.confirmChoice();
+    };
+
+    it('puts one chest per question after its character, and none for the other types', () => {
       const host = renderDoors();
 
-      expect(host.querySelectorAll('.choice-door').length).toBe(5);
+      expect(host.querySelectorAll('.choice-door').length).toBe(2);
       expect(walkway.spotX(0, 0)).toBe(walkway.npcX(0) + SPOT_GAP);
-      expect(walkway.npcX(1)).toBe(walkway.spotX(0, 1) + NPC_SPACING);
+      expect(walkway.npcX(1)).toBe(walkway.spotX(0, 0) + NPC_SPACING);
       expect(walkway.npcX(3)).toBe(walkway.npcX(2) + NPC_SPACING);
     });
 
@@ -661,7 +939,7 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(host.querySelector('.question-sign')).toBeNull();
       expect(host.querySelector('.dialog')).toBeNull();
-      expect(walkway.promptLabel()).toBe('Entrar por C: 21 (E)');
+      expect(walkway.promptLabel()).toBe('Abrir el cofre y elegir (E)');
     });
 
     it('shows the question on a sign, with no dialog, after talking to its character (4.5)', () => {
@@ -675,7 +953,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.dialog')).toBeNull();
       expect(host.querySelector('.question-sign')?.textContent).toContain('¿Qué puerto?');
       expect(host.querySelector('.question-sign')?.textContent).toContain('443');
-      expect(walkway.promptLabel()).toBe('Entrar por C: 21 (E)');
+      expect(walkway.promptLabel()).toBe('Abrir el cofre y elegir (E)');
     });
 
     it('puts the sign away with Escape, and when the player walks away from the station (4.5)', () => {
@@ -734,15 +1012,20 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.question-sign')).toBeNull();
     });
 
-    it('answers with the door the player goes through, in the shape of the dialog', () => {
+    it('answers only after choosing and confirming in the chest, in the shape of the dialog', () => {
       renderDoors();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
 
       standAtDoor(0, 1);
       walkway.onKeyDown(key('e'));
+      expect(answered).not.toHaveBeenCalled();
+      walkway.choiceValue.set('1');
+      walkway.confirmChoice();
       standAtDoor(1, 1);
       walkway.onKeyDown(key('e'));
+      walkway.choiceValue.set('1');
+      walkway.confirmChoice();
 
       expect(answered).toHaveBeenCalledWith({ itemVersionId: 1, response: { value: false } });
       expect(answered).toHaveBeenCalledWith({
@@ -758,7 +1041,7 @@ describe('ArcadeWalkwayComponent', () => {
       standAtDoor(1, 1);
 
       expect(host.querySelectorAll('.choice-door.chosen').length).toBe(1);
-      expect(walkway.promptLabel()).toBe('Elegiste B: 443');
+      expect(walkway.promptLabel()).toBe('Abrir el cofre y cambiar la respuesta (E)');
       expect(host.textContent).not.toMatch(/correct|incorrect/i);
     });
 
@@ -786,13 +1069,14 @@ describe('ArcadeWalkwayComponent', () => {
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
 
-      expect(walkway.maxX()).toBe(walkway.spotX(0, 1));
+      expect(walkway.maxX()).toBe(walkway.spotX(0, 0));
       standAtDoor(0, 0);
       walkway.interact();
-      walkway.useSpot(0, 1);
+      walkway.choiceValue.set('1');
+      walkway.confirmChoice();
 
       expect(answered).toHaveBeenCalledTimes(1);
-      expect(walkway.maxX()).toBe(walkway.spotX(1, 2));
+      expect(walkway.maxX()).toBe(walkway.spotX(1, 0));
     });
 
     it('in FORWARD_ONLY tells the page once when a door locks its question, and never in FREE (HU74)', () => {
@@ -802,9 +1086,12 @@ describe('ArcadeWalkwayComponent', () => {
 
       standAtDoor(0, 0);
       walkway.interact();
-      walkway.useSpot(0, 1);
+      walkway.choiceValue.set('1');
+      walkway.confirmChoice();
       walkway.useSpot(0, 0);
 
+      // The question is fixed: its chest does not open the selector again.
+      expect(walkway.choiceIndex()).toBeNull();
       expect(committed).toHaveBeenCalledTimes(1);
       expect(committed).toHaveBeenCalledWith(0);
 
@@ -813,7 +1100,8 @@ describe('ArcadeWalkwayComponent', () => {
       walkway.committed.subscribe(free);
       standAtDoor(0, 0);
       walkway.interact();
-      walkway.useSpot(0, 1);
+      walkway.choiceValue.set('1');
+      walkway.confirmChoice();
 
       expect(free).not.toHaveBeenCalled();
     });
@@ -841,22 +1129,61 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(walkway.isLocked(0)).toBe(false);
       standAtDoor(0, 0);
-      walkway.interact();
-      walkway.useSpot(0, 1);
+      pickOption(0, 0);
+      pickOption(0, 1);
 
-      // Both doors answer: in FREE nothing locks the question.
+      // The selector opens again and both picks answer: in FREE nothing locks the question.
       expect(answered).toHaveBeenCalledTimes(2);
+    });
+
+    it('spills the gold of a chest only the first time it opens, even if the pick changes in FREE', () => {
+      const host = renderDoors('FREE');
+      vi.useFakeTimers();
+      try {
+        standAtDoor(0, 0);
+        pickOption(0, 0);
+        fixture.detectChanges();
+
+        expect(walkway.goldPlaying().has(0)).toBe(true);
+        expect(host.querySelectorAll('.choice-door .coin').length).toBeGreaterThan(0);
+
+        vi.advanceTimersByTime(2000);
+        fixture.detectChanges();
+
+        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+
+        pickOption(0, 1);
+        fixture.detectChanges();
+
+        expect(walkway.goldPlaying().has(0)).toBe(false);
+        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('spills the gold as the chest opens, before any option is confirmed, and answers nothing', () => {
+      renderDoors('FREE');
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+
+      standAtDoor(0, 0);
+      walkway.useSpot(0, 0);
+
+      expect(walkway.goldPlaying().has(0)).toBe(true);
+      walkway.closeChoiceSelector();
+      expect(answered).not.toHaveBeenCalled();
     });
 
     it('keeps the player at the same door when the screen is resized', () => {
       renderDoors();
       walkway.measure(700);
-      standAtDoor(1, 2);
+      standAtDoor(1, 0);
 
       walkway.measure(2000);
       fixture.detectChanges();
 
-      expect(walkway.nearbySpot()).toEqual({ question: 1, spot: 2 });
+      expect(walkway.nearbySpot()).toEqual({ question: 1, spot: 0 });
     });
   });
 
@@ -923,7 +1250,7 @@ describe('ArcadeWalkwayComponent', () => {
       standAtSpot(1);
       expect(host.querySelector('.question-sign')?.textContent).toContain('No existe:');
       expect(host.querySelector('.sign-gap.near')?.textContent).toContain('1: ___');
-      expect(walkway.promptLabel()).toBe('Agarrar «404» (E)');
+      expect(walkway.promptLabel()).toBe('Agarrar «B» (E)');
     });
 
     it('carries a plank to its hole and answers with it, as the dialog would', () => {
@@ -935,10 +1262,10 @@ describe('ArcadeWalkwayComponent', () => {
       walkway.onKeyDown(key('e'));
       fixture.detectChanges();
       expect(walkway.carried()?.label).toBe('404');
-      expect(host.querySelector('.plank.carried')?.textContent).toContain('404');
+      expect(host.querySelector('.plank.carried .plank-word')?.textContent).toBe('B');
 
       standAtSpot(2);
-      expect(walkway.promptLabel()).toBe('Poner «404» (E)');
+      expect(walkway.promptLabel()).toBe('Poner «B» (E)');
       walkway.onKeyDown(key('e'));
 
       expect(answered).toHaveBeenCalledWith({
@@ -965,11 +1292,11 @@ describe('ArcadeWalkwayComponent', () => {
       const host = renderBridge({ 4: { selectedIndexes: [1, -1] } });
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
-      expect(host.querySelector('.hole.filled')?.textContent).toContain('404');
+      expect(host.querySelector('.hole.filled .plank-word')?.textContent).toBe('B');
       expect(host.querySelectorAll('.plank').length).toBe(4);
 
       standAtSpot(2);
-      expect(walkway.promptLabel()).toBe('Sacar «404» (E)');
+      expect(walkway.promptLabel()).toBe('Sacar «B» (E)');
       walkway.interact();
 
       expect(walkway.carried()?.label).toBe('404');
@@ -1060,7 +1387,8 @@ describe('ArcadeWalkwayComponent', () => {
       // The bridge is answered on the scene: its sign, as with E, and never the dialog.
       expect(walkway.signIndex()).toBe(0);
       expect(walkway.openIndex()).toBeNull();
-      expect(walkway.playerX()).toBe(walkway.npcX(0) - TALK_RANGE / 2);
+      expect(walkway.npcX(0) - walkway.playerX()).toBeGreaterThan(TALK_RANGE / 2);
+      expect(walkway.nearby()).toBe(0);
     });
   });
 
@@ -1105,7 +1433,7 @@ describe('ArcadeWalkwayComponent', () => {
       walkway.interact();
       walkway.playerX.set(walkway.spotX(0, 3));
       fixture.detectChanges();
-      expect(walkway.promptLabel()).toBe('Juntar «editar» como n.º 1 (E)');
+      expect(walkway.promptLabel()).toBe('Juntar «D» como n.º 1 (E)');
       expect(host.querySelector('.sign-order')?.textContent).toContain('(sin juntar)');
     });
 
@@ -1228,18 +1556,76 @@ describe('ArcadeWalkwayComponent', () => {
       const host = renderMatching();
 
       use(1);
-      expect(host.querySelector('.crate.carried')?.textContent).toContain('GROUP BY');
+      expect(host.querySelector('.crate.carried .crate-word')?.textContent).toBe('B');
       walkway.playerX.set(walkway.spotX(0, 3));
-      expect(walkway.promptLabel()).toBe('Poner «GROUP BY» en B (E)');
+      expect(walkway.promptLabel()).toBe('Poner «B» en B (E)');
       use(3);
 
       expect(answered).toHaveBeenCalledWith({
         itemVersionId: 6,
         response: { pairs: [{ left: 'GROUP BY', right: 'Agrupa' }] },
       });
-      expect(host.querySelector('.pedestal .crate')?.textContent).toContain('GROUP BY');
+      expect(host.querySelector('.pedestal .crate .crate-word')?.textContent).toBe('B');
       walkway.playerX.set(walkway.spotX(0, 1));
       expect(walkway.promptLabel()).toBe('Ya está en B');
+    });
+
+    it('places saved pairs only when the player arrives at each pedestal', () => {
+      vi.useFakeTimers();
+      const response = {
+        pairs: [
+          { left: 'WHERE', right: 'Filtra' },
+          { left: 'GROUP BY', right: 'Agrupa' },
+        ],
+      };
+      renderMatching({ 6: response });
+      const arrivals: (() => void)[] = [];
+      const destinations: number[] = [];
+      const walker = walkway as unknown as {
+        autoWalkTo: (x: number, arrive: () => void) => void;
+      };
+      const walk = vi.spyOn(walker, 'autoWalkTo').mockImplementation((x, arrive) => {
+        destinations.push(x);
+        arrivals.push(arrive);
+      });
+      try {
+        walkway.openIndex.set(0);
+        walkway.closeDialog();
+
+        expect(walkway.occupant(0, 'Filtra')).toBeNull();
+        expect(walkway.occupant(0, 'Agrupa')).toBeNull();
+        expect(walkway.itemOnFloor(0, 'WHERE')).toBe(true);
+        expect(walkway.itemOnFloor(0, 'GROUP BY')).toBe(true);
+        expect(walkway.busy()).toBe(true);
+
+        arrivals.shift()?.();
+        expect(walkway.carried()?.label).toBe('WHERE');
+        expect(walkway.itemOnFloor(0, 'WHERE')).toBe(false);
+        expect(walkway.occupant(0, 'Filtra')).toBeNull();
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+        arrivals.shift()?.();
+        expect(walkway.occupant(0, 'Filtra')).toBe('WHERE');
+        expect(walkway.occupant(0, 'Agrupa')).toBeNull();
+        expect(walkway.carried()).toBeNull();
+
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+        arrivals.shift()?.();
+        expect(walkway.carried()?.label).toBe('GROUP BY');
+        expect(walkway.occupant(0, 'Agrupa')).toBeNull();
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+        arrivals.shift()?.();
+        expect(walkway.occupant(0, 'Agrupa')).toBe('GROUP BY');
+        expect(walkway.carried()).toBeNull();
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+
+        expect(destinations).toEqual([0, 2, 1, 3].map(spot => walkway.spotX(0, spot)));
+        expect(walkway.busy()).toBe(false);
+        expect(walkway.answers()[6]).toEqual(response);
+        expect(answered).not.toHaveBeenCalled();
+      } finally {
+        walk.mockRestore();
+        vi.useRealTimers();
+      }
     });
 
     it('sends the crate a pedestal held back to the floor when another one goes on it', () => {
@@ -1364,34 +1750,17 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.playerX()).toBeCloseTo(774);
     });
 
-    it('hands in at the helm only from the deck', () => {
+    it('interacts with the chest only while grounded on the shore', () => {
       renderPirates();
-      // At 200 px high the ship is smaller, so its deck starts about 55 px before the helm:
-      // the ground right there is within reach of the helm, but it is one level lower.
       walkway.measure(640, 200);
-      const deck = walkway.deckFrom() ?? 0;
-      walkway.playerX.set(walkway.doorX() - 60);
-
-      expect(walkway.playerLevel()).toBe(0);
-      expect(walkway.grounded()).toBe(true);
-      expect(Math.abs(walkway.playerX() - walkway.doorX())).toBeLessThanOrEqual(TALK_RANGE);
+      walkway.playerX.set(walkway.doorX() - 30);
+      walkway.playerLevel.set(1);
       expect(walkway.nearby()).toBeNull();
       walkway.interact();
       expect(walkway.confirmingExit()).toBe(false);
-
-      walkway.playerX.set(deck - 9);
-      walkway.onKeyDown(key('ArrowUp'));
-      walkway.advance(0.1);
-      walkway.advance(0.1);
-      walkway.advance(0.1);
-      walkway.onKeyUp(key('ArrowUp', 'keyup'));
-      expect(walkway.playerLevel()).toBe(0.5);
-
-      walkway.onKeyDown(key('ArrowRight'));
-      walkway.advance(0.05);
-      walkway.onKeyUp(key('ArrowRight', 'keyup'));
+      walkway.playerLevel.set(0);
+      expect(walkway.grounded()).toBe(true);
       expect(walkway.nearby()).toBe('door');
-
       walkway.interact();
       expect(walkway.confirmingExit()).toBe(true);
     });
@@ -1506,13 +1875,13 @@ describe('ArcadeWalkwayComponent', () => {
   });
 
   describe('drawing the heights, the ship and the seals', () => {
-    it('draws the platforms, the ladders, the ship and its helm, and no exit door, in the pirate island', () => {
+    it('draws the platforms, ladders and shore chest without the old ship helm or exit door', () => {
       const host = render('FREE', {}, 'PIRATE_ISLAND');
 
       expect(host.querySelectorAll('.platform').length).toBeGreaterThan(0);
       expect(host.querySelectorAll('.ladder').length).toBeGreaterThan(0);
-      expect(host.querySelectorAll('.finale').length).toBe(1);
-      expect(host.querySelectorAll('.helm').length).toBe(1);
+      expect(host.querySelectorAll('app-arcade-pirate-finale .chest').length).toBe(1);
+      expect(host.querySelectorAll('.helm').length).toBe(0);
       expect(host.querySelectorAll('.door:not(.choice-door)').length).toBe(0);
     });
 
@@ -1524,19 +1893,13 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelectorAll('.door:not(.choice-door)').length).toBe(1);
     });
 
-    it('lights one seal per answered question, in the pirate island', () => {
-      const host = render('FREE', { 7: 'a', 9: 'b' }, 'PIRATE_ISLAND');
-
-      expect(host.querySelectorAll('.seal').length).toBe(3);
-      expect(host.querySelectorAll('.seal.lit').length).toBe(2);
-    });
-
-    it('lights one seal per answered question, in a scene without a ship', () => {
-      const host = render('FREE', { 8: 'a' });
-
-      expect(host.querySelectorAll('.seal').length).toBe(3);
-      expect(host.querySelectorAll('.seal.lit').length).toBe(1);
-    });
+    for (const world of ROADMAP_WORLDS) {
+      it(`does not render floating answer flags or dots in ${world}`, () => {
+        const host = render('FREE', { 7: 'a', 9: 'b' }, world);
+        expect(host.querySelector('div.seals')).toBeNull();
+        expect(host.querySelector('.seal')).toBeNull();
+      });
+    }
 
     it('climbs while the ▲ button is held, only in a scene with heights', () => {
       const host = render('FREE', {}, 'PIRATE_ISLAND');
@@ -1589,15 +1952,21 @@ describe('ArcadeWalkwayComponent', () => {
       return fixture.nativeElement as HTMLElement;
     };
 
-    it('draws the chosen door as an open chest and the others closed', () => {
+    it('draws the single chest open once an option is chosen', () => {
       const host = renderIn(multipleChoice, 'PIRATE_ISLAND', { 2: { selectedIndex: 1 } });
       const doors = Array.from(host.querySelectorAll<HTMLElement>('.choice-door'));
 
-      expect(doors.length).toBe(3);
-      expect(doors.every(door => door.classList.contains('skinned'))).toBe(true);
-      expect(doors[1].style.backgroundImage).toContain('chest-open.png');
+      expect(doors.length).toBe(1);
+      expect(doors[0].classList.contains('skinned')).toBe(true);
+      expect(doors[0].style.backgroundImage).toContain('chest-open.png');
+    });
+
+    it('draws the single chest closed while nothing is answered', () => {
+      const host = renderIn(multipleChoice, 'PIRATE_ISLAND');
+      const doors = Array.from(host.querySelectorAll<HTMLElement>('.choice-door'));
+
+      expect(doors.length).toBe(1);
       expect(doors[0].style.backgroundImage).toContain('chest-closed.png');
-      expect(doors[2].style.backgroundImage).toContain('chest-closed.png');
     });
 
     it('draws each scroll as a bottle and the altar as an anchor', () => {
@@ -1614,7 +1983,7 @@ describe('ArcadeWalkwayComponent', () => {
     it('keeps the CSS drawing in a scene without art on the mechanics', () => {
       const host = renderIn(multipleChoice, null, { 2: { selectedIndex: 1 } });
 
-      expect(host.querySelectorAll('.choice-door').length).toBe(3);
+      expect(host.querySelectorAll('.choice-door').length).toBe(1);
       expect(host.querySelectorAll('.skinned').length).toBe(0);
     });
   });
@@ -1681,6 +2050,45 @@ describe('ArcadeWalkwayComponent', () => {
       vi.unstubAllGlobals();
     });
 
+    for (const pendingIndex of [10, 11]) {
+      it(`returns from submission to unanswered Japan question ${pendingIndex + 1} without a ladder loop`, () => {
+        setReducedMotion(false);
+        const frames = queueFrames();
+        render('FREE', {}, 'JAPAN');
+        const longRun = Array.from({ length: 16 }, (_, index) => ({
+          ...questions[0],
+          itemVersionId: 100 + index,
+        }));
+        fixture.componentRef.setInput('questions', longRun);
+        fixture.componentRef.setInput(
+          'answers',
+          Object.fromEntries(
+            longRun
+              .slice(0, pendingIndex)
+              .map(question => [question.itemVersionId, { selectedIndexes: [0] }]),
+          ),
+        );
+        fixture.componentRef.setInput('interactive', false);
+        fixture.detectChanges();
+        walkway.measure(1000, 600);
+        walkway.playerX.set(walkway.doorX());
+        walkway.playerLevel.set(levelAt(walkway.terrain(), walkway.doorX()));
+        fixture.componentRef.setInput('autopilot', true);
+        walkway.confirmingExit.set(true);
+        walkway.cancelExit();
+
+        let now = performance.now();
+        for (let frame = 0; walkway.openIndex() === null && frame < 2000; frame++) {
+          now += 50;
+          runFrame(frames, now);
+        }
+        expect(walkway.confirmingExit()).toBe(false);
+        expect(walkway.openIndex()).toBe(pendingIndex);
+        expect(walkway.playerMode()).toBe('walk');
+        expect(walkway.grounded()).toBe(true);
+      });
+    }
+
     it('shows no outcome before the grade: no ✗ nor ½, every bubble a question mark', () => {
       const host = render();
 
@@ -1719,6 +2127,43 @@ describe('ArcadeWalkwayComponent', () => {
       expect(npcs[0].classList.contains('cheer')).toBe(true);
       expect(npcs[1].classList.contains('cheer')).toBe(false);
       expect(npcs[2].classList.contains('cheer')).toBe(false);
+    });
+
+    it('makes the character of a wrong answer shake, and only that one', () => {
+      setReducedMotion(true);
+      const host = renderGraded(graded);
+      const npcs = host.querySelectorAll('.npc');
+
+      expect(npcs[0].classList.contains('shake')).toBe(false);
+      expect(npcs[1].classList.contains('shake')).toBe(false);
+      expect(npcs[2].classList.contains('shake')).toBe(true);
+    });
+
+    it('makes the player cheer when every graded answer is right, and shake when all are wrong', () => {
+      setReducedMotion(true);
+      const host = renderGraded({ 7: 'correct', 8: 'correct', 9: 'correct' });
+      const player = host.querySelector('.player');
+
+      expect(walkway.playerReaction()).toBe('cheer');
+      expect(player?.classList.contains('cheer')).toBe(true);
+
+      fixture.componentRef.setInput('outcomes', { 7: 'incorrect', 8: 'incorrect', 9: 'penalized' });
+      fixture.detectChanges();
+
+      expect(walkway.playerReaction()).toBe('shake');
+      expect(player?.classList.contains('shake')).toBe(true);
+    });
+
+    it('leaves the player still with mixed or pending results: the characters say it one by one', () => {
+      setReducedMotion(true);
+      renderGraded(graded);
+
+      expect(walkway.playerReaction()).toBeNull();
+
+      fixture.componentRef.setInput('outcomes', { 7: 'pending', 8: 'pending', 9: 'pending' });
+      fixture.detectChanges();
+
+      expect(walkway.playerReaction()).toBeNull();
     });
 
     it('moves the camera back to the start, revealing each answer as its character reaches the middle of the screen', () => {
@@ -1936,11 +2381,9 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.finish-grade')).toBeNull();
     });
 
-    it('emits detail when the student asks for it on the sign, and keeps Enter off the scene (HU74)', () => {
+    it('opens the review panel from the sign and keeps Enter off the scene', () => {
       setReducedMotion(true);
       const host = renderGraded(signed);
-      const emitted = vi.fn();
-      walkway.detail.subscribe(emitted);
       const button = host.querySelector<HTMLButtonElement>('.finish-detail');
       const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
 
@@ -1948,7 +2391,58 @@ describe('ArcadeWalkwayComponent', () => {
       button?.click();
 
       expect(enter.defaultPrevented).toBe(false);
-      expect(emitted).toHaveBeenCalledTimes(1);
+      expect(walkway.reviewIndex()).toBe(0);
+    });
+
+    it('opens an in-game answer panel with pending status and keyboard navigation', () => {
+      setReducedMotion(true);
+      const host = renderGraded({ 7: 'correct', 8: 'pending', 9: 'partial' });
+      fixture.componentRef.setInput('answers', {
+        7: { selectedIndexes: [0] },
+        8: { selectedIndexes: [1] },
+      });
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('.finish-detail')?.click();
+      fixture.detectChanges();
+
+      // The same board as when the question was asked, with its options off.
+      const panel = host.querySelector('.question-dialog.review');
+      expect(panel).not.toBeNull();
+      expect(panel?.textContent).toContain('1. ');
+      expect(panel?.querySelector('.review-status')?.textContent).toContain('Correcta');
+      expect(panel?.querySelector('.review-previous')?.hasAttribute('disabled')).toBe(true);
+
+      host.querySelector<HTMLButtonElement>('.review-next')?.click();
+      fixture.detectChanges();
+      const next = host.querySelector('.question-dialog.review');
+      expect(next?.textContent).toContain('2. ');
+      expect(next?.querySelector('.review-status')?.textContent).toContain(
+        'Pendiente de corrección',
+      );
+
+      host.querySelector<HTMLButtonElement>('.review-close')?.click();
+      fixture.detectChanges();
+      expect(host.querySelector('.question-dialog')).toBeNull();
+    });
+
+    it('does not let the student change an answer from the review board', () => {
+      setReducedMotion(true);
+      const host = renderGraded({ 7: 'correct', 8: 'incorrect', 9: 'partial' });
+      fixture.componentRef.setInput('answers', { 7: { selectedIndexes: [0] } });
+      fixture.detectChanges();
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+
+      host.querySelector<HTMLButtonElement>('.finish-detail')?.click();
+      fixture.detectChanges();
+      const board = host.querySelector('.question-dialog.review');
+      board
+        ?.querySelector<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(answered).not.toHaveBeenCalled();
     });
 
     describe('an attempt under review, with open answers a professor grades', () => {
@@ -1959,11 +2453,11 @@ describe('ArcadeWalkwayComponent', () => {
       };
 
       /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
-      const renderUnderReview = (hasRoadmap = false): HTMLElement => {
+      const renderUnderReview = (hasCourse = false): HTMLElement => {
         setReducedMotion(true);
         const host = render();
         fixture.componentRef.setInput('awaitingReview', true);
-        fixture.componentRef.setInput('hasRoadmap', hasRoadmap);
+        fixture.componentRef.setInput('hasCourse', hasCourse);
         fixture.componentRef.setInput('submitted', true);
         fixture.componentRef.setInput('outcomes', underReview);
         fixture.detectChanges();
@@ -1987,7 +2481,7 @@ describe('ArcadeWalkwayComponent', () => {
         expect(bubbles(host)).toContain('…');
       });
 
-      it('always offers the way out: the roadmap when the attempt came from there, else the home', () => {
+      it('always offers the way out: the course when the attempt knows it, else the home', () => {
         const without = renderUnderReview(false);
         expect(without.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
@@ -1995,104 +2489,32 @@ describe('ArcadeWalkwayComponent', () => {
         const host = renderUnderReview(true);
         const emitted = vi.fn();
         walkway.leave.subscribe(emitted);
-        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
+        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al curso');
 
         host.querySelector<HTMLButtonElement>('.finish-back')?.click();
 
         expect(emitted).toHaveBeenCalledTimes(1);
       });
 
-      describe('the pixel exit to the detail', () => {
-        /** Shows the sign of an attempt under review with the motion allowed, the tour skipped. */
-        const renderWithMotion = (): HTMLElement => {
-          vi.useFakeTimers();
-          setReducedMotion(false);
-          queueFrames();
-          const host = render();
-          fixture.componentRef.setInput('awaitingReview', true);
-          fixture.componentRef.setInput('submitted', true);
-          fixture.componentRef.setInput('outcomes', underReview);
-          fixture.detectChanges();
-          fixture.detectChanges();
-          walkway.tourDone.set(true);
-          fixture.detectChanges();
-          return host;
-        };
+      it('keeps the sign visible for pending review until the student opens and closes the panel', () => {
+        vi.useFakeTimers();
+        const host = renderUnderReview();
+        vi.advanceTimersByTime(7000);
+        fixture.detectChanges();
+        expect(walkway.reviewIndex()).toBeNull();
+        expect(host.querySelector('.finish-sign')).not.toBeNull();
 
-        afterEach(() => vi.useRealTimers());
-
-        it('breaks the scene into blocks when the student asks for the detail, takes them there behind them and clears the blocks', () => {
-          const host = renderWithMotion();
-          const emitted = vi.fn();
-          walkway.detail.subscribe(emitted);
-
-          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
-          fixture.detectChanges();
-
-          expect(host.querySelector('.pixel-exit')).not.toBeNull();
-          expect(host.querySelectorAll('.pixel-exit span').length).toBeGreaterThan(100);
-          expect(emitted).not.toHaveBeenCalled();
-
-          vi.advanceTimersByTime(PIXEL_COVER_MS);
-          fixture.detectChanges();
-
-          expect(emitted).toHaveBeenCalledTimes(1);
-          expect(host.querySelector('.pixel-exit.reveal')).not.toBeNull();
-
-          vi.advanceTimersByTime(PIXEL_REVEAL_MS);
-          fixture.detectChanges();
-
-          expect(host.querySelector('.pixel-exit')).toBeNull();
-        });
-
-        it('takes the student on by itself after a moment on the sign, once', () => {
-          const host = renderWithMotion();
-          const emitted = vi.fn();
-          walkway.detail.subscribe(emitted);
-
-          vi.advanceTimersByTime(AUTO_DETAIL_MS - 1);
-          fixture.detectChanges();
-          expect(host.querySelector('.pixel-exit')).toBeNull();
-
-          vi.advanceTimersByTime(1);
-          fixture.detectChanges();
-          expect(host.querySelector('.pixel-exit')).not.toBeNull();
-
-          vi.advanceTimersByTime(PIXEL_COVER_MS + PIXEL_REVEAL_MS);
-          fixture.detectChanges();
-          expect(emitted).toHaveBeenCalledTimes(1);
-          expect(host.querySelector('.pixel-exit')).toBeNull();
-
-          // Asking again does not start a second exit while one runs, and the sign does not repeat.
-          vi.advanceTimersByTime(AUTO_DETAIL_MS * 2);
-          expect(emitted).toHaveBeenCalledTimes(1);
-        });
-
-        it('does not start a second exit when the student asks while one is running', () => {
-          const host = renderWithMotion();
-          const emitted = vi.fn();
-          walkway.detail.subscribe(emitted);
-
-          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
-          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
-          vi.advanceTimersByTime(PIXEL_COVER_MS + PIXEL_REVEAL_MS);
-
-          expect(emitted).toHaveBeenCalledTimes(1);
-        });
-
-        it('goes straight to the detail under reduced motion, with no blocks and no wait', () => {
-          vi.useFakeTimers();
-          const host = renderUnderReview();
-          const emitted = vi.fn();
-          walkway.detail.subscribe(emitted);
-
-          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
-          fixture.detectChanges();
-          vi.advanceTimersByTime(AUTO_DETAIL_MS * 2);
-
-          expect(emitted).toHaveBeenCalledTimes(1);
-          expect(host.querySelector('.pixel-exit')).toBeNull();
-        });
+        host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+        walkway.moveReview(1);
+        fixture.detectChanges();
+        expect(host.querySelector('.question-dialog.review .review-status')?.textContent).toContain(
+          'Pendiente',
+        );
+        walkway.closeReview();
+        fixture.detectChanges();
+        expect(walkway.reviewIndex()).toBeNull();
+        expect(host.querySelector('.finish-sign')).not.toBeNull();
+        vi.useRealTimers();
       });
     });
 
@@ -2266,7 +2688,7 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
       walkway = fixture.componentInstance;
 
-      expect(walkway.playerX()).toBe(walkway.npcX(2) - TALK_RANGE / 2);
+      expect(walkway.playerX()).toBe(walkway.npcX(2) - walkway.talkDistance());
     });
 
     it('tells the page the last character the player walked up to', () => {
@@ -2570,5 +2992,55 @@ describe('ArcadeWalkwayComponent: answered questions (H2)', () => {
 
     expect(walkway.isAnswered(31)).toBe(true);
     expect(walkway.answeredCount()).toBe(1);
+  });
+});
+
+describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
+  const questions: StudentQuestion[] = [7, 8].map(itemVersionId => ({
+    itemVersionId,
+    statement: `Pregunta ${itemVersionId}`,
+    type: 'MULTIPLE_CHOICE',
+    points: 0,
+    payload: { multipleAnswers: true, options: ['a', 'b'] },
+  }));
+
+  /** Renders the walkway with the reward and the tour already done, so the rain may show. */
+  const renderWithReward = (reward: AttemptSettlementStep): HTMLElement => {
+    const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture.componentRef.setInput('questions', questions);
+    fixture.componentRef.setInput('answers', {});
+    fixture.componentRef.setInput('navigation', 'FREE');
+    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('reward', reward);
+    fixture.detectChanges();
+    fixture.componentInstance.tourDone.set(true);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('rains the coins of a passed attempt once the tour is done', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).not.toBeNull();
+  });
+
+  it('rains nothing when the attempt did not pass', () => {
+    const host = renderWithReward({
+      kind: 'settled',
+      coins: 50,
+      lives: -1,
+      adjusted: false,
+      passed: false,
+      verdict: 'failed',
+    });
+
+    expect(host.querySelector('app-arcade-coin-rain')).toBeNull();
   });
 });

@@ -71,6 +71,8 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /** Cancelling an open attempt is a compensating action of the professor or an administrator. */
+  annulAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
    * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
@@ -147,12 +149,20 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The maximum of trusted devices of the signed-in organization. */
+  manageOrganizationTrustedDevices: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
    */
   viewAlerts: ['ADMIN', 'GESTOR'],
+  /**
+   * Sending a manual notice to students (`POST /reports/alerts/manual`, `backoffice.alerts.write`).
+   * The backend lets ADMIN and PROFESSOR through (`legacyRoles`) and checks that the teacher
+   * teaches the course, so the button only shows to the accounts that can use it.
+   */
+  sendStudentNotices: ['ADMIN', 'PROFESSOR'],
   /**
    * The administrative audit history (Backoffice `GET /backoffice/audit`, `backoffice.audit.read`,
    * organization scope, ADMIN pack). It used to ride on the platform access capability, which never
@@ -206,6 +216,11 @@ const RULES = {
    */
   viewAiRubricTemplates: ['ADMIN'],
   /**
+   * Building the institutional rubric with the teacher's flow (`/admin/rubric-authoring/*`, llm-service
+   * P8): only `llm.rubric-template.write`, so a read-only admin sees the hub and cannot start it.
+   */
+  authorInstitutionalRubric: ['ADMIN'],
+  /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
    * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
    * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
@@ -227,8 +242,10 @@ const RULES = {
   startInstitutionalCalibration: ['ADMIN'],
   /**
    * Publishing/scheduling terms-of-service versions (Users `/admin/legal/terms-versions`:
-   * `users.legal-terms.read` to list, `users.legal-terms.write` to change); GESTOR has no access
-   * at all (DEC-T07), so the ADMIN role stays on top of the codes.
+   * `users.legal-terms.read` to list, `users.legal-terms.write` to change). The terms are
+   * platform-wide, so this is a platform capability (in `PLATFORM_CAPABILITIES`): a platform
+   * account holding the codes gets it and an organization session never does. The role table
+   * entry only completes the record; a platform account has no usable role.
    */
   manageTerms: ['ADMIN'],
   /**
@@ -328,6 +345,8 @@ const RULES = {
   viewOwnWallet: ['STUDENT'],
   /** The surveys a student answers after a course closes (`course.surveys.respond`). */
   respondSurveys: ['STUDENT'],
+  /** Roadmap POST /nodes/{nodeId}/read requires roadmap.student-progress.write; ADMIN has no own progress. */
+  markContentRead: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
   viewOwnAttempts: ['STUDENT'],
   /**
@@ -425,6 +444,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'manageBasePacks',
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
+  'manageTerms',
 ];
 
 /**
@@ -439,8 +459,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageAiFunds',
   'startInstitutionalCalibration',
   'viewAiRubricTemplates',
+  'authorInstitutionalRubric',
   'editGlobalConfig',
-  'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
@@ -452,6 +472,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The annulment endpoint also asks for the PROFESSOR/ADMIN legacy role in code.
+  'annulAttempts',
   // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
   'generateQuestions',
 ];
@@ -481,6 +503,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
+  authorInstitutionalRubric: ['llm.rubric-template.write'],
   readUsers: ['users.users.read'],
   readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],
@@ -545,6 +568,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
     'theoretical-challenge.content.read',
     'theoretical-challenge.correction.read',
@@ -559,6 +583,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
   respondSurveys: ['course.surveys.respond'],
+  markContentRead: ['roadmap.student-progress.write'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
@@ -576,10 +601,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  sendStudentNotices: ['backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],

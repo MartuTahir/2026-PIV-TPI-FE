@@ -16,8 +16,9 @@ import { TPipe } from '../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './out-of-lives-modal.component.css',
   template: `
+    <!-- md, not sm: the footer of a 400 px dialog is too narrow for the two actions side by side. -->
     <generic-modal
-      size="sm"
+      size="md"
       [open]="openState()"
       [closeLabel]="'common.actions.close' | t"
       [ariaLabel]="'outOfLives.title' | t"

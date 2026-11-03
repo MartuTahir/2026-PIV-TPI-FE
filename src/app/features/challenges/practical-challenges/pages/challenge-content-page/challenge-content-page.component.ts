@@ -132,6 +132,7 @@ import { SqlSetupIssue, sqlSetupProblems, sqlServerProblems } from '../../data-a
 import { SqlSetupWizardComponent } from '../../ui/sql-setup-wizard/sql-setup-wizard.component';
 import {
   nodeHandBackState,
+  returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
@@ -1222,16 +1223,19 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly backLabelKey = computed(() => {
     const context = this.authoringContext();
     if (context.returnTo === 'content') return 'contentPage.backToContent';
+    if (returnsToNode(context)) return 'challengeForm.backToNode';
     return context.returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back';
   });
 
   /**
    * Translation key of the save, which names where it returns: the unit the roadmap wizard adds the
-   * challenge to (the wizard ends by itself once the content is saved), the course or the catalog.
+   * challenge to (the wizard ends by itself once the content is saved), the roadmap node that
+   * opened it, the course or the catalog.
    */
   readonly saveAndReturnLabelKey = computed(() => {
     const context = this.authoringContext();
     if (context.returnTo === 'content') return 'contentPage.saveAndReturnToUnit';
+    if (returnsToNode(context)) return 'contentPage.saveAndReturnToNode';
     return context.returnUrl
       ? 'contentPage.saveAndReturnToCourse'
       : 'contentPage.saveAndReturnToCatalog';

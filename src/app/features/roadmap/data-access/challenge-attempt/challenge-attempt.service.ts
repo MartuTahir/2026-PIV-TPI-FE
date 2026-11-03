@@ -54,6 +54,10 @@ export interface EntryConfirmation {
   command: OpenAttemptCommand;
   /** The items the challenge would reserve; null when the inventory could not be read. */
   items: EntryItem[] | null;
+  /** Equipped items the challenge's rules leave out: they stay equipped and are not spent. */
+  blocked: EntryItem[];
+  /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
+  acceptsItems?: boolean;
 }
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
@@ -88,9 +92,11 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
 ]);
 
 /**
- * Longest wait for the gate pre-check. It is a courtesy (the Motor re-evaluates the gate when the
- * attempt is created), so a slow answer must not hold the attempt back: past this the attempt is
- * requested anyway, typed from the node's lives policy.
+ * Longest wait for the gate pre-check. For a regular attempt it is a courtesy (the Motor
+ * re-evaluates the gate when the attempt is created), so a slow answer must not hold the
+ * attempt back: past this the attempt is requested anyway, typed from the node's lives
+ * policy. A recovery (`LIVES`) node is the exception: it cannot decide whether to open
+ * without the gate, so a timeout stops the opening instead of guessing.
  */
 export const GATE_PRECHECK_TIMEOUT_MS = 3000;
 
@@ -169,8 +175,9 @@ function failureKey(
   ) {
     return 'contentPending';
   }
-  // The Motor answers this while a challenge that was just saved or synced is not open to
-  // attempts yet; it opened on its own within minutes every time it was observed.
+  // The Motor answers this both for a challenge just saved or synced that is not open yet and for
+  // one that is a draft or archived. The problem carries the same code and no other field tells
+  // them apart, so the copy must not promise that waiting helps (it never does for a draft).
   if (error.problem.code === 'ENGINE_CHALLENGE_UNAVAILABLE') return 'preparing';
   if (error.problem.status === 401) return 'session';
   if (error.problem.status === 403) return 'forbidden';
@@ -247,6 +254,8 @@ export class ChallengeAttemptService {
     const pending = this._entryConfirmation();
     return pending ? pending.items : [];
   });
+  /** The equipped items the open question marks as blocked by the challenge. */
+  readonly entryConfirmationBlocked = computed(() => this._entryConfirmation()?.blocked ?? []);
   /**
    * True once the student left the preparing screen: the attempt is then announced, not opened.
    * A signal so the controls can tell a request they may re-enter from one they must not repeat.
@@ -324,11 +333,11 @@ export class ChallengeAttemptService {
     this._checkingEntry.set(true);
     this.entryCommand = command;
     this.entryCheck = forkJoin({
-      items: this.entryItems.forChallenge(
-        command.courseId,
-        command.nodeType,
-        command.isExam === true,
-      ),
+      entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
+        exam: command.isExam === true,
+        nodeEffects: command.allowedItemEffects,
+        itemsAllowed: command.itemsAllowed,
+      }),
       resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
     })
       .pipe(
@@ -337,11 +346,17 @@ export class ChallengeAttemptService {
           this.entryCheck = undefined;
         }),
       )
-      .subscribe(({ items, resuming }) => {
+      .subscribe(({ entry, resuming }) => {
         if (resuming) {
           this.entryCommand = undefined;
           this.begin(command, studentId);
-        } else this._entryConfirmation.set({ command, items });
+        } else
+          this._entryConfirmation.set({
+            command,
+            items: entry?.items ?? null,
+            blocked: entry?.blocked ?? [],
+            acceptsItems: entry?.acceptsItems ?? true,
+          });
       });
   }
 
@@ -388,7 +403,10 @@ export class ChallengeAttemptService {
     this.request = undefined;
     this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
-    if (practical) {
+    // A recovery node is only offered with no free lives: asking the gate first avoids opening its
+    // preparing screen just to bounce back when the student still has lives.
+    const gateFirst = practical && attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES';
+    if (practical && !gateFirst) {
       // The screen is the answer to the click: it does not wait for the gate.
       void this.showPreparing(command, studentId);
     }
@@ -397,14 +415,19 @@ export class ChallengeAttemptService {
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
-            if (practical) {
+            if (practical && !gateFirst) {
               const reattaching = this.reattaching;
               if (reattaching) void reattaching.then(() => this.leavePreparing(command));
               else this.leavePreparing(command);
             }
             return EMPTY;
           }
-          const challengeId = eligibility?.challengeId ?? command.challengeId;
+          // Without the gate answer a recovery node cannot know whether it is offered: never open it.
+          if (gateFirst && !eligibility) {
+            this.toast.error(this.i18n.t('attemptGate.openFailed'));
+            return EMPTY;
+          }
+          const challengeId = this.challengeToOpen(command, eligibility);
           if (this.pending) this.pending.challengeId = challengeId;
           // The preparing screen can say up front that this node opens without the assistant.
           if (eligibility && practical) this.handoff.describeAi(eligibility.aiAllowed);
@@ -414,12 +437,31 @@ export class ChallengeAttemptService {
             attemptType:
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
           };
-          if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload, entryItems };
-          return this.createAttempt(
-            this.request,
-            command.courseId,
-            practical ? studentId : undefined,
+          if (gateFirst) {
+            // The gate already answered: the preparing screen can be shown now, without waiting
+            // for it, and the attempt is asked for right after.
+            void this.showPreparing(command, studentId, challengeId);
+          } else if (practical) {
+            this.followChallenge(command, challengeId);
+          }
+          const retryFor = practical ? studentId : undefined;
+          return this.createAttempt(this.request, command.courseId, retryFor).pipe(
+            catchError((error: unknown) => {
+              // Only a 4xx means the Motor refused the request: retrying after a 5xx or a timeout
+              // could create a second attempt on top of one that did exist.
+              const status = httpStatusOf(error);
+              const refused = status !== null && status >= 400 && status < 500;
+              const fallback = refused
+                ? this.fallbackChallengeOf(command, challengeId, eligibility)
+                : null;
+              if (!fallback) return throwError(() => error);
+              // The Motor refused the rotated challenge: the roadmap's own link is the way in.
+              if (this.pending) this.pending.challengeId = fallback;
+              if (practical) this.followChallenge(command, fallback);
+              this.request = { challengeId: fallback, payload, entryItems };
+              return this.createAttempt(this.request, command.courseId, retryFor);
+            }),
           );
         }),
       ),
@@ -529,6 +571,7 @@ export class ChallengeAttemptService {
       )
       .subscribe({
         next: attempt => {
+          command.opened?.(attempt.attemptId);
           if (command.nodeType === 'theoretical-challenge') {
             void this.navigate(command, attempt, studentId);
             return;
@@ -707,10 +750,39 @@ export class ChallengeAttemptService {
       this.handoff.fail(
         this.describeOpenFailure(error),
         error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
+        error instanceof ApiError && failureKey(error) === 'preparing',
       );
       return;
     }
     this.showOpenFailure(error);
+  }
+
+  /**
+   * Challenge the attempt opens. A recovery node rotates its challenge on the client while the
+   * roadmap does not resolve it per student, so the command wins over the link the gate reports;
+   * every other node keeps the gate's answer, which is the node's own challenge.
+   */
+  private challengeToOpen(
+    command: OpenAttemptCommand,
+    eligibility: ChallengeEligibility | null | undefined,
+  ): string {
+    if (command.livesPolicy === 'RECOVERY') return command.challengeId;
+    return eligibility?.challengeId ?? command.challengeId;
+  }
+
+  /**
+   * Challenge to retry with when starting failed.
+   * @returns the roadmap's own challenge of the node when a recovery node tried another one;
+   *          `null` when this attempt has nothing to fall back to (the error stands)
+   */
+  private fallbackChallengeOf(
+    command: OpenAttemptCommand,
+    tried: string,
+    eligibility: ChallengeEligibility | null | undefined,
+  ): string | null {
+    if (command.livesPolicy !== 'RECOVERY') return null;
+    const own = eligibility?.challengeId;
+    return own && own !== tried ? own : null;
   }
 
   /**
@@ -786,10 +858,12 @@ export class ChallengeAttemptService {
   /**
    * Asks the gate with the student's own session (HU-48, T-31.6): the student pre-check endpoint
    * answers with the same `GateService`, reasons and order as the Motor's gate, for the student of
-   * the token only. The pre-check is never a hard block: the Motor re-evaluates the gate when the
-   * attempt is created, so if the pre-check cannot be consulted (network, a backend without the
-   * endpoint) it returns `null` and the attempt is requested anyway, typed from the node's lives
-   * policy. Its failures are silent: the Motor's answer is the one the student sees.
+   * the token only. For a regular attempt the pre-check is not a hard block: the Motor re-evaluates
+   * the gate when the attempt is created, so if the pre-check cannot be consulted (network, a
+   * backend without the endpoint) it returns `null` and the attempt is requested anyway, typed from
+   * the node's lives policy. A recovery (`LIVES`) node does treat it as a block: it is only offered
+   * without free lives, so `null` stops the opening. Its failures are silent: the Motor's answer is
+   * the one the student sees.
    */
   private evaluateGate(courseId: string, nodeId: string): Observable<ChallengeEligibility | null> {
     return this.http

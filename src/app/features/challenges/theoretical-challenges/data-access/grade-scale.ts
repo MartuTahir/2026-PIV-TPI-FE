@@ -1,3 +1,4 @@
+import { formatPlatformNumber } from '../../../../core/format';
 /**
  * The scale a professor loads points and students read grades in (HU71).
  *
@@ -58,12 +59,7 @@ const DEFAULT_GRADE_LOCALE = 'es-AR';
  * @returns the amount, e.g. "8,76" in `es-AR` and "8.76" in `en`
  */
 export const formatCents = (cents: number, locale = DEFAULT_GRADE_LOCALE): string =>
-  new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    useGrouping: false,
-    // Cents are whole numbers, but `-0` would print as "-0,00": it is a plain zero.
-  }).format(cents === 0 ? 0 : cents / 100);
+  formatPlatformNumber(cents === 0 ? 0 : cents / 100, '1.2-2', locale);
 
 /**
  * Formats a grade or points the backend sent on 100 in the content's scale.

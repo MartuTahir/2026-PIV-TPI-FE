@@ -1,5 +1,6 @@
 import { Injectable, Type, computed, signal } from '@angular/core';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -27,10 +28,10 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
-import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
+import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
+import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -207,15 +208,15 @@ describe('PlayComponent', () => {
       challengeId: 'challenge-exam',
     } as never);
     const read = vi
-      .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
-      .mockReturnValue(of({ type: 'PRACTICAL' } as unknown as ChallengeCatalog));
+      .spyOn(TestBed.inject(ChallengeIntroService), 'modality')
+      .mockReturnValue(of('PRACTICAL'));
     const open = vi
       .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
       .mockImplementation(() => undefined);
 
     comp.openChallenge(tower);
 
-    expect(read).toHaveBeenCalledWith('challenge-exam', expect.anything());
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'challenge-exam');
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
     );
@@ -230,8 +231,8 @@ describe('PlayComponent', () => {
       type: 'boss',
       challengeId: 'challenge-exam',
     } as never);
-    vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
-      throwError(() => new Error('403')),
+    vi.spyOn(TestBed.inject(ChallengeIntroService), 'modality').mockReturnValue(
+      throwError(() => new Error('503')),
     );
     const open = vi
       .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
@@ -256,6 +257,10 @@ describe('PlayComponent', () => {
   async function mountStudentWorld(
     init: () => Promise<void>,
     role = 'student',
+    options: {
+      canPreviewChallenges?: boolean;
+      reservedLife?: { count: number; title: string };
+    } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
@@ -299,6 +304,24 @@ describe('PlayComponent', () => {
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
+          },
+        },
+        // The read-only challenge preview needs a capability; the test decides whether it has one.
+        ...(options.canPreviewChallenges
+          ? [{ provide: PermissionsService, useValue: { can: (): boolean => true } }]
+          : []),
+        // Lives held by open attempts: the real service reads Accounting, which no test mounts.
+        {
+          provide: ReservedLivesService,
+          useValue: {
+            reserved: signal(options.reservedLife?.count ?? 0),
+            free: signal(0),
+            holders: signal(
+              options.reservedLife
+                ? [{ challengeId: 'chal-open', title: options.reservedLife.title }]
+                : [],
+            ),
+            load: vi.fn().mockResolvedValue(undefined),
           },
         },
       ],
@@ -369,13 +392,146 @@ describe('PlayComponent', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('shows a spinner, announced as a status, while the world loads', async () => {
+  it('opens the challenge of a tower directly for a teacher, with no detail panel in between', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'teacher', {
+      canPreviewChallenges: true,
+    });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const button = Array.from(
+      html(fixture).querySelectorAll<HTMLElement>('aside.hud-panel-center generic-button'),
+    ).find(candidate => candidate.textContent?.includes('Ver desafío'));
+    expect(button).toBeDefined();
+    button!.querySelector('button')!.click();
+
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', expect.any(String), 'preview']);
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toEqual(
+      expect.objectContaining({ origin: 'roadmap', nodeId: 'u1-a3' }),
+    );
+  });
+
+  it('lets a student play the recovery node again after passing it, with the heart challenge', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('passed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Recuperar vida');
+    expect(panel?.textContent).not.toContain('Repetir');
+  });
+
+  it('names the challenge holding a reserved life instead of only saying there are no lives', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+      reservedLife: { count: 1, title: 'Prueba facil' },
+    });
+    const comp = fixture.componentInstance;
+    comp.nearTower.set(comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('1 vida reservada en «Prueba facil»');
+    expect(panel?.textContent).toContain('Ver mis intentos');
+  });
+
+  it('no longer offers to repeat a challenge of a normal node once passed', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('passed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Desafío práctico',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-1',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Torre superada');
+    expect(panel?.textContent).toContain('Ver feedback');
+    expect(panel?.textContent).not.toContain('Repetir');
+  });
+
+  it('opens a recovery attempt with another challenge of the roadmap, not the one it links', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    const attempts = TestBed.inject(ChallengeAttemptService);
+    const open = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+
+    comp.openChallenge(tower);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const sent = open.mock.calls[0]?.[0] as { challengeId: string; nodeId: string };
+    expect(sent.nodeId).toBe('u1-a3');
+    expect(sent.challengeId).not.toBe('chal-recovery');
+  });
+
+  it('keeps the challenge of the node on a node that is not the recovery one', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    const attempts = TestBed.inject(ChallengeAttemptService);
+    const open = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+
+    comp.openChallenge(tower);
+
+    const sent = open.mock.calls[0]?.[0] as { challengeId: string };
+    expect(sent.challengeId).toBe(comp.activityOf('u1-a3')?.challengeId);
+  });
+
+  it('keeps the read-only detail as the way in when the teacher cannot preview challenges', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'teacher');
+    const comp = fixture.componentInstance;
+    comp.nearTower.set(comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).not.toContain('Ver desafío');
+    expect(panel?.textContent).toContain('Ver detalle');
+  });
+
+  it('shows the running avatar while the world loads, with the spinner as fallback', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
 
-    const status = el.querySelector('.hex-overlay [aria-busy="true"]');
-    expect(status?.querySelector('generic-spinner')).not.toBeNull();
-    expect(status?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Cargando…');
+    const loader = el.querySelector('.hex-overlay app-avatar-run-loader');
+    expect(loader?.getAttribute('aria-busy')).toBe('true');
+    expect(loader?.querySelector('.message')?.textContent?.trim()).toBe('Cargando…');
+    // jsdom has no WebGL context: the screen must still say something is happening.
+    expect(loader?.querySelector('generic-spinner')).not.toBeNull();
   });
 
   it('never shows the loader error to the user and offers to retry', async () => {
@@ -420,6 +576,7 @@ describe('PlayComponent', () => {
             isLocked: (): boolean => opening(),
             entryConfirmation: signal(null),
             entryConfirmationItems: signal([]),
+            entryConfirmationBlocked: signal([]),
             confirmEntry: vi.fn(),
             cancelEntry: vi.fn(),
           },
@@ -489,7 +646,8 @@ describe('PlayComponent', () => {
           {
             provide: ChallengeEntryItemsService,
             useValue: {
-              forChallenge: (): Observable<never[]> => of([]),
+              forChallenge: (): Observable<{ items: never[]; blocked: never[] }> =>
+                of({ items: [], blocked: [] }),
               hasOpenAttempt: (): Observable<boolean> => of(false),
             },
           },
@@ -938,6 +1096,119 @@ describe('PlayComponent', () => {
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Archibaldo');
+  });
+
+  it('interacts with a wandering professor NPC and displays a random dialogue line', async () => {
+    const mockWorld3d = {
+      refreshAvatar: vi.fn().mockResolvedValue(undefined),
+      setControlsBlocked: vi.fn(),
+      focusNode: vi.fn(),
+      setSelectedNode: vi.fn(),
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      toggleView: vi.fn().mockReturnValue('first' as const),
+      setView: vi.fn().mockImplementation((v: unknown) => v),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+    const profCharacter = {
+      professorId: 'prof-777',
+      professorName: 'Carlos Gómez',
+      avatar: null,
+      dialogues: ['¡Hola, qué tal el práctico!'],
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+
+    const profSpot: NpcSpot = {
+      q: 0,
+      r: 0,
+      patrolTo: { q: 1, r: 0 },
+      model: '',
+      role: 'professor',
+      moduleId: 'prof-777',
+      character: {
+        name: 'professor',
+        displayName: 'Prof. Carlos Gómez',
+        kind: 'adventurer',
+        file: '',
+        emoji: '🎓',
+        greeting: '¡Hola!',
+      },
+    };
+    profSpot.professor = profCharacter;
+    profSpot.dialogues = profCharacter.dialogues;
+
+    mockWorld3d.startDialogue.mockReturnValue(profSpot);
+    callbacks.onNearNpc(profSpot);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Carlos Gómez');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Carlos Gómez');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain(
+      '¡Hola, qué tal el práctico!',
+    );
+
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-close')!.click();
+    fixture.detectChanges();
+    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
   });
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
@@ -3567,6 +3838,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'COUNTED',
           countedAttemptId: 'attempt-1',
@@ -3594,6 +3866,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'NO_HISTORICAL_REFERENCE',
           countedAttemptId: null,
@@ -3626,6 +3899,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'COUNTED',
           countedAttemptId: 'attempt-1',
@@ -3641,6 +3915,82 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
       });
+      fixture.destroy();
+    });
+
+    it('recaps the items of the attempt just finished, not the counted one, and shows the grade of the counted one', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const feedback = TestBed.inject(NodeFeedbackService);
+      vi.spyOn(feedback, 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'older-best',
+          countedScore: 90,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      const settled = vi.spyOn(feedback, 'settledSummary').mockReturnValue(
+        of({
+          feedbackState: 'AVAILABLE',
+          summaryItems: [],
+          itemsPending: true,
+          result: {
+            verdict: 'FAILED',
+            reservedItems: [{ itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' }],
+            consumedItemIds: [],
+          },
+        }),
+      );
+      const summary = vi
+        .spyOn(feedback, 'summary')
+        .mockReturnValue(of({ feedbackState: 'AVAILABLE', summaryItems: [] }));
+
+      await comp.viewFeedback(
+        { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced,
+        'just-played',
+      );
+
+      expect(settled).toHaveBeenCalledWith('just-played');
+      expect(summary).toHaveBeenCalledWith('older-best', { quiet: true });
+      expect(comp.feedback()?.step).toBe('items');
+      // The window ended before Accounting settled it: the shield is pending, never "not used".
+      const internal = comp as unknown as { feedbackItems(): readonly { pending: boolean }[] };
+      expect(internal.feedbackItems()).toEqual([
+        expect.objectContaining({
+          id: 'shield-1',
+          used: false,
+          pending: true,
+          remainingUses: null,
+        }),
+      ]);
+      fixture.destroy();
+    });
+
+    it('opens nothing back from a practical the student entered and left without delivering', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const feedback = TestBed.inject(NodeFeedbackService);
+      const delivered = vi.spyOn(feedback, 'attemptDelivered').mockReturnValue(of(false));
+      const view = vi.spyOn(comp, 'viewFeedback').mockResolvedValue();
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+
+      await comp.recapReturn(tower, 'left-open');
+      await comp.recapReturn(tower, undefined);
+
+      expect(delivered).toHaveBeenCalledOnce();
+      expect(view).not.toHaveBeenCalled();
+      expect(comp.feedback()).toBeNull();
+
+      delivered.mockReturnValue(of(true));
+      await comp.recapReturn(tower, 'delivered');
+      expect(view).toHaveBeenCalledWith(tower, 'delivered');
       fixture.destroy();
     });
 

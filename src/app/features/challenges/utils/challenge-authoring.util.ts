@@ -1,12 +1,11 @@
+import { RegionalFormatService } from '../../../core/format';
+
 import {
   MAX_XP_FOR_HARDEST_DIFFICULTY,
   SettingsContext,
   XpRange,
 } from '../types/challenge-settings';
 import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
-
-/** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
-export const CHALLENGE_DESCRIPTION_MAX = 500;
 
 /**
  * Determines whether the user can manage (edit, publish, content, remove) a challenge.
@@ -21,26 +20,19 @@ export function canManageChallenge(
 }
 
 /**
- * Formats an ISO date string to a localized date-time representation (DD/MM/YYYY, HH:mm).
+ * Formats an ISO date string with the active system date-time settings.
  * Returns the provided fallback when value is empty or invalid.
  */
 export function formatChallengeDate(
   value: string | null | undefined,
   emptyFallback: string,
   unavailableFallback: string,
-  lang: string,
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
 ): string {
   if (!value) return emptyFallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return unavailableFallback;
-  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
+  return formatter.dateTime(value);
 }
 
 /** Badge tone for a challenge status, shared by the catalog table and side panel. */

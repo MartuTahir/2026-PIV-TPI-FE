@@ -28,7 +28,7 @@ export const PIRATE_ISLAND_SCENE: SceneArt = {
   floor: 17.8,
   door: null,
   sign: {
-    board: '#ae7764',
+    board: '#10141c',
     edge: '#33323d',
     ink: '#fff1d6',
     accent: '#ffd88a',
@@ -38,7 +38,12 @@ export const PIRATE_ISLAND_SCENE: SceneArt = {
       board: `${ART}/pirate-island/props/sign-board.png`,
       boardSlice: 12,
       ribbon: `${ART}/pirate-island/props/sign-ribbon.png`,
+      question: `${ART}/pirate-island/panels/marco_preguntas.png`,
+      resultsBoard: `${ART}/pirate-island/panels/marco_resultados.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#10141c',
+      ribbonOutline: '#ffffff',
     },
   },
   props: {
@@ -75,19 +80,14 @@ export const PIRATE_ISLAND_SCENE: SceneArt = {
     },
   },
   finale: {
-    image: `${ART}/pirate-island/props/ship.png`,
-    // The 96 px ship at one background pixel per 0.556 cqh: 96 × 100 / 180.
-    size: 53.3,
-    // The waterline is at row 70 of the 96 px image, so it goes 26 px under the floor: 26 × 100 / 180.
-    sink: 14.4,
-    // The deck is half a level over the floor, a fraction of a 32 px tile.
-    deckLevel: 0.5,
-    // The deck starts at 10 px of the 96 px ship, and the helm stands at 60 px.
-    deckFrom: 0.104,
-    helmAt: 0.62,
-    // The ship floats on the sea of the pit art.
-    water: true,
-    helm: `${ART}/pirate-island/props/helm.png`,
+    image: `${ART}/pirate-island/event/chest_closed.png`,
+    // The chest rests on the shore; the event component renders the boat separately.
+    size: 20,
+    sink: 0,
+    deckLevel: 0,
+    deckFrom: 0,
+    helmAt: 0.5,
+    water: false,
     seal: `${ART}/pirate-island/props/seal.png`,
   },
 };

@@ -21,6 +21,13 @@ export type DateInput = string | number | Date | null | undefined;
 /** A value a number formatter accepts; a numeric text is read as a number. */
 export type NumberInput = number | string | null | undefined;
 
+/** Separator characters of a number format and its matching CSV delimiter. */
+export interface NumberSeparators {
+  readonly thousand: string;
+  readonly decimal: string;
+  readonly csvDelimiter: string;
+}
+
 /** Letters of the time part of a SYS-03 pattern. */
 const TIME_LETTERS = /[Hhmsa]/;
 
@@ -30,11 +37,25 @@ const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Locale the formatters can use: Angular only has data for the `SUPPORTED_NUMBER_LOCALES`
  * (any other one throws NG0701), so anything else falls back to the platform default.
+ * Languages 'es' and 'en' normalize to 'es-AR' and 'en-US'.
  */
 export function supportedLocale(locale: string | null | undefined): SystemNumberLocale {
+  if (locale === 'es' || locale === 'es-AR') return 'es-AR';
+  if (locale === 'en' || locale === 'en-US') return 'en-US';
   return (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(locale)
     ? (locale as SystemNumberLocale)
     : DEFAULT_SYSTEM_SETTINGS.numberLocale;
+}
+
+/**
+ * Separators of thousands, decimals, and CSV delimiter for the given or active locale.
+ */
+export function numberSeparators(locale?: string | null): NumberSeparators {
+  const active = supportedLocale(locale);
+  if (active === 'es-AR') {
+    return { thousand: '.', decimal: ',', csvDelimiter: ';' };
+  }
+  return { thousand: ',', decimal: '.', csvDelimiter: ',' };
 }
 
 /**
@@ -59,6 +80,14 @@ export function timePartOf(pattern: string): string {
   const start = pattern.search(TIME_LETTERS);
   const timePart = start < 0 ? '' : pattern.slice(start).trim();
   return /[Hh]/.test(timePart) && timePart.includes('m') ? timePart : FALLBACK_TIME_PATTERN;
+}
+
+/**
+ * Time part of a SYS-03 pattern with seconds: `HH:mm` → `HH:mm:ss`, `hh:mm a` → `hh:mm:ss a`.
+ * A pattern that already has seconds is returned as it is.
+ */
+export function withSeconds(timePattern: string): string {
+  return timePattern.includes('s') ? timePattern : timePattern.replace(/m+/, '$&:ss');
 }
 
 /**
@@ -87,6 +116,50 @@ function toInstant(value: DateInput): Date | null {
   if (value === null || value === undefined || value === '') return null;
   const instant = value instanceof Date ? value : new Date(value);
   return Number.isNaN(instant.getTime()) ? null : instant;
+}
+
+/**
+ * Calendar day of an instant in an IANA time zone as `yyyy-MM-dd`: a stable key to group or
+ * compare days, never text for the screen (it does not follow SYS-03 nor SYS-04). Two instants
+ * share a key exactly when the zone's wall clock shows the same day for both. A calendar day with
+ * no time is returned as it is; an empty or unreadable value answers `''`. An unknown zone uses
+ * the browser one.
+ */
+export function dayKeyOf(value: DateInput, timeZone: string): string {
+  if (typeof value === 'string' && CALENDAR_DAY.test(value.trim())) return value.trim();
+  const instant = toInstant(value);
+  if (!instant) return '';
+  const read = (zone: string | undefined): string => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(instant);
+    const part = (type: string): string => parts.find(p => p.type === type)?.value ?? '';
+    return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
+  };
+  try {
+    return read(timeZone);
+  } catch {
+    return read(undefined);
+  }
+}
+
+/**
+ * The calendar day before a `yyyy-MM-dd` key. It is civil-calendar arithmetic (`Date.UTC`), not
+ * "24 hours earlier", so a daylight saving change of 23 or 25 hours cannot skip or repeat a day.
+ * A text that is not a day answers `''`.
+ */
+export function previousDayKey(key: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return '';
+  const previous = new Date(0);
+  previous.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]) - 1);
+  const year = String(previous.getUTCFullYear()).padStart(4, '0');
+  const month = String(previous.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(previous.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /**
@@ -143,7 +216,22 @@ export function formatAmount(value: NumberInput, locale: string, digitsInfo?: st
   try {
     return formatNumber(amount, supportedLocale(locale), digitsInfo);
   } catch {
-    // A malformed digits info throws: the number still shows, with the default digits.
-    return formatNumber(amount, supportedLocale(locale));
+    try {
+      return formatNumber(amount, supportedLocale(locale));
+    } catch {
+      return new Intl.NumberFormat(supportedLocale(locale)).format(amount);
+    }
   }
+}
+
+/**
+ * Formats a number with the platform number locale separators (SYS-04).
+ * If locale is omitted, defaults to the default system setting numberLocale.
+ */
+export function formatPlatformNumber(
+  value: NumberInput,
+  digitsInfo?: string,
+  locale?: string | null,
+): string {
+  return formatAmount(value, supportedLocale(locale), digitsInfo);
 }

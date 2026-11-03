@@ -21,6 +21,10 @@ import {
   provenanceShares,
 } from '../../data-access/evidence-integrity';
 
+/** Share of the code that did not appear as typing from which the table warns, and from which it flags. */
+const WARNING_SHARE = 50;
+const DANGER_SHARE = 75;
+
 /**
  * Where the code of the attempt came from, as a table of four rows: how the text appeared, what that means,
  * how many characters and what share of the total. It is always presented as an estimate by timing: it
@@ -61,7 +65,19 @@ import {
           [description]="'evidencePanel.integrity.provenance.empty.description' | t"
         />
       } @else {
+        @if (level(); as tone) {
+          <generic-callout
+            [tone]="tone"
+            [title]="'evidencePanel.integrity.provenance.level.' + tone + '.title' | t"
+          >
+            {{
+              'evidencePanel.integrity.provenance.level.' + tone + '.description'
+                | t: { percent: outside() }
+            }}
+          </generic-callout>
+        }
         <generic-table
+          [rowTone]="rowTone"
           [caption]="'evidencePanel.integrity.provenance.caption' | t"
           [columns]="columns()"
           [rows]="tableRows()"
@@ -120,6 +136,26 @@ export class EvidenceProvenanceComponent {
     return `${this.i18n.t('evidencePanel.integrity.provenance.estimate')}: ${this.i18n.t('evidencePanel.integrity.provenance.note')}`;
   });
 
+  /** The share of the code that did not appear as typing: pasted, similar to the tutor or unexplained. */
+  readonly outside = computed(() =>
+    this.shares()
+      .filter(share => share.key !== 'typed')
+      .reduce((sum, share) => sum + share.percent, 0),
+  );
+
+  /** `danger` from 75 %, `warning` from 50 %, nothing below: it colors the rows and opens the notice. */
+  readonly level = computed<'warning' | 'danger' | null>(() => {
+    const share = this.outside();
+    return share >= DANGER_SHARE ? 'danger' : share >= WARNING_SHARE ? 'warning' : null;
+  });
+
+  /** A row of an origin other than typing takes the tone of its own share (`gold` is the table's warning). */
+  readonly rowTone = (row: GenericTableRow): 'gold' | 'danger' | null => {
+    if (row['id'] === 'typed') return null;
+    const share = Number(row['share']);
+    return share >= DANGER_SHARE ? 'danger' : share >= WARNING_SHARE ? 'gold' : null;
+  };
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string =>
@@ -140,6 +176,7 @@ export class EvidenceProvenanceComponent {
       meaning: this.i18n.t(`evidencePanel.integrity.provenance.origins.${share.key}.help`),
       chars: share.chars,
       percent: `${share.percent} %`,
+      share: share.percent,
     }));
   });
 }

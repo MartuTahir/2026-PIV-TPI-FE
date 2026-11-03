@@ -102,6 +102,14 @@ export function readChallengeAuthoringContext(
   };
 }
 
+/**
+ * Whether the authoring flow was opened from a roadmap node and goes back to it: the way back then
+ * names the node, not the course. A flow that waits on the «Contenido» step names that step instead.
+ */
+export function returnsToNode(context: ChallengeAuthoringContext): boolean {
+  return Boolean(context.nodeUnitId && context.returnUrl) && context.returnTo !== 'content';
+}
+
 /** History-state key under which a challenge created for a roadmap node travels back. */
 export const CREATED_CHALLENGE_STATE_KEY = 'createdChallengeForNode';
 

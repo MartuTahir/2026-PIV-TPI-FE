@@ -103,7 +103,7 @@ export class HomeAttendanceRowComponent {
   protected readonly route = computed(() => [
     '/courses',
     this.cohortId(),
-    ...(this.isStudent() ? ['my-attendance'] : ['attendance', 'history']),
+    ...(this.isStudent() ? ['progress', 'attendance'] : ['attendance', 'history']),
   ]);
 
   constructor() {

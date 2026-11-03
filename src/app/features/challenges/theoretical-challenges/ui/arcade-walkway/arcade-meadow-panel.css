@@ -1,0 +1,188 @@
+/* ui-kit#321: scene artwork composes the existing accessible controls. */
+:host(.meadow-panel.art[data-scene='MEADOW']),
+.scene[data-scene='MEADOW'] .question-dialog.art {
+  --sign-ink: var(--walk-ink);
+
+  box-sizing: border-box;
+  top: 108px;
+  left: 50%;
+  right: auto;
+  width: min(68rem, 94cqw);
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: calc(100cqh - 168px);
+  margin: 0;
+  padding: 64px 64px 56px;
+  gap: 0.75rem;
+  color: var(--walk-ink);
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  transform: translateX(-50%);
+  animation: none;
+  isolation: isolate;
+  overflow: visible;
+  image-rendering: pixelated;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW'])::before,
+:host(.meadow-panel.art[data-scene='MEADOW'])::after {
+  content: none;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-title, .finish-title),
+.scene[data-scene='MEADOW'] .question-dialog.art .dialog-ribbon {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 32px));
+  height: 64px;
+  min-height: 64px;
+  margin: 0;
+  padding: 0 32px;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--walk-night);
+  text-align: center;
+  text-shadow: none;
+  background:
+    url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/frame/title_left.png') left
+      center / 80px 64px no-repeat,
+    url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/frame/title_right.png') right
+      center / 80px 64px no-repeat;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-title, .finish-title)::before,
+.scene[data-scene='MEADOW'] .question-dialog.art .dialog-ribbon::before {
+  content: '';
+  position: absolute;
+  inset: 0 80px;
+  z-index: -1;
+  background: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/frame/title_center.png')
+    left center / 16px 64px repeat-x;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-button, .themed-action),
+.scene[data-scene='MEADOW'] .question-dialog.art .pixel-button {
+  --meadow-button-center: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/buttons/primary_center.png');
+  --meadow-button-left: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/buttons/primary_left.png');
+  --meadow-button-right: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/buttons/primary_right.png');
+
+  position: relative;
+  box-sizing: border-box;
+  min-width: 80px;
+  min-height: 44px;
+  height: 44px;
+  margin-block: 0;
+  padding: 0 24px;
+  font-family: var(--font-retro);
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--walk-night);
+  text-shadow: none;
+  background: var(--meadow-button-center) center / 16px 44px repeat-x;
+  background-clip: content-box;
+  border: 0;
+  border-radius: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+  transition: none;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-button, .themed-action)::before,
+.scene[data-scene='MEADOW'] .question-dialog.art .pixel-button::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 24px;
+  background: var(--meadow-button-left) center / 24px 44px no-repeat;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-button, .themed-action)::after,
+.scene[data-scene='MEADOW'] .question-dialog.art .pixel-button::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 24px;
+  background: var(--meadow-button-right) center / 24px 44px no-repeat;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.secondary, .finish-back),
+.scene[data-scene='MEADOW'] .question-dialog.art :is(.skip, .skip-back, .review-close) {
+  --meadow-button-center: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/buttons/secondary_center.png');
+  --meadow-button-left: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/buttons/secondary_left.png');
+  --meadow-button-right: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/buttons/secondary_right.png');
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-button, .themed-action):focus-visible,
+.scene[data-scene='MEADOW'] .question-dialog.art .pixel-button:focus-visible {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 3px;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW'])
+  :is(.sign-button, .themed-action):hover:not(:disabled),
+.scene[data-scene='MEADOW'] .question-dialog.art .pixel-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW'])
+  :is(.sign-button, .themed-action):active:not(:disabled),
+.scene[data-scene='MEADOW'] .question-dialog.art .pixel-button:active:not(:disabled) {
+  transform: translateY(2px);
+  filter: brightness(0.95);
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) {
+  width: min(48rem, 94cqw);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(p, .finish-score, .finish-grade, .finish-reward) {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-actions, .finish-actions) {
+  gap: 0.75rem;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+@container (max-width: 40rem) {
+  :host(.meadow-panel.art[data-scene='MEADOW']),
+  .scene[data-scene='MEADOW'] .question-dialog.art {
+    width: 96cqw;
+    padding: 52px 46px 48px;
+  }
+
+  :host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-actions, .finish-actions) {
+    flex-direction: column;
+  }
+}
+
+:host(.meadow-panel.art[data-scene='MEADOW']) :is(.sign-body, .finish-body) {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
