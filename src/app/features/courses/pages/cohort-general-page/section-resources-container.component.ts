@@ -732,7 +732,11 @@ export class SectionResourcesContainerComponent {
         ...(richContentFormat ? { richContentFormat } : {}),
         // A repository opens its folders under its own row, without leaving the page.
         ...(content.type === 'GITHUB_REPO'
-          ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+          ? {
+              repository: true,
+              expandable: true,
+              kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed'),
+            }
           : {}),
       };
     });

@@ -17496,6 +17496,23 @@
       "cloneChallengeKind": "Challenge",
       "cloneContentLoading": "Loading the course sections and content…",
       "cloneContentError": "We could not load the source course content.",
+      "cloneQuestionsTitle": "Question bank",
+      "cloneQuestionsSelected": "{{ selected }} of {{ total }} selected",
+      "cloneQuestionsSearch": "Search by question text",
+      "cloneQuestionsClearSearch": "Clear search",
+      "cloneQuestionsType": "Question type",
+      "cloneQuestionsAllTypes": "All types",
+      "cloneQuestionsFilterHint": "These filters only help you find questions. They do not change your selection.",
+      "cloneQuestionsNoResults": "No questions match these filters.",
+      "cloneQuestionsNoun": "questions",
+      "cloneQuestionsHelp": "Choose which questions to copy from the source course.",
+      "cloneQuestionsLoading": "Loading the source course questions…",
+      "cloneQuestionsError": "We could not load the source course question bank. Try again.",
+      "cloneQuestionsUnavailable": "You can continue without copying questions. To include them, retry loading before confirming.",
+      "cloneQuestionsProgress": "Copying questions: {{ completed }} of {{ total }}",
+      "cloneQuestionsProgressLabel": "Question copy progress",
+      "cloneQuestionsEmpty": "This course has no questions in its bank.",
+      "cloneQuestionsFailed": "The course was created, but some questions could not be copied. Check the new course's question bank.",
       "cloneMaterialLabel": "Material: {{ name }}",
       "cloneChallengeLabel": "Challenge: {{ name }}",
       "subjectLabel": "Subject *",
@@ -21600,6 +21617,8 @@
       "saveError": "Try again in a few minutes.",
       "chooseSomething": "Choose at least one file to publish.",
       "noChanges": "You have not changed anything yet.",
+      "inlineChooseSomething": "Choose at least one file to save the selection.",
+      "inlineSaveHint": "Your selection is saved when you continue to another tab.",
       "readyNote": "{{ files }} files will be published.",
       "saving": "Publishing...",
       "saveChanges": "Save changes",
@@ -22617,7 +22636,7 @@
     "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
     "comingSoon": "(coming soon)",
     "backToContent": "Back to «Content»",
-    "saveAndReturnToContent": "Save and go back to «Content»"
+    "saveAndReturnToUnit": "Save and return to the unit"
   },
   "arcadeWalkway": {
     "true": "True",
@@ -28180,6 +28199,184 @@
     "reload": "Reload",
     "timeUpTitle": "Time is up",
     "timeUpBody": "The last saved answer will be submitted."
+  },
+  "inlineWorkbench": {
+    "lineCount": "Lines: {{ count }}",
+    "markedCount": "Marked lines: {{ count }}",
+    "lineLabel": "Line {{ line }}",
+    "blockLabel": "Lines {{ from }}–{{ to }}",
+    "removeBlock": "Remove the mark: {{ lines }}",
+    "marksCleared": "You removed every mark.",
+    "undo": "Undo",
+    "tabs": {
+      "statement": "Statement",
+      "answer": "Answer",
+      "marks": "Your marks",
+      "progress": "Your progress"
+    },
+    "tools": {
+      "editCode": "Edit code",
+      "clearMarks": "Clear marks",
+      "focus": "Expand",
+      "exitFocus": "Leave focus mode"
+    },
+    "statement": {
+      "title": "Statement",
+      "region": "Statement text",
+      "empty": "This challenge has no statement.",
+      "emptyTeacher": "You have not written the statement yet. Use «Edit» to add it.",
+      "openReading": "Open comfortable reading",
+      "closeReading": "Back to the editor"
+    },
+    "marker": {
+      "keyboardHint": "Use the arrows to move between lines. To mark a block, press Space on its first line and then on its last one. To mark a single line, press Space twice on it. Esc cancels the block you started.",
+      "marked": "You marked line {{ line }}.",
+      "unmarked": "You unmarked line {{ line }}.",
+      "markedSpan": "You marked lines {{ from }} to {{ to }}.",
+      "unmarkedSpan": "You unmarked lines {{ from }} to {{ to }}.",
+      "blockStarted": "You started a block on line {{ line }}. Choose its last line, or the same one to mark only that line.",
+      "blockCancelled": "You cancelled the block.",
+      "startTag": "Block start",
+      "pending": "Block from line {{ line }}: click its last line.",
+      "teacherTag": "Reference",
+      "studentTag": "Your mark"
+    },
+    "authoring": {
+      "eyebrow": "{{ kind }} · Setup",
+      "stepsLabel": "Setup steps",
+      "steps": {
+        "code": "Code",
+        "answer": "Answer"
+      },
+      "stepHint": {
+        "code": "Prepare the code the student will read.",
+        "answer": "Define the answer right on the code."
+      },
+      "instruction": {
+        "codeBugs": "Write the code with its bugs. The lines you already marked follow their code while you edit.",
+        "codeBlanks": "Write the complete, correct code. To create a blank, select a fragment and press Alt+M or choose «Mark fragment».",
+        "answerBugs": "Mark the lines where the bug is. To mark a block, click its first line and then its last one. To mark a single line, double-click it.",
+        "answerBlanks": "Select a fragment of one line and choose «Mark fragment» (or Alt+M). Click a blank to configure it."
+      },
+      "codeLabel": "Challenge code",
+      "codeEditorLabel": "Challenge code editor",
+      "markFragment": "Mark fragment",
+      "markInvalid": "That fragment cannot be a blank: pick text on a single line that does not touch another blank.",
+      "blankCreated": "You created blank {{ n }}.",
+      "blankToken": "Configure blank {{ n }}: {{ answer }}",
+      "bugsTitle": "Reference lines",
+      "bugsEmpty": "No lines are marked yet. Mark them in the editor.",
+      "blanksTitle": "Fragments to complete",
+      "blanksCount": "Blanks: {{ count }}",
+      "blanksEmpty": "There are no blanks yet. Select a fragment of the code to create the first one.",
+      "configure": "Configure",
+      "configureNamed": "Configure blank {{ n }}",
+      "tipBugs": "To remove marks, do the same on the marked lines. If you started a block by mistake, press Esc or «Cancel».",
+      "tipBlanks": "Select text in the code and choose «Mark fragment».",
+      "sideLabel": "Statement and answer",
+      "ready": "Ready to save",
+      "readySaved": "Saved",
+      "unsaved": "You have unsaved changes.",
+      "savedState": "Changes saved.",
+      "clean": "No pending changes."
+    },
+    "settings": {
+      "answerMode": "How the student answers",
+      "options": "Picks among options",
+      "written": "Writes each fragment",
+      "scoring": "How it is graded",
+      "allOrNothing": "All or nothing",
+      "proportional": "Proportional to the right answers",
+      "note": "Grading ignores extra spaces; upper and lower case count."
+    },
+    "actions": {
+      "toAnswer": "Define the answer",
+      "save": "Save challenge"
+    },
+    "warnings": {
+      "trigger": "Pending: {{ count }}",
+      "title": "Before saving",
+      "blocked": "There are pending items: review them before saving."
+    },
+    "issues": {
+      "statement": "Write the statement.",
+      "code": "Add the code of the challenge.",
+      "noBugs": "Mark at least one line with a bug.",
+      "bugOutside": "Some marks are outside the code.",
+      "bugOverlap": "Some bugs share lines: mark them again.",
+      "noBlanks": "Mark at least one fragment as a blank.",
+      "duplicateBlank": "A blank is repeated in the code: delete the extra marker.",
+      "blankAnswer": "Blank {{ n }}: write its correct answer.",
+      "blankOptions": "Blank {{ n }}: add at least one wrong option."
+    },
+    "statementModal": {
+      "title": "What the student has to solve",
+      "label": "Statement",
+      "hint": "This is the text the student will read. You can use Markdown.",
+      "save": "Save statement",
+      "saved": "You saved the statement."
+    },
+    "blankModal": {
+      "title": "Configure blank {{ n }}",
+      "subtitle": "Only you see this · line {{ line }}",
+      "correct": "Correct answer",
+      "correctHint": "It is the fragment you marked in the code.",
+      "correctRequired": "Write the correct answer.",
+      "wrong": "Wrong options",
+      "wrongHint": "One per line. The student sees them mixed with the correct one.",
+      "wrongRequired": "Add at least one wrong option different from the correct one.",
+      "accepted": "Other accepted answers",
+      "acceptedHint": "Optional, one per line. Extra spaces are ignored; upper case counts.",
+      "remove": "Delete blank",
+      "removeTitle": "Delete blank {{ n }}?",
+      "removeMessage": "The fragment goes back to the code and the setup of the blank is lost.",
+      "removeConfirm": "Yes, delete",
+      "saved": "You saved blank {{ n }}.",
+      "removed": "You deleted blank {{ n }}."
+    },
+    "attempt": {
+      "eyebrow": "{{ kind }} · Solving",
+      "stepsLabel": "Challenge steps",
+      "steps": {
+        "read": "Read the statement",
+        "answer": "Answer",
+        "submit": "Submit"
+      },
+      "stepHint": "Work in the editor: the statement stays at hand.",
+      "statusInProgress": "In progress",
+      "statusSubmitted": "Submitted",
+      "fileLabel": "Challenge code",
+      "codeLabel": "Challenge code",
+      "sideLabel": "Statement and answer",
+      "instructionBugs": "Mark the lines with errors. To mark a block, click its first line and then its last one. To mark a single line, double-click it.",
+      "instructionOptions": "Pick an option in each blank of the code. Tab takes you to the next one.",
+      "instructionWritten": "Write the missing fragment in each blank. Tab takes you to the next one.",
+      "tipBugs": "To remove marks, do the same on the marked lines. If you started a block by mistake, press Esc or «Cancel».",
+      "tipBlanks": "Fill in each blank right in the code.",
+      "marksTitle": "Your marked lines",
+      "marksEmpty": "You have not marked any line yet. Mark them in the editor.",
+      "progressTitle": "Your progress",
+      "progressCount": "{{ done }} of {{ total }} blanks",
+      "blankDone": "Done",
+      "blankPending": "Pending",
+      "choose": "Blank {{ n }}",
+      "blankRight": "Right",
+      "blankWrong": "Wrong",
+      "review": "Review and submit",
+      "back": "Back to the unit",
+      "needsMarks": "Mark at least one line before submitting.",
+      "needsBlanks": "Fill in every blank before submitting. Unanswered blanks: {{ count }}.",
+      "result": "Answer submitted: {{ quality }}/100",
+      "blanksScore": "You got {{ correct }} of {{ total }} blanks right."
+    },
+    "submitModal": {
+      "title": "Review your answer",
+      "bugs": "Marked lines ({{ count }}): {{ lines }}.",
+      "blank": "Blank {{ n }}: {{ answer }}",
+      "warning": "Once submitted you cannot change it. The grade is computed when you confirm.",
+      "keepEditing": "Keep editing",
+      "confirm": "Yes, submit"
+    }
   },
   "sqlAttempt": {
     "loading": "Loading the challenge…",
