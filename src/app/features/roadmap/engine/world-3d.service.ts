@@ -513,6 +513,21 @@ const MENTOR_PROP_MODELS: Record<
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/**
+ * Extra light on the guide's face, hands and robe. The world lights him less than the portrait of
+ * the dialogue does, and his skin then reads grey: this brings the skin color back without
+ * touching the materials the student's avatar shares.
+ */
+const GUIDE_LIGHT_LIFT = 0.5;
+
+/** Parts of the guide whose color is the hair/beard tint, not the skin: they must not be lifted. */
+const TINTED_GUIDE_PARTS = new Set([
+  'modular_hair',
+  'modular_beard',
+  'modular_head_mask',
+  'modular_mask',
+]);
+
 /** Transform of the open spellbook so pages face upwards in the librarian's hand. */
 const LIBRARIAN_BOOK_SCALE = 0.7;
 const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
@@ -615,6 +630,30 @@ export class World3dService {
     } catch (error: unknown) {
       this.logger.error('Could not refresh the player avatar', error);
     }
+  }
+
+  /** Makes the student's character play an emote; false when it cannot (moving, reduced motion). */
+  playEmote(clip: THREE.AnimationClip): boolean {
+    if (this.reducedMotion) return false;
+    return this.charController?.playEmote(clip) ?? false;
+  }
+
+  /**
+   * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
+   * null when there is no character yet or it is behind the camera.
+   */
+  headScreenPoint(): { x: number; y: number } | null {
+    const char = this.charController?.char;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!char || !camera || !canvas) return null;
+    const top = new THREE.Box3().setFromObject(char).max.y;
+    const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
+    if (ndc.z > 1) return null;
+    return {
+      x: ((ndc.x + 1) / 2) * canvas.clientWidth,
+      y: ((1 - ndc.y) / 2) * canvas.clientHeight,
+    };
   }
 
   // Persist overlay state across async initialization and unit reloads.
@@ -3841,6 +3880,7 @@ export class World3dService {
       ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url)),
     ]);
     const g = build.group;
+    this.liftGuideLight(g);
     g.updateMatrixWorld(true);
     const h =
       build.baseHeight > 0
@@ -3857,6 +3897,25 @@ export class World3dService {
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
     const preparedClips = this.prepareLibrarianClips(clipSets.flat());
     return [g, preparedClips];
+  }
+
+  /** Lifts the light on the guide's textured parts, on copies of their materials (the cache is shared). */
+  private liftGuideLight(root: THREE.Object3D): void {
+    const lift = (material: THREE.Material): THREE.Material => {
+      const standard = material as THREE.MeshStandardMaterial;
+      if (!standard.isMeshStandardMaterial || !standard.map) return material;
+      const copy = standard.clone();
+      copy.emissive = new THREE.Color(0xffffff);
+      copy.emissiveMap = standard.map;
+      copy.emissiveIntensity = GUIDE_LIGHT_LIFT;
+      return copy;
+    };
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      // Hair, beard and mask are tinted through their own emissive color: leave them as they are.
+      if (!mesh.isMesh || TINTED_GUIDE_PARTS.has(mesh.name)) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(lift) : lift(mesh.material);
+    });
   }
 
   /**

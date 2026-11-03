@@ -13,13 +13,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericSpinner,
-  GenericText,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericText, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
@@ -39,6 +33,7 @@ import type { AvatarDanceId } from '../../data-access/avatar-dances';
 import { markBalanceUnavailable } from '../../data-access/balance-unavailable';
 import { Harbor3dService, type HudCategory } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
 import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
 
 /**
@@ -53,7 +48,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
     BackLinkComponent,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    AvatarRunLoaderComponent,
     GenericText,
     GenericTitle,
     HarborAvatarHudComponent,
@@ -88,10 +83,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
 
         @if (loading3d()) {
           <div class="harbor-overlay" aria-live="polite">
-            <generic-spinner size="lg" [label]="'courses.harbor.loading' | t" />
-            <span class="harbor-overlay-label" aria-hidden="true">
-              {{ 'courses.harbor.loading' | t }}
-            </span>
+            <app-avatar-run-loader [label]="'courses.harbor.loading'" />
           </div>
         }
 
@@ -208,11 +200,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
       z-index: 30;
       backdrop-filter: blur(4px);
-    }
-    .harbor-overlay-label {
-      font-size: var(--fs-micro);
-      font-weight: 500;
-      color: var(--tpi-text-secondary);
     }
     .harbor-error-box {
       max-width: 28rem;

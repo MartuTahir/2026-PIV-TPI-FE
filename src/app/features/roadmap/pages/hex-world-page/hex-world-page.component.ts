@@ -1,5 +1,8 @@
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import type { AnimationClip } from 'three';
+
+import { AvatarEmotesComponent } from '../../ui/avatar-emotes/avatar-emotes.component';
 import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -274,6 +277,7 @@ function isLookupFailure(err: unknown): boolean {
     UnlockBannerComponent,
     ChallengeEntryConfirmComponent,
     OutOfLivesModalComponent,
+    AvatarEmotesComponent,
     AvatarRunLoaderComponent,
   ],
   providers: [World3dService, AssetCacheService],
@@ -321,6 +325,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;
+  readonly entryBlocked = this.challengeAttempts.entryConfirmationBlocked;
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
@@ -1140,6 +1145,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
+  /** Overlays and the emote wheel hold the character still. */
+  private readonly emoteWheelOpen = signal(false);
+  private readonly controlsLocked = computed(
+    () =>
+      this.settingsOpen() ||
+      this.contentsOpen() ||
+      this.nodeMenuDetail() !== null ||
+      this.emoteWheelOpen(),
+  );
+
+  /** Where the wheel of emotes floats: above the character's head. */
+  protected readonly headPoint = (): { x: number; y: number } | null =>
+    this.world3d.headScreenPoint?.() ?? null;
+
+  protected holdEmoteWheel(open: boolean): void {
+    this.emoteWheelOpen.set(open);
+    // At once, not on the next effect run: the emote is played right after the wheel closes.
+    this.world3d.setControlsBlocked(this.controlsLocked());
+  }
+
+  protected playEmote(clip: AnimationClip): void {
+    this.world3d.playEmote(clip);
+  }
+
   protected openSettings(): void {
     this.settingsOpen.set(true);
   }
@@ -1212,11 +1241,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!courseId || !progress) return;
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
-    effect(() =>
-      this.world3d.setControlsBlocked(
-        this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
-      ),
-    );
+    effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
@@ -2254,6 +2279,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
+        ...(activity.allowedItemEffects ? { allowedItemEffects: activity.allowedItemEffects } : {}),
         entering,
         opened,
       });

@@ -206,7 +206,13 @@
             </header>
 
             @if (!isFolded(entry.box.path)) {
-              <div class="box-body" [id]="bodyId(index)">
+              <div
+                class="box-body"
+                [id]="bodyId(index)"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="entry.box.path"
+              >
                 @for (item of entry.items; track $index) {
                   @switch (item.kind) {
                     @case ('hunk') {

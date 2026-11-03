@@ -12,6 +12,7 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { StudentCourse } from '../../../courses/data-access/student-courses.models';
+import { requestRankingScene } from '../../../ranking/data-access/ranking-view-preference';
 
 /** One enrolled course card of the harbor dock: presentational, the sidebar owns the list. */
 @Component({
@@ -138,6 +139,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
             size="sm"
             [routerLink]="['/courses', course().id, 'ranking']"
             [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
+            (click)="requestRankingScene()"
           >
             <generic-icon name="trophy" [size]="16" />
             {{ 'courses.card.ranking' | t }}
@@ -157,6 +159,9 @@ export class HarborCourseCardComponent {
 
   /** Emits the course id when the user enters its roadmap. */
   readonly opened = output<string>();
+
+  /** The card's ranking opens the 3D podium, once, without changing the default view. */
+  protected readonly requestRankingScene = requestRankingScene;
 
   modalityKey(modality?: string): string | null {
     if (!modality) return null;

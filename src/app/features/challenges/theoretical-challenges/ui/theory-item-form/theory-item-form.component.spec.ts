@@ -185,7 +185,7 @@ describe('TheoryItemFormComponent', () => {
 
     component.setMwText('___ La ___ corre sobre la ___.');
 
-    expect(component.mwGaps()).toEqual([
+    expect(component.mwGaps()).toMatchObject([
       { options: ['', ''], correctIndex: 0 },
       { options: ['JVM', 'CLR'], correctIndex: 1 },
       { options: ['nube', 'red'], correctIndex: 0 },
@@ -397,6 +397,7 @@ describe('TheoryItemFormComponent', () => {
           min: '1',
           max: '2',
           type: 'INTEGER' as const,
+          id: `test-${i}`,
         })),
       );
       expect(tooMany.validationError()).toContain('Puede tener como máximo 10 variables');

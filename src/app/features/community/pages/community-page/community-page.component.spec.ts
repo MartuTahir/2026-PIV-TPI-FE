@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -47,6 +47,7 @@ describe('CommunityPageComponent', () => {
     getCommunity: ReturnType<typeof vi.fn>;
     getMe: ReturnType<typeof vi.fn>;
     getForums: ReturnType<typeof vi.fn>;
+    forums: ReturnType<typeof vi.fn>;
     loadCohortData: ReturnType<typeof vi.fn>;
     createForum: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
@@ -58,6 +59,22 @@ describe('CommunityPageComponent', () => {
     stats: ReturnType<typeof vi.fn>;
     postsPreview: ReturnType<typeof vi.fn>;
     reportPage: ReturnType<typeof vi.fn>;
+  };
+
+  /** Controllable stand-in for the forums resource used to re-read the list after a change. */
+  let forumsStatus: WritableSignal<'idle' | 'loading' | 'resolved' | 'error'>;
+  let forumsValue: WritableSignal<Forum[] | undefined>;
+  let forumsRequest: (() => string | undefined) | undefined;
+
+  const answerForums = (forums: Forum[]): void => {
+    forumsValue.set(forums);
+    forumsStatus.set('resolved');
+    fixture.detectChanges();
+  };
+  const failForums = (): void => {
+    forumsValue.set(undefined);
+    forumsStatus.set('error');
+    fixture.detectChanges();
   };
 
   /** Stands in for an `HttpResourceRef` that already answered. */
@@ -154,11 +171,18 @@ describe('CommunityPageComponent', () => {
 
   beforeEach(async () => {
     pendingReportsTotal = 0;
+    forumsStatus = signal('idle');
+    forumsValue = signal(undefined);
+    forumsRequest = undefined;
     cohortLoader = { retry: vi.fn() };
     communityService = {
       getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
       getMe: vi.fn().mockReturnValue(of(mockMe)),
       getForums: vi.fn().mockReturnValue(of(mockForums)),
+      forums: vi.fn((request: () => string | undefined) => {
+        forumsRequest = request;
+        return { status: forumsStatus, value: forumsValue, error: signal(undefined) };
+      }),
       loadCohortData: vi.fn().mockReturnValue(
         of({
           me: mockMe,
@@ -901,14 +925,16 @@ describe('CommunityPageComponent', () => {
 
     it('creates, reloads the list from the server, selects the new forum and closes', () => {
       communityService.createForum.mockReturnValue(of(created));
-      communityService.getForums.mockReturnValue(of([...mockForums, created]));
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
       component.openCreateForm();
 
+      expect(forumsRequest?.()).toBeUndefined();
       component.submitForm(value);
 
       expect(communityService.createForum).toHaveBeenCalledWith(mockCohortId, value);
-      expect(communityService.getForums).toHaveBeenCalledWith(mockCohortId);
+      expect(forumsRequest?.()).toBe(mockCohortId);
+      expect(store.forums().map(f => f.id)).not.toContain('f-new');
+      answerForums([...mockForums, created]);
       expect(store.forums().map(f => f.id)).toContain('f-new');
       expect(store.selectedForumId()).toBe('f-new');
       expect(component.isFormOpen()).toBe(false);
@@ -919,10 +945,10 @@ describe('CommunityPageComponent', () => {
     it('updates the edited forum and keeps the server order', () => {
       const updated: Forum = { ...mockForums[0], title: 'General 2', displayOrder: 5 };
       communityService.updateForum.mockReturnValue(of(updated));
-      communityService.getForums.mockReturnValue(of([mockForums[2], mockForums[1], updated]));
       component.openEditForm();
 
       component.submitForm({ title: 'General 2', description: 'Desc', displayOrder: 5 });
+      answerForums([mockForums[2], mockForums[1], updated]);
 
       expect(communityService.updateForum).toHaveBeenCalledWith('f-1', {
         title: 'General 2',
@@ -935,10 +961,10 @@ describe('CommunityPageComponent', () => {
 
     it('merges the saved forum locally when the reload fails, so the list is never stale', () => {
       communityService.createForum.mockReturnValue(of(created));
-      communityService.getForums.mockReturnValue(throwError(() => new Error('down')));
       component.openCreateForm();
 
       component.submitForm(value);
+      failForums();
 
       expect(store.forums().map(f => f.id)).toContain('f-new');
     });
