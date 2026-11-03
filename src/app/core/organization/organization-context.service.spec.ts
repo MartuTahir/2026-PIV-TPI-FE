@@ -71,4 +71,48 @@ describe('OrganizationContextService', () => {
     expect(accent.accent()).toBe('#16a34a');
     expect(accent.active()).toBe('#16a34a');
   });
+
+  describe('accent priority', () => {
+    const loadTup = (): void => {
+      context.load('tup').subscribe();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush({
+        slug: 'tup',
+        name: 'TUP',
+        logoUrl: null,
+        primaryColor: '#0b7285',
+        accessMethods: ['PASSWORD'],
+        selfRegistration: true,
+      });
+      TestBed.flushEffects();
+    };
+
+    it('shows the organization colour when there is no personal accent', () => {
+      const accent = TestBed.inject(AccentService);
+      loadTup();
+
+      expect(accent.accent()).toBeNull();
+      expect(accent.active()).toBe('#0b7285');
+    });
+
+    it('keeps the personal accent over the organization colour', () => {
+      const accent = TestBed.inject(AccentService);
+      accent.set('#16a34a');
+      loadTup();
+
+      expect(accent.active()).toBe('#16a34a');
+    });
+
+    it('goes back to the organization colour after resetting the personal accent', () => {
+      const accent = TestBed.inject(AccentService);
+      accent.set('#16a34a');
+      loadTup();
+
+      accent.reset();
+      TestBed.flushEffects();
+
+      expect(accent.accent()).toBeNull();
+      expect(accent.active()).toBe('#0b7285');
+    });
+  });
 });

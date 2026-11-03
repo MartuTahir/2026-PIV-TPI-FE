@@ -33211,7 +33211,9 @@
         "saveError": "No pudimos guardar la marca. Revisá los datos e intentá de nuevo.",
         "saving": "Guardando marca…",
         "displayName": "Nombre para mostrar en el login",
-        "logoFailed": "No pudimos cargar la imagen del logo."
+        "logoFailed": "No pudimos cargar la imagen del logo.",
+        "colorTitle": "Color de la organización",
+        "colorInvalid": "El color tiene que ser un HEX válido, por ejemplo #0284C7."
       },
       "suspending": "Suspendiendo organización…",
       "navigation": {

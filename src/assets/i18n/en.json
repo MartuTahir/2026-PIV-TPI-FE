@@ -33211,7 +33211,9 @@
         "saveError": "We could not save the branding. Check the data and try again.",
         "saving": "Saving branding…",
         "displayName": "Name shown on the sign-in screen",
-        "logoFailed": "We could not load the logo image."
+        "logoFailed": "We could not load the logo image.",
+        "colorTitle": "Organization color",
+        "colorInvalid": "The color must be a valid HEX, for example #0284C7."
       },
       "suspending": "Suspending organization…",
       "navigation": {

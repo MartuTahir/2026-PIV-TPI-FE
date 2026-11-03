@@ -34166,7 +34166,9 @@
         "saveError": "Não foi possível salvar a identidade visual. Revise os dados e tente novamente.",
         "saving": "Salvando identidade visual…",
         "displayName": "Nome de exibição no login",
-        "logoFailed": "Não foi possível carregar a imagem do logo."
+        "logoFailed": "Não foi possível carregar a imagem do logo.",
+        "colorTitle": "Cor da organização",
+        "colorInvalid": "A cor precisa ser um HEX válido, por exemplo #0284C7."
       },
       "suspending": "Suspendendo organização…",
       "navigation": {

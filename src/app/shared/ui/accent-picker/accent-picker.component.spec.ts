@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ACCENT_PRESETS, DEFAULT_ACCENT } from '../../../../core/accent/accent-color';
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ACCENT_PRESETS, DEFAULT_ACCENT } from '../../../core/accent/accent-color';
+import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { AccentPickerComponent } from './accent-picker.component';
 
 describe('AccentPickerComponent', () => {
