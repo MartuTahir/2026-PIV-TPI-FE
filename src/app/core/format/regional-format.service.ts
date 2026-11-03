@@ -53,14 +53,18 @@ export class RegionalFormatService {
     );
   }
 
-  /** Time of an instant with the time part of SYS-03, in the SYS-02 zone, e.g. `14:30`. */
-  time(value: DateInput): string {
-    const { dateTimeFormat, numberLocale, timeZone } = this.systemSettings.settings();
+  /**
+   * Time of an instant with the time part of SYS-03, in the SYS-02 zone, e.g. `14:30`.
+   *
+   * @param timeZone IANA zone to read the clock in instead of SYS-02 (the zone of another person)
+   */
+  time(value: DateInput, timeZone?: string): string {
+    const { dateTimeFormat, numberLocale, timeZone: systemZone } = this.systemSettings.settings();
     return formatInstant(
       value,
       timePartOf(dateTimeFormat),
       numberLocale,
-      timeZone,
+      timeZone ?? systemZone,
       FALLBACK_TIME_PATTERN,
     );
   }

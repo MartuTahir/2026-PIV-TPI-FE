@@ -63,6 +63,20 @@ describe('RegionalFormatService', () => {
     });
   });
 
+  describe('time in another zone', () => {
+    it('reads the clock of the zone it is given instead of SYS-02, with the SYS-03 time', () => {
+      // 17:30 UTC: 14:30 in Córdoba (SYS-02), 02:30 of the next day in Tokyo
+      expect(service.time(INSTANT)).toBe('14:30');
+      expect(service.time(INSTANT, 'Asia/Tokyo')).toBe('02:30');
+    });
+
+    it('writes that clock in 12 hours when SYS-03 says so', () => {
+      useSettings({ dateTimeFormat: 'dd/MM/yyyy hh:mm a', numberLocale: 'en-US' });
+
+      expect(service.time(INSTANT, 'Asia/Tokyo')).toBe('02:30 AM');
+    });
+  });
+
   describe('calendarDay and todayKey', () => {
     it('answers the key of a stored day, and the SYS-02 day of a real instant', () => {
       expect(service.calendarDay('2026-10-20')).toBe('2026-10-20');
