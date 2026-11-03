@@ -23,7 +23,10 @@ import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.test
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
-import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import {
+  cohortParametersMembershipGuard,
+  cohortParametersProfessorGuard,
+} from './data-access/cohort-parameters-access.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -63,7 +66,10 @@ function routeAt(path: string): Route {
 
 describe('COURSES_ROUTES', () => {
   it('resolves membership on the cohort route and guards professor subroutes', () => {
-    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
+    expect(routeAt(':cohortId').canActivate).toEqual([
+      cohortParametersMembershipGuard,
+      pendingSurveyGuard,
+    ]);
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of [
       'participants',
@@ -76,7 +82,12 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'attendance' || subroute === 'parameters') {
+      if (subroute === 'parameters') {
+        expect(child?.canActivate?.[0]).toBe(cohortParametersProfessorGuard);
+        expect(child?.canActivate?.length).toBe(2);
+        continue;
+      }
+      if (subroute === 'attendance') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);
