@@ -14366,6 +14366,9 @@
         "send": "Enviar",
         "sending": "Enviando…",
         "sent": "Recordatorio enviado.",
+        "sentMany": "Recordatorio enviado a {{ count }} alumnos.",
+        "manyRecipients": "{{ count }} alumnos de la lista",
+        "suggested": "Hola, vimos que hace unos días no avanzás en el curso. Si necesitás una mano, escribinos.",
         "failed": "No pudimos enviar el recordatorio.",
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
@@ -14449,6 +14452,9 @@
         "noFilterMatchTitle": "Ningún alumno con esos filtros",
         "noFilterMatchBody": "Elegí otras opciones o volvé a ver a todos los alumnos.",
         "compare": "Comparar alumnos",
+        "noticeList": "Avisar a la lista ({{ count }})",
+        "noticeListPlatform": "En toda la plataforma cada aviso va al curso de su fila: el aviso a la lista se ofrece al elegir un curso.",
+        "noticeListTooLong": "El aviso a la lista llega hasta {{ max }} estudiantes. Ajustá los filtros para enviarlo a la lista filtrada.",
         "platformTitle": "Toda la plataforma",
         "platformDetail": "Los alumnos de todos los cursos. Un alumno inscripto en dos cursos aparece una vez por curso."
       },
@@ -14469,6 +14475,7 @@
       "unknownStudent": "Alumno sin datos de cuenta",
       "filterAll": "Todos ({{ count }})",
       "detailAction": "Detalle",
+      "remindAction": "Enviar recordatorio",
       "courseNameUnavailable": "No se pudo leer el nombre del curso.",
       "trend": {
         "WORSENED": "Empeoró",

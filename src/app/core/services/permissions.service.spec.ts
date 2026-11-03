@@ -59,6 +59,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   PROFESSOR: [
     'editRoadmap',
+    'sendStudentNotices',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -145,6 +146,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   ADMIN: [
     'editRoadmap',
+    'sendStudentNotices',
     'readUsers',
     'manageUsers',
     'openBackoffice',
@@ -842,6 +844,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
     ['manageAlertThresholds', 'backoffice.alerts.write'],
+    ['sendStudentNotices', 'backoffice.alerts.write'],
     ['useReportBuilder', 'backoffice.reports.read'],
     ['saveReportTemplates', 'backoffice.reports.write'],
     ['manageNotificationTriggers', 'notifications.triggers.write'],
