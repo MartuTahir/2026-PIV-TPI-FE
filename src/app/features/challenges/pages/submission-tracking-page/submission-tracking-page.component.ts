@@ -36,7 +36,6 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -109,7 +108,6 @@ export class SubmissionTrackingPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly breadcrumbs = inject(BreadcrumbService);
 
   readonly parentCrumb = computed<ParentCrumb>(() => {

@@ -24,7 +24,6 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';

@@ -26,7 +26,6 @@ import {
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { RegionalFormatService } from '../../../../../core/format';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';

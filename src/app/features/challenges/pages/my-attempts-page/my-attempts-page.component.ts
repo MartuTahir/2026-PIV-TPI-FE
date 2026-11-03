@@ -33,7 +33,6 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -97,7 +96,6 @@ export class MyAttemptsPageComponent {
   private readonly service = inject(MyAttemptsService);
   private readonly regionalFormat = inject(RegionalFormatService);
   readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });

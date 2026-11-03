@@ -13,7 +13,6 @@ import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericStat } from
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
 import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import {
   organizationPathPrefix,

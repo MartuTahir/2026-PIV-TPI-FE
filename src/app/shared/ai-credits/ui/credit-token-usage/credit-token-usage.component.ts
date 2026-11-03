@@ -4,7 +4,6 @@ import { GenericBadge, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
 import { CreditPhysicalUsage } from '../../data-access/ai-credit.models';
 
 @Component({
