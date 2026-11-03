@@ -156,9 +156,6 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         <ng-template genericTableCell="resource" let-row>
           <span class="cell-title">{{ row.resource }}</span>
         </ng-template>
-        <ng-template genericTableCell="resourceKey" let-row>
-          <span class="cell-key">{{ row.resourceKey }}</span>
-        </ng-template>
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
         </ng-template>
@@ -224,8 +221,7 @@ export class AdminAuditTableComponent {
       { key: 'actor', header: header('user'), sortable: true },
       { key: 'action', header: header('event'), sortable: true },
       { key: 'resource', header: header('resource'), sortable: true },
-      // The key and the change have their own columns, so the name stays readable at a glance.
-      { key: 'resourceKey', header: header('resourceKey'), width: '12rem', sortable: true },
+      // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem', sortable: true },
       // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
