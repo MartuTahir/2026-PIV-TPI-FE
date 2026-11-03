@@ -32,7 +32,7 @@ import { PracticalEnvironmentModalComponent } from '../../../challenges/practica
         class="environment-link"
         (click)="environmentOpen.set(true)"
       >
-        <generic-icon name="sliders" [size]="16" />
+        <generic-icon name="folder" [size]="16" />
         {{ 'practicalEnvironment.open' | t }}
       </button>
     </generic-tooltip>

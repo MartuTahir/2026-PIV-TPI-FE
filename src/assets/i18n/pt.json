@@ -5524,7 +5524,8 @@
       "status": {
         "active": "Ativa",
         "expired": "Vencida",
-        "revoked": "Revogada"
+        "revoked": "Revogada",
+        "unknown": "Desconhecido"
       },
       "mode": {
         "readOnly": "Somente leitura",
@@ -5970,6 +5971,7 @@
       "questionAdded": "Adicionada ao questionário: «{{ statement }}». Você pode escrever a próxima.",
       "keepChanges": "Salvar alterações",
       "pendingBankWrite": "Será salvo no banco",
+      "questionAdded": "Adicionada ao questionário: «{{ statement }}». Você pode escrever a próxima.",
       "lockPoints": "Definir a pontuação da pergunta {{ position }}",
       "unlockPoints": "Liberar a pontuação da pergunta {{ position }}: volta à distribuição automática",
       "fixed": "Fixo",
@@ -6135,6 +6137,8 @@
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
+      "error": "Não foi possível carregar a prévia",
+      "retry": "Tentar novamente",
       "emptyTitle": "Sem perguntas",
       "empty": "Este conteúdo ainda não tem perguntas para mostrar.",
       "forbidden": "Você não tem permissão para abrir a prévia deste questionário.",
@@ -6182,7 +6186,7 @@
       "addAllFailed": "Não foi possível trazer as perguntas do filtro. Tente de novo.",
       "createQuestion": "Criar pergunta",
       "createCategory": "Criar categoria",
-      "recoverQuestion": "Voltar a editá-la",
+      "recoverQuestion": "Editar novamente",
       "creatingQuestions": "Criando perguntas… ({{ count }})",
       "createFailed": "Não foi possível criar a pergunta «{{ statement }}». Tente novamente."
     },
@@ -9390,7 +9394,8 @@
         "sending": "Entregando sua tentativa…",
         "waitingItems": "Verificando o que aconteceu com seus itens…",
         "seeResult": "Ver o resultado sem esperar",
-        "title": "Entrega realizada com sucesso!"
+        "title": "Entrega realizada com sucesso!",
+        "text": "Sua resposta foi enviada."
       },
       "review": {
         "title": "Minhas respostas",
@@ -16884,6 +16889,82 @@
     }
   },
   "courses": {
+    "streaks": {
+      "groups": {
+        "dailyGoal": "Meta diária",
+        "dailyStreak": "Sequência de dias",
+        "challengeStreak": "Sequência de desafios"
+      },
+      "fields": {
+        "timezone": "Fuso horário",
+        "dayRule": "Quando um dia conta",
+        "targetChallenges": "Desafios aprovados por dia",
+        "minDays": "Dias mínimos para o bônus",
+        "minChallenges": "Desafios consecutivos mínimos para o bônus",
+        "bonusXp": "Bônus de XP",
+        "bonusCoins": "Bônus de moedas",
+        "boostEveryDays": "Dias entre aumentos de XP",
+        "boostEveryChallenges": "Desafios entre aumentos de XP",
+        "boostStepPercent": "Aumento de XP por etapa (%)",
+        "boostMaxPercent": "Aumento máximo de XP (%)"
+      },
+      "rules": {
+        "ANY_PASSED": "Aprovar pelo menos um desafio nesse dia",
+        "DAILY_GOAL": "Cumprir a meta diária nesse dia"
+      },
+      "settings": {
+        "title": "Metas e sequências de desafios",
+        "disclosureSummary": "Ajuste as metas, regras e recompensas das sequências.",
+        "helpAria": "Ajuda sobre as sequências de desafios",
+        "loading": "Carregando configurações de sequências",
+        "noticeTitle": "Como as alterações são aplicadas",
+        "futureOnly": "As alterações se aplicam às tentativas corrigidas após salvar. Os prêmios já pagos não mudam.",
+        "lastWrite": "Se dois docentes salvarem ao mesmo tempo, vale a última configuração salva.",
+        "boostWarning": "Os aumentos de XP das duas sequências se somam e podem superar o XP máximo do desafio. Com limites de 30% e 20%, uma tentativa pode conceder até 1,5 vez esse XP. Controle o limite com o aumento máximo de cada sequência.",
+        "timezoneHint": "Use um fuso IANA, por exemplo America/Argentina/Cordoba. Ele define quando cada dia começa e termina.",
+        "enabled": "Ativada",
+        "disabled": "Desativada",
+        "enable": "Ativar {{ name }}",
+        "save": "Salvar metas e sequências",
+        "saving": "Salvando metas e sequências…",
+        "saved": "Configurações de metas e sequências salvas.",
+        "discard": "Descartar alterações",
+        "errorTitle": "Não foi possível salvar ou carregar as configurações"
+      },
+      "validation": {
+        "timezone": "Informe um fuso horário IANA válido.",
+        "dayRule": "Escolha como um dia é completado.",
+        "positive": "Informe um número inteiro maior que zero.",
+        "nonNegative": "Informe um número inteiro igual ou maior que zero.",
+        "server": "Revise este campo e salve novamente."
+      },
+      "errors": {
+        "invalid": "As configurações contêm valores inválidos. Revise os campos e salve novamente.",
+        "forbidden": "Você não tem permissão para configurar as sequências desta turma. Peça acesso ao gestor.",
+        "notFound": "A turma ou suas configurações de sequências não foram encontradas. Volte à lista de cursos e verifique a turma.",
+        "generic": "Não foi possível concluir a consulta de sequências. Verifique sua conexão e tente novamente.",
+        "progressForbidden": "Você não tem permissão para consultar suas sequências de desafios neste curso. Fale com o docente.",
+        "progressNotFound": "Não encontramos seu progresso de sequências neste curso. Consulte o docente para verificar sua matrícula."
+      },
+      "progress": {
+        "title": "Suas metas e sequências de desafios",
+        "description": "Prêmios por desafios aprovados. Estas sequências são independentes da sequência do mapa.",
+        "loading": "Carregando suas metas e sequências de desafios",
+        "error": "Não foi possível carregar suas sequências de desafios. Tente novamente.",
+        "dailyGoal": "Meta diária de desafios",
+        "daily": "Sequência de dias com desafios",
+        "challenges": "Sequência de desafios consecutivos",
+        "dailyGoalCount": "{{ count }} de {{ target }} desafios aprovados hoje",
+        "dailyCount": "{{ count }} dias consecutivos · mínimo para o bônus: {{ target }}",
+        "challengesCount": "{{ count }} desafios consecutivos · mínimo para o bônus: {{ target }}",
+        "reward": "Bônus: {{ xp }} XP e {{ coins }} moedas",
+        "claimed": "Bônus de hoje já recebido",
+        "notClaimed": "Bônus de hoje ainda não recebido",
+        "boost": "Aumento de XP atual: {{ percent }}%",
+        "dailyNext": "Próximo aumento aos {{ count }} dias",
+        "challengesNext": "Próximo aumento aos {{ count }} desafios"
+      }
+    },
     "parameters": {
       "title": "Parâmetros",
       "subtitle": "Consulte e modifique os parâmetros do curso.",
@@ -18602,6 +18683,7 @@
       "publishing": "Publicando recurso",
       "uploadingHint": "Estamos carregando e confirmando o recurso. Não feche esta página.",
       "addTitle": "Adicionar um recurso",
+      "back": "Voltar",
       "urlLabel": "Endereço da web",
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
@@ -22845,6 +22927,7 @@
     "historyTitle": "Histórico de correção auditado",
     "historyLoading": "Carregando histórico...",
     "errorTitle": "Não foi possível concluir a correção",
+    "settledTitle": "Correção salva",
     "historyLoadError": "Não foi possível carregar o histórico desta correção. Tente consultar novamente.",
     "historyEmptyTitle": "Sem histórico registrado",
     "historyEmptyDescription": "Esta correção não registra mudanças de nota anteriores.",
@@ -23328,6 +23411,7 @@
   "challengeItemRecap": {
     "title": "Seus itens depois do desafio",
     "intro": "Assim ficaram os itens que você levou ao desafio.",
+    "continueToSummary": "Continuar para o resumo",
     "itemNames": {
       "ABSORB_FAILURE": "Escudo",
       "BOOST_XP": "Potencializador de XP",
