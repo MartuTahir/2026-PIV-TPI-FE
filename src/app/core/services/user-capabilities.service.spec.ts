@@ -270,6 +270,38 @@ describe('UserCapabilitiesService', () => {
     http.expectNone(API.meCapabilities);
   });
 
+  it('preserves capabilities while a refresh is in flight (reloading state)', async () => {
+    establishSession('user-1', 'org-1');
+    http.expectOne(API.meCapabilities).flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 1,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    capabilities.refresh(true).subscribe();
+    TestBed.tick();
+
+    // While the refresh request is in flight, capabilities must NOT drop
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    const refresh = http.expectOne(API.meCapabilities);
+    refresh.flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 2,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(true);
+  });
+
   it('clears the permission snapshot as soon as the session ends', async () => {
     establishSession('user-1', 'org-1');
     http.expectOne(API.meCapabilities).flush({
@@ -287,5 +319,28 @@ describe('UserCapabilitiesService', () => {
     expect(capabilities.state()).toBe('error');
     expect(capabilities.has('users.users.read')).toBe(false);
     http.expectNone(API.meCapabilities);
+  });
+
+  it('drops the capabilities when a refresh fails', async () => {
+    establishSession('user-1', 'org-1');
+    http.expectOne(API.meCapabilities).flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 1,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    capabilities.refresh(true).subscribe({ error: () => undefined });
+    TestBed.tick();
+    http
+      .expectOne(API.meCapabilities)
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(false);
   });
 });

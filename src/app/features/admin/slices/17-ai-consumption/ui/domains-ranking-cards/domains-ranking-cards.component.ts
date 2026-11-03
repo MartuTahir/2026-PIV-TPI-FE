@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericBadge, GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabel } from '../../data-access/ai-domain-labels';
@@ -77,10 +78,11 @@ export class DomainsRankingCardsComponent {
   readonly detailRequested = output<string>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly cards = computed(() => {
     const locale = this.i18n.locale();
-    const numberFormatter = new Intl.NumberFormat(locale);
+    const numberFormatter = { format: (n: number): string => this.regionalFormat.number(n) };
 
     return this.items().map(item => ({
       domain: item.domain,

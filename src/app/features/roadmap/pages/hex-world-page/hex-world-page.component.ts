@@ -1,5 +1,8 @@
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import type { AnimationClip } from 'three';
+
+import { AvatarEmotesComponent } from '../../ui/avatar-emotes/avatar-emotes.component';
 import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -139,6 +142,11 @@ import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import {
+  ProfessorCharacterService,
+  type ProfessorCharacter,
+} from '../../data-access/professor-character/professor-character.service';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
@@ -269,6 +277,7 @@ function isLookupFailure(err: unknown): boolean {
     UnlockBannerComponent,
     ChallengeEntryConfirmComponent,
     OutOfLivesModalComponent,
+    AvatarEmotesComponent,
     AvatarRunLoaderComponent,
   ],
   providers: [World3dService, AssetCacheService],
@@ -316,6 +325,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;
+  readonly entryBlocked = this.challengeAttempts.entryConfirmationBlocked;
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
@@ -339,10 +349,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   );
   private toastService = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly professorCharacterService = inject(ProfessorCharacterService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
   readonly aid = signal('');
+  protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
   readonly activeUnitId = signal('');
   readonly title = signal('');
   readonly missing = signal(false);
@@ -517,11 +529,33 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** The line the dialogue box shows, with who says it. */
   protected readonly dialogue = computed(
-    (): { character: NpcCharacter; frame: NpcDialogueFrame } | null => {
+    (): {
+      character: NpcCharacter;
+      avatarConfig?: AvatarModularConfig | null;
+      frame: NpcDialogueFrame;
+    } | null => {
       const talk = this.talk();
       if (!talk) return null;
       this.i18n.lang();
       const { npc, step } = talk;
+      if (npc.role === 'professor') {
+        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
+        const profName = npc.professor?.professorName ?? npc.character.displayName;
+        const displayName = profName
+          ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
+          : this.i18n.t(npc.character.name);
+        return {
+          character: {
+            ...npc.character,
+            displayName,
+          },
+          avatarConfig: npc.professor?.avatar ?? null,
+          frame: {
+            text,
+            options: [{ id: 'close', label: this.i18n.t('common.actions.close') }],
+          },
+        };
+      }
       if (npc.role === 'librarian') {
         const lines = librarianTalk(this.i18n, this.libraryContext(npc.character));
         const at = typeof step === 'number' ? step : lines.length - 1;
@@ -1111,6 +1145,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
+  /** Overlays and the emote wheel hold the character still. */
+  private readonly emoteWheelOpen = signal(false);
+  private readonly controlsLocked = computed(
+    () =>
+      this.settingsOpen() ||
+      this.contentsOpen() ||
+      this.nodeMenuDetail() !== null ||
+      this.emoteWheelOpen(),
+  );
+
+  /** Where the wheel of emotes floats: above the character's head. */
+  protected readonly headPoint = (): { x: number; y: number } | null =>
+    this.world3d.headScreenPoint?.() ?? null;
+
+  protected holdEmoteWheel(open: boolean): void {
+    this.emoteWheelOpen.set(open);
+    // At once, not on the next effect run: the emote is played right after the wheel closes.
+    this.world3d.setControlsBlocked(this.controlsLocked());
+  }
+
+  protected playEmote(clip: AnimationClip): void {
+    this.world3d.playEmote(clip);
+  }
+
   protected openSettings(): void {
     this.settingsOpen.set(true);
   }
@@ -1183,11 +1241,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!courseId || !progress) return;
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
-    effect(() =>
-      this.world3d.setControlsBlocked(
-        this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
-      ),
-    );
+    effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
@@ -1444,7 +1498,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
-        if (isCurrent()) this.stageMusic.select(this.currentBiome());
+        if (isCurrent()) {
+          this.stageMusic.select(this.currentBiome());
+          void this.loadCourseProfessors(id);
+        }
         if (savedPos?.challengeNodeId) {
           const tower = this.layout?.modules.find(
             module => module.moduleId === savedPos.challengeNodeId,
@@ -2222,6 +2279,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
+        ...(activity.allowedItemEffects ? { allowedItemEffects: activity.allowedItemEffects } : {}),
         entering,
         opened,
       });
@@ -2538,6 +2596,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (this.talk()) return;
     const npc = this.world3d.startDialogue();
     if (!npc) return;
+    if (npc.role === 'professor') {
+      const prof = npc.professor;
+      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
+      const defaultDialogue = prof?.professorName
+        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
+        : this.i18n.t('courses.harbor.hud.defaultGreeting');
+      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
+      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
+      npc.currentLine = currentLine;
+    }
     this.audio.playClick();
     this.handedAnnex.set(null);
     this.talk.set({ npc, step: 0 });
@@ -2552,6 +2620,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onTalkChoice(id: string): void {
     const talk = this.talk();
     if (!talk || talk.step === 'going') return;
+    if (talk.npc?.role === 'professor') {
+      this.closeTalk();
+      return;
+    }
     const annexId = annexIdOf(id);
     const annex = annexId && this.layout?.attachments.find(x => x.attachmentId === annexId);
     if (id === 'next' && typeof talk.step === 'number') {
@@ -2594,6 +2666,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     clearTimeout(this.departureTimer);
     this.talk.set(null);
     this.world3d.finishDialogue();
+  }
+
+  private async loadCourseProfessors(courseCohortId: string): Promise<void> {
+    if (!courseCohortId) return;
+    try {
+      const list = await firstValueFrom(
+        this.professorCharacterService.getCourseProfessors(courseCohortId),
+      );
+      this.courseProfessors.set(list || []);
+      await this.world3d.spawnProfessors(list || []);
+    } catch (err) {
+      this.logger.warn('Could not load course professors for 3D world', err);
+    }
   }
 
   /**

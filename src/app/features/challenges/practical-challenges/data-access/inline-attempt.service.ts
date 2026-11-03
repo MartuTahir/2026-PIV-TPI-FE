@@ -16,6 +16,7 @@ import {
   InlineAttemptViewWire,
   InlineResult,
   InlineResultWire,
+  InlineReviewWire,
   toInlineAnswerWire,
   toInlineAttemptView,
   toInlineResult,
@@ -142,6 +143,27 @@ export class InlineAttemptService {
         ? {
             url: `${this.attemptPath(id)}/inline/result`, // SKIP_CASE_CONVERSION: result wire keys are snake_case and mapped by toInlineResult
             context: this.writeContext(quiet),
+          }
+        : undefined;
+    });
+  }
+
+  /**
+   * Builds the resource of the teacher review: the answer of the student next to the answer key.
+   * Not toasted: the review screen explains a failed read itself, and a workspace attempt answers
+   * 409 `not-inline-attempt`, which only means the delivery is read from Git instead.
+   * @param attemptId attempt to review, undefined to keep the resource idle
+   * @returns the review resource, in its wire form
+   */
+  reviewResource(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<InlineReviewWire | undefined> {
+    return this.httpService.resource<InlineReviewWire>(() => {
+      const id = attemptId();
+      return id
+        ? {
+            url: `${this.attemptPath(id)}/inline/review`,
+            context: this.writeContext(true),
           }
         : undefined;
     });

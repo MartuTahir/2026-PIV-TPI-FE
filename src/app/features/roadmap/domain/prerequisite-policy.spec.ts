@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
-import { prerequisitePolicy, type PrerequisiteRef } from './prerequisite-policy';
+import { canBePrerequisite, prerequisitePolicy, type PrerequisiteRef } from './prerequisite-policy';
 
 const nodeRef = (id: string): PrerequisiteRef => ({ kind: 'node', id });
 const sectionRef = (id: string): PrerequisiteRef => ({ kind: 'section', id });
@@ -27,6 +27,19 @@ const edge = (from: string, to: string): Connection => ({
   id: `${from}-${to}`,
   nodeOriginId: from,
   nodeDestinationId: to,
+});
+
+describe('canBePrerequisite', () => {
+  it('only lets a mandatory, non-recovery, editable node block another one', () => {
+    expect(canBePrerequisite(activity('a'))).toBe(true);
+    expect(canBePrerequisite(activity('optional', { isMandatory: false }))).toBe(false);
+    expect(
+      canBePrerequisite(
+        activity('recovery', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+      ),
+    ).toBe(false);
+    expect(canBePrerequisite(activity('start', { boundary: 'start' }))).toBe(false);
+  });
 });
 
 describe('prerequisitePolicy', () => {
