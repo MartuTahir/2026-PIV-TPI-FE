@@ -1183,6 +1183,9 @@ export class World3dService {
         this.assets.loadClips(REWARD_CHEST_MODEL),
       ]);
       if (this.isDestroyed || this.scene !== scene) return;
+      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
+      this.rewardChest?.dispose();
+      this.rewardChest = null;
       // Beside the approach tile: the same accessible position across every island biome.
       const [x, z] = this.ax(market.q, market.r + 1, 0.4);
       model.position.set(x, this.tileTop + 0.02, z);
@@ -2625,6 +2628,7 @@ export class World3dService {
       tick();
     }
 
+    let chestMarket: ModulePlaced | null = null;
     for (const m of layout.modules) {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
       if (this.isNpcChallenge(m)) continue;
@@ -2646,7 +2650,7 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
-      if (m.moduleId.startsWith('__market')) await this.addRewardChest(m);
+      if (m.moduleId.startsWith('__market')) chestMarket ??= m;
       if (!m.moduleId.startsWith('__')) {
         this.barrierTargets.set(`module:${m.moduleId}`, {
           id: `module:${m.moduleId}`,
@@ -2690,6 +2694,9 @@ export class World3dService {
       }
       tick();
     }
+
+    // One chest per world, loaded off the placement path so the GLB does not delay the modules.
+    if (chestMarket) void this.addRewardChest(chestMarket);
 
     if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
 
