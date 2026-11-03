@@ -399,7 +399,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
       JSON.stringify({
         title: 'Parcial',
         description: '',
-        descriptionMode: 'rich',
         type: 'PRACTICAL',
         difficulty: 'MEDIUM',
         retries: '0',
@@ -575,6 +574,151 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(call[5]?.op).toBe('OR');
   });
 
+  it('offers an exam only whole units and subsections, without their challenges', () => {
+    const node = (id: string, blocked = false): object => ({
+      id,
+      kind: 'node',
+      name: id,
+      path: '',
+      blocked,
+    });
+    const unit = (id: string, name: string): object => ({
+      id,
+      kind: 'section',
+      name,
+      path: '',
+      blocked: false,
+    });
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [
+        {
+          element: unit('unit-1', 'Unidad 1'),
+          nodes: [node('node-a'), node('node-b', true)],
+          sections: [{ element: unit('sub-1', 'Práctica'), nodes: [node('node-c')], sections: [] }],
+        },
+        { element: unit('unit-2', 'Unidad 2'), nodes: [], sections: [] },
+      ],
+      elements: [],
+    } as unknown as ReturnType<typeof page.prerequisiteOptions>);
+
+    const shape = (
+      sections: ReturnType<typeof page.prerequisiteTree>,
+    ): [string, string[], unknown[]][] =>
+      sections.map(section => [
+        section.element.id,
+        section.nodes.map(item => item.id),
+        shape(section.sections),
+      ]);
+
+    expect(shape(page.prerequisiteTree())).toEqual([
+      ['unit-1', ['node-a', 'node-b'], [['sub-1', ['node-c'], []]]],
+      ['unit-2', [], []],
+    ]);
+
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+    page.setExamMode(true);
+
+    expect(shape(page.prerequisiteTree())).toEqual([
+      ['unit-1', [], [['sub-1', [], []]]],
+      ['unit-2', [], []],
+    ]);
+  });
+
+  it('saves an exam: whole units only, as an EXAM node with its time per attempt', async () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+    reachReview();
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    page.setExamMode(true);
+    expect(page.prerequisiteIds()).toEqual(['unit-b']);
+    expect(page.reviewNode().some(item => item.key === 'exam')).toBe(true);
+
+    page.submit();
+    await settle();
+
+    const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
+    expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('holds an exam without time per attempt, and offers it only for a new challenge', () => {
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+
+    page.setExamMode(true);
+    expect(page.examTimeMissing()).toBe(true);
+    expect(page.courseStepValid()).toBe(false);
+
+    page.setSource('existing');
+    expect(page.examOn()).toBe(false);
+    expect(page.courseStepValid()).toBe(true);
+    page.setExamMode(false);
+    page.setExamMode(true);
+    expect(page.examMode()).toBe(false);
+  });
+
+  /** A course with one unit to wait for, and a theoretical challenge ready to be saved as an exam. */
+  function readyExam(): void {
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [],
+      elements: [{ id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false }],
+    } as unknown as ReturnType<typeof page.prerequisiteOptions>);
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+  }
+
+  it('saves an exam with the standard lives, even with recovery chosen before (review of #2125)', async () => {
+    readyExam();
+    page.setLivesMode('RECOVERY');
+    reachReview();
+    page.prerequisiteIds.set(['unit-b']);
+
+    page.setExamMode(true);
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    page.submit();
+    await settle();
+
+    const [, dto] = store.addActivityAt.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', livesPolicy: 'STANDARD' });
+  });
+
+  it('keeps the standard lives when recovery is chosen with the exam already on', () => {
+    readyExam();
+    page.setExamMode(true);
+
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    // Off again, the choice made meanwhile comes back.
+    page.setExamMode(false);
+    expect(page.livesShown()).toBe('RECOVERY');
+    expect(page.livesPolicy()).toBe('RECOVERY');
+  });
+
+  it('asks an exam for at least one whole unit instead of the node before it', () => {
+    readyExam();
+    page.setExamMode(true);
+
+    expect(page.examUnitsMissing()).toBe(true);
+    expect(page.courseStepValid()).toBe(false);
+
+    page.prerequisiteIds.set(['unit-b']);
+    expect(page.examUnitsMissing()).toBe(false);
+    expect(page.courseStepValid()).toBe(true);
+  });
+
   it('adds an existing challenge to the course without creating one or opening its content', async () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
@@ -628,7 +772,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('offers none to three retries and the XP of each difficulty up to 1000', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
-    expect(page.timeLimitMax).toBe(599);
+    expect(page.timeLimitMax).toBe(1440);
 
     page.form.difficulty.set('BASIC');
     expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
@@ -844,10 +988,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('challenge');
   });
 
-  it('opens the description as rich text', () => {
-    expect(page.form.descriptionMode()).toBe('rich');
-  });
-
   /**
    * A stand-in for the quiz composer of «Contenido» (the template is not rendered here): one
    * question, with the given problem, and a save that reports as told.
@@ -1019,7 +1159,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
       return JSON.stringify({
         title: 'Parcial',
         description: '',
-        descriptionMode: 'rich',
         type: 'PRACTICAL',
         difficulty: 'MEDIUM',
         retries: '0',

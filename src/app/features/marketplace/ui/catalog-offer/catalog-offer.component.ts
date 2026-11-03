@@ -22,6 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
+import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 
 /**
  * One offer of a catalog, drawn as the kit's offer card or, in the `list` view,
@@ -42,17 +43,28 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
     GenericIcon,
     GenericItemIcon,
     GenericOfferCard,
+    ItemIcon3dComponent,
     TPipe,
   ],
   template: `
     <ng-template #art>
-      <generic-item-icon
-        class="art-icon"
-        [kind]="offer().kind"
-        [tier]="offer().tier"
-        [variant]="offer().variant"
-        [size]="artSize()"
-      />
+      @if (art3d) {
+        <app-item-icon-3d
+          class="art-icon"
+          [kind]="offer().kind"
+          [tier]="offer().tier"
+          [variant]="offer().variant"
+          [size]="artSize()"
+        />
+      } @else {
+        <generic-item-icon
+          class="art-icon"
+          [kind]="offer().kind"
+          [tier]="offer().tier"
+          [variant]="offer().variant"
+          [size]="artSize()"
+        />
+      }
     </ng-template>
 
     <ng-template #coin>
@@ -273,6 +285,8 @@ export class CatalogOfferComponent {
 
   /** Cards: the stylesheet's `--offer-art-size` (60px, 40px on a narrow card). */
   protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 60));
+  /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
+  protected readonly art3d = MARKET_ART_3D;
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {
