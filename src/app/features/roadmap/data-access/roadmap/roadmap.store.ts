@@ -45,7 +45,13 @@ import {
   zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
-import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  flatRule,
+  needsRuleTree,
+  replaceElement,
+  ruleLeaves,
+} from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -1144,11 +1150,12 @@ export class RoadmapStore {
    * (it is shown and the form closes) and the teacher is told, so saving again does not duplicate
    * it.
    *
-   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
-   * node has no id until the backend answers, so the rule is saved right after the create, in the
-   * same chain, instead of the default «requires the node before it». The node that follows is
-   * re-chained either way. A recovery node is the exception: it has no prerequisites and cannot be
-   * one, so neither its rule nor the unit-order default is saved. `onOk` receives the created node.
+   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»),
+   * instead of the default «requires the node before it». Either one travels in the create with
+   * `dto.available`, so the node is born with its rule and its availability or not at all. The node
+   * that follows is re-chained either way. A recovery node is the exception: it has no
+   * prerequisites and cannot be one, so neither its rule nor the unit-order default is sent.
+   * `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
@@ -1211,29 +1218,29 @@ export class RoadmapStore {
     const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
     const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
+    // The teacher's own rule replaces the unit-order default; an empty one sends nothing, since a
+    // new node starts without rules. It travels in the create with `available`, in one
+    // transaction: a node that has to wait is never startable without its prerequisites.
+    const ownRule = recovery
+      ? undefined
+      : rule
+        ? needsRuleTree(rule) || rule.operands.length > 0
+          ? rule
+          : undefined
+        : previousId
+          ? flatRule('AND', [previousId])
+          : undefined;
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(courseCohortId, sectionId, dto, targetOrder)
+      .addActivity(courseCohortId, sectionId, dto, targetOrder, ownRule)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          // A recovery node has no prerequisites of its own: neither the wizard rule nor the
-          // unit-order default is saved, and the following node cannot require it either.
-          if (!recovery && rule) {
-            // The teacher's own rule replaces the unit-order default. A tree (groups or a minimum
-            // XP) goes through the tree endpoint, so it is never flattened; an empty one sends
-            // nothing, since a new node starts without rules.
-            if (needsRuleTree(rule)) {
-              rules.push(this.port.updateRuleTree(courseCohortId, created.id, rule));
-            } else if (rule.operands.length > 0) {
-              rules.push(
-                this.port.updateRules(courseCohortId, created.id, rule.op, ruleLeaves(rule)),
-              );
-            }
-          } else if (!recovery && previousId) {
-            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
-          }
+          // A recovery node has no prerequisites of its own and cannot be one either, so the
+          // following node is never re-chained to it. The created node's own rule already travelled
+          // in the create, so only the node after it may need a follow-up request.
           if (!recovery && canBePrerequisite(created)) {
             const nextCombined = nextActivity && combinedRuleOf(nextActivity);
             if (nextId && nextCombined) {

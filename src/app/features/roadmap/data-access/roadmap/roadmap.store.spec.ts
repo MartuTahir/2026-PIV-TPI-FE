@@ -439,7 +439,29 @@ describe('RoadmapStore', () => {
       expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
-    it('keeps the node and says so when its rule cannot be saved', () => {
+    it('creates nothing and says so when its own rule is refused, since both are one create', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const before = section.activities.length;
+      vi.spyOn(port, 'updateRuleTree').mockReturnValue(throwError(() => new Error('rules down')));
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      let closed = false;
+      let failed = false;
+
+      store.addActivityAfterPrevious(
+        section.id,
+        reading,
+        () => (closed = true),
+        () => (failed = true),
+      );
+
+      expect(store.sectionById(section.id)?.activities.length).toBe(before);
+      expect(error).toHaveBeenCalled();
+      expect(closed).toBe(false);
+      expect(failed).toBe(true);
+    });
+
+    it('keeps the node and says so when the rule of the node that follows cannot be saved', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const before = section.activities.length;
@@ -447,7 +469,8 @@ describe('RoadmapStore', () => {
       const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
       let closed = false;
 
-      store.addActivityAfterPrevious(section.id, reading, () => (closed = true));
+      // In the middle of the unit: the node after it has to be chained to the new one.
+      store.addActivityAt(section.id, reading, section.activities[0].id, () => (closed = true));
 
       expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
       expect(error).toHaveBeenCalled();
@@ -644,7 +667,7 @@ describe('RoadmapStore', () => {
       ).toEqual([blocker.id]);
     });
 
-    it('saves the wizard rule as a tree right after the create, never flattened', () => {
+    it('saves the wizard rule as a tree with the create, never flattened', () => {
       store.open(COURSE_SEED_ID);
       const [first, second] = store.sections();
       const [a, b] = first.activities;
@@ -671,20 +694,32 @@ describe('RoadmapStore', () => {
       expect(closed).toBe(true);
     });
 
-    it('sends a flat wizard rule through the flat endpoint and an empty one not at all', () => {
+    it('sends a flat wizard rule in the create itself and an empty one not at all', () => {
       store.open(COURSE_SEED_ID);
       const [first, second] = store.sections();
       const other = second.activities[0];
+      const create = vi.spyOn(port, 'addActivity');
       const flat = vi.spyOn(port, 'updateRules');
-      const tree = vi.spyOn(port, 'updateRuleTree');
+      const rule = { op: 'AND' as const, operands: [{ elementId: other.id }] };
 
-      store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
-        op: 'AND',
-        operands: [{ elementId: other.id }],
-      });
+      store.addActivityAt(first.id, reading, '__end', undefined, undefined, rule);
       const created = store.sectionById(first.id)?.activities.at(-1);
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', [other.id]);
+      expect(create).toHaveBeenCalledWith(
+        COURSE_SEED_ID,
+        first.id,
+        reading,
+        expect.any(Number),
+        rule,
+      );
+      expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', expect.anything());
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([other.id]);
 
+      const tree = vi.spyOn(port, 'updateRuleTree');
       flat.mockClear();
       // The previous save left its own edge. Compare the whole set so an existing connection of
       // another node is not mistaken for a rule saved for this empty one.

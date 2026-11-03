@@ -2560,6 +2560,10 @@
         "gitFetch": {
           "name": "Descarga de Git",
           "help": "El proxy de Git registró que el entorno descargó cambios del repositorio. Es actividad técnica habitual y por sí sola no indica ayuda externa."
+        },
+        "browserConsoleLog": {
+          "name": "Mensajes de la consola de la vista previa",
+          "help": "La aplicación informó los mensajes que la página del alumno escribió en la consola (por ejemplo con console.log), acortados y sin secretos, agrupados por repetición. Muestra lo que la página imprimió; no muestra lo que el alumno escribió en las herramientas de desarrollo ni demuestra por sí solo un uso indebido."
         }
       },
       "values": {
@@ -3013,6 +3017,42 @@
           "textHash": "Hash del texto",
           "copyNote": "La copia conserva el archivo, el rango y el tamaño; no guarda el texto copiado.",
           "truncatedNote": "El texto guardado está truncado: se conservó solo una parte."
+        },
+        "preview": {
+          "destination": "Destino",
+          "protocol": "Protocolo",
+          "attempts": "Intentos",
+          "surface": "Dónde ocurrió",
+          "surfacePreview": "Vista previa de la aplicación del alumno",
+          "egressNote": "La vista previa solo puede cargar la aplicación del propio desafío. Esto muestra a qué destino intentó salir; no guarda la ruta ni el contenido de la petición.",
+          "devtools": "Herramientas de desarrollo",
+          "devtoolsOpen": "Se abrieron en la vista previa",
+          "devtoolsClosed": "Se cerraron",
+          "devtoolsNote": "Con las herramientas abiertas el alumno puede cambiar la página en vivo sin tocar el código. La nota sale de los tests del commit entregado, no de cómo se veía la vista previa.",
+          "errors": "Errores en la consola",
+          "warnings": "Avisos en la consola",
+          "mostFrequent": "Errores más frecuentes",
+          "window": "Vista previa",
+          "windowOpen": "Se abrió",
+          "windowClosed": "Se cerró",
+          "port": "Puerto del servidor",
+          "windowNote": "Solo se registra que la vista previa estuvo abierta y por cuánto. Lo que el alumno escribe o ejecuta en las herramientas de desarrollo no se registra; los mensajes que la página escribe en la consola se ven en su propio evento cuando el alumno aceptó el consentimiento 5 o posterior.",
+          "logTitle": "Mensajes de la consola",
+          "logNote": "Solo aparecen los mensajes que la página escribió. Lo que el alumno tipea en la consola de las herramientas de desarrollo no se registra si no hace que la página imprima algo, así que una lista vacía no significa que no haya ejecutado nada.",
+          "logDropped": "Hubo {{ count }} mensajes más que no entraron en este registro.",
+          "logColumns": {
+            "level": "Nivel",
+            "message": "Mensaje",
+            "count": "Veces",
+            "origin": "Origen"
+          },
+          "logLevels": {
+            "log": "Registro",
+            "info": "Info",
+            "warn": "Aviso",
+            "error": "Error",
+            "debug": "Depuración"
+          }
         }
       },
       "values": {
@@ -3056,6 +3096,9 @@
           "autoPeriodic": "Envío automático periódico",
           "submit": "Envío de la entrega"
         }
+      },
+      "flagged": {
+        "title": "Por qué se marcó este evento"
       }
     },
     "attempts": {
@@ -3139,7 +3182,17 @@
           "thisAttempt": "Este intento",
           "otherAttempt": "El otro intento",
           "noText": "El texto de este fragmento no está disponible.",
-          "lines": "{{ file }}, líneas {{ from }} a {{ to }}"
+          "lines": "{{ file }}, líneas {{ from }} a {{ to }}",
+          "otherStudent": "Otro alumno del curso",
+          "matched": "Lo que coincide para el comparador (nombres, textos y números cuentan igual):"
+        },
+        "how": {
+          "title": "Qué compara realmente",
+          "normalized": "Antes de comparar, el código se normaliza: los nombres de variables, los textos y los números cuentan como iguales, y se ignoran los comentarios y el formato.",
+          "structure": "Lo que queda es la estructura: palabras clave y símbolos, como llaves, dos puntos y punto y coma. Por eso dos bloques pueden marcarse parecidos aunque el texto sea distinto, por ejemplo dos listas de variables CSS.",
+          "starter": "Se descarta lo que ya venía en el código inicial del desafío, porque todos lo recibieron.",
+          "score": "El porcentaje es la proporción de huellas de esa estructura que las dos entregas comparten (coeficiente de Dice). Cada fragmento es una zona donde coinciden.",
+          "limit": "Las zonas de HTML y CSS suelen coincidir por su forma y no por copia: lee el fragmento antes de darle peso. No prueba quién copió de quién."
         }
       },
       "provenance": {
@@ -3176,13 +3229,23 @@
           "chars": "Caracteres",
           "percent": "Porcentaje"
         },
-        "caption": "Cómo apareció el código del intento, por origen estimado"
+        "caption": "Cómo apareció el código del intento, por origen estimado",
+        "level": {
+          "warning": {
+            "title": "Buena parte del código no apareció tipeada",
+            "description": "El {{ percent }} % del código apareció por pegado, parecido a una respuesta del tutor o sin explicación. Conviene mirar la línea de tiempo para entender de dónde salió."
+          },
+          "danger": {
+            "title": "Casi todo el código no apareció tipeado",
+            "description": "El {{ percent }} % del código apareció por pegado, parecido a una respuesta del tutor o sin explicación. Es una señal para revisar, no una prueba de uso indebido."
+          }
+        }
       },
       "work": {
         "title": "Cómo se fue armando el código",
         "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
         "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
-        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en un punto de la línea o en un pegado de la lista para ir a ese evento.",
+        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
         "lines": "Líneas agregadas",
         "paste": "Pegado",
         "insertion": "Bloque insertado",
@@ -3200,9 +3263,25 @@
         "empty": {
           "title": "No hay cambios de código ni salidas de la app",
           "description": "Este intento no registró cambios de archivos, pegados ni cambios de foco."
-        }
+        },
+        "columns": {
+          "when": "Cuándo",
+          "duration": "Fuera de la app",
+          "kind": "Tipo",
+          "file": "Archivo",
+          "lines": "Líneas"
+        },
+        "stillAway": "{{ duration }}, hasta el último evento leído",
+        "kindPaste": "Pegado",
+        "kindInsertion": "Bloque insertado"
       },
       "hint": "Más información"
+    },
+    "flagNotice": {
+      "summary": "{{ count }} señales para revisar en este intento. El motivo de cada una está en su evento de la línea de tiempo.",
+      "viewFlagged": "Ver solo los eventos marcados",
+      "filtering": "Mostrando solo los {{ count }} eventos marcados con una señal.",
+      "clear": "Ver todos los eventos"
     }
   },
   "teacherCatalog": {
@@ -35765,7 +35844,6 @@
       "unitMissingTitle": "No encontramos la sección",
       "unitMissing": "Esta sección todavía no está en el recorrido del curso. Volvé al contenido del curso y probá de nuevo.",
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
-      "hideFailed": "El desafío y su nodo se guardaron, pero no pudimos ocultar el nodo. Tocá «Reintentar»: no se crea nada de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
       "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo o dejá el contenido para más tarde."
     },
