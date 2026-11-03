@@ -105,7 +105,8 @@ describe('LoggerService', () => {
   });
 
   it('serializes standard JavaScript error properties instead of empty data', () => {
-    const error = new TypeError('Cannot read properties of undefined');
+    const inner = new Error('Underlying network failure');
+    const error = new TypeError('Cannot read properties of undefined', { cause: inner });
     logger.error('Unhandled application error', error);
 
     const entry = lastEntry(errorLines);
@@ -113,5 +114,9 @@ describe('LoggerService', () => {
     expect(data['name']).toBe('TypeError');
     expect(data['message']).toBe('Cannot read properties of undefined');
     expect(typeof data['stack']).toBe('string');
+    expect(data['cause']).toMatchObject({
+      name: 'Error',
+      message: 'Underlying network failure',
+    });
   });
 });

@@ -30,7 +30,30 @@ describe('institutional calibration view', () => {
     expect(candidateLabel({ id: 'd1', provider_key: 'groq', model_id: 'llama' })).toBe(
       'groq · llama',
     );
+    expect(
+      candidateLabel({
+        id: 'd1',
+        display_name: 'Groq Lara Test',
+        credential_name: 'Groq Credential',
+        provider_key: 'groq',
+        model_id: 'qwen3.8',
+      }),
+    ).toBe('Groq Lara Test · qwen3.8');
     expect(candidateLabel({ id: 'd1' })).toBe('d1');
+  });
+
+  it('supports run_id/runId and status/verdict fallbacks in historyRunsOf', () => {
+    const runs = historyRunsOf({
+      items: [
+        { run_id: 'r-alt-1', status: 'COMPLETED' },
+        { runId: 'r-alt-2', verdict: 'FAILED' },
+      ],
+    });
+
+    expect(runs).toEqual([
+      expect.objectContaining({ id: 'r-alt-1', state: 'COMPLETED' }),
+      expect.objectContaining({ id: 'r-alt-2', state: 'FAILED' }),
+    ]);
   });
 
   it('sorts the error per dimension, the largest first, rounded to one decimal', () => {
