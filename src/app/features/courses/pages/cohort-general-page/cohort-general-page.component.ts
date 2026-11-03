@@ -860,6 +860,9 @@ export class CohortGeneralPageComponent {
   readonly studentWaiting = computed(() => {
     // The cards open the roadmap store: with none, nothing would ever end the wait.
     if (!this.isStudent() || !this.cardSections().length) return false;
+    // Only the first opening: a unit expanded later loads inside its own card, so hiding the
+    // whole list again would shrink the page and send the student back to the top.
+    if (this.sectionLoads.settled()) return false;
     const store = this.roadmapStore;
     const status = store.roadmapStatus();
     if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
