@@ -584,8 +584,10 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
 
     pickLogo();
+    // The colour picker's own save stays enabled: it only changes the local draft.
     const disabledButtons = (): boolean[] =>
       Array.from(root().querySelectorAll<HTMLElement>('generic-button'))
+        .filter(b => !b.closest('app-accent-picker'))
         .filter(b => /Guardar|Cancelar/.test(b.textContent ?? ''))
         .map(b => b.querySelector('button')?.disabled ?? false);
     expect(disabledButtons().length).toBeGreaterThan(0);

@@ -73,7 +73,7 @@ describe('OrganizationContextService', () => {
   });
 
   describe('accent priority', () => {
-    const loadTup = (): void => {
+    const loadTup = async (): Promise<void> => {
       context.load('tup').subscribe();
       TestBed.flushEffects();
       http.expectOne(API.publicOrganization('tup')).flush({
@@ -85,28 +85,30 @@ describe('OrganizationContextService', () => {
         selfRegistration: true,
       });
       TestBed.flushEffects();
+      // The public resource resolves asynchronously, as in the lookup test above.
+      await vi.waitFor(() => expect(context.slug()).toBe('tup'));
     };
 
-    it('shows the organization colour when there is no personal accent', () => {
+    it('shows the organization colour when there is no personal accent', async () => {
       const accent = TestBed.inject(AccentService);
-      loadTup();
+      await loadTup();
 
       expect(accent.accent()).toBeNull();
       expect(accent.active()).toBe('#0b7285');
     });
 
-    it('keeps the personal accent over the organization colour', () => {
+    it('keeps the personal accent over the organization colour', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
-      loadTup();
+      await loadTup();
 
       expect(accent.active()).toBe('#16a34a');
     });
 
-    it('goes back to the organization colour after resetting the personal accent', () => {
+    it('goes back to the organization colour after resetting the personal accent', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
-      loadTup();
+      await loadTup();
 
       accent.reset();
       TestBed.flushEffects();
