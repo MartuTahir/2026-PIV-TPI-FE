@@ -18519,7 +18519,8 @@
       "displayOptions": {
         "CARD": "Cartão",
         "BANNER": "Banner em destaque",
-        "COMPACT": "Compacto"
+        "COMPACT": "Compacto",
+        "PAINTED": "Pintada"
       },
       "editorMode": "Modo de edição",
       "modeVisual": "Visual",

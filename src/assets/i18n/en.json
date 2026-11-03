@@ -18498,6 +18498,7 @@
       "presentationHint": "Look and behavior of the block inside the course.",
       "design": "Layout",
       "accentColor": "Section color",
+      "accentColorReset": "Remove the section color",
       "icon": "Icon",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
@@ -18519,7 +18520,8 @@
       "displayOptions": {
         "CARD": "Card",
         "BANNER": "Featured banner",
-        "COMPACT": "Compact"
+        "COMPACT": "Compact",
+        "PAINTED": "Painted"
       },
       "editorMode": "Editor mode",
       "modeVisual": "Visual",
