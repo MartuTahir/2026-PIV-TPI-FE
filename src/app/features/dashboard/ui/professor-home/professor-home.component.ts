@@ -1,14 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
   GenericButtonStyle,
   GenericCallout,
-  GenericProgress,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSkeleton,
   GenericTable,
+  GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
   GenericText,
@@ -18,28 +16,14 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import {
-  ProfessorCourseOverview,
-  professorTasks,
-} from '../../data-access/professor-overview.models';
+import { professorTasks } from '../../data-access/professor-overview.models';
 import { ProfessorOverviewService } from '../../data-access/professor-overview.service';
 
 /** Courses the home reads at most: each one costs several requests (see the service). */
 const VISIBLE_COURSES = 8;
 
-/** One chart of the dashboard: a value per course, in the same course order in all of them. */
-interface MetricRow {
-  readonly id: string;
-  readonly name: string;
-  readonly value: number | null;
-  readonly max: number;
-  readonly text: string;
-}
-
-interface Metric {
-  readonly key: string;
-  readonly rows: readonly MetricRow[];
-}
+/** Tasks the home lists at most; the rest are counted below the list. */
+const VISIBLE_TASKS = 5;
 
 /** Sober professor home: what to do today, then how each course is doing. */
 @Component({
@@ -49,10 +33,9 @@ interface Metric {
     RouterLink,
     GenericButtonStyle,
     GenericCallout,
-    GenericProgress,
-    GenericSegmented,
     GenericSkeleton,
     GenericTable,
+    GenericTableCell,
     GenericText,
     GenericTitle,
     TPipe,
@@ -79,69 +62,55 @@ export class ProfessorHomeComponent {
     return this.courses().length === 1 && !only.enrolled ? only : null;
   });
 
-  protected readonly view = signal('charts');
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'charts', label: this.i18n.t('homeSummary.professor.dashboard.charts') },
-    { value: 'table', label: this.i18n.t('homeSummary.professor.dashboard.table') },
-  ]);
+  protected readonly shownTasks = computed(() => this.tasks().slice(0, VISIBLE_TASKS));
+  protected readonly moreTasks = computed(() => this.tasks().length - this.shownTasks().length);
+  /** Courses left out of the table, so the professor knows the list is not complete. */
+  protected readonly partial = computed(() => this.totalCourses() > this.visible().length);
 
-  protected readonly metrics = computed<Metric[]>(() => {
+  /** Each metric column, and whether some course has a value for it. */
+  private readonly known = computed<Record<string, boolean>>(() => {
     const list = this.courses();
-    const percent = (read: (course: ProfessorCourseOverview) => number | null): MetricRow[] =>
-      list.map(course => {
-        const value = read(course);
-        return this.row(course, value, 100, value === null ? '' : `${Math.round(value)}%`);
-      });
-    const maxRisk = Math.max(1, ...list.map(course => course.highRisk ?? 0));
-    return [
-      { key: 'approval', rows: percent(course => course.approvalRate) },
-      { key: 'progress', rows: percent(course => course.progress) },
-      { key: 'attendance', rows: percent(course => course.attendance) },
-      {
-        key: 'active',
-        rows: list.map(course => {
-          const known = course.active !== null && !!course.enrolled;
-          return this.row(
-            course,
-            known ? course.active : null,
-            course.enrolled ?? 1,
-            known ? `${course.active} / ${course.enrolled}` : '',
-          );
-        }),
-      },
-      {
-        key: 'risk',
-        rows: list.map(course =>
-          this.row(course, course.highRisk, maxRisk, String(course.highRisk ?? '')),
-        ),
-      },
-    ];
+    const some = (read: (course: (typeof list)[number]) => unknown): boolean =>
+      list.some(course => read(course) !== null);
+    return {
+      approval: some(course => course.approvalRate),
+      progress: some(course => course.progress),
+      active: list.some(course => course.active !== null && !!course.enrolled),
+      attendance: some(course => course.attendance),
+      risk: some(course => course.highRisk),
+    };
   });
 
+  /** A column with no value in any course is left out: a column of "No data" reads as broken. */
   protected readonly columns = computed<GenericTableColumn[]>(() =>
-    ['course', 'approval', 'progress', 'active', 'attendance', 'risk'].map(key => ({
-      key,
-      header: this.i18n.t(`homeSummary.professor.dashboard.${key}`),
-      align: key === 'course' ? ('left' as const) : ('right' as const),
-    })),
+    ['course', 'approval', 'progress', 'active', 'attendance', 'risk']
+      .filter(key => key === 'course' || this.known()[key])
+      .map(key => ({
+        key,
+        header: this.i18n.t(`homeSummary.professor.dashboard.${key}`),
+        align: key === 'course' ? ('left' as const) : ('right' as const),
+        // Only students at high risk ask for action, so only they get the danger mark.
+        ...(key === 'risk'
+          ? {
+              dot: (row: GenericTableRow) => (Number(row['risk']) > 0 ? 'var(--tpi-danger)' : null),
+            }
+          : {}),
+      })),
   );
 
   protected readonly rows = computed<GenericTableRow[]>(() =>
-    this.courses().map((course, index) => {
-      const row: GenericTableRow = { id: course.id, course: course.name };
-      for (const metric of this.metrics()) {
-        const cell = metric.rows[index];
-        row[metric.key] = cell.value === null ? this.noData() : cell.text;
-      }
-      return row;
+    this.courses().map(course => {
+      const known = course.active !== null && !!course.enrolled;
+      return {
+        id: course.id,
+        course: course.name,
+        approval: this.percent(course.approvalRate),
+        progress: this.percent(course.progress),
+        active: known ? `${course.active} / ${course.enrolled}` : this.noData(),
+        attendance: this.percent(course.attendance),
+        risk: course.highRisk === null ? this.noData() : String(course.highRisk),
+      };
     }),
-  );
-
-  /** Only the charts with data: a course without a value adds no row. */
-  protected readonly charts = computed(() =>
-    this.metrics()
-      .map(metric => ({ ...metric, rows: metric.rows.filter(row => row.value !== null) }))
-      .filter(metric => metric.rows.length > 0),
   );
 
   protected dueLabel(dueAt: string): string {
@@ -153,12 +122,7 @@ export class ProfessorHomeComponent {
     return this.i18n.t('homeSummary.professor.dashboard.noData');
   }
 
-  private row(
-    course: ProfessorCourseOverview,
-    value: number | null,
-    max: number,
-    text: string,
-  ): MetricRow {
-    return { id: course.id, name: course.name, value, max, text };
+  private percent(value: number | null): string {
+    return value === null ? this.noData() : `${Math.round(value)}%`;
   }
 }

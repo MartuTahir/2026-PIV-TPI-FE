@@ -19,6 +19,7 @@ import {
   GenericIcon,
   GenericInsigniaIcon,
   GenericProgress,
+  GenericSkeleton,
   GenericXpBar,
 } from '@2026-p4-fe/ui';
 
@@ -67,10 +68,14 @@ function xpLeft(course: StudentCourse): number | null {
 }
 
 /** Student home: the robot says what comes next, and the page grows with what the student does. */
+/** Longest the home waits for its data before it shows what it has. */
+const MAX_WAIT_MS = 4000;
+
 @Component({
   selector: 'app-student-home',
   standalone: true,
   imports: [
+    GenericSkeleton,
     RouterLink,
     GenericButtonStyle,
     GenericIcon,
@@ -90,7 +95,8 @@ export class StudentHomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly auth = inject(AuthService);
-  private readonly stats = inject(CourseStudentStatsService).statsByCourse;
+  private readonly statsService = inject(CourseStudentStatsService);
+  private readonly stats = this.statsService.statsByCourse;
   private readonly attemptsService = inject(MyAttemptsService);
 
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -252,8 +258,34 @@ export class StudentHomeComponent {
   private fillStarted = false;
   private fillFrame = 0;
 
+  /**
+   * The home shows at once when what it reads has arrived, instead of block by block. A slow
+   * service does not hold it forever: after MAX_WAIT_MS it shows what it has.
+   */
+  private readonly waitedEnough = signal(false);
+  private readonly settled = computed(
+    () =>
+      !this.statsService.isLoading() &&
+      ![
+        this.attempts,
+        this.openAttempts,
+        this.focusProgress,
+        this.surveys,
+        this.auctions,
+        this.goals,
+        this.attendance,
+        this.ranking,
+        this.badges,
+      ].some(source => source.isLoading()),
+  );
+  protected readonly ready = computed(() => this.settled() || this.waitedEnough());
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => cancelAnimationFrame(this.fillFrame));
+    const wait = setTimeout(() => this.waitedEnough.set(true), MAX_WAIT_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(wait);
+      cancelAnimationFrame(this.fillFrame);
+    });
     effect(() => {
       if (this.fillStarted || !this.arcade() || this.progress().length === 0) return;
       this.fillStarted = true;

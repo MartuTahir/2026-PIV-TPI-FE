@@ -92,7 +92,10 @@ describe('StudentHomeComponent', () => {
           },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'student-1' }) } },
-        { provide: CourseStudentStatsService, useValue: { statsByCourse: signal(stats) } },
+        {
+          provide: CourseStudentStatsService,
+          useValue: { statsByCourse: signal(stats), isLoading: signal(false) },
+        },
         {
           provide: MyAttemptsService,
           useValue: {

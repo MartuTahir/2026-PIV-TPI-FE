@@ -271,15 +271,15 @@ h2 {
   white-space: nowrap;
 }
 
-/* Quiet link: the client does not want underlined or blue links. */
+/* Accent link without underline: the client does not want underlined links. */
 .more {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: 1.5rem;
   font-size: var(--fs-small);
-  font-weight: 500;
-  color: var(--tpi-text-secondary);
+  font-weight: 600;
+  color: var(--tpi-primary);
   text-decoration: none;
 }
 
@@ -366,4 +366,9 @@ h2 {
   .rows li:nth-child(2) {
     border-bottom: 0;
   }
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-4);
 }

@@ -38,6 +38,7 @@ import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { courseTermLabel } from '../../data-access/course-term';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
@@ -103,6 +104,7 @@ const COHORTS_PAGE_SIZE = 8;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
+    VisionColorPipe,
     CohortCardComponent,
     GenericContentCard,
     CourseBaseFormModalComponent,
@@ -228,7 +230,7 @@ const COHORTS_PAGE_SIZE = 8;
             }
             @if (canCreateSubject()) {
               <generic-button
-                variant="primary"
+                variant="secondary"
                 [disabled]="isLoadingInstitution()"
                 (click)="openCreateModal()"
               >
@@ -240,7 +242,7 @@ const COHORTS_PAGE_SIZE = 8;
             }
             @if (canCreateCohort()) {
               <generic-button
-                variant="gold"
+                variant="primary"
                 [disabled]="isLoadingCohortData()"
                 (click)="openCreateCohortModal()"
               >
@@ -328,7 +330,7 @@ const COHORTS_PAGE_SIZE = 8;
                   [headingLevel]="2"
                   [title]="cohort.courseBaseName"
                   [subtitle]="periodOf(cohort)"
-                  [color]="cohortColor(cohort) || 'var(--tpi-primary)'"
+                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
                   cover
                   [href]="'/courses/' + cohort.id"
                   (opened)="openCohortCard($event, cohort)"

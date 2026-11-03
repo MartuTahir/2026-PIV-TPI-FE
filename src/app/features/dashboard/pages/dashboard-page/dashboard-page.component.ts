@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { GenericEmptyState, GenericSkeleton, GenericText, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -19,7 +19,6 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
     ErrorStateComponent,
     GenericEmptyState,
     GenericSkeleton,
-    GenericText,
     GenericTitle,
     ProfessorHomeComponent,
     StudentHomeComponent,
@@ -31,7 +30,6 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
         <header class="home-head">
           <div class="home-titles">
             <generic-title [level]="1">{{ greeting() }}</generic-title>
-            <generic-text [muted]="true">{{ 'homeSummary.professor.subtitle' | t }}</generic-text>
           </div>
         </header>
       }

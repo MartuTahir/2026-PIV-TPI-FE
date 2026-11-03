@@ -100,7 +100,7 @@ describe('StudentCourseCardComponent', () => {
         const card = element().querySelector<HTMLElement>('.grid-card');
         expect(card?.classList).toContain('tile-card');
         expect(card?.classList).toContain('tpi-card');
-        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3b82f6');
+        expect(card?.style.getPropertyValue('--cohort-color')).toContain('var(--category-1)');
 
         fixture.componentRef.setInput('view', 'list');
         fixture.detectChanges();

@@ -67,11 +67,17 @@ h6 {
 :root[data-theme='light'] {
   --border-control: #64748b; /* 4.76:1 on white */
   --link-color: #0369a1; /* 5.39:1 on --bg-app */
+
+  /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
+  --category-mix: var(--text-primary);
 }
 
 :root[data-theme='dark'] {
   --border-control: #7c8696; /* 4.77:1 on --bg-surface */
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
+
+  /* On dark they lean towards the surface instead, so they glow less. */
+  --category-mix: var(--bg-surface);
 }
 
 /* App-level aliases the ui-kit does not ship, built on its real tokens so they
@@ -434,4 +440,17 @@ generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
 .tpi-select-option .tpi-select-check {
   order: -1;
   color: var(--accent-success);
+}
+
+/* Selected tab: the accent only underlines it; the label keeps the text colour, so a custom
+   accent never clashes with the theme blue. TODO(ui-kit): move to the kit tab styles. */
+.tpi-tab[aria-selected='true'],
+.tpi-tab[aria-current='page'] {
+  color: var(--text-primary);
+}
+
+/* Secondary button hover: the kit only swaps the background for one almost equal to the page, so
+   in the sober theme the hover did not show. TODO(ui-kit): move to the kit button styles. */
+.tpi-btn-secondary:hover {
+  border-color: var(--border-highlight);
 }

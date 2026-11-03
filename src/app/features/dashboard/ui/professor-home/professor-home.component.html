@@ -78,11 +78,12 @@
       </div>
     } @else {
       <ul class="rows">
-        @for (task of tasks().slice(0, 5); track task.courseId + task.kind; let first = $first) {
+        @for (task of shownTasks(); track task.courseId + task.kind) {
           <li>
-            <span class="count">{{ task.count }}</span>
             <span class="text">
-              <strong>{{ 'homeSummary.professor.tasks.' + task.kind | t }}</strong>
+              <strong>
+                {{ 'homeSummary.professor.tasks.' + task.kind | t: { count: task.count } }}
+              </strong>
               <small>
                 {{ task.courseName }}
                 @if (task.dueAt) {
@@ -91,17 +92,15 @@
                 }
               </small>
             </span>
-            <a
-              genericButton
-              [variant]="first ? 'primary' : 'ghost'"
-              size="sm"
-              [routerLink]="task.link"
-            >
+            <a genericButton variant="secondary" size="sm" [routerLink]="task.link">
               {{ 'homeSummary.professor.tasks.' + task.kind + 'Action' | t }}
             </a>
           </li>
         }
       </ul>
+      @if (moreTasks() > 0) {
+        <p class="more">{{ 'homeSummary.professor.tasks.more' | t: { count: moreTasks() } }}</p>
+      }
     }
   </section>
 
@@ -111,54 +110,29 @@
         {{ 'homeSummary.professor.dashboard.title' | t }}
       </generic-title>
       <div class="head-actions">
-        <generic-segmented
-          size="sm"
-          [label]="'homeSummary.professor.dashboard.viewLabel' | t"
-          [options]="viewOptions()"
-          [(value)]="view"
-        />
+        @if (partial()) {
+          <span class="more">
+            {{
+              'homeSummary.professor.dashboard.partial'
+                | t: { shown: visible().length, total: totalCourses() }
+            }}
+          </span>
+        }
         <a genericButton variant="ghost" size="sm" routerLink="/courses">
           {{ 'dashboard.viewCourses' | t }}
         </a>
       </div>
     </div>
 
-    @if (view() === 'table') {
-      <generic-table
-        [caption]="'homeSummary.professor.dashboard.title' | t"
-        [columns]="columns()"
-        [rows]="rows()"
-      />
-    } @else {
-      @if (charts().length === 0) {
-        <div class="done">
-          <generic-text [muted]="true">
-            {{ 'homeSummary.professor.dashboard.empty' | t }}
-          </generic-text>
-        </div>
-      }
-      <div class="metrics">
-        @for (metric of charts(); track metric.key) {
-          <section class="metric">
-            <h3>{{ 'homeSummary.professor.dashboard.' + metric.key | t }}</h3>
-            <ul>
-              @for (row of metric.rows; track row.id) {
-                <li>
-                  <span class="name">{{ row.name }}</span>
-                  <generic-progress
-                    size="sm"
-                    tone="primary"
-                    [value]="row.value ?? 0"
-                    [max]="row.max"
-                    [ariaLabel]="row.name + ': ' + row.text"
-                  />
-                  <span class="value">{{ row.text }}</span>
-                </li>
-              }
-            </ul>
-          </section>
-        }
-      </div>
-    }
+    <generic-table
+      [caption]="'homeSummary.professor.dashboard.title' | t"
+      [columns]="columns()"
+      [rows]="rows()"
+      [searchable]="false"
+    >
+      <ng-template genericTableCell="course" let-row>
+        <a class="course-link" [routerLink]="['/courses', row.id]">{{ row.course }}</a>
+      </ng-template>
+    </generic-table>
   </section>
 }

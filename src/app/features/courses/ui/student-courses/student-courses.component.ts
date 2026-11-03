@@ -27,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { courseTermLabel } from '../../data-access/course-term';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
@@ -50,6 +51,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   selector: 'app-student-courses',
   standalone: true,
   imports: [
+    VisionColorPipe,
     GenericEmptyState,
     GenericSearchField,
     GenericTabs,
@@ -122,7 +124,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [headingLevel]="2"
             [title]="course.subject"
             [subtitle]="periodOf(course.startDate, course.endDate)"
-            [color]="course.color ?? 'var(--tpi-primary)'"
+            [color]="(course.color | visionColor) ?? 'var(--tpi-primary)'"
             cover
             [href]="'/courses/' + course.id"
             (opened)="openCard($event, course.id)"

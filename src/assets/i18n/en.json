@@ -641,8 +641,7 @@
       "neon": "Neon",
       "hacker": "Hacker",
       "gold": "Epic Gold",
-      "violet": "Violet",
-      "crimson": "Crimson"
+      "violet": "Violet"
     },
     "helpHint": {
       "trigger": "Help: {{ topic }}",
@@ -17350,10 +17349,9 @@
         "green": "Green",
         "yellow": "Yellow",
         "orange": "Orange",
-        "coral": "Coral",
         "violet": "Violet",
         "pink": "Pink",
-        "gray": "Gray",
+        "purple": "Purple",
         "custom": "Custom ({{ value }})"
       },
       "modality": {
@@ -30975,30 +30973,28 @@
         "title": "To do",
         "doneTitle": "You're up to date",
         "doneBody": "Nothing to grade or answer.",
-        "answers": "Answers to grade",
-        "appeals": "Appeals",
-        "requests": "Enrollment requests",
+        "answers": "Answers to grade: {{ count }}",
+        "appeals": "Appeals: {{ count }}",
+        "requests": "Enrollment requests: {{ count }}",
         "answersAction": "Grade",
         "appealsAction": "Review",
         "requestsAction": "See",
         "due": "Due on {{ date }}",
-        "overdue": "Overdue since {{ date }}"
+        "overdue": "Overdue since {{ date }}",
+        "more": "And {{ count }} more."
       },
       "dashboard": {
-        "title": "Your courses at a glance",
-        "charts": "Charts",
-        "table": "Table",
-        "empty": "There is not enough data in your courses yet.",
-        "viewLabel": "Dashboard view",
+        "title": "How your courses are doing",
         "course": "Course",
         "approval": "Approval",
-        "progress": "Progress",
+        "progress": "Nodes completed (average)",
         "active": "Active students",
         "attendance": "Attendance",
         "risk": "High risk",
-        "noData": "No data"
+        "noData": "No data",
+        "partial": "{{ shown }} of {{ total }} courses"
       },
-      "subtitle": "Keep track of your courses and what needs attention.",
+
       "activeCourses": "Active courses",
       "flagged": "Students with alerts",
       "pending": "Pending requests",

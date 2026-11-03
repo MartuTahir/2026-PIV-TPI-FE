@@ -641,8 +641,7 @@
       "neon": "Néon",
       "hacker": "Hacker",
       "gold": "Ouro épico",
-      "violet": "Violeta",
-      "crimson": "Carmesim"
+      "violet": "Violeta"
     },
     "helpHint": {
       "trigger": "Ajuda: {{ topic }}",
@@ -17350,10 +17349,9 @@
         "green": "Verde",
         "yellow": "Amarelo",
         "orange": "Laranja",
-        "coral": "Coral",
         "violet": "Violeta",
         "pink": "Rosa",
-        "gray": "Cinza",
+        "purple": "Roxo",
         "custom": "Personalizado ({{ value }})"
       },
       "modality": {
@@ -31107,30 +31105,28 @@
         "title": "Para atender",
         "doneTitle": "Você está em dia",
         "doneBody": "Nada para corrigir ou responder.",
-        "answers": "Respostas para corrigir",
-        "appeals": "Recursos",
-        "requests": "Pedidos de inscrição",
+        "answers": "Respostas para corrigir: {{ count }}",
+        "appeals": "Recursos: {{ count }}",
+        "requests": "Pedidos de inscrição: {{ count }}",
         "answersAction": "Corrigir",
         "appealsAction": "Revisar",
         "requestsAction": "Ver",
         "due": "Vence em {{ date }}",
-        "overdue": "Venceu em {{ date }}"
+        "overdue": "Venceu em {{ date }}",
+        "more": "E mais {{ count }}."
       },
       "dashboard": {
-        "title": "Seus cursos em um relance",
-        "charts": "Gráficos",
-        "table": "Tabela",
-        "empty": "Ainda não há dados suficientes nos seus cursos.",
-        "viewLabel": "Vista do painel",
+        "title": "Situação dos seus cursos",
         "course": "Curso",
         "approval": "Aprovação",
-        "progress": "Avanço",
+        "progress": "Nós concluídos (média)",
         "active": "Alunos ativos",
         "attendance": "Presença",
         "risk": "Em risco alto",
-        "noData": "Sem dados"
+        "noData": "Sem dados",
+        "partial": "{{ shown }} de {{ total }} cursos"
       },
-      "subtitle": "Acompanhe seus cursos e detecte o que requer atenção.",
+
       "activeCourses": "Cursos ativos",
       "flagged": "Alunos em alerta",
       "pending": "Solicitações pendentes",
