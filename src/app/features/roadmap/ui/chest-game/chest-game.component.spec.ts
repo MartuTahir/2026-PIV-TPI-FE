@@ -2,10 +2,25 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, type ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import { CHEST_SYMBOLS, type ChestGame } from '../../domain/chest-game';
 import { AssetCacheService } from '../../engine/asset-cache.service';
 import { ChestGameComponent } from './chest-game.component';
+
+function makeApiError(status: number, slug: ErrorTypeSlug | null = null): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: status === 404 ? 'Not Found' : 'Service Unavailable',
+      status,
+      detail: '',
+      instance: '/api/roadmap/courses/course-a/chest-game',
+      requestId: 'req-test',
+    },
+    slug,
+  );
+}
 
 function createDefaultStub(): ChestGame {
   const previewCards = CHEST_SYMBOLS.flatMap(symbol =>
@@ -227,13 +242,13 @@ describe('ChestGameComponent', () => {
     }
   });
 
-  it('transitions to error state with retry hint when begin() fails', async () => {
+  it('transitions to error state with retry hint when begin() fails with a non-transient 4xx error', async () => {
     const stubGame: ChestGame = {
       open: vi.fn().mockResolvedValue({
         attemptId: 'att-begin-err',
         cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
       }),
-      begin: vi.fn().mockRejectedValue(new Error('Network error on start')),
+      begin: vi.fn().mockRejectedValue(makeApiError(404, 'attempt-not-found')),
       pick: vi.fn(),
       getAttempt: vi.fn(),
       getStatus: vi.fn(),
@@ -253,6 +268,60 @@ describe('ChestGameComponent', () => {
         'Volvé a la isla y abrí el cofre para intentarlo de nuevo.',
       );
       expect(root.textContent).toContain('Volver a la isla');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps cards covered and retries begin() on the same attemptId when start fails transiently', async () => {
+    const open = vi.fn().mockResolvedValue({
+      attemptId: 'att-same-1',
+      cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+    });
+    const begin = vi
+      .fn()
+      .mockRejectedValueOnce(makeApiError(503))
+      .mockResolvedValueOnce({ cardCount: 28 });
+    const stubGame: ChestGame = {
+      ...createDefaultStub(),
+      open,
+      begin,
+    };
+
+    const retryFixture = await mountWithStub(stubGame);
+
+    vi.useFakeTimers();
+    try {
+      const root = retryFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+
+      const coveredCards = [...root.querySelectorAll<HTMLButtonElement>('.chest-card')];
+      expect(coveredCards).toHaveLength(28);
+      expect(coveredCards.every(card => !card.classList.contains('face-up'))).toBe(true);
+      expect(coveredCards.every(card => card.disabled)).toBe(true);
+      expect(coveredCards[0].getAttribute('aria-label')).toBe('Carta 1, boca abajo');
+      expect(coveredCards[0].querySelector('.chest-card-front')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(root.textContent).toContain('No pudimos barajar las cartas.');
+      expect(root.textContent).toContain('Tu intento sigue abierto.');
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(begin).toHaveBeenCalledTimes(1);
+      expect(begin).toHaveBeenNthCalledWith(1, 'course-a', 'att-same-1');
+
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(begin).toHaveBeenCalledTimes(2);
+      expect(begin).toHaveBeenNthCalledWith(2, 'course-a', 'att-same-1');
+
+      const dealtCards = [...root.querySelectorAll<HTMLButtonElement>('.chest-card')];
+      expect(dealtCards.every(card => !card.disabled)).toBe(true);
+      expect(dealtCards.every(card => !card.classList.contains('face-up'))).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -307,6 +376,47 @@ describe('ChestGameComponent', () => {
       ...createDefaultStub(),
       open: vi.fn().mockResolvedValue({
         attemptId: 'att-retry',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      pick,
+    };
+    const retryFixture = await mountWithStub(stubGame);
+
+    vi.useFakeTimers();
+    try {
+      const root = retryFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+
+      root.querySelectorAll<HTMLButtonElement>('.chest-card')[0].click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+      expect(root.textContent).toContain('No pudimos registrar tu carta');
+      expect(root.textContent).not.toContain('Volver a la isla');
+
+      root.querySelectorAll<HTMLButtonElement>('.chest-card')[0].click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+      expect(pick).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the card pickable when pick() fails with a 503 ApiError from Problem Details', async () => {
+    const pick = vi
+      .fn()
+      .mockRejectedValueOnce(makeApiError(503))
+      .mockResolvedValueOnce({
+        state: 'FIRST',
+        symbol: 'kotlin',
+        reward: { status: 'NONE', amount: null },
+      });
+    const stubGame: ChestGame = {
+      ...createDefaultStub(),
+      open: vi.fn().mockResolvedValue({
+        attemptId: 'att-api-err-retry',
         cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
       }),
       pick,

@@ -139,9 +139,32 @@ describe('CourseChestSettingsComponent', () => {
       enabled: true,
       rewardCoins: 4,
       cooldownHours: 6,
+      jitterPercent: 25,
       expirationHours: null,
     });
     expect(toastService.show).toHaveBeenCalledWith('success', expect.any(String));
+  });
+
+  it('preserves a non-default jitterPercent when saving other settings', async () => {
+    configService.fetch.mockReturnValue(of({ ...defaultConfig, jitterPercent: 40 }));
+    const { component } = render();
+    await fixture.whenStable();
+
+    const protectedComp = component as unknown as {
+      onCoinsChange(val: string): void;
+      save(): void;
+    };
+
+    protectedComp.onCoinsChange('6');
+    protectedComp.save();
+
+    expect(configService.save).toHaveBeenCalledWith('course-123', {
+      enabled: true,
+      rewardCoins: 6,
+      cooldownHours: 6,
+      jitterPercent: 40,
+      expirationHours: null,
+    });
   });
 
   it('handles save error and displays error message', async () => {

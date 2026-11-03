@@ -28,6 +28,7 @@ import type { CourseChestConfig } from '../../domain/chest-game';
 
 const DEFAULT_REWARD_COINS = 2;
 const DEFAULT_COOLDOWN_HOURS = 6;
+const DEFAULT_JITTER_PERCENT = 25;
 const DEFAULT_EXPIRATION_HOURS = 2;
 
 @Component({
@@ -134,6 +135,7 @@ export class CourseChestSettingsComponent {
       enabled: this.enabled(),
       rewardCoins: this.rewardCoins(),
       cooldownHours: this.cooldownHours(),
+      jitterPercent: this.initialLoaded()?.jitterPercent ?? DEFAULT_JITTER_PERCENT,
       expirationHours: this.hasExpiration() ? this.expirationHours() : null,
     };
 

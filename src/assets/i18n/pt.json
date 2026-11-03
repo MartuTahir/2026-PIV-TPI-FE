@@ -36086,6 +36086,8 @@
     "hiding": "Virando as cartas para baixo…",
     "gathering": "Reunindo as cartas no centro…",
     "shuffling": "Embaralhando as cartas…",
+    "startRetry": "Não foi possível embaralhar as cartas.",
+    "startRetryHint": "Sua tentativa continua aberta. Tente novamente para distribuir as cartas sem perder sua chance.",
     "dealing": "Distribuindo as cartas…",
     "playing": "Escolha a primeira carta.",
     "chooseSecond": "Agora escolha a segunda carta. Você tem apenas esta chance.",

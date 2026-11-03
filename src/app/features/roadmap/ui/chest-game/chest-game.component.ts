@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +12,7 @@ import {
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import { CHEST_SYMBOLS, type ChestCard, type ChestReward } from '../../domain/chest-game';
 import { ChestRevealComponent } from './chest-reveal.component';
@@ -23,6 +23,7 @@ type Phase =
   | 'hiding'
   | 'gathering'
   | 'shuffling'
+  | 'startRetry'
   | 'dealing'
   | 'playing'
   | 'revealing'
@@ -103,11 +104,14 @@ export class ChestGameComponent implements OnInit {
   }
 
   protected async begin(): Promise<void> {
-    if (this.phase() !== 'preview' || !this.attemptId) return;
+    const currentPhase = this.phase();
+    if ((currentPhase !== 'preview' && currentPhase !== 'startRetry') || !this.attemptId) return;
     try {
-      this.setPhase('hiding');
-      await this.wait(360);
-      if (!this.alive()) return;
+      if (currentPhase === 'preview') {
+        this.setPhase('hiding');
+        await this.wait(360);
+        if (!this.alive()) return;
+      }
       this.setPhase('gathering');
       await this.wait(450);
       if (!this.alive()) return;
@@ -119,8 +123,12 @@ export class ChestGameComponent implements OnInit {
       this.setPhase('dealing');
       await this.wait(650);
       if (this.alive()) this.setPhase('playing');
-    } catch {
-      if (this.alive()) this.setPhase('error');
+    } catch (error) {
+      if (!this.alive()) return;
+      // Keep cards covered and preserve attemptId on transient errors so the student can retry
+      // the idempotent `start` endpoint without losing their cooldown.
+      if (this.isTransient(error)) this.setPhase('startRetry');
+      else this.setPhase('error');
     }
   }
 
@@ -222,7 +230,8 @@ export class ChestGameComponent implements OnInit {
   }
 
   private isTransient(error: unknown): boolean {
-    return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
+    const status = httpStatusOf(error);
+    return status === 0 || status === 408 || status === 429 || (status !== null && status >= 500);
   }
 
   private setPhase(phase: Phase): void {

@@ -193,6 +193,7 @@
 .chest-actions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 @keyframes chest-shuffle {

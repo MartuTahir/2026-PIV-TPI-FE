@@ -70,6 +70,7 @@ describe('CourseChestConfigService', () => {
       enabled: true,
       rewardCoins: 4,
       cooldownHours: 8,
+      jitterPercent: 40,
       expirationHours: null,
     };
     service.save('course-101', update).subscribe(c => (result = c));
@@ -80,6 +81,7 @@ describe('CourseChestConfigService', () => {
       enabled: true,
       reward_coins: 4,
       cooldown_hours: 8,
+      jitter_percent: 40,
       expiration_hours: null,
     });
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
@@ -97,7 +99,7 @@ describe('CourseChestConfigService', () => {
         enabled: true,
         reward_coins: 4,
         cooldown_hours: 8,
-        jitter_percent: 25,
+        jitter_percent: 40,
         expiration_hours: null,
       },
     };
@@ -107,7 +109,7 @@ describe('CourseChestConfigService', () => {
       enabled: true,
       rewardCoins: 4,
       cooldownHours: 8,
-      jitterPercent: 25,
+      jitterPercent: 40,
       expirationHours: null,
     });
   });

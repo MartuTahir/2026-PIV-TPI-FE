@@ -36086,6 +36086,8 @@
     "hiding": "Turning the cards face down…",
     "gathering": "Gathering the cards in the centre…",
     "shuffling": "Shuffling the cards…",
+    "startRetry": "We couldn't shuffle the cards.",
+    "startRetryHint": "Your attempt is still open. Retry to deal the cards without losing your chance.",
     "dealing": "Dealing the cards…",
     "playing": "Choose your first card.",
     "chooseSecond": "Now choose a second card. This is your only chance.",
