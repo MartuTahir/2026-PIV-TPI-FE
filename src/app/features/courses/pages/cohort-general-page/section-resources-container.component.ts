@@ -28,6 +28,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -227,6 +228,12 @@ export class SectionResourcesContainerComponent {
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
   /**
+   * Counted attempts the engine refused with 403/404, keyed by course and node. A denial is an
+   * answer, not a transient failure: re-running this effect would repeat the same refused request.
+   */
+  private readonly refusedCountedAttempts = new Set<string>();
+
+  /**
    * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
    * only when the id is missing (same rule as the editor's node list).
    */
@@ -298,6 +305,10 @@ export class SectionResourcesContainerComponent {
 
   private readonly loadCountedAttemptsEffect = effect(() => {
     if (!(this.sectionLoadTracker?.settled() ?? true)) return;
+    // A counted attempt is the signed-in student's own. Engine answers 403 to `students/me`
+    // from a professor, a manager or any viewer who is not a student of this course, and a
+    // dual-role account is resolved per course: the cohort membership decides, not the global role.
+    if (this.cohortFacade && !this.cohortFacade.isStudent()) return;
     const service = this.nodeFeedback;
     const courseId = this.courseCohortId();
     const nodes = this.unblockedChallengeNodes();
@@ -306,9 +317,18 @@ export class SectionResourcesContainerComponent {
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
       this.countedAttempts.set(new Map());
       for (const node of nodes) {
+        const key = `${courseId}:${node.id}`;
+        if (this.refusedCountedAttempts.has(key)) continue;
         service
           .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
-          .pipe(catchError(() => of(null)))
+          .pipe(
+            catchError((error: unknown) => {
+              // Only a denial is remembered: a transient failure may succeed on the next run.
+              const status = httpStatusOf(error);
+              if (status === 403 || status === 404) this.refusedCountedAttempts.add(key);
+              return of(null);
+            }),
+          )
           .subscribe(attempt => {
             if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
           });

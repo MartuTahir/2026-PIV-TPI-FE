@@ -1,4 +1,4 @@
-import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -11,10 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
@@ -1243,5 +1245,131 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
+  });
+});
+
+describe('SectionResourcesContainerComponent · counted attempt of the viewer', () => {
+  const isStudent = signal(true);
+  const progress = signal({
+    nodes: [
+      { nodeId: 'a', status: 'enabled' },
+      { nodeId: 'b', status: 'enabled' },
+    ],
+  });
+  const counted = {
+    state: 'NONE',
+    countedAttemptId: null,
+    countedScore: null,
+    verdict: null,
+    attemptsLeft: null,
+  };
+  const node = (id: string): Activity =>
+    ({
+      id,
+      name: `Desafío ${id}`,
+      type: 'practical-challenge',
+      challengeId: `challenge-${id}`,
+    }) as Activity;
+
+  let fixture: ComponentFixture<SectionResourcesContainerComponent>;
+  let countedAttempt: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    isStudent.set(true);
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'enabled' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    countedAttempt = vi.fn(() => of(counted));
+    await TestBed.configureTestingModule({
+      imports: [SectionResourcesContainerComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRoadmapEditorTesting(),
+        provideRouter([]),
+        { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening: signal(false),
+            open: vi.fn(),
+            isLocked: (): boolean => false,
+            canReattach: (): boolean => false,
+            entryConfirmation: signal(null),
+            entryConfirmationItems: computed(() => []),
+            entryConfirmationBlocked: computed(() => []),
+            confirmEntry: vi.fn(),
+            cancelEntry: vi.fn(),
+          },
+        },
+        // Equipped items are not part of this behaviour: the challenge opens without questions.
+        {
+          provide: ChallengeEntryItemsService,
+          useValue: {
+            forChallenge: (): Observable<never[]> => of([]),
+            hasOpenAttempt: (): Observable<boolean> => of(false),
+          },
+        },
+        { provide: NodeFeedbackService, useValue: { countedAttempt } },
+        {
+          provide: CohortContextFacade,
+          useValue: { isStudent, cohort: signal(null) },
+        },
+      ],
+    }).compileComponents();
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+      id: 'unit-1',
+      name: 'Unidad 1',
+      xpThreshold: 0,
+      order: 1,
+      activities: [node('a'), node('b')],
+    });
+    // A node without a progress row reads as blocked, so both nodes report one.
+    Object.defineProperty(store, 'progress', { value: progress });
+  }, 45_000);
+
+  const mount = (): void => {
+    fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+    fixture.detectChanges();
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not read the counted attempt of a viewer who is not a student of the course', () => {
+    isStudent.set(false);
+    mount();
+
+    expect(countedAttempt).not.toHaveBeenCalled();
+  });
+
+  it('reads the counted attempt of every challenge for a student of the course', () => {
+    mount();
+
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'a', 'challenge-a', { quiet: true });
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'b', 'challenge-b', { quiet: true });
+  });
+
+  it('does not ask again for a counted attempt the engine refused', () => {
+    countedAttempt.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    mount();
+    expect(countedAttempt).toHaveBeenCalled();
+    countedAttempt.mockClear();
+
+    // Any later run of the effect (the progress read brings a new object) must not repeat a 403.
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'enabled' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(countedAttempt).not.toHaveBeenCalled();
   });
 });
