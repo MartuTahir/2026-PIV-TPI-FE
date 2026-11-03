@@ -171,6 +171,45 @@ describe('regional-format', () => {
     });
   });
 
+  describe('Intl formatter cache', () => {
+    it('builds one formatter per zone for the offset, not one per call', () => {
+      // GIVEN a zone no other test of this file has used
+      const zone = 'Pacific/Auckland';
+      const create = vi.spyOn(Intl, 'DateTimeFormat');
+
+      // WHEN the same zone is read for several instants (a table of rows does exactly that)
+      offsetAt(new Date('2026-01-15T12:00:00Z'), zone);
+      offsetAt(new Date('2026-07-15T12:00:00Z'), zone);
+      offsetAt(new Date('2026-10-20T12:00:00Z'), zone);
+
+      // THEN only the first call built a formatter, and the offsets still follow daylight saving
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(offsetAt(new Date('2026-01-15T12:00:00Z'), zone)).toBe('+1300');
+      expect(offsetAt(new Date('2026-07-15T12:00:00Z'), zone)).toBe('+1200');
+      create.mockRestore();
+    });
+
+    it('builds one formatter per zone for the day key, not one per call', () => {
+      const zone = 'Asia/Kolkata';
+      const create = vi.spyOn(Intl, 'DateTimeFormat');
+
+      dayKeyOf('2026-10-20T12:00:00Z', zone);
+      dayKeyOf('2026-10-21T12:00:00Z', zone);
+      const keys = [dayKeyOf('2026-10-20T20:00:00Z', zone)];
+
+      expect(create).toHaveBeenCalledTimes(1);
+      // 20:00 UTC is already the next morning in India (UTC+5:30)
+      expect(keys).toEqual(['2026-10-21']);
+      create.mockRestore();
+    });
+
+    it('does not keep a formatter for a zone Intl rejects, and still falls back', () => {
+      expect(offsetAt(new Date(INSTANT), 'Nowhere/Zone')).toBeUndefined();
+      expect(offsetAt(new Date(INSTANT), 'Nowhere/Zone')).toBeUndefined();
+      expect(dayKeyOf(INSTANT, 'Nowhere/Zone')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+  });
+
   describe('offsetAt without a readable zone name', () => {
     it('answers undefined when Intl gives no timeZoneName part', () => {
       // GIVEN an Intl implementation that omits the zone name (defensive path)

@@ -70,6 +70,41 @@ export function withSeconds(timePattern: string): string {
 }
 
 /**
+ * Building an `Intl.DateTimeFormat` is costly and the impure `app*` pipes run on every change
+ * detection, so a table of rows would build hundreds per tick. There are a handful of zones
+ * (SYS-02, `'UTC'`, the browser one), so one formatter per zone is kept. A zone `Intl` rejects
+ * throws before it is stored: it is never cached and keeps falling back.
+ */
+const OFFSET_FORMATS = new Map<string, Intl.DateTimeFormat>();
+const DAY_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/** Cached formatter that names the offset of a zone (`GMT-03:00`). */
+function offsetFormatOf(timeZone: string): Intl.DateTimeFormat {
+  let format = OFFSET_FORMATS.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' });
+    OFFSET_FORMATS.set(timeZone, format);
+  }
+  return format;
+}
+
+/** Cached formatter that splits an instant into year, month and day of a zone (browser one if undefined). */
+function dayFormatOf(timeZone: string | undefined): Intl.DateTimeFormat {
+  const key = timeZone ?? '';
+  let format = DAY_FORMATS.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    DAY_FORMATS.set(key, format);
+  }
+  return format;
+}
+
+/**
  * Offset of an IANA time zone at one instant, in the `+HHmm` form Angular's `formatDate`
  * reads. Angular does not understand zone names: given "America/Argentina/Cordoba" it falls
  * back, silently, to the browser zone. Computing the offset per instant keeps daylight
@@ -77,7 +112,7 @@ export function withSeconds(timePattern: string): string {
  */
 export function offsetAt(instant: Date, timeZone: string): string | undefined {
   try {
-    const zoneName = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
+    const zoneName = offsetFormatOf(timeZone)
       .formatToParts(instant)
       .find(part => part.type === 'timeZoneName')?.value;
     if (!zoneName) return undefined;
@@ -109,12 +144,7 @@ export function dayKeyOf(value: DateInput, timeZone: string): string {
   const instant = toInstant(value);
   if (!instant) return '';
   const read = (zone: string | undefined): string => {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(instant);
+    const parts = dayFormatOf(zone).formatToParts(instant);
     const part = (type: string): string => parts.find(p => p.type === type)?.value ?? '';
     return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
   };
