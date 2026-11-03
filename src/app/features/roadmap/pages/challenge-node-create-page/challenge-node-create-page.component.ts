@@ -218,7 +218,6 @@ interface PageDraft {
   readonly isMandatory: boolean;
   readonly publishVisible: boolean;
   readonly livesMode: LivesMode;
-  readonly livesAmount: number;
   readonly prerequisiteIds: readonly string[];
   readonly prerequisiteMode: PrerequisiteMode;
   /** Absent in a draft kept before the exam mode existed. */
@@ -278,16 +277,11 @@ const NODE_DESCRIPTION_MAX_LENGTH = 2000;
 const MAX_RETRY_CHOICE = 3;
 /** Most time per attempt a course challenge allows: 24 h (the engine accepts more). */
 const TIME_LIMIT_MAX = 24 * 60;
-/** Lives a student starts with: a node that takes more is flagged, some may not have them. */
-const STARTING_LIVES = 3;
-/** Lives a node can take, to choose from. */
-const LIVES_AMOUNTS: readonly number[] = [1, 2, 3, 4, 5];
-/** Most lives a node gives back. */
-const MAX_RECOVERED_LIVES = 3;
 /**
- * What a failed attempt does to the student's lives. The roadmap keeps only STANDARD or RECOVERY
- * today: «none» and the amount have no field yet, so the node saves STANDARD for «none» and drops
- * the amount (pending in the roadmap, see docs/roadmap/e02-challenge-source.md).
+ * What a failed attempt does to the student's lives. «None» saves the LLM policy (the historic name
+ * of the profile that takes no life) and «recovery» saves RECOVERY. How many lives a node takes or
+ * gives back has no field in the roadmap yet, so the page does not offer the amount (see
+ * docs/roadmap/e02-challenge-source.md).
  */
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 /** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
@@ -706,7 +700,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
   readonly livesMode = signal<LivesMode>('STANDARD');
-  readonly livesAmount = signal(1);
   readonly livesModeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -715,37 +708,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') },
     ];
   });
-  /** How many lives the select offers: up to five taken, up to three given back. */
-  private readonly livesAmountChoices = computed(() =>
-    this.livesMode() === 'RECOVERY'
-      ? LIVES_AMOUNTS.filter(count => count <= MAX_RECOVERED_LIVES)
-      : LIVES_AMOUNTS,
-  );
-  readonly livesAmountOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return this.livesAmountChoices().map(count => ({
-      value: String(count),
-      label: this.i18n.t(
-        count === 1
-          ? 'challengeNodeCreate.course.livesOne'
-          : 'challengeNodeCreate.course.livesMany',
-        { count },
-      ),
-    }));
+  /**
+   * The policy the roadmap keeps (see {@link LivesMode}). An exam takes no life by itself and the
+   * roadmap accepts only the standard policy on it (node.lives-policy-requires-challenge).
+   */
+  readonly livesPolicy = computed<LivesPolicy>(() => {
+    if (this.examOn()) return 'STANDARD';
+    const mode = this.livesMode();
+    return mode === 'NONE' ? 'LLM' : mode === 'RECOVERY' ? 'RECOVERY' : 'STANDARD';
   });
   /**
-   * What the lives field shows: an exam is taken without lives (the roadmap only accepts the
-   * standard policy on it), so it reads «none» while the choice made before is kept for later.
+   * What the lives field shows: an exam is taken without lives, so it reads «none» while the choice
+   * made before is kept for when exam mode is switched off.
    */
   readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
-  /** Taking more lives than a student starts with: some may not have them. */
-  readonly livesWarning = computed(
-    () => this.livesShown() === 'STANDARD' && this.livesAmount() > STARTING_LIVES,
-  );
-  /** The policy the roadmap keeps today (see {@link LivesMode}); an exam takes only the standard. */
-  readonly livesPolicy = computed<LivesPolicy>(() =>
-    this.livesShown() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD',
-  );
   readonly prerequisiteIds = signal<readonly string[]>([]);
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
   /**
@@ -1307,15 +1283,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : []),
       {
         label: t('entityEditor.sections.lives'),
-        value:
+        value: t(
           lives === 'NONE'
-            ? t('challengeNodeCreate.course.livesNone')
-            : this.i18n.t(
-                'challengeNodeCreate.review.' +
-                  (lives === 'RECOVERY' ? 'livesRecover' : 'livesConsume') +
-                  (this.livesAmount() === 1 ? 'One' : 'Many'),
-                { count: this.livesAmount() },
-              ),
+            ? 'challengeNodeCreate.course.livesNone'
+            : lives === 'RECOVERY'
+              ? 'challengeNodeCreate.course.livesRecover'
+              : 'challengeNodeCreate.course.livesConsume',
+        ),
       },
       // Only the groups the rule has: the challenges, the units, or the default unlock.
       ...(unlock.nodes.length
@@ -1557,7 +1531,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       isMandatory: this.isMandatory(),
       publishVisible: this.publishVisible(),
       livesMode: this.livesMode(),
-      livesAmount: this.livesAmount(),
       prerequisiteIds: this.prerequisiteIds(),
       prerequisiteMode: this.prerequisiteMode(),
       examMode: this.examMode(),
@@ -1612,7 +1585,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.isMandatory.set(draft.isMandatory);
     this.publishVisible.set(draft.publishVisible);
     this.livesMode.set(draft.livesMode);
-    this.livesAmount.set(draft.livesAmount);
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
@@ -1669,14 +1641,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   setLivesMode(value: string): void {
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
-    // Giving back allows fewer: an amount above it comes down to the most it offers.
-    const choices = this.livesAmountChoices();
-    if (!choices.includes(this.livesAmount())) this.livesAmount.set(Math.max(...choices));
-  }
-
-  setLivesAmount(value: string): void {
-    const count = Number(value);
-    if (this.livesAmountChoices().includes(count)) this.livesAmount.set(count);
   }
 
   /** The step before, on the bar's left; the step numbers above jump anywhere already reached. */

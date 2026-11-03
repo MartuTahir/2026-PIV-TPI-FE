@@ -336,48 +336,19 @@
                       />
                     </div>
                     <div class="cn-field">
-                      <!-- The warning shares the label's line, so it never adds a row. -->
-                      <div class="cn-field-head">
-                        <span class="cn-field-label" aria-hidden="true">
-                          {{ 'entityEditor.sections.lives' | t }}
-                        </span>
-                        @if (livesWarning()) {
-                          <p class="cn-lives-warn" role="status">
-                            <generic-status-icon tone="warning" aria-hidden="true" />
-                            {{ 'challengeNodeCreate.course.livesWarning' | t }}
-                          </p>
-                        } @else if (examOn()) {
-                          <p class="cn-lives-warn" role="status">
-                            {{ 'challengeNodeCreate.course.examNoLives' | t }}
-                          </p>
-                        }
-                      </div>
-                      <div class="cn-lives">
-                        <!-- An exam is taken without lives: the field shows «none» and waits. -->
-                        <generic-select
-                          [label]="'entityEditor.livesPolicy' | t"
-                          [labelHidden]="true"
-                          [options]="livesModeOptions()"
-                          [value]="livesShown()"
-                          [disabled]="saving() || examOn()"
-                          (valueChange)="setLivesMode($event)"
-                        />
-                        @if (livesShown() !== 'NONE') {
-                          <generic-select
-                            [label]="
-                              (livesMode() === 'RECOVERY'
-                                ? 'challengeNodeCreate.course.livesToRecover'
-                                : 'challengeNodeCreate.course.livesToTake'
-                              ) | t
-                            "
-                            [labelHidden]="true"
-                            [options]="livesAmountOptions()"
-                            [value]="'' + livesAmount()"
-                            [disabled]="saving()"
-                            (valueChange)="setLivesAmount($event)"
-                          />
-                        }
-                      </div>
+                      <!-- An exam is taken without lives: the field shows «none», locked, and says why. -->
+                      <span class="cn-field-label" aria-hidden="true">
+                        {{ 'entityEditor.sections.lives' | t }}
+                      </span>
+                      <generic-select
+                        [label]="'entityEditor.livesPolicy' | t"
+                        [labelHidden]="true"
+                        [options]="livesModeOptions()"
+                        [value]="livesShown()"
+                        [hint]="examOn() ? ('challengeNodeCreate.course.examNoLives' | t) : ''"
+                        [disabled]="saving() || examOn()"
+                        (valueChange)="setLivesMode($event)"
+                      />
                     </div>
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
