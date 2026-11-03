@@ -6,6 +6,7 @@ import {
   GenericDataList,
   GenericDataValue,
   GenericIcon,
+  GenericItemIcon,
   GenericSectionCard,
 } from '@2026-p4-fe/ui';
 
@@ -36,6 +37,7 @@ import { chestRarityLabelKey } from '../../../chest-rarity';
     GenericDataList,
     GenericDataValue,
     GenericIcon,
+    GenericItemIcon,
     GenericSectionCard,
     TPipe,
   ],

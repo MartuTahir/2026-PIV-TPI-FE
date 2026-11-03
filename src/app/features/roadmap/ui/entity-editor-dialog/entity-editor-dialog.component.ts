@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map } from 'rxjs';
@@ -60,6 +61,7 @@ import {
   validateContentFile,
 } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { RepositorySelectionPageComponent } from '../../../courses/pages/repository-selection-page/repository-selection-page.component';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
   HTML_PAGE_MAX_BYTES,
@@ -395,6 +397,7 @@ interface PublishedResource {
     MonacoEditorComponent,
     ContentPreviewComponent,
     HtmlPageFrameComponent,
+    RepositorySelectionPageComponent,
     Icon3dComponent,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
@@ -443,6 +446,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
+  /** Published GitHub repository attached to this reading, when its selection can be edited. */
+  readonly repositoryContentId = input<string | undefined>(undefined);
   /** A saved HTML or Markdown resource opens directly in its source workspace. */
   readonly openRichContentFormat = input<RichContentFormat | null>(null);
   /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
@@ -619,6 +624,10 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
+  private readonly nodeTabs = viewChild<GenericTabs>('nodeTabs');
+  private readonly repositoryEditor = viewChild(RepositorySelectionPageComponent);
+  private pendingRepositoryTab: NodeEditorTab | null = null;
+  private pendingRepositoryNodeSave = false;
   /** Edit log of the node, read the first time the history tab opens. */
   readonly editLog = signal<readonly NodeEditLogEntry[] | null>(null);
   readonly editLogFailed = signal(false);
@@ -1231,7 +1240,52 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     const tabs = this.tabs();
     const next = tabs[this.stepIndex() + 1];
-    if (next) this.activeTab.set(next.id as NodeEditorTab);
+    if (next) this.onTabChange(next.id);
+  }
+
+  /** Saves a changed repository selection before leaving the information tab. */
+  onTabChange(id: string): void {
+    const tab = this.tabs().find(candidate => candidate.id === id);
+    if (!tab || tab.id === this.activeTab()) return;
+    const editor = this.repositoryEditor();
+    if (this.activeTab() === 'identity' && editor?.hasUnsavedChanges()) {
+      if (!editor.canSave()) {
+        this.pendingRepositoryTab = null;
+        this.pendingRepositoryNodeSave = false;
+        queueMicrotask(() => {
+          if (this.activeTab() === 'identity') this.nodeTabs()?.activeId.set('identity');
+        });
+        editor.save();
+        return;
+      }
+      this.pendingRepositoryTab = tab.id as NodeEditorTab;
+      // GenericTabs updates its model before emitting; keep its tab and panel together while saving.
+      queueMicrotask(() => {
+        if (this.activeTab() === 'identity') this.nodeTabs()?.activeId.set('identity');
+      });
+      editor.save();
+      return;
+    }
+    this.activeTab.set(tab.id as NodeEditorTab);
+  }
+
+  /** The inline repository editor has saved its selection at the pinned commit. */
+  onRepositorySaved(): void {
+    const next = this.pendingRepositoryTab;
+    this.pendingRepositoryTab = null;
+    if (next) this.activeTab.set(next);
+    if (this.pendingRepositoryNodeSave) {
+      this.pendingRepositoryNodeSave = false;
+      queueMicrotask(() => this.save());
+    }
+  }
+
+  /** Drops a deferred tab or node save when the inline repository save fails or cannot start. */
+  onRepositorySaveFailed(): void {
+    this.pendingRepositoryTab = null;
+    this.pendingRepositoryNodeSave = false;
+    this.activeTab.set('identity');
+    this.nodeTabs()?.activeId.set('identity');
   }
 
   /** Moves to the previous step; the first one has nowhere to go. */
@@ -1570,7 +1624,7 @@ export class EntityEditorDialogComponent implements OnInit {
   requestCancel(): void {
     if (this.htmlSaving() || this.saving()) return;
     if (this.htmlEditorOpen() && this.requestRichContentExit('dialog')) return;
-    if (this.formDirty()) {
+    if (this.formDirty() || this.repositoryEditor()?.hasUnsavedChanges()) {
       this.discardConfirmationOpen.set(true);
       return;
     }
@@ -3002,6 +3056,7 @@ export class EntityEditorDialogComponent implements OnInit {
    * nothing else: the dialog still saves with or without changes, as it always did.
    */
   readonly dirty = computed(() => {
+    if (this.repositoryEditor()?.hasUnsavedChanges()) return true;
     // A new node has nothing to compare against: everything it holds is the form it starts with.
     if (this.isNew()) return false;
     const before = this.initialValues();
@@ -3555,7 +3610,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A request is in flight (a new challenge in the Motor, an upload): saving waits for it. */
   readonly saveBlocked = computed(
-    () => this.saving() || this.challengeAuthoring() || this.uploadingResource(),
+    () =>
+      this.saving() ||
+      this.challengeAuthoring() ||
+      this.uploadingResource() ||
+      !!this.repositoryEditor()?.saving(),
   );
 
   /**
@@ -3570,6 +3629,18 @@ export class EntityEditorDialogComponent implements OnInit {
 
   save(): void {
     if (this.saveBlocked() || this.saving()) return;
+    const repositoryEditor = this.repositoryEditor();
+    if (repositoryEditor?.hasUnsavedChanges()) {
+      if (!repositoryEditor.canSave()) {
+        this.pendingRepositoryTab = null;
+        this.pendingRepositoryNodeSave = false;
+        repositoryEditor.save();
+        return;
+      }
+      this.pendingRepositoryNodeSave = true;
+      repositoryEditor.save();
+      return;
+    }
     if (!this.canSave()) {
       this.submitted.set(true);
       // A reading without material only says so once its field was left: leaving is trying.

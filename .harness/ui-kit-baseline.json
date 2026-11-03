@@ -87,7 +87,7 @@
   "src/app/features/courses/ui/section-reorder-list/section-reorder-list.component.ts": {
     "button": 1
   },
-  "src/app/features/profile/ui/accent-picker/accent-picker.component.html": {
+  "src/app/shared/ui/accent-picker/accent-picker.component.html": {
     "button": 1,
     "input": 1
   },

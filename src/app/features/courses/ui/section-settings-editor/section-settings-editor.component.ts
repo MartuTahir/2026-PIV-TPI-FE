@@ -438,10 +438,13 @@ export class SectionSettingsEditorComponent {
 
   readonly title = linkedSignal(() => this.section().title);
   readonly description = linkedSignal(() => toPlainSummary(this.section().description ?? ''));
-  /** Rich HTML body; falls back to the legacy HTML description so nothing is lost on first save. */
-  readonly contentHtml = linkedSignal(
-    () => this.section().settings.content.html || this.section().description || '',
-  );
+  /** Rich HTML body, including content migrated from legacy HTML descriptions. */
+  readonly contentHtml = linkedSignal(() => {
+    const savedHtml = this.section().settings.content.html || '';
+    if (savedHtml) return savedHtml;
+    const description = this.section().description ?? '';
+    return /<[a-z!/]/i.test(description) ? description : '';
+  });
   readonly contentFormat = linkedSignal<SectionContentFormat>(
     () => this.section().settings.content.format ?? 'HTML',
   );

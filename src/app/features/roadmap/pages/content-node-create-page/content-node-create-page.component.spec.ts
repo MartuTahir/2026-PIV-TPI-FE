@@ -133,7 +133,7 @@ describe('ContentNodeCreatePageComponent', () => {
     expect(fixture.componentInstance.courseSectionId()).toBe('sec-1');
   });
 
-  it('creates the reading after the previous node and returns to the course', () => {
+  it('creates the reading at the end of the unit and returns to the course', () => {
     addActivityAfterPrevious.mockImplementation((_unit: string, _dto: unknown, done: () => void) =>
       done(),
     );

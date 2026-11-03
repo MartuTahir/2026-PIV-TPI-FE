@@ -20,8 +20,8 @@ import {
   hsvToHex,
   normalizeHex,
   sidebarBackground,
-} from '../../../../core/accent/accent-color';
-import { TPipe } from '../../../../core/i18n';
+} from '../../../core/accent/accent-color';
+import { TPipe } from '../../../core/i18n';
 
 /**
  * Accent colour picker of the appearance tab: recommended palettes, free 2D spectrum
