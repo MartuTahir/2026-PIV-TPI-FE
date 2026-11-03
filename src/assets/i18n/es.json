@@ -24372,7 +24372,6 @@
     "resourceRemovalError": "No pudimos eliminar este recurso. Revisá la conexión y volvé a intentarlo.",
     "materialSourceTitleRequired": "Escribí un título antes de cargar o crear el contenido.",
     "challengeLimitsHint": "Vacío = usa los del desafío elegido. Reintentos 0 = ningún intento sin gastar vida: cada intento consume una vida; tiempo vacío = sin límite.",
-    "help": "Ayuda",
     "helpAbout": "Ayuda sobre: {{ topic }}",
     "rulesPicker": {
       "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",

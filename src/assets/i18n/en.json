@@ -24372,7 +24372,6 @@
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again.",
     "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
     "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no attempt without spending a life: every attempt spends a life; empty time = no limit.",
-    "help": "Help",
     "helpAbout": "Help about: {{ topic }}",
     "rulesPicker": {
       "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
