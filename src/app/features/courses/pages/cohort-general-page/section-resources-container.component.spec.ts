@@ -139,6 +139,24 @@ describe('SectionResourcesContainerComponent', () => {
     vi.restoreAllMocks();
   });
 
+  it('tracks in-flight reading requests and ignores duplicate node IDs', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const request = vi.spyOn(store, 'markContentRead').mockImplementation(() => undefined);
+    fixture.componentInstance.markRead('node-1');
+    fixture.componentInstance.markRead('node-1');
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.markingKeys().has('node-1')).toBe(true);
+    request.mock.calls[0][2]?.();
+    expect(fixture.componentInstance.markingKeys().has('node-1')).toBe(false);
+    fixture.componentInstance.markRead('node-1');
+    expect(request).toHaveBeenCalledTimes(2);
+    request.mock.calls[1][1]?.();
+    expect(fixture.componentInstance.markingKeys().has('node-1')).toBe(false);
+    expect(fixture.componentInstance.completedNodeIds().has('node-1')).toBe(true);
+    fixture.componentInstance.markRead('node-1');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('announces that the challenge is opening only while the attempt service is busy', () => {
     const status = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('[data-testid="challenge-opening"]');

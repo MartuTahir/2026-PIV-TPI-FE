@@ -23,6 +23,7 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -35,6 +36,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionLoadTracker } from './section-load-tracker';
 import { studentSegmentsOf } from './student-node-segments';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
@@ -189,6 +191,35 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly permissions = inject(PermissionsService);
+
+  /** Only a student registers readings, like the 3D world's «Finalizar». */
+  readonly canMarkRead = computed(() => !!this.store && this.permissions.can('markContentRead'));
+
+  readonly markedKeys = signal<ReadonlySet<string>>(new Set());
+  readonly markingKeys = signal<ReadonlySet<string>>(new Set());
+
+  /** Registers the reading of a theory node; the store reloads the progress, so the row turns «Leído». */
+  markRead(nodeId: string): void {
+    if (!this.store || this.markingKeys().has(nodeId) || this.completedNodeIds().has(nodeId))
+      return;
+    this.markingKeys.update(ids => new Set(ids).add(nodeId));
+    const clear = (): void => {
+      this.markingKeys.update(ids => {
+        const next = new Set(ids);
+        next.delete(nodeId);
+        return next;
+      });
+    };
+    this.store.markContentRead(
+      nodeId,
+      () => {
+        this.markedKeys.update(ids => new Set(ids).add(nodeId));
+        clear();
+      },
+      clear,
+    );
+  }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
@@ -216,7 +247,9 @@ export class SectionResourcesContainerComponent {
   );
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
-  readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+  readonly completedNodeIds = computed(
+    () => new Set([...(this.store?.completedNodeIds() ?? []), ...this.markedKeys()]),
+  );
   readonly progressNodesById = computed(
     () =>
       new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
@@ -258,7 +291,10 @@ export class SectionResourcesContainerComponent {
     }),
   );
 
+  private readonly sectionLoadTracker = inject(SectionLoadTracker, { optional: true });
+
   private readonly loadCountedAttemptsEffect = effect(() => {
+    if (!(this.sectionLoadTracker?.settled() ?? true)) return;
     const service = this.nodeFeedback;
     const courseId = this.courseCohortId();
     const nodes = this.unblockedChallengeNodes();
@@ -381,6 +417,19 @@ export class SectionResourcesContainerComponent {
   readonly studentSegments = computed(() =>
     studentSegmentsOf(this.unit()?.activities ?? [], this.challengeNodes(), this.resourceEntries()),
   );
+
+  /**
+   * The student's list waits for the files, the roadmap and the progress together: drawn as each
+   * arrives, it showed the bare files first and only then the challenges and their states.
+   */
+  readonly studentLoading = computed(() => {
+    if (this.contentsResource.isLoading()) return true;
+    const store = this.store;
+    if (!store) return false;
+    const status = store.roadmapStatus();
+    if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
+    return !store.progress() && store.progressLoading();
+  });
 
   /** Index of the first run of readings: the completion checkbox belongs to its first row. */
   readonly firstReadingSegment = computed(() =>
@@ -814,6 +863,16 @@ export class SectionResourcesContainerComponent {
   }
 
   constructor() {
+    // The page's loading screen waits for this card's files too.
+    const loads = this.sectionLoadTracker;
+    if (loads) {
+      // Only the first read: a later reload keeps the course on screen.
+      effect(() => {
+        const first = this.contentsResource.isLoading() && !this.contentsResource.hasValue();
+        untracked(() => loads.set(this, first));
+      });
+      inject(DestroyRef).onDestroy(() => loads.set(this, false));
+    }
     // Read-only viewers have no course status widget opening the store: open it here so the
     // student sees the unit's challenges too. A no-op when the page already opened this course.
     effect(() => {

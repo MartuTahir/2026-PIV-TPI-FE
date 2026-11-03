@@ -18238,6 +18238,8 @@
       "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}"
     },
     "resourceList": {
+      "markRead": "Marcar como lido",
+      "markReadAria": "Marcar {{ title }} como lido",
       "loading": "Carregando recursos...",
       "aria": "Recursos da seção",
       "title": "Recursos",
