@@ -256,7 +256,7 @@ describe('ChallengeIntroPageComponent', () => {
 
   describe('rules', () => {
     it('lists the attempts, time, threshold and rewards', () => {
-      expect(fact('attempts')).toBe('3 en total');
+      expect(fact('attempts')).toBe('3 gratis');
       expect(fact('time')).toBe('45 min');
       expect(fact('threshold')).toBe('Más de 60');
       expect(fact('xp')).toBe('+120 XP');
@@ -265,14 +265,14 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('shows only the total while the history is not read, never a made-up zero', () => {
       expect(page().historyReady()).toBe(false);
-      expect(fact('attempts')).toBe('3 en total');
+      expect(fact('attempts')).toBe('3 gratis');
       expect(fact('attempts')).not.toContain('usados');
     });
 
     it('says zero used once the history confirms the challenge was never attempted', () => {
       setHistory([]);
       expect(page().historyReady()).toBe(true);
-      expect(fact('attempts')).toBe('0 de 3 usados');
+      expect(fact('attempts')).toBe('0 de 3 gratis');
     });
 
     it('counts the used attempts of this challenge only, not of the others', () => {
@@ -280,7 +280,7 @@ describe('ChallengeIntroPageComponent', () => {
         own({ challengeId: 'other-challenge' }, ['FAILED', 'FAILED']),
         own({}, ['COMPLETED']),
       ]);
-      expect(fact('attempts')).toBe('1 de 3 usados');
+      expect(fact('attempts')).toBe('1 de 3 gratis');
     });
 
     it('never blocks the start while the history is not read', () => {
@@ -289,28 +289,80 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
-    it('blocks a challenge with no attempts at all once the history is read', () => {
+    it('allows a challenge with no free attempts: every attempt spends a life', () => {
       setIntro({ retries: 0 });
       setHistory([]);
-      expect(page().exhausted()).toBe(true);
-      expect(startButton().disabled).toBe(true);
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      expect(fact('attempts')).toBe('Sin intentos gratis: cada intento consume una vida');
     });
 
     it('updates the count when the history arrives after the challenge', () => {
-      expect(fact('attempts')).toBe('3 en total');
+      expect(fact('attempts')).toBe('3 gratis');
       setHistory([own({}, ['FAILED'])]);
-      expect(fact('attempts')).toBe('1 de 3 usados');
+      expect(fact('attempts')).toBe('1 de 3 gratis');
     });
 
     it('counts the used attempts in this course', () => {
       setHistory([own({}, ['COMPLETED', 'FAILED'])]);
-      expect(fact('attempts')).toBe('2 de 3 usados');
+      expect(fact('attempts')).toBe('2 de 3 gratis');
     });
 
     it('reads unlimited attempts and no time limit in words', () => {
       setIntro({ retries: null, timeLimitMinutes: null });
       expect(fact('attempts')).toBe('Sin límite');
       expect(fact('time')).toBe('Sin límite de tiempo');
+    });
+
+    it('uses the node free attempts instead of the challenge value', () => {
+      fixture.componentRef.setInput('nodeAllowedRetries', '0');
+      fixture.detectChanges();
+      setHistory([]);
+
+      expect(page().effectiveRetries()).toBe(0);
+      expect(fact('attempts')).toBe('Sin intentos gratis: cada intento consume una vida');
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('uses the node time limit and items instead of the challenge value', () => {
+      fixture.componentRef.setInput('nodeTimeLimitMinutes', '20');
+      fixture.componentRef.setInput('nodeItemsAllowed', 'false');
+      fixture.componentRef.setInput('nodeUsesAi', 'true');
+      fixture.detectChanges();
+
+      expect(fact('time')).toBe('20 min');
+      expect(root().querySelector('[data-helper="items"]')).toBeNull();
+      expect(root().querySelector('[data-helper="llm"]')).not.toBeNull();
+    });
+
+    it('reads a node time limit of zero as no limit, not as the challenge value', () => {
+      fixture.componentRef.setInput('nodeTimeLimitMinutes', '0');
+      fixture.detectChanges();
+
+      expect(fact('time')).toBe('Sin límite de tiempo');
+    });
+
+    it('explains a recovery node without the normal free-attempt copy', () => {
+      fixture.componentRef.setInput('livesPolicy', 'RECOVERY');
+      fixture.detectChanges();
+      setHistory([]);
+
+      expect(fact('attempts')).toBe('Se abre sin vidas; al aprobar recupera una vida');
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('uses the node difficulty key for the badge', () => {
+      fixture.componentRef.setInput('nodeDifficulty', 'easy');
+      fixture.detectChanges();
+
+      expect(root().querySelector('.badges')!.textContent).toContain('Básica');
+    });
+
+    it('keeps the challenge values when the node sets no overrides', () => {
+      expect(page().effectiveRetries()).toBe(3);
+      expect(fact('time')).toBe('45 min');
+      expect(root().querySelector('[data-helper="items"]')).not.toBeNull();
+      expect(root().querySelector('[data-helper="llm"]')).toBeNull();
     });
 
     it('says when the threshold itself passes', () => {
@@ -377,8 +429,19 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
-    it('blocks the start when every attempt is used', () => {
+    it('allows a normal attempt past its free ones, paying with a life', () => {
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      expect(root().textContent).toContain('Sin intentos gratis: el próximo consume una vida');
+      startButton().click();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks an exam when every attempt is used: it never pays with a life', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED', 'FAILED'])]);
       expect(page().exhausted()).toBe(true);
       expect(startButton().disabled).toBe(true);
       expect(root().textContent).toContain('Ya usaste todos los intentos');
@@ -386,9 +449,23 @@ describe('ChallengeIntroPageComponent', () => {
       expect(open).not.toHaveBeenCalled();
     });
 
-    it('counts used attempts when the Motor does not report the ones left', () => {
+    it('counts exam attempts when the Motor does not report the ones left', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      setIntro({ retries: 2 });
       setHistory([own({ attemptsLeft: null }, ['FAILED', 'FAILED', 'FAILED'])]);
       expect(page().exhausted()).toBe(true);
+    });
+
+    it('uses the node exam allowance over the challenge attempt count', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.componentRef.setInput('nodeAllowedRetries', '0');
+      fixture.detectChanges();
+      // The challenge gradebook still reports attempts left: the node's 0 override is the truth.
+      setHistory([own({ attemptsLeft: 5 }, ['FAILED'])]);
+
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
     });
 
     it('never blocks a challenge with unlimited attempts', () => {

@@ -594,6 +594,12 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: passedNode.type,
             sectionId: 'unit-1',
             livesPolicy: null,
+            nodeAllowedRetries: null,
+            nodeTimeLimitMinutes: null,
+            nodeItemsAllowed: null,
+            nodeUsesAi: null,
+            nodeAiRoles: null,
+            nodeDifficulty: null,
           },
         },
       );
@@ -618,10 +624,50 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: passedNode.type,
             sectionId: 'unit-1',
             livesPolicy: null,
+            nodeAllowedRetries: null,
+            nodeTimeLimitMinutes: null,
+            nodeItemsAllowed: null,
+            nodeUsesAi: null,
+            nodeAiRoles: null,
+            nodeDifficulty: null,
           },
         },
       );
       expect(attempts.open).not.toHaveBeenCalled();
+    });
+
+    it('sends the node configuration overrides to the introduction', () => {
+      prepareNode(false);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const node = {
+        ...passedNode,
+        allowedRetries: 0,
+        timeLimitMinutes: 20,
+        allowedItemEffects: [],
+        usesAi: false,
+        aiRoles: ['TUTOR'] as const,
+        difficulty: 'easy',
+      } as Activity;
+
+      fixture.componentInstance.openChallenge(node);
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
+        {
+          queryParams: {
+            nodeId: node.id,
+            nodeType: node.type,
+            sectionId: 'unit-1',
+            livesPolicy: null,
+            nodeAllowedRetries: 0,
+            nodeTimeLimitMinutes: 20,
+            nodeItemsAllowed: false,
+            nodeUsesAi: false,
+            nodeAiRoles: 'TUTOR',
+            nodeDifficulty: 'easy',
+          },
+        },
+      );
     });
   });
 
@@ -996,6 +1042,12 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: 'boss',
             sectionId: 'unit-1',
             livesPolicy: null,
+            nodeAllowedRetries: null,
+            nodeTimeLimitMinutes: null,
+            nodeItemsAllowed: null,
+            nodeUsesAi: null,
+            nodeAiRoles: null,
+            nodeDifficulty: null,
           },
         },
       );
@@ -1168,6 +1220,12 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
           nodeType: 'practical-challenge',
           sectionId: 'unit-1',
           livesPolicy: null,
+          nodeAllowedRetries: null,
+          nodeTimeLimitMinutes: null,
+          nodeItemsAllowed: null,
+          nodeUsesAi: null,
+          nodeAiRoles: null,
+          nodeDifficulty: null,
         },
       },
     );

@@ -488,6 +488,39 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.allowedRetries).toBe(node.allowedRetries);
   });
 
+  it('saves the configuration tab of an existing node as overrides of that node', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedRetries: 3,
+      timeLimitMinutes: 45,
+      difficulty: 'hard',
+      livesPolicy: 'STANDARD',
+      availableFrom: '2026-11-10T10:00:00.000Z',
+      availableUntil: '2026-11-20T10:00:00.000Z',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+      usesAi: false,
+      aiRoles: ['TUTOR'],
+    });
+
+    const saved = store()
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(saved?.allowedRetries).toBe(3);
+    expect(saved?.timeLimitMinutes).toBe(45);
+    expect(saved?.difficulty).toBe('hard');
+    expect(saved?.availableFrom).toBe('2026-11-10T10:00:00.000Z');
+    expect(saved?.availableUntil).toBe('2026-11-20T10:00:00.000Z');
+    expect(saved?.allowedItemEffects).toEqual(['ABSORB_FAILURE']);
+    expect(saved?.usesAi).toBe(false);
+    expect(saved?.aiRoles).toEqual(['TUTOR']);
+  });
+
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
     const { fixture, section, node } = firstNodeWhere(a => a.type === 'theory');
     const component = fixture.componentInstance;
