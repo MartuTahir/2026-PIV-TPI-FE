@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import {
@@ -10,7 +10,6 @@ import {
   GenericTooltip,
   type GenericNavTabItem,
 } from '@2026-p4-fe/ui';
-import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -61,7 +60,13 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         @if (walletFailed()) {
           <span class="wallet-failed" role="status">
             {{ 'marketplace.header.wallet.failed' | t }}
-            <button genericButton variant="ghost" size="sm" type="button" (click)="retryWallet()">
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              (click)="retryWallet.emit()"
+            >
               {{ 'common.actions.retry' | t }}
             </button>
           </span>
@@ -136,9 +141,12 @@ export class CourseMarketHeaderComponent {
   readonly coursesLoading = input(false);
   /** Local URL of the 3D world unit the market was opened from, or null. */
   readonly returnTo = input<string | null>(null);
+  /** The shared account of this course failed to load, so the balance is unknown. */
+  readonly walletFailed = input(false);
+  /** The person asked to read the balance again. */
+  readonly retryWallet = output<void>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  private readonly headerData = inject(MarketHeaderDataService);
   /** The world URL carries its own query string, so the link takes it as a parsed tree. */
   protected readonly returnLink = computed(() => {
     const url = this.returnTo();
@@ -192,13 +200,6 @@ export class CourseMarketHeaderComponent {
       ];
     }, 'section');
   }
-  /** The shared account of this course failed to load. */
-  protected readonly walletFailed = computed(() => this.headerData.accountErrorOf(this.courseId()));
-
-  protected retryWallet(): void {
-    this.headerData.reloadAccount();
-  }
-
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));

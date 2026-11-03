@@ -100,6 +100,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   let wallet: { available: number; reserved: number } | undefined;
   const mockHeaderData = {
+    accountErrorOf: (): boolean => false,
     walletOf: (): { available: number; reserved: number } | undefined => wallet,
     reloadAccount: (): void => {
       /* noop */
