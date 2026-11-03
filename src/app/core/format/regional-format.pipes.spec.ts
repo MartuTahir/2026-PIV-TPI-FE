@@ -63,4 +63,30 @@ describe('regional format pipes', () => {
     expect(text('.date')).toBe('2026-10-20');
     expect(text('.number')).toBe('1,234.50');
   });
+
+  it('write time in 12 hours only when SYS-03 says so, and keep 24 hours by default', async () => {
+    const settings = createSystemSettingsStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: SystemSettingsService, useValue: settings }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const text = (selector: string): string | null | undefined =>
+      (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent;
+
+    // 17:30 UTC is 14:30 in Córdoba
+    expect(text('.date-time')).toBe('20/10/2026 14:30');
+    expect(text('.time')).toBe('14:30');
+
+    settings.settings.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      dateTimeFormat: 'dd/MM/yyyy hh:mm a',
+      numberLocale: 'en-US',
+    });
+    await fixture.whenStable();
+
+    expect(text('.date-time')).toBe('20/10/2026 02:30 PM');
+    expect(text('.time')).toBe('02:30 PM');
+    expect(text('.date')).toBe('20/10/2026');
+  });
 });

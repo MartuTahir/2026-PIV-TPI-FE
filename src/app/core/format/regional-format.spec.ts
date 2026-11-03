@@ -148,6 +148,17 @@ describe('regional-format', () => {
       expect(formatInstant(INSTANT, 'yyyy-MM-dd HH:mm', 'en-US', CORDOBA)).toBe('2026-10-20 14:30');
     });
 
+    it('writes 12 hours with the AM/PM marker when the pattern asks for it', () => {
+      // es-AR writes the marker as "p. m." with a narrow no-break space (U+202F)
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy hh:mm a', 'es-AR', CORDOBA)).toBe(
+        '20/10/2026 02:30 p. m.',
+      );
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy hh:mm a', 'en-US', CORDOBA)).toBe(
+        '20/10/2026 02:30 PM',
+      );
+      expect(formatInstant('2026-10-20T03:05:00Z', 'hh:mm a', 'en-US', 'UTC')).toBe('03:05 AM');
+    });
+
     it('accepts epoch milliseconds and Date objects', () => {
       const instant = new Date(INSTANT);
       expect(formatInstant(instant.getTime(), 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe(
