@@ -206,6 +206,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     () => this.activeChallengeId(),
     inlineErrors(),
   );
+  /**
+   * The practical-challenge service only knows workspace challenges. A theoretical challenge lives
+   * in the Engine alone, so asking Practical for its detail or its grading plan answers 404.
+   */
+  private readonly isPracticalEdit = computed(
+    () => this.isEditing() && this.catalogResource.value()?.type === 'PRACTICAL',
+  );
   readonly versionsResource = this.challengesService.getChallengeVersionsResource(
     () => this.activeChallengeId(),
     inlineErrors(),
@@ -298,15 +305,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly fromNode = computed(() => returnsToNode(this.authoringContext()));
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
   /**
-   * Course of a challenge being edited when the URL carries none: the practical-challenge service
-   * knows it. Without it an edit could not tell whether the course allows AI, and a challenge
-   * created without AI could never get it later.
+   * Course of a practical challenge being edited when the URL carries none: the practical-challenge
+   * service knows it. Without it an edit could not tell whether the course allows AI, and a
+   * challenge created without AI could never get it later. A theoretical challenge is never asked
+   * for here: Practical does not own it.
    */
   private readonly editedPracticalChallenge = inject(HttpGenericService).resource<
     Record<string, unknown>
   >(() => {
     const id = this.activeChallengeId();
-    if (!id) return undefined;
+    if (!id || !this.isPracticalEdit()) return undefined;
     return {
       url: challengeEndpoint(id),
       context: skipErrorToast(),
@@ -356,9 +364,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly evaluatorReason = this.form.evaluatorReason;
 
   private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
-  /** The saved plan of a challenge being edited: its AI criteria say whether the Evaluator is in use. */
+  /** The saved plan of a practical challenge being edited: its AI criteria say whether the Evaluator is in use. */
   private readonly savedPlan = inject(GradingPlanService).state(() =>
-    this.gradingPlanEnabled && this.isEditing() ? this.activeChallengeId() : undefined,
+    this.gradingPlanEnabled && this.isPracticalEdit() ? this.activeChallengeId() : undefined,
   );
   private evaluatorSeeded = false;
 

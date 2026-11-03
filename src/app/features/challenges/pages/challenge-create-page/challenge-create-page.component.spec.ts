@@ -2893,6 +2893,27 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('allowed');
     });
 
+    it('8c) Edición teórica: never asks Practical for the challenge or its grading plan', async () => {
+      const id = 'challenge-theoretical-1';
+      const theoretical: Challenge = { ...mockCreatedChallenge, id, type: 'THEORETICAL' };
+      const { httpMock } = await setupAiTest({}, id, [
+        { provide: GRADING_PLAN_ENABLED, useValue: true },
+      ]);
+      serviceStub.opening.value.set({ opensAt: null });
+      vi.spyOn(component, 'navigationChallenge').mockReturnValue(theoretical);
+      serviceStub.catalog.value.set(theoretical);
+      serviceStub.versions.value.set([
+        { ...theoretical, versionNumber: 1, changedFields: [], createdBy: theoretical.authorId },
+      ]);
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      await Promise.resolve();
+
+      expect(component.isEditing()).toBe(true);
+      expect(component.aiCohortId()).toBeNull();
+      httpMock.expectNone(request => request.url.includes('/practical-challenge/challenges/'));
+    });
+
     describe('editing a challenge from a roadmap node', () => {
       const RETURN_URL = '/courses/12/general';
       const nodeParams = {
