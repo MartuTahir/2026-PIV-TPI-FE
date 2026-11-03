@@ -25,6 +25,16 @@ import type { PanelDirectoryPerson } from '../../data-access/chat-panel.models';
   imports: [GenericButton, GenericCallout, GenericCheckbox, GenericIcon, GenericInput, TPipe],
   template: `
     <div class="compose">
+      <generic-button
+        class="compose-back"
+        type="button"
+        variant="ghost"
+        size="sm"
+        [disabled]="busy()"
+        (click)="back.emit()"
+      >
+        {{ 'chat.compose.back' | t }}
+      </generic-button>
       <p class="compose-hint">{{ 'chat.compose.hint' | t }}</p>
 
       @if (selectedCount() > 0) {
@@ -247,6 +257,8 @@ export class ChatComposeListComponent {
   readonly error = input<string | null>(null);
 
   readonly write = output<PanelDirectoryPerson>();
+  /** Asks the container to close the directory without choosing anybody. */
+  readonly back = output<void>();
   readonly create = output<{ title: string; memberIds: readonly string[] }>();
 
   protected readonly titleMax = FRIEND_GROUP_TITLE_MAX_LENGTH;

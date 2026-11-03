@@ -87,6 +87,7 @@ import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/cons
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { AdminCreditAmountComponent } from '../../ui/admin-credit-amount/admin-credit-amount.component';
 import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { CourseBudgetEditorComponent } from '../../ui/course-budget-editor/course-budget-editor.component';
 
@@ -155,6 +156,7 @@ interface FeatureRow extends GenericTableRow {
 @Component({
   selector: 'app-ai-credits-course-page',
   imports: [
+    ConsumptionPageHeadComponent,
     AppDateTimePipe,
     NgTemplateOutlet,
     GenericButton,

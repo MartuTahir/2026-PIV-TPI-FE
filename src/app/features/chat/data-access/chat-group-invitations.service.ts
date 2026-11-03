@@ -16,17 +16,22 @@ export class ChatGroupInvitationsService {
 
   private readonly invitationsState = signal<readonly GroupInvitation[]>([]);
   private readonly pendingState = signal<ReadonlySet<string>>(new Set());
+  private readonly failedState = signal(false);
 
   /** Invitations still waiting for an answer, newest first. */
   readonly invitations = this.invitationsState.asReadonly();
   /** Ids of the invitations whose answer is in flight. */
   readonly pending = this.pendingState.asReadonly();
 
-  /** Reads the invitations again. A failure keeps what is on screen. */
+  /** The last read failed, so an empty list may not mean there are none. */
+  readonly failed = this.failedState.asReadonly();
+
+  /** Reads the invitations again. A failure keeps what is on screen and says it failed. */
   load(): void {
+    this.failedState.set(false);
     this.chat.groupInvitations().subscribe({
       next: invitations => this.invitationsState.set(invitations),
-      error: () => undefined,
+      error: () => this.failedState.set(true),
     });
   }
 

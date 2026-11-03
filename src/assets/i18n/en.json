@@ -5934,7 +5934,7 @@
       "saving": "Saving…",
       "newTitle": "New question",
       "editTitle": "Edit question",
-      "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
+      "newSubtitle": "It is added to the quiz.",
       "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
       "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
@@ -5966,8 +5966,9 @@
         "stay": "Keep editing"
       },
       "addToQuiz": "Add to quiz",
-      "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
+      "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
+      "keepChanges": "Save changes",
       "lockPoints": "Fix the score of question {{ position }}",
       "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
@@ -6177,7 +6178,12 @@
       "allCategories": "All",
       "addAll": "Add all of this filter",
       "addingAll": "Adding…",
-      "addAllFailed": "The questions of the filter could not be fetched. Try again."
+      "addAllFailed": "The questions of the filter could not be fetched. Try again.",
+      "createQuestion": "Create question",
+      "createCategory": "Create category",
+      "recoverQuestion": "Edit it again",
+      "creatingQuestions": "Creating questions… ({{ count }})",
+      "createFailed": "The question «{{ statement }}» could not be created. Try again."
     },
     "modalities": {
       "manual": "Manual grading",
@@ -6812,6 +6818,8 @@
       "cohortFailedTitle": "We could not load the cohort",
       "cohortFailedPublish": "Without it we do not know whether you can publish offers here.",
       "cohortFailedEdit": "Without it we do not know whether you can edit offers here.",
+      "cohortFailedStore": "Without it we do not know whether you can publish, pause or edit offers here.",
+      "cohortFailedAuctions": "Without it we do not know whether you can create or edit auctions here.",
       "loadingTemplates": "Loading templates...",
       "loadingCohort": "Loading the cohort...",
       "templatesFailedTitle": "We could not load the templates",
@@ -7026,6 +7034,7 @@
       "wallet": {
         "available": "{{ n }} available",
         "reserved": "{{ n }} reserved",
+        "failed": "We could not read your balance.",
         "tooltip": "Reserved coins are held by purchases in progress and by your open bids in auctions. They go back to your available coins if the purchase fails or your bid does not win."
       },
       "coins": "{{ n }} coins"
@@ -8241,7 +8250,7 @@
           "pricePlaceholder": "e.g. 150",
           "showProbabilitiesLabel": "Show probabilities to students",
           "limitMaxError": "Enter a whole number from 1 to 999.",
-          "prizeSuggestedRarity": "Suggested: {{ rarity }}",
+          "prizeSuggestedRarity": "Suggested rarity: {{ rarity }}",
           "publishNow": "Save and publish",
           "warningsTitle": "Configuration warnings",
           "priceHint": "From 1 to 999,999 coins.",
@@ -8321,7 +8330,8 @@
           },
           "LIFE_PRIZE_AT_CAP": {
             "named": "A student already at the life cap loses {{ prize }} if it is drawn.",
-            "generic": "A student already at the life cap loses the life prize if it is drawn."
+            "generic": "A student already at the life cap loses the life prize if it is drawn.",
+            "many": "A student already at the life cap gets no extra lives if one of them is drawn."
           },
           "EMPTY_RARITY_WITH_WEIGHT": {
             "named": "The {{ rarity }} rarity has weight but no prizes: it takes no part in the draw.",
@@ -8734,6 +8744,9 @@
       "openError": "Could not open the support conversation."
     },
     "panel": {
+      "partial": {
+        "message": "We could not read some courses, so people or rooms may be missing from the list."
+      },
       "title": "Messages",
       "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
@@ -8877,6 +8890,7 @@
       "invitedTo": "Invited you to {{ group }}",
       "wantsToWrite": "Wants to send you a message",
       "someone": "Someone",
+      "loadFailed": "We could not read your requests, so the list may be incomplete.",
       "acceptInvitationFrom": "Accept the invitation from {{ name }}",
       "declineInvitationFrom": "Decline the invitation from {{ name }}",
       "acceptRequestFrom": "Accept the request from {{ name }}",
@@ -8891,6 +8905,7 @@
       }
     },
     "compose": {
+      "back": "Back",
       "write": "Write",
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
@@ -9425,7 +9440,6 @@
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
         "viewAnswers": "See my answers",
         "viewSummary": "See summary",
-        "showDetail": "Show details on this screen",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
         "rejectedTitle": "Late submission rejected",
@@ -11706,7 +11720,8 @@
         "title": "Month summary",
         "filters": {
           "label": "Summary filters",
-          "month": "Month"
+          "month": "Month",
+          "year": "Year"
         },
         "month": {
           "measured": "Data of {{ month }}",
@@ -11987,7 +12002,17 @@
           }
         },
         "auditErrorTitle": "Could not read the consumption",
-        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again."
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
+        "tabHelp": {
+          "students": {
+            "step1": "Adds up what the students of each course spent: no student is listed on their own.",
+            "step2": "Only the courses where a student used the AI appear. What professors spend is in the Professors tab."
+          },
+          "professors": {
+            "step1": "Lists what each professor spent in each course, with their cost, calls and tokens.",
+            "step2": "A course can appear here and not in Courses: Courses only counts the students."
+          }
+        }
       },
       "providers": {
         "tableCaption": "Balance by provider",
@@ -12051,7 +12076,10 @@
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
         "keysWithoutKey": "{{ keys }} · {{ amount }} without a key",
-        "periodWithoutKey": "+ {{ amount }} without a key"
+        "periodWithoutKey": "+ {{ amount }} without a key",
+        "filterByKey": "Show the balance of key {{ name }}",
+        "keysOf": "Keys of {{ name }}",
+        "withoutKey": "{{ amount }} without a key"
       },
       "keys": {
         "title": "Balance per key",
@@ -12079,7 +12107,10 @@
         "movement": {
           "SET": "Corrected to {{ amount }} · {{ date }}",
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
-        }
+        },
+        "filteredBy": "Showing: {{ name }}",
+        "clearFilter": "Clear filter",
+        "actions": "Actions for {{ name }}"
       },
       "systems": {
         "title": "Systems",
@@ -12096,9 +12127,9 @@
         "providersCaption": "Calls and tokens of each provider",
         "provider": "Provider",
         "calls": "Calls",
-        "tokensIn": "Input tokens",
-        "tokensOut": "Output tokens",
-        "tokensTotal": "Total tokens",
+        "tokensIn": "Input",
+        "tokensOut": "Output",
+        "tokensTotal": "Total",
         "latencyTitle": "Latency by domain (p50 / p95)",
         "latencyP50Chart": "p50 by domain, in milliseconds",
         "latencyP95Chart": "p95 by domain, in milliseconds",
@@ -12106,7 +12137,22 @@
         "domain": "Domain",
         "p50": "p50 (ms)",
         "p95": "p95 (ms)",
-        "chartSummary": "{{ count }} values, highest {{ max }}"
+        "chartSummary": "{{ count }} values, highest {{ max }}",
+        "tokensInOut": "In / out",
+        "hints": {
+          "providers": {
+            "step1": "Adds up the input tokens (what was sent to the model) and the output tokens (what it answered) of each provider.",
+            "step2": "The bar compares the total tokens of each provider with those of the one that used the most."
+          },
+          "models": {
+            "step1": "Each row is a model, with its provider under it. Errors are the calls that did not end well.",
+            "step2": "The cost is an estimate from the tokens and the price table: it may differ from the provider invoice."
+          },
+          "latency": {
+            "step1": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds.",
+            "step2": "Both bars use the same scale, so they can be compared. Domains with no calls do not appear."
+          }
+        }
       },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",
@@ -15239,18 +15285,16 @@
         },
         "marketOverview": {
           "title": "Market metrics",
-          "step1": "Consolidates sales volume, gross revenue, and active offers in the institutional marketplace.",
+          "step1": "Shows the coins spent on confirmed purchases, how many orders were confirmed or failed and how many courses sold something in the period.",
           "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
           "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
         }
       },
       "market": {
         "title": "Market Metrics",
-        "caption": "Summary of sales, orders, and offers in institutional market",
+        "caption": "Summary of sales and orders in institutional market",
         "coursesWithSales": "Courses with sales",
-        "totalSales": "Total sales",
-        "grossRevenue": "Gross revenue",
-        "activeOffers": "Active offers",
+        "coinsSpent": "Coins spent",
         "orderStatusChart": "Order distribution by status",
         "error": "Failed to load market metrics.",
         "confirmedOrders": "Confirmed orders",
@@ -17786,6 +17830,10 @@
         "title": "Open answer grading",
         "description": "Open answers of theoretical challenges waiting for a grade."
       },
+      "gradesSubmissions": {
+        "title": "Submissions",
+        "description": "The course challenges with how many students submitted, passed or are waiting for grading."
+      },
       "gradesAppeals": {
         "title": "Appeals",
         "description": "Open question grades that students asked to review."
@@ -18515,6 +18563,7 @@
       "presentationHint": "Look and behavior of the block inside the course.",
       "design": "Layout",
       "accentColor": "Section color",
+      "accentColorReset": "Remove the section color",
       "icon": "Icon",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
@@ -18536,7 +18585,8 @@
       "displayOptions": {
         "CARD": "Card",
         "BANNER": "Featured banner",
-        "COMPACT": "Compact"
+        "COMPACT": "Compact",
+        "PAINTED": "Painted"
       },
       "editorMode": "Editor mode",
       "modeVisual": "Visual",
@@ -19997,6 +20047,21 @@
     "grades": {
       "heading": "Grades",
       "intro": "Computed by the Challenge Engine.",
+      "annul": {
+        "action": "Cancel attempt",
+        "actionNamed": "Cancel {{ attempt }} of {{ challenge }}",
+        "title": "Cancel attempt",
+        "subtitle": "{{ challenge }} · {{ attempt }}",
+        "warning": "The attempt closes as cancelled. It cannot be reopened; coins, experience and items already granted are kept.",
+        "reason": "Reason",
+        "reasonPlaceholder": "Explain why you are cancelling this attempt.",
+        "reasonRequired": "Write the reason.",
+        "confirm": "Cancel attempt",
+        "cancelling": "Cancelling…",
+        "errorTitle": "The attempt could not be cancelled",
+        "failed": "The attempt could not be cancelled.",
+        "done": "Attempt cancelled."
+      },
       "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
       "rule": {
         "AVERAGE_MANDATORY": "average of the mandatory challenges",
@@ -20032,14 +20097,9 @@
         "activeFilters": "Active filters",
         "removeFilter": "Remove filter {{ filter }}",
         "clearAll": "Clear all",
-        "submissionsOf": "View submissions: {{ challenge }}",
         "challenge": "Challenge",
         "allChallenges": "All challenges",
-        "searchChallenge": "Search challenge",
-        "searchChallengePlaceholder": "Search by title...",
-        "noChallengesFound": "No challenges found",
         "submissions": "View submissions",
-        "reviewQueue": "Submissions to review",
         "recalculate": "Recalculate grades"
       },
       "table": {
@@ -21695,6 +21755,37 @@
         "failed": "We couldn't load the courses of this subject."
       }
     },
+    "submissions": {
+      "title": "Submissions",
+      "noun": "challenges",
+      "range": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
+      "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
+      "caption": "Submissions by challenge",
+      "search": "Search challenge",
+      "noMatch": "No challenge matches the search",
+      "actions": "Actions",
+      "tracking": "View tracking",
+      "columns": {
+        "challenge": "Challenge",
+        "type": "Type",
+        "submitted": "Submitted",
+        "passed": "Passed",
+        "pending": "Pending grading"
+      },
+      "types": {
+        "PRACTICAL": "Practical",
+        "THEORETICAL": "Theoretical",
+        "unknown": "No type"
+      },
+      "empty": {
+        "title": "This course has no challenges yet",
+        "description": "Once the roadmap has challenges, their submissions show up here."
+      },
+      "error": {
+        "title": "The submissions could not be loaded",
+        "description": "Try again in a moment."
+      }
+    },
     "reviewQueue": {
       "title": "Submissions to review",
       "description": "The submissions of a challenge ordered by which to look at first. The level comes from the review signals the attempt left and its similarity with other submissions of the course. It orders the review: it is not a verdict and it does not change the grade.",
@@ -22773,8 +22864,6 @@
     },
     "group": {
       "untitled": "Untitled challenge ({{ position }})",
-      "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
-      "closes": "Grading closes {{ timeLeft }}",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
@@ -22787,24 +22876,41 @@
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
-      "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
       "nextChallenge": "Continue with {{ title }}",
-      "status": "Answer {{ position }} of {{ total }} · {{ done }} graded · {{ left }} pending",
       "stripLabel": "Answers of this challenge",
       "previous": "Previous",
       "previousLabel": "Previous answer",
       "next": "Next",
       "nextLabel": "Next answer",
-      "stripHint": "Select an answer to see it or grade it again.",
       "chipScore": "{{ points }}/{{ scale }}",
-      "chipPending": "Pending",
-      "chipGradedLabel": "Answer {{ position }}, graded: {{ points }} of {{ scale }}",
-      "chipPendingLabel": "Answer {{ position }}, pending",
       "savedNext": "Saved: {{ points }} of {{ max }}. Now answer {{ position }} of {{ total }}.",
       "savedLast": "Saved: {{ points }} of {{ max }}. No pending answers left.",
-      "savedChange": "Change saved: {{ points }} of {{ max }}."
+      "savedChange": "Change saved: {{ points }} of {{ max }}.",
+      "barTitle": "{{ title }} · Grade pending answers",
+      "teacherDueBadge": "Your deadline ends {{ timeLeft }} · then the AI grades",
+      "flaggedCount": "{{ count }} to review",
+      "railTitle": "Answers",
+      "filterLabel": "Filter answers",
+      "filterPending": "Pending",
+      "filterAll": "All",
+      "searchLabel": "Search by student",
+      "searchPlaceholder": "Search student",
+      "searchClear": "Clear search",
+      "searchEmpty": "No answer matches the search.",
+      "legendDone": "Graded",
+      "legendPending": "Pending",
+      "legendReview": "Review",
+      "rowFallback": "Answer {{ position }}",
+      "rowGradedLabel": "{{ name }}, graded: {{ points }} of {{ scale }}",
+      "rowPendingLabel": "{{ name }}, pending",
+      "rowReviewLabel": "{{ name }}, pending, needs review",
+      "showStatement": "Show full statement",
+      "hideStatement": "Show less",
+      "teacherDueExplanation": "If you do not grade it before then, the AI does ({{ when }}).",
+      "closesBadge": "Closes {{ timeLeft }}",
+      "closesExplanation": "Grading closes on {{ when }}."
     },
     "row": {
       "suspect": "Suspicious",
@@ -22846,19 +22952,18 @@
     "feedback": {
       "sent": "What you wrote to the student",
       "none": "No feedback: the student only sees the grade.",
-      "label": "Feedback for the student (optional)",
-      "hint": "The student will see the grade and this feedback.",
+      "label": "Feedback · the student sees it",
       "useAsBase": "Use the AI justification as a starting point",
       "replaceTitle": "Replace the feedback?",
       "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
       "replaceConfirm": "Replace",
       "replaceCancel": "Cancel",
-      "accept": "Accept suggestion",
-      "acceptLabel": "Accept the AI suggestion: {{ points }}",
       "acceptConfirmTitle": "Settle the grade the AI suggests?",
       "acceptConfirmMessage": "{{ points }} / {{ scale }} is settled as the grade of this answer, with the feedback you wrote. To change it later you will have to give a reason.",
       "acceptConfirm": "Settle suggested grade",
-      "acceptCancel": "Cancel"
+      "acceptCancel": "Cancel",
+      "placeholder": "Optional",
+      "acceptPoints": "Accept {{ points }} / {{ scale }}"
     },
     "validation": {
       "reasonRequired": "Write the reason for the change.",
@@ -26157,42 +26262,7 @@
   },
   "attemptResult": {
     "summary": {
-      "correct": "Correct",
-      "ofLimit": "of {{ limit }}",
-      "xp": "Experience",
-      "map": "Your questions",
-      "verdict": {
-        "passed": {
-          "title": "You passed!",
-          "message": "You went over the minimum of this challenge."
-        },
-        "failed": {
-          "title": "You did not reach the minimum",
-          "message": "Review your answers to see what you can improve."
-        }
-      },
-      "title": "Challenge result",
-      "score": "Score",
-      "inReview": "Under review",
-      "noAnswers": "No answers",
-      "noGrade": "No grade",
-      "answered": "Questions answered",
-      "answeredValue": "{{ answered }} of {{ total }}",
-      "time": "Time",
-      "coins": "Coins",
-      "lives": "Lives",
-      "calculating": "Calculating…",
-      "noData": "No data",
-      "pending": "Pending",
-      "backToRoadmap": "Back to roadmap",
-      "backToCourse": "Back to course"
-    },
-    "outcome": {
-      "pending": "Pending grading",
-      "correct": "Correct",
-      "partial": "Partially correct",
-      "incorrect": "Incorrect",
-      "penalized": "Incorrect, with penalty"
+      "ofLimit": "of {{ limit }}"
     },
     "notice": {
       "DEADLINE_PASSED": {
@@ -26228,26 +26298,64 @@
         "message": "You submitted after the deadline and this challenge does not take late submissions, so there is no grade."
       }
     },
-    "question": "Question",
     "result": "Result",
-    "partialCorrection": "Partial grading",
     "yourGrade": "Your grade:",
-    "correctOne": "{{ correct }} of {{ total }} question correct",
-    "correctMany": "{{ correct }} of {{ total }} questions correct",
-    "detail": "Detail by question",
-    "points": "{{ points }} pts",
+    "correctOne": "{{ correct }} of {{ total }} question correct ({{ percent }}%)",
+    "correctMany": "{{ correct }} of {{ total }} questions correct ({{ percent }}%)",
+    "gradeOutOf": "/ {{ scale }}",
+    "verdict": {
+      "passed": "Passed",
+      "failed": "Failed"
+    },
+    "attempt": {
+      "title": "Your attempt",
+      "number": "Attempt no.: {{ number }}",
+      "deliveredAt": "Submission date: {{ date }}",
+      "duration": "Time:",
+      "durationFormat": {
+        "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "ms": "{{ minutes }} min {{ seconds }} s",
+        "s": "{{ seconds }} s"
+      }
+    },
     "reward": {
       "title": "Attempt reward",
-      "heading": "Rewards",
       "correcting": "Correcting your submission…",
       "settling": "Calculating your coins and lives…",
-      "coinsLabel": "Coins",
+      "coinsLabel": "Coins earned",
       "livesLabel": "Lives",
-      "xpLabel": "XP",
+      "xpLabel": "XP earned",
       "adjusted": "Grade change adjustment",
-      "nothing": "Your submission did not change your coins or lives.",
+      "coins": {
+        "none": "You did not earn coins in this attempt.",
+        "unavailable": "We could not read your coins for this attempt.",
+        "unconfirmed": "Could not be confirmed."
+      },
+      "xp": {
+        "none": "You did not earn XP in this attempt."
+      },
+      "lives": {
+        "lost": "You lost a life.",
+        "shielded": "You did not lose a life: the shield protected it.",
+        "unchanged": "Your lives did not change.",
+        "unknown": "We could not confirm yet what happened to your lives."
+      },
+      "items": {
+        "heading": "Items consumed",
+        "none": "No items were consumed in this attempt.",
+        "unavailable": "We could not read the items used. Try again later.",
+        "consumed": "The item was consumed.",
+        "charge": "A charge was consumed: {{ left }}/{{ max }} left.",
+        "loading": "Reading the items of the attempt…",
+        "pending": "We are still confirming whether any item was consumed.",
+        "used": "Used in this attempt."
+      },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
-      "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed."
+      "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
+      "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
+      "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
+      "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
+      "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
   },
@@ -26861,7 +26969,12 @@
         "priority": "Priority",
         "priorityHint": "Whole number from 1. Higher ones are graded first.",
         "noParams": "This evaluation has no parameters to configure.",
-        "remove": "Remove from the plan"
+        "remove": "Remove from the plan",
+        "removeConfirm": {
+          "title": "Remove it from the plan?",
+          "message": "This evaluation leaves the plan and what you wrote in it is lost.",
+          "confirm": "Remove"
+        }
       },
       "prompt": {
         "title": "AI prompt",
@@ -28569,6 +28682,7 @@
         "eyebrow": "In-app audio",
         "title": "Sound Alerts",
         "enabled": "Sounds enabled",
+        "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
         "switchLabel": "Toggle notification sound alerts"
       },
@@ -31327,6 +31441,23 @@
     "save": "Save rubric",
     "saving": "Saving…",
     "discard": "Discard changes",
+    "confirm": {
+      "discard": {
+        "title": "Discard the changes?",
+        "message": "You lose the changes you made to the rubric since you last saved it.",
+        "confirm": "Discard"
+      },
+      "criterion": {
+        "title": "Remove the criterion?",
+        "message": "The criterion leaves the rubric and what you wrote in it is lost.",
+        "confirm": "Remove"
+      },
+      "section": {
+        "title": "Remove the section?",
+        "message": "The section leaves the instructions and what you wrote in it is lost.",
+        "confirm": "Remove"
+      }
+    },
     "notConfiguredTitle": "This challenge has no LLM rubric yet",
     "notConfiguredBody": "The editable system template is loaded below. Review it and save it to create the first version.",
     "evaluator": {
@@ -34069,11 +34200,6 @@
       "title": "Starting text of the editor",
       "body": "The student starts with this text. You can include a hint or the outline of the query.",
       "file": "starter.sql"
-    },
-    "source": {
-      "label": "Answer file in the repository",
-      "hint": "Optional. With a file here, the student solves the exercise in the desktop app (when the platform enables it) and delivers that file of the repository. Empty, it is solved in the browser.",
-      "placeholder": "solution.sql"
     },
     "datasets": {
       "title": "Datasets",

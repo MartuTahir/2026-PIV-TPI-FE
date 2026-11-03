@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { defer, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -8,7 +8,11 @@ import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { SectionResponse } from '../../data-access/section.models';
+import {
+  DEFAULT_SECTION_SETTINGS,
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 
 describe('SectionEditorDrawerComponent', () => {
@@ -127,6 +131,40 @@ describe('SectionEditorDrawerComponent', () => {
 
     component.close();
     expect(closed).toBe(true);
+  });
+
+  it('saves the settings before the section, so renaming does not stale their revision', () => {
+    const calls: string[] = [];
+    Object.defineProperty(component, 'settingsEditor', {
+      value: () => ({
+        collect: () => ({
+          title: 'Unidad renombrada',
+          description: 'Conceptos fundamentales',
+          isVisible: true,
+          settings: DEFAULT_SECTION_SETTINGS,
+        }),
+      }),
+    });
+    Object.assign(sectionsStub, {
+      // Cold, like a request: it is told only when somebody subscribes to it.
+      replaceSectionSettings: vi.fn((_id: string, revision: number) =>
+        defer(() => {
+          calls.push(`settings@${revision}`);
+          return of({ ...DEFAULT_SECTION_SETTINGS_RESPONSE, revision: revision + 1 });
+        }),
+      ),
+      updateSection: vi.fn(() =>
+        defer(() => {
+          calls.push('section');
+          return of(mockSection);
+        }),
+      ),
+      invalidateListingCache: vi.fn(),
+    });
+
+    component.save();
+
+    expect(calls).toEqual(['settings@1', 'section']);
   });
 
   it('updates tab selection', () => {

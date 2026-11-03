@@ -1,51 +1,20 @@
+/* model + provider | calls | tokens in / out | cost | errors */
 :host {
-  display: block;
+  --cols: minmax(16rem, 3fr) minmax(4rem, 0.6fr) minmax(7.5rem, 1fr) minmax(5.5rem, 0.8fr)
+    minmax(3.5rem, 0.5fr);
+  --min-width: 38rem;
 }
 
-.models-section {
-  margin-top: var(--space-5);
+/* The provider sits beside the model, not under it: one line a row keeps the block short. */
+.sub {
+  display: inline;
+  margin-inline-start: var(--space-2);
 }
 
-.section-title {
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  color: var(--tpi-text);
-  margin: 0 0 var(--space-4) 0;
-}
-
-.table-wrapper {
-  min-width: 0;
-}
-
-.provider-key {
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-}
-
-.model-name {
-  font-family: var(--font-arcade, monospace);
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.num-cell {
-  display: block;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.cost-val {
-  font-family: var(--font-arcade, monospace);
+.cost {
   font-weight: 600;
 }
 
 .has-errors {
   color: var(--tpi-danger);
-}
-
-.empty-models {
-  color: var(--tpi-text-secondary);
-  font-style: italic;
-  margin: 0;
 }

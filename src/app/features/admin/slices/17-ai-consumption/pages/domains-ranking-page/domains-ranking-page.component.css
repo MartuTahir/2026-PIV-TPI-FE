@@ -5,42 +5,25 @@
 .domains-ranking-page {
   display: flex;
   flex-direction: column;
-  gap: var(--page-gap);
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
   gap: var(--space-4);
-  flex-wrap: wrap;
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
+/* The controls live in the shared head, to the right of the heading: no bar of their own. */
 .toolbar-row {
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-4);
   flex-wrap: wrap;
-  padding: var(--space-4);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.filter-from,
+.filter-to {
+  inline-size: 12rem;
 }
 
 .search-field {
-  flex: 1 1 14rem;
-  min-width: 12rem;
-  max-width: 24rem;
-}
-
-.view-toggle {
-  display: flex;
-  align-items: flex-end;
-  margin-inline-start: auto;
+  flex: 1 1 12rem;
+  min-width: 10rem;
+  max-width: 18rem;
 }

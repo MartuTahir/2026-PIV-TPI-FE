@@ -13,6 +13,7 @@ import {
   formatInstant,
   numberSeparators,
   previousDayKey,
+  storedDayOf,
   timePartOf,
   withSeconds,
 } from './regional-format';
@@ -49,8 +50,10 @@ export class RegionalFormatService {
    */
   date(value: DateInput, timeZone?: string): string {
     const { dateTimeFormat, numberLocale, timeZone: systemZone } = this.systemSettings.settings();
+    // A day stored as midnight UTC is a day, not a moment: the SYS-02 zone must not move it back.
+    const stored = timeZone === undefined ? storedDayOf(value) : null;
     return formatInstant(
-      value,
+      stored ?? value,
       datePartOf(dateTimeFormat),
       numberLocale,
       timeZone ?? systemZone,
@@ -58,14 +61,18 @@ export class RegionalFormatService {
     );
   }
 
-  /** Time of an instant with the time part of SYS-03, in the SYS-02 zone, e.g. `14:30`. */
-  time(value: DateInput): string {
-    const { dateTimeFormat, numberLocale, timeZone } = this.systemSettings.settings();
+  /**
+   * Time of an instant with the time part of SYS-03, in the SYS-02 zone, e.g. `14:30`.
+   *
+   * @param timeZone IANA zone to read the clock in instead of SYS-02 (the zone of another person)
+   */
+  time(value: DateInput, timeZone?: string): string {
+    const { dateTimeFormat, numberLocale, timeZone: systemZone } = this.systemSettings.settings();
     return formatInstant(
       value,
       timePartOf(dateTimeFormat),
       numberLocale,
-      timeZone,
+      timeZone ?? systemZone,
       FALLBACK_TIME_PATTERN,
     );
   }
@@ -88,6 +95,20 @@ export class RegionalFormatService {
    */
   dayKey(value: DateInput): string {
     return dayKeyOf(value, this.systemSettings.settings().timeZone);
+  }
+
+  /**
+   * Calendar day of a value as `yyyy-MM-dd`: a stored day (`2026-10-20`, or midnight UTC) keeps its
+   * own day, and a real instant gives its day in the SYS-02 zone. A key to compare or group days,
+   * not text for the screen. `''` for an empty or unreadable value.
+   */
+  calendarDay(value: DateInput): string {
+    return storedDayOf(value) ?? this.dayKey(value);
+  }
+
+  /** Key of today in the SYS-02 zone, never the browser's: they differ at night in another zone. */
+  todayKey(now: Date = new Date()): string {
+    return this.dayKey(now);
   }
 
   /**

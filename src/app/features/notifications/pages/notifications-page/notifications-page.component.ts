@@ -32,6 +32,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { valueOr } from '../../../../core/http';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -128,6 +129,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
   private readonly tabsRef = viewChild(GenericTabs);
   /** The channels tab, while it is open: its matrix keeps changes until they are saved. */
@@ -218,7 +220,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   /** The page of notices split by calendar day, newest first. */
   protected readonly dayGroups = computed(() =>
-    groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
+    groupByDay(this.visibleItems(), this.now(), this.i18n.locale(), this.format),
   );
 
   constructor() {
