@@ -12,6 +12,7 @@ import {
 import { GenericIcon, type GenericIconName } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { StackBlockCode } from '../../data-access/selection-compatibility';
 import { WebStackOption } from '../../data-access/technology-selection.models';
 
 /**
@@ -269,6 +270,12 @@ export class WebStackSelectorComponent {
   readonly disabled = input(false);
   /** Card size: `md` is the wizard's card, `sm` the one-row card a narrow dialog needs. */
   readonly size = input<'md' | 'sm'>('md');
+  /**
+   * Why each stack contradicts the current pick (its technology is not picked, it carries no
+   * database the project already chose). The card stays visible, disabled, with that reason: the
+   * pick made first wins instead of being replaced silently.
+   */
+  readonly reasons = input<Readonly<Record<string, StackBlockCode | null>>>({});
   /** The chosen stack, or null when the author cleared it with the "no specific stack" card. */
   readonly chosen = output<string | null>();
   private readonly i18n = inject(I18nPort);
@@ -299,15 +306,22 @@ export class WebStackSelectorComponent {
         disabled: this.disabled(),
         disabledReason: null,
       },
-      ...this.stacks().map(stack => ({
-        value: stack.id,
-        title: this.titleOf(stack),
-        description: compact ? this.compactSummaryOf(stack) : this.summaryOf(stack),
-        brand: this.brandOf(stack),
-        glyph: this.brandOf(stack) ? null : DEFAULT_STACK_GLYPH,
-        disabled: !stack.available || this.disabled(),
-        disabledReason: stack.available ? null : this.reasonOf(stack),
-      })),
+      ...this.stacks().map(stack => {
+        const blocked = this.reasons()[stack.id] ?? null;
+        return {
+          value: stack.id,
+          title: this.titleOf(stack),
+          description: compact ? this.compactSummaryOf(stack) : this.summaryOf(stack),
+          brand: this.brandOf(stack),
+          glyph: this.brandOf(stack) ? null : DEFAULT_STACK_GLYPH,
+          disabled: !stack.available || blocked != null || this.disabled(),
+          disabledReason: !stack.available
+            ? this.reasonOf(stack)
+            : blocked != null
+              ? this.compatibilityReasonOf(stack, blocked)
+              : null,
+        };
+      }),
     ];
   });
 
@@ -418,5 +432,19 @@ export class WebStackSelectorComponent {
     if (!code) return this.i18n.t('webStackSelector.notOffered');
     const key = `webStackSelector.reasons.${code}`;
     return this.i18n.has(key) ? this.i18n.t(key) : this.i18n.t('webStackSelector.unavailable');
+  }
+
+  /**
+   * Why the stack contradicts the current pick, in words: the language it runs is not the one the
+   * author chose, or the project already uses a database this stack does not carry.
+   * @param stack the stack the card draws
+   * @param code the reason derived from the current selection
+   * @returns the translated reason
+   */
+  private compatibilityReasonOf(stack: WebStackOption, code: StackBlockCode): string {
+    const key = `webStackSelector.compatibility.${code}`;
+    return this.i18n.has(key)
+      ? this.i18n.t(key, { technology: stack.technology })
+      : this.i18n.t('webStackSelector.unavailable');
   }
 }

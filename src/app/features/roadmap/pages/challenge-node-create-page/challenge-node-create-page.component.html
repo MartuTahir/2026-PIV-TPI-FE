@@ -332,43 +332,17 @@
                       />
                     </div>
                     <div class="cn-field">
-                      <!-- The warning shares the label's line, so it never adds a row. -->
-                      <div class="cn-field-head">
-                        <span class="cn-field-label" aria-hidden="true">
-                          {{ 'entityEditor.sections.lives' | t }}
-                        </span>
-                        @if (livesWarning()) {
-                          <p class="cn-lives-warn" role="status">
-                            <generic-status-icon tone="warning" aria-hidden="true" />
-                            {{ 'challengeNodeCreate.course.livesWarning' | t }}
-                          </p>
-                        }
-                      </div>
-                      <div class="cn-lives">
-                        <generic-select
-                          [label]="'entityEditor.livesPolicy' | t"
-                          [labelHidden]="true"
-                          [options]="livesModeOptions()"
-                          [value]="livesMode()"
-                          [disabled]="saving()"
-                          (valueChange)="setLivesMode($event)"
-                        />
-                        @if (livesMode() !== 'NONE') {
-                          <generic-select
-                            [label]="
-                              (livesMode() === 'RECOVERY'
-                                ? 'challengeNodeCreate.course.livesToRecover'
-                                : 'challengeNodeCreate.course.livesToTake'
-                              ) | t
-                            "
-                            [labelHidden]="true"
-                            [options]="livesAmountOptions()"
-                            [value]="'' + livesAmount()"
-                            [disabled]="saving()"
-                            (valueChange)="setLivesAmount($event)"
-                          />
-                        }
-                      </div>
+                      <span class="cn-field-label" aria-hidden="true">
+                        {{ 'entityEditor.sections.lives' | t }}
+                      </span>
+                      <generic-select
+                        [label]="'entityEditor.livesPolicy' | t"
+                        [labelHidden]="true"
+                        [options]="livesModeOptions()"
+                        [value]="livesMode()"
+                        [disabled]="saving()"
+                        (valueChange)="setLivesMode($event)"
+                      />
                     </div>
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
@@ -398,21 +372,11 @@
                   stack
                 >
                   <div class="cn-stack cn-fill">
-                    <app-multi-select-dropdown
-                      [label]="'challengeNodeCreate.course.pickChallenges' | t"
-                      [options]="prerequisiteNodeOptions()"
-                      [selected]="prerequisiteNodeSelection()"
-                      [emptyLabel]="'challengeNodeCreate.course.noNode' | t"
-                      [showNames]="true"
-                      (selectionChange)="pickPrerequisites('node', $event)"
-                    />
-                    <app-multi-select-dropdown
-                      [label]="'challengeNodeCreate.course.pickUnits' | t"
-                      [options]="prerequisiteUnitOptions()"
-                      [selected]="prerequisiteUnitSelection()"
-                      [emptyLabel]="'challengeNodeCreate.course.noUnit' | t"
-                      [showNames]="true"
-                      (selectionChange)="pickPrerequisites('section', $event)"
+                    <!-- The same picker as the «Prerrequisitos» step of a content node. -->
+                    <app-prerequisite-finder
+                      [sections]="prerequisiteOptions().sections"
+                      [selected]="prerequisiteIds()"
+                      (toggled)="togglePrerequisite($event)"
                     />
                     <!-- What the student finishes first: the rule as it will be saved. -->
                     <div
@@ -614,6 +578,7 @@
                           <app-web-stack-selector
                             [stacks]="form.selection.stackOptions()"
                             [value]="form.selection.chosenStackId()"
+                            [reasons]="form.selection.stackBlocks()"
                             [disabled]="saving() || challengeLocked()"
                             (chosen)="form.selection.chooseStack($event)"
                           />

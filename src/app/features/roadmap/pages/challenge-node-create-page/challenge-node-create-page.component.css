@@ -875,32 +875,6 @@ app-challenge-node-create-page .cn-field-label {
   font-weight: 600;
 }
 
-/* What a failed attempt does to the lives, and how many, side by side. */
-app-challenge-node-create-page .cn-lives {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-/* The field's label with, on its right, the lives warning when there is one. */
-app-challenge-node-create-page .cn-field-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-}
-
-/* More lives than a student holds: a warning in the warning colour, with its icon. */
-app-challenge-node-create-page .cn-lives-warn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
-}
-
 /* Eight compact choices: two rows beside the definition, instead of a column of large tiles. */
 app-challenge-node-create-page .cn-icons {
   display: block;
@@ -979,5 +953,20 @@ app-challenge-node-create-page .cn-actions .cn-back {
     .grid2
     > .practical-only {
     grid-column: 1 / -1;
+  }
+}
+
+/* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
+@media (width >= 64rem) {
+  app-challenge-node-create-page .title-row {
+    position: relative;
+  }
+
+  app-challenge-node-create-page .title-row > .actions {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    justify-content: center;
   }
 }

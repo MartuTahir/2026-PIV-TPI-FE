@@ -139,6 +139,11 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import {
+  countPrerequisiteElements,
+  filterPrerequisiteSections,
+  type PrerequisiteKindFilter,
+} from '../../domain/prerequisite-filter';
 import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
@@ -259,9 +264,6 @@ const ICON_EMOJI: Readonly<Record<string, string>> = {
 };
 
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
-
-/** One group of the prerequisites tree the panel can filter to. */
-export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
 
 export interface EditorResult {
   /** Roadmap node name; challenge nodes use the Motor challenge title. */
@@ -477,6 +479,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
+  /**
+   * The editor sits inside a page that draws its own title and steps (the node creation pages):
+   * the editor's header and tab strip are left out, and the page drives `activeTab` instead.
+   */
+  readonly hostedOnPage = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
   /** The graph picker fixes the modality before opening this editor. */
@@ -818,7 +825,8 @@ export class EntityEditorDialogComponent implements OnInit {
     return options.map(option => ({
       ...option,
       disabled: true,
-      ...(resourceAlreadyAssociated
+      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
+      ...(resourceAlreadyAssociated && !this.hostedOnPage()
         ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
         : {}),
     }));
@@ -2930,30 +2938,14 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Groups of the tree the picker draws, narrowed by the search and the two filters. */
-  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() => {
-    const query = this.prerequisiteSearch().trim().toLowerCase();
-    const unit = this.prerequisiteUnit();
-    const kind = this.prerequisiteKind();
-    if (!query && unit === 'all' && kind === 'all') return this.rulePickerOptions().sections;
-    const keep = (section: PrerequisiteSection): PrerequisiteSection | null => {
-      const children = section.sections
-        .map(keep)
-        .filter((child): child is PrerequisiteSection => child !== null);
-      const nodes = section.nodes.filter(node => !query || node.name.toLowerCase().includes(query));
-      const matchesSelf = matchesPrerequisiteSection(section, query, kind);
-      if (!matchesSelf && children.length === 0 && nodes.length === 0) return null;
-      return {
-        element: section.element,
-        nodes: matchesSelf || children.length > 0 ? section.nodes : nodes,
-        sections: children,
-      };
-    };
-    const units =
-      unit === 'all'
-        ? this.rulePickerOptions().sections
-        : this.rulePickerOptions().sections.filter(section => section.element.id === unit);
-    return units.map(keep).filter((section): section is PrerequisiteSection => section !== null);
-  });
+  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() =>
+    filterPrerequisiteSections(
+      this.rulePickerOptions().sections,
+      this.prerequisiteSearch(),
+      this.prerequisiteUnit(),
+      this.prerequisiteKind(),
+    ),
+  );
 
   /** How many elements the current filters leave to pick, for the counter of the section. */
   readonly visiblePrerequisiteCount = computed(() =>
@@ -3629,28 +3621,4 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.difficultyOrigin() === 'own') return this.difficulty();
     return this.initialDifficulty() !== undefined ? null : undefined;
   }
-}
-
-/** Whether a section of the tree survives the search and the kind filter, ignoring its children. */
-function matchesPrerequisiteSection(
-  section: PrerequisiteSection,
-  query: string,
-  kind: PrerequisiteKindFilter,
-): boolean {
-  const byKind =
-    kind === 'all' ||
-    (kind === 'unit' && section.element.path === '') ||
-    (kind === 'subsection' && section.element.path !== '') ||
-    kind === 'node';
-  if (!byKind) return false;
-  return !query || section.element.name.toLowerCase().includes(query);
-}
-
-/** Elements a filtered tree offers: its sections plus every node they list, nested ones included. */
-function countPrerequisiteElements(sections: readonly PrerequisiteSection[]): number {
-  return sections.reduce(
-    (total, section) =>
-      total + 1 + section.nodes.length + countPrerequisiteElements(section.sections),
-    0,
-  );
 }

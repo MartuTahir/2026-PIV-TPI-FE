@@ -429,6 +429,28 @@ describe('WebStackSelectorComponent', () => {
     });
   });
 
+  it('keeps a stack that contradicts the pick visible, disabled and with its reason', () => {
+    const chosen: (string | null)[] = [];
+    component.chosen.subscribe(value => chosen.push(value));
+    fixture.componentRef.setInput('reasons', { 'java-spring-boot-h2': 'TECHNOLOGY_REQUIRED' });
+    fixture.detectChanges();
+
+    const spring = radios()[1];
+    expect(spring.getAttribute('aria-disabled')).toBe('true');
+    expect(describedTextOf(spring)).toContain('Requiere Java');
+    spring.click();
+    expect(chosen).toEqual([]);
+  });
+
+  it('says a stack without a database contradicts the one already chosen', () => {
+    fixture.componentRef.setInput('reasons', { 'java-spring-boot-h2': 'PERSISTENCE_CONFLICT' });
+    fixture.detectChanges();
+
+    expect(describedTextOf(radios()[1])).toContain(
+      'Este stack no incluye la base de datos que ya elegiste',
+    );
+  });
+
   it('gives each instance its own heading id and radio group, so two of them do not collide', () => {
     const second = TestBed.createComponent(WebStackSelectorComponent);
     second.componentRef.setInput('stacks', [SPRING]);

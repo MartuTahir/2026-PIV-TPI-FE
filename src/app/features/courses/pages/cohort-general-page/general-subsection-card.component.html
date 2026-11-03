@@ -1,5 +1,6 @@
 <article
   class="subsection-card tpi-studs"
+  [attr.id]="'section-' + subsection().id"
   [class.locked-node]="studentView() && isLocked(subsection())"
   [style.--depth]="depth()"
 >
