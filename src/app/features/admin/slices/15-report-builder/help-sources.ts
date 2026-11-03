@@ -4,6 +4,10 @@ import type { REPORT_BUILDER_HELP_TOPICS } from './help-topics';
 /** Backend of the dynamic reports, at the commit the definitions were read. */
 const BE = 'tpi-backoffice@75412b86:src/main/java/ar/edu/utn/frc/tup/p4/reporting';
 
+/** Survey metrics of the engine, at the commit of the merge that brought them (tpi-backoffice#324). */
+const ENGINE =
+  'tpi-backoffice@e61be326:src/main/java/ar/edu/utn/frc/tup/p4/reporting/services/dynamic/engine';
+
 /** Limits of the engine: 7 to 180 days, 30 by default, days in the Córdoba time zone. */
 const ENGINE_PROPERTIES = `${BE}/services/dynamic/engine/ReportEngineProperties.java`;
 
@@ -53,5 +57,10 @@ export const REPORT_BUILDER_HELP_SOURCES: Readonly<
     `${PAGE} (L85-86)`,
     `${MODELS} (L25, L58-63)`,
     OWNER,
+  ],
+  surveyMetrics: [
+    `${ENGINE}/SurveyQueryStrategy.java (L36-60)`,
+    `${ENGINE}/MetricRules.java (L106-107, L122-125)`,
+    'drafted from the code above and shown to the person on screen; pending the approval of Joaquín Cortez (Group 06, Backoffice)',
   ],
 };

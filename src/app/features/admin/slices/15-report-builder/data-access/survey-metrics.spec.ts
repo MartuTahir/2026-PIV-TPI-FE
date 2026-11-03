@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { I18nPort } from '../../../../../core/i18n';
-
 import { ReportMetric } from '../../../data-access/reports.models';
-import {
-  SURVEY_GROUP_BY,
-  SURVEY_METRICS,
-  buildSurveyNotice,
-  hasSurveyMetric,
-} from './survey-metrics';
-
-/** Echoes the key, so a test reads which sentence the notice picked. */
-const i18n = { t: (key: string) => key } as unknown as I18nPort;
-
-const KEY = 'admin.reportBuilder.results.survey';
+import { SURVEY_GROUP_BY, SURVEY_METRICS, hasSurveyMetric } from './survey-metrics';
 
 describe('survey metrics', () => {
   it('SURVEY_METRICS_everySurveyMetric_isListed', () => {
@@ -44,32 +32,5 @@ describe('survey metrics', () => {
     // WHEN / THEN
     expect(hasSurveyMetric(activity)).toBe(false);
     expect(hasSurveyMetric([])).toBe(false);
-  });
-
-  it('buildSurveyNotice_withoutSurveyMetric_isNull', () => {
-    // GIVEN / WHEN
-    const notice = buildSurveyNotice(['APPROVAL_RATE'], [], i18n);
-
-    // THEN
-    expect(notice).toBeNull();
-  });
-
-  it('buildSurveyNotice_groupedByCourse_explainsTheEmptyCellsAndThePeriod', () => {
-    // GIVEN / WHEN
-    const notice = buildSurveyNotice(['CSAT_SATISFIED_PCT'], ['COURSE'], i18n);
-
-    // THEN
-    expect(notice).toEqual({
-      title: `${KEY}.title`,
-      paragraphs: [`${KEY}.visibility`, `${KEY}.period`],
-    });
-  });
-
-  it('buildSurveyNotice_ungrouped_alsoWarnsThatTheTotalAddsOnlyVisibleCourses', () => {
-    // GIVEN / WHEN
-    const notice = buildSurveyNotice(['SURVEY_RESPONSES', 'APPROVAL_RATE'], [], i18n);
-
-    // THEN
-    expect(notice?.paragraphs).toEqual([`${KEY}.visibility`, `${KEY}.period`, `${KEY}.total`]);
   });
 });

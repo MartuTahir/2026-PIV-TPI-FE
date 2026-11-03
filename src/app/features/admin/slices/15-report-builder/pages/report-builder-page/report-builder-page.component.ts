@@ -230,10 +230,6 @@ export class ReportBuilderPageComponent {
     this.runRequest.set(configRunRequest(config));
   }
 
-  onPageRequested(page: number): void {
-    this.runRequest.update(request => (request ? { ...request, page } : request));
-  }
-
   onTemplateApplied(template: ReportTemplate): void {
     // A copy, so applying the same template twice still refills the form.
     this.formPreset.set({ ...template.config });

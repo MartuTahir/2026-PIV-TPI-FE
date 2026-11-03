@@ -10898,11 +10898,17 @@
         "allCourses": "Todos os cursos",
         "unnamedCourse": "Curso sem nome",
         "unknownChallenge": "Desafio não identificado",
-        "survey": {
-          "title": "Sobre as métricas de pesquisa",
-          "visibility": "Um curso mostra seus valores somente se a pesquisa já foi encerrada e pelo menos o mínimo de pessoas a respondeu (regra PAR-18). Caso contrário, a célula fica em «—».",
-          "period": "O período do relatório não se aplica: usa-se a pesquisa encerrada de cada curso.",
-          "total": "Sem agrupar, o total soma apenas os cursos que mostram seus valores, não todos os cursos."
+        "filters": {
+          "bar": "Filtros dos resultados",
+          "searchPlaceholder": "Buscar nas linhas do relatório",
+          "clearSearch": "Limpar busca",
+          "moreLabel": "Filtrar por valores das métricas",
+          "rangeMin": "{{ metric }}: mínimo",
+          "rangeMax": "{{ metric }}: máximo"
+        },
+        "truncated": {
+          "title": "Mostrando as primeiras {{ shown }} de {{ total }} linhas",
+          "body": "Restrinja o período ou agrupe por menos dimensões para vê-las todas. O arquivo exportado traz todas as linhas."
         }
       },
       "form": {
@@ -10956,6 +10962,12 @@
           "step1": "Você escolhe o período, as métricas (as colunas) e o curso; um administrador pode deixá-lo em todos os cursos.",
           "step2": "Por padrão, o período vai de 7 a 180 dias contando início e fim, sem datas futuras, e começa com os últimos 30. Os dias são contados no horário de Córdoba.",
           "step3": "Agrupar por divide as linhas por semana, desafio, nível de risco ou curso. Um modelo guarda a definição e só quem o criou o vê."
+        },
+        "surveyMetrics": {
+          "title": "Métricas de pesquisa",
+          "step1": "Um curso mostra seus valores somente se a pesquisa já foi encerrada e pelo menos o mínimo de pessoas a respondeu (regra PAR-18). Caso contrário, a célula fica em «—».",
+          "step2": "O período do relatório não se aplica: usa-se a pesquisa encerrada de cada curso.",
+          "step3": "Sem agrupar, o total soma apenas os cursos que mostram seus valores, não todos os cursos."
         }
       },
       "validation": {
