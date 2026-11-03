@@ -46,8 +46,9 @@ export function orderReadFailed(error: unknown): boolean {
 
 /**
  * Reads the Mercado order of a purchase, so its detail can name the item it bought. The call
- * carries `SKIP_ERROR_TOAST`: without the order the detail just leaves the item out, it is not an
- * error the student has to act on.
+ * carries `SKIP_ERROR_TOAST`: the detail row reports a failed read itself (see {@link orderReadFailed}).
+ * Only a 404 is an absence the student has nothing to act on: the offer no longer exists, so the
+ * detail leaves the item out.
  */
 @Injectable({ providedIn: 'root' })
 export class MovementItemService {
