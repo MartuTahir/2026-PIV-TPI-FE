@@ -18193,6 +18193,8 @@
       "moved": "«{{ title }}» moved to position {{ position }} of {{ total }}"
     },
     "resourceList": {
+      "markRead": "Mark as read",
+      "markReadAria": "Mark {{ title }} as read",
       "loading": "Loading resources...",
       "aria": "Section resources",
       "title": "Resources",

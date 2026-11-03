@@ -23,6 +23,7 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -189,6 +190,15 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly auth = inject(AuthService);
+
+  /** Only a student registers readings, like the 3D world's «Finalizar». */
+  readonly canMarkRead = computed(() => !!this.store && this.auth.roles() === 'student');
+
+  /** Registers the reading of a theory node; the store reloads the progress, so the row turns «Leído». */
+  markRead(nodeId: string): void {
+    this.store?.markContentRead(nodeId);
+  }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 

@@ -162,6 +162,17 @@ export interface ResourceEntry {
                     tone="neutral"
                     [label]="'studentNodeStatus.pendingReading' | t"
                   />
+                  @if (canMarkRead()) {
+                    <!-- Same reading the 3D world registers when the student finishes a chest. -->
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [ariaLabel]="'courses.resourceList.markReadAria' | t: { title: titleOf(row) }"
+                      (click)="markReadRequested.emit(row.key)"
+                    >
+                      {{ 'courses.resourceList.markRead' | t }}
+                    </generic-button>
+                  }
                 } @else if (info?.state === 'loading') {
                   <generic-status-label
                     tone="neutral"
@@ -381,6 +392,10 @@ export class SectionResourceListComponent {
   /** A file, or a YouTube or Vimeo video, to show in the viewer page. */
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
+  /** Whether a pending reading node offers «Marcar como leído» (only a student registers readings). */
+  readonly canMarkRead = input(false);
+  /** Id of the reading node the student marked as read. */
+  readonly markReadRequested = output<string>();
 
   private readonly i18n = inject(I18nPort);
 
