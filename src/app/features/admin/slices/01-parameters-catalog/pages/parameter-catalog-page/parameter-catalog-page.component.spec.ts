@@ -281,22 +281,35 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   function rowKeys(): string[] {
-    return Array.from(
+    const keys = Array.from(
       element().querySelectorAll('.param-key'),
       tag => tag.textContent?.trim() ?? '',
+    );
+    if (keys.length > 0) {
+      return keys;
+    }
+    return Array.from(
+      element().querySelectorAll('generic-dropdown[data-row-key]'),
+      el => el.getAttribute('data-row-key')?.trim() ?? '',
     );
   }
 
   function rowOf(key: string): HTMLElement | null {
     return (
       Array.from(element().querySelectorAll<HTMLElement>('tr')).find(
-        candidate => candidate.querySelector('.param-key')?.textContent?.trim() === key,
+        candidate =>
+          candidate.querySelector('.param-key')?.textContent?.trim() === key ||
+          candidate.querySelector(`generic-dropdown[data-row-key="${key}"]`) !== null,
       ) ?? null
     );
   }
 
   function actionsMenuOf(key: string): HTMLElement | null {
-    return rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ?? null;
+    return (
+      element().querySelector<HTMLElement>(`generic-dropdown[data-row-key="${key}"]`) ??
+      rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ??
+      null
+    );
   }
 
   /** Opens the three-dots menu of a row and picks one of its actions. */
@@ -655,16 +668,18 @@ describe('ParameterCatalogPageComponent', () => {
           value: 'old',
           version: 1,
           status: 'DEPRECATED',
-          parameterType: 'COURSE',
+          parameterType: 'SYSTEM',
         },
       ],
     });
+
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
 
     const segmented = element().querySelector('generic-segmented');
     expect(segmented).not.toBeNull();
     // Default is ACTIVE: PAR-30 (DEPRECATED) is not in the rows
     expect(fixture.componentInstance.statusFilter()).toBe('ACTIVE');
-    expect(rowKeys()).toContain('PAR-01');
     expect(rowKeys()).not.toContain('PAR-30');
 
     // WHEN: filtering by INACTIVE
@@ -678,8 +693,7 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.componentInstance.setStatusFilter('ALL');
     fixture.detectChanges();
 
-    // THEN: all parameters are listed
-    expect(rowKeys()).toContain('PAR-01');
+    // THEN: all system parameters are listed
     expect(rowKeys()).toContain('PAR-30');
   });
 
@@ -783,7 +797,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(menuItems().map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Eliminar',
+      'Restaurar valor compartido',
     ]);
   });
 
@@ -868,7 +882,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(entries.map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Eliminar',
+      'Restaurar valor compartido',
     ]);
     expect(entries.every(item => item.disabled)).toBe(true);
   });
@@ -892,9 +906,9 @@ describe('ParameterCatalogPageComponent', () => {
 
     expect(actions.find(item => item.id === 'edit')?.disabled).toBe(true);
     expect(actions.find(item => item.id === 'history')?.disabled).not.toBe(true);
-    expect(actions.find(item => item.id === 'delete')?.disabled).toBe(true);
+    expect(actions.find(item => item.id === 'restore')?.disabled).toBe(true);
     expect(fixture.componentInstance.openEditModal(platformParameter)).toBe(false);
-    expect(fixture.componentInstance.openDeleteConfirm(platformParameter.key)).toBe(false);
+    expect(fixture.componentInstance.openRestoreConfirm(platformParameter.key)).toBe(false);
   });
 
   it('should keep platform parameter mutations enabled outside an organization session', async () => {
@@ -1726,26 +1740,43 @@ describe('ParameterCatalogPageComponent', () => {
   });
 
   describe('parameter deletion', () => {
-    it('opens confirm modal with parameter key when picking delete action', async () => {
+    it('opens confirm modal with parameter key when picking delete action on system tab', async () => {
       // GIVEN
-      await createFixture();
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+            consumers: ['T02'],
+          },
+        ],
+      });
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
 
       // WHEN
-      pickAction('PAR-01', 'Eliminar');
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
-      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
+      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-06');
+      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-06');
       expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
-        'Desafíos de Código (T03)',
+        'Cursos y Materias (T02)',
       ]);
     });
 
     it('cancels delete and closes confirm modal without calling mutation service', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1759,7 +1790,9 @@ describe('ParameterCatalogPageComponent', () => {
     it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1767,7 +1800,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(deleteCalls).toEqual(['PAR-06']);
       expect(fixture.componentInstance.paramToDelete()).toBeNull();
       expect(fixture.componentInstance.isDeleting()).toBe(false);
       expect(resource.reloadCalls).toBe(1);
@@ -1779,7 +1812,9 @@ describe('ParameterCatalogPageComponent', () => {
         () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1792,7 +1827,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(deleteCalls).toEqual(['PAR-06']);
       expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
       const modalPanel = element().querySelector('generic-confirm-modal [role="alertdialog"]');
       expect(modalPanel).not.toBeNull();
@@ -1801,13 +1836,16 @@ describe('ParameterCatalogPageComponent', () => {
       );
       expect(callout).not.toBeNull();
     });
+
     it('handles error on delete and preserves paramToDelete while showing error message', async () => {
       // GIVEN
       deleteResult = throwError(
         () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1822,26 +1860,47 @@ describe('ParameterCatalogPageComponent', () => {
 
     it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
       // GIVEN
-      await createFixture();
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+          },
+        ],
+      });
+      fixture.componentInstance.selectTab('system');
       fixture.componentInstance.setStatusFilter('ALL');
       fixture.detectChanges();
-      pickAction('PAR-01', 'Eliminar');
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN - simulate successful delete and reload returning DEPRECATED status
       fixture.componentInstance.confirmDelete();
-      const updatedParams = apiParameters.map(p =>
-        p.key === 'PAR-01' ? { ...p, status: 'DEPRECATED' as const } : p,
-      );
+      const updatedParams: GlobalParameter[] = [
+        ...apiParameters,
+        {
+          key: 'PAR-06',
+          name: 'Precio de una vida',
+          value: 300,
+          version: 2,
+          parameterType: 'SYSTEM',
+          status: 'DEPRECATED',
+        },
+      ];
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
       // THEN
-      const par01Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
-      expect(par01Row).toBeDefined();
-      expect(par01Row!['isDeprecated']).toBe(true);
+      const par06Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-06');
+      expect(par06Row).toBeDefined();
+      expect(par06Row!['isDeprecated']).toBe(true);
 
-      const menu = fixture.componentInstance.rowMenuFor(par01Row!);
+      const menu = fixture.componentInstance.rowMenuFor(par06Row!);
       const editItem = menu.find(i => i.id === 'edit');
       const deleteItem = menu.find(i => i.id === 'delete');
       const historyItem = menu.find(i => i.id === 'history');
@@ -1851,42 +1910,44 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyItem?.disabled).toBeFalsy();
 
       // Attempting to open edit or delete modal directly returns false
-      const par01Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-01');
-      expect(fixture.componentInstance.openEditModal(par01Param!)).toBe(false);
-      expect(fixture.componentInstance.openDeleteConfirm('PAR-01')).toBe(false);
+      const par06Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-06');
+      expect(fixture.componentInstance.openEditModal(par06Param!)).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
     });
 
-    it('handles deletion and DEPRECATED status for an external parameter key', async () => {
-      // GIVEN - catalog has PAR-03 provided by backend with DEPRECATED status
+    it('handles deletion and DEPRECATED status for a system parameter key', async () => {
+      // GIVEN - catalog has PAR-06 provided by backend with DEPRECATED status
       const updatedParams = [
         ...apiParameters,
         {
-          key: 'PAR-03',
-          name: 'Vidas iniciales',
+          key: 'PAR-06',
+          name: 'Umbral inactividad',
           value: 5,
           version: 2,
+          parameterType: 'SYSTEM' as const,
           status: 'DEPRECATED' as const,
         },
       ];
       await createFixture();
+      fixture.componentInstance.selectTab('system');
       fixture.componentInstance.setStatusFilter('ALL');
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
-      // THEN - external parameters should not duplicate or overwrite DEPRECATED status
-      const par03Matches = fixture.componentInstance
+      // THEN
+      const par06Matches = fixture.componentInstance
         .allParameters()
-        .filter(p => p.key === 'PAR-03');
-      expect(par03Matches.length).toBe(1);
-      expect(par03Matches[0].status).toBe('DEPRECATED');
+        .filter(p => p.key === 'PAR-06');
+      expect(par06Matches.length).toBe(1);
+      expect(par06Matches[0].status).toBe('DEPRECATED');
 
-      const par03Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-03');
-      expect(par03Row!['isDeprecated']).toBe(true);
+      const par06Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-06');
+      expect(par06Row!['isDeprecated']).toBe(true);
 
-      const menu = fixture.componentInstance.rowMenuFor(par03Row!);
+      const menu = fixture.componentInstance.rowMenuFor(par06Row!);
       expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
       expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
-      expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
     });
   });
 
