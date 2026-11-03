@@ -36,6 +36,6 @@ export class StaffHintComponent {
   /** Size of the "i" in px; 12 by default, like the student's. Its target stays at least 24 x 24 px. */
   readonly iconSize = input(12);
 
-  /** Side of the "i" where the tooltip opens; below by default. It flips by itself when it does not fit. */
+  /** Side of the "i" where the tooltip opens; below when used alone. `app-help-hint` always passes its own `placement` (right by default). It flips by itself when it does not fit. */
   readonly position = input<StaffHintPosition>('bottom');
 }
