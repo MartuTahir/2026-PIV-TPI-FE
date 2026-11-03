@@ -521,4 +521,79 @@ describe('CohortLayoutPageComponent', () => {
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
     });
   });
+
+  describe('staff directory for the assignment modal', () => {
+    let coursesService: CoursesService;
+    const directory = [
+      { id: 'p-1', name: 'Ana Uno', role: 'teacher' },
+      { id: 's-1', name: 'Beto Dos', role: 'student' },
+    ];
+
+    beforeEach(() => {
+      coursesService = TestBed.inject(CoursesService);
+      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+      fixture.detectChanges();
+    });
+
+    it('does not read the directory until the modal is opened', async () => {
+      await fixture.whenStable();
+
+      expect(coursesService.getProfessors).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.candidates()).toEqual([]);
+    });
+
+    it('reads the directory on open and maps it into candidates', async () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(of(directory));
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(coursesService.getProfessors).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.candidates()).toEqual([
+        { id: 'p-1', fullName: 'Ana Uno', role: 'teacher' },
+        { id: 's-1', fullName: 'Beto Dos', role: 'student' },
+      ]);
+      expect(fixture.componentInstance.professorsLoadError()).toBe('');
+    });
+
+    it('has no candidates and no error while the directory is loading', () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(new Observable());
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.candidates()).toEqual([]);
+      expect(fixture.componentInstance.professorsLoadError()).toBe('');
+    });
+
+    it('shows the load error and no candidates when the directory fails', async () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.candidates()).toEqual([]);
+      expect(fixture.componentInstance.professorsLoadError()).not.toBe('');
+    });
+
+    it('reads the directory again every time the modal is reopened', async () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(of(directory));
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.closeAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(coursesService.getProfessors).toHaveBeenCalledTimes(2);
+    });
+  });
 });

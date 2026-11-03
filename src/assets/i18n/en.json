@@ -25144,7 +25144,7 @@
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
-      "preparing": "This challenge is still being prepared. Try again in a minute or two."
+      "preparing": "This challenge is not available to start an attempt yet. If it stays that way, ask your teacher to publish it."
     }
   },
   "workspaceStatus": {
