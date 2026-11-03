@@ -2939,6 +2939,37 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
+      it('goes to the course when saved with a course but without a return URL', async () => {
+        await openEdit('challenge-node-4', { origin: 'course', courseCohortId: COHORT_A });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${COHORT_A}/general`);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('stays on the challenge when saved with no context', async () => {
+        await openEdit('challenge-node-6', {});
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-node-6']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+
+      it('goes to the return URL when saved with one', async () => {
+        await openEdit('challenge-node-5', { origin: 'course', returnUrl: RETURN_URL });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
       it('continues to the content editor with the same course context when saved with "continuar"', async () => {
         await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
 
@@ -2957,7 +2988,7 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
-      it('returns to the courses after the plain save when the edit did not come from a node', async () => {
+      it('stays on the challenge after the plain save when the edit did not come from a node', async () => {
         await openEdit('challenge-plain-1', {});
 
         expect(component.canContinueToContent()).toBe(false);
@@ -2967,8 +2998,8 @@ describe('ChallengeCreatePageComponent', () => {
         component.onSubmit();
         await fixture.whenStable();
 
-        expect(navigateByUrl).toHaveBeenLastCalledWith('/courses');
-        expect(navigate).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-plain-1']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
       });
     });
 
