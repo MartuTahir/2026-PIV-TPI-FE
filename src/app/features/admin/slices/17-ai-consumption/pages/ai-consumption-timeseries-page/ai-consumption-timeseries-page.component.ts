@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import {
   AI_DOMAINS,
@@ -206,6 +207,7 @@ function incompleteReason(
 export class AiConsumptionTimeseriesPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
@@ -319,11 +321,14 @@ export class AiConsumptionTimeseriesPageComponent {
 
   /** Number formatters of the active locale, built once per locale instead of on every recount. */
   private readonly formats = computed(() => {
-    const locale = this.locale();
+    // locale tracked via regionalFormat
     return {
-      count: new Intl.NumberFormat(locale),
-      compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
-      percent: new Intl.NumberFormat(locale, {
+      count: { format: (n: number): string => this.regionalFormat.number(n) },
+      compact: new Intl.NumberFormat(this.regionalFormat.numberLocale(), {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      }),
+      percent: new Intl.NumberFormat(this.regionalFormat.numberLocale(), {
         maximumFractionDigits: 1,
         signDisplay: 'exceptZero',
       }),

@@ -17,6 +17,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { evidenceDistribution } from '../../data-access/evidence-dashboard';
 import {
@@ -50,6 +51,7 @@ import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-even
 })
 export class EvidenceTelemetryChartsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly data = input.required<EvidenceTelemetry>();
   readonly compact = input(false);
   readonly recordsSelected = output<EvidenceDrilldown>();
@@ -118,7 +120,7 @@ export class EvidenceTelemetryChartsComponent {
     return this.i18n.has(key) ? this.i18n.t(key) : evidenceEventText(this.i18n, type);
   }
   number(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(value);
+    return this.regionalFormat.number(value);
   }
   percent(value: number): string {
     return new Intl.NumberFormat(this.i18n.locale(), {

@@ -12,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { filter, map } from 'rxjs';
 
@@ -126,6 +127,7 @@ export class CourseMarketHeaderComponent {
   /** Local URL of the 3D world unit the market was opened from, or null. */
   readonly returnTo = input<string | null>(null);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   /** The world URL carries its own query string, so the link takes it as a parsed tree. */
   protected readonly returnLink = computed(() => {
@@ -198,7 +200,7 @@ export class CourseMarketHeaderComponent {
     ) as Record<CourseMarketSection['path'], string[]>;
   });
   private format(amount: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+    return this.regionalFormat.number(amount);
   }
   protected currentSection(): CourseMarketSection['path'] {
     const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';
