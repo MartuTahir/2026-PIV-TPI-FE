@@ -18023,7 +18023,6 @@
       "newSection": "New section",
       "actionErrorTitle": "Couldn't complete the action",
       "loading": "Loading course sections...",
-      "loadingSlow": "Still loading… the course is taking a little longer to open.",
       "loadErrorTitle": "Couldn't load the sections",
       "loadErrorBody": "It may be a dropped connection or a brief server problem. Try again in a few seconds.",
       "reorderHint": "Reorder with the buttons or by dragging. Every move is saved to the backend.",

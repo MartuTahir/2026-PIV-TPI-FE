@@ -80,7 +80,6 @@ import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/
 import { CourseParametersStore } from '../../../roadmap/data-access/course-parameters/course-parameters.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
-import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
 import {
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
@@ -135,7 +134,6 @@ function errorCode(error: unknown): string | undefined {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    AvatarRunLoaderComponent,
     EntityEditorDialogComponent,
     CdkDropList,
     CdkDrag,
@@ -271,11 +269,7 @@ function errorCode(error: unknown): string | undefined {
         @if (isStudent() && (isContentLoading() || studentWaiting())) {
           <!-- One loader for the whole wait: the cards load hidden below, so they show complete. -->
           <div class="loading-state">
-            @defer (on immediate) {
-              <app-avatar-run-loader [slowMessage]="'courses.general.loadingSlow'" />
-            } @placeholder {
-              <generic-spinner [label]="'courses.general.loading' | t" />
-            }
+            <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
         }
         @if (hasNoVisibleRoadmaps()) {
