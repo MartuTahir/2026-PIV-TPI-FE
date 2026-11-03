@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericButton, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -19,26 +19,28 @@ import { MANUAL_ALERT_MESSAGE_MAX_LENGTH } from '../../../14-alerts/data-access/
 export const NOTICE_REASON_MAX_LENGTH = MANUAL_ALERT_MESSAGE_MAX_LENGTH;
 
 /**
- * Accessible modal to send a manual pedagogical notice. It owns the reason and the sending state;
- * the page owns the call, so this component only emits the confirmed payload.
+ * Accessible drawer to send a manual pedagogical notice. A short form stays out of a modal, as
+ * `docs/skills/overlays-and-disclosure` asks: the drawer keeps the panel and the list in sight.
+ * It owns the reason and the sending state; the page owns the call, so this component only emits
+ * the confirmed payload.
  */
 @Component({
-  selector: 'app-manual-notice-modal',
-  imports: [GenericModal, GenericTextarea, GenericButton, OverlayFocusDirective, TPipe],
-  templateUrl: './manual-notice-modal.component.html',
-  styleUrl: './manual-notice-modal.component.css',
+  selector: 'app-manual-notice-drawer',
+  imports: [GenericDrawer, GenericTextarea, GenericButton, OverlayFocusDirective, TPipe],
+  templateUrl: './manual-notice-drawer.component.html',
+  styleUrl: './manual-notice-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ManualNoticeModalComponent {
+export class ManualNoticeDrawerComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Whether the modal is on screen. */
+  /** Whether the drawer is on screen. */
   readonly open = input(false);
 
   /** Who gets the notice: the student's name, or how many students (never the id). */
   readonly studentName = input('');
 
-  /** Text the field starts with each time the modal opens; the teacher edits it before sending. */
+  /** Text the field starts with each time the drawer opens; the teacher edits it before sending. */
   readonly suggestedReason = input('');
 
   /** Whether a submission is in flight. */
@@ -47,7 +49,7 @@ export class ManualNoticeModalComponent {
   /** Emitted with the trimmed reason when the teacher confirms. */
   readonly confirmed = output<string>();
 
-  /** Emitted when the teacher closes the modal. */
+  /** Emitted when the teacher closes the drawer. */
   readonly closed = output<void>();
 
   /** Reason typed by the teacher. */
@@ -63,7 +65,7 @@ export class ManualNoticeModalComponent {
   readonly reasonError = signal('');
 
   constructor() {
-    // Clear the field every time the modal opens, so a leftover reason is never resent.
+    // Clear the field every time the drawer opens, so a leftover reason is never resent.
     effect(() => {
       if (this.open()) {
         this.reason.set(untracked(() => this.suggestedReason()));
@@ -99,7 +101,7 @@ export class ManualNoticeModalComponent {
     }
   }
 
-  /** Closes the modal. */
+  /** Closes the drawer. */
   onCancel(): void {
     this.closed.emit();
   }

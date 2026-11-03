@@ -18,7 +18,7 @@ import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
-import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
+import { ManualNoticeDrawerComponent } from '../../ui/manual-notice-drawer/manual-notice-drawer.component';
 import { TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 const AGGREGATE = 'backoffice.org-reports.read';
@@ -238,17 +238,17 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
       fixture.detectChanges();
     }
 
-    const modal = (): ManualNoticeModalComponent =>
-      fixture.debugElement.query(By.directive(ManualNoticeModalComponent))
-        .componentInstance as ManualNoticeModalComponent;
+    const noticeDrawer = (): ManualNoticeDrawerComponent =>
+      fixture.debugElement.query(By.directive(ManualNoticeDrawerComponent))
+        .componentInstance as ManualNoticeDrawerComponent;
 
-    it('closes the open modal and sends nothing when the permission is taken away before confirming', async () => {
-      // GIVEN: the modal opened while the snapshot granted the notices
+    it('closes the open drawer and sends nothing when the permission is taken away before confirming', async () => {
+      // GIVEN: the drawer opened while the snapshot granted the notices
       await openCourseWithAStudent([COURSE, ALERTS_WRITE]);
       const page = fixture.componentInstance;
-      page.openRemindModal([page.rows()[0]]);
+      page.openRemindDrawer([page.rows()[0]]);
       fixture.detectChanges();
-      expect(modal().open()).toBe(true);
+      expect(noticeDrawer().open()).toBe(true);
 
       // WHEN: the snapshot no longer grants them, and the teacher confirms anyway
       granted.set(new Set([COURSE]));
@@ -256,21 +256,21 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
       page.confirmRemindNotice('Recordatorio');
       fixture.detectChanges();
 
-      // THEN: the modal is hidden and closed, and no POST goes out
+      // THEN: the drawer is hidden and closed, and no POST goes out
       expect(page.canSendNotices()).toBe(false);
-      expect(modal().open()).toBe(false);
-      expect(page.remindModalOpen()).toBe(false);
+      expect(noticeDrawer().open()).toBe(false);
+      expect(page.remindDrawerOpen()).toBe(false);
       http.expectNone(MANUAL_ALERTS);
     });
 
-    it('clears the hidden modal and lets the detail close when the permission is taken away', async () => {
-      // GIVEN: the detail and the modal are open at the same time
+    it('clears the hidden drawer and lets the detail close when the permission is taken away', async () => {
+      // GIVEN: the detail and the drawer are open at the same time
       await openCourseWithAStudent([COURSE, ALERTS_WRITE]);
       const page = fixture.componentInstance;
       page.openDetail(page.rows()[0].studentId);
-      page.openRemindModal([page.rows()[0]]);
+      page.openRemindDrawer([page.rows()[0]]);
       fixture.detectChanges();
-      expect(page.remindModalOpen()).toBe(true);
+      expect(page.remindDrawerOpen()).toBe(true);
 
       // WHEN: the snapshot no longer grants the notices, and the teacher closes the detail
       granted.set(new Set([COURSE]));
@@ -278,25 +278,25 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
       page.closeDetail();
       fixture.detectChanges();
 
-      // THEN: the modal the template hid also released the flag, so the drawer is not stuck
-      expect(page.remindModalOpen()).toBe(false);
+      // THEN: the overlay the template hid also released the flag, so the detail is not stuck
+      expect(page.remindDrawerOpen()).toBe(false);
       expect(page.selectedStudentId()).toBeNull();
       http.expectNone(MANUAL_ALERTS);
     });
 
-    it('opens no modal and sends no inline notice without the permission', async () => {
+    it('opens no drawer and sends no inline notice without the permission', async () => {
       // GIVEN
       await openCourseWithAStudent([COURSE]);
       const page = fixture.componentInstance;
       const student = page.rows()[0];
 
       // WHEN
-      page.openRemindModal([student]);
+      page.openRemindDrawer([student]);
       page.onInlineSendNotice({ student, reason: 'Recordatorio' });
       fixture.detectChanges();
 
       // THEN
-      expect(page.remindModalOpen()).toBe(false);
+      expect(page.remindDrawerOpen()).toBe(false);
       expect(page.actions().map(action => action.id)).toEqual(['detail']);
       http.expectNone(MANUAL_ALERTS);
     });
@@ -305,7 +305,7 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
       // GIVEN
       await openCourseWithAStudent([COURSE, ALERTS_WRITE]);
       const page = fixture.componentInstance;
-      page.openRemindModal([page.rows()[0]]);
+      page.openRemindDrawer([page.rows()[0]]);
 
       // WHEN
       page.confirmRemindNotice('Recordatorio');

@@ -3,19 +3,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
-  ManualNoticeModalComponent,
+  ManualNoticeDrawerComponent,
   NOTICE_REASON_MAX_LENGTH,
-} from './manual-notice-modal.component';
+} from './manual-notice-drawer.component';
 
-describe('ManualNoticeModalComponent', () => {
-  let fixture: ComponentFixture<ManualNoticeModalComponent>;
-  let component: ManualNoticeModalComponent;
+describe('ManualNoticeDrawerComponent', () => {
+  let fixture: ComponentFixture<ManualNoticeDrawerComponent>;
+  let component: ManualNoticeDrawerComponent;
   let confirmedReason: string | null = null;
   let closedCalled = false;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ManualNoticeModalComponent],
+      imports: [ManualNoticeDrawerComponent],
       providers: [
         provideFakeI18n({
           'admin.teacherPanel.notice.reasonRequired': 'El motivo es obligatorio.',
@@ -31,7 +31,7 @@ describe('ManualNoticeModalComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(ManualNoticeModalComponent);
+    fixture = TestBed.createComponent(ManualNoticeDrawerComponent);
     component = fixture.componentInstance;
     confirmedReason = null;
     closedCalled = false;

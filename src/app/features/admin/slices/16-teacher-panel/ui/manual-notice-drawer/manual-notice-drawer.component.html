@@ -1,9 +1,10 @@
-<generic-modal
+<generic-drawer
   [open]="open()"
   [dismissable]="!sending()"
   [title]="'admin.teacherPanel.notice.title' | t"
   [subtitle]="studentName()"
   [closeLabel]="'admin.teacherPanel.notice.close' | t"
+  size="md"
   (closed)="onCancel()"
 >
   <generic-textarea
@@ -43,4 +44,4 @@
       }}
     </generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

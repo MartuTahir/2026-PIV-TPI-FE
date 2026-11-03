@@ -86,7 +86,7 @@ import {
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
-import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
+import { ManualNoticeDrawerComponent } from '../../ui/manual-notice-drawer/manual-notice-drawer.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
@@ -138,7 +138,7 @@ const PLATFORM_SCOPE = '*platform*';
     GenericTableCell,
     GenericTitle,
     HelpHintComponent,
-    ManualNoticeModalComponent,
+    ManualNoticeDrawerComponent,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelLivesHeartsComponent,
@@ -441,7 +441,7 @@ export class TeacherPanelPageComponent {
   });
 
   /**
-   * Students the reminder modal is about: one from a row, the whole list from the toolbar. They
+   * Students the reminder drawer is about: one from a row, the whole list from the toolbar. They
    * belong to what is on screen (a course, or the whole platform), so asking for another empties them.
    */
   readonly remindStudents = linkedSignal<string | undefined, readonly StudentRowView[]>({
@@ -450,13 +450,13 @@ export class TeacherPanelPageComponent {
   });
 
   /**
-   * Course the modal sends to, and what was on screen when it opened: the notice only goes out
+   * Course the drawer sends to, and what was on screen when it opened: the notice only goes out
    * while the same course (or the same panel of the platform) is still on screen.
    */
   private remindCourseId: string | null = null;
   private remindScope: string | undefined = undefined;
 
-  /** What the modal shows as the recipient: the student's name, or how many students. */
+  /** What the drawer shows as the recipient: the student's name, or how many students. */
   readonly remindRecipientLabel = computed(() => {
     this.i18n.lang();
     const students = this.remindStudents();
@@ -497,17 +497,17 @@ export class TeacherPanelPageComponent {
   /** Most students one notice can name, exposed for the note that explains the limit. */
   readonly noticeListMax = MANUAL_ALERT_MAX_SELECTED_STUDENTS;
 
-  /** Whether the reminder modal is open; asking for another course (or the platform) closes it. */
-  readonly remindModalOpen = linkedSignal<string | undefined, boolean>({
+  /** Whether the reminder drawer is open; asking for another course (or the platform) closes it. */
+  readonly remindDrawerOpen = linkedSignal<string | undefined, boolean>({
     source: () => this.scope(),
     computation: () => false,
   });
 
-  /** Whether a notice of the modal is in flight. */
+  /** Whether a notice of the drawer is in flight. */
   readonly remindSending = signal(false);
 
   /**
-   * Idempotency key generated when the modal opens. A retry of the same notice keeps it; another
+   * Idempotency key generated when the drawer opens. A retry of the same notice keeps it; another
    * reason, list or course gets a new one, or the backend would answer 409 for the changed body.
    */
   readonly remindIdempotencyKey = signal('');
@@ -525,16 +525,16 @@ export class TeacherPanelPageComponent {
   readonly inlineNoticeSent = signal(0);
 
   /**
-   * Losing `backoffice.alerts.write` with the modal open hides it through the template, and a hidden
-   * modal cannot emit `closed`, so the flag stayed set and the student detail could never close.
-   * Clearing it here leaves the page as if the teacher had closed the modal, retry key included.
+   * Losing `backoffice.alerts.write` with the drawer open hides it through the template, and a hidden
+   * drawer cannot emit `closed`, so the flag stayed set and the student detail could never close.
+   * Clearing it here leaves the page as if the teacher had closed the drawer, retry key included.
    */
-  private readonly dropRemindModalWithoutThePermission = effect(() => {
-    if (this.canSendNotices() || !this.remindModalOpen()) {
+  private readonly dropRemindDrawerWithoutThePermission = effect(() => {
+    if (this.canSendNotices() || !this.remindDrawerOpen()) {
       return;
     }
     untracked(() => {
-      this.remindModalOpen.set(false);
+      this.remindDrawerOpen.set(false);
       this.remindStudents.set([]);
       this.remindIdempotencyKey.set('');
       this.remindPayload = null;
@@ -841,7 +841,7 @@ export class TeacherPanelPageComponent {
     if (event.action.id === REMIND_ACTION) {
       const student = this.studentRow(event.row);
       if (student) {
-        this.openRemindModal([student]);
+        this.openRemindDrawer([student]);
       }
     }
   }
@@ -859,17 +859,17 @@ export class TeacherPanelPageComponent {
   }
 
   closeDetail(): void {
-    if (this.remindModalOpen()) {
+    if (this.remindDrawerOpen()) {
       return;
     }
     this.selectedStudentId.set(null);
   }
 
   /**
-   * Opens the reminder modal for students of one course: on the platform, the course of the row.
+   * Opens the reminder drawer for students of one course: on the platform, the course of the row.
    * Without permission to send notices, or with students of more than one course, it does not open.
    */
-  openRemindModal(students: readonly StudentRowView[]): void {
+  openRemindDrawer(students: readonly StudentRowView[]): void {
     if (students.length === 0 || !this.canSendNotices()) {
       return;
     }
@@ -882,14 +882,14 @@ export class TeacherPanelPageComponent {
     this.remindScope = this.scope();
     this.remindIdempotencyKey.set(crypto.randomUUID());
     this.remindPayload = null;
-    this.remindModalOpen.set(true);
+    this.remindDrawerOpen.set(true);
   }
 
-  closeRemindModal(): void {
+  closeRemindDrawer(): void {
     if (this.remindSending()) {
       return;
     }
-    this.remindModalOpen.set(false);
+    this.remindDrawerOpen.set(false);
     this.remindIdempotencyKey.set('');
     this.remindPayload = null;
   }
@@ -952,9 +952,9 @@ export class TeacherPanelPageComponent {
   }
 
   confirmRemindNotice(reason: string): void {
-    // The permission can be taken away while the modal is open: nothing is sent and it closes.
+    // The permission can be taken away while the drawer is open: nothing is sent and it closes.
     if (!this.canSendNotices()) {
-      this.closeRemindModal();
+      this.closeRemindDrawer();
       return;
     }
     const students = this.remindStudents();
@@ -962,10 +962,10 @@ export class TeacherPanelPageComponent {
     if (students.length === 0 || !currentCourse || this.remindSending()) {
       return;
     }
-    // Another course (or the platform) on screen than the one the modal was opened on: its students
-    // are not the ones on screen now, so nothing is sent and the modal closes.
+    // Another course (or the platform) on screen than the one the drawer was opened on: its students
+    // are not the ones on screen now, so nothing is sent and the drawer closes.
     if (this.remindScope !== this.scope()) {
-      this.closeRemindModal();
+      this.closeRemindDrawer();
       return;
     }
 
@@ -1001,7 +1001,7 @@ export class TeacherPanelPageComponent {
       .subscribe({
         next: () => {
           this.remindSending.set(false);
-          this.remindModalOpen.set(false);
+          this.remindDrawerOpen.set(false);
           this.remindIdempotencyKey.set('');
           this.remindPayload = null;
           this.toastService.success(

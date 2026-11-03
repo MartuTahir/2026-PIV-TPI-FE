@@ -2907,7 +2907,7 @@ describe('TeacherPanelPageComponent', () => {
     });
   });
 
-  describe('manual notice modal', () => {
+  describe('manual notice drawer', () => {
     beforeEach(() => {
       // A PROFESSOR may send notices (`backoffice.alerts.write` by its role while there is no snapshot).
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -2952,7 +2952,7 @@ describe('TeacherPanelPageComponent', () => {
       ...overrides,
     });
 
-    it('openRemindModal_whenTriggeredByDetail_opensModalAndSetsStudent', async () => {
+    it('openRemindDrawer_whenTriggeredByDetail_opensTheDrawerAndSetsStudent', async () => {
       // GIVEN
       openCourse();
       await answer(panel());
@@ -2960,39 +2960,39 @@ describe('TeacherPanelPageComponent', () => {
       const testStudent = testRow();
 
       // WHEN
-      comp.openRemindModal([testStudent]);
+      comp.openRemindDrawer([testStudent]);
 
       // THEN
-      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindDrawerOpen()).toBe(true);
       expect(comp.remindStudents()).toEqual([testStudent]);
     });
 
-    it('closeRemindModal_whenNotSending_closesModal', () => {
+    it('closeRemindDrawer_whenNotSending_closesTheDrawer', () => {
       // GIVEN
       const comp = fixture.componentInstance;
-      comp.remindModalOpen.set(true);
+      comp.remindDrawerOpen.set(true);
 
       // WHEN
-      comp.closeRemindModal();
+      comp.closeRemindDrawer();
 
       // THEN
-      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
     });
 
-    it('closeRemindModal_whenSending_keepsModalOpen', () => {
+    it('closeRemindDrawer_whenSending_keepsTheDrawerOpen', () => {
       // GIVEN
       const comp = fixture.componentInstance;
-      comp.remindModalOpen.set(true);
+      comp.remindDrawerOpen.set(true);
       comp.remindSending.set(true);
 
       // WHEN
-      comp.closeRemindModal();
+      comp.closeRemindDrawer();
 
       // THEN
-      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindDrawerOpen()).toBe(true);
     });
 
-    it('confirmRemindNotice_whenSuccessful_dispatchesNoticeAndClosesModal', async () => {
+    it('confirmRemindNotice_whenSuccessful_dispatchesNoticeAndClosesTheDrawer', async () => {
       // GIVEN
       const toastService = TestBed.inject(ToastService);
       const toastSpy = vi.spyOn(toastService, 'success');
@@ -3000,7 +3000,7 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
-      comp.openRemindModal([testStudent]);
+      comp.openRemindDrawer([testStudent]);
       const keyBeforeSend = comp.remindIdempotencyKey();
 
       // WHEN
@@ -3031,7 +3031,7 @@ describe('TeacherPanelPageComponent', () => {
       });
 
       expect(comp.remindSending()).toBe(false);
-      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
       expect(comp.remindIdempotencyKey()).toBe('');
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
     });
@@ -3044,7 +3044,7 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
-      comp.openRemindModal([testStudent]);
+      comp.openRemindDrawer([testStudent]);
       const initialKey = comp.remindIdempotencyKey();
 
       // WHEN - first try fails
@@ -3054,11 +3054,11 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(comp.remindSending()).toBe(false);
-      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindDrawerOpen()).toBe(true);
       expect(comp.remindIdempotencyKey()).toBe(initialKey);
       expect(String(toastErrorSpy.mock.calls[0][0])).toContain('admin.teacherPanel.notice.failed');
 
-      // WHEN - retry within the same modal session
+      // WHEN - retry within the same drawer session
       comp.confirmRemindNotice('Error test');
       const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
 
@@ -3076,18 +3076,18 @@ describe('TeacherPanelPageComponent', () => {
         replayed: false,
       });
       expect(comp.remindSending()).toBe(false);
-      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
       expect(comp.remindIdempotencyKey()).toBe('');
     });
 
-    it('closeDetail_whenRemindModalIsOpen_doesNotCloseDrawer', async () => {
+    it('closeDetail_whenTheRemindDrawerIsOpen_keepsTheDetailOpen', async () => {
       // GIVEN
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
       comp.selectedStudentId.set('stu-1');
-      comp.openRemindModal([testStudent]);
+      comp.openRemindDrawer([testStudent]);
 
       // WHEN
       comp.closeDetail();
@@ -3133,7 +3133,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.canNoticeList()).toBe(false);
     });
 
-    it('onTableAction_remindOnARow_opensTheModalForThatStudentOnly', async () => {
+    it('onTableAction_remindOnARow_opensTheDrawerForThatStudentOnly', async () => {
       // GIVEN
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       openCourse();
@@ -3145,7 +3145,7 @@ describe('TeacherPanelPageComponent', () => {
       comp.onTableAction({ row, action: { id: 'remind', label: 'Enviar recordatorio' } });
 
       // THEN
-      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindDrawerOpen()).toBe(true);
       expect(comp.remindStudents().map(student => student.studentId)).toEqual([String(row['id'])]);
     });
 
@@ -3158,7 +3158,7 @@ describe('TeacherPanelPageComponent', () => {
       const comp = fixture.componentInstance;
       const listed = comp.rows().map(row => row.studentId);
       expect(comp.canNoticeList()).toBe(true);
-      comp.openRemindModal(comp.rows());
+      comp.openRemindDrawer(comp.rows());
 
       // WHEN
       comp.confirmRemindNotice('Recordatorio para todos');
@@ -3170,7 +3170,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(body.recipients).toBe('SELECTED');
       expect(body.message).toBe('Recordatorio para todos');
       req.flush(FLUSHED_ALERT);
-      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sentMany');
     });
 
@@ -3179,12 +3179,12 @@ describe('TeacherPanelPageComponent', () => {
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
-      comp.openRemindModal([comp.rows()[0]]);
+      comp.openRemindDrawer([comp.rows()[0]]);
       comp.confirmRemindNotice('Primer texto');
       const first = http.expectOne('/api/backoffice/reports/alerts/manual');
       const firstKey = first.request.headers.get('Idempotency-Key');
       first.error(new ProgressEvent('error'));
-      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindDrawerOpen()).toBe(true);
 
       // WHEN: the teacher edits the text and sends again
       comp.confirmRemindNotice('Texto corregido');
@@ -3206,19 +3206,19 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     it('confirmRemindNotice_afterAnotherCourseIsRequested_sendsNothingForTheOldStudents', async () => {
-      // GIVEN: the modal opened on CURS-1 with its students
+      // GIVEN: the drawer opened on CURS-1 with its students
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
-      comp.openRemindModal(comp.rows());
+      comp.openRemindDrawer(comp.rows());
 
-      // WHEN: the browser history takes the page to CURS-2 with the modal open
+      // WHEN: the browser history takes the page to CURS-2 with the drawer open
       fixture.componentRef.setInput('courseId', 'CURS-2');
       fixture.detectChanges();
       comp.confirmRemindNotice('Recordatorio para todos');
 
-      // THEN: the modal is closed and no notice of CURS-1 students goes to CURS-2
-      expect(comp.remindModalOpen()).toBe(false);
+      // THEN: the drawer is closed and no notice of CURS-1 students goes to CURS-2
+      expect(comp.remindDrawerOpen()).toBe(false);
       expect(comp.remindStudents()).toEqual([]);
       http.expectNone('/api/backoffice/reports/alerts/manual');
       http
@@ -3227,22 +3227,22 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     it('confirmRemindNotice_whenTheCourseChangedButTheStudentsWereKept_sendsNothing', async () => {
-      // GIVEN: the modal opened on CURS-1
+      // GIVEN: the drawer opened on CURS-1
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
       const students = comp.rows();
-      comp.openRemindModal(students);
+      comp.openRemindDrawer(students);
       fixture.componentRef.setInput('courseId', 'CURS-2');
       fixture.detectChanges();
 
-      // WHEN: something puts the old selection back without reopening the modal
+      // WHEN: something puts the old selection back without reopening the drawer
       comp.remindStudents.set(students);
       comp.confirmRemindNotice('Recordatorio');
 
       // THEN: the course it was opened on is no longer on screen, so nothing is sent
       http.expectNone('/api/backoffice/reports/alerts/manual');
-      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
       http
         .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
         .flush(panel({ courseId: 'CURS-2' }));
@@ -3272,7 +3272,7 @@ describe('TeacherPanelPageComponent', () => {
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
-      comp.openRemindModal(comp.rows());
+      comp.openRemindDrawer(comp.rows());
       comp.confirmRemindNotice('Recordatorio');
       const first = http.expectOne('/api/backoffice/reports/alerts/manual');
       const firstKey = first.request.headers.get('Idempotency-Key');
@@ -3580,7 +3580,7 @@ describe('TeacherPanelPageComponent', () => {
       comp.onInlineSendNotice({ student: testStudent, reason: 'Doble envio' });
       comp.onInlineSendNotice({ student: testStudent, reason: 'Doble envio' });
 
-      // THEN: one request, and the modal keeps its own state
+      // THEN: one request, and the drawer keeps its own state
       const req = http.expectOne('/api/backoffice/reports/alerts/manual');
       expect(comp.inlineNoticeSending()).toBe(true);
       expect(comp.remindSending()).toBe(false);
@@ -3634,8 +3634,8 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
       expect(comp.inlineNoticeSending()).toBe(false);
-      // The inline send leaves the modal untouched: still closed, and only one request went out.
-      expect(comp.remindModalOpen()).toBe(false);
+      // The inline send leaves the drawer untouched: still closed, and only one request went out.
+      expect(comp.remindDrawerOpen()).toBe(false);
     });
 
     it('openComparator_opensComparatorDrawer', async () => {
@@ -3855,7 +3855,7 @@ describe('TeacherPanelPageComponent', () => {
         createdAt: '2026-10-27T12:00:00Z',
         replayed: false,
       });
-      expect(page.remindModalOpen()).toBe(false);
+      expect(page.remindDrawerOpen()).toBe(false);
     });
 
     it('canNoticeList_whenThePanelMixesCourses_isNotOfferedAndExplainsWhy', async () => {
@@ -3876,10 +3876,10 @@ describe('TeacherPanelPageComponent', () => {
       const page = fixture.componentInstance;
 
       // WHEN
-      page.openRemindModal(page.rows());
+      page.openRemindDrawer(page.rows());
 
       // THEN
-      expect(page.remindModalOpen()).toBe(false);
+      expect(page.remindDrawerOpen()).toBe(false);
       http.expectNone('/api/backoffice/reports/alerts/manual');
     });
 

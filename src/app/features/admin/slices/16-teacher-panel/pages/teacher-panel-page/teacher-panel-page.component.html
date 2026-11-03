@@ -149,7 +149,7 @@
               variant="secondary"
               size="sm"
               type="button"
-              (click)="openRemindModal(rows())"
+              (click)="openRemindDrawer(rows())"
             >
               <generic-icon name="edit" tone="primary" />
               {{ 'admin.teacherPanel.page.noticeList' | t: { count: rows().length } }}
@@ -281,13 +281,13 @@
     (sendNotice)="onInlineSendNotice($event)"
   />
 
-  <!-- Hidden as soon as the permission to send notices goes away, even with the modal open. -->
-  <app-manual-notice-modal
-    [open]="remindModalOpen() && canSendNotices()"
+  <!-- Hidden as soon as the permission to send notices goes away, even with the drawer open. -->
+  <app-manual-notice-drawer
+    [open]="remindDrawerOpen() && canSendNotices()"
     [studentName]="remindRecipientLabel()"
     [suggestedReason]="'admin.teacherPanel.notice.suggested' | t"
     [sending]="remindSending()"
-    (closed)="closeRemindModal()"
+    (closed)="closeRemindDrawer()"
     (confirmed)="confirmRemindNotice($event)"
   />
 

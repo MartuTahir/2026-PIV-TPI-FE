@@ -25,7 +25,7 @@ import { StudentRowView, livesSourceNoteKey } from '../../data-access/teacher-pa
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n';
 import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
-import { NOTICE_REASON_MAX_LENGTH } from '../manual-notice-modal/manual-notice-modal.component';
+import { NOTICE_REASON_MAX_LENGTH } from '../manual-notice-drawer/manual-notice-drawer.component';
 
 /**
  * Everything the panel knows about one student (HU12), in a dialog: who they are, their challenges
