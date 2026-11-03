@@ -33,6 +33,7 @@ import {
   filtersToQuery,
   periodProblem,
   sameDashboardFilters,
+  upcomingStartOf,
 } from '../../data-access/cohort-dashboard-filters';
 import {
   CohortDashboardStudentService,
@@ -65,6 +66,11 @@ export interface CohortDashboardFiltersState {
   readonly draft: WritableSignal<CohortDashboardFilters>;
   /** The period the reads ask for: always a valid one. */
   readonly period: Signal<XpWeekRange>;
+  /**
+   * First day of the cohort, `YYYY-MM-DD`, while it is after `today`; `null` once it started or
+   * while its dates are not known. Until then the period has no classes or XP to show.
+   */
+  readonly upcomingStart: Signal<string | null>;
   readonly roster: DashboardBlock<readonly CohortDashboardStudentOption[]>;
   readonly students: Signal<readonly CohortDashboardStudentOption[]>;
   /** The student the numbers are filtered by; `null` for the whole cohort. */
@@ -281,6 +287,7 @@ export function createCohortDashboardFilters(
     defaults,
     draft,
     period,
+    upcomingStart: computed(() => upcomingStartOf(today, dates())),
     roster: {
       state: rosterState,
       data: students,

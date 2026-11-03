@@ -79,7 +79,8 @@ function cohortDay(value: string | null | undefined): string | null {
  * - Without a readable start: the last twelve ISO weeks, the period the tab always had.
  * - Without an end: up to today.
  * - Not started yet: only today, since no day of the cohort can be asked; it moves on its own
- *   once the cohort starts.
+ *   once the cohort starts. The toolbar says when it starts (see `upcomingStartOf`), since the
+ *   blocks of the period have nothing to show until then.
  *
  * @param today latest day that may be asked, `YYYY-MM-DD` in the student zone
  * @param cohort the days of the cohort, or `null` while they are not known
@@ -97,6 +98,20 @@ export function defaultPeriod(today: string, cohort?: CohortDates | null): XpWee
   const from = start > earliest ? start : earliest;
   // A cohort that has not started (or a start after its end) leaves a period of one day.
   return { from: from < to ? from : to, to };
+}
+
+/**
+ * The first day of a cohort that has not started yet, so the toolbar can say why the period has
+ * no classes or XP.
+ *
+ * @param today latest day that may be asked, `YYYY-MM-DD` in the student zone
+ * @param cohort the days of the cohort, or `null` while they are not known
+ * @returns the first day, `YYYY-MM-DD`, when it comes after `today`; `null` otherwise or when
+ *   either day cannot be read
+ */
+export function upcomingStartOf(today: string, cohort?: CohortDates | null): string | null {
+  const start = cohortDay(cohort?.startDate);
+  return start && dayNumber(today) !== null && start > today ? start : null;
 }
 
 /**

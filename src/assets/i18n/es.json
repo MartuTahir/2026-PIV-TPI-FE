@@ -31430,6 +31430,7 @@
           "student": "Alumno",
           "wholeCohort": "Toda la cohorte",
           "studentNotFound": "El alumno del enlace no está en esta cohorte: te mostramos toda la cohorte.",
+          "upcomingStart": "La cohorte empieza el {{ date }}. Hasta entonces no hay clases ni XP del período; la matrícula y el equipo ya se ven.",
           "studentsLoading": "Cargando alumnos…",
           "studentsError": {
             "title": "No pudimos cargar los alumnos",

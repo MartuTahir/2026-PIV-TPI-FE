@@ -31430,6 +31430,7 @@
           "student": "Student",
           "wholeCohort": "Whole cohort",
           "studentNotFound": "The student in the link isn't in this cohort: showing the whole cohort.",
+          "upcomingStart": "The cohort starts on {{ date }}. Until then there are no classes or XP in the period; enrollment and staff are already shown.",
           "studentsLoading": "Loading students…",
           "studentsError": {
             "title": "We couldn't load the students",

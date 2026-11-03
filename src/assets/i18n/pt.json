@@ -31562,6 +31562,7 @@
           "student": "Aluno",
           "wholeCohort": "Toda a coorte",
           "studentNotFound": "O aluno do link não está nesta coorte: mostramos toda a coorte.",
+          "upcomingStart": "A coorte começa em {{ date }}. Até lá não há aulas nem XP no período; a matrícula e a equipe já aparecem.",
           "studentsLoading": "Carregando alunos…",
           "studentsError": {
             "title": "Não conseguimos carregar os alunos",

@@ -146,6 +146,31 @@ describe('CohortDashboardFiltersComponent', () => {
     ).not.toBe('alert');
   });
 
+  it('filters_cohortNotStartedYet_saysWhenItStartsQuietly', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('upcomingStart', '2026-11-10');
+    render();
+
+    // THEN
+    const callout = el().querySelector('generic-callout.upcoming-start');
+    const date = TestBed.inject(RegionalFormatService).date('2026-11-10', 'UTC');
+    expect(callout?.textContent).toContain(`La cohorte empieza el ${date}.`);
+    expect(callout?.textContent).toContain('la matrícula y el equipo ya se ven');
+    expect(
+      callout?.getAttribute('role') ?? callout?.querySelector('[role]')?.getAttribute('role'),
+    ).not.toBe('alert');
+  });
+
+  it('filters_cohortAlreadyStarted_saysNothingAboutItsStart', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('upcomingStart', null);
+    render();
+
+    // THEN
+    expect(el().querySelector('generic-callout')).toBeNull();
+    expect(text()).not.toContain('La cohorte empieza');
+  });
+
   it('filters_reset_emitsTheDefaultsAndIsOffWhileTheyAreShown', () => {
     // GIVEN
     render({ studentId: 'student-1', from: '2026-09-01', to: '2026-09-30' });

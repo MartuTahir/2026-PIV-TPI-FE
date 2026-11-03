@@ -17,6 +17,7 @@
     [studentsForbidden]="filters.roster.forbidden()"
     [progressLink]="filters.progressLink()"
     [studentNotFound]="filters.studentNotFound()"
+    [upcomingStart]="filters.upcomingStart()"
     (filtersChange)="filters.change($event)"
     (retryStudents)="filters.roster.reload()"
   />

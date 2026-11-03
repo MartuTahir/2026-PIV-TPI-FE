@@ -5,6 +5,7 @@ import {
   filtersToQuery,
   periodProblem,
   sameDashboardFilters,
+  upcomingStartOf,
 } from './cohort-dashboard-filters';
 
 /** A Tuesday: the current ISO week started on Monday 2026-10-26. */
@@ -114,6 +115,45 @@ describe('defaultDashboardFilters with the dates of the cohort', () => {
     expect(defaultDashboardFilters(TODAY, { startDate: 'soon', endDate: '2026-12-01' })).toEqual(
       defaultDashboardFilters(TODAY),
     );
+  });
+});
+
+describe('upcomingStartOf', () => {
+  it('upcomingStartOf_cohortStartingTomorrow_isItsFirstDay', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: '2026-10-28', endDate: '2027-03-01' })).toBe(
+      '2026-10-28',
+    );
+  });
+
+  it('upcomingStartOf_startWithATime_isItsDay', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: '2026-11-10T00:00:00Z' })).toBe('2026-11-10');
+  });
+
+  it('upcomingStartOf_cohortStartingToday_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: TODAY, endDate: '2027-03-01' })).toBeNull();
+  });
+
+  it('upcomingStartOf_cohortAlreadyStarted_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: '2026-03-01', endDate: '2026-07-15' })).toBeNull();
+  });
+
+  it('upcomingStartOf_withoutAReadableStart_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY)).toBeNull();
+    expect(upcomingStartOf(TODAY, null)).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: null, endDate: '2027-03-01' })).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: '' })).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: 'soon' })).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: '2027-02-30' })).toBeNull();
+  });
+
+  it('upcomingStartOf_unreadableToday_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf('', { startDate: '2026-11-10' })).toBeNull();
   });
 });
 
