@@ -33123,6 +33123,8 @@
         "none": "Sem recurso",
         "appealed": "Com recurso"
       },
+      "version": "Versão",
+      "versionOption": "Versão {{ number }} ({{ attempts }} tentativas)",
       "question": "Pergunta",
       "allQuestions": "Todas as perguntas",
       "questionOption": "Pergunta {{ number }}: {{ statement }} ({{ count }})",
@@ -33154,7 +33156,7 @@
     },
     "emptyTitle": "Sem respostas para retificar",
     "emptyDescription": "Este desafio ainda não tem respostas abertas ou curtas com nota registrada.",
-    "missingContent": "Este desafio não tem um questionário associado.",
+    "noAttemptedVersions": "Nenhuma versão do questionário tem tentativas neste curso.",
     "saved": "A nota retificada foi registrada.",
     "back": "Voltar às entregas",
     "loadError": "Não foi possível carregar as respostas. Tente novamente.",
