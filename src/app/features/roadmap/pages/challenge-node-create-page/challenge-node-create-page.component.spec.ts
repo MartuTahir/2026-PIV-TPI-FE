@@ -705,7 +705,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(http.match(request => request.method !== 'GET')).toEqual([]);
   });
 
-  it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {
+  it('keeps the challenges and the units of the rule apart while they are picked one by one', () => {
     const options = {
       sections: [],
       elements: [
@@ -717,17 +717,15 @@ describe('ChallengeNodeCreatePageComponent', () => {
       options as unknown as ReturnType<typeof page.prerequisiteOptions>,
     );
 
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
-    page.pickPrerequisites('node', ['none', 'node-a']);
-    page.pickPrerequisites('section', ['none', 'unit-b']);
+    page.togglePrerequisite('node-a');
+    page.togglePrerequisite('unit-b');
     expect(page.prerequisiteNodeIds()).toEqual(['node-a']);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
 
-    page.pickPrerequisites('node', ['node-a', 'none']);
+    page.togglePrerequisite('node-a');
 
     expect(page.prerequisiteNodeIds()).toEqual([]);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
   });
 
   it('reviews the unlock rule in its own groups: the nodes, then the units, only those chosen', () => {

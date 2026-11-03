@@ -398,21 +398,11 @@
                   stack
                 >
                   <div class="cn-stack cn-fill">
-                    <app-multi-select-dropdown
-                      [label]="'challengeNodeCreate.course.pickChallenges' | t"
-                      [options]="prerequisiteNodeOptions()"
-                      [selected]="prerequisiteNodeSelection()"
-                      [emptyLabel]="'challengeNodeCreate.course.noNode' | t"
-                      [showNames]="true"
-                      (selectionChange)="pickPrerequisites('node', $event)"
-                    />
-                    <app-multi-select-dropdown
-                      [label]="'challengeNodeCreate.course.pickUnits' | t"
-                      [options]="prerequisiteUnitOptions()"
-                      [selected]="prerequisiteUnitSelection()"
-                      [emptyLabel]="'challengeNodeCreate.course.noUnit' | t"
-                      [showNames]="true"
-                      (selectionChange)="pickPrerequisites('section', $event)"
+                    <!-- The same picker as the «Prerrequisitos» step of a content node. -->
+                    <app-prerequisite-finder
+                      [sections]="prerequisiteOptions().sections"
+                      [selected]="prerequisiteIds()"
+                      (toggled)="togglePrerequisite($event)"
                     />
                     <!-- What the student finishes first: the rule as it will be saved. -->
                     <div

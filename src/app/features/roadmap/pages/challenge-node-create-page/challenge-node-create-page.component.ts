@@ -63,8 +63,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
-import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
-import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
 import {
@@ -151,10 +149,8 @@ import {
   type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import {
-  prerequisiteOptionsForNewNode,
-  type PrerequisiteSection,
-} from '../../domain/prerequisite-options';
+import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
+import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options';
 import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
 import {
   AllowedItemsPickerComponent,
@@ -291,8 +287,6 @@ const MAX_RECOVERED_LIVES = 3;
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 /** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
 const MAX_XP = 1000;
-/** Value of «No challenge» / «No unit» in the prerequisite selects: it empties the select. */
-const NO_PREREQUISITE = 'none';
 
 /** A large figure of the review: a value with its label. */
 interface ReviewStat {
@@ -372,7 +366,7 @@ const NOTHING_SAVED: Progress = {
     Icon3dComponent,
     LanguageCatalogNoticeComponent,
     PageComponent,
-    MultiSelectDropdownComponent,
+    PrerequisiteFinderComponent,
     NgTemplateOutlet,
     SearchableSelectComponent,
     TPipe,
@@ -760,51 +754,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly prerequisiteById = computed(
     () => new Map(this.prerequisiteOptions().elements.map(element => [element.id, element])),
   );
-  /** The chosen challenges (nodes) and units, each in its own select; one rule holds both. */
+  /** The chosen challenges (nodes) and units, told apart for the review; one rule holds both. */
   readonly prerequisiteNodeIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'node'),
   );
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
-  );
-  /** «No challenge» first, then every node the rule can require, with the unit it lives in. */
-  readonly prerequisiteNodeOptions = computed<MultiSelectOption[]>(() => {
-    this.i18n.lang();
-    const options: MultiSelectOption[] = [
-      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noNode') },
-    ];
-    const walk = (sections: readonly PrerequisiteSection[]): void => {
-      for (const section of sections) {
-        for (const node of section.nodes) {
-          if (!node.blocked) {
-            options.push({ value: node.id, label: `${node.name} · ${section.element.name}` });
-          }
-        }
-        walk(section.sections);
-      }
-    };
-    walk(this.prerequisiteOptions().sections);
-    return options;
-  });
-  /** «No unit» first, then every unit or subsection the node can wait for. */
-  readonly prerequisiteUnitOptions = computed<MultiSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noUnit') },
-      ...this.prerequisiteOptions()
-        .elements.filter(element => element.kind === 'section' && !element.blocked)
-        .map(element => ({
-          value: element.id,
-          label: element.path ? `${element.path} › ${element.name}` : element.name,
-        })),
-    ];
-  });
-  /** What each select shows as chosen: «No challenge» / «No unit» while it holds nothing. */
-  readonly prerequisiteNodeSelection = computed(() =>
-    this.prerequisiteNodeIds().length ? this.prerequisiteNodeIds() : [NO_PREREQUISITE],
-  );
-  readonly prerequisiteUnitSelection = computed(() =>
-    this.prerequisiteUnitIds().length ? this.prerequisiteUnitIds() : [NO_PREREQUISITE],
   );
   /** What the student has to finish first, in the order it was chosen. */
   readonly prerequisiteSummary = computed(() => {
@@ -1631,21 +1586,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.prerequisiteIds.update(ids =>
       ids.includes(id) ? ids.filter(existing => existing !== id) : [...ids, id],
     );
-  }
-
-  /**
-   * A select of prerequisites changed. Ticking «No challenge» / «No unit» on its own empties that
-   * select; anything else keeps the real choices. The other select is left as it was.
-   */
-  pickPrerequisites(kind: 'node' | 'section', values: string[]): void {
-    const current = kind === 'node' ? this.prerequisiteNodeIds() : this.prerequisiteUnitIds();
-    const chosen = values.filter(value => value !== NO_PREREQUISITE);
-    const onlyNoneTicked =
-      values.includes(NO_PREREQUISITE) && current.length > 0 && chosen.length === current.length;
-    const kept = this.prerequisiteIds().filter(
-      id => this.prerequisiteById().get(id)?.kind !== kind,
-    );
-    this.prerequisiteIds.set([...kept, ...(onlyNoneTicked ? [] : chosen)]);
   }
 
   setSource(value: string): void {
