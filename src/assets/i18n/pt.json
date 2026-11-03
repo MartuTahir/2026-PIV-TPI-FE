@@ -5523,7 +5523,8 @@
       "status": {
         "active": "Ativa",
         "expired": "Vencida",
-        "revoked": "Revogada"
+        "revoked": "Revogada",
+        "unknown": "Desconhecido"
       },
       "mode": {
         "readOnly": "Somente leitura",
@@ -6134,6 +6135,8 @@
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
+      "error": "Não foi possível carregar a prévia",
+      "retry": "Tentar novamente",
       "emptyTitle": "Sem perguntas",
       "empty": "Este conteúdo ainda não tem perguntas para mostrar.",
       "forbidden": "Você não tem permissão para abrir a prévia deste questionário.",
@@ -9388,7 +9391,8 @@
         "sending": "Entregando sua tentativa…",
         "waitingItems": "Verificando o que aconteceu com seus itens…",
         "seeResult": "Ver o resultado sem esperar",
-        "title": "Entrega realizada com sucesso!"
+        "title": "Entrega realizada com sucesso!",
+        "text": "Sua resposta foi enviada."
       },
       "review": {
         "title": "Minhas respostas",
@@ -18661,6 +18665,7 @@
       "publishing": "Publicando recurso",
       "uploadingHint": "Estamos carregando e confirmando o recurso. Não feche esta página.",
       "addTitle": "Adicionar um recurso",
+      "back": "Voltar",
       "urlLabel": "Endereço da web",
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
@@ -22901,6 +22906,7 @@
     "historyTitle": "Histórico de correção auditado",
     "historyLoading": "Carregando histórico...",
     "errorTitle": "Não foi possível concluir a correção",
+    "settledTitle": "Correção salva",
     "historyLoadError": "Não foi possível carregar o histórico desta correção. Tente consultar novamente.",
     "historyEmptyTitle": "Sem histórico registrado",
     "historyEmptyDescription": "Esta correção não registra mudanças de nota anteriores.",
@@ -23384,6 +23390,7 @@
   "challengeItemRecap": {
     "title": "Seus itens depois do desafio",
     "intro": "Assim ficaram os itens que você levou ao desafio.",
+    "continueToSummary": "Continuar para o resumo",
     "itemNames": {
       "ABSORB_FAILURE": "Escudo",
       "BOOST_XP": "Potencializador de XP",

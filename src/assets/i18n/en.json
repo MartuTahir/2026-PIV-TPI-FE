@@ -5523,7 +5523,8 @@
       "status": {
         "active": "Active",
         "expired": "Expired",
-        "revoked": "Revoked"
+        "revoked": "Revoked",
+        "unknown": "Unknown"
       },
       "mode": {
         "readOnly": "Read only",
@@ -6134,6 +6135,8 @@
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
       "errorDescription": "We could not load the preview. Try again.",
+      "error": "Could not load the preview",
+      "retry": "Retry",
       "emptyTitle": "No questions",
       "empty": "This content has no questions to show yet.",
       "forbidden": "You do not have permission to preview this quiz.",
@@ -9388,7 +9391,8 @@
         "sending": "Submitting your attempt…",
         "waitingItems": "Checking what happened to your items…",
         "seeResult": "See the result without waiting",
-        "title": "Submitted!"
+        "title": "Submitted!",
+        "text": "Your answer was submitted."
       },
       "review": {
         "title": "My answers",
@@ -18585,6 +18589,7 @@
       "publishing": "Publishing resource",
       "uploadingHint": "We're uploading and confirming the resource. Don't close this page.",
       "addTitle": "Add a resource",
+      "back": "Back",
       "urlLabel": "Web address",
       "urlPlaceholder": "https://…",
       "type": "Resource type",
@@ -22901,6 +22906,7 @@
     "historyTitle": "Audited grading history",
     "historyLoading": "Loading history...",
     "errorTitle": "We could not complete grading",
+    "settledTitle": "Correction saved",
     "historyLoadError": "We could not load the history for this grading. Retry the query.",
     "historyEmptyTitle": "No history recorded",
     "historyEmptyDescription": "This grading has no previous grade changes.",
@@ -23384,6 +23390,7 @@
   "challengeItemRecap": {
     "title": "Your items after the challenge",
     "intro": "This is what happened to the items you brought into the challenge.",
+    "continueToSummary": "Continue to summary",
     "itemNames": {
       "ABSORB_FAILURE": "Shield",
       "BOOST_XP": "XP boost",
