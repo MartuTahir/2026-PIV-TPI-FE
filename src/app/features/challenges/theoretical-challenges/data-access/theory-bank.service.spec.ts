@@ -177,12 +177,13 @@ describe('TheoryBankService', () => {
     expect(questions.map(question => question.itemId)).toEqual([1, 2]);
     const requests = httpStub.get.mock.calls as unknown as [
       string,
-      { params: Record<string, string | number> },
+      { params: Record<string, string | number>; context: HttpContext },
     ][];
     expect(requests.map(([, options]) => options.params)).toEqual([
       { page: 0, size: 50, cohortId: 'source-course' },
       { page: 1, size: 50, cohortId: 'source-course' },
     ]);
+    expect(requests.every(([, options]) => options.context.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
   it('ignores a negative page', () => {

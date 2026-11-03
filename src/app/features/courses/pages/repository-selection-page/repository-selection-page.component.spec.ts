@@ -382,6 +382,26 @@ describe('RepositorySelectionPageComponent', () => {
       expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
     });
 
+    it('keeps a failed inline update dirty and shows its error', () => {
+      service.contents = [published('PUBLIC')];
+      service.updateRepositorySelection.mockReturnValue(
+        throwError(() => new Error('Selection update failed')),
+      );
+      fixture.componentRef.setInput('inline', true);
+      let saved = false;
+      page.saved.subscribe(() => (saved = true));
+      host();
+      page.selectAll();
+
+      page.save();
+
+      expect(page.saving()).toBe(false);
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(page.saveError()).not.toBe('');
+      expect(saved).toBe(false);
+      expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('opens what it publishes at its pinned commit, and saves only a change', () => {
       service.contents = [published('PUBLIC')];
 

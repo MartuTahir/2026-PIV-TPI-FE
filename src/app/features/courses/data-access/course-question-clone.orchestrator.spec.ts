@@ -106,4 +106,50 @@ describe('cloneSelectedCourseQuestions', () => {
     }
     expect(getItem).toHaveBeenCalledTimes(1);
   });
+
+  it('omits absent optional fields and empty categories from the cloned request', async () => {
+    const item = {
+      ...sourceQuestions[0],
+      payload: { answer: 'A' },
+      criterion: undefined,
+      categories: [],
+    } as TheoryItem;
+    const getItem = vi.fn(() => of(item));
+    const createItem = vi.fn(
+      (_request: Parameters<CourseQuestionClonePort['createItem']>[0], _cohortId: string) =>
+        of(item),
+    );
+
+    await firstValueFrom(
+      cloneSelectedCourseQuestions({ getItem, createItem }, sourceQuestions, new Set([1]), 'copy'),
+    );
+
+    expect(createItem).toHaveBeenCalledWith(
+      { statement: item.statement, type: item.type, payload: item.payload },
+      'copy',
+    );
+  });
+
+  it('stops before creating a copy when loading a source question fails', async () => {
+    const getItem = vi.fn(() => throwError(() => new Error('Question unavailable')));
+    const createItem = vi.fn();
+
+    let failure: unknown;
+    try {
+      await firstValueFrom(
+        cloneSelectedCourseQuestions(
+          { getItem, createItem },
+          sourceQuestions,
+          new Set([1, 2]),
+          'copy',
+        ),
+      );
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toEqual(new Error('Question unavailable'));
+    expect(getItem).toHaveBeenCalledTimes(1);
+    expect(createItem).not.toHaveBeenCalled();
+  });
 });

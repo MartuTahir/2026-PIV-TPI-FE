@@ -1139,6 +1139,38 @@ describe('CourseListPageComponent', () => {
       );
     });
 
+    it('opens the cloned cohort and warns when copying one selected question fails', () => {
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const question = {
+        itemId: 4,
+        itemVersionId: 14,
+        versionNumber: 1,
+        statement: 'What is a database?',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(of({ ...question, payload: {} }));
+      questionBank.createItem.mockReturnValue(throwError(() => new Error('Creation failed')));
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [4] },
+      });
+
+      expect(toastMessages().join(' ')).toContain('preguntas');
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-cloned-1']);
+      expect(component.isSubmittingCohort()).toBe(false);
+    });
+
     it('clones inherited roadmap sections using the exact maps returned by Courses', () => {
       coursesService.cloneCohortResponse = of({
         id: 'cohort-cloned-1',

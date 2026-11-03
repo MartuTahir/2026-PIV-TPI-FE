@@ -1678,6 +1678,34 @@ describe('CohortSettingsPageComponent', () => {
       );
       expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
     });
+
+    it('opens the cloned cohort with a warning when a selected question cannot be copied', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(of({ ...question, payload: {} }));
+      questionBank.createItem.mockReturnValue(throwError(() => new Error('Creation failed')));
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: { name: 'Clonada', startDate: '2026-08-01', endDate: '2026-12-01' },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(toastMessages().join(' ')).toContain('preguntas');
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.isCloning()).toBe(false);
+    });
+
     it('clones without roadmap inheritance and opens the new cohort', () => {
       const payload = {
         name: 'Clonada',
