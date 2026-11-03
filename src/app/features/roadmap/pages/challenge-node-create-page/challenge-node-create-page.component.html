@@ -645,12 +645,12 @@
                           }
                         </div>
                         <div class="cn-tech-kind">
-                          @if (row.kind === 'dual') {
+                          @if (row.kind === 'dual' && row.picked) {
                             <generic-segmented
                               size="sm"
                               [label]="'technologySelector.function.label' | t"
                               [options]="functionOptions()"
-                              [value]="row.picked ? shownFunction() : ''"
+                              [value]="shownFunction()"
                               (valueChange)="chooseFunction($event)"
                             />
                           } @else {
@@ -662,7 +662,11 @@
                         <div class="cn-tech-copy">
                           <p class="cn-tech-description">{{ row.description }}</p>
                           @if (row.reason) {
-                            <p class="cn-tech-reason">{{ row.reason }}</p>
+                            <!-- A half already taken is expected in this pick: it is not painted, but
+                                 a screen reader still says which technology holds it. -->
+                            <p class="cn-tech-reason" [class.tpi-sr-only]="row.reasonIsBlocker">
+                              {{ row.reason }}
+                            </p>
                           }
                         </div>
                       </div>
