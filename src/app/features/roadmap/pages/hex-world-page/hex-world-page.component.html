@@ -55,6 +55,12 @@
       <generic-title [level]="1">{{ title() || ('hexWorld.pageHeading' | t) }}</generic-title>
     </div>
     <canvas #cv class="hex-canvas"></canvas>
+    <app-avatar-emotes
+      [suspended]="inShop() || !!reading() || !!challenge() || !!dialogue()"
+      [anchor]="headPoint"
+      (holding)="holdEmoteWheel($event)"
+      (emote)="playEmote($event)"
+    />
 
     <!-- HUD in three groups: where I am, how I am doing, what I can do. -->
     <div class="hex-hud">
