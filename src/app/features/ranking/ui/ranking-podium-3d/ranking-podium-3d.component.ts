@@ -172,7 +172,6 @@ export class RankingPodium3dComponent {
         xp: this.i18n.t('ranking.page.col.xp'),
         score: this.i18n.t('ranking.page.col.score'),
         empty: this.i18n.t('ranking.podium3d.emptyStep'),
-        you: this.i18n.t('ranking.page.you'),
         cutP90: this.i18n.t('ranking.page.cut.p90'),
         cutP10: this.i18n.t('ranking.page.cut.p10'),
         level: this.i18n.t('ranking.page.col.level'),
