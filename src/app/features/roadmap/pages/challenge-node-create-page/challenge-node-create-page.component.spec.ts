@@ -391,7 +391,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
       JSON.stringify({
         title: 'Parcial',
         description: '',
-        descriptionMode: 'rich',
         type: 'PRACTICAL',
         difficulty: 'MEDIUM',
         retries: '0',
@@ -836,10 +835,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('challenge');
   });
 
-  it('opens the description as rich text', () => {
-    expect(page.form.descriptionMode()).toBe('rich');
-  });
-
   /**
    * A stand-in for the quiz composer of «Contenido» (the template is not rendered here): one
    * question, with the given problem, and a save that reports as told.
@@ -1011,7 +1006,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
       return JSON.stringify({
         title: 'Parcial',
         description: '',
-        descriptionMode: 'rich',
         type: 'PRACTICAL',
         difficulty: 'MEDIUM',
         retries: '0',

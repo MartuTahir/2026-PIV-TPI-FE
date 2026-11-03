@@ -487,7 +487,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly title = this.form.title;
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly description = this.form.description;
-  readonly descriptionMode = this.form.descriptionMode;
   readonly type = this.form.type;
   readonly difficulty = this.form.difficulty;
   readonly retries = this.form.retries;
@@ -803,7 +802,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
       this.title.set(challenge.title);
       this.description.set(normalizeDescription(challenge.description));
-      this.descriptionMode.set('rich');
       this.type.set(challenge.type);
       this.difficulty.set(challenge.difficulty);
       this.retries.set(String(challenge.retries));

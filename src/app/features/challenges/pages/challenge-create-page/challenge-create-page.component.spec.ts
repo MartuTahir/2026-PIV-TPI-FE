@@ -1186,7 +1186,6 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
-    component.descriptionMode.set('rich');
     component.title.set('Algoritmos');
     component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
@@ -1196,22 +1195,6 @@ describe('ChallengeCreatePageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea#rtEditor[name="description"]',
     );
-    expect(document.activeElement).toBe(field);
-    expect(serviceStub.callCount).toBe(0);
-  });
-
-  it('focuses the shown description when a new challenge is written in manual mode', async () => {
-    expect(component.descriptionMode()).toBe('manual');
-    component.title.set('Algoritmos');
-    component.description.set('B'.repeat(20001));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    component.onSubmit();
-    await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
-      '.rt-manual textarea',
-    );
-    expect(field).not.toBeNull();
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
   });

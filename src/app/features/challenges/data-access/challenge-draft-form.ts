@@ -62,11 +62,6 @@ export function createChallengeDraftForm() {
 
   const title = signal('');
   const description = signal('');
-  /**
-   * How the title and description are written. A new challenge starts in manual mode; an existing
-   * one opens rich so its stored format is kept.
-   */
-  const descriptionMode = signal<'rich' | 'manual'>('manual');
   const type = signal<ChallengeType>('PRACTICAL');
   const difficulty = signal<ChallengeDifficulty>('MEDIUM');
   const retries = signal('2');
@@ -393,7 +388,6 @@ export function createChallengeDraftForm() {
   return {
     title,
     description,
-    descriptionMode,
     type,
     difficulty,
     retries,

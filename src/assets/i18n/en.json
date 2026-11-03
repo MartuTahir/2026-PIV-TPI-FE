@@ -3627,7 +3627,6 @@
     "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
-    "hiddenFormat": "If you switch back to Rich text without changing the text, formatting returns.",
     "ariaLabel": "Help about: {{ field }}",
     "names": {
       "approvalThreshold": "Minimum passing score"
@@ -32577,11 +32576,6 @@
       "codeTitle": "Code (Ctrl+E)",
       "linkTitle": "Link (Ctrl+K), description only",
       "listTitle": "List (Ctrl+Shift+8), description only",
-      "modeLabel": "How to write the title and description",
-      "richMode": "Rich text",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formatting hidden",
-      "hiddenFormatTitle": "If you switch back to Rich text without changing the text, formatting returns.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Link address",
       "addLink": "Add",

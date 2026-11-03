@@ -200,7 +200,6 @@ type PracticalGeneration = 'idle' | 'checking' | 'ready' | 'provisioning' | 'fai
 interface PageDraft {
   readonly title: string;
   readonly description: string;
-  readonly descriptionMode: 'rich' | 'manual';
   readonly type: ChallengeType;
   readonly difficulty: ChallengeDifficulty;
   readonly retries: string;
@@ -1377,8 +1376,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
     this.form.retries.set('0');
-    // The description opens as rich text, the editor teachers use most.
-    this.form.descriptionMode.set('rich');
     effect(() => this.store.ensureOpen(this.cohortId()));
     // The pool of existing challenges is read only by screens that ask for it.
     untracked(() => this.pool.enable());
@@ -1518,7 +1515,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const draft: PageDraft = {
       title: this.form.title(),
       description: this.form.description(),
-      descriptionMode: this.form.descriptionMode(),
       type: this.form.type(),
       difficulty: this.form.difficulty(),
       retries: this.form.retries(),
@@ -1572,7 +1568,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private restoreDraft(draft: PageDraft): void {
     this.form.title.set(draft.title);
     this.form.description.set(draft.description);
-    this.form.descriptionMode.set(draft.descriptionMode);
     this.form.type.set(draft.type);
     this.form.difficulty.set(draft.difficulty);
     this.form.retries.set(draft.retries);

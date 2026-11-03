@@ -3627,7 +3627,6 @@
     "description": "Se guarda como HTML. La vista previa muestra cómo se verá en Desafíos; se quitan scripts, <style> e imágenes.",
     "challengeCard": "Qué es y cuándo se entrega",
     "rulesCard": "Cómo se corrige y qué gana",
-    "hiddenFormat": "Si volvés a Texto enriquecido sin cambiar el texto, el formato vuelve.",
     "ariaLabel": "Ayuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Puntaje mínimo de aprobación"
@@ -32577,11 +32576,6 @@
       "codeTitle": "Código (Ctrl+E)",
       "linkTitle": "Enlace (Ctrl+K), solo en la descripción",
       "listTitle": "Lista (Ctrl+Shift+8), solo en la descripción",
-      "modeLabel": "Cómo escribir el título y la descripción",
-      "richMode": "Texto enriquecido",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formato oculto",
-      "hiddenFormatTitle": "Si volvés a Texto enriquecido sin cambiar el texto, el formato vuelve.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Dirección del enlace",
       "addLink": "Agregar",
