@@ -2302,10 +2302,12 @@ export class AttemptPageComponent {
    */
   private loadReopenedItems(attemptId: string, deliveredAt: string | null): void {
     this.reopenedItemsLoading.set(true);
+    // The items column is extra: on a failure it says the items are unknown, so no toast.
     const summary$ = isRecentDelivery(deliveryInstant(deliveredAt, null))
-      ? this.nodeFeedback.settledSummary(attemptId)
-      : this.nodeFeedback.summary(attemptId, { quiet: true });
-    // error-toast-exempt: the items column is extra; without it the column says they are unknown.
+      ? // error-toast-exempt: the column says the items are unknown.
+        this.nodeFeedback.settledSummary(attemptId)
+      : // error-toast-exempt: the column says the items are unknown.
+        this.nodeFeedback.summary(attemptId, { quiet: true });
     summary$.pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: summary => {
         this.itemSummary.set(summary);
