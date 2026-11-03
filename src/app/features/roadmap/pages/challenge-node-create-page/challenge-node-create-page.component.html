@@ -118,7 +118,12 @@
                     >
                       <!-- The 3D icon draws once: a new one for each choice keeps it live. -->
                       @for (key of [iconKey()]; track key) {
-                        <app-icon-3d class="cn-preview-icon" [iconKey]="key" [size]="56" />
+                        <app-icon-3d
+                          class="cn-preview-icon"
+                          [iconKey]="key"
+                          [size]="64"
+                          [animated]="true"
+                        />
                       }
                       <p class="cn-preview-name">
                         {{ nodeName() || ('challengeNodeCreate.node.untitled' | t) }}
@@ -835,7 +840,12 @@
                   <div class="cn-hero">
                     <div class="cn-hero-icon" aria-hidden="true">
                       @for (key of [iconKey()]; track key) {
-                        <app-icon-3d class="cn-preview-icon" [iconKey]="key" [size]="96" />
+                        <app-icon-3d
+                          class="cn-preview-icon"
+                          [iconKey]="key"
+                          [size]="112"
+                          [animated]="true"
+                        />
                       }
                     </div>
                     <p class="cn-hero-name">{{ nodeName() }}</p>

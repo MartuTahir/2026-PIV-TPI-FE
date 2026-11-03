@@ -252,29 +252,12 @@ app-challenge-node-create-page .cn-preview {
   border: 1px dashed var(--tpi-border);
   border-radius: var(--radius-control);
   text-align: center;
-  perspective: 20rem;
 }
 
-/* The preview icon turns slowly like a coin, so the node reads as an object of the 3D map. */
+/* The preview icon turns on its arcade stage (app-icon-3d `animated`), so the node reads as a
+   pickup of the 3D map. The component itself stands still under reduced motion. */
 app-challenge-node-create-page .cn-preview-icon {
   display: inline-block;
-  animation: cn-icon-turn 6s linear infinite;
-}
-
-@keyframes cn-icon-turn {
-  from {
-    transform: rotateY(0deg);
-  }
-
-  to {
-    transform: rotateY(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  app-challenge-node-create-page .cn-preview-icon {
-    animation: none;
-  }
 }
 
 app-challenge-node-create-page .cn-preview-name {
@@ -538,7 +521,6 @@ app-challenge-node-create-page .cn-hero {
   align-items: center;
   gap: var(--space-2);
   text-align: center;
-  perspective: 30rem;
 }
 
 app-challenge-node-create-page .cn-hero-icon {
