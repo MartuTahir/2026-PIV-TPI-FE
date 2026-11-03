@@ -110,14 +110,9 @@ class RoadmapStoreStub {
   readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk) =>
     onOk?.({ id: 'node-1' } as Activity),
   );
-  /** Whether the next availability change fails. */
-  failHide = false;
-  readonly updateAvailability = vi.fn<
-    (nodeId: string, available: boolean, onOk?: () => void, onError?: () => void) => void
-  >((_node, _available, onOk, onError) => {
-    if (this.failHide) onError?.();
-    else onOk?.();
-  });
+  /** Spied to prove the page never turns the node off after creating it. */
+  readonly updateAvailability =
+    vi.fn<(nodeId: string, available: boolean, onOk?: () => void, onError?: () => void) => void>();
   sectionById(id: string): unknown {
     return this.sections().find(section => section.id === id);
   }
@@ -433,7 +428,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
           challenge: { ...CREATED, type: 'PRACTICAL' },
           practicalReady: true,
           nodeId: null,
-          nodeHidden: false,
           contentSaved: false,
         },
       }),
@@ -468,7 +462,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
   });
 
-  it('creates the challenge, then its node hidden and linked, then goes back to the course', async () => {
+  it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
     fillTheoretical();
     reachReview();
 
@@ -498,15 +492,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
     // Without the dates switch on, the node is open from its creation: no window is sent.
     expect(dto.availableFrom).toBeUndefined();
     expect(dto.availableUntil).toBeUndefined();
-    // The roadmap creates nodes available whatever the body says: the page hides it right after.
-    expect(store.updateAvailability).toHaveBeenCalledWith(
-      'node-1',
-      false,
-      expect.any(Function),
-      expect.any(Function),
-    );
+    // The node is born not startable in the create itself: nothing turns it off afterwards.
+    expect(store.updateAvailability).not.toHaveBeenCalled();
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
-    // gets it back as the content editors hand it, to report it and keep its node hidden.
+    // gets it back as the content editors hand it, to report it and keep its node not startable.
     expect(navigate).not.toHaveBeenCalled();
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
       state: {
@@ -746,26 +735,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
     expect(success).toHaveBeenCalled();
-  });
-
-  it('retries only hiding the node when that failed, never creating anything twice', async () => {
-    fillTheoretical();
-    reachReview();
-    store.failHide = true;
-
-    page.submit();
-    await settle();
-    expect(page.errorMessage()).not.toBe('');
-    expect(navigateByUrl).not.toHaveBeenCalled();
-
-    store.failHide = false;
-    page.submit();
-    await settle();
-
-    expect(createChallenge).toHaveBeenCalledTimes(1);
-    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
-    expect(store.updateAvailability).toHaveBeenCalledTimes(2);
-    expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
   it('shows the engine refusal and creates no node when the challenge is refused', async () => {
@@ -1126,23 +1095,23 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.sourceOptions().find(option => option.value === 'existing')?.disabled).toBe(true);
     });
 
-    it('after a failed hide, a source change neither relinks nor duplicates the node', async () => {
+    it('after a failed node, a source change neither relinks nor duplicates the challenge', async () => {
       fillTheoretical();
       reachReview();
-      store.failHide = true;
+      store.failNode = true;
       page.submit();
       await settle();
       expect(page.identityLocked()).toBe(true);
 
       page.setSource('existing');
       page.chooseExisting('existing-1');
-      store.failHide = false;
+      store.failNode = false;
       page.submit();
       await settle();
 
       expect(createChallenge).toHaveBeenCalledTimes(1);
-      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
-      expect(store.addActivityAfterPrevious.mock.calls[0][1].challengeId).toBe(CREATED.id);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
+      expect(store.addActivityAfterPrevious.mock.calls[1][1].challengeId).toBe(CREATED.id);
       expect(handedBackChallengeId()).toBe(CREATED.id);
     });
 
@@ -1193,7 +1162,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
           challenge: { ...CREATED, type: 'PRACTICAL' },
           practicalReady: true,
           nodeId: null,
-          nodeHidden: false,
           contentSaved: false,
         },
         openedAt,

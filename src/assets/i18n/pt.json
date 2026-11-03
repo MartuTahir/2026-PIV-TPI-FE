@@ -35828,7 +35828,6 @@
       "unitMissingTitle": "Seção não encontrada",
       "unitMissing": "Esta seção ainda não está no percurso do curso. Volte ao conteúdo do curso e tente de novo.",
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
-      "hideFailed": "O desafio e seu nó foram salvos, mas não conseguimos ocultar o nó. Toque em «Tentar de novo»: nada é criado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
       "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo ou deixe o conteúdo para depois."
     },

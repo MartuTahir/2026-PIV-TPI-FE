@@ -306,8 +306,6 @@ interface Progress {
   readonly challenge: Challenge | null;
   readonly practicalReady: boolean;
   readonly nodeId: string | null;
-  /** The node waits hidden: the roadmap creates nodes available, so it is hidden after the create. */
-  readonly nodeHidden: boolean;
   /** The quiz written in the «Contenido» step is saved for the challenge. */
   readonly contentSaved: boolean;
 }
@@ -316,7 +314,6 @@ const NOTHING_SAVED: Progress = {
   challenge: null,
   practicalReady: false,
   nodeId: null,
-  nodeHidden: false,
   contentSaved: false,
 };
 
@@ -324,7 +321,8 @@ const NOTHING_SAVED: Progress = {
  * «Añadir a la sección → Desafío»: one page where the teacher sets everything once, the challenge
  * the Motor keeps (definition and rules) and the node the roadmap keeps (dates, lives,
  * prerequisites), and only then writes its content. Saving creates the challenge as a draft and
- * its node hidden, already linked, and opens the content editor; the way back is the course.
+ * its node already linked and born not startable, in that same create, and opens the content
+ * editor; the way back is the course.
  * Nothing the Motor owns is asked again for the node: the node inherits it.
  */
 @Component({
@@ -1722,7 +1720,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * Saves what is missing, in order, and opens the content editor: the challenge (a draft), its
-   * practical workspace, then the node hidden and linked. A retry starts from what failed.
+   * practical workspace, then the node, linked and born not startable. A retry starts from what failed.
    */
   submit(): void {
     if (this.saving()) return;
@@ -1853,7 +1851,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private saveNode(): void {
     const unitId = this.unit()?.id;
     if (this.progress().nodeId || !unitId) {
-      this.hideNode();
+      this.saveContent();
       return;
     }
     const dto = this.nodeDto();
@@ -1863,7 +1861,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         return;
       }
       this.progress.update(progress => ({ ...progress, nodeId: node.id }));
-      this.hideNode();
+      this.saveContent();
     };
     const failed = (): void => this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
     // An exam waits only for whole units, even if a challenge was left chosen before.
@@ -1888,27 +1886,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         ),
       );
     }
-  }
-
-  /**
-   * The roadmap creates every node available and ignores the flag on the create: a node that has
-   * to wait hidden is hidden right after, on its own endpoint. A retry only repeats this step.
-   */
-  private hideNode(): void {
-    const nodeId = this.progress().nodeId;
-    if (!nodeId || this.progress().nodeHidden || this.nodeDto().available !== false) {
-      this.saveContent();
-      return;
-    }
-    this.store.updateAvailability(
-      nodeId,
-      false,
-      () => {
-        this.progress.update(progress => ({ ...progress, nodeHidden: true }));
-        this.saveContent();
-      },
-      () => this.fail(this.i18n.t('challengeNodeCreate.errors.hideFailed')),
-    );
   }
 
   /**
@@ -1941,7 +1918,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.show('content');
   }
 
-  /** The node of the course: hidden until the challenge is ready, inheriting the Motor's rules. */
+  /** The node of the course: not startable until the challenge is ready, inheriting the Motor's rules. */
   private nodeDto(): NewActivity {
     const existing = this.existing();
     const challenge = this.progress().challenge;
@@ -1967,7 +1944,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ),
       challengeId: existing?.challengeId ?? challenge?.id,
       livesPolicy: this.livesPolicy(),
-      // A new challenge is a draft until its content is written: the node waits hidden for it.
+      // A new challenge is a draft until its content is written: the node is born not startable.
       available: this.source() === 'existing' ? this.publishVisible() : false,
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
@@ -2001,7 +1978,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
     };
     // Back to the course with the challenge, as the content editors hand it back: the course
-    // reports it and keeps its node hidden while it is a draft.
+    // reports it and keeps its node not startable while it is a draft.
     void this.router
       .navigateByUrl(this.exitUrl(), { state: nodeHandBackState(context, challenge.id) })
       .then(navigated => {
