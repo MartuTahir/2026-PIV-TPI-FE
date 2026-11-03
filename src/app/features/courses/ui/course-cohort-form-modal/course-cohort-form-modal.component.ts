@@ -65,10 +65,12 @@ import {
   SHORT_DESCRIPTION_MAX_LENGTH,
 } from '../../data-access/cohort-settings.models';
 import {
+  CohortRole,
   CloneCourseCohortRequest,
   CohortModality,
   CourseCohortItem,
   CreateCourseCohortRequest,
+  type CohortProfessorRole,
 } from '../../data-access/course-cohort.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
@@ -2581,6 +2583,15 @@ export class CourseCohortFormModalComponent {
     });
   }
 
+  private toCohortProfessorRole(role?: string): CohortProfessorRole {
+    const normalizedRole = role?.trim().toUpperCase();
+    if (normalizedRole === CohortRole.Manager) return CohortRole.Manager;
+    if (normalizedRole === CohortRole.ReadOnlyProfessor || normalizedRole === 'READ_ONLY') {
+      return CohortRole.ReadOnlyProfessor;
+    }
+    return CohortRole.Professor;
+  }
+
   /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
   private isGestor(): boolean {
     return this.authService?.currentUser()?.role === 'gestor';
@@ -2764,7 +2775,7 @@ export class CourseCohortFormModalComponent {
       id: p.id,
       name: p.name,
       email: p.email,
-      role: p.role ?? 'Profesor',
+      role: this.toCohortProfessorRole(p.role),
     }));
     const settingsPayload: Record<string, unknown> = {
       modality: this.modality(),
