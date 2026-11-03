@@ -211,4 +211,72 @@ describe('ChestGameComponent', () => {
       vi.useRealTimers();
     }
   });
+
+  it('does not render credited coins when reward amount is null on PENDING or FAILED states', async () => {
+    const stubGame: ChestGame = {
+      open: vi.fn().mockResolvedValue({
+        attempt_id: 'att-failed',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      begin: vi.fn().mockResolvedValue({ card_count: 28 }),
+      pick: vi
+        .fn()
+        .mockResolvedValueOnce({
+          state: 'FIRST',
+          symbol: 'kotlin',
+          reward: { status: 'NONE', amount: null },
+        })
+        .mockResolvedValueOnce({
+          state: 'WON',
+          symbol: 'kotlin',
+          reward: { status: 'PENDING', amount: null },
+        }),
+      getAttempt: vi.fn().mockResolvedValue({
+        state: 'WON',
+        reward: { status: 'FAILED', amount: null },
+      }),
+      getStatus: vi.fn(),
+      close: vi.fn(),
+    };
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AssetCacheService, useValue: { load: vi.fn() } },
+        { provide: CHEST_GAME, useValue: stubGame },
+      ],
+    });
+    const failedFixture = TestBed.createComponent(ChestGameComponent);
+    failedFixture.componentRef.setInput('courseId', 'course-a');
+    await failedFixture.whenStable();
+    failedFixture.detectChanges();
+
+    vi.useFakeTimers();
+    try {
+      const root = failedFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      failedFixture.detectChanges();
+
+      const cards = root.querySelectorAll<HTMLButtonElement>('.chest-card');
+      cards[0].click();
+      await vi.advanceTimersByTimeAsync(0);
+      failedFixture.detectChanges();
+
+      cards[1].click();
+      await vi.advanceTimersByTimeAsync(700);
+      failedFixture.detectChanges();
+
+      expect(root.textContent).toContain('Acreditando tus monedas en tu cuenta…');
+      expect(root.textContent).not.toContain('Se acreditaron');
+
+      await vi.advanceTimersByTimeAsync(1600);
+      failedFixture.detectChanges();
+
+      expect(root.textContent).not.toContain('Se acreditaron');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

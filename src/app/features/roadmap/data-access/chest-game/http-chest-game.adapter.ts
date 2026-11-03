@@ -48,7 +48,8 @@ interface BackendAttemptStatus {
 function toChestReward(reward: BackendRewardView): ChestReward {
   return {
     status: reward.status,
-    amount: Number(reward.amount ?? 2),
+    amount:
+      reward.amount !== null && reward.amount !== undefined ? Number(reward.amount) : reward.amount,
     balance_after:
       reward.balance_after !== null && reward.balance_after !== undefined
         ? Number(reward.balance_after)

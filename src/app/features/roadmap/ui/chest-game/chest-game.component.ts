@@ -209,7 +209,7 @@ export class ChestGameComponent implements OnInit {
       }
     }
     if (this.alive() && this.reward()?.status === 'PENDING') {
-      this.reward.set({ status: 'FAILED', amount: 0 });
+      this.reward.set({ status: 'FAILED', amount: null });
     }
   }
 

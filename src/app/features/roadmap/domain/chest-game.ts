@@ -9,7 +9,7 @@ export type ChestRewardStatus = 'NONE' | 'PENDING' | 'CONFIRMED' | 'FAILED';
 
 export interface ChestReward {
   status: ChestRewardStatus;
-  amount: number;
+  amount?: number | null;
   balance_after?: number;
 }
 
@@ -114,7 +114,7 @@ export class MockChestGame implements ChestGame {
       courseId,
       cards,
       started: false,
-      reward: { status: 'NONE', amount: 0 },
+      reward: { status: 'NONE', amount: null },
     });
     return { attempt_id, cards: cards.map(card => ({ ...card })) };
   }
@@ -139,7 +139,7 @@ export class MockChestGame implements ChestGame {
     const symbol = attempt.cards[index].symbol;
     if (attempt.first === undefined || attempt.first === index) {
       attempt.first = index;
-      return { state: 'FIRST', symbol, reward: { status: 'NONE', amount: 0 } };
+      return { state: 'FIRST', symbol, reward: { status: 'NONE', amount: null } };
     }
 
     const won = attempt.cards[attempt.first].symbol === symbol;
@@ -151,7 +151,7 @@ export class MockChestGame implements ChestGame {
       attempt.reward = { status: 'CONFIRMED', amount, balance_after };
       attempt.result = { state: 'WON', symbol, reward: attempt.reward };
     } else {
-      attempt.reward = { status: 'NONE', amount: 0 };
+      attempt.reward = { status: 'NONE', amount: null };
       attempt.result = { state: 'LOST', symbol, reward: attempt.reward };
     }
     return { ...attempt.result };
@@ -208,7 +208,7 @@ export class MockChestGame implements ChestGame {
   simulateFailedReward(attemptId: string): void {
     const attempt = this.attempts.get(attemptId);
     if (attempt) {
-      attempt.reward = { status: 'FAILED', amount: 0 };
+      attempt.reward = { status: 'FAILED', amount: null };
       if (attempt.result) attempt.result.reward = attempt.reward;
     }
   }

@@ -20,7 +20,7 @@
         <h2>{{ 'chestGame.wonTitle' | t }}</h2>
         <p>{{ 'chestGame.wonBody' | t }}</p>
         @if (reward(); as r) {
-          @if (r.status === 'CONFIRMED') {
+          @if (r.status === 'CONFIRMED' && r.amount !== null && r.amount !== undefined) {
             <generic-callout tone="success" [live]="true">
               @if (r.balance_after !== undefined) {
                 <p>

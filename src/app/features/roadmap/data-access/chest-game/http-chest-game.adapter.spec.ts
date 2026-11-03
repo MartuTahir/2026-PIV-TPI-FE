@@ -98,8 +98,76 @@ describe('HttpChestGame', () => {
     expect(result.state).toBe('FIRST');
     expect(result.symbol).toBe('rust');
     expect(result.reward.status).toBe('NONE');
-    expect(result.reward.amount).toBe(2);
+    expect(result.reward.amount).toBeNull();
     expect(result.reward.balance_after).toBeUndefined();
+  });
+
+  it('preserves null and undefined reward.amount across NONE, PENDING and FAILED states', async () => {
+    const pendingPickPromise = service.pick('course-101', 'att-uuid-1', 6);
+    const pendingPickReq = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1/picks',
+    );
+    pendingPickReq.flush({
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: {
+        state: 'WON',
+        symbol: 'rust',
+        reward: { status: 'PENDING', amount: null, balance_after: null },
+      },
+    } satisfies ApiResponse<{
+      state: 'WON';
+      symbol: string;
+      reward: { status: 'PENDING'; amount: null; balance_after: null };
+    }>);
+    const pendingPick = await pendingPickPromise;
+    expect(pendingPick.reward).toEqual({
+      status: 'PENDING',
+      amount: null,
+      balance_after: undefined,
+    });
+
+    const failedAttemptPromise = service.getAttempt('course-101', 'att-uuid-1');
+    const failedAttemptReq = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1',
+    );
+    failedAttemptReq.flush({
+      success: true,
+      timestamp: '2026-11-01T12:00:05Z',
+      data: {
+        state: 'WON',
+        reward: { status: 'FAILED', amount: null, balance_after: null },
+      },
+    } satisfies ApiResponse<{
+      state: 'WON';
+      reward: { status: 'FAILED'; amount: null; balance_after: null };
+    }>);
+    const failedAttempt = await failedAttemptPromise;
+    expect(failedAttempt.reward).toEqual({
+      status: 'FAILED',
+      amount: null,
+      balance_after: undefined,
+    });
+
+    const omittedAmountPromise = service.getAttempt('course-101', 'att-uuid-2');
+    const omittedAmountReq = httpTesting.expectOne(
+      '/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-2',
+    );
+    omittedAmountReq.flush({
+      success: true,
+      timestamp: '2026-11-01T12:00:10Z',
+      data: {
+        state: 'LOST',
+        reward: { status: 'NONE' },
+      },
+    } satisfies ApiResponse<{
+      state: 'LOST';
+      reward: { status: 'NONE'; amount?: number | null };
+    }>);
+    const omittedAmount = await omittedAmountPromise;
+    expect(omittedAmount.reward.status).toBe('NONE');
+    expect(omittedAmount.reward.amount).toBeUndefined();
+    expect(omittedAmount.reward.balance_after).toBeUndefined();
   });
 
   it('picks winning card with confirmed reward and updated balance', async () => {

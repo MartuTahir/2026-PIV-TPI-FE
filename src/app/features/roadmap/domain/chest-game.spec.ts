@@ -30,7 +30,7 @@ describe('matching chest backend-aligned mock', () => {
     const firstPick = await game.pick(courseId, attempt.attempt_id, 0);
     expect(firstPick.state).toBe('FIRST');
     expect(typeof firstPick.symbol).toBe('string');
-    expect(firstPick.reward).toEqual({ status: 'NONE', amount: 0 });
+    expect(firstPick.reward).toEqual({ status: 'NONE', amount: null });
 
     // Repeated pick of the first card remains FIRST
     expect((await game.pick(courseId, attempt.attempt_id, 0)).state).toBe('FIRST');
@@ -72,7 +72,7 @@ describe('matching chest backend-aligned mock', () => {
 
     const lossResult = await game.pick(courseId, attempt.attempt_id, mismatchIndex);
     expect(lossResult.state).toBe('LOST');
-    expect(lossResult.reward).toEqual({ status: 'NONE', amount: 0 });
+    expect(lossResult.reward).toEqual({ status: 'NONE', amount: null });
 
     // Idempotent
     expect(await game.pick(courseId, attempt.attempt_id, mismatchIndex)).toEqual(lossResult);
