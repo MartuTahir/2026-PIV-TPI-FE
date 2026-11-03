@@ -3,7 +3,7 @@ import type {
   VersionedRoadmapLayout,
 } from '../../domain/roadmap-layout.models';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
 import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
@@ -318,13 +318,31 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       ...this.normalize(dto),
       ...positionDefault(at),
       sortOrder: order,
-      ...(rule ? { rule, prerequisiteMode: rule.op } : {}),
+      ...(rule ? { prerequisiteMode: rule.op } : {}),
     };
     section.activities.splice(at, 0, activity);
     // Keep the mock's order contiguous, like a renumbered backend.
     section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
-    return of({ ...structuredClone(activity), sectionId });
+    if (!rule || (rule.operands.length === 0 && rule.minXp === undefined)) {
+      return of({ ...structuredClone(activity), sectionId });
+    }
+    // Like the backend, the rule of the create is saved with the node: refused, no node either.
+    return this.updateRuleTree(courseCohortId, activity.id, rule).pipe(
+      map(() => {
+        const saved = this.node(this.roadmapOf(courseCohortId) ?? roadmap, activity.id) ?? activity;
+        return { ...structuredClone(saved), sectionId };
+      }),
+      catchError((error: unknown) => {
+        const current = this.roadmapOf(courseCohortId);
+        const unit = current && this.section(current, sectionId);
+        if (current && unit) {
+          unit.activities = unit.activities.filter(a => a.id !== activity.id);
+          this.save(current);
+        }
+        return throwError(() => error);
+      }),
+    );
   }
 
   updateActivity(
