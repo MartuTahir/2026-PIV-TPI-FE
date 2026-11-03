@@ -1614,7 +1614,7 @@
       "fields": "Verifique os campos marcados e tente novamente.",
       "settings": "Revise as configurações avançadas e tente novamente.",
       "title": "O título deve ter entre 1 e 100 caracteres.",
-      "description": "A descrição pode ter até 500 caracteres.",
+      "description": "A descrição pode ter até 20.000 caracteres.",
       "type": "Selecione um tipo de desafio na lista.",
       "difficulty": "Selecione uma dificuldade na lista.",
       "retries": "Revise a quantidade de novas tentativas e insira outro valor.",
@@ -3628,7 +3628,6 @@
     "description": "Ele é salvo como HTML. A prévia mostra como ficará nos Desafios; scripts, <style> e imagens são removidos.",
     "challengeCard": "O que é e quando é entregue",
     "rulesCard": "Como é corrigido e o que ganha",
-    "hiddenFormat": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
     "ariaLabel": "Ajuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Pontuação mínima para aprovação"
@@ -18237,6 +18236,8 @@
       "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}"
     },
     "resourceList": {
+      "markRead": "Marcar como lido",
+      "markReadAria": "Marcar {{ title }} como lido",
       "loading": "Carregando recursos...",
       "aria": "Recursos da seção",
       "title": "Recursos",
@@ -22612,6 +22613,15 @@
     "gradeLabel": "Nota (0 a {{ max }})",
     "saving": "Salvando...",
     "settle": "Registrar nota",
+    "saveAndContinue": "Salvar e continuar",
+    "saveAndFinish": "Salvar e finalizar",
+    "saveChange": "Salvar alteração",
+    "leave": {
+      "title": "Sair sem salvar a correção?",
+      "message": "Há notas ou devolutivas sem salvar. Se você sair desta seção, essas alterações serão perdidas.",
+      "confirm": "Sair sem salvar",
+      "cancel": "Continuar corrigindo"
+    },
     "historyTitle": "Histórico de correção auditado",
     "historyLoading": "Carregando histórico...",
     "errorTitle": "Não foi possível concluir a correção",
@@ -24149,6 +24159,7 @@
     "profiles": {
       "heading": "Perfis de desafio",
       "consume": "Consome vida",
+      "free": "Não consome vida",
       "recovery": "Recuperação de vida",
       "exam": "Tipo exame",
       "examHint": "Deixa o nó pronto para ser realizado: 90 minutos, janela de 3 horas a partir de agora, sem tentativas, dificuldade alta, sem IA e sem itens. Depois você pode alterar cada valor."
@@ -24434,6 +24445,7 @@
     "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
+    "courseNotLoaded": "O curso ainda está carregando. Tente novamente em alguns segundos.",
     "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso",
     "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso",
     "removeResourceConfirmTitle": "Excluir este material?",
@@ -25205,6 +25217,12 @@
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
+    "blocked": {
+      "message": "Seus itens equipados não entram neste desafio, então você entra sem itens.",
+      "listLabel": "Itens bloqueados pelo desafio",
+      "badge": "Bloqueado pelo desafio",
+      "note": "O desafio não permite estes itens: eles continuam equipados e não são gastos."
+    },
     "unknown": {
       "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
     },
@@ -32663,9 +32681,8 @@
       "retriesLabel": "Novas tentativas",
       "timeHours": "Horas",
       "timeMinutes": "Minutos",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Máximo {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto."
     },
     "ui": {
@@ -32759,11 +32776,6 @@
       "codeTitle": "Código (Ctrl+E)",
       "linkTitle": "Link (Ctrl+K), somente na descrição",
       "listTitle": "Lista (Ctrl+Shift+8), apenas na descrição",
-      "modeLabel": "Como escrever o título e a descrição",
-      "richMode": "Texto formatado",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formato oculto",
-      "hiddenFormatTitle": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Endereço do link",
       "addLink": "Adicionar",
@@ -35637,7 +35649,12 @@
       "modeLabel": "O aluno precisa concluir",
       "modeAll": "Todos",
       "modeAny": "Algum",
-      "prerequisitesHint": "O que o aluno precisa concluir antes de poder começar este desafio.",
+      "prerequisitesHint": "Selecione o desafio ou a unidade que desbloqueia este nó.",
+      "examMode": "Modo prova",
+      "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
+      "examGoToRules": "Defina em Regras",
+      "examNoLives": "Uma prova é feita sem vidas.",
+      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",

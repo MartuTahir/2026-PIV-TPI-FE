@@ -1614,7 +1614,7 @@
       "fields": "The server did not accept the marked fields. Fix them and try again.",
       "settings": "The server did not accept a value of the advanced settings. Check its tabs and try again.",
       "title": "The server did not accept this title. It must have between 1 and 100 characters.",
-      "description": "The server did not accept this description. It can have up to 500 characters.",
+      "description": "The server did not accept this description. It can have up to 20,000 characters.",
       "type": "The server did not accept this type. Pick one from the list.",
       "difficulty": "The server did not accept this difficulty. Pick one from the list.",
       "retries": "The server did not accept this number of retries. Try another value.",
@@ -3628,7 +3628,6 @@
     "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
-    "hiddenFormat": "If you switch back to Rich text without changing the text, formatting returns.",
     "ariaLabel": "Help about: {{ field }}",
     "names": {
       "approvalThreshold": "Minimum passing score"
@@ -18237,6 +18236,8 @@
       "moved": "«{{ title }}» moved to position {{ position }} of {{ total }}"
     },
     "resourceList": {
+      "markRead": "Mark as read",
+      "markReadAria": "Mark {{ title }} as read",
       "loading": "Loading resources...",
       "aria": "Section resources",
       "title": "Resources",
@@ -24149,6 +24150,7 @@
     "profiles": {
       "heading": "Challenge profiles",
       "consume": "Consumes a life",
+      "free": "Takes no life",
       "recovery": "Life recovery",
       "exam": "Exam",
       "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
@@ -24434,6 +24436,7 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
+    "courseNotLoaded": "The course is still loading. Try again in a few seconds.",
     "challengeCreatedOk": "Challenge “{{ name }}” created successfully",
     "challengeUpdatedOk": "Challenge “{{ name }}” updated successfully",
     "removeResourceConfirmTitle": "Delete this material?",
@@ -25205,6 +25208,12 @@
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
+    "blocked": {
+      "message": "Your equipped items do not go into this challenge, so you enter without items.",
+      "listLabel": "Items blocked by the challenge",
+      "badge": "Blocked by the challenge",
+      "note": "The challenge does not allow these items: they stay equipped and are not spent."
+    },
     "unknown": {
       "message": "We could not see your equipped items. If one of them works in this challenge, it is still reserved when you enter and spent by the result."
     },
@@ -32531,9 +32540,8 @@
       "retriesLabel": "Retries",
       "timeHours": "Hours",
       "timeMinutes": "Minutes",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
     },
     "ui": {
@@ -32627,11 +32635,6 @@
       "codeTitle": "Code (Ctrl+E)",
       "linkTitle": "Link (Ctrl+K), description only",
       "listTitle": "List (Ctrl+Shift+8), description only",
-      "modeLabel": "How to write the title and description",
-      "richMode": "Rich text",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formatting hidden",
-      "hiddenFormatTitle": "If you switch back to Rich text without changing the text, formatting returns.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Link address",
       "addLink": "Add",
@@ -35637,7 +35640,12 @@
       "modeLabel": "Students must complete",
       "modeAll": "All of them",
       "modeAny": "Any of them",
-      "prerequisitesHint": "What students must complete before they can start this challenge.",
+      "prerequisitesHint": "Choose the challenge or unit that unlocks this node.",
+      "examMode": "Exam mode",
+      "examTimeMissing": "An exam needs a time per attempt.",
+      "examGoToRules": "Set it in Rules",
+      "examNoLives": "An exam is taken without lives.",
+      "examUnitsMissing": "An exam needs at least one whole unit: choose it above.",
       "pickChallenges": "Choose the challenge that unlocks this one",
       "pickUnits": "Choose the unit to complete to enable it",
       "noNode": "No node",

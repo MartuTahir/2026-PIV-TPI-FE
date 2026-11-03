@@ -1614,7 +1614,7 @@
       "fields": "Revisa los campos marcados y vuelve a intentarlo.",
       "settings": "Revisa los valores de la configuración avanzada y vuelve a intentarlo.",
       "title": "El título debe tener entre 1 y 100 caracteres.",
-      "description": "La descripción puede tener hasta 500 caracteres.",
+      "description": "La descripción puede tener hasta 20.000 caracteres.",
       "type": "Selecciona un tipo de desafío de la lista.",
       "difficulty": "Selecciona una dificultad de la lista.",
       "retries": "Revisa la cantidad de reintentos e introduce otro valor.",
@@ -3628,7 +3628,6 @@
     "description": "Se guarda como HTML. La vista previa muestra cómo se verá en Desafíos; se quitan scripts, <style> e imágenes.",
     "challengeCard": "Qué es y cuándo se entrega",
     "rulesCard": "Cómo se corrige y qué gana",
-    "hiddenFormat": "Si volvés a Texto enriquecido sin cambiar el texto, el formato vuelve.",
     "ariaLabel": "Ayuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Puntaje mínimo de aprobación"
@@ -18237,6 +18236,8 @@
       "moved": "«{{ title }}» movida a la posición {{ position }} de {{ total }}"
     },
     "resourceList": {
+      "markRead": "Marcar como leído",
+      "markReadAria": "Marcar {{ title }} como leído",
       "loading": "Cargando recursos...",
       "aria": "Recursos de la sección",
       "title": "Recursos",
@@ -24149,6 +24150,7 @@
     "profiles": {
       "heading": "Perfiles de desafío",
       "consume": "Consume vida",
+      "free": "No consume vida",
       "recovery": "Recuperación de vida",
       "exam": "Tipo examen",
       "examHint": "Deja el nodo listo para rendirse: 90 minutos, ventana de 3 horas desde ahora, sin reintentos, dificultad alta, sin IA y sin ítems. Después podés cambiar cada valor."
@@ -24434,6 +24436,7 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
+    "courseNotLoaded": "El curso todavía se está cargando. Probá de nuevo en unos segundos.",
     "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito",
     "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
@@ -25205,6 +25208,12 @@
     "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
+    "blocked": {
+      "message": "Tus ítems equipados no entran en este desafío, así que entrás sin ítems.",
+      "listLabel": "Ítems bloqueados por el desafío",
+      "badge": "Bloqueado por el desafío",
+      "note": "El desafío no permite estos ítems: siguen equipados y no se gastan."
+    },
     "unknown": {
       "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva en este desafío, se reserva igual al entrar y se gasta según el resultado."
     },
@@ -32531,9 +32540,8 @@
       "retriesLabel": "Reintentos",
       "timeHours": "Horas",
       "timeMinutes": "Minutos",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Máximo {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "El tiempo no puede ser 0: elegí al menos 1 minuto."
     },
     "ui": {
@@ -32627,11 +32635,6 @@
       "codeTitle": "Código (Ctrl+E)",
       "linkTitle": "Enlace (Ctrl+K), solo en la descripción",
       "listTitle": "Lista (Ctrl+Shift+8), solo en la descripción",
-      "modeLabel": "Cómo escribir el título y la descripción",
-      "richMode": "Texto enriquecido",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formato oculto",
-      "hiddenFormatTitle": "Si volvés a Texto enriquecido sin cambiar el texto, el formato vuelve.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Dirección del enlace",
       "addLink": "Agregar",
@@ -35637,7 +35640,12 @@
       "modeLabel": "El alumno tiene que completar",
       "modeAll": "Todos",
       "modeAny": "Alguno",
-      "prerequisitesHint": "Lo que el alumno tiene que completar antes de poder empezar este desafío.",
+      "prerequisitesHint": "Seleccioná el desafío o unidad que desbloquea este nodo.",
+      "examMode": "Modo examen",
+      "examTimeMissing": "Un examen necesita tiempo por intento.",
+      "examGoToRules": "Definilo en Reglas",
+      "examNoLives": "Un examen se rinde sin vidas.",
+      "examUnitsMissing": "Un examen necesita al menos una unidad completa: elegila arriba.",
       "pickChallenges": "Seleccioná el desafío que desbloquea este",
       "pickUnits": "Seleccioná la unidad a completar para habilitarlo",
       "noNode": "Sin nodo",

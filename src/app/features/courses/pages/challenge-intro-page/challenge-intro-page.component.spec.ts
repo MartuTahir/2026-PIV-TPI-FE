@@ -101,7 +101,7 @@ describe('ChallengeIntroPageComponent', () => {
   /** The service asks the question for the command the page sent. */
   const askFor = (command: OpenAttemptCommand, items: EntryItem[] | null): void => {
     checkingEntry.set(false);
-    entryConfirmation.set({ command, items });
+    entryConfirmation.set({ command, items, blocked: [] });
     fixture.detectChanges();
   };
   /** The predicate the service answers `isLocked` with, minus the reattach it cannot model here. */
@@ -182,6 +182,7 @@ describe('ChallengeIntroPageComponent', () => {
             open,
             entryConfirmation,
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
+            entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
             cancelEntry,
           },
@@ -354,8 +355,29 @@ describe('ChallengeIntroPageComponent', () => {
         nodeType: 'practical-challenge',
         sectionId: 'unit-1',
         livesPolicy: 'STANDARD',
+        itemsAllowed: true,
       });
       expect(entering).toBeTypeOf('function');
+    });
+
+    it('passes on the item effects the node allows, and none when it allows none', () => {
+      fixture.componentRef.setInput('itemEffects', 'ABSORB_FAILURE,BOOST_XP');
+      fixture.detectChanges();
+      startButton().click();
+      expect(open.mock.calls[0][0].allowedItemEffects).toEqual(['ABSORB_FAILURE', 'BOOST_XP']);
+    });
+
+    it('passes whether the challenge takes items, so the entry question does not read the intro again', () => {
+      setIntro({ itemsAllowed: false });
+      startButton().click();
+      expect(open.mock.calls[0][0].itemsAllowed).toBe(false);
+    });
+
+    it('reads an empty item effects value as a node that allows no item', () => {
+      fixture.componentRef.setInput('itemEffects', '');
+      fixture.detectChanges();
+      startButton().click();
+      expect(open.mock.calls[0][0].allowedItemEffects).toEqual([]);
     });
 
     it('drops a lives policy it does not know', () => {

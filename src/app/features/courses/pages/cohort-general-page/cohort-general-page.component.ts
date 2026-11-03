@@ -79,6 +79,7 @@ import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../../roadmap/data-access/course-parameters/course-parameters.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { SectionLoadTracker } from './section-load-tracker';
 import {
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
@@ -153,6 +154,7 @@ function errorCode(error: unknown): string | undefined {
     HelpHintComponent,
     TPipe,
   ],
+  providers: [SectionLoadTracker],
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <div class="course-columns" [class.student-view]="isStudent()">
@@ -263,15 +265,23 @@ function errorCode(error: unknown): string | undefined {
           </generic-callout>
         }
 
+        @if (isStudent() && (isContentLoading() || studentWaiting())) {
+          <!-- One loader for the whole wait: the cards load hidden below, so they show complete. -->
+          <div class="loading-state">
+            <generic-spinner [label]="'courses.general.loading' | t" />
+          </div>
+        }
         @if (hasNoVisibleRoadmaps()) {
           <generic-empty-state
             [title]="'courseEditor.noRoadmapTitle' | t"
             [description]="'courseEditor.noRoadmapDescription' | t"
           />
         } @else if (isContentLoading()) {
-          <div class="loading-state">
-            <generic-spinner [label]="'courses.general.loading' | t" />
-          </div>
+          @if (!isStudent()) {
+            <div class="loading-state">
+              <generic-spinner [label]="'courses.general.loading' | t" />
+            </div>
+          }
         } @else if (contentError()) {
           <div class="workspace-message">
             <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
@@ -295,6 +305,7 @@ function errorCode(error: unknown): string | undefined {
         } @else {
           <div
             class="section-list"
+            [class.waiting]="studentWaiting()"
             cdkDropList
             [cdkDropListDisabled]="!canWrite() || isReordering()"
             (cdkDropListDropped)="onSectionDrop($event)"
@@ -479,6 +490,10 @@ function errorCode(error: unknown): string | undefined {
       display: flex;
       flex-direction: column;
     }
+    /* The cards load out of sight while the student's loading screen is up. */
+    .section-list.waiting {
+      display: none;
+    }
     .section-item {
       border-radius: 9px;
       width: 100%;
@@ -563,6 +578,7 @@ export class CohortGeneralPageComponent {
   private readonly recoveryNodes = inject(RecoveryNodeService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
+  private readonly sectionLoads = inject(SectionLoadTracker);
 
   /** Non-primary roadmap opened in the cohort (`?roadmap=<id>`); `null` is the primary one. */
   readonly roadmapId = toSignal(
@@ -829,6 +845,23 @@ export class CohortGeneralPageComponent {
     return this.sectionsResource.isLoading() && this.allSections().length === 0;
   });
 
+  /**
+   * The student waits for the roadmap and the progress before seeing the cards: drawn as each one
+   * arrived, the units showed the bare files first and only then the challenges and their states.
+   */
+  readonly studentWaiting = computed(() => {
+    // The cards open the roadmap store: with none, nothing would ever end the wait.
+    if (!this.isStudent() || !this.cardSections().length) return false;
+    // Only the first opening: a unit expanded later loads inside its own card, so hiding the
+    // whole list again would shrink the page and send the student back to the top.
+    if (this.sectionLoads.settled()) return false;
+    const store = this.roadmapStore;
+    const status = store.roadmapStatus();
+    if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
+    if (!store.progress() && store.progressLoading()) return true;
+    return this.sectionLoads.busy();
+  });
+
   readonly contentError = computed(() => {
     if (this.dependsOnRoadmapList() && this.roadmapsResource.error()) return true;
     if (this.isNonPrimaryRoadmap()) {
@@ -987,6 +1020,20 @@ export class CohortGeneralPageComponent {
     });
 
     effect(() => {
+      if (!this.isStudent()) {
+        this.sectionLoads.markSettled();
+        return;
+      }
+      if (
+        (this.sectionsResource.hasValue() || this.sectionsResource.error()) &&
+        !this.roadmapsResource.isLoading() &&
+        !this.isContentLoading() &&
+        !this.studentWaiting()
+      ) {
+        this.sectionLoads.markSettled();
+      }
+    });
+    effect(() => {
       const id = this.currentSectionId();
       if (!id || !this.isStudent() || this.landedOnCurrentSection) return;
       this.landedOnCurrentSection = true;
@@ -1013,6 +1060,13 @@ export class CohortGeneralPageComponent {
       this.clearIntentParams();
     }
 
+    // The student's primary roadmap is read as soon as the course is known, in parallel with the
+    // sections, instead of waiting for the cards to mount and ask for it one round trip later.
+    effect(() => {
+      const cohortId = this.cohortId();
+      if (!this.isStudent() || !cohortId || this.roadmapId()) return;
+      untracked(() => this.roadmapStore.ensureOpen(cohortId));
+    });
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.selectedRoadmapId();
