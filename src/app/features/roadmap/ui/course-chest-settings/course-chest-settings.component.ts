@@ -1,0 +1,145 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericInput,
+  GenericSpinner,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  CourseChestConfigService,
+  type SaveChestConfigRequest,
+} from '../../data-access/chest-game/course-chest-config.service';
+import type { CourseChestConfig } from '../../domain/chest-game';
+
+const DEFAULT_REWARD_COINS = 2;
+const DEFAULT_COOLDOWN_HOURS = 6;
+const DEFAULT_EXPIRATION_HOURS = 2;
+
+@Component({
+  selector: 'app-course-chest-settings',
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericInput,
+    GenericSpinner,
+    GenericSwitch,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './course-chest-settings.component.html',
+  styleUrl: './course-chest-settings.component.css',
+})
+export class CourseChestSettingsComponent {
+  readonly courseId = input.required<string>();
+
+  private readonly configService = inject(CourseChestConfigService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+
+  readonly configResource = rxResource({
+    params: () => this.courseId() || undefined,
+    stream: ({ params }) => this.configService.fetch(params),
+  });
+
+  protected readonly enabled = signal(true);
+  protected readonly rewardCoins = signal(DEFAULT_REWARD_COINS);
+  protected readonly cooldownHours = signal(DEFAULT_COOLDOWN_HOURS);
+  protected readonly hasExpiration = signal(false);
+  protected readonly expirationHours = signal(DEFAULT_EXPIRATION_HOURS);
+
+  protected readonly saving = signal(false);
+  protected readonly errorMessage = signal('');
+
+  private readonly initialLoaded = signal<CourseChestConfig | null>(null);
+
+  constructor() {
+    effect(() => {
+      const config = this.configResource.value();
+      if (config) {
+        untracked(() => {
+          this.initialLoaded.set(config);
+          this.enabled.set(config.enabled);
+          this.rewardCoins.set(config.reward_coins);
+          this.cooldownHours.set(config.cooldown_hours);
+          this.hasExpiration.set(config.expiration_hours !== null && config.expiration_hours > 0);
+          this.expirationHours.set(config.expiration_hours ?? DEFAULT_EXPIRATION_HOURS);
+        });
+      }
+    });
+  }
+
+  protected readonly hasChanges = computed(() => {
+    const initial = this.initialLoaded();
+    if (!initial) return false;
+    const currentExp = this.hasExpiration() ? this.expirationHours() : null;
+    return (
+      this.enabled() !== initial.enabled ||
+      this.rewardCoins() !== initial.reward_coins ||
+      this.cooldownHours() !== initial.cooldown_hours ||
+      currentExp !== initial.expiration_hours
+    );
+  });
+
+  protected readonly isValid = computed(() => {
+    return (
+      this.rewardCoins() >= 1 &&
+      this.cooldownHours() >= 1 &&
+      (!this.hasExpiration() || this.expirationHours() >= 1)
+    );
+  });
+
+  protected onCoinsChange(val: string): void {
+    const num = parseInt(val, 10);
+    this.rewardCoins.set(isNaN(num) || num < 1 ? 1 : Math.min(100, num));
+  }
+
+  protected onCooldownChange(val: string): void {
+    const num = parseInt(val, 10);
+    this.cooldownHours.set(isNaN(num) || num < 1 ? 1 : Math.min(168, num));
+  }
+
+  protected onExpirationChange(val: string): void {
+    const num = parseInt(val, 10);
+    this.expirationHours.set(isNaN(num) || num < 1 ? 1 : Math.min(72, num));
+  }
+
+  protected save(): void {
+    if (!this.isValid() || this.saving()) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+
+    const payload: SaveChestConfigRequest = {
+      enabled: this.enabled(),
+      reward_coins: this.rewardCoins(),
+      cooldown_hours: this.cooldownHours(),
+      expiration_hours: this.hasExpiration() ? this.expirationHours() : null,
+    };
+
+    this.configService.save(this.courseId(), payload).subscribe({
+      next: updated => {
+        this.saving.set(false);
+        this.initialLoaded.set(updated);
+        this.toast.show('success', this.i18n.t('chestSettings.savedToast'));
+      },
+      error: () => {
+        this.saving.set(false);
+        this.errorMessage.set(this.i18n.t('chestSettings.saveError'));
+      },
+    });
+  }
+}

@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Mínimo: 1 moeda",
       "bidActiveShort": "Total: {{ total }} moedas",
       "bidActiveShortOne": "Total: 1 moeda",
-      "listColumns": { "item": "Item", "status": "Seu status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Seu status"
+      },
       "minHintOne": "Oferta mínima: 1 moeda",
       "bidActiveOne": "Total do lance: 1 moeda",
       "raiseActiveOne": "Será descontada 1 moeda adicional",
@@ -22995,7 +22998,8 @@
       "emptyBody": "Este grupo ainda não pode ver nenhum roteiro. Atribua pelo menos um a partir da configuração de visibilidade dos roteiros."
     },
     "tabBadges": "Insígnias",
-    "tabGraph": "Mapa de aprendizagem"
+    "tabGraph": "Mapa de aprendizagem",
+    "tabChest": "Baú do tesouro"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -30049,7 +30053,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Tentativa revisada",
-
       "back": "Voltar à revisão de integridade"
     },
     "flagsExplanation": "Alertas de integridade abertos nesta resposta, como texto colado de fora ou saídas da prova. Não mudam a nota: revise-os em Revisão de integridade.",
@@ -34467,6 +34470,28 @@
     "rewardConfirmed": "{{ amount }} moedas foram creditadas na sua conta.",
     "rewardConfirmedWithBalance": "{{ amount }} moedas foram creditadas na sua conta. Saldo atual: {{ balance }}.",
     "rewardPending": "Creditando suas moedas na sua conta…",
-    "rewardFailed": "Não foi possível creditar as moedas neste momento."
+    "rewardFailed": "Não foi possível creditar as moedas neste momento.",
+    "cooldownActive": "Baú recarregando. Próxima tentativa em {{ time }}.",
+    "disabled": "Baú inativo neste curso."
+  },
+  "chestSettings": {
+    "title": "Configuração do baú do tesouro",
+    "intro": "Configure as recompensas e o tempo de recarga do desafio do baú para este curso.",
+    "enabled": "Baú habilitado",
+    "enabledHint": "Permite que os alunos encontrem e joguem o minijogo do baú nas ilhas do curso.",
+    "rewardCoins": "Moedas de recompensa ao vencer",
+    "rewardCoinsHint": "Quantidade de moedas que o aluno ganha se encontrar o par correto (mínimo 1).",
+    "cooldownHours": "Tempo base de recarga (horas)",
+    "cooldownHoursHint": "Intervalo base entre tentativas (mínimo 1 hora). Cada aluno terá uma variação automática de ±25% para não coincidir.",
+    "limitedDuration": "Duração limitada do baú",
+    "limitedDurationHint": "Se ativo, o baú expirará se o aluno não abri-lo dentro do prazo definido.",
+    "expirationHours": "Janela de disponibilidade (horas)",
+    "expirationHoursHint": "Horas que o baú permanece disponível para ser aberto antes de expirar.",
+    "infoCalloutTitle": "Aparição e dessincronização automática",
+    "infoCalloutBody": "O baú estará disponível no mercado de todas as ilhas do curso. Abri-lo em qualquer ilha consome a tentativa do estudante. Para evitar que os alunos compartilhem o mesmo horário de desbloqueio, o sistema aplica um atraso determinístico contínuo (±25%) por aluno.",
+    "savedToast": "Configuração do baú salva com sucesso.",
+    "saveError": "Não foi possível salvar a configuração do baú. Verifique sua conexão e tente novamente.",
+    "loadErrorTitle": "Erro ao carregar configuração",
+    "loadErrorBody": "Não foi possível obter a configuração atual do baú."
   }
 }

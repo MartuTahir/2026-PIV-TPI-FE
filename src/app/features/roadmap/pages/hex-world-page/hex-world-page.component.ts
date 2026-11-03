@@ -22,7 +22,15 @@ import { DOCUMENT } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
+import {
+  type Observable,
+  Subscription,
+  catchError,
+  firstValueFrom,
+  from,
+  of,
+  throwError,
+} from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -134,6 +142,8 @@ const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
+import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
+import type { StudentChestStatus } from '../../domain/chest-game';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -534,12 +544,36 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly chestCourseId = signal<string | null>(null);
   private chestOpener: HTMLElement | null = null;
 
+  private readonly chestGame = inject(CHEST_GAME);
+  protected readonly chestStatusResource = rxResource({
+    params: () => (this.isStudentSession() && this.aid()) || undefined,
+    stream: ({ params }) =>
+      params ? from(this.chestGame.getStatus(params)).pipe(catchError(() => of(null))) : of(null),
+  });
+  protected readonly chestStatus = computed<StudentChestStatus | null>(
+    () => this.chestStatusResource.value() ?? null,
+  );
+
+  protected readonly formattedCooldownTime = computed(() => {
+    const status = this.chestStatus();
+    if (!status || status.cooldown_remaining_seconds <= 0) return '';
+    const totalSec = status.cooldown_remaining_seconds;
+    const hours = Math.floor(totalSec / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${Math.max(1, minutes)}m`;
+  });
+
   protected openRewardChest(): void {
+    const status = this.chestStatus();
     if (
       !this.nearRewardChest() ||
       !this.isStudentSession() ||
       this.chestCourseId() ||
-      this.inShop()
+      this.inShop() ||
+      (status && (!status.enabled || !status.available))
     )
       return;
     const courseId = this.aid();
@@ -552,6 +586,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected closeRewardChest(): void {
     this.chestCourseId.set(null);
+    this.chestStatusResource.reload();
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();

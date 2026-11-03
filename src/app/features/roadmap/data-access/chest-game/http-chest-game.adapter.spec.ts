@@ -162,6 +162,39 @@ describe('HttpChestGame', () => {
     expect(result.reward.balance_after).toBe(12);
   });
 
+  it('gets student status via GET /api/roadmap/courses/{courseId}/chest-game/status', async () => {
+    const promise = service.getStatus('course-101');
+
+    const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/status');
+    expect(req.request.method).toBe('GET');
+
+    const mockResponse: ApiResponse<{
+      enabled: boolean;
+      reward_coins: number;
+      available: boolean;
+      cooldown_remaining_seconds: number;
+      next_available_at: string | null;
+      expires_at: string | null;
+    }> = {
+      success: true,
+      timestamp: '2026-11-01T12:00:00Z',
+      data: {
+        enabled: true,
+        reward_coins: 3,
+        available: true,
+        cooldown_remaining_seconds: 0,
+        next_available_at: null,
+        expires_at: null,
+      },
+    };
+    req.flush(mockResponse);
+
+    const result = await promise;
+    expect(result.enabled).toBe(true);
+    expect(result.reward_coins).toBe(3);
+    expect(result.available).toBe(true);
+  });
+
   it('close is a no-op that produces no network requests', () => {
     service.close('course-101', 'att-uuid-1');
     httpTesting.expectNone('/api/roadmap/courses/course-101/chest-game/attempts/att-uuid-1');

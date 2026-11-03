@@ -96,6 +96,7 @@ describe('ChestGameComponent', () => {
           reward: { status: 'CONFIRMED', amount: 2, balance_after: 10 },
         }),
       getAttempt: vi.fn(),
+      getStatus: vi.fn(),
       close: vi.fn(),
     };
 
@@ -163,6 +164,7 @@ describe('ChestGameComponent', () => {
         state: 'WON',
         reward: { status: 'CONFIRMED', amount: 2, balance_after: 12 },
       }),
+      getStatus: vi.fn(),
       close: vi.fn(),
     };
 

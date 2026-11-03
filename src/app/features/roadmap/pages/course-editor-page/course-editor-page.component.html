@@ -76,7 +76,7 @@
     role="tabpanel"
     [id]="'course-editor-panel-' + outletTab()"
     [attr.aria-labelledby]="'course-editor-tab-' + outletTab()"
-    [hidden]="activeTab() === 'guide'"
+    [hidden]="activeTab() === 'guide' || activeTab() === 'chest'"
   >
     <router-outlet />
   </section>
@@ -107,6 +107,17 @@
           <generic-spinner size="lg" [label]="'common.states.loading' | t" />
         </div>
       }
+    </section>
+  }
+
+  @if (activeTab() === 'chest') {
+    <section
+      class="editor-view"
+      role="tabpanel"
+      id="course-editor-panel-chest"
+      aria-labelledby="course-editor-tab-chest"
+    >
+      <app-course-chest-settings [courseId]="courseCohortId()" />
     </section>
   }
 </div>

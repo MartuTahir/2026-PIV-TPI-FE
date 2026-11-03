@@ -802,12 +802,22 @@
       />
     } @else if (nearRewardChest() && isStudentSession()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
-        <p class="hud-hint">{{ 'chestGame.promptHint' | t }}</p>
-        <generic-button variant="primary" size="sm" (click)="openRewardChest()">
-          {{ 'chestGame.interact' | t }}
-          <kbd>E</kbd>
-        </generic-button>
+        @if (chestStatus() && chestStatus()!.enabled === false) {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
+          <p class="hud-hint">{{ 'chestGame.disabled' | t }}</p>
+        } @else if (chestStatus() && !chestStatus()!.available) {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
+          <p class="hud-hint">
+            {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+          </p>
+        } @else {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
+          <p class="hud-hint">{{ 'chestGame.promptHint' | t }}</p>
+          <generic-button variant="primary" size="sm" (click)="openRewardChest()">
+            {{ 'chestGame.interact' | t }}
+            <kbd>E</kbd>
+          </generic-button>
+        }
       </aside>
     } @else if (nearMarket()) {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />

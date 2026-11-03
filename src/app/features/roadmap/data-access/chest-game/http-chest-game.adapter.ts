@@ -11,6 +11,7 @@ import type {
   ChestReward,
   ChestRewardStatus,
   ChestStartResult,
+  StudentChestStatus,
 } from '../../domain/chest-game';
 
 interface BackendCardView {
@@ -115,6 +116,15 @@ export class HttpChestGame implements ChestGame {
       state: res.data.state,
       reward: toChestReward(res.data.reward),
     };
+  }
+
+  async getStatus(courseId: string): Promise<StudentChestStatus> {
+    const res = await firstValueFrom(
+      this.http.get<ApiResponse<StudentChestStatus>>(
+        `/api/roadmap/courses/${encodeURIComponent(courseId)}/chest-game/status`,
+      ),
+    );
+    return res.data;
   }
 
   close(_courseId: string, _attemptId: string): void {

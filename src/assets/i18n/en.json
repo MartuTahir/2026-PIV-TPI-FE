@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Minimum: 1 coin",
       "bidActiveShort": "Total: {{ total }} coins",
       "bidActiveShortOne": "Total: 1 coin",
-      "listColumns": { "item": "Item", "status": "Your status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Your status"
+      },
       "minHintOne": "Minimum bid: 1 coin",
       "bidActiveOne": "Total to bid: 1 coin",
       "raiseActiveOne": "1 additional coin will be deducted",
@@ -16588,21 +16591,6 @@
         "viewAttempts": "Attempt history"
       },
       "table": {
-        "challenge": "Challenge",
-        "status": "Status",
-        "score": "Score",
-        "attempts": "Attempts",
-        "lastSubmission": "Last submission",
-        "actions": "Actions",
-        "caption": "Course challenges with their status, grade and attempts",
-        "ariaLabel": "Attempts by challenge table",
-        "noSubmission": "No submissions",
-        "viewAttempts": "View attempt history for {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "challenges",
-      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
-      "table": {
         "caption": "Your challenges with attempts in this course",
         "challenge": "Challenge",
         "type": "Type",
@@ -16616,6 +16604,9 @@
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
       "summary": {
         "xp": "XP earned",
         "coins": "Coins earned"
@@ -23024,7 +23015,8 @@
       "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     },
     "tabBadges": "Badges",
-    "tabGraph": "Learning map"
+    "tabGraph": "Learning map",
+    "tabChest": "Treasure chest"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -29945,7 +29937,6 @@
     "reviewed": "Reviewed",
     "allReviewed": {
       "title": "Attempt reviewed",
-
       "back": "Back to the integrity review"
     },
     "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
@@ -34496,6 +34487,28 @@
     "rewardConfirmed": "{{ amount }} coins have been credited to your account.",
     "rewardConfirmedWithBalance": "{{ amount }} coins have been credited to your account. Current balance: {{ balance }}.",
     "rewardPending": "Crediting your coins to your account…",
-    "rewardFailed": "Could not credit coins at this time."
+    "rewardFailed": "Could not credit coins at this time.",
+    "cooldownActive": "Chest cooling down. Next attempt in {{ time }}.",
+    "disabled": "Chest is disabled in this course."
+  },
+  "chestSettings": {
+    "title": "Treasure chest settings",
+    "intro": "Configure rewards and cooldown times for this course's chest challenge.",
+    "enabled": "Chest enabled",
+    "enabledHint": "Allows students to find and play the chest minigame on course islands.",
+    "rewardCoins": "Reward coins on win",
+    "rewardCoinsHint": "Number of coins the student earns if they find the matching pair (minimum 1).",
+    "cooldownHours": "Base cooldown time (hours)",
+    "cooldownHoursHint": "Base interval between attempts (minimum 1 hour). Each student has an automatic ±25% variation to avoid syncing.",
+    "limitedDuration": "Limited chest duration",
+    "limitedDurationHint": "If active, the chest will expire if the student does not open it within the set window.",
+    "expirationHours": "Availability window (hours)",
+    "expirationHoursHint": "Hours the chest remains available to be opened before expiring.",
+    "infoCalloutTitle": "Spawn and automatic desynchronization",
+    "infoCalloutBody": "The chest will be available in the market of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
+    "savedToast": "Chest configuration saved successfully.",
+    "saveError": "Could not save chest configuration. Check your connection and try again.",
+    "loadErrorTitle": "Error loading configuration",
+    "loadErrorBody": "Could not retrieve current chest configuration."
   }
 }

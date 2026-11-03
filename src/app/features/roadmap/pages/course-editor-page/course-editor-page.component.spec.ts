@@ -16,6 +16,7 @@ import {
   CourseMentorService,
 } from '../../data-access/mentor/course-mentor.service';
 import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
+import { CourseChestConfigService } from '../../data-access/chest-game/course-chest-config.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from '../../data-access/roadmap/roadmap-selection';
@@ -47,6 +48,20 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         { provide: CourseMentorService, useValue: mentors },
+        {
+          provide: CourseChestConfigService,
+          useValue: {
+            fetch: () =>
+              of({
+                enabled: true,
+                reward_coins: 2,
+                cooldown_hours: 6,
+                jitter_percent: 25,
+                expiration_hours: null,
+              }),
+            save: vi.fn(),
+          },
+        },
         // The roadmap only carries the course id: its name comes from Courses.
         {
           provide: CoursesService,
@@ -121,6 +136,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       'Personaje',
       'Mapas del curso',
       'Insignias',
+      'Cofre del tesoro',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');
@@ -393,7 +409,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     // Given the editor opened on its default route
     // When the tab list is read
     // Then each label sits on the tab id it opens, in that order
-    it('labels the four tabs in order and ties each label to its tab id', async () => {
+    it('labels the five tabs in order and ties each label to its tab id', async () => {
       const page = await open(COURSE_SEED_ID);
       const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
@@ -404,6 +420,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
         ['guide', 'Personaje'],
         ['roadmaps', 'Mapas del curso'],
         ['badges', 'Insignias'],
+        ['chest', 'Cofre del tesoro'],
       ]);
     });
 
@@ -446,6 +463,14 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
       expect(editor().activeTab()).toBe('nodes');
       expect(page.querySelector('#course-editor-panel-guide')).toBeNull();
+    });
+
+    it('opens the chest settings from ?tab=cofre and only for that value', async () => {
+      const page = await open(COURSE_SEED_ID, '/graph?tab=cofre');
+
+      expect(editor().activeTab()).toBe('chest');
+      expect(tab(page, 'chest').getAttribute('aria-selected')).toBe('true');
+      expect(page.querySelector('#course-editor-panel-chest')).not.toBeNull();
     });
 
     // Rule: each routed tab opens its child route (`map` for the nodes tab) and drops ?tab=guia

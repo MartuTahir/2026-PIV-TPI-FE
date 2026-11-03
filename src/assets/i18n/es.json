@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Mínimo: 1 moneda",
       "bidActiveShort": "Total: {{ total }} monedas",
       "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "listColumns": {
+        "item": "Ítem",
+        "status": "Tu estado"
+      },
       "minHintOne": "Oferta mínima: 1 moneda",
       "bidActiveOne": "Total a ofertar: 1 moneda",
       "raiseActiveOne": "Se descontará 1 moneda adicional",
@@ -16588,21 +16591,6 @@
         "viewAttempts": "Historial de intentos"
       },
       "table": {
-        "challenge": "Desafío",
-        "status": "Estado",
-        "score": "Nota",
-        "attempts": "Intentos",
-        "lastSubmission": "Última entrega",
-        "actions": "Acciones",
-        "caption": "Desafíos del curso con su estado, calificación e intentos",
-        "ariaLabel": "Tabla de intentos por desafío",
-        "noSubmission": "Sin entregas",
-        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "desafíos",
-      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
-      "table": {
         "caption": "Tus desafíos con intentos en este curso",
         "challenge": "Desafío",
         "type": "Tipo",
@@ -16616,6 +16604,9 @@
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
       "summary": {
         "xp": "XP ganada",
         "coins": "Monedas ganadas"
@@ -23024,7 +23015,8 @@
       "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     },
     "tabBadges": "Insignias",
-    "tabGraph": "Mapa de aprendizaje"
+    "tabGraph": "Mapa de aprendizaje",
+    "tabChest": "Cofre del tesoro"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -29945,7 +29937,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Intento revisado",
-
       "back": "Volver a la revisión de integridad"
     },
     "flagsExplanation": "Alertas de integridad abiertas en esta respuesta, como texto pegado de afuera o salidas del examen. No cambian la nota: revisalas en Revisión de integridad.",
@@ -34496,6 +34487,28 @@
     "rewardConfirmed": "Se acreditaron {{ amount }} monedas a tu cuenta.",
     "rewardConfirmedWithBalance": "Se acreditaron {{ amount }} monedas a tu cuenta. Saldo actual: {{ balance }}.",
     "rewardPending": "Acreditando tus monedas en tu cuenta…",
-    "rewardFailed": "No se pudieron acreditar las monedas en este momento."
+    "rewardFailed": "No se pudieron acreditar las monedas en este momento.",
+    "cooldownActive": "Cofre en recarga. Próximo intento en {{ time }}.",
+    "disabled": "Cofre inactivo en este curso."
+  },
+  "chestSettings": {
+    "title": "Configuración del cofre del tesoro",
+    "intro": "Configura las recompensas y el tiempo de recarga del desafío del cofre para este curso.",
+    "enabled": "Cofre habilitado",
+    "enabledHint": "Permite que los estudiantes encuentren y jueguen el minijuego del cofre en las islas del curso.",
+    "rewardCoins": "Monedas de recompensa al ganar",
+    "rewardCoinsHint": "Cantidad de monedas que gana el estudiante si encuentra la pareja correcta (mínimo 1).",
+    "cooldownHours": "Tiempo base de recarga (horas)",
+    "cooldownHoursHint": "Intervalo base entre intentos (mínimo 1 hora). Cada estudiante tendrá una variación automática del ±25% para no coincidir.",
+    "limitedDuration": "Duración limitada del cofre",
+    "limitedDurationHint": "Si está activo, el cofre expirará si el estudiante no lo abre dentro del plazo establecido.",
+    "expirationHours": "Ventana de disponibilidad (horas)",
+    "expirationHoursHint": "Horas que el cofre permanece disponible para ser abierto antes de expirar.",
+    "infoCalloutTitle": "Aparición y desincronización automática",
+    "infoCalloutBody": "El cofre estará disponible en el mercado de todas las islas del curso. Abrirlo en cualquier isla consume el intento del estudiante. Para que los estudiantes no compartan el mismo horario de desbloqueo, el sistema aplica un desfase determinista continuo (±25%) por estudiante.",
+    "savedToast": "Configuración del cofre guardada correctamente.",
+    "saveError": "No se pudo guardar la configuración del cofre. Revisa tu conexión e intenta nuevamente.",
+    "loadErrorTitle": "Error al cargar la configuración",
+    "loadErrorBody": "No se pudo obtener la configuración actual del cofre."
   }
 }

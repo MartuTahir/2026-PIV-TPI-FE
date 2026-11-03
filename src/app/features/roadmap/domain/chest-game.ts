@@ -33,12 +33,30 @@ export interface ChestAttemptDetails {
   reward: ChestReward;
 }
 
+export interface CourseChestConfig {
+  enabled: boolean;
+  reward_coins: number;
+  cooldown_hours: number;
+  jitter_percent: number;
+  expiration_hours: number | null;
+}
+
+export interface StudentChestStatus {
+  enabled: boolean;
+  reward_coins: number;
+  available: boolean;
+  cooldown_remaining_seconds: number;
+  next_available_at: string | null;
+  expires_at: string | null;
+}
+
 /** Replace with HTTP when the backend routes in tpi-roadmap are deployed. */
 export interface ChestGame {
   open(courseId: string): Promise<ChestAttempt>;
   begin(courseId: string, attemptId: string): Promise<ChestStartResult>;
   pick(courseId: string, attemptId: string, index: number): Promise<ChestPickResult>;
   getAttempt(courseId: string, attemptId: string): Promise<ChestAttemptDetails>;
+  getStatus(courseId: string): Promise<StudentChestStatus>;
   close(courseId: string, attemptId: string): void;
 }
 
@@ -153,6 +171,18 @@ export class MockChestGame implements ChestGame {
     if (attempt?.courseId === courseId) {
       this.attempts.delete(attemptId);
     }
+  }
+
+  async getStatus(_courseId: string): Promise<StudentChestStatus> {
+    await Promise.resolve();
+    return {
+      enabled: true,
+      reward_coins: 2,
+      available: true,
+      cooldown_remaining_seconds: 0,
+      next_available_at: null,
+      expires_at: null,
+    };
   }
 
   /** Testing helper to simulate a pending reward state. */
