@@ -24959,6 +24959,12 @@
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
+    "blocked": {
+      "message": "Seus itens equipados não entram neste desafio, então você entra sem itens.",
+      "listLabel": "Itens bloqueados pelo desafio",
+      "badge": "Bloqueado pelo desafio",
+      "note": "O desafio não permite estes itens: eles continuam equipados e não são gastos."
+    },
     "unknown": {
       "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
     },
