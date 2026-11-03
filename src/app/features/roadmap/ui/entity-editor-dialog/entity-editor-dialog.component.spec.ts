@@ -1176,7 +1176,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     fixture.detectChanges();
 
     expect(component.typeColumnLabel()).toBe('Práctico');
-    expect(component.difficultyColumnLabel()).toBe('Básica');
+    expect(component.difficultyColumnLabel()).toBe('Fácil');
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.picker-panel generic-select')
         .length,
@@ -1259,16 +1259,28 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       ],
     };
 
-    async function openNew(withOptions: boolean): Promise<void> {
+    async function openNew(
+      withOptions: boolean,
+      livesPolicy: 'STANDARD' | 'RECOVERY' = 'STANDARD',
+      savedRuleIds: string[] = [],
+    ): Promise<void> {
       fixture = TestBed.createComponent(EntityEditorDialogComponent);
       component = fixture.componentInstance;
       fixture.componentRef.setInput('kind', 'node');
-      fixture.componentRef.setInput('isNew', true);
+      fixture.componentRef.setInput('isNew', savedRuleIds.length === 0);
       fixture.componentRef.setInput('initialTitle', 'Desafío nuevo');
       fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
       fixture.componentRef.setInput('initialChallengeId', '22222222-2222-2222-2222-222222222222');
+      fixture.componentRef.setInput('initialLivesPolicy', livesPolicy);
       fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
       if (withOptions) fixture.componentRef.setInput('ruleOptions', OPTIONS);
+      if (savedRuleIds.length > 0) {
+        fixture.componentRef.setInput('initialRuleIds', savedRuleIds);
+        fixture.componentRef.setInput('initialRule', {
+          op: 'AND',
+          operands: savedRuleIds.map(elementId => ({ elementId })),
+        });
+      }
       await fixture.whenStable();
       fixture.detectChanges();
     }
@@ -1285,6 +1297,41 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
       expect(component.showRules()).toBe(false);
       expect(component.tabs().map(tab => tab.id)).toEqual(['identity', 'availability']);
+    });
+
+    it('never shows the rules tab on a recovery node, even with something to require', async () => {
+      await openNew(true, 'RECOVERY');
+      component.ruleIds.set(['n-1']);
+
+      expect(component.showRules()).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['identity', 'availability']);
+      // The host clears any saved rule and skips the unit-order default.
+      const result = saved();
+      expect(result.ruleIds).toEqual([]);
+      expect(result.ruleMode).toBe('AND');
+      expect(result.rule).toBeUndefined();
+    });
+
+    it('clears the saved rule when an existing node is a recovery one', async () => {
+      await openNew(true, 'RECOVERY', ['n-1']);
+
+      expect(component.showRules()).toBe(false);
+      const result = saved();
+      expect(result.ruleIds).toEqual([]);
+      expect(result.rule).toBeUndefined();
+    });
+
+    it('hides the rules tab when the node becomes a recovery one and leaves that step', async () => {
+      await openNew(true);
+      component.activeTab.set('rules');
+
+      component.setLivesPolicy('RECOVERY');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.showRules()).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['identity', 'availability']);
+      expect(component.activeTab()).toBe('identity');
     });
 
     it('sends no rule while the teacher leaves the tab alone, so the default stays', async () => {
@@ -1328,7 +1375,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       await openCreated();
 
       expect(text()).toContain('Práctico');
-      expect(text()).toContain('Dificultad: Media');
+      expect(text()).toContain('Dificultad: Medio');
       expect(text()).toContain('250 XP');
     });
 
@@ -2248,6 +2295,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
       initialUsesAi?: boolean | null;
       initialAiRoles?: readonly ('TUTOR' | 'CORRECTOR')[];
       retriesFromMotor?: number | null;
+      nodeType?: 'practical-challenge' | 'theoretical-challenge';
+      challengeId?: string;
     } = {},
   ): Promise<void> {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
@@ -2255,8 +2304,11 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('kind', 'node');
     fixture.componentRef.setInput('isNew', true);
     fixture.componentRef.setInput('initialTitle', 'Parcial');
-    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
-    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('initialNodeType', options.nodeType ?? 'practical-challenge');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      options.challengeId ?? '11111111-1111-1111-1111-111111111111',
+    );
     fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
@@ -2293,6 +2345,11 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     expect(text()).toContain(es.entityEditor.difficulty);
     expect(text()).not.toContain('entityEditor.difficulty');
+    expect(component.difficultyOptions().map(option => option.label)).toEqual([
+      'Fácil',
+      'Medio',
+      'Difícil',
+    ]);
   });
 
   it('names a custom PAR-01 difficulty everywhere, never with its raw key', async () => {
@@ -2550,12 +2607,32 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.openCorrectorRubric();
 
     expect(open).toHaveBeenCalledWith(
-      expect.stringContaining('/challenges/practical/edit/11111111-1111-1111-1111-111111111111'),
+      expect.stringContaining('/challenges/practical/rubric/11111111-1111-1111-1111-111111111111'),
       '_blank',
       'noopener',
     );
-    expect(open.mock.calls[0][0]).toContain('tab=rubric');
+    expect(open.mock.calls[0][0]).not.toContain('/setup/');
+    expect(open.mock.calls[0][0]).not.toContain('tab=rubric');
     open.mockRestore();
+  });
+
+  it('hides the AI configuration and omits it from the payload on a theoretical challenge', async () => {
+    await openChallenge({
+      nodeType: 'theoretical-challenge',
+      challengeId: '22222222-2222-2222-2222-222222222222',
+      initialUsesAi: true,
+      initialAiRoles: ['TUTOR', 'CORRECTOR'],
+    });
+
+    expect(text()).not.toContain(es.entityEditor.overrides.groups.ai);
+    expect(text()).not.toContain(es.entityEditor.ai.rolesLabel);
+    expect(component.supportsAiConfig()).toBe(false);
+    expect(component.ownGroups()).not.toContain('ai');
+    expect(component.inheritedGroups()).not.toContain('ai');
+
+    const result = saved();
+    expect(result.usesAi).toBeUndefined();
+    expect(result.aiRoles).toBeUndefined();
   });
 
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
@@ -2967,6 +3044,67 @@ describe('EntityEditorDialogComponent — unsaved changes badge', () => {
     expect(component.dirty()).toBe(true);
 
     component.title.set('Nodo 1');
+    expect(component.dirty()).toBe(false);
+  });
+});
+
+describe('EntityEditorDialogComponent — a saved node opens as it was saved', () => {
+  async function openSaved(
+    inputs: Record<string, unknown>,
+  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const base: Record<string, unknown> = {
+      kind: 'node',
+      isNew: false,
+      initialTitle: 'Nodo 1',
+      initialNodeType: 'theoretical-challenge',
+      initialChallengeId: '11111111-1111-1111-1111-111111111111',
+      ...inputs,
+    };
+    for (const [key, value] of Object.entries(base)) fixture.componentRef.setInput(key, value);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('is clean with dates saved as the backend sends them, with seconds', async () => {
+    const fixture = await openSaved({
+      initialAvailableFrom: '2026-11-03T12:00:00Z',
+      initialAvailableUntil: '2026-11-10T12:00:00Z',
+    });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
+  it('is clean with the difficulty saved as the backend sends it, in capitals', async () => {
+    const fixture = await openSaved({ initialDifficulty: 'MEDIUM' });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
+  it('keeps a node that takes no life as it was saved, and offers it as a profile', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'LLM' });
+    const component = fixture.componentInstance;
+
+    expect(component.livesPolicy()).toBe('LLM');
+    expect(component.challengeProfile()).toBe('free');
+    expect(component.dirty()).toBe(false);
+    expect(component.challengeProfileOptions().map(option => option.value)).toEqual([
+      'consume',
+      'free',
+      'recovery',
+      'exam',
+    ]);
+
+    component.setChallengeProfile('consume');
+    expect(component.livesPolicy()).toBe('STANDARD');
+    expect(component.dirty()).toBe(true);
+
+    component.setChallengeProfile('free');
+    expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
 });

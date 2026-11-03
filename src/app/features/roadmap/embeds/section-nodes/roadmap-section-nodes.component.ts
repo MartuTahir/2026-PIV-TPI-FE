@@ -976,7 +976,11 @@ export class RoadmapSectionNodesComponent {
     );
     const units = new Map(sections.map(section => [section.id, section] as const));
     const edges = connectionsWithoutBoundary(this.store.sections(), this.store.connections());
-    const result = new Map<string, { requirements: string[]; dependents: string[] }>();
+    const result = new Map<
+      string,
+      { requirements: string[]; dependents: string[]; ruleText: string | null }
+    >();
+    const names = ruleElementNames(this.store.sections());
     const references = (node: Activity): { kind: 'node' | 'section'; id: string }[] =>
       node.rule
         ? ruleLeavesTyped(node.rule, 'node')
@@ -1005,7 +1009,15 @@ export class RoadmapSectionNodesComponent {
         )
           dependents.push(section.name);
       }
-      result.set(row.node.id, { requirements, dependents });
+      // A combined rule says how its parts join («and», «or»); the list of names would not.
+      const ruleText = row.node.rule
+        ? describeRuleTree(
+            row.node.rule,
+            id => names.get(id) ?? id,
+            (key, params) => this.i18n.t(key, params),
+          )
+        : null;
+      result.set(row.node.id, { requirements, dependents, ruleText });
     }
     return result;
   });
@@ -1514,7 +1526,10 @@ export class RoadmapSectionNodesComponent {
    */
   private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
     const cohortId = this.store.courseCohortId();
-    if (!cohortId) return;
+    if (!cohortId) {
+      this.feedback.error(this.i18n.t('roadmapNodes.courseNotLoaded'));
+      return;
+    }
     const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
     void this.router.navigate(
       [
@@ -1938,12 +1953,6 @@ export class RoadmapSectionNodesComponent {
       );
   }
 
-  /**
-   * The challenge authored from this unit's editor comes back in the history state. The node
-   * dialog is already open with the state the teacher left; this selects the new challenge on it.
-   * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
-   * the node unavailable: students cannot start it until the professor turns it on.
-   */
   /**
    * Back from writing the content of a challenge whose node the creation page already made: no
    * dialog waits for it. The node shows the challenge's name and state; a published challenge

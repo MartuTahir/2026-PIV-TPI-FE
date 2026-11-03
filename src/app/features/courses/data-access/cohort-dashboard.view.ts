@@ -1,3 +1,4 @@
+import { supportedLocale } from '../../../core/format';
 import { CohortSummary, DashboardDataStatus } from './cohort-dashboard.models';
 import type { RegionalFormatService } from '../../../core/format';
 
@@ -100,7 +101,8 @@ export function formatGeneratedAt(
  * @returns the percent with at most one decimal, in the format of the language
  */
 export function formatPercent(percent: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-    percent / 100,
-  );
+  return new Intl.NumberFormat(supportedLocale(locale), {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(percent / 100);
 }

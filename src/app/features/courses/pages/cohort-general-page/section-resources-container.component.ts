@@ -301,6 +301,8 @@ export class SectionResourcesContainerComponent {
     const service = this.nodeFeedback;
     const courseId = this.courseCohortId();
     const nodes = this.unblockedChallengeNodes();
+    // The counted attempt is the student's own: a professor would only get a 403 for each node.
+    if (this.cohortFacade?.isStudent() === false) return;
     if (!service || !courseId || nodes.length === 0) return;
     untracked(() => {
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
@@ -574,6 +576,13 @@ export class SectionResourcesContainerComponent {
           nodeType: node.type,
           sectionId: unit.id,
           livesPolicy: node.livesPolicy ?? null,
+          // The node's own settings override the challenge for this course/node only. Zero is a
+          // real override: it means no free attempts and every attempt pays with a life.
+          nodeAllowedRetries: node.allowedRetries ?? null,
+          nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
+          nodeUsesAi: node.usesAi ?? null,
+          nodeAiRoles: node.aiRoles === undefined ? null : node.aiRoles.join(','),
+          nodeDifficulty: node.difficulty ?? null,
           // The node's item rules, so the intro's entry question marks what it leaves out.
           ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
         },

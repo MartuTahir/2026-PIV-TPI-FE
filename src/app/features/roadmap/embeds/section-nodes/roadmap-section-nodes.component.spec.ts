@@ -329,6 +329,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.editing()).toBeNull();
   });
 
+  it('tells the teacher the course is still loading instead of doing nothing', () => {
+    const { fixture } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+    vi.spyOn(store(), 'courseCohortId').mockReturnValue(null);
+
+    component.addChallenge();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(errorToast).toHaveBeenCalledWith(expect.stringContaining('cargando'));
+  });
+
   it('takes «Añadir contenido → Desafío» to the challenge page of the unit, with the way back', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;
@@ -528,6 +541,39 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.isMandatory).toBe(node.isMandatory);
     // The dialog keeps the challenge's attempts override when it is not changed.
     expect(saved?.allowedRetries).toBe(node.allowedRetries);
+  });
+
+  it('saves the configuration tab of an existing node as overrides of that node', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedRetries: 3,
+      timeLimitMinutes: 45,
+      difficulty: 'hard',
+      livesPolicy: 'STANDARD',
+      availableFrom: '2026-11-10T10:00:00.000Z',
+      availableUntil: '2026-11-20T10:00:00.000Z',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+      usesAi: false,
+      aiRoles: ['TUTOR'],
+    });
+
+    const saved = store()
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(saved?.allowedRetries).toBe(3);
+    expect(saved?.timeLimitMinutes).toBe(45);
+    expect(saved?.difficulty).toBe('hard');
+    expect(saved?.availableFrom).toBe('2026-11-10T10:00:00.000Z');
+    expect(saved?.availableUntil).toBe('2026-11-20T10:00:00.000Z');
+    expect(saved?.allowedItemEffects).toEqual(['ABSORB_FAILURE']);
+    expect(saved?.usesAi).toBe(false);
+    expect(saved?.aiRoles).toEqual(['TUTOR']);
   });
 
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
@@ -1683,6 +1729,30 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(other.name);
     expect(connections.get(required.id)?.dependents).toContain(dependent.name);
     expect(text(fixture)).not.toContain('Conexiones');
+  });
+
+  it('reads a combined rule with its «or», not as a list that looks like «all»', () => {
+    const sections = store().sections();
+    const owner = sections.find(
+      section => section.activities.filter(isEditableActivity).length >= 2,
+    );
+    const other = sections.find(section => section.id !== owner?.id);
+    if (!owner || !other) throw new Error('the seed needs two sections and two nodes');
+    const [required, dependent] = owner.activities.filter(isEditableActivity);
+    const join = (op: 'AND' | 'OR'): string => {
+      dependent.rule = {
+        op,
+        operands: [
+          { elementId: required.id, elementType: 'NODE' },
+          { elementId: other.id, elementType: 'SECTION' },
+        ],
+      };
+      const fixture = mount(owner.name);
+      return fixture.componentInstance.savedConnections().get(dependent.id)?.ruleText ?? '';
+    };
+
+    expect(join('OR')).toBe(`Requiere: ${required.name} o ${other.name}`);
+    expect(join('AND')).toBe(`Requiere: ${required.name} y ${other.name}`);
   });
 
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {

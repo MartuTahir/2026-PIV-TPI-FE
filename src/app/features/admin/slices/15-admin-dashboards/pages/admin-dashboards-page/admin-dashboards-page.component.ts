@@ -23,6 +23,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AppNumberPipe, RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
@@ -58,6 +59,7 @@ interface DashboardQueryRange {
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    AppNumberPipe,
     TPipe,
     DashboardAccessibleChartComponent,
     HelpHintComponent,
@@ -71,6 +73,7 @@ export class AdminDashboardsPageComponent {
   private readonly router = inject(Router);
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
 
@@ -492,7 +495,9 @@ export class AdminDashboardsPageComponent {
    */
   figure(value: number | null, suffix = ''): string {
     this.i18n.lang();
-    return value === null ? this.i18n.t('admin.dashboards.unavailable') : `${value}${suffix}`;
+    return value === null
+      ? this.i18n.t('admin.dashboards.unavailable')
+      : `${this.regionalFormat.number(value)}${suffix}`;
   }
 
   onTabSelected(tabId: string): void {

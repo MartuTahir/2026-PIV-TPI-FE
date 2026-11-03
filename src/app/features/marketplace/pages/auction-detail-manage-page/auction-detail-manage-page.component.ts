@@ -395,23 +395,21 @@ export class AuctionDetailManagePageComponent {
 
   protected readonly description = computed(() => this.auction()?.lot?.description ?? '');
 
-  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
-
   protected readonly bidValue = computed(() => {
     const view = this.view();
     if (!view) return '—';
-    if (view.bidAmount !== null) return this.number().format(view.bidAmount);
+    if (view.bidAmount !== null) return this.format.number(view.bidAmount);
     return view.bidHidden ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort') : '—';
   });
 
   protected readonly baseValue = computed(() => {
     const base = this.auction()?.baseAmount;
-    return base != null ? this.number().format(base) : '—';
+    return base != null ? this.format.number(base) : '—';
   });
 
   protected readonly incrementValue = computed(() => {
     const increment = this.auction()?.minIncrement;
-    return increment ? `+${this.number().format(increment)}` : '—';
+    return increment ? `+${this.format.number(increment)}` : '—';
   });
 
   protected readonly finalPhaseValue = computed(() => {
