@@ -416,7 +416,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
         isMandatory: true,
         publishVisible: true,
         livesMode: 'STANDARD',
-        livesAmount: 1,
         prerequisiteIds: [],
         prerequisiteMode: 'AND',
         lastItemEffects: [],
@@ -713,7 +712,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(http.match(request => request.method !== 'GET')).toEqual([]);
   });
 
-  it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {
+  it('keeps the challenges and the units of the rule apart while they are picked one by one', () => {
     const options = {
       sections: [],
       elements: [
@@ -725,17 +724,15 @@ describe('ChallengeNodeCreatePageComponent', () => {
       options as unknown as ReturnType<typeof page.prerequisiteOptions>,
     );
 
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
-    page.pickPrerequisites('node', ['none', 'node-a']);
-    page.pickPrerequisites('section', ['none', 'unit-b']);
+    page.togglePrerequisite('node-a');
+    page.togglePrerequisite('unit-b');
     expect(page.prerequisiteNodeIds()).toEqual(['node-a']);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
 
-    page.pickPrerequisites('node', ['node-a', 'none']);
+    page.togglePrerequisite('node-a');
 
     expect(page.prerequisiteNodeIds()).toEqual([]);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
   });
 
   it('reviews the unlock rule in its own groups: the nodes, then the units, only those chosen', () => {
@@ -810,27 +807,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.courseStepValid()).toBe(false);
   });
 
-  it('saves the lives policy the roadmap keeps and warns past the lives a student holds', () => {
+  it('saves «no life» as the LLM policy, and the other two as they are', () => {
     expect(page.livesPolicy()).toBe('STANDARD');
 
-    page.setLivesAmount('4');
-    expect(page.livesWarning()).toBe(true);
-    page.setLivesAmount('9');
-    expect(page.livesAmount()).toBe(4);
+    page.setLivesMode('NONE');
+    expect(page.livesPolicy()).toBe('LLM');
 
-    // Giving back offers up to three: four comes down, with nothing to warn about.
     page.setLivesMode('RECOVERY');
     expect(page.livesPolicy()).toBe('RECOVERY');
-    expect(page.livesAmount()).toBe(3);
-    expect(page.livesAmountOptions().map(option => option.value)).toEqual(['1', '2', '3']);
-    page.setLivesAmount('4');
-    expect(page.livesAmount()).toBe(3);
-    expect(page.livesWarning()).toBe(false);
 
-    // «No life» has no value in the roadmap yet: the node keeps the standard policy.
-    page.setLivesMode('NONE');
+    page.setLivesMode('STANDARD');
     expect(page.livesPolicy()).toBe('STANDARD');
-    expect(page.livesWarning()).toBe(false);
+  });
+
+  it('reviews the lives with the option chosen, with no amount', () => {
+    const lives = (): string =>
+      String(
+        page.reviewNode().find(item => item.label === 'Vidas' || item.label === 'Lives')?.value ??
+          '',
+      );
+
+    page.setLivesMode('NONE');
+    expect(lives()).toMatch(/no consume|does not use/i);
+    page.setLivesMode('STANDARD');
+    expect(lives()).not.toMatch(/\d/);
   });
 
   it('goes back a step, skipping the rules of an existing challenge', () => {
@@ -1036,7 +1036,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
         isMandatory: true,
         publishVisible: true,
         livesMode: 'STANDARD',
-        livesAmount: 1,
         prerequisiteIds: [],
         prerequisiteMode: 'AND',
         lastItemEffects: [],

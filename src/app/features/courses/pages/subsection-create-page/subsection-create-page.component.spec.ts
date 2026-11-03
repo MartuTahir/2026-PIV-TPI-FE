@@ -1,0 +1,300 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ToastService } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { SectionsService } from '../../data-access/sections.service';
+import { SubsectionCreatePageComponent } from './subsection-create-page.component';
+
+const COHORT_ID = 'cohort-1';
+const PARENT_ID = 'sec-1';
+const RETURN_URL = `/courses/${COHORT_ID}/general`;
+
+describe('SubsectionCreatePageComponent', () => {
+  let fixture: ComponentFixture<SubsectionCreatePageComponent>;
+  let navigateByUrl: ReturnType<typeof vi.fn>;
+  const toast = vi.fn();
+  const createSection = vi.fn();
+  const ensureOpen = vi.fn();
+  const open = vi.fn();
+  const addSection = vi.fn();
+  const syncSections = vi.fn();
+  const unitOfCourseSection = vi.fn();
+  const saveUnitRules = vi.fn();
+
+  const store = {
+    roadmapStatus: signal('ready'),
+    sections: signal<unknown[]>([]),
+    connections: signal([]),
+    sectionById: (id: string): { id: string; name: string } | undefined =>
+      id === 'unit-9' ? { id, name: 'Unidad 9' } : undefined,
+    ensureOpen,
+    open,
+    addSection,
+    syncSections,
+    unitOfCourseSection,
+    saveUnitRules,
+  };
+
+  function mount(inputs: Record<string, string> = {}): void {
+    fixture = TestBed.createComponent(SubsectionCreatePageComponent);
+    fixture.componentRef.setInput('cohortId', COHORT_ID);
+    fixture.componentRef.setInput('sectionId', PARENT_ID);
+    fixture.componentRef.setInput('returnUrl', RETURN_URL);
+    for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    for (const fn of [
+      toast,
+      createSection,
+      ensureOpen,
+      open,
+      addSection,
+      syncSections,
+      unitOfCourseSection,
+      saveUnitRules,
+    ]) {
+      fn.mockReset();
+    }
+    createSection.mockReturnValue(of({ id: 'new-1', title: 'Listas', parentSectionId: PARENT_ID }));
+    await TestBed.configureTestingModule({
+      imports: [SubsectionCreatePageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: RoadmapStore, useValue: store },
+        {
+          provide: CohortContextFacade,
+          useValue: { canWrite: signal(true), cohort: signal(null) },
+        },
+        { provide: ToastService, useValue: { show: toast, toasts: signal([]) } },
+        {
+          provide: SectionsService,
+          useValue: {
+            createSection,
+            getSectionById: (): unknown => ({
+              value: (): { title: string } => ({ title: 'Unidad 1' }),
+              isLoading: (): boolean => false,
+              hasValue: (): boolean => true,
+              error: (): undefined => undefined,
+              reload: vi.fn(),
+            }),
+          },
+        },
+      ],
+    }).compileComponents();
+    navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  it('opens the course on its own store and names the section it goes into', () => {
+    mount();
+
+    expect(ensureOpen).toHaveBeenCalledWith(COHORT_ID);
+    expect(fixture.componentInstance.parentName()).toBe('Unidad 1');
+  });
+
+  it('opens the secondary roadmap when the page comes from one', () => {
+    mount({ roadmapId: 'rm-2', sectionId: 'unit-9' });
+
+    expect(open).toHaveBeenCalledWith(COHORT_ID, 'rm-2');
+    expect(fixture.componentInstance.parentName()).toBe('Unidad 9');
+  });
+
+  it('creates the subsection under its section and goes back to the course', () => {
+    mount();
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: 'Teoría',
+      isVisible: true,
+    });
+
+    expect(createSection).toHaveBeenCalledWith(COHORT_ID, {
+      title: 'Listas',
+      description: 'Teoría',
+      isVisible: true,
+      parentSectionId: PARENT_ID,
+    });
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('attaches the prerequisites once the roadmap knows the new subsection', () => {
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+
+    expect(syncSections).toHaveBeenCalledTimes(1);
+    expect(unitOfCourseSection).toHaveBeenCalledWith('Listas', 'new-1');
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      { mode: 'AND', prerequisiteIds: ['unit-1'] },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('warns and still goes back when the rule cannot be attached', () => {
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue(undefined);
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+
+    expect(saveUnitRules).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('La regla quedó pendiente'),
+      expect.objectContaining({ tone: 'warning' }),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('creates the unit in the store when the section belongs to a secondary roadmap', () => {
+    mount({ roadmapId: 'rm-2', sectionId: 'unit-9' });
+    addSection.mockImplementation(
+      (_dto: unknown, _position: string, onOk: (section: { id: string }) => void): void =>
+        onOk({ id: 'unit-new' }),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: 'Teoría',
+      isVisible: true,
+    });
+
+    expect(createSection).not.toHaveBeenCalled();
+    expect(addSection.mock.calls[0]?.[0]).toEqual({
+      name: 'Listas',
+      description: 'Teoría',
+      xpThreshold: 0,
+      parentSectionId: 'unit-9',
+    });
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('stays on the page with a message when the creation fails', () => {
+    mount();
+    createSection.mockReturnValue(throwError(() => ({ status: 500 })));
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.errorMessage()).not.toBe('');
+    expect(fixture.componentInstance.creating()).toBe(false);
+  });
+
+  it('does not warn about the sync when the roadmap refuses the rule: the store says why', () => {
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation(
+      (_id: string, _choice: unknown, _done: () => void, failed: () => void): void => failed(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.stringContaining('La regla quedó pendiente'),
+      expect.anything(),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(fixture.componentInstance.creating()).toBe(false);
+  });
+
+  it('shows the section that contains the subsection as not pickable', () => {
+    store.sections.set([
+      {
+        id: 'unit-parent',
+        name: 'Padre',
+        courseSectionId: PARENT_ID,
+        order: 1,
+        activities: [],
+        subsections: [],
+      },
+    ]);
+    mount();
+
+    const parent = fixture.componentInstance
+      .prerequisiteOptions()
+      .find(section => section.element.id === 'unit-parent');
+
+    expect(parent?.element.blocked).toBe(true);
+    store.sections.set([]);
+  });
+
+  it('saves the rule as a tree when a node of another section is picked', () => {
+    store.sections.set([
+      {
+        id: 'unit-parent',
+        name: 'Padre',
+        courseSectionId: 'other-section',
+        order: 1,
+        activities: [
+          { id: 'node-1', name: 'Introducción', type: 'theory', isMandatory: true, order: 1 },
+        ],
+        subsections: [],
+      },
+    ]);
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['node-1', 'unit-parent'],
+    });
+
+    expect(saveUnitRules.mock.calls[0]?.[1]).toEqual({
+      mode: 'AND',
+      prerequisiteIds: ['node-1', 'unit-parent'],
+      rule: {
+        op: 'AND',
+        operands: [{ elementId: 'node-1', elementType: 'NODE' }, { elementId: 'unit-parent' }],
+      },
+    });
+    store.sections.set([]);
+  });
+
+  it('leaves right away when nothing was typed', () => {
+    mount();
+
+    fixture.componentInstance.cancel();
+
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+  });
+});

@@ -446,12 +446,12 @@ describe('SubmissionCodeViewerComponent review', () => {
       setup(true, withDraft);
       component().openPublish();
 
-      typeGrade('80', '');
-      expect(component().canPublish()).toBe(false);
       typeGrade('', 'Solo el motivo');
       expect(component().canPublish()).toBe(false);
       typeGrade('101', 'Fuera de rango');
       expect(component().canPublish()).toBe(false);
+      typeGrade('80', '');
+      expect(component().canPublish()).toBe(true);
       typeGrade('', '');
       expect(component().canPublish()).toBe(true);
     });
@@ -499,6 +499,21 @@ describe('SubmissionCodeViewerComponent review', () => {
       flush();
       expect(component().adjustOpen()).toBe(false);
       expect(component().adjustQuality()).toBe('');
+    });
+
+    it('confirms a grade without reason', () => {
+      setup(true, { draft: null, published: withDraft.published });
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      const asked: GradeChange[] = [];
+      component().gradeAdjust.subscribe(value => asked.push(value));
+
+      component().openAdjust();
+      typeGrade('80', '');
+      expect(component().canAdjust()).toBe(true);
+      component().confirmAdjust();
+
+      expect(asked).toEqual([{ quality: 80, reason: '' }]);
     });
 
     it('renders a single grade form even though two modals declare it', () => {
