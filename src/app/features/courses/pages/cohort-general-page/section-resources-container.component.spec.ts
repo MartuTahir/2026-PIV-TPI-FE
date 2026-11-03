@@ -14,6 +14,8 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
@@ -1209,5 +1211,62 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
+  });
+});
+
+describe('SectionResourcesContainerComponent counted attempts', () => {
+  const challengeNode = {
+    id: 'node-1',
+    name: 'Desafío',
+    type: 'practical-challenge',
+    challengeId: 'challenge-1',
+  } as Activity;
+
+  function setup(isStudent: boolean): ReturnType<typeof vi.fn> {
+    const countedAttempt = vi.fn(() => of(null));
+    TestBed.configureTestingModule({
+      imports: [SectionResourcesContainerComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideRoadmapEditorTesting(),
+        { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        { provide: NodeFeedbackService, useValue: { countedAttempt } },
+        {
+          provide: CohortContextFacade,
+          useValue: { isStudent: signal(isStudent), cohort: signal(null) },
+        },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening: signal(false),
+            isLocked: (): boolean => false,
+            canReattach: (): boolean => false,
+            entryConfirmation: signal(null),
+            entryConfirmationItems: signal([]),
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+      id: 'unit-1',
+      name: 'Unidad 1',
+      activities: [challengeNode],
+    } as never);
+    const fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    return countedAttempt;
+  }
+
+  it('asks the student for the counted attempt of an unblocked challenge', () => {
+    expect(setup(true)).toHaveBeenCalledWith('cohort-1', 'node-1', 'challenge-1', { quiet: true });
+  });
+
+  it('does not ask a professor, who only gets a 403 for it', () => {
+    expect(setup(false)).not.toHaveBeenCalled();
   });
 });
