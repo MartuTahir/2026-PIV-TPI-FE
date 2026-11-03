@@ -44,6 +44,7 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
+import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import {
   combinedRuleOf,
   flatRule,
@@ -1083,50 +1084,51 @@ export class RoadmapStore {
       callbacks.onError?.(undefined);
       return;
     }
-    this.port
-      .addActivity(courseCohortId, sectionId, dto, callbacks.sortOrder, callbacks.rule)
-      .subscribe({
-        next: created => {
+    // A recovery node has no prerequisites, whichever flow creates it.
+    const rule = dto.livesPolicy === 'RECOVERY' ? undefined : callbacks.rule;
+    this.port.addActivity(courseCohortId, sectionId, dto, callbacks.sortOrder, rule).subscribe({
+      next: created => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+        onOk();
+        callbacks.onCreated?.(created.id);
+        callbacks.onCreatedDetails?.({
+          id: created.id,
+          sectionId: created.sectionId ?? sectionId,
+          sortOrder: created.sortOrder,
+          activity: created,
+        });
+      },
+      error: (err: unknown) => {
+        if (isContentLinkFailure(err)) {
+          // The node exists: show it and close the form, so saving again does not duplicate it.
           this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
           onOk();
-          callbacks.onCreated?.(created.id);
-          callbacks.onCreatedDetails?.({
-            id: created.id,
-            sectionId: created.sectionId ?? sectionId,
-            sortOrder: created.sortOrder,
-            activity: created,
-          });
-        },
-        error: (err: unknown) => {
-          if (isContentLinkFailure(err)) {
-            // The node exists: show it and close the form, so saving again does not duplicate it.
-            this.reload();
-            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
-            onOk();
-            if (typeof err === 'object' && err !== null && 'createdActivity' in err) {
-              const created = err.createdActivity as Activity;
-              callbacks.onPartialCreated?.(
-                {
-                  id: created.id,
-                  sectionId: created.sectionId ?? sectionId,
-                  sortOrder: created.sortOrder,
-                  activity: created,
-                },
-                err,
-              );
-            } else callbacks.onError?.(err);
-            return;
-          }
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
-          callbacks.onError?.(err);
-        },
-      });
+          if (typeof err === 'object' && err !== null && 'createdActivity' in err) {
+            const created = err.createdActivity as Activity;
+            callbacks.onPartialCreated?.(
+              {
+                id: created.id,
+                sectionId: created.sectionId ?? sectionId,
+                sortOrder: created.sortOrder,
+                activity: created,
+              },
+              err,
+            );
+          } else callbacks.onError?.(err);
+          return;
+        }
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+        callbacks.onError?.(err);
+      },
+    });
   }
 
   /**
-   * Adds a node at the end of its unit, requiring the node that was last until now: nodes unlock
-   * in the order of the unit unless the teacher sets other rules.
+   * Adds a node at the end of its unit, requiring the last node that can block until now: nodes
+   * unlock in the order of the unit unless the teacher sets other rules. An optional or recovery
+   * node is skipped, because it can never be a prerequisite.
    */
   addActivityAfterPrevious(
     sectionId: string,
@@ -1139,17 +1141,21 @@ export class RoadmapStore {
 
   /**
    * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
-   * `__end` or the id of the node it goes after. The new node requires the node before it and the
-   * node that now follows requires the new one (preserving its prerequisite mode and any other
-   * prerequisites, replacing the previous node), so the unit still unlocks in order unless the
-   * teacher sets other rules. The node is appended first and then moved to its index. If the rule
-   * of the node that follows cannot be saved the new node stays (it is shown and the form closes)
-   * and the teacher is told, so saving again does not duplicate it.
+   * `__end` or the id of the node it goes after. The new node requires the last node before it
+   * that can block, and the next node that can own a rule requires the new one (preserving its
+   * prerequisite mode and any other prerequisites, replacing the previous node), so the unit still
+   * unlocks in order unless the teacher sets other rules. Optional and recovery nodes are skipped
+   * on both sides: neither can be a prerequisite, and a recovery node can own no rule either. The
+   * node is appended first and then moved to its index. If a rule cannot be saved the node stays
+   * (it is shown and the form closes) and the teacher is told, so saving again does not duplicate
+   * it.
    *
    * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»),
    * instead of the default «requires the node before it». Either one travels in the create with
    * `dto.available`, so the node is born with its rule and its availability or not at all. The node
-   * that follows is re-chained either way. `onOk` receives the created node.
+   * that follows is re-chained either way. A recovery node is the exception: it has no
+   * prerequisites and cannot be one, so neither its rule nor the unit-order default is sent.
+   * `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
@@ -1167,6 +1173,23 @@ export class RoadmapStore {
     // Boundary nodes are the system's: they never anchor a rule or receive one.
     const activities = (this.sectionById(sectionId)?.activities ?? []).filter(isEditableActivity);
     const total = activities.length;
+    // A recovery node only opens when the student has no lives left, so it never blocks the unit
+    // order: the new node requires the last node before it that can actually be a prerequisite.
+    const recovery = dto.livesPolicy === 'RECOVERY';
+    const blockableBefore = (index: number): string | undefined => {
+      for (let i = index; i >= 0; i--) {
+        if (canBePrerequisite(activities[i])) return activities[i].id;
+      }
+      return undefined;
+    };
+    // A recovery node can have no prerequisites either, so the next node that keeps the unit order
+    // is the first following one that can own a rule.
+    const ruleOwnerAfter = (index: number): Activity | undefined => {
+      for (let i = index + 1; i < activities.length; i++) {
+        if (activities[i].livesPolicy !== 'RECOVERY') return activities[i];
+      }
+      return undefined;
+    };
     // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
     let targetOrder: number;
     let previousId: string | undefined;
@@ -1174,21 +1197,21 @@ export class RoadmapStore {
     let nextActivity: Activity | undefined;
     if (position === '__start') {
       targetOrder = total ? sortOrderOf(activities[0], 0) : 1;
-      nextId = activities[0]?.id;
-      nextActivity = activities[0];
+      nextActivity = ruleOwnerAfter(-1);
+      nextId = nextActivity?.id;
     } else if (position === '__end') {
       targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
-      previousId = activities[total - 1]?.id;
+      previousId = blockableBefore(total - 1);
     } else {
       const after = activities.findIndex(activity => activity.id === position);
       if (after < 0) {
         targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
-        previousId = activities[total - 1]?.id;
+        previousId = blockableBefore(total - 1);
       } else {
         targetOrder = sortOrderOf(activities[after], after) + 1;
-        previousId = activities[after].id;
-        nextId = activities[after + 1]?.id;
-        nextActivity = activities[after + 1];
+        previousId = blockableBefore(after);
+        nextActivity = ruleOwnerAfter(after);
+        nextId = nextActivity?.id;
       }
     }
 
@@ -1198,13 +1221,15 @@ export class RoadmapStore {
     // The teacher's own rule replaces the unit-order default; an empty one sends nothing, since a
     // new node starts without rules. It travels in the create with `available`, in one
     // transaction: a node that has to wait is never startable without its prerequisites.
-    const ownRule = rule
-      ? needsRuleTree(rule) || rule.operands.length > 0
-        ? rule
-        : undefined
-      : previousId
-        ? flatRule('AND', [previousId])
-        : undefined;
+    const ownRule = recovery
+      ? undefined
+      : rule
+        ? needsRuleTree(rule) || rule.operands.length > 0
+          ? rule
+          : undefined
+        : previousId
+          ? flatRule('AND', [previousId])
+          : undefined;
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
@@ -1213,27 +1238,32 @@ export class RoadmapStore {
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          const nextCombined = nextActivity && combinedRuleOf(nextActivity);
-          if (nextId && nextCombined) {
-            // A rule with groups is never flattened: the new node takes the place of the previous
-            // one inside it, and a rule that did not name the previous one stays as it is.
-            if (previousId && ruleLeaves(nextCombined).includes(previousId)) {
+          // A recovery node has no prerequisites of its own and cannot be one either, so the
+          // following node is never re-chained to it. The created node's own rule already travelled
+          // in the create, so only the node after it may need a follow-up request.
+          if (!recovery && canBePrerequisite(created)) {
+            const nextCombined = nextActivity && combinedRuleOf(nextActivity);
+            if (nextId && nextCombined) {
+              // A rule with groups is never flattened: the new node takes the place of the previous
+              // one inside it, and a rule that did not name the previous one stays as it is.
+              if (previousId && ruleLeaves(nextCombined).includes(previousId)) {
+                rules.push(
+                  this.port.updateRuleTree(
+                    courseCohortId,
+                    nextId,
+                    replaceElement(nextCombined, previousId, created.id),
+                  ),
+                );
+              }
+            } else if (nextId) {
+              const nextPrereqs =
+                previousId && nextCurrentPrereqs.includes(previousId)
+                  ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
+                  : [created.id, ...nextCurrentPrereqs];
               rules.push(
-                this.port.updateRuleTree(
-                  courseCohortId,
-                  nextId,
-                  replaceElement(nextCombined, previousId, created.id),
-                ),
+                this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
               );
             }
-          } else if (nextId) {
-            const nextPrereqs =
-              previousId && nextCurrentPrereqs.includes(previousId)
-                ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
-                : [created.id, ...nextCurrentPrereqs];
-            rules.push(
-              this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
-            );
           }
           // An empty list is sent too: it means "no item", while leaving the field out means no
           // override, which the Motor reads as every item allowed.

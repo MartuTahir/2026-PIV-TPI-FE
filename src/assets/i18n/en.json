@@ -21555,6 +21555,12 @@
         "attempts": "Attempts",
         "attemptsOf": "{{ used }} of {{ total }} used",
         "attemptsTotal": "{{ total }} in total",
+        "attemptsFreeOf": "No life is spent: {{ used }} of {{ total }} times",
+        "attemptsFreeTotal": "No life is spent: {{ total }} times",
+        "attemptsFreeUsed": "No life is spent: 0; the next attempt spends a life",
+        "attemptsFreeNone": "No life is spent: 0; every attempt spends a life",
+        "recoveryAttempts": "Opens with no lives; passing it recovers one",
+        "lives": "Lives",
         "unlimited": "Unlimited",
         "time": "Time",
         "minutes": "{{ minutes }} min",
@@ -23369,9 +23375,9 @@
       "milestone": "Milestone"
     },
     "difficulty": {
-      "easy": "Basic",
+      "easy": "Easy",
       "medium": "Medium",
-      "hard": "Advanced"
+      "hard": "Hard"
     },
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
@@ -23851,9 +23857,9 @@
       "noTimeLimit": "No time limit",
       "inheritedMinutes": "{{ minutes }} min · set by the challenge",
       "ownMinutes": "{{ minutes }} min · this node only",
-      "unlimitedRetries": "Unlimited attempts",
-      "inheritedRetries": "{{ retries }} attempts · set by the challenge",
-      "ownRetries": "{{ retries }} attempts · this node only",
+      "unlimitedRetries": "Unlimited attempts without spending a life",
+      "inheritedRetries": "No life is spent: {{ retries }} · set by the challenge",
+      "ownRetries": "No life is spent: {{ retries }} · this node only",
       "inheritedDifficulty": "{{ value }} · {{ xp }} XP · set by the challenge",
       "ownDifficulty": "{{ value }} · {{ xp }} XP · this node only",
       "livesSummary": "Consumes a life: {{ consume }} · Recovery: {{ recovery }}",
@@ -24141,7 +24147,7 @@
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
     "allowedRetries": "Allowed attempts",
-    "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no retries.",
+    "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no attempt without spending a life: every attempt spends a life.",
     "timeLimit": "Time limit (minutes)",
     "timeLimitHint": "Empty = no time limit.",
     "countInvalid": "Enter a whole number of 0 or more.",
@@ -24187,7 +24193,7 @@
     "resourceRemovalErrorTitle": "The resource could not be removed",
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again.",
     "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
-    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
+    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no attempt without spending a life: every attempt spends a life; empty time = no limit.",
     "help": "Help",
     "helpAbout": "Help about: {{ topic }}",
     "rulesPicker": {
@@ -26257,9 +26263,9 @@
       "SQL_QUERY": "SQL query"
     },
     "difficulty": {
-      "BASIC": "Basic",
+      "BASIC": "Easy",
       "MEDIUM": "Medium",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Hard"
     },
     "contextTitle": "Statement",
     "modalityTerm": "Modality",
@@ -31233,6 +31239,16 @@
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
   },
+  "challengeRubricPage": {
+    "title": "Corrector rubric",
+    "subtitle": "Criteria the AI uses to grade this challenge's submissions.",
+    "leave": {
+      "title": "Unsaved changes",
+      "message": "Leaving now discards the rubric changes. Leave anyway?",
+      "confirm": "Leave without saving",
+      "stay": "Keep editing"
+    }
+  },
   "llmGradingRubric": {
     "title": "LLM evaluator rubric",
     "intro": "Define the public criteria with their weight and the private instructions that guide the evaluator. Weights add up to exactly 100, and the criteria are pinned to each attempt when it starts.",
@@ -33889,9 +33905,9 @@
       "PRACTICAL": "Practical"
     },
     "difficulty": {
-      "BASIC": "Basic",
+      "BASIC": "Easy",
       "MEDIUM": "Medium",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Hard"
     },
     "status": {
       "DRAFT": "Draft",

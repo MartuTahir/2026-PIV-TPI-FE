@@ -795,13 +795,15 @@
           towerDisplayState(nearTower()!.moduleId) !== 'passed' && reservedLifeNotice();
           as notice
         ) {
-          <!-- El contador muestra las vidas; ésta ya está comprometida por un intento abierto. -->
-          <generic-callout density="compact" tone="warning">
-            {{ notice }}
-            <generic-button action variant="secondary" size="sm" (click)="openMyAttempts()">
+          <!-- The counter shows the lives; this one is already held by an open attempt.
+               The button sits below, not inside: inside it stole the width and split the text
+               into a column of a few letters. -->
+          <div class="hud-reserved-lives">
+            <generic-callout density="compact" tone="warning">{{ notice }}</generic-callout>
+            <generic-button block variant="secondary" size="sm" (click)="openMyAttempts()">
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
-          </generic-callout>
+          </div>
         }
       </aside>
     } @else if (nearNpc(); as npc) {

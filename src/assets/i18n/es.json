@@ -21555,6 +21555,12 @@
         "attempts": "Intentos",
         "attemptsOf": "{{ used }} de {{ total }} usados",
         "attemptsTotal": "{{ total }} en total",
+        "attemptsFreeOf": "No gasta vidas: {{ used }} de {{ total }} veces",
+        "attemptsFreeTotal": "No gasta vidas: {{ total }} veces",
+        "attemptsFreeUsed": "No gasta vidas: 0; el próximo intento consume una vida",
+        "attemptsFreeNone": "No gasta vidas: 0; cada intento consume una vida",
+        "recoveryAttempts": "Se abre sin vidas; al aprobar recupera una vida",
+        "lives": "Vidas",
         "unlimited": "Sin límite",
         "time": "Tiempo",
         "minutes": "{{ minutes }} min",
@@ -23369,9 +23375,9 @@
       "milestone": "Hito"
     },
     "difficulty": {
-      "easy": "Básica",
-      "medium": "Media",
-      "hard": "Avanzada"
+      "easy": "Fácil",
+      "medium": "Medio",
+      "hard": "Difícil"
     },
     "livesPolicy": {
       "STANDARD": "Común (exige vidas)",
@@ -23851,9 +23857,9 @@
       "noTimeLimit": "Sin límite de tiempo",
       "inheritedMinutes": "{{ minutes }} min · lo define el desafío",
       "ownMinutes": "{{ minutes }} min · solo este nodo",
-      "unlimitedRetries": "Reintentos ilimitados",
-      "inheritedRetries": "{{ retries }} intentos · los define el desafío",
-      "ownRetries": "{{ retries }} intentos · solo este nodo",
+      "unlimitedRetries": "Intentos sin gastar vida ilimitados",
+      "inheritedRetries": "No gasta vidas: {{ retries }} · los define el desafío",
+      "ownRetries": "No gasta vidas: {{ retries }} · solo este nodo",
       "inheritedDifficulty": "{{ value }} · {{ xp }} XP · lo define el desafío",
       "ownDifficulty": "{{ value }} · {{ xp }} XP · solo este nodo",
       "livesSummary": "Consume vida: {{ consume }} · Recuperación: {{ recovery }}",
@@ -24141,7 +24147,7 @@
     "windowHint": "Fuera de la disponibilidad el alumno ve el nodo, pero no puede empezarlo.",
     "windowOrder": "«Desde» tiene que ser anterior a «hasta».",
     "allowedRetries": "Reintentos permitidos",
-    "allowedRetriesHint": "Vacío = usa el del desafío elegido. 0 = sin reintentos.",
+    "allowedRetriesHint": "Vacío = usa los del desafío elegido. 0 = ningún intento sin gastar vida: cada intento consume una vida.",
     "timeLimit": "Tiempo límite (minutos)",
     "timeLimitHint": "Vacío = sin límite de tiempo.",
     "countInvalid": "Poné un número entero de 0 o más.",
@@ -24187,7 +24193,7 @@
     "resourceRemovalErrorTitle": "No se pudo eliminar el recurso",
     "resourceRemovalError": "No pudimos eliminar este recurso. Revisá la conexión y volvé a intentarlo.",
     "materialSourceTitleRequired": "Escribí un título antes de cargar o crear el contenido.",
-    "challengeLimitsHint": "Vacío = usa el del desafío elegido. Reintentos 0 = sin reintentos; tiempo vacío = sin límite.",
+    "challengeLimitsHint": "Vacío = usa los del desafío elegido. Reintentos 0 = ningún intento sin gastar vida: cada intento consume una vida; tiempo vacío = sin límite.",
     "help": "Ayuda",
     "helpAbout": "Ayuda sobre: {{ topic }}",
     "rulesPicker": {
@@ -26257,9 +26263,9 @@
       "SQL_QUERY": "Consulta SQL"
     },
     "difficulty": {
-      "BASIC": "Básica",
-      "MEDIUM": "Media",
-      "ADVANCED": "Avanzada"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "contextTitle": "Consigna",
     "modalityTerm": "Modalidad",
@@ -31233,6 +31239,16 @@
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
   },
+  "challengeRubricPage": {
+    "title": "Rúbrica del corrector",
+    "subtitle": "Criterios con los que la IA corrige las entregas de este desafío.",
+    "leave": {
+      "title": "Cambios sin guardar",
+      "message": "Si salís ahora, se pierden los cambios de la rúbrica. ¿Querés salir igual?",
+      "confirm": "Salir sin guardar",
+      "stay": "Seguir editando"
+    }
+  },
   "llmGradingRubric": {
     "title": "Rúbrica del evaluador LLM",
     "intro": "Definí los criterios públicos con su peso y las instrucciones privadas que guían al evaluador. Los pesos suman exactamente 100 y los criterios quedan fijados a cada intento cuando empieza.",
@@ -33889,9 +33905,9 @@
       "PRACTICAL": "Práctico"
     },
     "difficulty": {
-      "BASIC": "Básica",
-      "MEDIUM": "Media",
-      "ADVANCED": "Avanzada"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "status": {
       "DRAFT": "Borrador",
