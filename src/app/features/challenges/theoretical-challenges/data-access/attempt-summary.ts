@@ -6,6 +6,7 @@ import { lostALife } from '../../../accounting/data-access/attempt-rewards';
 import { ItemArt, itemArt } from '../../../accounting/data-access/item-art';
 import type { AttemptItemRecapItem } from '../../data-access/node-feedback.service';
 import type { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
+import { splitDuration } from '../../practical-review/data-access/attempt-feedback.rules';
 import type { AttemptVerdict } from './attempt-settlement.service';
 
 /** Motor `item_effect` of an item that absorbs a failed attempt, so no life is lost. */
@@ -163,7 +164,8 @@ export interface DurationParts {
 }
 
 /**
- * Splits a duration in seconds into hours, minutes and seconds.
+ * Splits a duration in seconds into hours, minutes and seconds, rounded to the whole second. The
+ * split is the one of the practical review ({@link splitDuration}).
  * @param totalSeconds Motor `resolution_duration_seconds`
  * @returns the parts, or null when the duration is missing or negative
  */
@@ -171,10 +173,5 @@ export function durationParts(totalSeconds: number | null | undefined): Duration
   if (typeof totalSeconds !== 'number' || !Number.isFinite(totalSeconds) || totalSeconds < 0) {
     return null;
   }
-  const whole = Math.round(totalSeconds);
-  return {
-    hours: Math.floor(whole / 3600),
-    minutes: Math.floor((whole % 3600) / 60),
-    seconds: whole % 60,
-  };
+  return splitDuration(Math.round(totalSeconds) * 1000);
 }

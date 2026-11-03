@@ -26178,7 +26178,8 @@
       },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
       "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
-      "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy."
+      "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
+      "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
   },

@@ -25,7 +25,7 @@
  * items, some seconds after the first time the front asks, so the waiting states can be seen. Motor
  * names the consumed items only once Accounting settles, as the real one does. That first ask is
  * also the delivery time Motor reports, so reopening the page within 15 s still waits and later it
- * reads once. The ledgers honor `page`, `size` and `from` like Accounting. The clock of a case
+ * reads once. The ledgers honor `page`, `size`, `from` and `to` like Accounting. The clock of a case
  * restarts with `POST /api/theoretical-challenge/attempts/__mock/reset`, or restarting the mock.
  *
  * Run: `npm run mock:auth`, then `npm run dev:theory-attempt-result-mock` (see DEV_MODE.md).
@@ -42,6 +42,11 @@ const CONTENT_ID = '2f1c9d6e-0a41-4a55-9d1e-5b6a7c8d9e01';
 const SUBMITTED_AT = '2026-10-27T09:58:00Z';
 const STARTED_AT = '2026-10-27T09:45:26Z';
 const TITLE = 'Cuestionario de herencia y polimorfismo';
+/**
+ * Time limit Motor freezes on the attempt (`time_limit_minutes`). Real Motor does not send it yet;
+ * the mock does, so the summary shows "de 20 min 0 s". Case 15 sends none.
+ */
+const TIME_LIMIT_MINUTES = 20;
 
 /** Test id of an attempt: `NN` is the case. */
 export const attemptIdOf = nn => `${ID_PREFIX}000${String(nn).padStart(2, '0')}`;
@@ -133,7 +138,8 @@ const ACCOUNT_NOT_FOUND = problem(
  * - `attemptNumber`: null for recovery and LLM attempts.
  * - `motor`: when Motor completes (`ms` after the first ask), or `pendingManual`, or an `error`
  *   (its summary fails too, same service). `coins` overrides the coins Motor reports (by default
- *   the ledger's); `xpBonus` is the XP the consumed XP boost added.
+ *   the ledger's); `xpBonus` is the XP the consumed XP boost added; `timeLimitMinutes` overrides
+ *   the attempt's limit (`null`: no limit).
  * - `items`: what the student entered with (see the items above). Motor reserves them all and, once
  *   Accounting settles, lists the `consumed` ones.
  * - `ledger`: when Accounting writes (`ms` after the first ask), what it holds, or `never`.
@@ -306,13 +312,13 @@ export const CASES = {
     coinsError: SERVER_ERROR,
   },
   15: {
-    title: 'Intento de recuperatorio: attempt_number null',
+    title: 'Intento de recuperatorio: attempt_number null y sin límite de tiempo',
     total: 4,
     correct: 3,
     status: 'GRADED',
     verdict: 'PASSED',
     attemptNumber: null,
-    motor: { ms: 2000, experience: 120 },
+    motor: { ms: 2000, experience: 120, timeLimitMinutes: null },
     items: [],
     ledger: { ms: 4000, coins: 50 },
   },
@@ -534,14 +540,16 @@ function itemsOf(spec) {
 
 /**
  * One page of the paging envelope the ledgers use, like Accounting: newest first, only the rows
- * from `from` on (inclusive), cut by `page` and `size`.
+ * from `from` on (inclusive) and before `to` (exclusive), cut by `page` and `size`.
  */
 function pageOf(content, query) {
   const size = Number(query.size ?? 20);
   const page = Number(query.page ?? 0);
   const from = query.from ? Date.parse(String(query.from)) : null;
+  const to = query.to ? Date.parse(String(query.to)) : null;
   const rows = content
     .filter(row => from === null || Date.parse(row.created_datetime) >= from)
+    .filter(row => to === null || Date.parse(row.created_datetime) < to)
     .sort((a, b) => Date.parse(b.created_datetime) - Date.parse(a.created_datetime));
   return {
     content: rows.slice(page * size, (page + 1) * size),
@@ -739,6 +747,10 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
       student_id: '00000000-0000-4000-8000-000000000004',
       attempt_number: spec.attemptNumber,
       started_at: STARTED_AT,
+      time_limit_minutes:
+        spec.motor.timeLimitMinutes === undefined
+          ? TIME_LIMIT_MINUTES
+          : spec.motor.timeLimitMinutes,
       // The old attempt carries Motor's own form (no zone); the others are stamped when first asked.
       submitted_at: spec.reopened ? OLD_MOTOR_SUBMITTED_AT : new Date(delivered).toISOString(),
       closure_reason: null,

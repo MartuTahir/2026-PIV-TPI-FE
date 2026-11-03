@@ -28,6 +28,8 @@ import {
   SettleOptions,
   deliveryInstant,
   ledgerFrom,
+  ledgerTo,
+  motorDateTime,
   submittedInstant,
   summarizeMovements,
   verdictOf,
@@ -102,8 +104,11 @@ function sequence<T>(...values: T[]): () => Observable<T> {
   return () => of(values[Math.min(index++, values.length - 1)]);
 }
 
+/** The options of a request, as the settlement passes them. */
+type RequestOptions = { params?: Record<string, unknown> } | undefined;
+
 describe('AttemptSettlementService', () => {
-  let routes: Record<string, () => Observable<unknown>>;
+  let routes: Record<string, (options?: RequestOptions) => Observable<unknown>>;
   let get: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
   let service: AttemptSettlementService;
@@ -133,9 +138,9 @@ describe('AttemptSettlementService', () => {
       [COINS_PATH]: (): Observable<unknown> => of(page<BackendCoinsMovement>([])),
       [LIVES_PATH]: (): Observable<unknown> => of(page<BackendLivesMovement>([])),
     };
-    get = vi.fn((path: string) => {
+    get = vi.fn((path: string, options?: RequestOptions) => {
       const route = routes[path];
-      return route ? route() : throwError(() => new Error(`unexpected ${path}`));
+      return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
     });
     reload = vi.fn();
     TestBed.configureTestingModule({
@@ -163,8 +168,8 @@ describe('AttemptSettlementService', () => {
     expect(steps).toEqual([{ kind: 'correcting' }]);
 
     await vi.advanceTimersByTimeAsync(2 * SETTLEMENT_RETRY_MS + 1);
-    // Three asks for the correction, and Motor read again with the movements.
-    expect(calls(MOTOR_PATH)).toBe(4);
+    // Three asks for the correction; a passed attempt does not read Motor again while it waits.
+    expect(calls(MOTOR_PATH)).toBe(3);
     expect(steps).toMatchObject([
       { kind: 'correcting' },
       { kind: 'settling' },
@@ -201,7 +206,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-    // Motor did answer, so the timeout keeps its facts and its verdict for the summary.
+    // Motor did answer, so the timeout keeps its facts, its verdict and what else is known.
     expect(steps.at(-1)).toEqual({
       kind: 'timeout',
       facts: {
@@ -212,6 +217,10 @@ describe('AttemptSettlementService', () => {
         courseId: null,
       },
       verdict: 'passed',
+      lifeOutcome: 'unchanged',
+      livesNow: null,
+      maxLives: null,
+      xp: 0,
     });
     expect(reload).not.toHaveBeenCalled();
   });
@@ -238,10 +247,10 @@ describe('AttemptSettlementService', () => {
     const steps: AttemptSettlementStep[] = [];
 
     run(steps);
-    // The correction's read, then the movements' read, which asks the slow Motor again.
-    await vi.advanceTimersByTimeAsync(2 * slowMs + 1);
+    // The correction's read; the movements' read does not ask Motor again.
+    await vi.advanceTimersByTimeAsync(slowMs + 1);
 
-    expect(calls(MOTOR_PATH)).toBe(2);
+    expect(calls(MOTOR_PATH)).toBe(1);
     expect(steps.at(-1)).toMatchObject({
       kind: 'settled',
       coins: 50,
@@ -438,13 +447,9 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({ facts: { attemptNumber: null } });
     });
 
-    it("keeps the time the attempt allowed, from Motor's start to its deadline", async () => {
+    it('keeps the time the attempt allowed, from the limit Motor froze on it', async () => {
       routes[MOTOR_PATH] = sequence(
-        motor('COMPLETED', 12, {
-          ...MOTOR_FACTS,
-          startedAt: '2026-10-27T09:30:00',
-          expiresAt: '2026-10-27T09:50:00',
-        }),
+        motor('COMPLETED', 12, { ...MOTOR_FACTS, timeLimitMinutes: 20 }),
       );
       routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
       const steps: AttemptSettlementStep[] = [];
@@ -455,15 +460,14 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({ facts: { durationSeconds: 754, limitSeconds: 1200 } });
     });
 
+    // Motor does not send the limit yet: without it the summary shows the duration alone.
     it.each([
-      ['Motor sends no deadline', { startedAt: '2026-10-27T09:30:00', expiresAt: null }],
-      ['Motor sends no start', { startedAt: null, expiresAt: '2026-10-27T09:50:00' }],
-      [
-        'the deadline is not after the start',
-        { startedAt: '2026-10-27T09:30:00', expiresAt: '2026-10-27T09:30:00' },
-      ],
-    ])('has no time limit when %s', async (_, times) => {
-      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { ...MOTOR_FACTS, ...times }));
+      ['Motor sends no limit', {}],
+      ['Motor sends a null limit', { timeLimitMinutes: null }],
+      ['Motor sends a zero limit', { timeLimitMinutes: 0 }],
+      ['Motor sends a negative limit', { timeLimitMinutes: -5 }],
+    ])('has no time limit when %s', async (_, limit) => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { ...MOTOR_FACTS, ...limit }));
       routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
       const steps: AttemptSettlementStep[] = [];
 
@@ -570,6 +574,43 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).not.toHaveProperty('reason');
     });
 
+    it('keeps what is known on a timeout: the lives of the account, the life and the XP', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { ...MOTOR_FACTS, coins: 50 }));
+      routes[ACCOUNT_PATH] = (): Observable<unknown> => of({ currentLives: 3, maxLives: 5 });
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+      // The coins Motor announced never arrived: only they are unconfirmed.
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        verdict: 'passed',
+        lifeOutcome: 'unchanged',
+        livesNow: 3,
+        maxLives: 5,
+        xp: 12,
+      });
+    });
+
+    it('reads the account once, when the wait for the ledgers is over', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { ...MOTOR_FACTS, coins: 50 }));
+      routes[COINS_PATH] = sequence(
+        page<BackendCoinsMovement>([]),
+        page<BackendCoinsMovement>([]),
+        page([coin(ATTEMPT, 50)]),
+      );
+      routes[ACCOUNT_PATH] = (): Observable<unknown> => of({ currentLives: 3, maxLives: 5 });
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(2 * SETTLEMENT_RETRY_MS + 1);
+
+      expect(calls(COINS_PATH)).toBe(3);
+      expect(calls(ACCOUNT_PATH)).toBe(1);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50, livesNow: 3 });
+    });
+
     it('never reads the item ledger: the items come from Motor’s summary of the attempt', async () => {
       routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
       const steps: AttemptSettlementStep[] = [];
@@ -638,6 +679,45 @@ describe('AttemptSettlementService', () => {
         reason: 'unconfirmed',
         verdict: 'passed',
       });
+    });
+
+    it('keeps waiting for the coins when only the lives ledger is missing on a passed attempt', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
+      routes[COINS_PATH] = sequence(page<BackendCoinsMovement>([]), page([coin(ATTEMPT, 50)]));
+      routes[LIVES_PATH] = notFound;
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(steps.at(-1)).toEqual({ kind: 'settling' });
+
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_RETRY_MS);
+      expect(calls(COINS_PATH)).toBe(2);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
+    });
+
+    it('stops at once when the coins ledger is missing and Motor announced coins', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
+      routes[COINS_PATH] = notFound;
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+      expect(calls(COINS_PATH)).toBe(1);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coinsUnavailable: true, xp: 12 });
+    });
+
+    it('stops at once when the lives ledger is missing on a failed attempt', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { verdict: 'FAILED', coins: 0 }));
+      routes[LIVES_PATH] = notFound;
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+      expect(calls(LIVES_PATH)).toBe(1);
+      expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'unknown' });
     });
 
     it('still reads the coins and the account when only the lives ledger fails', async () => {
@@ -731,7 +811,7 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 0, xp: 12 });
     });
 
-    it('reads the bounded ledgers since a little before the delivery, in UTC', async () => {
+    it('reads the ledgers of the attempt window only: from before the delivery to after Motor', async () => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { submittedAt: '2026-10-27T09:58:00' }));
       routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 30)]));
       const steps: AttemptSettlementStep[] = [];
@@ -743,9 +823,84 @@ describe('AttemptSettlementService', () => {
         expect(paramsOf(path)).toEqual({
           page: 0,
           size: LEDGER_PAGE_SIZE,
+          // From: the delivery read as UTC, the earliest reading, minus two minutes.
           from: '2026-10-27T09:56:00.000Z',
+          // To: the delivery read as Buenos Aires time, the latest, plus the window and the margin.
+          to: '2026-10-27T13:00:15.000Z',
         });
       }
+    });
+
+    it('finds an old attempt in a busy ledger, since the later attempts are left out', async () => {
+      routes[MOTOR_PATH] = sequence(
+        motor('COMPLETED', 12, {
+          verdict: 'PASSED',
+          coins: 50,
+          submittedAt: '2026-10-27T09:58:00',
+        }),
+      );
+      // Without an upper bound the later attempts fill every page the cap allows.
+      routes[COINS_PATH] = (options?: RequestOptions): Observable<unknown> =>
+        of(
+          options?.params?.['to']
+            ? page([coin('next-attempt', 10), coin(ATTEMPT, 50)])
+            : {
+                ...page([coin('later-attempt', 10)]),
+                totalElements: 10 * LEDGER_PAGE_SIZE,
+                totalPages: 10,
+              },
+        );
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(calls(COINS_PATH)).toBe(1);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
+    });
+
+    it('reads up to the rectification, so a rectified attempt shows its net', async () => {
+      routes[MOTOR_PATH] = sequence(
+        motor('COMPLETED', 12, {
+          verdict: 'PASSED',
+          coins: 80,
+          submittedAt: '2026-10-27T09:58:00',
+          completedAt: '2026-10-27T09:58:05',
+          rectification: { rectifiedAt: '2026-10-29T15:00:00' },
+        }),
+      );
+      // The reversal of the rectification is days after the delivery: only a bound past it reads it.
+      routes[COINS_PATH] = (options?: RequestOptions): Observable<unknown> =>
+        of(
+          String(options?.params?.['to']) > '2026-10-29T18:00:00Z'
+            ? page([coin(ATTEMPT, -50, 'COINS_REVERSAL'), coin(ATTEMPT, 80), coin(ATTEMPT, 50)])
+            : page([coin(ATTEMPT, 50)]),
+        );
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(paramsOf(COINS_PATH)).toMatchObject({ to: '2026-10-29T18:02:15.000Z' });
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 80, adjusted: true });
+    });
+
+    it('stops waiting at once when a ledger is cut by the page cap: it never heals', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
+      routes[COINS_PATH] = (): Observable<unknown> =>
+        of({
+          ...page([coin('newer-attempt', 10)]),
+          totalElements: 10 * LEDGER_PAGE_SIZE,
+          totalPages: 10,
+        });
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      // One ask of the wait, which reads the pages up to the cap.
+      expect(calls(COINS_PATH)).toBe(LEDGER_MAX_PAGES);
+      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', verdict: 'passed' });
     });
 
     it('stops at the page cap and leaves a cut ledger unconfirmed', async () => {
@@ -786,7 +941,7 @@ describe('AttemptSettlementService', () => {
         expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
       });
 
-      it('reads Motor again in each ask: the shield appears once Accounting settles the attempt', async () => {
+      it('reads Motor again in a wait of its own: the shield appears once Accounting settles', async () => {
         // Motor names the consumed items only after the settlement: not when the correction ends.
         routes[MOTOR_PATH] = sequence(
           motor('COMPLETED', 0, withItems([])),
@@ -803,6 +958,32 @@ describe('AttemptSettlementService', () => {
         await vi.advanceTimersByTimeAsync(SETTLEMENT_RETRY_MS);
         expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
         expect(calls(LIVES_PATH)).toBe(2);
+      });
+
+      it('never lets a slow Motor fail a ledger ask', async () => {
+        let asks = 0;
+        // Motor answers the correction and then hangs: its own wait times out apart.
+        routes[MOTOR_PATH] = (): Observable<unknown> =>
+          asks++ === 0 ? of(motor('COMPLETED', 0, withItems([]))) : NEVER;
+        routes[LIVES_PATH] = sequence(page<BackendLivesMovement>([]), page([life(ATTEMPT, -1)]));
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(SETTLEMENT_RETRY_MS + 1);
+
+        expect(steps.at(-1)).toMatchObject({ kind: 'settled', lives: -1, lifeOutcome: 'lost' });
+      });
+
+      it('does not read Motor again for a passed attempt', async () => {
+        routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
+        routes[COINS_PATH] = sequence(page<BackendCoinsMovement>([]), page([coin(ATTEMPT, 50)]));
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(SETTLEMENT_RETRY_MS + 1);
+
+        expect(calls(MOTOR_PATH)).toBe(1);
+        expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
       });
 
       it('keeps the answer of the correction when Motor fails in a later ask', async () => {
@@ -848,10 +1029,13 @@ describe('AttemptSettlementService', () => {
       run(steps, { reopened: true });
       await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-      // One read to decide, and Motor read again with the movements.
-      expect(calls(MOTOR_PATH)).toBe(2);
+      // One Motor read decides, and its answer serves the movements too.
+      expect(calls(MOTOR_PATH)).toBe(1);
       expect(calls(COINS_PATH)).toBe(1);
-      expect(paramsOf(COINS_PATH)).toMatchObject({ from: '2026-10-27T09:56:00.000Z' });
+      expect(paramsOf(COINS_PATH)).toMatchObject({
+        from: '2026-10-27T09:56:00.000Z',
+        to: '2026-10-27T13:00:15.000Z',
+      });
       expect(steps).toMatchObject([
         { kind: 'correcting' },
         { kind: 'settling' },
@@ -990,6 +1174,34 @@ describe('the delivery time of the ledger window', () => {
       '2026-10-27T09:56:00.250Z',
     );
     expect(ledgerFrom({ submittedAt: null } as MotorAttemptResult)).toBeUndefined();
+  });
+
+  it('ends the reads after the latest of the delivery, the correction and the rectification', () => {
+    // Read as Buenos Aires time (+3 h), plus the 15 s window and the 2 min margin.
+    expect(
+      ledgerTo({
+        submittedAt: '2026-10-27T09:58:00',
+        completedAt: '2026-10-27T09:58:05',
+      } as MotorAttemptResult),
+    ).toBe('2026-10-27T13:00:20.000Z');
+    expect(
+      ledgerTo({
+        submittedAt: '2026-10-27T09:58:00',
+        completedAt: null,
+        rectification: { rectifiedAt: '2026-10-29T15:00:00' },
+      } as MotorAttemptResult),
+    ).toBe('2026-10-29T18:02:15.000Z');
+    expect(
+      ledgerTo({ submittedAt: null, completedAt: 'not a date' } as MotorAttemptResult),
+    ).toBeUndefined();
+  });
+});
+
+describe('motorDateTime', () => {
+  it('writes the Buenos Aires zone on a zoneless Motor time and keeps one with a zone', () => {
+    expect(motorDateTime('2026-10-27T09:58:00')).toBe('2026-10-27T09:58:00-03:00');
+    expect(motorDateTime('2026-10-27T12:58:00Z')).toBe('2026-10-27T12:58:00Z');
+    expect(motorDateTime(null)).toBeNull();
   });
 });
 

@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   Observable,
@@ -25,6 +25,7 @@ import {
   finalize,
   forkJoin,
   from,
+  map,
   of,
   shareReplay,
   switchMap,
@@ -412,9 +413,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
              the middle and the time, the save status and the view on the right. -->
         <header class="attempt-header">
           <div class="header-back">
-            @if (attemptClosed() && courseLink && !preparing()) {
+            @if (attemptClosed() && courseLink() && !preparing()) {
               <!-- A finished attempt goes back to its course, not to the unit it was opened from. -->
-              <a genericButton variant="ghost" size="sm" [routerLink]="courseLink">
+              <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
                 {{ 'theoretical.attempt.header.backToCourse' | t }}
               </a>
             } @else if (roadmapLink && !preparing()) {
@@ -428,7 +429,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 genericButton
                 variant="ghost"
                 size="sm"
-                [routerLink]="attemptsLink"
+                [routerLink]="attemptsLink()"
                 [queryParams]="attemptsQuery()"
               >
                 {{ 'theoretical.attempt.review.backToAttempts' | t }}
@@ -449,7 +450,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           @if (!preparing()) {
             <app-attempt-items
               class="entry-items"
-              [courseId]="entryCourseId"
+              [courseId]="entryCourseId()"
               [challengeId]="view()?.challengeId ?? null"
               [attemptId]="attemptId()"
               [settled]="submitted()"
@@ -512,7 +513,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [outcomes]="walkwayOutcomes()"
               [keys]="answerKeys()"
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
-              [hasCourse]="courseLink !== null"
+              [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
               [reward]="reward()"
               [navigation]="view()?.navigation ?? 'FREE'"
@@ -538,7 +539,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 <ng-container [ngTemplateOutlet]="status" />
                 <!-- Over the scene too the entry items are a button: the detail floats under it. -->
                 <app-attempt-items
-                  [courseId]="entryCourseId"
+                  [courseId]="entryCourseId()"
                   [challengeId]="view()?.challengeId ?? null"
                   [attemptId]="attemptId()"
                   [settled]="submitted()"
@@ -1167,12 +1168,6 @@ export class AttemptPageComponent {
    */
   readonly reward = signal<AttemptSettlementStep | null>(null);
 
-  /**
-   * A delivered attempt the page opened on, whose rewards are read once the course is known, with
-   * the delivery time of this service (it carries a zone) that tells whether it is recent.
-   */
-  private reopenedAttempt: { attemptId: string; deliveredAt: string | null } | null = null;
-
   /** Course passed by the roadmap when it opened this attempt; needed for remaining item charges. */
   readonly courseId = signal<string | undefined>(undefined);
   /**
@@ -1350,7 +1345,7 @@ export class AttemptPageComponent {
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
-  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+  readonly courseCohortId = computed(() => this.entryCourseId());
 
   private readonly crumbCourse = rxResource({
     params: () => this.courseCohortId() ?? undefined,
@@ -1391,23 +1386,31 @@ export class AttemptPageComponent {
     return attemptRoadmapLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Course the attempt was opened from, when the entry point provided it. */
-  protected readonly entryCourseId = this.route.snapshot.queryParamMap.get('courseId');
+  /**
+   * Course the attempt was opened from, when the entry point provided it. Read from the route as it
+   * changes: moving to another attempt keeps this page and may change its query.
+   */
+  protected readonly entryCourseId = toSignal(
+    this.route.queryParamMap.pipe(map(query => query.get('courseId'))),
+    { requireSync: true },
+  );
 
   /** The course the attempt belongs to: where a finished attempt goes back to. */
-  protected readonly courseLink = this.entryCourseId
-    ? `/courses/${encodeURIComponent(this.entryCourseId)}/general`
-    : null;
+  protected readonly courseLink = computed(() => {
+    const courseId = this.entryCourseId();
+    return courseId ? `/courses/${encodeURIComponent(courseId)}/general` : null;
+  });
 
   /** "Mis intentos": the course's list when the attempt came from a course, or else the student's own. */
-  protected readonly attemptsLink = this.entryCourseId
-    ? `/courses/${encodeURIComponent(this.entryCourseId)}/my-attempts`
-    : '/attempts';
+  protected readonly attemptsLink = computed(() => {
+    const courseId = this.entryCourseId();
+    return courseId ? `/courses/${encodeURIComponent(courseId)}/my-attempts` : '/attempts';
+  });
 
   /** The course's list opens filtered on this challenge. */
   protected readonly attemptsQuery = computed(() => {
     const challengeId = this.view()?.challengeId;
-    return this.entryCourseId && challengeId ? { challengeId } : null;
+    return this.entryCourseId() && challengeId ? { challengeId } : null;
   });
 
   /** Returns to the place of the roadmap the attempt came from. */
@@ -1419,8 +1422,9 @@ export class AttemptPageComponent {
 
   /** Leaves a delivered arcade attempt: to its course, or home when it is unknown. */
   leaveDelivered(): void {
-    if (this.courseLink) {
-      void this.router.navigateByUrl(this.courseLink);
+    const courseLink = this.courseLink();
+    if (courseLink) {
+      void this.router.navigateByUrl(courseLink);
     } else {
       void this.router.navigate(['/dashboard']);
     }
@@ -2270,25 +2274,13 @@ export class AttemptPageComponent {
     // another id, for which Accounting answers 404, so it is never used here.
     this.settlement
       .settle(
-        this.entryCourseId,
+        this.entryCourseId(),
         challengeId,
         attemptId,
         reopened ? { reopened: true, deliveredAt: reopened.deliveredAt } : { reopened: false },
       )
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe(step => this.reward.set(step));
-  }
-
-  /**
-   * Starts the settlement of an attempt that was already delivered when the page opened (the
-   * student came back to it). The course is known only once roadmap answers, so this waits for
-   * that; it runs once, and not at all when the delivery of this very page already started it.
-   */
-  private startReopenedReward(): void {
-    const reopened = this.reopenedAttempt;
-    if (!reopened || this.reward() !== null) return;
-    this.reopenedAttempt = null;
-    this.startReward(reopened.attemptId, { deliveredAt: reopened.deliveredAt });
   }
 
   /**
@@ -2308,16 +2300,18 @@ export class AttemptPageComponent {
         this.nodeFeedback.settledSummary(attemptId)
       : // error-toast-exempt: the column says the items are unknown.
         this.nodeFeedback.summary(attemptId, { quiet: true });
-    summary$.pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: summary => {
-        this.itemSummary.set(summary);
-        this.reopenedItemsLoading.set(false);
-      },
-      error: () => {
-        this.itemSummary.set(null);
-        this.reopenedItemsLoading.set(false);
-      },
-    });
+    summary$
+      .pipe(
+        takeUntil(this.attemptChanged),
+        takeUntilDestroyed(this.destroyRef),
+        // Also when the read is cut (the student restarts or moves to another attempt meanwhile):
+        // the column must never stay on "loading".
+        finalize(() => this.reopenedItemsLoading.set(false)),
+      )
+      .subscribe({
+        next: summary => this.itemSummary.set(summary),
+        error: () => this.itemSummary.set(null),
+      });
   }
 
   /**
@@ -2386,9 +2380,9 @@ export class AttemptPageComponent {
 
   private load(attemptId: string): void {
     this.attemptEpoch++;
-    this.reopenedAttempt = null;
     this.attemptChanged.next();
     this.reward.set(null);
+    this.reopenedItemsLoading.set(false);
     if (this.integrityOn) {
       this.integrityOn = false;
       this.integrity.stop();
@@ -2462,15 +2456,17 @@ export class AttemptPageComponent {
           } else {
             this.startIntegrity(attemptId);
           }
-          // A delivered attempt the student comes back to shows its rewards again: the settlement
-          // starts once roadmap says the course. Other closings (no answers, late, expired) have none.
-          this.reopenedAttempt =
-            result.submitted && (result.status === 'GRADED' || result.status === 'UNDER_REVIEW')
-              ? { attemptId, deliveredAt: result.submittedAt }
-              : null;
-          // Its items too, for the summary: they do not wait for roadmap (Motor's summary needs no
-          // course). The delivery of this page reads them for the recap instead, never both.
-          if (this.reopenedAttempt) this.loadReopenedItems(attemptId, result.submittedAt);
+          // A delivered attempt the student comes back to shows its rewards again, and its items
+          // for the summary. Neither waits for roadmap: the settlement takes the cohort of the
+          // route or Motor's. The delivery of this page reads them itself instead, never both.
+          // Other closings (no answers, late, expired) have none.
+          if (
+            result.submitted &&
+            (result.status === 'GRADED' || result.status === 'UNDER_REVIEW')
+          ) {
+            this.startReward(attemptId, { deliveredAt: result.submittedAt });
+            this.loadReopenedItems(attemptId, result.submittedAt);
+          }
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
@@ -2533,19 +2529,11 @@ export class AttemptPageComponent {
   private loadWorldAndPet(challengeId: string | null | undefined): void {
     this.sceneReady.set(false);
     // Decoration must never hold the attempt: past this wait the walkway opens with what it has.
-    // The rewards of a reopened attempt do not wait for roadmap either: they do not need its answer.
-    const giveUp = setTimeout(() => {
-      this.sceneReady.set(true);
-      this.startReopenedReward();
-    }, SCENE_WAIT_MS);
+    const giveUp = setTimeout(() => this.sceneReady.set(true), SCENE_WAIT_MS);
     this.worlds
       .resolve(challengeId)
       .pipe(
-        // The rewards wait for the world only so the scene is set first; they do not read its course.
-        tap(() => this.startReopenedReward()),
         switchMap(courseId => this.pets.load(courseId)),
-        // Roadmap gave no world at all: a reopened attempt still reads its rewards.
-        tap({ complete: () => this.startReopenedReward() }),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {

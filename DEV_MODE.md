@@ -191,7 +191,7 @@ alumnos reales. Cualquier otro id pasa al resto de los mocks.
 | 12  | Motor responde 409                                                                                                                |
 | 13  | Motor responde 500                                                                                                                |
 | 14  | Accounting responde 500 en `coins-movements`                                                                                      |
-| 15  | Intento de recuperatorio: `attempt_number` null (no muestra "Nº de intento")                                                      |
+| 15  | Intento de recuperatorio: `attempt_number` null (no muestra "Nº de intento") y sin `time_limit_minutes` (solo el tiempo)          |
 | 16  | El resultado del intento responde 500: error de carga de la pantalla                                                              |
 | 17  | `student-view` responde 404: el intento no existe                                                                                 |
 | 18  | Muchas preguntas: 8 de 10 correctas, aprobado, +120 monedas, sin ítems ("No se consumieron ítems en este intento.")               |
@@ -213,9 +213,11 @@ consumidos (`consumed_item_ids`) recién cuando Accounting liquida, como el real
 desde entonces que el intento está liquidado (`accounting_settlement`). Esa primera pregunta es también
 la fecha de entrega que informa Motor: si recargás la página antes de 15 s, el front sigue esperando;
 después lee una sola vez, como un intento viejo. Cada parte se puede atrasar por separado (casos 21 a 23)
-y los historiales respetan `page`, `size` y `from` como Accounting. El inventario (`/me/items`) da el
+y los historiales respetan `page`, `size`, `from` y `to` como Accounting. El inventario (`/me/items`) da el
 nombre, el ícono elegido en Mercado y las cargas que le quedan a cada ítem. El caso 20 manda
-`submitted_at` sin zona, como Motor real, que usa la hora local de Buenos Aires (UTC-3).
+`submitted_at` sin zona, como Motor real, que usa la hora local de Buenos Aires (UTC-3). Motor real
+todavía no manda `time_limit_minutes`; el mock manda 20 minutos en todos los casos menos el 15, para
+ver el "de 20 min 0 s" del tiempo.
 Para repetir la espera sin reiniciar el mock:
 `POST http://localhost:8001/api/theoretical-challenge/attempts/__mock/reset`.
 

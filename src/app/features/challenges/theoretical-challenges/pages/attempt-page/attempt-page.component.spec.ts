@@ -2,8 +2,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
-import { EMPTY, Observable, map, of, Subject, throwError, timer } from 'rxjs';
+import {
+  ActivatedRoute,
+  ParamMap,
+  Router,
+  UrlTree,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { BehaviorSubject, EMPTY, Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
@@ -49,6 +56,17 @@ const settleDevAttempts = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) {
     await Promise.resolve();
   }
+};
+
+/**
+ * A route with these query parameters, as the page reads them: the snapshot, and the stream it
+ * follows when the query changes.
+ */
+const routeWith = (
+  query: Record<string, string>,
+): { snapshot: { queryParamMap: ParamMap }; queryParamMap: Observable<ParamMap> } => {
+  const queryParamMap = convertToParamMap(query);
+  return { snapshot: { queryParamMap }, queryParamMap: of(queryParamMap) };
 };
 
 describe('AttemptPageComponent', () => {
@@ -459,9 +477,7 @@ describe('AttemptPageComponent', () => {
 
       it('goes back to the unit the attempt came from, without choosing', () => {
         TestBed.overrideProvider(ActivatedRoute, {
-          useValue: {
-            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
-          },
+          useValue: routeWith({ courseId: 'c1', sectionId: 's1' }),
         });
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const page = render(false);
@@ -483,7 +499,7 @@ describe('AttemptPageComponent', () => {
       it('goes back to the world and keeps the selected roadmap from the attempts list', () => {
         const world = '/roadmap/play/c1/s1?roadmap=map-2';
         TestBed.overrideProvider(ActivatedRoute, {
-          useValue: { snapshot: { queryParamMap: convertToParamMap({ returnUrl: world }) } },
+          useValue: routeWith({ returnUrl: world }),
         });
         const router = TestBed.inject(Router);
         const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -497,7 +513,7 @@ describe('AttemptPageComponent', () => {
 
       it('goes back to the course worlds when the unit is unknown', () => {
         TestBed.overrideProvider(ActivatedRoute, {
-          useValue: { snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1' }) } },
+          useValue: routeWith({ courseId: 'c1' }),
         });
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         render(false);
@@ -509,9 +525,7 @@ describe('AttemptPageComponent', () => {
 
       it('leaves a delivered attempt to its course, not to the unit it came from', () => {
         TestBed.overrideProvider(ActivatedRoute, {
-          useValue: {
-            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
-          },
+          useValue: routeWith({ courseId: 'c1', sectionId: 's1' }),
         });
         const navigateByUrl = vi
           .spyOn(TestBed.inject(Router), 'navigateByUrl')
@@ -521,6 +535,22 @@ describe('AttemptPageComponent', () => {
         page.leaveDelivered();
 
         expect(navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
+      });
+
+      it('follows the course of the route when the query changes on the same page', () => {
+        const query = new BehaviorSubject(convertToParamMap({ courseId: 'c1' }));
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: { snapshot: { queryParamMap: query.value }, queryParamMap: query },
+        });
+        const navigateByUrl = vi
+          .spyOn(TestBed.inject(Router), 'navigateByUrl')
+          .mockResolvedValue(true);
+        const page = render(false);
+
+        query.next(convertToParamMap({ courseId: 'c2' }));
+        page.leaveDelivered();
+
+        expect(navigateByUrl).toHaveBeenCalledWith('/courses/c2/general');
       });
 
       it('has none when the attempt does not know its unit', () => {
@@ -700,12 +730,26 @@ describe('AttemptPageComponent', () => {
       vi.mocked(TestBed.inject(ChallengeWorldService).resolve).mockReturnValue(of(courseId));
     };
 
+    /**
+     * Points the route the page injects at these query parameters. The module is already built
+     * here (`settle()` injects), so the provider cannot be overridden: the route itself is changed.
+     */
+    const useQuery = (query: Record<string, string>): void => {
+      const route = TestBed.inject(ActivatedRoute);
+      const { snapshot, queryParamMap } = routeWith(query);
+      Object.defineProperty(route, 'queryParamMap', { value: queryParamMap, configurable: true });
+      Object.defineProperty(route.snapshot, 'queryParamMap', {
+        value: snapshot.queryParamMap,
+        configurable: true,
+      });
+    };
+
     beforeEach(() => {
       service.view.mockReturnValue(of({ ...view, challengeId: 'challenge-1' }));
       settle().mockReturnValue(of({ kind: 'settling' }));
     });
 
-    it('starts the settlement once roadmap answers, never with the course of its world', () => {
+    it('starts the settlement when the attempt loads, never with the course of roadmap', () => {
       service.result.mockReturnValue(of(delivered('GRADED')));
       resolveCourse('course-1');
 
@@ -720,29 +764,30 @@ describe('AttemptPageComponent', () => {
       expect(fixture.componentInstance.reward()).toEqual({ kind: 'settling' });
     });
 
-    it('starts the settlement when roadmap never answers, once the scene wait is over', () => {
+    it('starts the settlement at once, without waiting for roadmap or the scene', () => {
       service.result.mockReturnValue(of(delivered('GRADED')));
       vi.mocked(TestBed.inject(ChallengeWorldService).resolve).mockReturnValue(
         new Subject<string | null>(),
       );
 
       render();
-      expect(settle()).not.toHaveBeenCalled();
 
-      vi.advanceTimersByTime(3000);
-
+      // Roadmap has not answered and the scene wait is not over: the rewards need neither.
       expect(settle()).toHaveBeenCalledTimes(1);
       expect(settle()).toHaveBeenCalledWith(null, 'challenge-1', ATTEMPT, {
         reopened: true,
         deliveredAt: DELIVERED_AT,
       });
+
+      vi.advanceTimersByTime(3000);
+      expect(settle()).toHaveBeenCalledTimes(1);
     });
 
     it('reads the account of the cohort in the route, not the course of roadmap', () => {
       service.result.mockReturnValue(of(delivered('GRADED')));
       // Roadmap's world names its own course, which Accounting does not know (404).
       resolveCourse('roadmap-course');
-      TestBed.inject(ActivatedRoute).snapshot.queryParamMap.get = vi.fn(() => 'cohort-1');
+      useQuery({ courseId: 'cohort-1' });
 
       fixture = TestBed.createComponent(AttemptPageComponent);
       fixture.componentRef.setInput('attemptId', ATTEMPT);
@@ -758,7 +803,7 @@ describe('AttemptPageComponent', () => {
     it('falls back to the course in the route when roadmap gives none', () => {
       service.result.mockReturnValue(of(delivered('GRADED')));
       resolveCourse(null);
-      TestBed.inject(ActivatedRoute).snapshot.queryParamMap.get = vi.fn(() => 'course-from-route');
+      useQuery({ courseId: 'course-from-route' });
 
       fixture = TestBed.createComponent(AttemptPageComponent);
       fixture.componentRef.setInput('attemptId', ATTEMPT);
@@ -859,6 +904,23 @@ describe('AttemptPageComponent', () => {
         expect(
           pageHost().querySelectorAll('app-attempt-summary app-attempt-reward li.item').length,
         ).toBe(1);
+      });
+
+      it('does not leave the items column loading when the student moves to another attempt', () => {
+        // The read of the items is still waiting for Accounting when the route changes.
+        feedback().settledSummary.mockReturnValue(new Subject());
+        service.result.mockReturnValue(of(delivered('GRADED')));
+
+        render();
+        expect(fixture.componentInstance.attemptItemsLoading()).toBe(true);
+
+        // The next attempt is still open: nothing reads its items, so nothing else clears the flag.
+        service.result.mockReturnValue(of(open));
+        fixture.componentRef.setInput('attemptId', 'another-attempt');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(fixture.componentInstance.attemptItemsLoading()).toBe(false);
       });
 
       it('waits for the settlement of the items when it was delivered moments ago (a reload)', () => {

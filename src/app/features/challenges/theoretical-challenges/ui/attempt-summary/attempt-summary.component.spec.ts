@@ -245,6 +245,25 @@ describe('AttemptSummaryComponent', () => {
       expect(host.querySelector('.head generic-badge')).toBeNull();
     });
 
+    it("dates the delivery with the result's time, which carries its zone, over Motor's", () => {
+      // Motor's zoneless time would read as the browser's local time: three hours off in UTC.
+      const host = render(
+        { ...GRADED, submittedAt: '2026-10-27T12:58:00Z' },
+        { ...PASSED, facts: facts({ submittedAt: '2026-10-27T09:58:00' }) },
+      );
+
+      expect(text(host)).toContain('Fecha de entrega: <2026-10-27T12:58:00Z>');
+    });
+
+    it("falls back to Motor's delivery time, read as Buenos Aires time", () => {
+      const host = render(
+        { ...GRADED, submittedAt: null },
+        { ...PASSED, facts: facts({ submittedAt: '2026-10-27T09:58:00' }) },
+      );
+
+      expect(text(host)).toContain('Fecha de entrega: <2026-10-27T09:58:00-03:00>');
+    });
+
     it('keeps the verdict when Accounting timed out after Motor answered', () => {
       const host = render(GRADED, { kind: 'timeout', facts: facts(), verdict: 'passed' });
 

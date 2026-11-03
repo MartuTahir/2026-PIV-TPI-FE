@@ -283,8 +283,11 @@ export interface MotorAttemptResult {
   attemptNumber: number | null;
   status: string;
   startedAt: string | null;
-  /** Effective deadline of the attempt: the earlier of its timer and the challenge's due date. */
-  expiresAt?: string | null;
+  /**
+   * Time limit Motor froze on the attempt, in minutes (the node's override when it has one); null
+   * or absent without a limit. Motor does not send it yet: the summary then shows the duration alone.
+   */
+  timeLimitMinutes?: number | null;
   submittedAt: string | null;
   completedAt: string | null;
   resolutionDurationSeconds: number | null;

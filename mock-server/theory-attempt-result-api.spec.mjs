@@ -168,6 +168,19 @@ test('a recovery attempt has a null attempt_number', async () => {
   }
 });
 
+test('Motor sends the time limit of the attempt, except in the case without one', async () => {
+  const mock = await start();
+  try {
+    // Frozen on the attempt: it is there while Motor still corrects.
+    assert.equal((await (await motor(1, mock)).json()).time_limit_minutes, 20);
+    mock.advance(10_000);
+    assert.equal((await (await motor(1, mock)).json()).time_limit_minutes, 20);
+    assert.equal((await (await motor(15, mock)).json()).time_limit_minutes, null);
+  } finally {
+    await mock.stop();
+  }
+});
+
 test('the ledgers fill in some seconds after Motor was first asked', async () => {
   const mock = await start();
   try {
@@ -419,7 +432,7 @@ test('Motor stamps the delivery at the first ask', async () => {
   }
 });
 
-test('the ledgers page and filter like Accounting: newest first, from on, page and size', async () => {
+test('the ledgers page and filter like Accounting: newest first, from and to, page and size', async () => {
   const mock = await start();
   try {
     await motor(20, mock);
@@ -440,6 +453,16 @@ test('the ledgers page and filter like Accounting: newest first, from on, page a
     assert.equal(first.total_pages, 2);
     assert.ok(second.content.some(own));
     assert.ok(![...first.content, ...second.content].some(e => e.id === 'coin-noise'));
+
+    // An upper bound (exclusive) leaves the later attempts out: the entry fits in one page.
+    const to = '2026-10-27T10:00:30.000Z';
+    const bounded = await (await mock.get(`${path}?page=0&size=100&from=${from}&to=${to}`)).json();
+    assert.equal(bounded.total_elements, 3);
+    assert.ok(bounded.content.some(own));
+    const exclusive = await (
+      await mock.get(`${path}?page=0&size=100&from=${from}&to=2026-10-27T09:58:00.000Z`)
+    ).json();
+    assert.ok(!exclusive.content.some(own));
 
     // The old attempt carries Motor's date-time without a zone, and its items are settled.
     const attempt = await (await motor(20, mock)).json();

@@ -15,8 +15,10 @@ import { TPipe } from '../../../../../core/i18n';
 
 /** What the breakdown shows once the settlement has answered. */
 interface RewardView {
-  coins: number;
-  xp: number;
+  /** Null when the wait ended before the coins were confirmed: the line says so. */
+  coins: number | null;
+  /** Null when Motor did not say yet: the line says so. */
+  xp: number | null;
   adjusted: boolean;
   lifeOutcome: LifeOutcome;
   livesNow: number | null;
@@ -120,7 +122,9 @@ interface ItemRow {
                   </span>
                   {{ 'attemptResult.reward.coinsLabel' | t }}
                 </dt>
-                @if (v.coinsUnavailable) {
+                @if (v.coins === null) {
+                  <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
+                } @else if (v.coinsUnavailable) {
                   <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coins > 0) {
                   <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
@@ -135,7 +139,9 @@ interface ItemRow {
                   </span>
                   {{ 'attemptResult.reward.xpLabel' | t }}
                 </dt>
-                @if (v.xp > 0) {
+                @if (v.xp === null) {
+                  <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
+                } @else if (v.xp > 0) {
                   <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
                 } @else {
                   <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
@@ -423,9 +429,27 @@ export class AttemptRewardComponent {
     return kind === 'correcting' || kind === 'settling';
   });
 
-  /** The breakdown of a settled or unchanged attempt; null for the steps that only have a status. */
+  /**
+   * The breakdown of a settled, unchanged or late attempt; null for the steps that only have a
+   * status. A late one keeps the same lines and marks only what is not known yet.
+   */
   readonly view = computed<RewardView | null>(() => {
     const step = this.step();
+    if (step?.kind === 'timeout') {
+      return {
+        coins: null,
+        xp: step.xp ?? null,
+        adjusted: false,
+        lifeOutcome: lifeOutcomeWithItems(
+          step.lifeOutcome ?? 'unknown',
+          step.verdict ?? 'unknown',
+          this.items()?.consumed ?? [],
+        ),
+        livesNow: step.livesNow ?? null,
+        maxLives: step.maxLives ?? null,
+        coinsUnavailable: false,
+      };
+    }
     if (step?.kind !== 'settled' && step?.kind !== 'nothing') return null;
     // A shield Motor named only after the settlement's last read still explains the kept life.
     const lifeOutcome = lifeOutcomeWithItems(

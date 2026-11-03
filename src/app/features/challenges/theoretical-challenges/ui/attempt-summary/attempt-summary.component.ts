@@ -8,6 +8,7 @@ import {
   AttemptFacts,
   AttemptSettlementStep,
   AttemptVerdict,
+  motorDateTime,
 } from '../../data-access/attempt-settlement.service';
 import { AttemptItemsView, durationParts } from '../../data-access/attempt-summary';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
@@ -310,8 +311,13 @@ export class AttemptSummaryComponent {
   /** Position among the student's attempts; null for recovery and LLM attempts. */
   readonly attemptNumber = computed(() => this.facts()?.attemptNumber ?? null);
 
-  /** When the student delivered: Motor's time, or the one the result carries. */
-  readonly deliveredAt = computed(() => this.facts()?.submittedAt ?? this.result().submittedAt);
+  /**
+   * When the student delivered: the result's time, which carries its zone, or else Motor's, which
+   * carries none and is read as Buenos Aires time.
+   */
+  readonly deliveredAt = computed(
+    () => this.result().submittedAt ?? motorDateTime(this.facts()?.submittedAt),
+  );
 
   /** How long it took, written out in the active language; null when Motor did not say. */
   readonly durationLabel = computed(() => this.format(this.facts()?.durationSeconds));
