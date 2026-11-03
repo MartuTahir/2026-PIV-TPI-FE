@@ -2,9 +2,9 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -66,6 +66,7 @@ describe('SurveyRespondPageComponent', () => {
   let component: SurveyRespondPageComponent;
   let fixture: ComponentFixture<SurveyRespondPageComponent>;
   let router: Router;
+  let params: BehaviorSubject<ParamMap>;
   let form: ReturnType<typeof formResource>;
   let mockSurveysService: {
     surveyForm: ReturnType<typeof vi.fn>;
@@ -139,6 +140,7 @@ describe('SurveyRespondPageComponent', () => {
       error: vi.fn(),
     };
 
+    params = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-101' }));
     await TestBed.configureTestingModule({
       imports: [SurveyRespondPageComponent],
       providers: [
@@ -147,9 +149,8 @@ describe('SurveyRespondPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: {
-              paramMap: convertToParamMap({ cohortId: 'cohort-101' }),
-            },
+            snapshot: { paramMap: convertToParamMap({ cohortId: 'cohort-101' }) },
+            paramMap: params,
           },
         },
         provideSpanishI18n(),
@@ -174,6 +175,21 @@ describe('SurveyRespondPageComponent', () => {
     expect(component.form()).toEqual(sampleForm);
     expect(component.loading()).toBe(false);
     expect(component.steps().length).toBe(2);
+  });
+
+  it('starts over with the form of another cohort when the page is reused', () => {
+    component.answers.set({ q1: { questionId: 'q1', selectedOption: 'A' } });
+    component.currentStepIndex.set(1);
+
+    params.next(convertToParamMap({ cohortId: 'cohort-202' }));
+    fixture.detectChanges();
+
+    expect(component.cohortId()).toBe('cohort-202');
+    // The form resource reads the cohort from this signal, so it asks for the new one.
+    const cohortOf = mockSurveysService.surveyForm.mock.calls[0][0] as () => string | undefined;
+    expect(cohortOf()).toBe('cohort-202');
+    expect(component.answers()).toEqual({});
+    expect(component.currentStepIndex()).toBe(0);
   });
 
   it('calculates missing required questions accurately across general and per-professor questions', () => {

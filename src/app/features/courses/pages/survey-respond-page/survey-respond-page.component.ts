@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, type ParamMap, Router } from '@angular/router';
+import { map } from 'rxjs';
 
 import {
   GenericBadge,
@@ -220,12 +229,13 @@ export class SurveyRespondPageComponent {
 
   readonly submitting = signal(false);
 
-  /** Cohort of the survey, from the route (`cohortId`, or the older `surveyId`). */
-  readonly cohortId = signal<string>(
-    this.route.snapshot.paramMap.get('cohortId') ??
-      this.route.snapshot.paramMap.get('surveyId') ??
-      '',
-  );
+  /**
+   * Cohort of the survey, from the route (`cohortId`, or the older `surveyId`). It follows the
+   * route: Angular may reuse this page when only the cohort changes, and the form must change too.
+   */
+  readonly cohortId = toSignal(this.route.paramMap.pipe(map(cohortIdOf)), {
+    initialValue: cohortIdOf(this.route.snapshot.paramMap),
+  });
   /** Evaluation form of the cohort; idle without a cohort in the route. */
   private readonly formResource = this.surveysService.surveyForm(
     () => this.cohortId() || undefined,
@@ -241,10 +251,14 @@ export class SurveyRespondPageComponent {
   readonly form = computed<EvaluationFormResponse | null>(() =>
     this.formResource.hasValue() ? (this.formResource.value() ?? null) : null,
   );
-  readonly currentStepIndex = signal(0);
+  /** The step and the answers belong to one cohort: another cohort starts the survey over. */
+  readonly currentStepIndex = linkedSignal({ source: this.cohortId, computation: () => 0 });
 
   /** Map of answers keyed by `${questionId}` or `${questionId}_${targetProfessorId}` */
-  readonly answers = signal<Record<string, AnswerSubmission>>({});
+  readonly answers = linkedSignal<string, Record<string, AnswerSubmission>>({
+    source: this.cohortId,
+    computation: () => ({}),
+  });
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
@@ -408,4 +422,9 @@ export class SurveyRespondPageComponent {
       },
     });
   }
+}
+
+/** The cohort a survey route names: `cohortId`, or the older `surveyId`; empty without either. */
+function cohortIdOf(params: ParamMap): string {
+  return params.get('cohortId') ?? params.get('surveyId') ?? '';
 }
