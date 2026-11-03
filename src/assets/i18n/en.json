@@ -24150,6 +24150,7 @@
     "profiles": {
       "heading": "Challenge profiles",
       "consume": "Consumes a life",
+      "free": "Takes no life",
       "recovery": "Life recovery",
       "exam": "Exam",
       "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
@@ -24435,6 +24436,7 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
+    "courseNotLoaded": "The course is still loading. Try again in a few seconds.",
     "challengeCreatedOk": "Challenge “{{ name }}” created successfully",
     "challengeUpdatedOk": "Challenge “{{ name }}” updated successfully",
     "removeResourceConfirmTitle": "Delete this material?",

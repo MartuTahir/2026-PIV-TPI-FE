@@ -24159,6 +24159,7 @@
     "profiles": {
       "heading": "Perfis de desafio",
       "consume": "Consome vida",
+      "free": "Não consome vida",
       "recovery": "Recuperação de vida",
       "exam": "Tipo exame",
       "examHint": "Deixa o nó pronto para ser realizado: 90 minutos, janela de 3 horas a partir de agora, sem tentativas, dificuldade alta, sem IA e sem itens. Depois você pode alterar cada valor."
@@ -24444,6 +24445,7 @@
     "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
+    "courseNotLoaded": "O curso ainda está carregando. Tente novamente em alguns segundos.",
     "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso",
     "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso",
     "removeResourceConfirmTitle": "Excluir este material?",
