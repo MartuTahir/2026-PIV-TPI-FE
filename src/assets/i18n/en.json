@@ -3014,6 +3014,26 @@
           "textHash": "Text hash",
           "copyNote": "The copy keeps the file, the range and the size; it does not store the copied text.",
           "truncatedNote": "The stored text is truncated: only part of it was kept."
+        },
+        "preview": {
+          "destination": "Destination",
+          "protocol": "Protocol",
+          "attempts": "Attempts",
+          "surface": "Where it happened",
+          "surfacePreview": "Preview of the student's application",
+          "egressNote": "The preview can only load the challenge's own application. This shows the destination it tried to reach; the path and the content of the request are not kept.",
+          "devtools": "Developer tools",
+          "devtoolsOpen": "Opened in the preview",
+          "devtoolsClosed": "Closed",
+          "devtoolsNote": "With the tools open the student can change the live page without touching the code. The grade comes from the tests of the submitted commit, not from how the preview looked.",
+          "errors": "Console errors",
+          "warnings": "Console warnings",
+          "mostFrequent": "Most frequent errors",
+          "window": "Preview",
+          "windowOpen": "Opened",
+          "windowClosed": "Closed",
+          "port": "Server port",
+          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. What the student types or runs in the developer tools is not recorded: the DevTools and console records show only whether they were open and how many errors were seen."
         }
       },
       "values": {
@@ -3057,6 +3077,9 @@
           "autoPeriodic": "Periodic auto push",
           "submit": "Submission push"
         }
+      },
+      "flagged": {
+        "title": "Why this event was flagged"
       }
     },
     "attempts": {
@@ -3234,6 +3257,12 @@
         "kindInsertion": "Inserted block"
       },
       "hint": "More information"
+    },
+    "flagNotice": {
+      "summary": "{{ count }} signals to review in this attempt. The reason for each one is in its event on the timeline.",
+      "viewFlagged": "See only the flagged events",
+      "filtering": "Showing only the {{ count }} events flagged with a signal.",
+      "clear": "See all events"
     }
   },
   "teacherCatalog": {

@@ -3014,6 +3014,26 @@
           "textHash": "Hash de texto",
           "copyNote": "A cópia preserva o arquivo, o intervalo e o tamanho; não salva o texto copiado.",
           "truncatedNote": "O texto salvo está truncado: apenas uma parte foi preservada."
+        },
+        "preview": {
+          "destination": "Destino",
+          "protocol": "Protocolo",
+          "attempts": "Tentativas",
+          "surface": "Onde ocorreu",
+          "surfacePreview": "Pré-visualização da aplicação do aluno",
+          "egressNote": "A pré-visualização só pode carregar a aplicação do próprio desafio. Isto mostra o destino que tentou alcançar; o caminho e o conteúdo da requisição não são guardados.",
+          "devtools": "Ferramentas de desenvolvimento",
+          "devtoolsOpen": "Abertas na pré-visualização",
+          "devtoolsClosed": "Fechadas",
+          "devtoolsNote": "Com as ferramentas abertas o aluno pode alterar a página ao vivo sem tocar no código. A nota vem dos testes do commit entregue, não de como a pré-visualização se via.",
+          "errors": "Erros no console",
+          "warnings": "Avisos no console",
+          "mostFrequent": "Erros mais frequentes",
+          "window": "Pré-visualização",
+          "windowOpen": "Aberta",
+          "windowClosed": "Fechada",
+          "port": "Porta do servidor",
+          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. O que o aluno digita ou executa nas ferramentas de desenvolvimento não é registrado: o registro de DevTools e do console mostra apenas se estiveram abertos e quantos erros foram vistos."
         }
       },
       "values": {
@@ -3057,6 +3077,9 @@
           "autoPeriodic": "Envio automático periódico",
           "submit": "Envio da entrega"
         }
+      },
+      "flagged": {
+        "title": "Por que este evento foi marcado"
       }
     },
     "attempts": {
@@ -3234,6 +3257,12 @@
         "kindInsertion": "Bloco inserido"
       },
       "hint": "Mais informações"
+    },
+    "flagNotice": {
+      "summary": "{{ count }} sinais para revisar nesta tentativa. O motivo de cada um está no seu evento da linha do tempo.",
+      "viewFlagged": "Ver só os eventos marcados",
+      "filtering": "Mostrando só os {{ count }} eventos marcados com um sinal.",
+      "clear": "Ver todos os eventos"
     }
   },
   "teacherCatalog": {
@@ -15757,6 +15786,7 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
+      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",

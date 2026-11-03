@@ -244,6 +244,48 @@ export interface ClipboardPasteEventDetail {
   readonly textHash?: string;
 }
 
+/** `EGRESS_BLOCKED` — a destination the preview refused to reach, aggregated per destination. */
+export interface EgressBlockedEventDetail {
+  readonly kind: 'egress-blocked';
+  readonly origin?: string;
+  readonly destinationHost?: string;
+  readonly destinationPort?: number;
+  readonly protocol?: string;
+  readonly count?: number;
+}
+
+/** `PREVIEW_WINDOW_OPENED` / `PREVIEW_WINDOW_CLOSED` — the preview of the student's web application. */
+export interface PreviewWindowEventDetail {
+  readonly kind: 'preview-window';
+  readonly opened: boolean;
+  readonly port?: number;
+  readonly openedAt?: string;
+  readonly durationMs?: number;
+}
+
+/** `DEVTOOLS_OPENED` / `DEVTOOLS_CLOSED` — the browser developer tools of the preview. */
+export interface DevtoolsEventDetail {
+  readonly kind: 'devtools';
+  readonly opened: boolean;
+  readonly openedAt?: string;
+  readonly durationMs?: number;
+}
+
+/** One console error of the preview, as the agent shortened it. */
+export interface ConsoleErrorEntry {
+  readonly message?: string;
+  readonly sourcePath?: string;
+  readonly count?: number;
+}
+
+/** `BROWSER_CONSOLE_SUMMARY` — how many errors and warnings the preview console logged. */
+export interface ConsoleSummaryEventDetail {
+  readonly kind: 'console-summary';
+  readonly errorCount?: number;
+  readonly warningCount?: number;
+  readonly errors: readonly ConsoleErrorEntry[];
+}
+
 /** Any other type: the generic field list, with an unknown type never breaking the drawer. */
 export interface FieldsEventDetail {
   readonly kind: 'fields';
@@ -268,6 +310,10 @@ export type EventDetail =
   | PushRejectedEventDetail
   | ClipboardCopyEventDetail
   | ClipboardPasteEventDetail
+  | EgressBlockedEventDetail
+  | PreviewWindowEventDetail
+  | DevtoolsEventDetail
+  | ConsoleSummaryEventDetail
   | FieldsEventDetail;
 
 /** Reads a string field, or undefined when it is missing or wrongly typed. */
@@ -468,6 +514,46 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         recordedBytes: asNumber(record['recordedBytes']),
         truncated: asBoolean(record['truncated']),
         textHash: asString(record['textHash']),
+      };
+    case 'EGRESS_BLOCKED':
+      return {
+        kind: 'egress-blocked',
+        origin: asString(record['origin']),
+        destinationHost: asString(record['destinationHost']),
+        destinationPort: asNumber(record['destinationPort']),
+        protocol: asString(record['protocol']),
+        count: asNumber(record['count']),
+      };
+    case 'PREVIEW_WINDOW_OPENED':
+    case 'PREVIEW_WINDOW_CLOSED':
+      return {
+        kind: 'preview-window',
+        opened: type === 'PREVIEW_WINDOW_OPENED',
+        port: asNumber(record['port']),
+        openedAt: asString(record['openedAt']),
+        durationMs: asNumber(record['durationMs']),
+      };
+    case 'DEVTOOLS_OPENED':
+    case 'DEVTOOLS_CLOSED':
+      return {
+        kind: 'devtools',
+        opened: type === 'DEVTOOLS_OPENED',
+        openedAt: asString(record['openedAt']),
+        durationMs: asNumber(record['durationMs']),
+      };
+    case 'BROWSER_CONSOLE_SUMMARY':
+      return {
+        kind: 'console-summary',
+        errorCount: asNumber(record['errorCount']),
+        warningCount: asNumber(record['warningCount']),
+        errors: (Array.isArray(record['errors']) ? record['errors'] : []).map(entry => {
+          const error = asRecord(entry) ?? {};
+          return {
+            message: asString(error['message']),
+            sourcePath: asString(error['sourcePath']),
+            count: asNumber(error['count']),
+          };
+        }),
       };
     default:
       return { kind: 'fields', fields: genericFields(payload) };

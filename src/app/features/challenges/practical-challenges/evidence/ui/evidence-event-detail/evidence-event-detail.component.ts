@@ -23,7 +23,13 @@ import {
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
-import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
+import { evidenceFlagReasonsOf } from '../../data-access/evidence-flag-reasons';
+import {
+  ConfidenceLabel,
+  ErasureAuditPayload,
+  EvidenceFlag,
+  TimelineItem,
+} from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { cleanTerminalText } from '../../data-access/terminal-text';
 
@@ -174,6 +180,21 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         <p>{{ eventSummary() }}</p>
       } @else {
         <p class="detail__explanation">{{ eventHelp() }}</p>
+      }
+      @if (reasons().length > 0) {
+        <generic-callout tone="warning" [title]="'evidencePanel.detail.flagged.title' | t">
+          <ul class="detail__reasons">
+            @for (reason of reasons(); track $index) {
+              <li>
+                <strong>{{ reason.titleKey | t }}</strong>
+                <span>
+                  {{ reason.factsKey ? (reason.factsKey | t: reason.params) : (reason.whyKey | t) }}
+                </span>
+                <span class="detail__limit">{{ reason.limitKey | t }}</span>
+              </li>
+            }
+          </ul>
+        </generic-callout>
       }
       @switch (state()) {
         @case ('loading') {
@@ -479,6 +500,122 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   </p>
                 }
               }
+              @case ('egress-blocked') {
+                <dl class="detail__fields">
+                  @if (d.destinationHost) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.destination' | t }}</dt>
+                      <dd class="detail__mono">
+                        {{ d.destinationHost
+                        }}{{ d.destinationPort ? ':' + d.destinationPort : '' }}
+                      </dd>
+                    </div>
+                  }
+                  @if (d.protocol) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.protocol' | t }}</dt>
+                      <dd class="detail__mono">{{ d.protocol }}</dd>
+                    </div>
+                  }
+                  @if (d.count !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.attempts' | t }}</dt>
+                      <dd>{{ d.count }}</dd>
+                    </div>
+                  }
+                  @if (d.origin === 'PREVIEW') {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.surface' | t }}</dt>
+                      <dd>{{ 'evidencePanel.detail.families.preview.surfacePreview' | t }}</dd>
+                    </div>
+                  }
+                </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.egressNote' | t }}
+                </p>
+              }
+              @case ('preview-window') {
+                <dl class="detail__fields">
+                  <div class="detail__field">
+                    <dt>{{ 'evidencePanel.detail.families.preview.window' | t }}</dt>
+                    <dd>
+                      {{
+                        (d.opened
+                          ? 'evidencePanel.detail.families.preview.windowOpen'
+                          : 'evidencePanel.detail.families.preview.windowClosed'
+                        ) | t
+                      }}
+                    </dd>
+                  </div>
+                  @if (d.port !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.port' | t }}</dt>
+                      <dd class="detail__mono">{{ d.port }}</dd>
+                    </div>
+                  }
+                  @if (d.durationMs !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('durationMs') }}</dt>
+                      <dd>{{ durationLabel(d.durationMs) }}</dd>
+                    </div>
+                  }
+                </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.windowNote' | t }}
+                </p>
+              }
+              @case ('devtools') {
+                <dl class="detail__fields">
+                  <div class="detail__field">
+                    <dt>{{ 'evidencePanel.detail.families.preview.devtools' | t }}</dt>
+                    <dd>
+                      {{
+                        (d.opened
+                          ? 'evidencePanel.detail.families.preview.devtoolsOpen'
+                          : 'evidencePanel.detail.families.preview.devtoolsClosed'
+                        ) | t
+                      }}
+                    </dd>
+                  </div>
+                  @if (d.durationMs !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('durationMs') }}</dt>
+                      <dd>{{ durationLabel(d.durationMs) }}</dd>
+                    </div>
+                  }
+                </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.devtoolsNote' | t }}
+                </p>
+              }
+              @case ('console-summary') {
+                <dl class="detail__fields">
+                  @if (d.errorCount !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.errors' | t }}</dt>
+                      <dd>{{ d.errorCount }}</dd>
+                    </div>
+                  }
+                  @if (d.warningCount !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.warnings' | t }}</dt>
+                      <dd>{{ d.warningCount }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (d.errors.length > 0) {
+                  <p class="detail__label">
+                    {{ 'evidencePanel.detail.families.preview.mostFrequent' | t }}
+                  </p>
+                  <ul class="detail__files">
+                    @for (error of d.errors; track $index) {
+                      <li class="detail__mono">
+                        {{ error.message }}{{ error.count ? ' (×' + error.count + ')' : '' }}
+                      </li>
+                    }
+                  </ul>
+                }
+              }
               @case ('fields') {
                 <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
               }
@@ -689,6 +826,21 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail__mono {
       font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
     }
+    .detail__reasons {
+      display: grid;
+      gap: var(--space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .detail__reasons li {
+      display: grid;
+      gap: var(--space-1);
+    }
+    .detail__limit {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
     .detail__counts {
       display: flex;
       flex-wrap: wrap;
@@ -750,6 +902,12 @@ export class EvidenceEventDetailComponent {
 
   /** The payload read, or undefined while it is loading or failed. */
   readonly payload = input<unknown>(undefined);
+
+  /** The signals of the attempt: the ones that point at this event explain why it was flagged. */
+  readonly flags = input<readonly EvidenceFlag[]>([]);
+
+  /** Why this event was flagged, one entry per signal that points at it. */
+  readonly reasons = computed(() => evidenceFlagReasonsOf(this.flags(), this.item().eventId));
 
   /** The permitted erasure audit, or null when absent or unreadable. */
   readonly audit = input<ErasureAuditPayload | null>(null);
