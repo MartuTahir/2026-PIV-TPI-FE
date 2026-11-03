@@ -201,6 +201,30 @@ export function registerCreateChallengePreview(app, { requireSession }) {
   app.get(`${BASE}/technology-catalog`, (req, res) => {
     if (professor(req, res)) res.json({ catalog_version: 1, technologies: TECHNOLOGIES });
   });
+  // The course needs a roadmap to hold the new challenge: two units, one reading and one challenge,
+  // so the wizard can place the node. Only what the authoring step reads.
+  app.get('/api/roadmap/courses/:cohortId', (req, res) => {
+    if (!professor(req, res)) return;
+    res.json({
+      data: {
+        id: 'roadmap-preview',
+        course_id: req.params.cohortId,
+        archived: false,
+        sections: [
+          {
+            id: 'section-1',
+            name: 'Unidad 1',
+            sort_order: 1,
+            biome: 'MEADOW',
+            nodes: [
+              { id: 'node-1', type: 'CONTENT', name: 'Lectura', sort_order: 1, mandatory: true },
+            ],
+          },
+          { id: 'section-2', name: 'Unidad 2', sort_order: 2, nodes: [] },
+        ],
+      },
+    });
+  });
   app.post(`${BASE}/technology-catalog/composition`, (req, res) => {
     if (!professor(req, res)) return;
     const selection = TECHNOLOGIES.filter(item => req.body?.technologies?.includes(item.id)).map(
