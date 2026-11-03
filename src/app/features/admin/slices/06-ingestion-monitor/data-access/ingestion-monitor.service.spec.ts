@@ -1,6 +1,8 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
@@ -22,6 +24,10 @@ class HttpGenericServiceStub {
   ): HttpResourceRef<T | undefined> {
     this.capturedRequestFns.push(urlOrRequestFn);
     return {} as HttpResourceRef<T | undefined>;
+  }
+
+  delete<T>(_url: string): Observable<T> {
+    return of(undefined as unknown as T);
   }
 }
 
@@ -82,6 +88,18 @@ describe('IngestionMonitorService', () => {
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.url).toBe('/backoffice/reports/ingestion/history/a1b2');
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('deleteEvent_callsDeleteEndpoint', () => {
+    const deleteSpy = vi.spyOn(httpService, 'delete');
+    service.deleteEvent('evt-123');
+    expect(deleteSpy).toHaveBeenCalledWith('/backoffice/reports/ingestion/history/evt-123');
+  });
+
+  it('deleteFailure_callsDeleteEndpoint', () => {
+    const deleteSpy = vi.spyOn(httpService, 'delete');
+    service.deleteFailure('fail-123');
+    expect(deleteSpy).toHaveBeenCalledWith('/backoffice/reports/ingestion/failures/fail-123');
   });
 });
 

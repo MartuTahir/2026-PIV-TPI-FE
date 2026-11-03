@@ -2,16 +2,20 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
   model,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
+  GenericDateField,
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
@@ -31,6 +35,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   FAILURE_STATUS_GUIDE,
   MONITOR_KEY,
@@ -67,6 +72,8 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
+    GenericDateField,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -89,6 +96,8 @@ export class IngestionFailuresPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Period chosen by the admin; changing it goes back to the first page. */
   readonly period = input.required<IngestionPeriodKey>();
@@ -100,6 +109,14 @@ export class IngestionFailuresPanelComponent {
   readonly sources = input.required<IngestionSourceOverview[]>();
   /** Source filter, shared with the sources table and the received events. */
   readonly sourceTeam = model('');
+
+  /** Custom date range filters */
+  readonly dateFrom = signal('');
+  readonly dateTo = signal('');
+
+  /** Row pending deletion confirmation; null keeps modal closed. */
+  readonly failureToDelete = signal<GenericTableRow | null>(null);
+  readonly isDeleting = signal(false);
 
   readonly status = signal<IngestionFailureFilters['status']>('FAILED');
   readonly stage = signal<IngestionFailureFilters['stage']>('');
@@ -134,6 +151,8 @@ export class IngestionFailuresPanelComponent {
       this.search(),
       this.sort(),
       this.pageSize(),
+      this.dateFrom(),
+      this.dateTo(),
     ],
     computation: () => 0,
   });
@@ -144,7 +163,9 @@ export class IngestionFailuresPanelComponent {
       this.searchText() !== '' ||
       this.sourceTeam() !== '' ||
       this.status() !== 'FAILED' ||
-      this.stage() !== '',
+      this.stage() !== '' ||
+      this.dateFrom() !== '' ||
+      this.dateTo() !== '',
   );
 
   private readonly filters = computed<IngestionFailureFilters>(() => ({
@@ -165,8 +186,18 @@ export class IngestionFailuresPanelComponent {
     }),
   );
 
+  private readonly effectiveFrom = computed(() => {
+    const custom = this.dateFrom().trim();
+    return custom ? `${custom}T00:00:00Z` : this.from();
+  });
+
+  private readonly effectiveTo = computed(() => {
+    const custom = this.dateTo().trim();
+    return custom ? `${custom}T23:59:59Z` : this.to();
+  });
+
   private readonly window = stableWindow(
-    () => ({ from: this.from(), to: this.to() }),
+    () => ({ from: this.effectiveFrom(), to: this.effectiveTo() }),
     () => this.page(),
   );
 
@@ -241,6 +272,7 @@ export class IngestionFailuresPanelComponent {
       { key: 'eventType', header: header('colEventType'), sortable: true },
       { key: 'reasonCode', header: header('colReason'), priority: 'primary', sortable: true },
       { key: 'status', header: header('colStatus'), priority: 'primary', sortable: true },
+      { key: 'actions', header: '', align: 'right', width: '1%' },
     ];
   });
 
@@ -335,6 +367,50 @@ export class IngestionFailuresPanelComponent {
     this.sourceTeam.set('');
     this.status.set('FAILED');
     this.stage.set('');
+    this.dateFrom.set('');
+    this.dateTo.set('');
+  }
+
+  protected setDateFrom(value: string): void {
+    this.dateFrom.set(value);
+  }
+
+  protected setDateTo(value: string): void {
+    this.dateTo.set(value);
+  }
+
+  promptDelete(row: GenericTableRow, event?: Event): void {
+    event?.stopPropagation();
+    this.failureToDelete.set(row);
+  }
+
+  cancelDelete(): void {
+    if (this.isDeleting()) return;
+    this.failureToDelete.set(null);
+  }
+
+  confirmDelete(): void {
+    const row = this.failureToDelete();
+    if (!row || this.isDeleting()) return;
+    const id = String(row['id']);
+    this.isDeleting.set(true);
+    this.service
+      .deleteFailure(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDeleting.set(false);
+          this.failureToDelete.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.ingestion.monitor.actions.deleteSuccess'),
+          );
+          this.reload();
+        },
+        error: () => {
+          this.isDeleting.set(false);
+          this.toast.error(this.i18n.t('admin.backoffice.ingestion.monitor.actions.deleteError'));
+        },
+      });
   }
 
   protected open(row: GenericTableRow): void {

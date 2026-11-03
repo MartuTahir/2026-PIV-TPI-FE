@@ -12765,7 +12765,9 @@
             "searchClear": "Clear the search",
             "pageSize": "Rows per page",
             "noMatchesTitle": "No results",
-            "noMatches": "No row of the period matches “{{ text }}”. Try the name of a source, an event or a reason."
+            "noMatches": "No row of the period matches “{{ text }}”. Try the name of a source, an event or a reason.",
+            "dateFrom": "From",
+            "dateTo": "To"
           },
           "failures": {
             "filtersLabel": "Error filters",
@@ -12835,6 +12837,18 @@
             "sources": "Sources",
             "failures": "Errors",
             "history": "Received events"
+          },
+          "actions": {
+            "delete": "Delete",
+            "deleteEventTitle": "Delete this event?",
+            "deleteEventMessage": "This action will permanently delete the ingested event record.",
+            "deleteFailureTitle": "Delete this ingestion failure?",
+            "deleteFailureMessage": "This action will permanently delete the ingestion failure record.",
+            "deleteSuccess": "Record deleted successfully.",
+            "deleteError": "Failed to delete record.",
+            "confirm": "Delete",
+            "cancel": "Cancel",
+            "deleteRow": "Delete"
           }
         }
       },

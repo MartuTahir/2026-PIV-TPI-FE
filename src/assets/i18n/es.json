@@ -12765,7 +12765,9 @@
             "searchClear": "Borrar la búsqueda",
             "pageSize": "Filas por página",
             "noMatchesTitle": "Sin resultados",
-            "noMatches": "Ninguna fila del período coincide con «{{ text }}». Probá con el nombre de una fuente, de un evento o de un motivo."
+            "noMatches": "Ninguna fila del período coincide con «{{ text }}». Probá con el nombre de una fuente, de un evento o de un motivo.",
+            "dateFrom": "Desde",
+            "dateTo": "Hasta"
           },
           "failures": {
             "filtersLabel": "Filtros de errores",
@@ -12835,6 +12837,18 @@
             "sources": "Fuentes",
             "failures": "Errores",
             "history": "Eventos recibidos"
+          },
+          "actions": {
+            "delete": "Eliminar",
+            "deleteEventTitle": "¿Eliminar este evento?",
+            "deleteEventMessage": "Esta acción eliminará el registro de evento ingerido de forma permanente.",
+            "deleteFailureTitle": "¿Eliminar este fallo de ingesta?",
+            "deleteFailureMessage": "Esta acción eliminará el registro del fallo de ingesta de forma permanente.",
+            "deleteSuccess": "Registro eliminado con éxito.",
+            "deleteError": "No se pudo eliminar el registro.",
+            "confirm": "Eliminar",
+            "cancel": "Cancelar",
+            "deleteRow": "Eliminar"
           }
         }
       },

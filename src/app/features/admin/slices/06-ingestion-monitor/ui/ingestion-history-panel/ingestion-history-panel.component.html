@@ -26,6 +26,30 @@
     [value]="eventType()"
     (valueChange)="setType($event)"
   />
+  <generic-date-field
+    class="toolbar-filter date"
+    [label]="'admin.backoffice.ingestion.monitor.filters.dateFrom' | t"
+    [placeholder]="'common.dateField.placeholder' | t"
+    [pickerLabel]="'common.dateField.picker' | t"
+    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+    [invalidLabel]="'common.dateField.invalid' | t"
+    [locale]="i18n.locale()"
+    [value]="dateFrom()"
+    (valueChange)="setDateFrom($event)"
+  />
+  <generic-date-field
+    class="toolbar-filter date"
+    [label]="'admin.backoffice.ingestion.monitor.filters.dateTo' | t"
+    [placeholder]="'common.dateField.placeholder' | t"
+    [pickerLabel]="'common.dateField.picker' | t"
+    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+    [invalidLabel]="'common.dateField.invalid' | t"
+    [locale]="i18n.locale()"
+    [value]="dateTo()"
+    (valueChange)="setDateTo($event)"
+  />
   <div class="toolbar-clear">
     @if (hasFilters()) {
       <generic-button variant="ghost" size="md" (click)="clearFilters()">
@@ -92,6 +116,11 @@
       } @else {
         <span>{{ row.scope }}</span>
       }
+    </ng-template>
+    <ng-template genericTableCell="actions" let-row>
+      <generic-button variant="ghost" size="sm" tone="danger" (click)="promptDelete(row, $event)">
+        {{ 'admin.backoffice.ingestion.monitor.actions.deleteRow' | t }}
+      </generic-button>
     </ng-template>
   </generic-table>
 
@@ -184,3 +213,16 @@
     </div>
   }
 </generic-drawer>
+
+<generic-confirm-modal
+  destructive
+  [open]="eventToDelete() !== null"
+  [title]="'admin.backoffice.ingestion.monitor.actions.deleteEventTitle' | t"
+  [message]="'admin.backoffice.ingestion.monitor.actions.deleteEventMessage' | t"
+  [confirmLabel]="'admin.backoffice.ingestion.monitor.actions.confirm' | t"
+  [cancelLabel]="'admin.backoffice.ingestion.monitor.actions.cancel' | t"
+  [confirmDisabled]="isDeleting()"
+  [cancelDisabled]="isDeleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>
