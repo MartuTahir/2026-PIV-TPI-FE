@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../core/http';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -130,6 +131,7 @@ interface PeekState {
 export class NotificationBellComponent {
   readonly service = inject(NotificationsService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly names = inject(ChatPeopleNamesService);
   private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
@@ -319,6 +321,6 @@ export class NotificationBellComponent {
 
   /** How long ago the notice arrived, abbreviated: "Hace 4 min". */
   itemTime(item: UserNotification): string {
-    return relativeTime(item.createdAt, this.now(), this.i18n.locale(), 'short');
+    return relativeTime(item.createdAt, this.now(), this.i18n.locale(), this.format, 'short');
   }
 }
