@@ -125,9 +125,19 @@ export function offsetAt(instant: Date, timeZone: string): string | undefined {
   }
 }
 
+/**
+ * Whether a date input means "no date": nothing, an empty text, or a number that is not a moment
+ * (`0` is how a backend says "never", and `NaN` or an infinite number comes out of a bad
+ * calculation). Read as an instant, `0` would show 31/12/1969 and `NaN` would show the text "NaN".
+ */
+function isBlank(value: DateInput): value is null | undefined | '' | 0 {
+  if (value === null || value === undefined || value === '') return true;
+  return typeof value === 'number' && (value === 0 || !Number.isFinite(value));
+}
+
 /** The instant behind a date input, or null when it is empty or cannot be read. */
 function toInstant(value: DateInput): Date | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (isBlank(value)) return null;
   const instant = value instanceof Date ? value : new Date(value);
   return Number.isNaN(instant.getTime()) ? null : instant;
 }
@@ -194,7 +204,7 @@ export function formatInstant(
 ): string {
   const instant = toInstant(value);
   if (!instant) {
-    return value === null || value === undefined ? '' : String(value);
+    return isBlank(value) ? '' : String(value);
   }
   // "2026-10-20" is a calendar day, not an instant: shifting it to a zone west of UTC
   // would show the day before. Angular reads that form as a local date already.

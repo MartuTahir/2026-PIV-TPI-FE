@@ -159,6 +159,15 @@ describe('regional-format', () => {
       expect(formatInstant('not a date', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('not a date');
     });
 
+    it('treats 0, NaN and infinite numbers as an empty value, not as 1970 or "NaN"', () => {
+      // GIVEN a backend that sends 0 for "never" and a calculation that ended in NaN
+      for (const empty of [0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        // WHEN / THEN the screen shows nothing instead of 31/12/1969 or "NaN"
+        expect(formatInstant(empty, 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe('');
+        expect(dayKeyOf(empty, CORDOBA)).toBe('');
+      }
+    });
+
     it('retries with the fallback pattern when Angular rejects the configured one', () => {
       // GIVEN SYS-03 holds a pattern longer than Angular accepts
       const rejected = 'y'.repeat(300);
