@@ -21409,14 +21409,14 @@
         "submitted": "Submitted",
         "inProgress": "In progress"
       },
-      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more.",
-      "editedChallenge": {
-        "title": "The challenge changed",
-        "bodyOne": "1 submitted attempt was graded with an earlier version of the challenge. You can recalculate its grade; nothing changes until you confirm.",
-        "bodyMany": "{{ count }} submitted attempts were graded with an earlier version of the challenge. You can recalculate their grades; nothing changes until you confirm.",
-        "action": "Review and recalculate",
-        "dismiss": "Not now"
-      }
+      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more."
+    },
+    "editedChallenge": {
+      "title": "The challenge changed",
+      "bodyOne": "1 submitted attempt was graded with an earlier version of the challenge. You can recalculate its grade; nothing changes until you confirm.",
+      "bodyMany": "{{ count }} submitted attempts were graded with an earlier version of the challenge. You can recalculate their grades; nothing changes until you confirm.",
+      "action": "Review and recalculate",
+      "dismiss": "Not now"
     },
     "streaks": {
       "groups": {

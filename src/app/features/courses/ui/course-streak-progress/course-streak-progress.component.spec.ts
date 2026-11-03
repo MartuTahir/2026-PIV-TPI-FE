@@ -46,7 +46,7 @@ describe('CourseStreakProgressComponent', () => {
     const progress = streakProgressFixture();
     progress.dailyGoal.enabled = false;
     progress.challenges.enabled = false;
-    progress.daily.nextBoostAtDays = null;
+    progress.daily.nextBoostAtDays = 0;
     progress.daily.claimedToday = true;
     fixture.componentRef.setInput('blocks', courseStreakBlocks(progress));
     fixture.detectChanges();

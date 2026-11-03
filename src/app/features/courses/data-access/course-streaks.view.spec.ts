@@ -10,10 +10,11 @@ import {
 import { streakProgressFixture, streakSettingsFixture } from './course-streaks.testing';
 
 describe('streak settings mapper and validation', () => {
-  it('round trips the complete contract including disabled groups and zero boosts', () => {
+  it('round trips the complete contract including disabled groups and zero bonuses or boost percentages', () => {
     const settings = streakSettingsFixture();
-    settings.challengeStreak.boostEveryChallenges = 0;
     settings.dailyStreak.bonusXp = 0;
+    settings.dailyStreak.boostStepPercent = 0;
+    settings.challengeStreak.boostMaxPercent = 0;
     expect(streakSettingsPayload(streakSettingsDraft(settings))).toEqual(settings);
   });
 
@@ -50,14 +51,16 @@ describe('streak settings mapper and validation', () => {
     }
   }
 
-  it('requires positive thresholds but accepts zero bonuses and boost settings', () => {
+  it('requires positive thresholds and boost intervals but accepts zero bonuses and boost percentages', () => {
     const draft = streakSettingsDraft(streakSettingsFixture());
     for (const group of STREAK_GROUPS)
       for (const field of STREAK_FIELDS[group]) draft.groups[group].values[field] = '0';
     expect(Object.keys(streakSettingsErrors(draft))).toEqual([
       'dailyGoal.targetChallenges',
       'dailyStreak.minDays',
+      'dailyStreak.boostEveryDays',
       'challengeStreak.minChallenges',
+      'challengeStreak.boostEveryChallenges',
     ]);
   });
 });
@@ -81,7 +84,7 @@ describe('courseStreakBlocks', () => {
   it('maps counts, rewards, paid status and boosts without clamping the real streak', () => {
     const progress = streakProgressFixture();
     progress.daily.claimedToday = true;
-    progress.challenges.nextBoostAtCount = null;
+    progress.challenges.nextBoostAtCount = 0;
     const blocks = courseStreakBlocks(progress);
     expect(blocks[0]).toEqual({
       kind: 'dailyGoal',
@@ -116,5 +119,17 @@ describe('courseStreakBlocks', () => {
       bonusXp: 5,
       bonusCoins: 10,
     });
+  });
+
+  it('maps the engine zero sentinel to no upcoming boost', () => {
+    const progress = streakProgressFixture();
+    progress.daily.nextBoostAtDays = 0;
+    progress.challenges.nextBoostAtCount = 0;
+
+    expect(courseStreakBlocks(progress).map(block => block.nextBoostAt)).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 });

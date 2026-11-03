@@ -45,12 +45,12 @@ export interface CourseStreakProgress {
     minDays: number;
     claimedToday: boolean;
     boostPercent: number;
-    nextBoostAtDays: number | null;
+    nextBoostAtDays: number;
   };
   challenges: StreakReward & {
     count: number;
     minChallenges: number;
     boostPercent: number;
-    nextBoostAtCount: number | null;
+    nextBoostAtCount: number;
   };
 }

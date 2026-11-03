@@ -21409,14 +21409,14 @@
         "submitted": "Entregado",
         "inProgress": "En curso"
       },
-      "truncated": "La lista se cortó en {{ count }} intentos: se alcanzó el máximo que se lee por desafío y puede haber más.",
-      "editedChallenge": {
-        "title": "El desafío cambió",
-        "bodyOne": "1 intento entregado se corrigió con una versión anterior del desafío. Podés recalcular su nota; nada cambia hasta que confirmes.",
-        "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
-        "action": "Revisar y recalcular",
-        "dismiss": "Ahora no"
-      }
+      "truncated": "La lista se cortó en {{ count }} intentos: se alcanzó el máximo que se lee por desafío y puede haber más."
+    },
+    "editedChallenge": {
+      "title": "El desafío cambió",
+      "bodyOne": "1 intento entregado se corrigió con una versión anterior del desafío. Podés recalcular su nota; nada cambia hasta que confirmes.",
+      "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
+      "action": "Revisar y recalcular",
+      "dismiss": "Ahora no"
     },
     "streaks": {
       "groups": {

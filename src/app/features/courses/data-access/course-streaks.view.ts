@@ -33,8 +33,16 @@ export const STREAK_FIELDS: Record<StreakSettingsGroup, readonly StreakNumericFi
   ],
 };
 
+const POSITIVE_FIELDS: readonly StreakNumericField[] = [
+  'targetChallenges',
+  'minDays',
+  'minChallenges',
+  'boostEveryDays',
+  'boostEveryChallenges',
+];
+
 export function streakFieldMinimum(field: StreakNumericField): number {
-  return ['targetChallenges', 'minDays', 'minChallenges'].includes(field) ? 1 : 0;
+  return POSITIVE_FIELDS.includes(field) ? 1 : 0;
 }
 
 /** Keep empty numeric inputs empty until validation, rather than silently converting them to zero. */
@@ -173,7 +181,7 @@ export function courseStreakBlocks(
       claimedToday: daily.claimedToday,
       dayRule: daily.dayRule,
       boostPercent: daily.boostPercent,
-      nextBoostAt: daily.nextBoostAtDays,
+      nextBoostAt: daily.nextBoostAtDays > 0 ? daily.nextBoostAtDays : null,
       bonusXp: daily.bonusXp,
       bonusCoins: daily.bonusCoins,
     });
@@ -187,7 +195,7 @@ export function courseStreakBlocks(
       claimedToday: null,
       dayRule: null,
       boostPercent: challenges.boostPercent,
-      nextBoostAt: challenges.nextBoostAtCount,
+      nextBoostAt: challenges.nextBoostAtCount > 0 ? challenges.nextBoostAtCount : null,
       bonusXp: challenges.bonusXp,
       bonusCoins: challenges.bonusCoins,
     });

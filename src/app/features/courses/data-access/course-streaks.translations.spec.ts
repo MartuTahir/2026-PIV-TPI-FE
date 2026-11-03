@@ -16,6 +16,7 @@ function placeholders(text: string): string[] {
 
 describe('course streak translations', () => {
   const source = entries(es.courses.streaks);
+  const editedChallengeSource = entries(es.courses.editedChallenge);
   for (const [language, dictionary] of [
     ['English', en],
     ['Portuguese', pt],
@@ -27,6 +28,22 @@ describe('course streak translations', () => {
         const translation = translated.get(key) ?? '';
         expect(translation.trim()).not.toBe('');
         expect(placeholders(translation)).toEqual(placeholders(text));
+      }
+    });
+
+    it(`keeps edited challenge messages at courses.editedChallenge in ${language}`, () => {
+      const translated = new Map(entries(dictionary.courses));
+      const expectedKeys = editedChallengeSource.map(([key]) => `editedChallenge.${key}`);
+      expect(
+        [...translated.keys()].filter(key => key.startsWith('editedChallenge.')).sort(),
+      ).toEqual(expectedKeys.sort());
+      expect(
+        [...translated.keys()].some(key => key.startsWith('reviewQueue.editedChallenge.')),
+      ).toBe(false);
+      for (const [key, text] of editedChallengeSource) {
+        expect(placeholders(translated.get(`editedChallenge.${key}`) ?? '')).toEqual(
+          placeholders(text),
+        );
       }
     });
   }
