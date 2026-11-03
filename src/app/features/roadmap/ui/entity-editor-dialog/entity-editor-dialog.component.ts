@@ -2557,6 +2557,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly correctorRubricMissing = computed(
     () =>
       this.supportsAiConfig() &&
+      this.aiAllowed() &&
       this.aiRoles().includes('CORRECTOR') &&
       (this.correctorRubric() === 'missing' || this.correctorRubric() === 'failed'),
   );
