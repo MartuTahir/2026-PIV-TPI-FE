@@ -12827,7 +12827,6 @@
         },
         "create": {
           "button": "Create parameter",
-          "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
