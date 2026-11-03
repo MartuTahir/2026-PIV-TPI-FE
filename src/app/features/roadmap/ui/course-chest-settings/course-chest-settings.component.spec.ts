@@ -75,6 +75,37 @@ describe('CourseChestSettingsComponent', () => {
     expect(protectedComp.isValid()).toBe(true);
   });
 
+  it('treats expirationHours 0 as no expiration, so there are no phantom changes', async () => {
+    configService.fetch.mockReturnValue(of({ ...defaultConfig, expirationHours: 0 }));
+    const { component } = render();
+    await fixture.whenStable();
+
+    const comp = component as unknown as {
+      hasChanges: () => boolean;
+      hasExpiration: () => boolean;
+    };
+    expect(comp.hasExpiration()).toBe(false);
+    expect(comp.hasChanges()).toBe(false);
+  });
+
+  it('resyncs the form with what the server saved', async () => {
+    configService.save.mockReturnValue(of({ ...defaultConfig, rewardCoins: 10 }));
+    const { component } = render();
+    await fixture.whenStable();
+
+    const comp = component as unknown as {
+      onCoinsChange(val: string): void;
+      save(): void;
+      rewardCoins: () => number;
+      hasChanges: () => boolean;
+    };
+    comp.onCoinsChange('500');
+    comp.save();
+
+    expect(comp.rewardCoins()).toBe(10);
+    expect(comp.hasChanges()).toBe(false);
+  });
+
   it('detects changes when user modifies reward coins', async () => {
     const { component } = render();
     await fixture.whenStable();

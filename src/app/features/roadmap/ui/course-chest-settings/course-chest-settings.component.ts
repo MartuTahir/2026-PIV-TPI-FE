@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -8,7 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
@@ -50,6 +51,7 @@ export class CourseChestSettingsComponent {
   private readonly configService = inject(CourseChestConfigService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly configResource = rxResource({
     params: () => this.courseId() || undefined,
@@ -71,16 +73,21 @@ export class CourseChestSettingsComponent {
     effect(() => {
       const config = this.configResource.value();
       if (config) {
-        untracked(() => {
-          this.initialLoaded.set(config);
-          this.enabled.set(config.enabled);
-          this.rewardCoins.set(config.rewardCoins);
-          this.cooldownHours.set(config.cooldownHours);
-          this.hasExpiration.set(config.expirationHours !== null && config.expirationHours > 0);
-          this.expirationHours.set(config.expirationHours ?? DEFAULT_EXPIRATION_HOURS);
-        });
+        untracked(() => this.applyConfig(config));
       }
     });
+  }
+
+  /** Loads a server config into the form; 0 (or negative) hours mean "no expiration", like null. */
+  private applyConfig(config: CourseChestConfig): void {
+    const expiration =
+      config.expirationHours !== null && config.expirationHours > 0 ? config.expirationHours : null;
+    this.initialLoaded.set({ ...config, expirationHours: expiration });
+    this.enabled.set(config.enabled);
+    this.rewardCoins.set(config.rewardCoins);
+    this.cooldownHours.set(config.cooldownHours);
+    this.hasExpiration.set(expiration !== null);
+    this.expirationHours.set(expiration ?? DEFAULT_EXPIRATION_HOURS);
   }
 
   protected readonly hasChanges = computed(() => {
@@ -130,16 +137,19 @@ export class CourseChestSettingsComponent {
       expirationHours: this.hasExpiration() ? this.expirationHours() : null,
     };
 
-    this.configService.save(this.courseId(), payload).subscribe({
-      next: updated => {
-        this.saving.set(false);
-        this.initialLoaded.set(updated);
-        this.toast.show('success', this.i18n.t('chestSettings.savedToast'));
-      },
-      error: () => {
-        this.saving.set(false);
-        this.errorMessage.set(this.i18n.t('chestSettings.saveError'));
-      },
-    });
+    this.configService
+      .save(this.courseId(), payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.saving.set(false);
+          this.applyConfig(updated);
+          this.toast.show('success', this.i18n.t('chestSettings.savedToast'));
+        },
+        error: () => {
+          this.saving.set(false);
+          this.errorMessage.set(this.i18n.t('chestSettings.saveError'));
+        },
+      });
   }
 }
