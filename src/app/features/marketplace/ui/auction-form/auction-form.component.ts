@@ -80,13 +80,13 @@ function defaultStart(now: Date): string {
   return localDateTimeValue(new Date(Math.ceil(lead / step) * step));
 }
 
+let nextLegendGroup = 0;
+
 /**
  * Four-step editor of an auction (item type, details and mechanics, rules, opening) with the open
  * card as the students would see it. Presentational: it validates each step before moving on and
  * emits the whole form; the page turns it into requests.
  */
-let nextLegendGroup = 0;
-
 @Component({
   selector: 'app-auction-form',
   imports: [

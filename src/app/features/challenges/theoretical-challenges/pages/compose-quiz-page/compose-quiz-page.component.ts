@@ -71,6 +71,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   errorCodeMessage,
   HttpGenericService,
@@ -138,7 +139,6 @@ import { ItemCategoryService } from '../../data-access/item-category.service';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {

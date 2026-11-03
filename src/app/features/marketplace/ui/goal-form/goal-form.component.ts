@@ -87,8 +87,6 @@ function parseAmount(raw: string): number | undefined {
  * Implements §3.1 cross-validations, CA2 reward item restrictions, and CA3 student-protection
  * restricted edit rules (D12) when contributions exist.
  */
-let nextLegendGroup = 0;
-
 @Component({
   selector: 'app-goal-form',
   standalone: true,
@@ -596,7 +594,7 @@ let nextLegendGroup = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalFormComponent {
-  private readonly legendPrefix = 'goal-form-legend-' + nextLegendGroup++;
+  private readonly legendPrefix = 'goal-form-legend-' + nextGoalFormId++;
 
   /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
   protected legendId(key: string): string {

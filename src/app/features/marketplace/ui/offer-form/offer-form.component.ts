@@ -173,6 +173,8 @@ function cardOf(
   };
 }
 
+let nextLegendGroup = 0;
+
 /**
  * Four-step wizard (type, information, price and stock, mechanics) with a live
  * student-side card preview, to create and edit course catalog offers.
@@ -183,8 +185,6 @@ function cardOf(
  * it locked, the form opens on the information step and the offer's current
  * values pre-fill every field.
  */
-let nextLegendGroup = 0;
-
 @Component({
   selector: 'app-offer-form',
   standalone: true,
