@@ -17530,6 +17530,7 @@
         "cloneName": "You need to enter a name for the new course.",
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
+        "subjectUnavailable": "The chosen subject is not available. Pick another one.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",

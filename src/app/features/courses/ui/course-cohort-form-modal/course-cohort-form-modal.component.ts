@@ -455,6 +455,7 @@ function cohortYear(startDate: string): number {
                   [options]="courseBaseOptions()"
                   [error]="courseBaseIdError()"
                   [value]="courseBaseId()"
+                  [clearable]="true"
                   (valueChange)="courseBaseId.set($event)"
                 />
                 @if (canCreateCourseBase()) {
@@ -636,17 +637,19 @@ function cohortYear(startDate: string): number {
                       </span>
                     }
                   }
-                  @if (canAddSelf()) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="submitting()"
-                      (click)="addSelfAsProfessor()"
-                    >
-                      {{ 'courses.cohortForm.addSelf' | t }}
-                    </generic-button>
-                  }
                 </div>
+                <!-- An action, not one of the assigned professors: it goes under their list. -->
+                @if (canAddSelf()) {
+                  <generic-button
+                    class="add-self"
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="submitting()"
+                    (click)="addSelfAsProfessor()"
+                  >
+                    {{ 'courses.cohortForm.addSelf' | t }}
+                  </generic-button>
+                }
               </div>
             }
           </div>
@@ -1145,18 +1148,16 @@ function cohortYear(startDate: string): number {
       gap: 0.2rem;
       margin-bottom: 0.25rem;
     }
-    /* The new subject action sits beside the picker's control, under its label. */
+    /* The new subject action goes under the picker, at any width: beside it, it had to guess the
+       height of the picker's label to line up with its control, and an error moved it. */
     .subject-input-row {
       display: flex;
+      flex-direction: column;
       align-items: flex-start;
-      gap: 0.5rem;
-    }
-    .subject-input-row generic-button {
-      margin-top: 1.5rem;
+      gap: var(--space-2);
     }
     .subject-picker {
-      flex: 1;
-      min-width: 0;
+      align-self: stretch;
     }
     /* A field never widens the step past the drawer. */
     .step-content > * {
@@ -1185,6 +1186,9 @@ function cohortYear(startDate: string): number {
     }
     .assigned-chips-container {
       align-items: center;
+    }
+    .add-self {
+      justify-self: start;
     }
     .prof-chip {
       display: inline-flex;
@@ -1289,14 +1293,6 @@ function cohortYear(startDate: string): number {
       .modality-pills,
       .clone-section-content-grid {
         grid-template-columns: 1fr;
-      }
-      /* Narrow: the new subject action goes under the picker. */
-      .subject-input-row {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .subject-input-row generic-button {
-        margin-top: 0;
       }
     }
   `,
@@ -1516,7 +1512,12 @@ export class CourseCohortFormModalComponent {
   readonly courseBaseOptions = computed<SearchableSelectOption[]>(() =>
     [...this.courseBases()]
       .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
-      .map(course => ({ value: course.id, label: course.name })),
+      // Searched by its short name and its id too, as the subject search did before the kit picker.
+      .map(course => ({
+        value: course.id,
+        label: course.name,
+        keywords: [course.shortName, course.id].filter(Boolean).join(' '),
+      })),
   );
 
   readonly creationModeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -1734,7 +1735,23 @@ export class CourseCohortFormModalComponent {
     return '';
   });
 
+  /**
+   * A subject was given (by the page that opened the form) but is not among the ones that can be
+   * picked, inactive say: the picker cannot show it, so it is not sent unseen.
+   */
+  readonly courseBaseUnavailable = computed(
+    () =>
+      this.creationMode() === 'NEW' &&
+      Boolean(this.courseBaseId()) &&
+      this.courseBases().length > 0 &&
+      this.selectedCourseBase() === null,
+  );
+
   readonly courseBaseIdError = computed(() => {
+    // Not the user's mistake: said right away, so the empty field is not a mystery.
+    if (this.courseBaseUnavailable()) {
+      return this.i18n.t('courses.cohortForm.errors.subjectUnavailable');
+    }
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
     if (this.creationMode() === 'NEW' && !this.courseBaseId()) {
       return this.i18n.t('courses.cohortForm.errors.subjectRequired');
@@ -2286,10 +2303,6 @@ export class CourseCohortFormModalComponent {
     this.createCourseBaseRequested.emit();
   }
 
-  selectCourseBase(course: CourseBaseResponse): void {
-    this.courseBaseId.set(course.id);
-  }
-
   onProfessorPicked(id: string): void {
     const prof = this.professors().find(p => p.id === id);
     if (prof) this.addProfessor(prof);
@@ -2332,7 +2345,7 @@ export class CourseCohortFormModalComponent {
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
-    return Boolean(this.courseBaseId());
+    return Boolean(this.courseBaseId()) && !this.courseBaseUnavailable();
   }
 
   /** A dd/mm/yyyy text that is not a date: flagged once complete or after a submit attempt. */

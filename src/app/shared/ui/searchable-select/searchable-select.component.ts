@@ -20,6 +20,8 @@ export interface SearchableSelectOption {
   label: string;
   /** Second line of the option in the list, to tell apart entries with the same label. */
   description?: string;
+  /** More text the search matches besides the label (a code, an id), never shown. */
+  keywords?: string;
 }
 
 /** Unique ids per instance, so two pickers on one page never share their list or label. */
@@ -357,6 +359,11 @@ export class SearchableSelectComponent {
    * narrows them itself (a server-side search): it listens to `queryChange` and sends the matches.
    */
   readonly filterLocally = input(true);
+  /**
+   * Whether erasing the text and leaving the field (Tab or a click outside) clears the choice:
+   * `valueChange` emits an empty value. Off, leaving always keeps the picked option.
+   */
+  readonly clearable = input(false);
 
   /** Emits the value of the option the user picks. */
   readonly valueChange = output<string>();
@@ -368,6 +375,8 @@ export class SearchableSelectComponent {
   /** What the user typed since the list opened; empty shows every option. */
   readonly query = signal('');
   readonly activeIndex = signal(0);
+  /** Whether the user typed since the list opened, so an empty search means they erased it. */
+  private readonly typed = signal(false);
 
   readonly toggleListLabel = computed(() => this.translated('', 'toggleOptions'));
   /** The texts the host left empty come from the dictionary, in the language of the page. */
@@ -386,7 +395,11 @@ export class SearchableSelectComponent {
     const query = normalize(this.query().trim());
     return query === '' || !this.filterLocally()
       ? this.options()
-      : this.options().filter(option => normalize(option.label).includes(query));
+      : this.options().filter(
+          option =>
+            normalize(option.label).includes(query) ||
+            normalize(option.keywords ?? '').includes(query),
+        );
   });
 
   readonly activeOptionId = computed(() =>
@@ -416,6 +429,7 @@ export class SearchableSelectComponent {
       return;
     }
     this.query.set('');
+    this.typed.set(false);
     const selected = this.options().findIndex(option => option.value === this.value());
     this.activeIndex.set(Math.max(0, selected));
     this.isOpen.set(true);
@@ -460,6 +474,7 @@ export class SearchableSelectComponent {
       this.openList();
     }
     this.query.set(text);
+    this.typed.set(true);
     this.activeIndex.set(0);
     this.queryChange.emit(text);
   }
@@ -505,7 +520,7 @@ export class SearchableSelectComponent {
         }
         break;
       case 'Tab':
-        this.close();
+        this.leave();
         break;
     }
   }
@@ -548,7 +563,19 @@ export class SearchableSelectComponent {
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as Node | null;
     if (this.isOpen() && target && !this.host.nativeElement.contains(target)) {
-      this.close();
+      this.leave();
+    }
+  }
+
+  /**
+   * Closes the list because the user left the field: a clearable picker whose text they erased
+   * clears its choice. Escape and a pick only close it.
+   */
+  private leave(): void {
+    const erased = this.clearable() && this.typed() && this.query().trim() === '';
+    this.close();
+    if (erased && this.value() !== '') {
+      this.valueChange.emit('');
     }
   }
 }

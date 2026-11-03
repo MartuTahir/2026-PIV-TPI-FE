@@ -337,6 +337,74 @@ describe('SearchableSelectComponent', () => {
     expect(options()).toEqual(['Programación II', 'Programación III']);
   });
 
+  it('typing_matchesTheKeywordsOfAnOptionWithoutShowingThem', () => {
+    fixture.componentRef.setInput('options', [
+      { value: 'c1', label: 'Programación II', keywords: 'PROG2 base-17' },
+      { value: 'c2', label: 'Bases de Datos' },
+    ]);
+    type('base-17');
+
+    expect(options()).toEqual(['Programación II']);
+  });
+
+  describe('clearable', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('value', 'c2');
+      fixture.detectChanges();
+    });
+
+    function eraseAndTab(): void {
+      input().click();
+      fixture.detectChanges();
+      type('Ba');
+      type('');
+      press('Tab');
+    }
+
+    it('erasingAndLeaving_clearsTheChoice', () => {
+      fixture.componentRef.setInput('clearable', true);
+      eraseAndTab();
+
+      expect(picked).toEqual(['']);
+    });
+
+    it('erasingAndLeavingByAClickOutside_clearsTheChoice', () => {
+      fixture.componentRef.setInput('clearable', true);
+      input().click();
+      fixture.detectChanges();
+      type('');
+      document.body.click();
+      fixture.detectChanges();
+
+      expect(picked).toEqual(['']);
+    });
+
+    it('openingAndLeavingWithoutTyping_keepsTheChoice', () => {
+      fixture.componentRef.setInput('clearable', true);
+      input().click();
+      fixture.detectChanges();
+      press('Tab');
+
+      expect(picked).toEqual([]);
+    });
+
+    it('erasingAndPressingEscape_keepsTheChoice', () => {
+      fixture.componentRef.setInput('clearable', true);
+      input().click();
+      fixture.detectChanges();
+      type('');
+      press('Escape');
+
+      expect(picked).toEqual([]);
+    });
+
+    it('notClearable_erasingAndLeaving_keepsTheChoice', () => {
+      eraseAndTab();
+
+      expect(picked).toEqual([]);
+    });
+  });
+
   it('typing_noMatch_saysSo', () => {
     type('zzz');
 
