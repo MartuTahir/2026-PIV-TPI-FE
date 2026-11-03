@@ -102,6 +102,7 @@
           [selection]="selection.selection()"
           [reasons]="reasons()"
           [unavailable]="selection.notStandaloneIds()"
+          [blocked]="selection.technologyBlocks()"
           [single]="selection.singleTechnology()"
           [disabled]="disabled() || readOnly()"
           (toggled)="onTechnologyToggled($event.id, $event.checked)"
@@ -129,6 +130,7 @@
           <app-web-stack-selector
             [stacks]="selection.stackOptions()"
             [value]="selection.chosenStackId()"
+            [reasons]="selection.stackBlocks()"
             [disabled]="disabled() || readOnly()"
             (chosen)="selection.chooseStack($event)"
           />

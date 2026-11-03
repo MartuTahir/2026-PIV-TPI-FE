@@ -88,11 +88,16 @@ export function createChallengeDraftForm() {
   );
   /**
    * Types the form has a flow for that the technology catalog publishes for the resolved language
-   * (`challenge_types`); which language accepts which type is never decided here.
+   * (`challenge_types`); which language accepts which type is never decided here. A challenge
+   * written in SQL is a query and nothing else, so the query modality is the only one it offers.
    */
   const creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
-    const published = publishedChallengeTypes(selection.options(), programmingLanguage());
-    return FORM_PRACTICAL_TYPES.filter(value => published.has(value));
+    const language = programmingLanguage();
+    const published = publishedChallengeTypes(selection.options(), language);
+    const publishedForForm = FORM_PRACTICAL_TYPES.filter(value => published.has(value));
+    return language === String(ProgrammingLanguage.Sql)
+      ? publishedForForm.filter(value => value === PracticalChallengeType.SqlQuery)
+      : publishedForForm;
   });
   /** Whether the catalog publishes the type for the resolved language and the form has its flow. */
   const isCreatableType = (value: string): value is PracticalChallengeType =>
@@ -133,6 +138,10 @@ export function createChallengeDraftForm() {
     if (!selection.resolved() || !answer) return undefined;
     return toChallengeComposition(answer, selection.chosenStackId());
   });
+  /** The pick resolves to SQL: a challenge written in SQL is a query and nothing else. */
+  const sqlResolved = computed(
+    () => selection.result()?.language === String(ProgrammingLanguage.Sql),
+  );
 
   /** Catalog technologies an imported language and frontend kind name; the resolver judges them. */
   const technologiesFor = (language: string, kind: string | null | undefined): string[] => {
@@ -387,6 +396,22 @@ export function createChallengeDraftForm() {
           ? (creatable[0] ?? null)
           : null,
       );
+    });
+  });
+  // A challenge written in SQL is a query and nothing else: the pick never keeps the code-inline
+  // modality it started from, and a pick that is no longer SQL never leaves the query modality
+  // behind (it would narrow every language the form offers).
+  effect(() => {
+    const isQuery = sqlResolved();
+    const picked = selection.selection();
+    const chosen = practicalType();
+    const query = String(PracticalChallengeType.SqlQuery);
+    untracked(() => {
+      if (isQuery && chosen !== query) {
+        practicalType.set(PracticalChallengeType.SqlQuery);
+      } else if (!isQuery && picked.length > 0 && chosen === query) {
+        practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+      }
     });
   });
 

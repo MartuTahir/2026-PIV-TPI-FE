@@ -10071,7 +10071,11 @@
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
-    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
+    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
+    "blocks": {
+      "STANDS_ALONE": "É usado sozinho: não se combina com outra tecnologia.",
+      "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
+    }
   },
   "webStackSelector": {
     "legend": "Stack do backend",
@@ -10101,6 +10105,10 @@
       "STACK_NOT_ENABLED": "A plataforma ainda não habilitou este stack.",
       "TEMPLATE_PIN_MISSING": "Falta ao stack o template verificado.",
       "GRADING_PROFILE_MISMATCH": "O perfil de correção do stack não corresponde ao do desafio."
+    },
+    "compatibility": {
+      "TECHNOLOGY_REQUIRED": "Requer {{ technology }}: o desafio já está montado com outra tecnologia.",
+      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu."
     }
   },
   "teachingDestination": {
@@ -22567,6 +22575,15 @@
     }
   },
   "manualCorrection": {
+    "saveAndContinue": "Salvar e continuar",
+    "saveAndFinish": "Salvar e finalizar",
+    "saveChange": "Salvar alteração",
+    "leave": {
+      "title": "Sair sem salvar a correção?",
+      "message": "Há notas ou devolutivas sem salvar. Se você sair desta seção, essas alterações serão perdidas.",
+      "confirm": "Sair sem salvar",
+      "cancel": "Continuar corrigindo"
+    },
     "rubric": "Rubrica:",
     "answer": "Resposta",
     "help": {
@@ -22628,13 +22645,30 @@
     "focus": {
       "backToTracking": "Voltar ao acompanhamento de entregas",
       "backToGrades": "Voltar às notas",
+      "questionPosition": "Pergunta {{ position }} de {{ total }}",
+      "studentAnswer": "Resposta do aluno",
+      "completedAnswers": "Respostas corrigidas",
       "criteriaColumn": "Como corrigi-la",
       "rubric": "Sua rubrica",
       "position": "Resposta {{ position }} de {{ total }}",
       "student": "Aluno: {{ name }}",
       "gradedBadge": "Corrigida",
       "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
-      "nextChallenge": "Continuar com {{ title }}"
+      "nextChallenge": "Continuar com {{ title }}",
+      "status": "Resposta {{ position }} de {{ total }} · {{ done }} corrigidas · {{ left }} pendentes",
+      "stripLabel": "Respostas deste desafio",
+      "previous": "Anterior",
+      "previousLabel": "Resposta anterior",
+      "next": "Próxima",
+      "nextLabel": "Próxima resposta",
+      "stripHint": "Toque em uma resposta para vê-la ou corrigi-la de novo.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pendente",
+      "chipGradedLabel": "Resposta {{ position }}, corrigida: {{ points }} de {{ scale }}",
+      "chipPendingLabel": "Resposta {{ position }}, pendente",
+      "savedNext": "Salva: {{ points }} de {{ max }}. Agora resposta {{ position }} de {{ total }}.",
+      "savedLast": "Salva: {{ points }} de {{ max }}. Não restam respostas pendentes.",
+      "savedChange": "Alteração salva: {{ points }} de {{ max }}."
     },
     "row": {
       "suspect": "Suspeita",
