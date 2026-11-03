@@ -1,4 +1,7 @@
-﻿/*
+@import './arcade-space-panel.css';
+@import './arcade-meadow-panel.css';
+
+/*
  * The sign hangs from the top of the scene once the tour back ends: a pixel
  * board in the scene's colors (SceneSign), which keep their contrast on a
  * flat fill. It falls in with a swing.
@@ -67,21 +70,21 @@
 .finish-title {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 3.6cqh;
+  font-size: var(--finish-title-size, 3.6cqh);
   color: var(--sign-accent);
 }
 
 .finish-score {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 3cqh;
+  font-size: 3cqh; /* ui-kit#322 */
 }
 
 .finish-grade,
 .finish-reward {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
 }
 
 .finish-reward {
@@ -111,11 +114,11 @@
   margin-top: 0.5cqh;
   font-family: var(--font-retro, monospace);
   cursor: pointer;
-  font-size: 2.4cqh;
+  font-size: 2.4cqh; /* ui-kit#322 */
   padding: 1cqh 2cqh;
   color: var(--sign-accent-ink);
   background: var(--sign-accent);
-  border: 0.6cqh solid var(--sign-edge);
+  border: 0.6cqh solid var(--sign-button-edge, var(--sign-edge));
   text-shadow: none;
 }
 
@@ -158,8 +161,18 @@
   padding: 0 1cqh;
   height: calc(var(--px) * 12);
   line-height: calc(var(--px) * 12);
-  color: var(--sign-edge);
-  text-shadow: none;
+
+  /* One line: a title that wraps falls out of the ribbon and over the board. */
+  white-space: nowrap;
+
+  --finish-title-size: 2.6cqh;
+
+  color: var(--sign-ribbon-ink, var(--sign-edge));
+  text-shadow:
+    1px 0 0 var(--sign-ribbon-outline, transparent),
+    -1px 0 0 var(--sign-ribbon-outline, transparent),
+    0 1px 0 var(--sign-ribbon-outline, transparent),
+    0 -1px 0 var(--sign-ribbon-outline, transparent);
   border: solid transparent;
   border-width: 0 calc(var(--px) * 20);
   border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
@@ -171,6 +184,203 @@
   }
 }
 
+:host(
+  .finish-sign.art:is(
+      [data-scene='DESERT'],
+      [data-scene='CYBERPUNK'],
+      [data-scene='CEMETERY'],
+      [data-scene='SNOW']
+    )
+) {
+  --accent-primary-fill: var(--sign-accent);
+  --on-accent-primary: var(--sign-accent-ink);
+  --accent-secondary-fill: transparent;
+  --on-accent-secondary: var(--sign-accent);
+  --focus-ring-color: var(--sign-accent);
+
+  top: max(12cqh, 7rem);
+  width: min(46rem, 92cqw);
+  max-width: 92cqw;
+  padding: 1.5rem 1.25rem;
+  gap: 1.25rem;
+  border-width: 48px 48px 28px;
+  border-image: var(--sign-art-board) 48 48 28 48 fill / 1 stretch round;
+  text-shadow: none;
+}
+
+:host(
+  .finish-sign.art:is(
+      [data-scene='DESERT'],
+      [data-scene='CYBERPUNK'],
+      [data-scene='CEMETERY'],
+      [data-scene='SNOW']
+    )
+)::before,
+:host(
+  .finish-sign.art:is(
+      [data-scene='DESERT'],
+      [data-scene='CYBERPUNK'],
+      [data-scene='CEMETERY'],
+      [data-scene='SNOW']
+    )
+)::after {
+  display: none;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-title {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-top: -5.5rem;
+  margin-bottom: 1.25rem;
+  height: auto;
+  min-height: 5rem;
+  padding: 1rem 0.5rem;
+  line-height: 1.4;
+  font-size: clamp(1rem, 2.6cqh, 1.25rem); /* ui-kit#322 */
+  white-space: normal;
+  text-shadow: none;
+  border-width: 0 3.5rem;
+  border-image: var(--sign-art-ribbon) 0 60 fill / 0 3.5rem stretch;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-score {
+  font-size: clamp(1.25rem, 3cqh, 1.75rem); /* ui-kit#322 */
+  line-height: 1.5;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-grade,
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-reward {
+  font-size: clamp(1rem, 2.4cqh, 1.375rem); /* ui-kit#322 */
+  line-height: 1.5;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-actions {
+  width: 100%;
+  gap: 0.75rem 1rem;
+  margin-top: 0.5rem;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .themed-action {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--sign-accent);
+  border-radius: 0;
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
+  font-family: var(--font-retro, monospace);
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: normal;
+  text-shadow: none;
+}
+
+:host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  )
+  .finish-detail.themed-action {
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+}
+
+@container (max-width: 40rem) {
+  :host(
+    .finish-sign.art:is(
+        [data-scene='DESERT'],
+        [data-scene='CYBERPUNK'],
+        [data-scene='CEMETERY'],
+        [data-scene='SNOW']
+      )
+  ) {
+    padding: 1.25rem 0.5rem;
+    gap: 1rem;
+    border-width: 36px 36px 21px;
+  }
+
+  :host(
+      .finish-sign.art:is(
+          [data-scene='DESERT'],
+          [data-scene='CYBERPUNK'],
+          [data-scene='CEMETERY'],
+          [data-scene='SNOW']
+        )
+    )
+    .finish-title {
+    margin-top: -4.5rem;
+    margin-bottom: 0.75rem;
+    border-width: 0 2rem;
+    border-image-width: 0 2rem;
+  }
+
+  :host(
+      .finish-sign.art:is(
+          [data-scene='DESERT'],
+          [data-scene='CYBERPUNK'],
+          [data-scene='CEMETERY'],
+          [data-scene='SNOW']
+        )
+    )
+    .themed-action {
+    flex-basis: 100%;
+  }
+}
+
 @media (forced-colors: active) {
   :host(.finish-sign) .finish-detail:focus-visible {
     outline: 3px solid Highlight;
@@ -179,6 +389,56 @@
 }
 
 /* Only for the screen reader: the final amount while the visible count runs. */
+:host(.finish-sign.art[data-scene='CYBERPUNK']) {
+  border-width: 40px;
+  border-image: var(--sign-art-board) 48 fill / 1 round;
+}
+
+:host(.finish-sign.art[data-scene='CYBERPUNK']) .finish-title {
+  border-image-slice: 0 40 fill;
+}
+
+:host(.finish-sign.art[data-scene='CYBERPUNK']) .themed-action {
+  border-color: transparent;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='CYBERPUNK']) {
+    border-width: 28px;
+  }
+}
+
+:host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) {
+  border-width: 60px 36px 30px;
+  border-image: var(--sign-art-board) 80 48 40 48 fill / 1 stretch round;
+}
+
+:host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) .finish-title {
+  align-items: end;
+  width: min(30rem, 88cqw);
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 319 / 85;
+  margin-top: -7rem;
+  margin-bottom: 0.75rem;
+  padding: 0 2rem 1rem;
+  font-size: clamp(0.875rem, 2.4cqh, 1.125rem);
+  border: 0;
+  border-image: none;
+  background: var(--sign-art-ribbon) center / contain no-repeat;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) {
+    border-width: 45px 27px 22.5px;
+  }
+
+  :host(.finish-sign.art[data-scene='CEMETERY'], [data-scene='SNOW']) .finish-title {
+    margin-top: -5.5rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -186,4 +446,297 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+:host(.finish-sign.art[data-scene='SNOW']) {
+  border-width: 48px 39px 25px;
+  border-image: var(--sign-art-board) 48 39 25 39 fill / 1 round;
+}
+
+:host(.finish-sign.art[data-scene='SNOW']) .finish-title {
+  min-height: 98px;
+  border-width: 0 64px;
+  border-image: var(--sign-art-ribbon) 0 64 fill / 0 64px stretch;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='SNOW']) {
+    border-width: 36px 29.25px 18.75px;
+  }
+
+  :host(.finish-sign.art[data-scene='SNOW']) .finish-title {
+    min-height: 73.5px;
+    border-width: 0 48px;
+    border-image-width: 0 48px;
+  }
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) {
+  top: 108px;
+  width: min(46rem, 94cqw);
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: calc(100cqh - 160px);
+  padding: 64px 48px 48px;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  overflow: visible;
+  isolation: isolate;
+  image-rendering: pixelated;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND'])::before,
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND'])::after {
+  display: none;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-title {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 5rem));
+  height: 72px;
+  min-height: 72px;
+  padding: 0 40px;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
+  color: var(--sign-ribbon-ink);
+  text-align: center;
+  text-shadow: none;
+  background:
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_left.png')
+      left center / 54px 72px no-repeat,
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_right.png')
+      right center / 54px 72px no-repeat;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-title::before {
+  position: absolute;
+  inset: 0 54px;
+  z-index: -1;
+  content: '';
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_center.png')
+    left center / 32px 72px repeat-x;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action {
+  box-sizing: border-box;
+  min-height: 44px;
+  height: auto;
+  padding: 0.5rem 0.25rem;
+  color: var(--sign-accent-ink);
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_center.png')
+    center / 24px 40px repeat-x;
+  background-clip: padding-box;
+  border: solid transparent;
+  border-width: 0 20px;
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+  image-rendering: pixelated;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action::before,
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action::after {
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 40px;
+  content: '';
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action::before {
+  left: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_left.png')
+    no-repeat;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action::after {
+  right: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_right.png')
+    no-repeat;
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-back.themed-action {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_center.png');
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-back.themed-action::before {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_left.png');
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .finish-back.themed-action::after {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_right.png');
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action:where(:hover:not(:disabled)) {
+  filter: brightness(1.08);
+}
+
+:host(.finish-sign.art[data-scene='PIRATE_ISLAND']) .themed-action:where(:active:not(:disabled)) {
+  transform: translateY(1px);
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) {
+  top: 1rem;
+  box-sizing: border-box;
+  width: var(--japan-panel-width);
+  height: calc(var(--japan-panel-width) * 3 / 4);
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  align-content: center;
+  gap: 0.5rem;
+  background: var(--sign-art-board) center / contain no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+  animation: none;
+
+  --japan-panel-width: min(62rem, 98cqw, (100cqh - 2rem) * 4 / 3);
+
+  padding: 0;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN'])::before,
+:host(.finish-sign.art[data-scene='JAPAN'])::after {
+  display: none;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-title {
+  position: absolute;
+  left: 50%;
+  display: block;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-body);
+  color: var(--walk-ink);
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+  top: calc(var(--japan-panel-width) * 0.17);
+  width: 36%;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.finish-body {
+  display: contents;
+}
+
+/* The long empty-attempt heading stays in the plaque's lower, unobstructed reading area.
+ * Width and padding follow the original artwork's proportions; the skull never stretches. */
+:host(.finish-sign.art[data-scene='CEMETERY']) .finish-title.empty-submission {
+  --empty-title-width: min(36rem, 96cqw);
+
+  box-sizing: border-box;
+  width: var(--empty-title-width);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 319 / 85;
+  padding: calc(var(--empty-title-width) * 0.12) calc(var(--empty-title-width) * 0.08)
+    calc(var(--empty-title-width) * 0.035);
+  align-items: center;
+  font-size: var(--fs-body);
+  line-height: 1.05;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* Keep both complete skull caps outside the repeating center strip.
+ * Repeating a rail from the original picture must not draw a separator through the message. */
+:host(.finish-sign.art[data-scene='CEMETERY']) {
+  border-width: 60px 36px 42px;
+  border-image: var(--sign-art-board) 80 48 56 48 fill / 1 stretch round;
+}
+
+@container (max-width: 40rem) {
+  :host(.finish-sign.art[data-scene='CEMETERY']) {
+    border-width: 45px 27px 31.5px;
+  }
+}
+
+/* A flat reading surface covers the illustration's decorative rows, not its outer frame. */
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-body {
+  position: absolute;
+  inset: 38% 20.5% 24.5%;
+  display: grid;
+  align-content: safe center;
+  gap: 1rem;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow: auto;
+  color: var(--sign-ink);
+  background: var(--sign-board);
+  text-shadow: none;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) :is(.finish-score, .finish-grade, .finish-reward) {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-score {
+  font-size: var(--fs-h2);
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-actions {
+  position: absolute;
+  inset: 87% 20% 5%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 33%;
+  align-items: stretch;
+  margin: 0;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .themed-action {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  font-family: var(--font-retro, monospace);
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--sign-accent-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .themed-action:focus-visible {
+  outline: 2px solid var(--sign-accent-ink);
+  outline-offset: -4px;
 }

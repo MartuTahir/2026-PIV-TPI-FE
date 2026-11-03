@@ -193,10 +193,11 @@ export class ChallengesService {
    */
   getChallengeResource(
     idFn: () => string | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<ChallengeCatalog | undefined> {
     return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
-      return id ? `${this.endpoint}/${id}` : undefined;
+      return id ? { url: `${this.endpoint}/${id}`, context } : undefined;
     });
   }
 

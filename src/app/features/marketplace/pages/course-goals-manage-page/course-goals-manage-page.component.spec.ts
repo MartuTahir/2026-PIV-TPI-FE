@@ -9,6 +9,9 @@ import { expect, vi } from 'vitest';
 
 import { GenericPagination } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -36,6 +39,8 @@ describe('CourseGoalsManagePageComponent', () => {
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
@@ -43,6 +48,8 @@ describe('CourseGoalsManagePageComponent', () => {
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    contextFailed.set(false);
+    retryCourse.mockClear();
     localStorage.removeItem(VIEW_KEY);
   });
 
@@ -60,12 +67,15 @@ describe('CourseGoalsManagePageComponent', () => {
       providers: [
         provideRouter([]),
         i18n,
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
           name: courseName,
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -516,6 +526,37 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
   });
 
+  it('says why the create and row actions are missing when the course lookup failed, and retries it', async () => {
+    contextFailed.set(true);
+    contextResolved.set(false);
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(text()).toContain('No pudimos cargar el curso');
+    expect(text()).toContain('Sin eso no sabemos si podés crear metas acá.');
+    buttonNamed('Reintentar', element().querySelector('.course-failed') ?? element())?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no lookup failure while the course answers', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(element().querySelector('.course-failed')).toBeNull();
+  });
+
   it('renders read-only view and disables create/mutations', async () => {
     readOnlyProfessor.set(true);
     await renderAs('PROFESSOR');
@@ -771,13 +812,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
       expect(badges(open)).toEqual(expect.arrayContaining(['Abierta', 'Cierra pronto']));
       expect(open.querySelector('.closing .date')?.textContent?.trim()).toBe(
-        new Date(Date.UTC(2026, 10, 1, 12, 0, 0)).toLocaleDateString('es-AR', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
+        TestBed.inject(RegionalFormatService).dateTime('2026-11-01T12:00:00Z'),
       );
       expect(open.querySelector('.closing .remaining')?.textContent?.trim()).toBe('quedan 2 horas');
       expect(badges(funded)).toEqual(expect.arrayContaining(['Financiada', 'Objetivo superado']));

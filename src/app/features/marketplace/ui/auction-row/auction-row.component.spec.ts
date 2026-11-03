@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericBadge, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionListItem } from '../../data-access/auction-manage.models';
 import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
@@ -53,9 +55,13 @@ describe('AuctionRowComponent', () => {
   async function render(auction: Partial<AuctionListItem> = {}): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [AuctionRowComponent],
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [provideRouter([]), provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
-    const view = toAuctionCardView(TestBed.inject(I18nPort), { ...AUCTION, ...auction });
+    const view = toAuctionCardView(
+      TestBed.inject(I18nPort),
+      TestBed.inject(RegionalFormatService),
+      { ...AUCTION, ...auction },
+    );
     fixture = TestBed.createComponent(AuctionRowComponent);
     fixture.componentRef.setInput('auction', view);
     fixture.componentRef.setInput('detailLink', ['/marketplace/manage/C1/auctions', view.id]);
@@ -168,7 +174,10 @@ describe('AuctionRowComponent', () => {
     const ended = await render({ status: 'CLOSED' });
     expect(ended.querySelector('article')?.classList).toContain('is-inactive');
 
-    fixture.componentRef.setInput('auction', toAuctionCardView(TestBed.inject(I18nPort), AUCTION));
+    fixture.componentRef.setInput(
+      'auction',
+      toAuctionCardView(TestBed.inject(I18nPort), TestBed.inject(RegionalFormatService), AUCTION),
+    );
     fixture.detectChanges();
     expect(ended.querySelector('article')?.classList).not.toContain('is-inactive');
   });

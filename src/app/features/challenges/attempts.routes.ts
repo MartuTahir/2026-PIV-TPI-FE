@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
+import { toLastCourse } from '../courses/data-access/course-access.guard';
 
 /**
  * Student attempt history, mounted by the root router at `/attempts`.
@@ -24,6 +25,8 @@ export const ATTEMPTS_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         canMatch: [permissionGuard('viewOwnAttempts')],
+        // A student's attempts live in each course, under Mi progreso.
+        canActivate: [toLastCourse('progress', 'attempts')],
         title: () => inject(I18nPort).t('myAttempts.title'),
         loadComponent: () =>
           import('./pages/my-attempts-page/my-attempts-page.component').then(

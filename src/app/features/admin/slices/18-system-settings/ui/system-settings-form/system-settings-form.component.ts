@@ -11,6 +11,7 @@ import {
   output,
   signal,
   viewChild,
+  WritableSignal,
 } from '@angular/core';
 
 import {
@@ -18,6 +19,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
   GenericDropdown,
   GenericIcon,
   GenericIconButton,
@@ -118,7 +120,7 @@ export type GitLinkField =
 export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; value: string; error: string | null; editable: boolean };
+  | { status: 'ready'; value: string; error: string | null };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -139,6 +141,7 @@ export interface ReportLimitChange {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
     GenericIconButton,
@@ -202,6 +205,7 @@ export class SystemSettingsFormComponent {
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   /** The Users switch is a platform policy: the page only offers it with its capability. */
   readonly showGitLink = input(false);
+  readonly showTrustedDevices = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
   /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */
@@ -370,6 +374,79 @@ export class SystemSettingsFormComponent {
   protected readonly maxTrustedDevices = MAX_TRUSTED_DEVICES;
   /** Help of the concepts of this screen (language, time zone, report period). */
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
+
+  /*
+   * Open state of each collapsible group. Organization, the first one, starts open and the rest
+   * closed (overlays-and-disclosure skill, section 2). A group opens by itself when one of its
+   * fields shows a problem, so a rejected save never leaves its error out of sight.
+   */
+  protected readonly organizationOpen = this.openOnProblem(true, () => {
+    const errors = this.errors();
+    return anyProblem(
+      errors.organizationLogo,
+      errors.organizationFavicon,
+      errors.institutionalDomains,
+      this.logoError(),
+      this.faviconError(),
+      this.newDomainError(),
+    );
+  });
+  protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
+    const field = this.trustedDevices();
+    return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
+  });
+  protected readonly regionOpen = this.openOnProblem(false, () =>
+    anyProblem(this.errors().language, this.errors().timeZone),
+  );
+  protected readonly formatsOpen = this.openOnProblem(false, () =>
+    anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),
+  );
+  protected readonly reportsOpen = this.openOnProblem(false, () => {
+    const errors = this.errors();
+    return anyProblem(errors.minDays, errors.defaultDays, errors.maxDays, errors.reportLimits);
+  });
+
+  /**
+   * What each group holds while it is closed: the drafted values, joined with a middle dot as in the
+   * course settings, so nobody has to open a group to check it. A value that cannot be shown yet
+   * (still loading, or invalid) falls back to the group's description.
+   */
+  protected readonly summaries = computed(() => {
+    this.i18n.lang();
+    const preview = this.preview();
+    const describe = (group: string, parts: (string | null)[]): string =>
+      parts.filter(Boolean).join(' · ') ||
+      this.i18n.t(`admin.settings.groups.descriptions.${group}`);
+    const domains = this.draft().institutionalDomains;
+    const trustedDevices = preview.trustedDevices;
+    return {
+      organization: describe('organization', [
+        domains.length > 0
+          ? domains.join(', ')
+          : this.i18n.t('admin.settings.fields.institutionalDomain.unrestricted'),
+      ]),
+      trustedDevices: describe('trustedDevices', [
+        trustedDevices === null
+          ? null
+          : trustedDevices === 0
+            ? this.i18n.t('admin.settings.preview.trustedDevicesOff')
+            : this.i18n.t('admin.settings.preview.trustedDevicesValue', { count: trustedDevices }),
+      ]),
+      region: describe('region', [preview.language, preview.timeZone]),
+      formats: describe('formats', [preview.date, preview.number]),
+      reports: describe('reports', [
+        preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,
+      ]),
+    };
+  });
+
+  /** Open state that the admin toggles and that turns open whenever `problem` starts. */
+  private openOnProblem(initial: boolean, problem: () => boolean): WritableSignal<boolean> {
+    return linkedSignal<boolean, boolean>({
+      source: problem,
+      computation: (hasProblem, previous) => hasProblem || (previous?.value ?? initial),
+    });
+  }
 
   protected onTimeCycleChange(newCycle: string): void {
     if (!isSelectableTimeCycle(newCycle)) return;
@@ -549,4 +626,9 @@ export class SystemSettingsFormComponent {
   focusStatus(): void {
     afterNextRender(() => this.status()?.nativeElement.focus(), { injector: this.injector });
   }
+}
+
+/** Whether any of the messages of a group is set: an empty message is no problem. */
+function anyProblem(...messages: (string | null | undefined)[]): boolean {
+  return messages.some(Boolean);
 }

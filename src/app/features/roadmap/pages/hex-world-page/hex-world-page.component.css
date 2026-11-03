@@ -151,6 +151,15 @@
   margin-inline: auto;
 }
 
+.hud-panel-center .feedback-item-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hud-panel-center .feedback-item-actions generic-button {
+  margin-inline: 0;
+}
+
 /* The title on the left and the close button on the right, on one row. */
 .hud-contents-head {
   display: grid;
@@ -311,21 +320,6 @@
   text-decoration: underline;
 }
 
-.hud-question {
-  margin-top: var(--space-2);
-  font-family: var(--font-ui);
-  font-size: var(--fs-h1);
-  font-weight: 700;
-  color: var(--accent-gold-fill);
-}
-
-.hud-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
 .hud-wrong {
   margin-top: var(--space-2);
   font-size: var(--fs-micro);
@@ -360,16 +354,6 @@
 .hex-overlay-error {
   gap: var(--space-3);
   background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
-}
-
-.hex-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: min(80%, 28rem);
-  margin-top: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
 }
 
 .hud-btn {

@@ -59,10 +59,11 @@ describe('IngestionMonitorService', () => {
     from.set('2026-10-27T12:00:10.000Z');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/reports/ingestion/overview',
-      params: { from: '2026-10-27T12:00:10.000Z' },
-    });
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/ingestion/overview');
+    expect(request.params).toEqual({ from: '2026-10-27T12:00:10.000Z' });
+    // The monitor shows a failed read in its own error state: no global toast.
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('eventDetailResource_emptyId_requestsNothing', () => {
@@ -78,7 +79,9 @@ describe('IngestionMonitorService', () => {
     service.eventDetailResource(() => 'a1b2');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/ingestion/history/a1b2');
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/ingestion/history/a1b2');
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 

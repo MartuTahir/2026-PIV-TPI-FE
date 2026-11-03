@@ -68,23 +68,22 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         @if (notice(); as message) {
           <p class="notice" role="alert" [attr.title]="message">{{ message }}</p>
         }
-        <generic-button
-          class="slot-next"
-          variant="primary"
-          [disabled]="isLast()"
-          (click)="goNext()"
-        >
-          {{ 'theoretical.attempt.stepper.next' | t }}
-          <span class="arrow" aria-hidden="true">→</span>
-        </generic-button>
-        <generic-button
-          class="slot-submit"
-          variant="success"
-          [disabled]="!canDeliver()"
-          (click)="goDeliver()"
-        >
-          {{ 'theoretical.attempt.stepper.submit' | t }}
-        </generic-button>
+        <!-- Same place for both: "Siguiente" until the last question, where "Entregar" takes over. -->
+        @if (isLast()) {
+          <generic-button
+            class="slot-next slot-submit"
+            variant="success"
+            [disabled]="!canDeliver()"
+            (click)="goDeliver()"
+          >
+            {{ 'theoretical.attempt.stepper.submit' | t }}
+          </generic-button>
+        } @else {
+          <generic-button class="slot-next" variant="primary" (click)="goNext()">
+            {{ 'theoretical.attempt.stepper.next' | t }}
+            <span class="arrow" aria-hidden="true">→</span>
+          </generic-button>
+        }
       </div>
     </section>
   `,
@@ -133,12 +132,12 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         scrollbar-gutter: stable;
       }
 
-      /* Three fixed places: back on the left, next and submit on the right. */
+      /* Three fixed places: back on the left, next (or submit, on the last question) on the right. */
       .bar {
         position: relative;
         display: grid;
         flex: none;
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-columns: auto minmax(0, 1fr) auto;
         gap: 0.75rem;
         align-items: center;
         padding-block-start: 0.75rem;
@@ -151,10 +150,6 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
 
       .slot-next {
         grid-column: 3;
-      }
-
-      .slot-submit {
-        grid-column: 4;
       }
 
       .notice {

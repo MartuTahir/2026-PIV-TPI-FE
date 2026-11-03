@@ -1,0 +1,73 @@
+<generic-modal
+  size="md"
+  [(open)]="open"
+  [title]="'courses.calibration.activation.title' | t"
+  [closeLabel]="'calibrationFlow.common.close' | t"
+>
+  <div class="body">
+    @if (message()) {
+      <generic-callout tone="warning" density="compact" [live]="true">
+        {{ message() }}
+      </generic-callout>
+    }
+    @if (phase() === 'loading') {
+      <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+      <generic-skeleton variant="text" [lines]="3" />
+    } @else if (preview(); as current) {
+      <p class="intro">{{ 'courses.calibration.activation.intro' | t }}</p>
+      @if (!current.migrable_challenge_ids.length && !current.locked_challenge_ids.length) {
+        <p class="intro">{{ 'courses.calibration.activation.noChallenges' | t }}</p>
+      }
+      @if (current.migrable_challenge_ids.length) {
+        <fieldset class="challenges">
+          <legend>
+            {{
+              'courses.calibration.activation.migrable'
+                | t: { selected: selected().size, total: current.migrable_challenge_ids.length }
+            }}
+          </legend>
+          @for (id of current.migrable_challenge_ids; track id; let position = $index) {
+            <generic-checkbox
+              [label]="challengeLabel(position + 1)"
+              [checked]="selected().has(id)"
+              [disabled]="phase() === 'confirming'"
+              (checkedChange)="challengeToggle.emit({ id, checked: $event })"
+            />
+          }
+        </fieldset>
+      }
+      @if (current.locked_challenge_ids.length) {
+        <fieldset class="challenges">
+          <legend>{{ 'courses.calibration.activation.locked' | t }}</legend>
+          @for (id of current.locked_challenge_ids; track id; let position = $index) {
+            <generic-checkbox
+              [label]="challengeLabel(position + 1)"
+              [description]="'courses.calibration.activation.lockedReason' | t"
+              [checked]="false"
+              [disabled]="true"
+            />
+          }
+        </fieldset>
+      }
+    }
+  </div>
+  <div class="footer">
+    <generic-button variant="ghost" [disabled]="phase() === 'confirming'" (click)="open.set(false)">
+      {{ 'calibrationFlow.common.cancel' | t }}
+    </generic-button>
+    @if (phase() !== 'loading' && !preview()) {
+      <generic-button variant="secondary" (click)="retry.emit()">
+        {{ 'courses.calibration.activation.retryPreview' | t }}
+      </generic-button>
+    } @else {
+      <generic-button variant="primary" [disabled]="phase() !== 'review'" (click)="confirm.emit()">
+        {{
+          (phase() === 'confirming'
+            ? 'courses.calibration.activation.confirming'
+            : 'courses.calibration.activation.confirm'
+          ) | t
+        }}
+      </generic-button>
+    }
+  </div>
+</generic-modal>

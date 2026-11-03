@@ -29,6 +29,11 @@ describe('SQL setup HTTP lifecycle', () => {
   const tick = async (): Promise<void> => {
     fixture.detectChanges();
     TestBed.tick();
+    for (const request of http.match(
+      '/api/practical-challenge/technology-catalog/composition-capabilities',
+    )) {
+      request.flush({ max_components: 3, capabilities: [], web_stacks: [] });
+    }
     await Promise.resolve();
     TestBed.tick();
     await Promise.resolve();
@@ -88,8 +93,11 @@ describe('SQL setup HTTP lifecycle', () => {
     TestBed.tick();
     await Promise.resolve();
     TestBed.tick();
-    http.verify();
-    TestBed.resetTestingModule();
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   const respondSql = async (files: { path: string; content: string }[] = []): Promise<void> => {

@@ -12,7 +12,7 @@ import { TokenStoreService } from '../../core/services/token-store.service';
 import { UserCapabilitiesService } from '../../core/services/user-capabilities.service';
 
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
-import { AdminAuditPageComponent } from '../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
+import { LegalTermsPageComponent } from '../admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component';
 import { PlatformBasePacksPageComponent } from './pages/platform-base-packs-page/platform-base-packs-page.component';
 import { PLATFORM_ROUTES } from './platform.routes';
 
@@ -41,7 +41,7 @@ describe('platform feature routes', () => {
       'accounts',
       'permissions',
       'base-packs',
-      'audit',
+      'legal/terms',
       '',
     ]);
     expect(pages.find(route => route.path === 'accounts/:accountId/access')?.data?.['scope']).toBe(
@@ -57,11 +57,15 @@ describe('platform feature routes', () => {
     expect(await route?.loadComponent?.()).toBe(PlatformBasePacksPageComponent);
   });
 
-  it('exposes the reused global audit page to platform access readers', async () => {
-    const route = pages.find(candidate => candidate.path === 'audit');
+  it('mounts the platform-wide legal terms screen behind its own capability', async () => {
+    const route = pages.find(candidate => candidate.path === 'legal/terms');
 
     expect(route?.canMatch).toBeDefined();
-    expect(await route?.loadComponent?.()).toBe(AdminAuditPageComponent);
+    expect(await route?.loadComponent?.()).toBe(LegalTermsPageComponent);
+  });
+
+  it('mounts no platform audit screen', () => {
+    expect(pages.some(route => route.path === 'audit')).toBe(false);
   });
 });
 

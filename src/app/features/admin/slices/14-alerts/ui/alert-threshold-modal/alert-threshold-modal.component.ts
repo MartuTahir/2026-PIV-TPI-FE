@@ -114,6 +114,7 @@ export class AlertThresholdModalComponent {
 
   /** Set on the first edit of a limit, course, or on a save attempt: errors show only after that. */
   readonly showErrors = signal<boolean>(false);
+  readonly hasSubmitted = signal<boolean>(false);
 
   constructor() {
     effect(() => {
@@ -134,6 +135,7 @@ export class AlertThresholdModalComponent {
           );
           this.enabled.set(threshold.enabled);
           this.showErrors.set(false);
+          this.hasSubmitted.set(false);
         } else {
           this.resetForm();
         }
@@ -152,6 +154,7 @@ export class AlertThresholdModalComponent {
     this.durationText.set('');
     this.enabled.set(true);
     this.showErrors.set(false);
+    this.hasSubmitted.set(false);
   }
 
   /**
@@ -317,17 +320,15 @@ export class AlertThresholdModalComponent {
   /**
    * Error text for the duration minutes input (>= 15 and multiple of 15).
    *
-   * An empty duration means "no limit" on creation, where the backend stores the null. On update
-   * the backend only assigns the duration when it is not null (AlertThresholdServiceImpl), so
-   * emptying a duration that exists would look saved but keep the old value: it is not allowed.
+   * An empty duration means "no limit": the alert triggers on the first evaluation outside the
+   * range. The payload always carries the field, so on update an empty field sends an explicit
+   * null and the backend clears a stored duration (tpi-backoffice#303).
    */
   readonly durationError = computed<string>(() => {
     this.i18n.lang();
     const duration = this.durationMinutes();
     if (duration === null) {
-      return (this.initialThreshold()?.durationMinutes ?? null) !== null
-        ? this.t('durationCannotClear')
-        : '';
+      return '';
     }
     if (!Number.isFinite(duration) || !Number.isInteger(duration)) {
       return this.t('invalidNumber');
@@ -346,7 +347,7 @@ export class AlertThresholdModalComponent {
     if (this.duplicateError()) {
       return this.duplicateError();
     }
-    if (this.minValue() === null && this.maxValue() === null) {
+    if (this.hasSubmitted() && this.minValue() === null && this.maxValue() === null) {
       return this.t('noLimit');
     }
     return null;
@@ -380,6 +381,7 @@ export class AlertThresholdModalComponent {
       return;
     }
     this.showErrors.set(true);
+    this.hasSubmitted.set(true);
     if (this.validationError()) {
       return;
     }

@@ -1,5 +1,16 @@
+import { RegionalFormatService } from '../../../core/format';
 import { CohortSummary } from './cohort-dashboard.models';
-import { formatPercent, toAttendanceView, toEnrollmentView } from './cohort-dashboard.view';
+import {
+  formatGeneratedAt,
+  formatPercent,
+  toAttendanceView,
+  toEnrollmentView,
+} from './cohort-dashboard.view';
+
+const format = { dateTime: (value: string): string => `formatted:${value}` } satisfies Pick<
+  RegionalFormatService,
+  'dateTime'
+>;
 
 const summary = (overrides: Partial<CohortSummary> = {}): CohortSummary => ({
   cohortId: 'cohort-1',
@@ -156,6 +167,19 @@ describe('toAttendanceView', () => {
 
     // WHEN / THEN
     expect(toAttendanceView(broken).average).toEqual({ kind: 'unavailable' });
+  });
+});
+
+describe('formatGeneratedAt', () => {
+  it('uses the regional formatter for a valid instant', () => {
+    expect(formatGeneratedAt('2026-10-25T18:00:00Z', format)).toBe(
+      'formatted:2026-10-25T18:00:00Z',
+    );
+  });
+
+  it('returns an empty string for missing or invalid instants', () => {
+    expect(formatGeneratedAt(undefined, format)).toBe('');
+    expect(formatGeneratedAt('not-a-date', format)).toBe('');
   });
 });
 

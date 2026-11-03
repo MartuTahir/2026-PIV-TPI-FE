@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 import {
   AdminCourseCatalogService,
@@ -74,6 +75,7 @@ export class CoursePickerComponent {
   private readonly catalog = inject(AdminCourseCatalogService);
   private readonly lookup = inject(CourseLookupService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly locale = inject(LOCALE_ID);
 
@@ -180,7 +182,7 @@ export class CoursePickerComponent {
         return { value: course.id, label: labels[index] };
       }
       if (course.entry) {
-        const dates = cohortStatusAndDates(course.entry, this.locale, this.i18n);
+        const dates = cohortStatusAndDates(course.entry, this.locale, this.i18n, this.format);
         return { value: course.id, label: `${labels[index]} · ${dates}` };
       }
       const place = (places.get(key) ?? 0) + 1;

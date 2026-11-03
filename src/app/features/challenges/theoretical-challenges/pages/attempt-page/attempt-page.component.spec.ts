@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -31,8 +31,8 @@ import {
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
+import { NodeFeedbackService } from '../../../data-access/node-feedback.service';
 import {
-  ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
@@ -41,9 +41,6 @@ import {
 
 /** Lets the delivery animation run its course: the plane, the tick, and the result in the page. */
 const ANIMATION_MS = MIN_SENDING_MS + SENT_MS + 50;
-
-/** The same, in the arcade with a grade: the tick stays longer, before the tour back. */
-const ARCADE_ANIMATION_MS = MIN_SENDING_MS + ARCADE_SENT_MS + 50;
 
 /** Waits for the test attempts to load on demand (they come with an `import()`). */
 const settleDevAttempts = async (): Promise<void> => {
@@ -86,6 +83,7 @@ describe('AttemptPageComponent', () => {
     submit: vi.fn(),
     challengeTitle: vi.fn(),
     awaitEngineClosure: vi.fn(),
+    review: vi.fn(),
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
@@ -123,6 +121,8 @@ describe('AttemptPageComponent', () => {
     service.view.mockReturnValue(of(view));
     service.challengeTitle.mockReturnValue(of(null));
     service.result.mockReturnValue(of(open));
+    // The keys of the arcade review: not revealed unless a spec says so.
+    service.review.mockReturnValue(of({ answersRevealed: false, questions: [] }));
     // The real polling, over the mocked result, so the specs count the requests it makes.
     service.awaitEngineClosure.mockImplementation((attemptId: string) =>
       pollEngineClosure(() => service.result(attemptId) as Observable<AttemptResult>),
@@ -135,6 +135,19 @@ describe('AttemptPageComponent', () => {
         { provide: StudentAttemptService, useValue: service },
         // The settlement reads Motor and Accounting; these specs have no course to read it from.
         { provide: AttemptSettlementService, useValue: { settle: vi.fn() } },
+        // The attempts entered with no items: the item summary answers at once, with none.
+        {
+          provide: NodeFeedbackService,
+          useValue: {
+            settledSummary: vi.fn(() =>
+              of({
+                feedbackState: 'NOT_PRACTICAL',
+                summaryItems: [],
+                result: { reservedItems: [] },
+              }),
+            ),
+          },
+        },
         {
           provide: IntegrityTelemetryService,
           useValue: {
@@ -450,7 +463,7 @@ describe('AttemptPageComponent', () => {
         expect(page.needsModeChoice()).toBe(true);
       });
 
-      it('leaves a delivered attempt to its unit, or to the home when the unit is unknown', () => {
+      it('leaves a delivered attempt to its course, or to the home when the course is unknown', () => {
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const page = render(false);
 
@@ -458,18 +471,47 @@ describe('AttemptPageComponent', () => {
         expect(navigate).toHaveBeenCalledWith(['/dashboard']);
       });
 
-      it('leaves a delivered attempt to the unit it came from', () => {
+      it('goes back to the world and keeps the selected roadmap from the attempts list', () => {
+        const world = '/roadmap/play/c1/s1?roadmap=map-2';
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ returnUrl: world }) } },
+        });
+        const router = TestBed.inject(Router);
+        const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+        render(false);
+
+        leaveButton()?.click();
+
+        const [tree] = navigateByUrl.mock.calls[0] as [UrlTree];
+        expect(router.serializeUrl(tree)).toBe(world);
+      });
+
+      it('goes back to the course worlds when the unit is unknown', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1' }) } },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        render(false);
+
+        leaveButton()?.click();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1']);
+      });
+
+      it('leaves a delivered attempt to its course, not to the unit it came from', () => {
         TestBed.overrideProvider(ActivatedRoute, {
           useValue: {
             snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
           },
         });
-        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const navigateByUrl = vi
+          .spyOn(TestBed.inject(Router), 'navigateByUrl')
+          .mockResolvedValue(true);
         const page = render(false);
 
         page.leaveDelivered();
 
-        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+        expect(navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
       });
 
       it('has none when the attempt does not know its unit', () => {
@@ -972,7 +1014,9 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Tu nota: 100,00 / 100');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stat-score')?.textContent,
+    ).toContain('100,00');
     const row = (fixture.nativeElement as HTMLElement).querySelector('.result-row');
     expect(row?.querySelector('.statement')?.textContent?.trim()).toBe(
       '1. Java compila a bytecode',
@@ -1384,7 +1428,7 @@ describe('AttemptPageComponent', () => {
 
       expect(service.saveDraft).not.toHaveBeenCalled();
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
-      expect(pageText()).toContain('Entregado sin respuestas');
+      expect(pageText()).toContain('Sin respuestas');
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     });
   });
@@ -1412,7 +1456,8 @@ describe('AttemptPageComponent', () => {
     const page = render();
 
     expect(page.canAnswer()).toBe(false);
-    expect(pageText()).toContain('En corrección por el profesor');
+    expect(pageText()).toContain('En corrección');
+    expect(pageText()).not.toContain('En corrección por el profesor');
     expect(pageText()).not.toContain('Tu nota');
   });
 
@@ -1443,7 +1488,7 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
 
     expect(pageText()).toContain('En corrección');
-    expect(pageText()).toContain('Corrección parcial');
+    expect(pageText()).toContain('Detalle por pregunta');
     expect(pageText()).toContain('25,00 / 25,00');
     expect(pageText()).toContain('— / 75,00');
     expect(pageText()).not.toContain('Tu nota');
@@ -1515,6 +1560,48 @@ describe('AttemptPageComponent', () => {
     ]);
   }, 15_000);
 
+  it('keeps the stress attempt editable and submits selections made through the rendered controls', async () => {
+    const id = 'dev-arcade-pirate-stress';
+    sessionStorage.setItem(`tc.attempt-mode.${id}`, 'ARCADE');
+    const fixture = TestBed.createComponent(AttemptPageComponent);
+    fixture.componentRef.setInput('attemptId', id);
+    fixture.detectChanges();
+    TestBed.tick();
+    await settleDevAttempts();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.view()?.closesAt).toBeNull();
+    vi.advanceTimersByTime(16 * 60_000);
+    fixture.detectChanges();
+    expect(page.canAnswer()).toBe(true);
+    const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+      .componentInstance as ArcadeWalkwayComponent;
+    walkway.openIndex.set(2);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const options = host.querySelectorAll<HTMLInputElement>(
+      '.question-dialog input[type="checkbox"]',
+    );
+    expect(options.length).toBe(6);
+    options[0].click();
+    fixture.detectChanges();
+    options[5].click();
+    fixture.detectChanges();
+    expect(page.answers()[9600]).toEqual({ selectedIndexes: [0, 5] });
+    walkway.openIndex.set(null);
+    walkway.confirmingExit.set(true);
+    fixture.detectChanges();
+    const submit = host.querySelector<HTMLButtonElement>(
+      'section[arcadeDeliverySign] .sign-button:not(.secondary)',
+    );
+    expect(submit).not.toBeNull();
+    submit!.click();
+    fixture.detectChanges();
+    expect(page.submitted()).toBe(true);
+    expect(page.result()?.items.find(item => item.itemVersionId === 9600)?.pointsObtained).toBe(6);
+    expect(service.submit).not.toHaveBeenCalled();
+  }, 15_000);
+
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
     const fixture2 = TestBed.createComponent(AttemptPageComponent);
@@ -1528,6 +1615,32 @@ describe('AttemptPageComponent', () => {
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
   }, 15_000);
+
+  for (const attemptId of ['dev-arcade-bridge', 'dev-arcade-order', 'dev-arcade-cyberpunk']) {
+    it(`loads the ${attemptId} demo without engine requests or repeated loading`, async () => {
+      fixture = TestBed.createComponent(AttemptPageComponent);
+      sessionStorage.setItem(`tc.attempt-mode.${attemptId}`, 'ARCADE');
+      fixture.componentRef.setInput('attemptId', attemptId);
+      fixture.detectChanges();
+      TestBed.tick();
+      await settleDevAttempts();
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      const content = page.view();
+      expect(content?.questions.length).toBeGreaterThan(0);
+      expect(page.arcade()).toBe(true);
+      for (let pass = 0; pass < 5; pass++) {
+        TestBed.tick();
+        fixture.detectChanges();
+        expect(page.loading()).toBe(false);
+        expect(page.view()).toBe(content);
+      }
+      expect(service.view).not.toHaveBeenCalled();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-arcade-walkway'),
+      ).not.toBeNull();
+    });
+  }
 
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{
@@ -1562,13 +1675,8 @@ describe('AttemptPageComponent', () => {
     expect(page.outcomes()).not.toBeNull();
     expect(walkway.outcomes()).toBeNull();
 
-    // The tick stays long enough to press "Ver resultado": the classic time is not enough.
+    // The tick goes by itself, with nothing to press, and the tour back comes next.
     vi.advanceTimersByTime(ANIMATION_MS);
-    fixture.detectChanges();
-    expect(page.delivery()).toBe('sent');
-    expect(walkway.outcomes()).toBeNull();
-
-    vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
     fixture.detectChanges();
 
     expect(page.delivery()).toBe('idle');
@@ -1740,7 +1848,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-detail')).toBeNull();
     });
 
-    it('shows the detail below the walkway when it is asked, and scrolls down to it (HU74)', () => {
+    it('keeps the classic result out of the arcade after detail is requested', () => {
       const scrollIntoView = vi.fn();
       Element.prototype.scrollIntoView = scrollIntoView;
       service.submit.mockReturnValue(of(graded(100)));
@@ -1753,17 +1861,15 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
       TestBed.tick();
 
-      const detail = host().querySelector('.attempt-detail');
-      expect(detail?.querySelector('app-attempt-result')).not.toBeNull();
-      expect(host().querySelector('app-arcade-walkway')?.nextElementSibling).toBe(detail);
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      expect(host().querySelector('.attempt-detail')).toBeNull();
+      expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('shows the detail at once, without a click, when the grade is still under review (HU74)', () => {
+    it('keeps pending teacher review on the arcade scene', () => {
       service.result.mockReturnValue(of({ ...open, status: 'UNDER_REVIEW', submitted: true }));
       render();
 
-      expect(host().querySelector('.attempt-detail app-attempt-result')).not.toBeNull();
+      expect(host().querySelector('.attempt-detail')).toBeNull();
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
     });
 
@@ -1774,7 +1880,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(ANIMATION_MS);
       page.openDetail();
       fixture.detectChanges();
-      expect(host().querySelector('.attempt-detail')).not.toBeNull();
+      expect(host().querySelector('.attempt-detail')).toBeNull();
 
       page.restart();
       fixture.detectChanges();
@@ -1821,7 +1927,9 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
 
     expect(pageText()).toContain('10,00 pts');
-    expect(pageText()).toContain('Tu nota: 8,76 / 10');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stat-score')?.textContent,
+    ).toContain('8,76');
     expect(
       (fixture.nativeElement as HTMLElement)
         .querySelector('.result-row .points')
@@ -1858,7 +1966,7 @@ describe('AttemptPageComponent', () => {
       );
     const dialogs = (): { confirm: HTMLElement | null; sent: HTMLElement | null } => ({
       confirm: host().querySelector('[role="alertdialog"]'),
-      sent: host().querySelector('generic-callout.delivery-status'),
+      sent: host().querySelector('.delivery-status'),
     });
 
     const freeView = { ...view, navigation: 'FREE' as const, questions: three };
@@ -1937,30 +2045,26 @@ describe('AttemptPageComponent', () => {
       expect(page.answers()[7]).toEqual({ value: true });
     });
 
-    it('keeps "Siguiente" and "Entregar" on every question; "Siguiente" is disabled on the last one', () => {
+    it('shows "Siguiente" until the last question, where "Entregar" takes its place', () => {
       render();
-      expect(button(SUBMIT)).toBeDefined();
+      expect(button(SUBMIT)).toBeUndefined();
       expect(disabledButton(NEXT)).toBe(false);
-      expect(disabledButton(SUBMIT)).toBe(false);
 
       press(NEXT);
       press(NEXT);
 
-      expect(button(NEXT)).toBeDefined();
-      expect(disabledButton(NEXT)).toBe(true);
+      expect(button(NEXT)).toBeUndefined();
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
-    it('in FORWARD_ONLY keeps "Entregar" disabled until the student reaches the last question', () => {
+    it('in FORWARD_ONLY only offers "Entregar" once the student reaches the last question', () => {
       service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
 
-      expect(disabledButton(SUBMIT)).toBe(true);
-      press(SUBMIT);
-      expect(page.delivery()).not.toBe('confirm');
+      expect(button(SUBMIT)).toBeUndefined();
 
       press(NEXT);
-      expect(disabledButton(SUBMIT)).toBe(true);
+      expect(button(SUBMIT)).toBeUndefined();
 
       press(NEXT);
       expect(page.currentIndex()).toBe(2);
@@ -1982,15 +2086,18 @@ describe('AttemptPageComponent', () => {
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
-    it('asks to deliver from any question, not only from the last one', () => {
+    it('only asks to deliver from the last question', () => {
       const page = render();
+      expect(button(SUBMIT)).toBeUndefined();
 
+      press(NEXT);
+      press(NEXT);
       press(SUBMIT);
 
       expect(page.delivery()).toBe('confirm');
     });
 
-    it('keeps the bar in the same three places on every question and in both navigations', () => {
+    it('keeps the bar in the same two places on every question and in both navigations', () => {
       for (const navigation of ['FREE', 'FORWARD_ONLY'] as const) {
         service.view.mockReturnValue(of({ ...freeView, navigation }));
         const page = render();
@@ -1998,7 +2105,7 @@ describe('AttemptPageComponent', () => {
           const labels = Array.from(host().querySelectorAll('.bar generic-button'), element =>
             Array.from(element.classList).find(name => name.startsWith('slot-')),
           );
-          expect(labels).toEqual(['slot-back', 'slot-next', 'slot-submit']);
+          expect(labels).toEqual(['slot-back', 'slot-next']);
           if (step < 2) press(NEXT);
         }
         expect(page.currentIndex()).toBe(2);
@@ -2140,14 +2247,14 @@ describe('AttemptPageComponent', () => {
         items: [{ itemVersionId: 7, pointsObtained: grade, pointsPossible: 100 }],
       });
 
-      it('flies the plane, then shows the green tick, then the result with the grade', () => {
+      it('turns a spinner, then shows the green tick, then the result with the grade', () => {
         service.submit.mockReturnValue(of(graded(80)));
         const page = render();
 
         page.submit();
         fixture.detectChanges();
         expect(page.delivery()).toBe('sending');
-        expect(dialogs().sent?.querySelector('.plane')).not.toBeNull();
+        expect(dialogs().sent?.querySelector('generic-spinner')).not.toBeNull();
         // The status takes the place of the questions, in the page.
         expect(host().querySelector('.stage')).toBeNull();
 
@@ -2162,6 +2269,68 @@ describe('AttemptPageComponent', () => {
         expect(dialogs().sent).toBeNull();
         expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
         expect(host().querySelector('generic-modal, [role="dialog"]')).toBeNull();
+      });
+
+      it('after the tick shows the items recap, whose button leads to the summary, not to the answers', () => {
+        const feedback = TestBed.inject(NodeFeedbackService) as unknown as {
+          settledSummary: ReturnType<typeof vi.fn>;
+        };
+        feedback.settledSummary.mockReturnValue(
+          of({
+            feedbackState: 'NOT_PRACTICAL',
+            summaryItems: [],
+            result: {
+              verdict: 'PASSED',
+              reservedItems: [{ itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' }],
+              consumedItemIds: [],
+            },
+          }),
+        );
+        service.submit.mockReturnValue(of(graded(80)));
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render();
+
+        page.submit();
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+        expect(host().querySelector('app-attempt-item-recap')).not.toBeNull();
+
+        button('theoretical.attempt.result.viewSummary')?.querySelector('button')?.click();
+        fixture.detectChanges();
+
+        expect(host().querySelector('app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('lets the student skip the wait for the items once the delivery is in, and shows the result', () => {
+        const feedback = TestBed.inject(NodeFeedbackService) as unknown as {
+          settledSummary: ReturnType<typeof vi.fn>;
+        };
+        // Accounting never answers: without the way out the spinner would stay.
+        const pendingItems = new Subject<never>();
+        feedback.settledSummary.mockReturnValue(pendingItems);
+        service.submit.mockReturnValue(of(graded(80)));
+        const page = render();
+
+        page.submit();
+        fixture.detectChanges();
+        expect(button('theoretical.attempt.sent.seeResult')).toBeUndefined();
+
+        vi.advanceTimersByTime(MIN_SENDING_MS);
+        fixture.detectChanges();
+        expect(page.delivery()).toBe('sending');
+        expect(dialogs().sent?.textContent).toContain('theoretical.attempt.sent.waitingItems');
+
+        button('theoretical.attempt.sent.seeResult')?.querySelector('button')?.click();
+        fixture.detectChanges();
+        expect(pendingItems.observed).toBe(false);
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(SENT_MS);
+        fixture.detectChanges();
+        expect(host().querySelector('app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
       });
 
       it('announces the delivery status in a live region, not in a modal', () => {
@@ -2179,8 +2348,9 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(MIN_SENDING_MS);
         fixture.detectChanges();
         expect(page.delivery()).toBe('sent');
-        expect(status.textContent).toContain('theoretical.attempt.sent.text');
-        expect(button('theoretical.attempt.sent.seeResult')).toBeDefined();
+        expect(status.textContent).toContain('theoretical.attempt.sent.title');
+        // Nothing to press: the tick goes by itself.
+        expect(status.querySelector('button')).toBeNull();
       });
 
       it('shows the tick at once, with no wait for the plane, under reduced motion', () => {
@@ -2233,7 +2403,8 @@ describe('AttemptPageComponent', () => {
 
         const detail = host().querySelector('.attempt-detail')?.textContent ?? '';
         expect(page.delivery()).toBe('idle');
-        expect(detail).toContain('En corrección por el profesor');
+        expect(detail).toContain('En corrección');
+        expect(detail).not.toContain('En corrección por el profesor');
         expect(host().querySelector('.attempt-detail .grade')).toBeNull();
       });
 
@@ -2272,7 +2443,7 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(host().querySelector('.result-row')).not.toBeNull();
-        expect(pageText()).toContain('Tu nota');
+        expect(host().querySelector('.stat-score')?.textContent).toContain('100,00');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
 
@@ -2301,19 +2472,12 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        // Like a grade, the tick stays longer: the tour back and the sign come next, and the
-        // page does not scroll to the detail by itself before them.
-        expect(page.delivery()).toBe('sent');
-
-        vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
-        fixture.detectChanges();
-
         expect(page.delivery()).toBe('idle');
-        expect(page.arcadeDetail()).not.toBeNull();
-        expect(host().querySelector('.attempt-detail')).not.toBeNull();
+        expect(page.arcadeDetail()).toBeNull();
+        expect(host().querySelector('.attempt-detail')).toBeNull();
       });
 
-      it('shows the arcade delivery status over the scene', () => {
+      it('shows the arcade delivery on the sign of the scene, not in a callout', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -2324,13 +2488,12 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(
-          host().querySelector(
-            'app-arcade-walkway .scene-delivery generic-callout.delivery-status',
-          ),
+          host().querySelector('app-arcade-walkway section[arcadeDeliverySign]'),
         ).not.toBeNull();
+        expect(host().querySelector('generic-callout.delivery-status')).toBeNull();
       });
 
-      it('lets the arcade run its own tour when it has a grade, and opens the result from its sign', () => {
+      it('lets the arcade keep its result inside the scene', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -2338,15 +2501,18 @@ describe('AttemptPageComponent', () => {
         const page = render();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
-        vi.advanceTimersByTime(ARCADE_ANIMATION_MS);
+        vi.advanceTimersByTime(ANIMATION_MS);
         expect(page.delivery()).toBe('idle');
 
-        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('detail');
+        const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'))
+          .componentInstance as ArcadeWalkwayComponent;
+        walkway.tourDone.set(true);
+        walkway.seeDetail();
         fixture.detectChanges();
         expect(page.delivery()).toBe('idle');
-        expect(page.showDetail()).toBe(true);
-        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
-        expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
+        expect(host().querySelector('.attempt-detail')).toBeNull();
+        expect(walkway.reviewIndex()).toBe(0);
+        expect(host().querySelector('app-arcade-walkway generic-modal')).not.toBeNull();
       });
     });
   });
@@ -2505,17 +2671,15 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).not.toContain('Sin cambios');
     });
 
-    it('puts the time and the save status over the arcade scene, with no bar above it', () => {
+    it('puts the time over the arcade scene, with no bar above it and no save status', () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
       page.answer(7, { value: true });
       fixture.detectChanges();
 
       expect(host().querySelector('.attempt-header')).toBeNull();
-      expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
-      expect(
-        host().querySelector('.scene-corner.end .header-status .slot-save generic-badge'),
-      ).not.toBeNull();
+      expect(host().querySelector('.scene-corner:not(.end) app-attempt-timer')).not.toBeNull();
+      expect(host().querySelector('.scene-corner .slot-save')).toBeNull();
     });
 
     it('has no way to change the player or the scene in production (4.4)', () => {
@@ -2587,7 +2751,7 @@ describe('AttemptPageComponent', () => {
       expect(timer()?.classList.contains('timer-off')).toBe(false);
     });
 
-    it('over the arcade scene the hidden time folds away, as before', () => {
+    it('over the arcade scene the hidden time fades and keeps its place, as in the classic header', () => {
       vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
       service.view.mockReturnValue(
         of({ ...arcadeView, closesAt: '2026-10-15T13:00:00Z', serverTime: '2026-10-15T12:00:00Z' }),
@@ -2597,9 +2761,21 @@ describe('AttemptPageComponent', () => {
       host().querySelector<HTMLButtonElement>('.eye-toggle')!.click();
       fixture.detectChanges();
 
-      expect(host().querySelector('app-attempt-timer')?.classList.contains('visually-hidden')).toBe(
-        true,
-      );
+      expect(host().querySelector('app-attempt-timer')?.classList.contains('timer-off')).toBe(true);
+    });
+
+    it('puts the clock with its eye on the left and only the view on the right, with no save status', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      render();
+
+      const start = host().querySelector('[sceneCorner]');
+      const end = host().querySelector('[sceneCornerEnd]');
+
+      expect(start?.querySelector('app-attempt-timer')).not.toBeNull();
+      expect(start?.querySelector('.eye-toggle')?.textContent?.trim()).toBe('');
+      expect(end?.querySelector('.mode-switch')).not.toBeNull();
+      expect(end?.querySelector('app-attempt-timer')).toBeNull();
+      expect(host().querySelector('.slot-save')).toBeNull();
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {
@@ -2801,7 +2977,7 @@ describe('AttemptPageComponent', () => {
       expect(page.currentIndex()).toBe(1);
       expect(page.canGoBack()).toBe(false);
       expect(disabledButton(BACK)).toBe(true);
-      expect(disabledButton(NEXT)).toBe(true);
+      expect(button(NEXT)).toBeUndefined();
       expect(disabledButton(SUBMIT)).toBe(false);
       expect(pageText()).toContain('theoretical.attempt.nav.sequentialHint');
     });
@@ -2821,7 +2997,7 @@ describe('AttemptPageComponent', () => {
       expect(page.isFixed(7)).toBe(true);
       expect(countQuestions()).toBe(1);
       expect(page.currentIndex()).toBe(1);
-      expect(disabledButton(NEXT)).toBe(true);
+      expect(button(NEXT)).toBeUndefined();
     });
 
     it('in FORWARD_ONLY submits every answer, fixing them before the last save', () => {

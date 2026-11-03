@@ -109,6 +109,20 @@ export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd | null {
 }
 
 /**
+ * Difference between two exact amounts, without turning them into a `number`.
+ *
+ * @param minuend amount to subtract from.
+ * @param subtrahend amount subtracted.
+ * @returns the difference with `USD_SCALE` decimals (negative when smaller), or null when either
+ *   amount cannot be read.
+ */
+export function subtractUsd(minuend: DecimalUsd, subtrahend: DecimalUsd): DecimalUsd | null {
+  const left = toUnits(minuend);
+  const right = toUnits(subtrahend);
+  return left === null || right === null ? null : fromUnits(left - right);
+}
+
+/**
  * Whether two amounts are the same money, whatever zeros they are written with: `"500"`,
  * `"500.00"` and `"500.0000"` are one amount. Used to tell a funds update that changes nothing.
  *

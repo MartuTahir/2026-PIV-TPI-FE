@@ -13,13 +13,20 @@
   </generic-callout>
 }
 
+<!-- With criteria the text is their general instruction; the editor below counts the whole text. -->
 <generic-textarea
-  [label]="'theoretical.rubric.fieldLabel' | t"
-  [hint]="'theoretical.rubric.fieldHint' | t"
+  [label]="
+    (withCriteria() ? 'theoretical.rubric.criteria.generalLabel' : 'theoretical.rubric.fieldLabel')
+      | t
+  "
+  [hint]="
+    (withCriteria() ? 'theoretical.rubric.criteria.generalHint' : 'theoretical.rubric.fieldHint')
+      | t
+  "
   [placeholder]="'theoretical.rubric.fieldPlaceholder' | t"
   [rows]="4"
   [maxLength]="maxLength"
-  [showCount]="true"
+  [showCount]="!withCriteria()"
   [value]="text()"
   (valueChange)="type($event)"
   [error]="error()"
@@ -83,6 +90,9 @@
       <p class="muted" role="status">{{ 'theoretical.rubric.proposalStale' | t }}</p>
     }
     <div class="proposal-actions">
+      <generic-button variant="ghost" size="sm" (click)="discardSuggestion()">
+        {{ 'theoretical.rubric.discardProposal' | t }}
+      </generic-button>
       <generic-button
         variant="primary"
         size="sm"
@@ -91,18 +101,19 @@
       >
         {{ 'theoretical.rubric.useProposal' | t }}
       </generic-button>
-      <generic-button variant="ghost" size="sm" (click)="discardSuggestion()">
-        {{ 'theoretical.rubric.discardProposal' | t }}
-      </generic-button>
     </div>
   </section>
 }
+
+<!-- The weighted criteria (D24), when the host form projects them. -->
+<ng-content />
 
 <generic-confirm-modal
   [(open)]="confirmOpen"
   [title]="'theoretical.rubric.replaceTitle' | t"
   [message]="'theoretical.rubric.replaceMessage' | t: { title: pendingRubric()?.title ?? '' }"
   [confirmLabel]="'theoretical.rubric.replaceConfirm' | t"
+  [destructive]="true"
   [cancelLabel]="'theoretical.rubric.cancel' | t"
   (confirmed)="confirmReplace()"
   (cancelled)="cancelReplace()"

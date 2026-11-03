@@ -361,4 +361,115 @@ describe('World3dService cyberpunk effects', () => {
     );
     expect(otherShader.fragmentShader).not.toContain('totalEmissiveRadiance +=');
   });
+
+  it('restores the tabletop environment on FX OFF and cyberpunk night city on FX ON, resetting lighting and tone mapping', () => {
+    const world = createWorld();
+    const table = new THREE.Group();
+    const shell = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial(),
+      1,
+    );
+    const state = world as unknown as {
+      biome: string;
+      environmentGroup: THREE.Group | null;
+      cyberpunkSkylineShell: THREE.InstancedMesh | null;
+      scene: THREE.Scene;
+      renderer: THREE.WebGLRenderer | null;
+      accentLight1: THREE.PointLight | null;
+      accentLight2: THREE.PointLight | null;
+      hemiLight: THREE.HemisphereLight | null;
+      dirLight: THREE.DirectionalLight | null;
+      islandBounds(): { cx: number; cz: number; radius: number };
+      applyBiome(): void;
+    };
+    state.biome = 'cyberpunk';
+    state.environmentGroup = table;
+    state.cyberpunkSkylineShell = shell;
+    state.accentLight1 = new THREE.PointLight(0xf59e0b, 0.6, 70);
+    state.accentLight2 = new THREE.PointLight(0xec4899, 0, 70);
+    state.hemiLight = new THREE.HemisphereLight(0xfff1e0, 0x3d271d, 1.1);
+    state.dirLight = new THREE.DirectionalLight(0xffedd5, 1.8);
+    state.renderer = {
+      toneMapping: THREE.NoToneMapping,
+      toneMappingExposure: 1,
+    } as unknown as THREE.WebGLRenderer;
+    state.islandBounds = (): { cx: number; cz: number; radius: number } => ({
+      cx: 0,
+      cz: 0,
+      radius: 20,
+    });
+    state.applyBiome();
+
+    expect(table.visible).toBe(false);
+    expect(shell.visible).toBe(true);
+    expect(state.scene.background).toEqual(new THREE.Color(0x0a0221));
+    expect(state.renderer?.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+    expect(state.renderer?.toneMappingExposure).toBe(1.15);
+    expect(state.accentLight1?.visible).toBe(true);
+    expect(state.accentLight1?.intensity).toBe(4.5);
+    expect(state.accentLight1?.distance).toBe(90);
+    expect(state.accentLight2?.visible).toBe(true);
+    expect(state.accentLight2?.intensity).toBe(4.5);
+    expect(state.accentLight2?.distance).toBe(90);
+
+    // Transition ON -> OFF
+    world.setEffectsEnabled(false);
+    expect(table.visible).toBe(true);
+    expect(shell.visible).toBe(false);
+    expect(state.renderer?.toneMapping).toBe(THREE.NoToneMapping);
+    expect(state.renderer?.toneMappingExposure).toBe(1);
+    expect(state.accentLight1?.visible).toBe(true);
+    expect(state.accentLight1?.intensity).toBe(0.6);
+    expect(state.accentLight1?.distance).toBe(70);
+    expect(state.accentLight2?.visible).toBe(false);
+    expect(state.accentLight2?.distance).toBe(70);
+    expect(state.hemiLight?.intensity).toBe(1.1);
+    expect(state.dirLight?.intensity).toBe(1.8);
+
+    // Transition OFF -> ON
+    world.setEffectsEnabled(true);
+    expect(table.visible).toBe(false);
+    expect(shell.visible).toBe(true);
+    expect(state.scene.background).toEqual(new THREE.Color(0x0a0221));
+    expect(state.renderer?.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+    expect(state.renderer?.toneMappingExposure).toBe(1.15);
+    expect(state.accentLight2?.visible).toBe(true);
+    expect(state.accentLight2?.distance).toBe(90);
+  });
+  it('does not let a delayed room texture overwrite the active cyberpunk night sky when FX is ON', () => {
+    const world = createWorld();
+    const state = world as unknown as {
+      biome: string;
+      effectsOn: boolean;
+      scene: THREE.Scene;
+      islandBounds(): { cx: number; cz: number; radius: number };
+      applyBiome(): void;
+      loadBackground(theme: string): void;
+    };
+    state.biome = 'cyberpunk';
+    state.islandBounds = (): { cx: number; cz: number; radius: number } => ({
+      cx: 0,
+      cz: 0,
+      radius: 20,
+    });
+    state.applyBiome();
+    world.setEffectsEnabled(true);
+
+    let finishLoad: Parameters<THREE.TextureLoader['load']>[1];
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+      finishLoad = onLoad;
+      return new THREE.Texture();
+    });
+
+    state.loadBackground('tabletop');
+    const loadedTexture = new THREE.Texture(document.createElement('img'));
+    expect(finishLoad).toBeDefined();
+    finishLoad!(loadedTexture);
+
+    expect(state.scene.background).toEqual(new THREE.Color(0x0a0221));
+
+    world.setEffectsEnabled(false);
+    expect(state.scene.background).toBe(loadedTexture);
+  });
 });

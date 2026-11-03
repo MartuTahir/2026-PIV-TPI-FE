@@ -1,5 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -12,15 +14,18 @@ import {
   fakeHttpResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
+import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {
+  readonly withSwitches = input(true);
+}
 
 describe('CohortAiSettingsPageComponent', () => {
   const list = (): FakeHttpResource<readonly never[]> => fakeHttpResource<readonly never[]>([]);
@@ -29,6 +34,7 @@ describe('CohortAiSettingsPageComponent', () => {
   let cardsResource: ReturnType<typeof vi.fn>;
   let activations: FakeHttpResource<readonly PersonalKeyActivation[]>;
   let personalKeysResource: ReturnType<typeof vi.fn>;
+  let myKeys: FakeHttpResource<unknown>;
   let fixture: ComponentFixture<CohortAiSettingsPageComponent>;
 
   function render(role = 'PROFESSOR', section: 'providers' | 'models' = 'models'): HTMLElement {
@@ -36,6 +42,7 @@ describe('CohortAiSettingsPageComponent', () => {
     cardsResource = vi.fn(() => list());
     activations = fakeHttpResource<readonly PersonalKeyActivation[]>([]);
     personalKeysResource = vi.fn(() => activations);
+    myKeys = fakeHttpResource<unknown>({ items: [] });
     TestBed.configureTestingModule({
       imports: [CohortAiSettingsPageComponent],
       providers: [
@@ -75,14 +82,14 @@ describe('CohortAiSettingsPageComponent', () => {
         { provide: ToastService, useValue: {} },
         {
           provide: AiConsumptionService,
-          useValue: { myCredentialsResource: () => fakeHttpResource({ items: [] }) },
+          useValue: { myCredentialsResource: (): FakeHttpResource<unknown> => myKeys },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
       ],
     });
     TestBed.overrideComponent(CohortAiSettingsPageComponent, {
-      remove: { imports: [CourseAiSettingsComponent] },
-      add: { imports: [SettingsStub] },
+      remove: { imports: [CourseAiHeaderComponent] },
+      add: { imports: [HeaderStub] },
     });
     fixture = TestBed.createComponent(CohortAiSettingsPageComponent);
     fixture.detectChanges();
@@ -113,13 +120,14 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(scopes.every(scope => JSON.stringify(scope) === '{"kind":"mine"}')).toBe(true);
   });
 
-  it('shows providers and key consumption without models for a teacher', () => {
+  it('shows the providers without models for a teacher, with the spending inside the cards', () => {
     const host = render('PROFESSOR', 'providers');
     cohort.set({ id: 'c1' });
     TestBed.tick();
     expect(host.querySelector('generic-tabs')).toBeNull();
     expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
-    expect(host.querySelector('app-my-keys-consumption')).not.toBeNull();
+    // The spending is no longer a section under the list: each card carries it.
+    expect(host.querySelector('app-my-keys-consumption')).toBeNull();
     expect(host.querySelector('app-course-ai-panel')).toBeNull();
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();
     const scopes = cardsResource.mock.calls.map(call => (call[0] as () => unknown)());
@@ -138,8 +146,48 @@ describe('CohortAiSettingsPageComponent', () => {
     cohort.set({ id: 'c1' });
     TestBed.tick();
     expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
-    expect(host.querySelector('app-my-keys-consumption')).not.toBeNull();
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();
+  });
+
+  it('hands the month spending of each own key to the providers', () => {
+    render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    myKeys.value.set({ items: [{ credentialId: 'k1', periodSpentUsd: '1.2500' }] });
+    TestBed.tick();
+
+    expect(fixture.componentInstance.spentByKey()['k1']).toContain('1,25');
+  });
+
+  it('asks for the spending again when a key is added, edited, rotated or removed', () => {
+    render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    const panel = fixture.debugElement.query(By.directive(LlmProvidersPanelComponent));
+
+    (panel.componentInstance as LlmProvidersPanelComponent).changed.emit();
+
+    expect(myKeys.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a teacher without keys (404) gets no spending and no error', () => {
+    const host = render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    myKeys.error.set(new HttpErrorResponse({ status: 404 }));
+    TestBed.tick();
+
+    expect(fixture.componentInstance.spentByKey()).toEqual({});
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('warns, with a retry, when the spending cannot be read', () => {
+    const host = render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    myKeys.error.set(new HttpErrorResponse({ status: 500 }));
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-callout')?.textContent).toContain('No pudimos cargar');
+    expect(fixture.componentInstance.spentByKey()).toEqual({});
   });
 
   it('anAdminSeesTheEditableFunctionsOfTheCourseAndNoPersonalKey', () => {

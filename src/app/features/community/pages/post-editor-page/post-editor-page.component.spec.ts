@@ -49,7 +49,7 @@ describe('PostEditorPageComponent', () => {
   let activatedRouteMock: {
     snapshot: {
       paramMap: { get: ReturnType<typeof vi.fn> };
-      queryParamMap: { get: ReturnType<typeof vi.fn> };
+      queryParamMap: { get: ReturnType<typeof vi.fn>; getAll: ReturnType<typeof vi.fn> };
     };
     parent?: { snapshot: { paramMap: { get: ReturnType<typeof vi.fn> } } };
   };
@@ -263,7 +263,7 @@ describe('PostEditorPageComponent', () => {
     activatedRouteMock = {
       snapshot: {
         paramMap: { get: vi.fn().mockReturnValue(null) },
-        queryParamMap: { get: vi.fn().mockReturnValue(null) },
+        queryParamMap: { get: vi.fn().mockReturnValue(null), getAll: vi.fn().mockReturnValue([]) },
       },
       parent: {
         snapshot: {

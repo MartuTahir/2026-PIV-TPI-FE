@@ -45,6 +45,11 @@ export const TORSO_OPTIONS: AvatarOption[] = [
     key: `courses.harbor.hud.torso.${entry.option}`,
   })),
   { value: 'Rogue_Hooded', key: 'courses.harbor.hud.torso.hooded' },
+  /** Football shirts: torsos of their own, `gltf/Jersey_*.glb`, built by `create-jerseys.mjs`. */
+  { value: 'Jersey_Belgrano', key: 'courses.harbor.hud.torso.jerseyBelgrano' },
+  { value: 'Jersey_Independiente', key: 'courses.harbor.hud.torso.jerseyIndependiente' },
+  { value: 'Jersey_River', key: 'courses.harbor.hud.torso.jerseyRiver' },
+  { value: 'Jersey_MercadoLibre', key: 'courses.harbor.hud.torso.jerseyMercadoLibre' },
 ];
 
 export const PANTS_OPTIONS: AvatarOption[] = [

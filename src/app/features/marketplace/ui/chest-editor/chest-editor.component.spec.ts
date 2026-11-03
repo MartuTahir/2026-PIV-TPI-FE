@@ -306,8 +306,23 @@ describe('ChestEditorComponent', () => {
       fixture.detectChanges();
 
       component.toggleOffer(1);
+      component.addCoinsPrize(50);
       component.removePrize(1);
 
+      expect(component.value().prizes).toEqual([]);
+    });
+
+    it('adds a coins prize that the preview shows as the coin named by its amount', () => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.addCoinsPrize(1500);
+      fixture.detectChanges();
+
+      expect(component.value().prizes[0]).toMatchObject({ kind: 'COINS', coinAmount: 1500 });
+      const row = host().querySelector('app-chest-preview .prize-row')!;
+      expect(row.textContent).toContain('1.500 monedas');
+      expect(row.textContent).toContain('Legendaria');
+
+      component.removePrize(component.value().prizes[0].id);
       expect(component.value().prizes).toEqual([]);
     });
   });

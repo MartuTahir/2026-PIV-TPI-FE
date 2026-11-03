@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ContentSummary } from '../../data-access/content-catalog.models';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
@@ -18,23 +19,20 @@ interface QuizRow extends GenericTableRow {
 }
 
 /**
- * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
+ * Formats an ISO instant with the active system date-time settings.
  * @param iso the instant sent by the backend, always UTC
- * @param locale the locale of the active language
+ * @param formatter regional formatter backed by SYS-02..04
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export const formatQuizDate = (iso: string, locale = 'es-AR'): string => {
+export const formatQuizDate = (
+  iso: string,
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
+): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatter.dateTime(iso);
 };
 
 /**
@@ -44,7 +42,11 @@ export const formatQuizDate = (iso: string, locale = 'es-AR'): string => {
  * @param items the contents to show
  * @returns one row per content
  */
-export const toQuizRows = (i18n: I18nPort, items: readonly ContentSummary[]): QuizRow[] =>
+export const toQuizRows = (
+  i18n: I18nPort,
+  items: readonly ContentSummary[],
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
+): QuizRow[] =>
   items.map(item => {
     const scale = gradeScaleOf(item.gradeScale);
     return {
@@ -56,7 +58,7 @@ export const toQuizRows = (i18n: I18nPort, items: readonly ContentSummary[]): Qu
       totalPoints: formatInScale(item.totalPoints, scale, i18n.locale()),
       gradeScale: i18n.t('quizList.gradeScaleRange', { max: scale }),
       itemCount: item.itemCount,
-      createdAt: formatQuizDate(item.createdAt, i18n.locale()),
+      createdAt: formatQuizDate(item.createdAt, formatter),
     };
   });
 
@@ -82,6 +84,7 @@ export const toQuizRows = (i18n: I18nPort, items: readonly ContentSummary[]): Qu
 })
 export class QuizListTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Contents to show. */
   readonly items = input.required<readonly ContentSummary[]>();
@@ -118,7 +121,7 @@ export class QuizListTableComponent {
   /** Contents flattened into table rows. */
   readonly rows = computed(() => {
     this.i18n.lang();
-    return toQuizRows(this.i18n, this.items());
+    return toQuizRows(this.i18n, this.items(), this.regionalFormat);
   });
 
   /**

@@ -31,22 +31,26 @@ function card(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('splitEvenly', () => {
-  it('always sums 100 with differences of at most 1', () => {
+  it('always sums 100 with differences of at most a cent', () => {
     for (const n of [1, 2, 3, 7, 33, 100]) {
       const points: number[] = splitEvenly(n) ?? [];
+      const sumCents = points.reduce((sum, value) => sum + Math.round(value * 100), 0);
 
       expect(points.length).toBe(n);
-      expect(points.reduce((sum, value) => sum + value, 0)).toBe(100);
-      expect(Math.max(...points) - Math.min(...points)).toBeLessThanOrEqual(1);
-      expect(points.every(Number.isInteger)).toBe(true);
+      expect(sumCents).toBe(10000);
+      // A cent plus a hair of float noise from the subtraction itself (e.g. 0.010000000000005).
+      expect(Math.max(...points) - Math.min(...points)).toBeLessThanOrEqual(0.0101);
     }
   });
 
-  it('gives the extra points to the first cards', () => {
-    expect(splitEvenly(3)).toEqual([34, 33, 33]);
-    expect(splitEvenly(7)).toEqual([15, 15, 14, 14, 14, 14, 14]);
+  it('gives the extra cent to the first cards, exactly as evenly as a cent allows', () => {
+    expect(splitEvenly(3)).toEqual([33.34, 33.33, 33.33]);
+    expect(splitEvenly(7)).toEqual([14.29, 14.29, 14.29, 14.29, 14.28, 14.28, 14.28]);
     expect(splitEvenly(1)).toEqual([100]);
     expect(splitEvenly(100)).toEqual(Array.from({ length: 100 }, () => 1));
+    // These used to need a whole extra point each; now a cent is enough, so they split clean.
+    expect(splitEvenly(4)).toEqual([25, 25, 25, 25]);
+    expect(splitEvenly(2)).toEqual([50, 50]);
   });
 
   it('returns null for 0 and for more than 100 cards', () => {

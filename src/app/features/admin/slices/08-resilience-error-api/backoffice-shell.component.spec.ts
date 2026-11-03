@@ -146,7 +146,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('keeps the group of a screen that hangs from one of its sections, without the tabs', async () => {
-      const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
+      const { host } = await renderAt('/admin/llm/golden-set/launch', [allowing('all')]);
 
       expect(trail(host)).toContain('IA');
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
@@ -167,13 +167,12 @@ describe('BackofficeShellComponent', () => {
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
-    it('keeps the AI group tabs as they were, without AI usage', async () => {
+    it('keeps one Calibración tab in the AI group, like the teacher, without AI usage', async () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
         'Proveedores LLM',
         'Modelos LLM',
-        'Golden set institucional',
         'Calibración',
       ]);
     });
@@ -267,14 +266,15 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [
-        allowing(['openBackoffice', 'manageTerms']),
+      // The parameters need readParameters, so only the system settings are left. The survivor is
+      // not the first section of its group, so the breadcrumb must pick it rather than the first.
+      const { host } = await renderAt('/admin/settings', [
+        allowing(['openBackoffice', 'openSystemSettings']),
       ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
-      expect(trail(host)).toBe('Configuración / Términos y Condiciones');
+      expect(trail(host)).toBe('Configuración / Configuración del sistema');
     });
 
     it('keeps the tab bar for a group with several sections', async () => {
@@ -457,15 +457,15 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
     });
 
-    it('names the GoldenSet section once on its list page', async () => {
+    it('keeps the calibration section as the parent of its test cases', async () => {
       const { shell } = await openAt('/admin/llm/golden-set/cases');
-      expect(trail(shell)).toBe('IA / Golden set institucional');
+      expect(trail(shell)).toBe('IA / Calibración / Casos de prueba');
     });
 
-    it('keeps the calibration section as the parent of its runs', async () => {
-      const { shell } = await openAt('/admin/llm/golden-set/runs');
+    it('keeps the calibration section as the parent of its launch screen', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/launch');
 
-      expect(trail(shell)).toBe('IA / Calibración / Corridas de calibración');
+      expect(trail(shell)).toBe('IA / Calibración / Lanzar calibración');
     });
 
     it('names the AI usage group and the screen on its summary', async () => {
@@ -497,7 +497,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('goes to the first section of the group when the group crumb is clicked', async () => {
-      const { router, settle } = await openAt('/admin/llm/golden-set/runs');
+      const { router, settle } = await openAt('/admin/llm/golden-set/launch');
       const service = TestBed.inject(BreadcrumbService);
 
       service.go(service.items()[0]);

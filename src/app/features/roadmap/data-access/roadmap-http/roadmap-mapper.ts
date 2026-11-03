@@ -470,6 +470,8 @@ export function toBackendNodePatchBody(changes: {
   positionY?: number;
   biome?: Biome;
   allowedRetries?: number | null;
+  /** `null` is a real value here: it gives the challenge's own assistants back. */
+  aiRoles?: AiRole[] | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -487,6 +489,8 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
   if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
+  // `null` is a real value here: it gives the challenge's own assistants back.
+  if (changes.aiRoles !== undefined) body.aiRoles = changes.aiRoles;
   return body;
 }
 
@@ -555,7 +559,28 @@ export function nodePatchFor(dto: NewActivity, current: Activity): NodePatchChan
     patch.resourceType = dto.resourceType;
   }
   if (dto.biome !== undefined && dto.biome !== current.biome) patch.biome = dto.biome;
+  // Assistants: `null` is "inherit the challenge's own" and a list is the node's choice, so an
+  // empty list is a change and not the same as having no override.
+  if (dto.aiRoles !== undefined && !sameAiRoles(dto.aiRoles, current.aiRoles)) {
+    patch.aiRoles = dto.aiRoles;
+  }
   return patch;
+}
+
+/**
+ * Whether two assistant choices mean the same thing: both inherit the challenge's own, or the
+ * same set of assistants.
+ * @param next assistants the edit asks for
+ * @param current assistants the saved node has; undefined means it inherits
+ * @returns true when saving would change nothing
+ */
+function sameAiRoles(
+  next: readonly AiRole[] | null,
+  current: readonly AiRole[] | undefined,
+): boolean {
+  if (next === null) return current === undefined;
+  if (current === undefined) return false;
+  return next.length === current.length && next.every(role => current.includes(role));
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */
@@ -683,6 +708,8 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
+    ...(dto.reservedLives === undefined ? {} : { reservedLives: dto.reservedLives }),
+    ...(dto.freeLives === undefined ? {} : { freeLives: dto.freeLives }),
     currentStreak: dto.currentStreak ?? 0,
     maxStreak: dto.maxStreak ?? 0,
     nodes: dto.nodes.map((node): NodeProgress => {

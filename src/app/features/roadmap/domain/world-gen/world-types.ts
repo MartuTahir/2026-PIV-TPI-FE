@@ -56,6 +56,11 @@ export interface Module {
    * own and keeps the linear reveal.
    */
   prerequisites?: readonly string[];
+  /**
+   * The node gives a life back (`livesPolicy === 'RECOVERY'`). The world rings it in red and its
+   * icon is the heart: both are derived from the policy, never chosen by the teacher.
+   */
+  recovery?: boolean;
 }
 
 export interface Section {

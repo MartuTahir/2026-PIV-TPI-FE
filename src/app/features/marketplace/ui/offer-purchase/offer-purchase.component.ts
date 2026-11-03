@@ -38,7 +38,7 @@ const SELF_ACTIVATING =
     <div class="actions">
       <button
         genericButton
-        variant="quiet"
+        variant="ghost"
         size="md"
         type="button"
         aria-keyshortcuts="Escape"

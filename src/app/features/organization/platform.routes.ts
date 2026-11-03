@@ -91,12 +91,13 @@ export const PLATFORM_ROUTES: Routes = [
               ),
           },
           {
-            path: 'audit',
-            title: () => inject(I18nPort).t('admin.backoffice.sections.audit'),
-            canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
+            // The terms are platform-wide: the screen lives only here, not in the organization Backoffice.
+            path: 'legal/terms',
+            title: () => inject(I18nPort).t('organization.platform.navigation.legalTerms'),
+            canMatch: [permissionGuard('manageTerms', '/platform/access-denied')],
             loadComponent: () =>
-              import('../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
-                m => m.AdminAuditPageComponent,
+              import('../admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
+                m => m.LegalTermsPageComponent,
               ),
           },
           {

@@ -322,20 +322,16 @@ describe('TechnologySelectionStore', () => {
       expect(store.challengeType()).toBe('ALGORITHMS');
     });
 
-    it('still rejects an incompatible pair through the resolver answer', async () => {
+    it('does not send an SQL query together with another technology', async () => {
       store.challengeType.set('SQL_QUERY');
       store.toggle('sql', true);
       store.toggle('java', true);
       await settle();
-      http.expectOne(URL).flush({
-        catalog_version: 1,
-        selection: ['java', 'sql'],
-        status: 'UNSUPPORTED',
-        unsupported_reason: 'combination_unavailable',
-        message: 'Java and SQL cannot be combined',
+      expect(store.selection()).toEqual(['sql']);
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql'],
+        challenge_type: 'SQL_QUERY',
       });
-      await settle();
-      expect(store.resolved()).toBe(false);
     });
 
     it('does not move the modality for a technology that accepts none', () => {
@@ -345,6 +341,120 @@ describe('TechnologySelectionStore', () => {
       store.toggle('legacy', true);
       expect(store.challengeType()).toBe('SQL_QUERY');
       http.match(URL);
+    });
+  });
+  describe('SQL query and H2 transitions', () => {
+    const OPTIONS = [
+      option('java', { language: 'JAVA' }),
+      option('csharp', { language: 'CSHARP' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { kind: 'frontend' }),
+      option('sql-query', {
+        language: 'SQL',
+        kind: 'neutral',
+        combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', false), pair('SQL_QUERY', true)],
+      }),
+      option('h2', { kind: 'persistence' }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(OPTIONS));
+
+    it('restores the modality after SQL is unticked and permits a multi-technology pick', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['sql-query']);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'SQL_QUERY',
+      });
+
+      store.toggle('sql-query', false);
+      expect(store.selection()).toEqual([]);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      expect(store.selection()).toEqual(['java', 'angular']);
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['java', 'angular'],
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+    });
+
+    it('sends H2 persistence with Java without changing the modality', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java', 'h2']);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      await settle();
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['java', 'h2'],
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+      request.flush(resolved(['java', 'h2'], { persistence_kind: 'H2', frontend_kind: 'NONE' }));
+      await settle();
+      expect(store.result()?.persistenceKind).toBe('H2');
+    });
+
+    it('removes H2 with Java and exposes a brief notice', async () => {
+      store.toggle('java', true);
+      store.toggle('h2', true);
+      store.toggle('java', false);
+      expect(store.selection()).toEqual([]);
+      expect(store.h2RemovedWithJava()).toBe(true);
+      await settle();
+      http.expectNone(URL);
+    });
+
+    it('removes the H2 persistence when the SQL row that stood for it is unticked', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      await settle();
+      http.expectOne(URL);
+
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java', 'h2']);
+      await settle();
+      http.expectOne(URL);
+
+      store.toggle('sql-query', false);
+      expect(store.selection()).toEqual(['java']);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      expect(store.h2RemovedWithJava()).toBe(false);
+      await settle();
+      http.expectOne(URL);
+    });
+
+    it('does not combine SQL with C# or let another technology join SQL', async () => {
+      store.toggle('csharp', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['csharp']);
+      store.toggle('csharp', false);
+      store.toggle('sql-query', true);
+      store.toggle('java', true);
+      expect(store.selection()).toEqual(['sql-query']);
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'SQL_QUERY',
+      });
+    });
+
+    it('does not pick H2 when the catalog marks it unavailable', () => {
+      fakeLanguageCatalog().options.set(
+        OPTIONS.map(entry =>
+          entry.id === 'h2'
+            ? { ...entry, available: false, reason: 'Base template missing' }
+            : entry,
+        ),
+      );
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java']);
     });
   });
   it('invalidates a resolved answer synchronously when the type changes', async () => {

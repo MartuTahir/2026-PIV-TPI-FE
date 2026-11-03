@@ -91,6 +91,20 @@ export interface AttemptDetail {
   readonly statementFrozen?: boolean;
   /** Commit of the challenge when the attempt started; null when it was not recorded. */
   readonly statementChallengeSha?: string | null;
+  /**
+   * The mandatory condition the attempt is graded under, whatever its score. Present only for bug fixing
+   * and refactoring. Absent for every other type, and for a backend that does not send it yet.
+   */
+  readonly mandatoryCondition?: AttemptMandatoryCondition;
+}
+
+/**
+ * Which mandatory condition an attempt follows and the version of its rule pinned when it started. A bug-fixing
+ * attempt without a version follows the historical rule (only the originally failing tests must pass).
+ */
+export interface AttemptMandatoryCondition {
+  readonly kind: 'BUG_FIXING' | 'REFACTORING';
+  readonly ruleVersion?: number;
 }
 
 /**
@@ -224,6 +238,33 @@ export interface EvaluationResult {
 export interface TutorMessageRequest {
   readonly content: string;
   readonly currentCode?: string;
+  /**
+   * Material the student chose for this message (1 to 100 ids). It is not
+   * stored by the backend, so it travels in every message; omitted when the
+   * student chose nothing and the tutor uses all the allowed material.
+   */
+  readonly documentIds?: readonly string[];
+}
+
+/**
+ * Maximum number of material ids the tutor accepts in one message.
+ */
+export const TUTOR_MAX_DOCUMENT_IDS = 100;
+
+/**
+ * One piece of course material the student can restrict the tutor to.
+ */
+export interface TutorMaterial {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Material the tutor can use for an attempt: the unit of the challenge and
+ * the previous ones, already filtered by the backend.
+ */
+export interface TutorMaterialsResponse {
+  readonly items: readonly TutorMaterial[];
 }
 
 /**

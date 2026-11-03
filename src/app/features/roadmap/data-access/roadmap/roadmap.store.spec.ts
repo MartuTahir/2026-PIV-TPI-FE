@@ -99,12 +99,47 @@ describe('RoadmapStore', () => {
     expect(addSectionSpy).not.toHaveBeenCalled();
   });
 
+  it('hands every save back through onError when no course is open, so no saving flag stays on', () => {
+    expect(store.courseCohortId()).toBeNull();
+    const failed = vi.fn();
+    const ok = vi.fn();
+
+    store.editActivity(
+      'unit',
+      'node',
+      { name: 'Nodo', type: 'theory', isMandatory: true },
+      ok,
+      failed,
+    );
+    store.updateRules('node', 'AND', [], ok, failed);
+    store.updateAvailability('node', true, ok, failed);
+    store.updateAiUsage('node', true, ok, failed);
+    store.updateItemEffects('node', [], ok, failed);
+    store.addRelation('a', 'b', 'REQUIRES', ok, failed);
+    store.updateRelation('relation', { label: null, visible: true }, ok, failed);
+    store.removeRelation('relation', ok, failed);
+    store.addActivity('unit', { name: 'Nodo', type: 'theory', isMandatory: true }, ok, {
+      onError: failed,
+    });
+
+    expect(failed).toHaveBeenCalledTimes(9);
+    expect(ok).not.toHaveBeenCalled();
+  });
+
   it('open(COURSE_SEED_ID) loads its roadmap, like any other course screen', () => {
     store.open(COURSE_SEED_ID);
 
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
     expect(store.sections().length).toBeGreaterThan(0);
+  });
+
+  it('reads the roadmap quietly for a teacher too: each screen shows a missing or failed read', () => {
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+
+    store.open(OTHER_COURSE);
+
+    expect(getRoadmap).toHaveBeenCalledWith(OTHER_COURSE, undefined, { quiet: true });
   });
 
   it('keeps the current roadmap visible while reopening the same course refreshes it', () => {
@@ -1139,6 +1174,62 @@ describe('RoadmapStore', () => {
     expect(store.roadmap()).toEqual(before);
   });
 
+  describe('a save whose screen shows the failure inline (inlineError)', () => {
+    it('adds no toast and hands the error to the screen, which words it with failureMessage', () => {
+      store.open(COURSE_SEED_ID);
+      const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
+      const [a, b] = ids.slice(-2);
+      store.updateRules(b, 'AND', [a]);
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.saveRules(a, { mode: 'AND', prerequisiteIds: [b] }, undefined, onError, {
+        inlineError: true,
+      });
+
+      expect(toast).not.toHaveBeenCalled();
+      const err: unknown = onError.mock.calls[0][0];
+      expect(err).toEqual(expect.objectContaining({ status: 409 }));
+      expect(store.failureMessage(err, 'La regla no se guardó.')).not.toBe('');
+    });
+
+    it('leaves a failed unit rule to the screen too', () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+      vi.spyOn(port, 'updateSectionRules').mockReturnValue(
+        throwError(() => Object.assign(new Error('cycle'), { status: 409 })),
+      );
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.saveUnitRules(unit.id, { mode: 'AND', prerequisiteIds: [] }, undefined, onError, {
+        inlineError: true,
+      });
+
+      expect(toast).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status: 409 }));
+    });
+
+    it('keeps the toast by default, and for a node edit without inlineError', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const node = section.activities[0];
+      vi.spyOn(port, 'updateActivity').mockReturnValue(
+        throwError(() => Object.assign(new Error('down'), { status: 500 })),
+      );
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+      const edit: NewActivity = { name: 'Otro nombre', type: 'theory', isMandatory: false };
+
+      store.editActivity(section.id, node.id, edit, undefined, onError);
+      expect(toast).toHaveBeenCalledOnce();
+
+      store.editActivity(section.id, node.id, edit, undefined, onError, { inlineError: true });
+      expect(toast).toHaveBeenCalledOnce();
+      expect(onError).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('updateAvailability saves the flag, reloads and calls onOk (T-41.3)', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
@@ -1308,6 +1399,21 @@ describe('RoadmapStore', () => {
       TestBed.tick();
 
       expect(store.progressFailed()).toBe(false);
+      // An expected 403 settles the read: the screens waiting on it must stop showing "loading".
+      expect(store.progressLoading()).toBe(false);
+    });
+
+    it('reads as loading while the read is in flight and settles when it answers', () => {
+      const answer = new Subject<never>();
+      vi.spyOn(port, 'getProgress').mockReturnValue(answer);
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+      expect(store.progressLoading()).toBe(true);
+
+      answer.error({ status: 404 });
+      expect(store.progressLoading()).toBe(false);
     });
   });
 

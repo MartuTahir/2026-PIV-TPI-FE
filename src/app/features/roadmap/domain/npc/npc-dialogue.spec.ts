@@ -10,7 +10,6 @@ import {
   challengeTalk,
   departureLine,
   librarianTalk,
-  npcName,
   type NpcAnnex,
   type NpcChallengeContext,
 } from './npc-dialogue';
@@ -236,34 +235,20 @@ describe('librarianTalk', () => {
   });
 });
 
-describe('the course guide named by its teacher (T-69.2)', () => {
-  const marta = { ...LIBRARIAN, displayName: 'Marta' };
-
-  it('npcName shows the name the teacher gave, or the dictionary one', () => {
-    expect(npcName(i18n, marta)).toBe('Marta');
-    expect(npcName(i18n, LIBRARIAN)).toBe(i18n.t(LIBRARIAN.name));
-  });
-
-  it('the librarian introduces itself with the teacher’s name', () => {
+describe('Archibaldo, the guide of every course', () => {
+  it('the librarian introduces itself as Archibaldo', () => {
     const [intro] = librarianTalk(i18n, {
-      character: marta,
+      character: LIBRARIAN,
       sectionTitle: 'Introducción',
       read: [],
       held: [],
       fromChests: true,
     });
-    expect(intro.text).toContain('Soy Marta');
-    expect(intro.text).not.toContain(i18n.t(LIBRARIAN.name));
+    expect(intro.text).toContain('Soy Archibaldo');
   });
 
   it('the keepers send the student to the librarian by that name', () => {
-    const line = afterReadingLine(i18n, ctx({ librarian: marta }), 'Anexo a');
-    expect(line.text).toContain('con Marta, en la Biblioteca');
-    expect(line.text).not.toContain(i18n.t(LIBRARIAN.name));
-  });
-
-  it('a character with a teacher name is named so in the intro', () => {
-    const keeper = { ...NPC_CAST[0], displayName: 'Marta' };
-    expect(challengeTalk(i18n, ctx({ character: keeper }))[0].text).toContain('Marta');
+    const line = afterReadingLine(i18n, ctx(), 'Anexo a');
+    expect(line.text).toContain('con Archibaldo, en la Biblioteca');
   });
 });

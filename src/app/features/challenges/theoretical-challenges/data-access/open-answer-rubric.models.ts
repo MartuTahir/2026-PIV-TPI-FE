@@ -1,5 +1,17 @@
-/** The longest grading criterion the back accepts for an open question (D19). */
+/**
+ * The longest grading text the back accepts for an open question (D19), in code points. With
+ * criteria (D24) it caps the whole text: every name and description plus the general instruction.
+ */
 export const MAX_GRADING_INSTRUCTIONS_LENGTH = 4000;
+
+/** The most weighted criteria a rubric can have (D24). */
+export const MAX_CRITERIA = 10;
+
+/** The longest name of a criterion, in code points (D24). */
+export const MAX_CRITERION_NAME = 100;
+
+/** The longest description of a criterion, in code points (D24). */
+export const MAX_CRITERION_DESCRIPTION = 1000;
 
 /**
  * Which predefined rubric a criterion started from (D19). It is provenance: the back needs both

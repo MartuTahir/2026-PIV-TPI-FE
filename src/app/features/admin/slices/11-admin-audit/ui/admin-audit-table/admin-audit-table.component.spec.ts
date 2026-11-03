@@ -83,8 +83,8 @@ describe('AdminAuditTableComponent', () => {
         eventId: 'evt-1',
         // The cell holds the instant, so the table's own sort agrees with the backend's.
         occurredAt: '2026-09-26T15:00:00Z',
-        // SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
-        occurredAtText: '26/09/2026 12:00',
+        // Fixed audit format (24h, same as the exports) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
+        occurredAtText: '2026-09-26 12:00:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
         action: 'Actualización de parámetro',
@@ -282,17 +282,35 @@ describe('AdminAuditTableComponent', () => {
     ]);
   });
 
-  it('columns_onlyThoseTheBackendCanOrder_areSortable', () => {
+  it('columns_everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: the person, the name and the change are computed on screen, so the backend cannot order them
+    // THEN: the backend orders some of them; the rest are ordered on the page on screen
     expect(
       component
         .columns()
         .filter(column => column.sortable)
         .map(column => column.key),
-    ).toEqual(['occurredAt', 'resourceKey']);
+    ).toEqual(['occurredAt', 'actor', 'action', 'resource', 'resourceKey', 'change']);
+  });
+
+  it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
+    // GIVEN
+    const requested: string[] = [];
+    component.changeRequested.subscribe((id: string) => requested.push(id));
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('li.audit-card').length).toBe(1);
+    expect(element.querySelector('generic-table')).toBeNull();
+    element.querySelector<HTMLButtonElement>('li.audit-card button')?.click();
+    expect(requested).toEqual([entry.eventId]);
   });
 
   it('sortChange_sortableColumn_asksTheBackendOrderByItsWireField', () => {

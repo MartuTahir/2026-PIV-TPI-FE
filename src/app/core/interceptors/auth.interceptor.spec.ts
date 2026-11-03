@@ -15,6 +15,7 @@ import {
   SKIP_ERROR_TOAST,
   SKIP_SERVICE_UNAVAILABLE_RETRY,
   authInterceptor,
+  skipErrorToast,
 } from './auth.interceptor';
 import { caseConverterInterceptor } from './case-converter.interceptor';
 import { AuthService } from '../auth/auth.service';
@@ -187,6 +188,28 @@ describe('authInterceptor', () => {
       });
       expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('sends a suspended account straight to the login, never to the account-pending screen', () => {
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'account-suspended', returnUrl: '/some-page' },
+        fragment: undefined,
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalledWith(
+        expect.stringContaining('account-pending'),
+      );
     });
 
     it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
@@ -602,9 +625,44 @@ describe('authInterceptor', () => {
     });
 
     it.each([
+      ['validation', 400],
+      ['access-denied', 403],
+      ['too-many-attempts', 429],
+    ])('toasts %s when the screen did not say it shows it', (slug, status) => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: `https://tpi.utn.frc/errors/${slug}`, status, title: 'Rejected' },
+          { status, statusText: 'Rejected' },
+        );
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['validation', 400],
+      ['access-denied', 403],
+      ['too-many-attempts', 429],
+    ])('leaves %s to a screen that skips the toast', (slug, status) => {
+      httpClient
+        .get('/api/data', { context: skipErrorToast() })
+        .subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: `https://tpi.utn.frc/errors/${slug}`, status, title: 'Rejected' },
+          { status, statusText: 'Rejected' },
+        );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it.each([
       ['invalid-password', 400],
       ['invalid-code', 400],
-      ['too-many-attempts', 429],
       ['totp-already-active', 409],
       ['totp-not-active', 409],
       ['totp-setup-required', 409],

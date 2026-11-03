@@ -51,6 +51,8 @@ export class TechnologySelectionStore {
 
   private readonly picked = signal<ReadonlySet<string>>(new Set());
   private readonly answer = signal<ExecutionFunction | null>(null);
+  private previousSqlChallengeType: string | undefined | null = null;
+  readonly h2RemovedWithJava = signal(false);
 
   /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
   readonly challengeType = signal<string | undefined>(undefined);
@@ -266,13 +268,27 @@ export class TechnologySelectionStore {
    */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
+    const option = this.options().find(entry => entry.id === id);
+    const sql = this.options().find(entry => entry.kind === 'neutral');
+    const h2 = this.options().find(entry => entry.kind === 'persistence');
+    const hasJava = this.options().some(entry => entry.language === 'JAVA' && next.has(entry.id));
+    if (checked && sql && next.has(sql.id) && id !== sql.id) return;
+    if (checked && option?.kind === 'neutral' && !this.singleTechnology() && next.size > 0) {
+      if (!hasJava || !h2 || this.disabledReason(h2) !== null) return;
+      id = h2.id;
+    }
+    if (checked && option?.kind === 'persistence' && !hasJava) return;
+    if (checked && option?.kind === 'neutral' && next.size === 0 && !this.singleTechnology()) {
+      this.previousSqlChallengeType = this.challengeType();
+    }
+    this.h2RemovedWithJava.set(false);
     if (checked) {
       next.add(id);
-      const option = this.options().find(entry => entry.id === id);
+      const target = this.options().find(entry => entry.id === id);
       const current = this.challengeType();
       const keepsInlineType =
-        option != null && this.singleTechnology() && isStandaloneLanguage(option);
-      const compatible = option && !keepsInlineType ? compatibleTypeOf(option, current) : null;
+        target != null && this.singleTechnology() && isStandaloneLanguage(target);
+      const compatible = target && !keepsInlineType ? compatibleTypeOf(target, current) : null;
       if (compatible && compatible !== current) this.challengeType.set(compatible);
       if (this.singleTechnology()) {
         next.clear();
@@ -280,6 +296,18 @@ export class TechnologySelectionStore {
       }
     } else {
       next.delete(id);
+      // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both,
+      // and the modality it moved to when SQL was picked alone comes back.
+      if (sql?.id === id) {
+        if (h2) next.delete(h2.id);
+        if (this.previousSqlChallengeType !== null) {
+          this.challengeType.set(this.previousSqlChallengeType);
+        }
+        this.previousSqlChallengeType = null;
+      }
+      if (option?.language === 'JAVA' && h2 && next.delete(h2.id)) {
+        this.h2RemovedWithJava.set(true);
+      }
     }
     this.droppedIds.set([]);
     this.picked.set(next);
@@ -302,6 +330,8 @@ export class TechnologySelectionStore {
   /** Replaces the pick, for a challenge that was already saved with technologies. */
   replace(ids: readonly string[]): void {
     this.picked.set(new Set(ids));
+    this.previousSqlChallengeType = null;
+    this.h2RemovedWithJava.set(false);
     this.droppedIds.set([]);
     this.answer.set(null);
   }

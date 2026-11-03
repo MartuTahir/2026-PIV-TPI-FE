@@ -201,6 +201,22 @@ describe('CohortGradeBreakdownComponent', () => {
     ).toEqual(['Loops TP', 'Extra quiz']);
   });
 
+  it('hides the course summary but keeps the challenges when the page already shows it', () => {
+    setReady();
+    fixture.componentRef.setInput('showSummary', false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.summary-banner')).toBeNull();
+    expect(host().querySelector('.policy')).toBeNull();
+    expect(challengeCards()).toHaveLength(2);
+  });
+
+  it('shows the course summary by default', () => {
+    setReady();
+
+    expect(host().querySelector('.summary-banner')).not.toBeNull();
+  });
+
   it('shows the counted attempt in plain sight and folds the history into one disclosure', () => {
     setReady();
     const loops = card('Loops TP');
@@ -471,7 +487,8 @@ describe('CohortGradeBreakdownComponent', () => {
         breakdown.studentId,
     );
     expect(text(delivery)).toBe('Ver entrega');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
+    // Grading starts from the tracking screen of the challenge, in this course.
+    expect(link?.getAttribute('href')).toBe('/challenges/c2/tracking?cohortId=cohort-1');
     expect(text(link)).toBe('Corregir entrega');
     const extra = card('Extra quiz');
     expect(text(extra?.querySelector('.challenge-meta') ?? null)).toContain('Teórico');

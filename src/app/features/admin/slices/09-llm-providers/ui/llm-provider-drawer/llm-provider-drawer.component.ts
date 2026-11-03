@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -17,14 +20,13 @@ import {
   GenericInput,
   GenericOptionCard,
   GenericOptionCards,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CredentialField,
   hasBaseUrl,
@@ -76,8 +78,8 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
     GenericDrawer,
     GenericInput,
     GenericOptionCards,
-    GenericSegmented,
     GenericSpinner,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -156,13 +158,6 @@ export class LlmProviderDrawerComponent {
               },
             ],
       ),
-  );
-
-  readonly presetOptions = computed<GenericSegmentedOption[]>(() =>
-    OPENAI_COMPATIBLE_PRESETS.map(preset => ({
-      value: preset.key,
-      label: preset.name || this.i18n.t('admin.llm.providers.drawer.customPreset'),
-    })),
   );
 
   readonly isOpenAiCompatible = computed(() => this.protocol()?.key === OPENAI_COMPATIBLE);
@@ -261,6 +256,56 @@ export class LlmProviderDrawerComponent {
     return this.i18n.has(textKey) ? this.i18n.t(textKey) : '';
   }
 
+  private readonly protocolCards = viewChild<unknown, ElementRef<HTMLElement>>('protocolCards', {
+    read: ElementRef,
+  });
+
+  private readonly captureProtocolKeys = effect(onCleanup => {
+    const cards: HTMLElement | undefined = this.protocolCards()?.nativeElement;
+    if (!cards) {
+      return;
+    }
+    // The kit emits valueChange synchronously inside the radio keydown handler.
+    // Capture must run before that handler, not when the event bubbles to the host.
+    const keydown = (event: KeyboardEvent): void => this.onCardsKeydown(event);
+    cards.addEventListener('keydown', keydown, true);
+    onCleanup(() => {
+      cards.removeEventListener('keydown', keydown, true);
+      this.keyboardSelecting = false;
+    });
+  });
+
+  /** True while an arrow or the space bar is moving the selection of the cards with the keyboard. */
+  private keyboardSelecting = false;
+
+  /**
+   * Clicking a card is what moves to step 2, but the arrows and the space bar only move the
+   * selection: a keyboard user reads the options first and goes on with Enter.
+   *
+   * @param value the card picked in step 1
+   */
+  pickProtocol(value: string | undefined): void {
+    this.pickedProtocol.set(value);
+    if (!this.keyboardSelecting) {
+      this.continueWithProtocol();
+    }
+  }
+
+  /** @param event key pressed on the cards of step 1 */
+  onCardsKeydown(event: KeyboardEvent): void {
+    this.keyboardSelecting = event.key.startsWith('Arrow') || event.key === ' ';
+  }
+
+  onCardsKeyup(): void {
+    this.keyboardSelecting = false;
+  }
+
+  /** @param event Enter on the cards of step 1: goes on with the card that is selected */
+  onCardsEnter(event: Event): void {
+    event.preventDefault();
+    this.continueWithProtocol();
+  }
+
   /** Step 1 → step 2. */
   continueWithProtocol(): void {
     const picked = this.pickedProtocol();
@@ -280,6 +325,8 @@ export class LlmProviderDrawerComponent {
   /** Step 2 → step 1; nothing typed is kept. */
   back(): void {
     this.protocolKey.set(undefined);
+    // Nothing stays picked, so the same card can be chosen again.
+    this.pickedProtocol.set(undefined);
     this.values.set({});
     this.invalid.set({});
   }
@@ -335,9 +382,17 @@ export class LlmProviderDrawerComponent {
     return field.hint ?? '';
   }
 
-  /** @param field a protocol field; only the base URL has an example */
+  /**
+   * @param field a protocol field; only the base URL has an example
+   * @returns the example the protocol sends as the field hint (the toxicity service sends a bare
+   *   host), else the generic `https://…/v1`; {@link fieldHint} shows its own text, so the example
+   *   is not repeated
+   */
   fieldPlaceholder(field: CredentialField): string {
-    return field.key === 'baseUrl' ? 'https://…/v1' : '';
+    if (field.key !== 'baseUrl') {
+      return '';
+    }
+    return field.hint?.trim().length ? field.hint : 'https://…/v1';
   }
 
   /** "Probar conexión" in step 2. */

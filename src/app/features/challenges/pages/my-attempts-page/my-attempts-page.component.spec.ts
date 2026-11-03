@@ -122,11 +122,28 @@ describe('MyAttemptsPageComponent', () => {
     expect(back?.getAttribute('href')).toBe(world);
     expect(back?.textContent?.trim()).toBe('Roadmap');
     expect(back?.getAttribute('aria-label')).toBe('Volver a Roadmap');
-    const review = root().querySelector<HTMLAnchorElement>('a[href*="/review"]');
+    const review = root().querySelector<HTMLAnchorElement>(
+      'a[href*="/challenges/theoretical/attempts/a1"]',
+    );
     expect(review).not.toBeNull();
     const action = TestBed.inject(Router).parseUrl(review!.getAttribute('href')!);
     expect(action.queryParams['returnUrl']).toBe(world);
     expect(action.queryParams['returnViaAttempts']).toBe('true');
+  });
+
+  it('resumes a theoretical attempt with its course, so it can go back to the roadmap', () => {
+    const [attempt] = data.data;
+    value.set({
+      ...data,
+      data: [{ ...attempt, detail: { ...attempt.detail, status: 'STARTED' } }],
+    });
+    fixture.detectChanges();
+
+    const resume = root().querySelector<HTMLAnchorElement>('a[href*="/attempts/a1"]');
+
+    expect(resume).not.toBeNull();
+    const action = TestBed.inject(Router).parseUrl(resume!.getAttribute('href')!);
+    expect(action.queryParams['courseId']).toBe('course1');
   });
 
   it('offers no way back to the roadmap when the list was not opened from it', () => {

@@ -74,21 +74,70 @@ describe('CohortGradesToolbarComponent', () => {
     expect(filters?.textContent).toContain('Desafío');
   });
 
-  it('offers the correction shortcuts only when the page passes them', () => {
+  it('offers the review queue and the submissions menu only when the page passes them', () => {
     fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
     expect(host.querySelector('.dropdown-trigger-btn')).toBeNull();
 
-    fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
+    fixture.componentRef.setInput('reviewQueueLink', '/courses/c1/review-queue');
     fixture.componentRef.setInput('submissionItems', [{ id: 'c1', label: 'Loops TP' }]);
     fixture.detectChanges();
 
-    const link = host.querySelector('a[href]');
-    expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
-    expect(link?.textContent).toContain('Corregir pendientes');
+    const queue = host.querySelector('a[href="/courses/c1/review-queue"]');
+    expect(queue?.textContent).toContain('Entregas a revisar');
+    expect(queue?.classList.contains('tpi-btn-gold')).toBe(true);
     expect(host.querySelector('.dropdown-trigger-btn')?.textContent).toContain('Ver entregas');
+    expect(host.textContent).not.toContain('Corregir pendientes');
+  });
+
+  it('searches the submissions menu and asks the page for the tracking of the chosen challenge', async () => {
+    fixture.componentRef.setInput('submissionItems', [
+      { id: 'c1', label: 'Loops TP' },
+      { id: 'c2', label: 'Arrays TP' },
+    ]);
+    fixture.detectChanges();
+    const requested: string[] = [];
+    fixture.componentInstance.submissionsRequested.subscribe(id => requested.push(id));
+
+    fixture.componentInstance.submissionsOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    expect(overlay.querySelectorAll('[role="option"]')).toHaveLength(2);
+
+    fixture.componentInstance.onSubmissionsSearchChange('arr');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filteredSubmissionItems()).toEqual([
+      { id: 'c2', label: 'Arrays TP' },
+    ]);
+
+    fixture.componentInstance.onSubmissionsSearchChange('zzz');
+    fixture.detectChanges();
+    expect(overlay.textContent).toContain('No se encontraron desafíos');
+
+    fixture.componentInstance.onSubmissionsSearchChange('arr');
+    fixture.componentInstance.onSubmissionsSearchKeydown(
+      new KeyboardEvent('keydown', { key: 'Enter' }),
+    );
+
+    expect(requested).toEqual(['c2']);
+    expect(fixture.componentInstance.submissionsOpen()).toBe(false);
+  });
+
+  it('offers the recalculation of the filtered challenge only when the page passes the link', () => {
+    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a[href="/challenges/practical/recalculation/c1"]')).toBeNull();
+
+    fixture.componentRef.setInput('recalculationLink', '/challenges/practical/recalculation/c1');
+    fixture.detectChanges();
+    expect(
+      host.querySelector('a[href="/challenges/practical/recalculation/c1"]')?.textContent,
+    ).toContain('Recalcular notas');
   });
 
   it('asks the page to export, and only when there is something to export', () => {
