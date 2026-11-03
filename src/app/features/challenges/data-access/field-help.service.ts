@@ -34,8 +34,7 @@ export type HelpField =
   | 'frontend'
   | 'description'
   | 'challengeCard'
-  | 'rulesCard'
-  | 'hiddenFormat';
+  | 'rulesCard';
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
@@ -69,7 +68,6 @@ const LABEL_KEYS: Record<HelpField, string> = {
   description: 'challengeCreate.richText.descriptionLabel',
   challengeCard: 'challengeCreate.ui.definition.title',
   rulesCard: 'challengeCreate.rules.title',
-  hiddenFormat: 'challengeCreate.richText.hiddenFormat',
 };
 
 /**

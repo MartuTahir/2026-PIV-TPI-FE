@@ -139,6 +139,7 @@ import { SqlSetupIssue, sqlSetupProblems, sqlServerProblems } from '../../data-a
 import { SqlSetupWizardComponent } from '../../ui/sql-setup-wizard/sql-setup-wizard.component';
 import {
   nodeHandBackState,
+  returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
@@ -1621,6 +1622,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly backLabelKey = computed(() => {
     const context = this.authoringContext();
     if (context.returnTo === 'content') return 'contentPage.backToContent';
+    if (returnsToNode(context)) return 'challengeForm.backToNode';
     return context.returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back';
   });
 
@@ -1631,6 +1633,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly saveAndReturnLabelKey = computed(() => {
     const context = this.authoringContext();
     if (context.returnTo === 'content') return 'contentPage.saveAndReturnToContent';
+    if (returnsToNode(context)) return 'contentPage.saveAndReturnToNode';
     return context.returnUrl
       ? 'contentPage.saveAndReturnToCourse'
       : 'contentPage.saveAndReturnToCatalog';

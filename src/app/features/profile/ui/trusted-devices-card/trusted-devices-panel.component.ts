@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -42,7 +51,17 @@ export class TrustedDevicesPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
-  protected readonly list = signal<TrustedDevicesList | null>(null);
+  private readonly devices = this.api.listResource();
+  /**
+   * Last list the server answered. A failed refresh keeps it on screen (the resource drops its
+   * value on error), and a rename patches the row in place until the next read.
+   */
+  protected readonly list = linkedSignal<TrustedDevicesList | undefined, TrustedDevicesList | null>(
+    {
+      source: () => (this.devices.hasValue() ? this.devices.value() : undefined),
+      computation: (value, previous) => value ?? previous?.value ?? null,
+    },
+  );
   /** The administrator turned the feature off (limit 0): the whole section is hidden. */
   protected readonly disabledByAdmin = computed(() => this.list()?.maxDevices === 0);
   protected readonly busy = signal(false);
@@ -52,23 +71,18 @@ export class TrustedDevicesPanelComponent {
   /** i18n key of the validation error the backend returned for the name. */
   protected readonly renameError = signal<string | null>(null);
   /** The first read failed: nothing to show yet, so the card offers to retry. */
-  protected readonly loadFailed = signal(false);
+  protected readonly loadFailed = computed(() => !!this.devices.error() && this.list() === null);
 
-  constructor() {
-    this.reload();
-  }
+  /** A failed refresh keeps the list on screen, so it says the list may be out of date. */
+  private readonly warnStaleList = effect(() => {
+    if (!this.devices.error()) return;
+    if (untracked(() => this.list()) !== null) {
+      this.toast.warning(this.i18n.t('profile.trustedDevices.refreshFailed'));
+    }
+  });
 
   protected reload(): void {
-    this.loadFailed.set(false);
-    this.api.list().subscribe({
-      next: list => this.list.set(list),
-      error: () => {
-        // A failed refresh keeps the list on screen, so it says the list may be out of date; only
-        // the first read has nothing to show.
-        if (!this.list()) this.loadFailed.set(true);
-        else this.toast.warning(this.i18n.t('profile.trustedDevices.refreshFailed'));
-      },
-    });
+    this.devices.reload();
   }
 
   protected revokeOne(device: TrustedDevice): void {

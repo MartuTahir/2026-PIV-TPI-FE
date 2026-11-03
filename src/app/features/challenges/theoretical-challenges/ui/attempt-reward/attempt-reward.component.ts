@@ -1,28 +1,71 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericIcon } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
+import {
+  ABSORB_FAILURE_EFFECT,
+  AttemptItemsView,
+  ConsumedItem,
+  LifeOutcome,
+  lifeOutcomeWithItems,
+} from '../../data-access/attempt-summary';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
 import { TPipe } from '../../../../../core/i18n';
 
+/** What the breakdown shows once the settlement has answered. */
+interface RewardView {
+  /** Null when the wait ended before the coins were confirmed: the line says so. */
+  coins: number | null;
+  /** Null when Motor did not say yet: the line says so. */
+  xp: number | null;
+  adjusted: boolean;
+  lifeOutcome: LifeOutcome;
+  livesNow: number | null;
+  maxLives: number | null;
+  /** The coins ledger could not be read: the line says so instead of an amount. */
+  coinsUnavailable: boolean;
+  /**
+   * Accounting answered that the account does not exist (404): the coins will not arrive by
+   * waiting, so the line says they could not be confirmed instead of "not confirmed yet".
+   */
+  coinsUnconfirmed: boolean;
+}
+
+/** One consumed item, with the key of the sentence that says what it did. */
+interface ItemRow {
+  item: ConsumedItem;
+  /** The name to translate when the inventory gives none: the one of its effect. */
+  nameKey: string;
+  hintKey: string;
+}
+
 /**
- * What the delivery changed in the student's account: the coins and lives that came in or went
- * out, shown with a short animation, or the reason there is nothing to animate (correction
- * pending, no change, or a delay). Presentational: the page runs the settlement and passes its
- * step. The text is announced politely, and the motion stops under reduced motion.
+ * What the delivery earned or cost the student: coins, XP, lives and the items it consumed, or
+ * the reason there is nothing to show yet (correction pending, a delay). It is the right-hand
+ * column of the summary of the challenge and it looks like the inventory: the same icons in the
+ * same tinted boxes, the amounts in the color of each resource, and the hearts full or empty.
+ * Presentational: the page runs the settlement and reads the items of the attempt (Motor's
+ * summary, drawn with the inventory), and passes both. Nothing is ever a lone "0":
+ * coins and XP gained show as a signed number, and none gained is said in words; an attempt never
+ * takes them away (a lower net after a rectification is told by the adjustment note). The text is
+ * announced politely and the motion stops under reduced motion.
  */
 @Component({
   selector: 'app-attempt-reward',
-  imports: [GenericIcon, TPipe],
+  imports: [GenericIcon, GenericItemIcon, GenericProgress, TPipe],
   template: `
     @if (step(); as current) {
       <section
         class="reward"
-        [class.inline]="inline()"
         [attr.aria-label]="'attemptResult.reward.title' | t"
         [attr.aria-busy]="busy()"
         aria-live="polite"
       >
+        <!-- Without the result card above it, the reward opens its own level under the page's h1. -->
+        @if (standalone()) {
+          <h2 class="tpi-sr-only">{{ 'attemptResult.reward.title' | t }}</h2>
+        }
         @switch (current.kind) {
           @case ('correcting') {
             <p class="status">{{ 'attemptResult.reward.correcting' | t }}</p>
@@ -30,43 +73,131 @@ import { TPipe } from '../../../../../core/i18n';
           @case ('settling') {
             <p class="status">{{ 'attemptResult.reward.settling' | t }}</p>
           }
-          @case ('nothing') {
-            <p class="status">{{ 'attemptResult.reward.nothing' | t }}</p>
-          }
           @case ('pending-manual') {
             <p class="status">{{ 'attemptResult.reward.pendingManual' | t }}</p>
           }
           @case ('timeout') {
-            <p class="status">{{ 'attemptResult.reward.timeout' | t }}</p>
+            <p class="status">{{ timeoutStatus() | t }}</p>
           }
         }
-        @if (current.kind === 'settled') {
-          @if (inline()) {
-            <span class="heading">{{ 'attemptResult.reward.heading' | t }}:</span>
-          }
-          <ul class="chips">
-            @if (current.coins !== 0) {
-              <li class="chip chip-coins" [class.is-debit]="current.coins < 0">
-                <generic-icon name="coin" [size]="20" />
-                <span class="chip-label">{{ 'attemptResult.reward.coinsLabel' | t }}</span>
-                <strong>{{ signed(current.coins) }}</strong>
-              </li>
-            }
-            @if (current.lives !== 0) {
-              <li class="chip chip-lives" [class.is-debit]="current.lives < 0">
-                <generic-icon name="heart" [size]="20" />
-                <span class="chip-label">{{ 'attemptResult.reward.livesLabel' | t }}</span>
-                <strong>{{ signed(current.lives) }}</strong>
-              </li>
-            }
-            @if (current.xp) {
-              <li class="chip chip-xp">
-                <span class="chip-label">{{ 'attemptResult.reward.xpLabel' | t }}</span>
-                <strong>{{ signed(current.xp) }}</strong>
-              </li>
-            }
-          </ul>
-          @if (current.adjusted) {
+        @if (view(); as v) {
+          <div class="groups">
+            <dl class="lines resources">
+              <div class="res lives">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-item-icon kind="heart" [size]="26" />
+                  </span>
+                  {{ 'attemptResult.reward.livesLabel' | t }}
+                </dt>
+                @if (v.livesNow !== null) {
+                  <dd class="res-v">
+                    @if (v.maxLives !== null) {
+                      <generic-progress
+                        [hearts]="true"
+                        [value]="v.livesNow"
+                        [max]="v.maxLives"
+                        [label]="'attemptResult.reward.livesLabel' | t"
+                        size="sm"
+                      />
+                      <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
+                    } @else {
+                      <span class="res-num">{{ v.livesNow }}</span>
+                    }
+                  </dd>
+                }
+                <dd class="hint lives-hint">
+                  {{
+                    'attemptResult.reward.lives.' +
+                      (v.lifeOutcome === 'shielded' ? 'unchanged' : v.lifeOutcome) | t
+                  }}
+                </dd>
+              </div>
+              <div class="res coins">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-item-icon kind="coin" [size]="26" />
+                  </span>
+                  {{ 'attemptResult.reward.coinsLabel' | t }}
+                </dt>
+                @if (v.coins === null) {
+                  <dd class="hint">
+                    {{
+                      (v.coinsUnconfirmed
+                        ? 'attemptResult.reward.coins.unconfirmed'
+                        : 'attemptResult.reward.notConfirmed'
+                      ) | t
+                    }}
+                  </dd>
+                } @else if (v.coinsUnavailable) {
+                  <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
+                } @else if (v.coins > 0) {
+                  <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
+                } @else {
+                  <dd class="hint">{{ 'attemptResult.reward.coins.none' | t }}</dd>
+                }
+              </div>
+              <div class="res xp">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-icon name="star" [size]="22" />
+                  </span>
+                  {{ 'attemptResult.reward.xpLabel' | t }}
+                </dt>
+                @if (v.xp === null) {
+                  <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
+                } @else if (v.xp > 0) {
+                  <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
+                } @else {
+                  <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
+                }
+              </div>
+            </dl>
+            <div class="items-col">
+              <h3 class="items-heading">{{ 'attemptResult.reward.items.heading' | t }}</h3>
+              @if (itemsLoading()) {
+                <p class="status">{{ 'attemptResult.reward.items.loading' | t }}</p>
+              } @else if (!items()) {
+                <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
+              } @else if (itemRows().length === 0) {
+                <p class="status items-none">
+                  {{
+                    (items()?.pending
+                      ? 'attemptResult.reward.items.pending'
+                      : 'attemptResult.reward.items.none'
+                    ) | t
+                  }}
+                </p>
+              } @else {
+                <ul class="lines items">
+                  @for (row of itemRows(); track row.item.id) {
+                    <li class="res item">
+                      <span class="res-ico" aria-hidden="true">
+                        <generic-item-icon
+                          [kind]="row.item.art.kind"
+                          [tier]="row.item.art.tier"
+                          [variant]="row.item.art.variant ?? 'default'"
+                          [size]="26"
+                        />
+                      </span>
+                      <span class="item-name">{{ row.item.name ?? (row.nameKey | t) }}</span>
+                      <p class="hint">
+                        {{
+                          row.hintKey
+                            | t
+                              : { left: row.item.remainingUses ?? 0, max: row.item.maxCharges ?? 0 }
+                        }}
+                      </p>
+                    </li>
+                  }
+                </ul>
+                @if (items()?.pending) {
+                  <p class="status">{{ 'attemptResult.reward.items.pending' | t }}</p>
+                }
+              }
+            </div>
+          </div>
+          @if (v.adjusted) {
             <p class="note">{{ 'attemptResult.reward.adjusted' | t }}</p>
           }
         }
@@ -76,25 +207,15 @@ import { TPipe } from '../../../../../core/i18n';
   styles: [
     `
       .reward {
-        margin: 0 0 1rem;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
+        display: grid;
+        gap: var(--space-3);
+        align-content: start;
+        min-width: 0;
       }
 
-      /* Next to the grade: no box of its own, the card around it is the frame. */
-      .reward.inline {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem 0.75rem;
+      .items-heading {
         margin: 0;
-        padding: 0;
-        border: 0;
-      }
-
-      .heading {
-        font-weight: 600;
+        font-size: var(--fs-body);
       }
 
       .status,
@@ -103,74 +224,183 @@ import { TPipe } from '../../../../../core/i18n';
       }
 
       .note {
-        margin-top: 0.5rem;
         font-size: var(--fs-ui);
       }
 
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+      .lines {
+        display: grid;
+        gap: var(--space-2);
         margin: 0;
         padding: 0;
         list-style: none;
       }
 
-      .chip {
-        display: inline-flex;
+      /* The colors of the inventory: gold coins, red lives, blue XP. */
+      .coins {
+        --c: var(--accent-gold);
+        --cf: var(--accent-gold-fill);
+      }
+
+      .lives {
+        --c: var(--accent-danger);
+        --cf: var(--accent-danger-fill);
+      }
+
+      .xp {
+        --c: var(--accent-primary);
+        --cf: var(--accent-primary-fill);
+      }
+
+      /* The same tinted box the inventory draws around each resource. */
+      .res-ico {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+        display: flex;
         align-items: center;
-        gap: 0.4rem;
-        padding: 0.3rem 0.7rem;
-        border-radius: 999px;
+        justify-content: center;
+        width: var(--res-ico-size);
+        height: var(--res-ico-size);
+        color: var(--c);
+        background: color-mix(in srgb, var(--cf) 16%, transparent);
+        border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
+        border-radius: var(--radius-control);
+      }
+
+      .res-num {
+        color: var(--c);
+        font-family: var(--font-display);
+        font-size: var(--fs-h3);
         font-variant-numeric: tabular-nums;
+        line-height: 1.3;
       }
 
-      .chip-coins {
-        color: var(--tpi-warning);
+      /*
+       * One resource, as in the inventory: the icon on the left, its name and its value beside it.
+       * A description list only holds terms and values, so the icon sits inside the term and the
+       * row places it, centered against the lines of text.
+       */
+      .res {
+        --res-ico-size: 2.75rem;
+        position: relative;
+        display: grid;
+        align-content: center;
+        min-block-size: var(--res-ico-size);
+        padding-inline-start: calc(var(--res-ico-size) + var(--space-3));
+        min-width: 0;
       }
 
-      .chip-lives {
-        color: var(--tpi-danger);
+      .res-k {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: var(--fs-micro);
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
       }
 
-      .chip-xp {
-        color: var(--tpi-primary);
+      .res-num,
+      .res-v,
+      .hint,
+      .item-name {
+        display: block;
+        margin: 0;
       }
 
-      .chip.is-debit {
-        color: var(--tpi-danger);
+      /* The resources (lives, coins, XP) one under the other, and the consumed items in a column beside them. */
+      .groups {
+        display: grid;
+        /* The items column has a fixed width, with or without items, so the blocks never move. */
+        grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+        align-items: start;
+        /* 3.4rem: the scale ends at space-7, so two tokens are added (3.5rem). */
+        gap: var(--space-5) calc(var(--space-7) + var(--space-2));
       }
 
-      .chip-label {
-        font-size: var(--fs-ui);
+      /* Room between the lives, the coins and the XP. */
+      .lines.resources {
+        /* 2.25rem: no token between space-6 and space-7, so they are added. */
+        gap: calc(var(--space-6) + var(--space-1));
+        /* Against the items: the resources hug the block on their right, which keeps its place. */
+        justify-self: end;
+        /* A fixed width too, so the gap to the items looks the same whatever the sentences say. */
+        inline-size: min(100%, 15rem);
       }
 
-      @media (prefers-reduced-motion: no-preference) {
-        .chip {
-          animation: reward-pop 600ms ease-out both;
+      .items-col {
+        /* On the right, with a fixed width: a long name breaks into two lines instead of widening the block. */
+        justify-self: end;
+        inline-size: 100%;
+        margin-block-start: calc(-1 * (var(--space-5) + var(--space-1)));
+        display: grid;
+        gap: calc(var(--space-4) + var(--space-1));
+        align-content: start;
+        min-width: 0;
+      }
+
+      /*
+       * Beside the attempt in the summary card (side by side from 60rem, the card's own breakpoint),
+       * the resources start about half a centimetre (1.25rem) above the grade's line. Stacked under
+       * the attempt, or on their own, they keep their place so they never crowd the text above.
+       */
+      @media (width >= 60rem) {
+        :host(.earned) .lines.resources {
+          /* No token for 1.25rem, so two are added. */
+          margin-block-start: calc(-1 * (var(--space-4) + var(--space-1)));
+        }
+      }
+
+      @media (width <= 40rem) {
+        .groups {
+          grid-template-columns: minmax(0, 1fr);
         }
 
-        .chip.is-debit {
-          animation: reward-drop 600ms ease-out both;
+        .lines.resources,
+        .items-col {
+          justify-self: start;
+        }
+
+        .items-col {
+          margin-block-start: 0;
+        }
+      }
+
+      /* Narrow on purpose: the sentence breaks into two lines. */
+      .items-none {
+        max-inline-size: 13rem;
+      }
+
+      .item-name {
+        font-size: var(--fs-body);
+        font-weight: 600;
+      }
+
+      .res-v {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+        min-width: 0;
+      }
+
+      /* The sentence says what happened; it is small because the number and the hearts show it. */
+      .hint {
+        color: var(--text-muted);
+        font-size: var(--fs-micro);
+      }
+
+      /* Each resource and item appears with a short rise; under reduced motion it is simply there. */
+      @media (prefers-reduced-motion: no-preference) {
+        .res {
+          animation: reward-pop 400ms ease-out both;
         }
       }
 
       @keyframes reward-pop {
         from {
           opacity: 0;
-          transform: scale(0.6);
-        }
-
-        to {
-          opacity: 1;
-          transform: scale(1);
-        }
-      }
-
-      @keyframes reward-drop {
-        from {
-          opacity: 0;
-          transform: translateY(-0.5rem);
+          transform: translateY(0.25rem);
         }
 
         to {
@@ -186,8 +416,17 @@ export class AttemptRewardComponent {
   /** The settlement step to show; null while there is nothing to show. */
   readonly step = input<AttemptSettlementStep | null>(null);
 
-  /** Whether it sits next to the grade, without a box of its own and with a "Recompensas:" heading. */
-  readonly inline = input(false);
+  /**
+   * The items the attempt consumed, from Motor's summary of the attempt; null when that summary
+   * could not be read, so the column says the items are unknown.
+   */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
+
+  /** Shown without the result card around it, so it carries its own h2 for the page outline. */
+  readonly standalone = input(false);
 
   /** Whether the settlement is still running, so assistive technology waits for the answer. */
   readonly busy = computed(() => {
@@ -196,9 +435,94 @@ export class AttemptRewardComponent {
   });
 
   /**
-   * Formats a delta with its sign, e.g. "+50" or "-1".
-   * @param value the signed delta
-   * @returns the delta with an explicit sign for gains
+   * The breakdown of a settled, unchanged or late attempt; null for the steps that only have a
+   * status. A late one keeps the same lines and marks only what is not known yet.
+   */
+  readonly view = computed<RewardView | null>(() => {
+    const step = this.step();
+    if (step?.kind === 'timeout') {
+      return {
+        coins: null,
+        xp: step.xp ?? null,
+        adjusted: false,
+        lifeOutcome: lifeOutcomeWithItems(
+          step.lifeOutcome ?? 'unknown',
+          step.verdict ?? 'unknown',
+          this.items()?.consumed ?? [],
+        ),
+        livesNow: step.livesNow ?? null,
+        maxLives: step.maxLives ?? null,
+        coinsUnavailable: false,
+        coinsUnconfirmed: step.reason === 'unconfirmed',
+      };
+    }
+    if (step?.kind !== 'settled' && step?.kind !== 'nothing') return null;
+    // A shield Motor named only after the settlement's last read still explains the kept life.
+    const lifeOutcome = lifeOutcomeWithItems(
+      step.lifeOutcome,
+      step.verdict,
+      this.items()?.consumed ?? [],
+    );
+    // Experience Motor did not report (it hides it with the grade) is unconfirmed, never "no XP".
+    return step.kind === 'settled'
+      ? {
+          coins: step.coins,
+          xp: step.xp ?? null,
+          adjusted: step.adjusted,
+          lifeOutcome,
+          livesNow: step.livesNow,
+          maxLives: step.maxLives,
+          coinsUnavailable: step.coinsUnavailable === true,
+          coinsUnconfirmed: false,
+        }
+      : {
+          coins: 0,
+          xp: step.xp ?? null,
+          adjusted: false,
+          lifeOutcome,
+          livesNow: step.livesNow,
+          maxLives: step.maxLives,
+          coinsUnavailable: step.coinsUnavailable === true,
+          coinsUnconfirmed: false,
+        };
+  });
+
+  /**
+   * The status of a late answer, naming only what is missing: the coins are never confirmed then,
+   * and the lives only when their line cannot say what happened. A 404 (`unconfirmed`) will not
+   * heal by waiting, so it says they could not be confirmed instead of "not arrived yet".
+   */
+  readonly timeoutStatus = computed(() => {
+    const step = this.step();
+    const base =
+      step?.kind === 'timeout' && step.reason === 'unconfirmed' ? 'unconfirmed' : 'timeout';
+    const livesKnown = this.view()?.lifeOutcome !== 'unknown';
+    return `attemptResult.reward.${base}${livesKnown ? 'Coins' : ''}`;
+  });
+
+  /** The consumed items, each with its name to fall back on and the sentence of what it did. */
+  readonly itemRows = computed<ItemRow[]>(() => {
+    const shielded = this.view()?.lifeOutcome === 'shielded';
+    return (this.items()?.consumed ?? []).map(item => ({
+      item,
+      nameKey: Object.hasOwn(ITEM_RECAP_KINDS, item.effect)
+        ? `challengeItemRecap.itemNames.${item.effect}`
+        : 'challengeItemRecap.itemUsed',
+      hintKey:
+        shielded && item.effect === ABSORB_FAILURE_EFFECT
+          ? 'attemptResult.reward.lives.shielded'
+          : item.remainingUses === 0
+            ? 'attemptResult.reward.items.consumed'
+            : item.remainingUses !== null && item.maxCharges !== null
+              ? 'attemptResult.reward.items.charge'
+              : 'attemptResult.reward.items.used',
+    }));
+  });
+
+  /**
+   * Formats a gain with its sign, e.g. "+50".
+   * @param value the gain
+   * @returns the gain with an explicit sign
    */
   signed(value: number): string {
     return value > 0 ? `+${value}` : `${value}`;

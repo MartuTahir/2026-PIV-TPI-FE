@@ -63,12 +63,12 @@
                     </div>
                   }
                 </dl>
-                @if (challenge.itemsAllowed || challenge.llmAllowed) {
+                @if (itemsAllowed() || llmAllowed()) {
                   <ul class="helpers">
-                    @if (challenge.itemsAllowed) {
+                    @if (itemsAllowed()) {
                       <li data-helper="items">{{ 'courses.challengeIntro.itemsAllowed' | t }}</li>
                     }
-                    @if (challenge.llmAllowed) {
+                    @if (llmAllowed()) {
                       <li data-helper="llm">{{ 'courses.challengeIntro.llmAllowed' | t }}</li>
                     }
                   </ul>
@@ -112,6 +112,8 @@
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
+  [blocked]="entryBlocked()"
+  [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

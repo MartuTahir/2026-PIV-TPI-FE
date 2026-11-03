@@ -697,6 +697,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           {
             ...toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
             ...(rule ? toBackendRuleTreeBody(rule) : {}),
+            // Read only on the create, in the same transaction as the rule: a node that has to
+            // wait is never startable, not even between two requests.
+            ...(dto.available !== undefined ? { available: dto.available } : {}),
           },
           quietRequest(),
         );

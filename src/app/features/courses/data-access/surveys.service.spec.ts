@@ -94,6 +94,19 @@ describe('SurveysService', () => {
     expect(service.pendingSurveys()[0].cohortId).toBe('c-202');
   });
 
+  it('reuses a pending survey response only within the same navigation', () => {
+    const results: PendingSurvey[][] = [];
+    service.refreshPendingSurveys(10).subscribe(value => results.push(value));
+    service.refreshPendingSurveys(10).subscribe(value => results.push(value));
+    httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+    service.refreshPendingSurveys(10).subscribe(value => results.push(value));
+    httpMock.expectNone('/api/course/students/me/pending-surveys');
+    expect(results).toEqual([[], [], []]);
+
+    service.refreshPendingSurveys(11).subscribe();
+    httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+  });
+
   it('refreshPendingSurveys propagates the error on failure', () => {
     let receivedError: unknown;
     service.refreshPendingSurveys().subscribe({

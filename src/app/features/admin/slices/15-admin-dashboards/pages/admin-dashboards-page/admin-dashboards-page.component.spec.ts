@@ -394,7 +394,8 @@ describe('AdminDashboardsPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const kpis = host.querySelector<HTMLElement>('#admin-dashboards-panel-market .kpi-grid');
     expect(kpis?.textContent).toContain('Monedas gastadas');
-    expect(kpis?.textContent).toContain('3000');
+    // The regional number format groups thousands (develop: system-settings-number-format).
+    expect(kpis?.textContent).toContain('3.000');
     // Market reports neither total sales, gross revenue nor active offers.
     expect(kpis?.textContent).not.toContain('Ventas totales');
     expect(kpis?.textContent).not.toContain('Ingresos brutos');
@@ -626,6 +627,189 @@ describe('AdminDashboardsPageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
       ).map(el => el.textContent?.trim());
       expect(values.at(-1)).toBe('60%');
+    });
+
+    it('stickinessRatio_whenLast30dZeroOrNull_returnsNull', () => {
+      // GIVEN
+      fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
+        of<UserMetricsData>({
+          totalUsers: 10,
+          activeUsers: 5,
+          roleDistribution: [
+            { label: 'STUDENT', value: 3 },
+            { label: 'PROFESSOR', value: 2 },
+            { label: 'GESTOR', value: 1 },
+            { label: 'ADMIN', value: 4 },
+          ],
+          statusDistribution: [{ label: 'UNKNOWN_STATUS', value: 5 }],
+          activeLast24h: 0,
+          activeLast7d: 0,
+          activeLast30d: 0,
+          twoFactorEnabledPct: null,
+          signups: [{ period: '2026-11', count: 5 }],
+        });
+
+      // WHEN
+      component.onTabSelected('users');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.stickinessRatio()).toBeNull();
+      expect(component.studentsCount()).toBe(3);
+      expect(component.professorsCount()).toBe(2);
+      expect(component.gestorsCount()).toBe(1);
+      expect(component.adminsCount()).toBe(4);
+    });
+
+    it('userActivityWindowChartPoints_populatesOnlyPositiveValues', () => {
+      // GIVEN
+      fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
+        of<UserMetricsData>({
+          totalUsers: 20,
+          activeUsers: 10,
+          roleDistribution: [],
+          statusDistribution: [],
+          activeLast24h: 5,
+          activeLast7d: 0,
+          activeLast30d: 15,
+          twoFactorEnabledPct: null,
+          signups: [{ period: '2026-11', count: 10 }],
+        });
+
+      // WHEN
+      component.onTabSelected('users');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      const points = component.userActivityWindowChartPoints();
+      expect(points.length).toBe(2);
+      expect(points[0].value).toBe(5);
+      expect(points[1].value).toBe(15);
+    });
+  });
+
+  describe('market and course status branches', () => {
+    it('avgTicketAndOrderSuccessRate_calculatesExpectedRatios', () => {
+      // GIVEN
+      fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
+        of<MarketMetricsData>({
+          status: 'OK',
+          coursesWithSales: 2,
+          coinsSpent: 75,
+          confirmedOrders: 3,
+          failedOrders: 1,
+          orderStatusDistribution: [
+            { label: 'CONFIRMED', value: 3 },
+            { label: 'UNKNOWN_ORDER_STATUS', value: 1 },
+          ],
+        });
+
+      // WHEN
+      component.onTabSelected('market');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.avgTicket()).toBe(25);
+      expect(component.orderSuccessRate()).toBe(75);
+      const points = component.marketChartPoints();
+      expect(points.length).toBe(2);
+      expect(points[1].label).toBe('UNKNOWN_ORDER_STATUS');
+    });
+
+    it('avgTicketAndOrderSuccessRate_whenZeroTotals_returnNull', () => {
+      // GIVEN
+      fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
+        of<MarketMetricsData>({
+          status: 'OK',
+          coursesWithSales: 0,
+          coinsSpent: 0,
+          confirmedOrders: 0,
+          failedOrders: 0,
+          orderStatusDistribution: [],
+        });
+
+      // WHEN
+      component.onTabSelected('market');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.avgTicket()).toBeNull();
+      expect(component.orderSuccessRate()).toBeNull();
+    });
+
+    it('courseStatuses_normalizedTranslationsCoverSpanishAndFallback', () => {
+      // GIVEN
+      fakeDashboardsService.getCourseMetrics = (): Observable<CourseMetricsData> =>
+        of<CourseMetricsData>({
+          totalCourses: 10,
+          activeCourses: 0,
+          plannedCourses: 0,
+          finishedCourses: 0,
+          statusDistribution: [
+            { label: 'ACTIVOS', value: 2 },
+            { label: 'PLANIFICADOS', value: 3 },
+            { label: 'FINALIZADOS', value: 4 },
+            { label: 'CUSTOM_STATUS', value: 1 },
+          ],
+          totalEnrollments: 0,
+          activeEnrollments: 0,
+          totalProfessors: 0,
+        });
+
+      // WHEN
+      component.onTabSelected('courses');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      const points = component.courseChartPoints();
+      expect(points.length).toBe(4);
+      expect(points[3].label).toBe('CUSTOM_STATUS');
+      expect(component.avgEnrollmentsPerCourse()).toBe(0);
+      expect(component.studentsPerProfessor()).toBeNull();
+    });
+
+    it('resetDates_callsResetFiltersAndRestoresDefaults', () => {
+      // GIVEN
+      component.setFromDate('2026-01-01');
+      component.setToDate('2026-01-05');
+      component.setCourseId('c-test');
+
+      // WHEN
+      component.resetDates();
+
+      // THEN
+      expect(component.fromDate()).toBe(weekAgoIsoDate());
+      expect(component.toDate()).toBe(todayIsoDate());
+      expect(component.selectedCourseId()).toBe('');
+    });
+
+    it('onTabSelected_withInvalidTabId_doesNotChangeSelectedTab', () => {
+      // GIVEN
+      expect(component.selectedTab()).toBe('courses');
+
+      // WHEN
+      component.onTabSelected('invalid-tab-id');
+
+      // THEN
+      expect(component.selectedTab()).toBe('courses');
+    });
+
+    it('refreshToday_updatesTodaySignal', () => {
+      // GIVEN & WHEN
+      component.refreshToday();
+
+      // THEN
+      expect(component.today()).toBe(todayIsoDate());
     });
   });
 });
