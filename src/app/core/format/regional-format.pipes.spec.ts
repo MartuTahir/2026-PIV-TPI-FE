@@ -16,6 +16,8 @@ import { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regi
   template: `
     <span class="date-time">{{ instant | appDateTime }}</span>
     <span class="date">{{ instant | appDate }}</span>
+    <span class="civil">{{ midnightUtc | appDate: 'UTC' }}</span>
+    <span class="civil-system">{{ midnightUtc | appDate }}</span>
     <span class="time">{{ instant | appTime }}</span>
     <span class="number">{{ amount | appNumber: '1.2-2' }}</span>
     <span class="empty">{{ missing | appDateTime }}</span>
@@ -23,6 +25,7 @@ import { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regi
 })
 class HostComponent {
   readonly instant = '2026-10-20T17:30:00Z';
+  readonly midnightUtc = '2026-10-20T00:00:00Z';
   readonly amount = 1234.5;
   readonly missing = null;
 }
@@ -44,6 +47,9 @@ describe('regional format pipes', () => {
     expect(text('.date')).toBe('20/10/2026');
     expect(text('.time')).toBe('14:30');
     expect(text('.number')).toBe('1.234,50');
+    // a date stored as midnight UTC keeps its day only when the pipe reads it in UTC
+    expect(text('.civil')).toBe('20/10/2026');
+    expect(text('.civil-system')).toBe('19/10/2026');
     expect(text('.empty')).toBe('');
 
     settings.settings.set({
