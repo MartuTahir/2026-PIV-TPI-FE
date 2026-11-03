@@ -58,6 +58,13 @@
               [height]="240"
             />
           </div>
+        } @else if (!hasUsage()) {
+          <div class="empty-container">
+            <generic-empty-state
+              [title]="'dashboards.course.summary.ai.noData.title' | t"
+              [description]="'dashboards.course.summary.ai.noData.description' | t"
+            />
+          </div>
         }
       </generic-card>
     </section>
