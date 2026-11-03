@@ -546,9 +546,20 @@ export class SectionResourcesContainerComponent {
     );
   }
 
-  /** Opens the student's attempt history without starting or resuming an attempt. */
-  viewAttempts(): void {
-    void this.router.navigate(['/attempts']);
+  /**
+   * Opens the student's attempts of this course with the attempts of the challenge already open
+   * (the eye of its card), without starting or resuming an attempt.
+   * @param node the challenge node whose attempts the student asked for
+   */
+  viewAttempts(node: Activity): void {
+    const courseId = this.courseCohortId();
+    if (!courseId || !node.challengeId) {
+      void this.router.navigate(['/attempts']);
+      return;
+    }
+    void this.router.navigate(['/courses', courseId, 'progress', 'attempts'], {
+      queryParams: { challengeId: node.challengeId },
+    });
   }
 
   /**

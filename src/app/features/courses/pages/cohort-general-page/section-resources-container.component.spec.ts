@@ -602,7 +602,9 @@ describe('SectionResourcesContainerComponent', () => {
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Ver mis intentos'))
         ?.click();
-      expect(navigate).toHaveBeenCalledWith(['/attempts']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'progress', 'attempts'], {
+        queryParams: { challengeId: passedNode.challengeId },
+      });
       expect(attempts.open).not.toHaveBeenCalled();
 
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
