@@ -62,6 +62,7 @@ describe('ProfessorCharacterService', () => {
 
     const req = httpTesting.expectOne('/api/roadmap/professors/me/character');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       data: {
         professor_id: 'user-prof-1',
@@ -106,6 +107,7 @@ describe('ProfessorCharacterService', () => {
 
     const req = httpTesting.expectOne('/api/roadmap/cohorts/cohort-123/professors/characters');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       data: [
         {
@@ -127,6 +129,7 @@ describe('ProfessorCharacterService', () => {
 
     const req = httpTesting.expectOne('/api/roadmap/cohorts/cohort-camel/professors/characters');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       data: [
         {

@@ -32,6 +32,7 @@ export class ProfessorCharacterService {
     return this.http
       .get<ApiResponse<BackendProfessorCharacter> | BackendProfessorCharacter>(
         `${this.basePath}/professors/me/character`,
+        { context: skipErrorToast() },
       )
       .pipe(
         map(res => this.adapt(res, true)),
@@ -63,6 +64,7 @@ export class ProfessorCharacterService {
     return this.http
       .get<ApiResponse<BackendProfessorCharacter[]> | BackendProfessorCharacter[]>(
         `${this.basePath}/cohorts/${courseCohortId}/professors/characters`,
+        { context: skipErrorToast() },
       )
       .pipe(
         map(res => {
