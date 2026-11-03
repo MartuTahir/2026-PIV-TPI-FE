@@ -6,6 +6,22 @@ import { MockChestGame, type ChestGame } from '../../domain/chest-game';
 import { AssetCacheService } from '../../engine/asset-cache.service';
 import { ChestGameComponent } from './chest-game.component';
 
+async function mountWithStub(stubGame: ChestGame): Promise<ComponentFixture<ChestGameComponent>> {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      provideSpanishI18n(),
+      { provide: AssetCacheService, useValue: { load: vi.fn() } },
+      { provide: CHEST_GAME, useValue: stubGame },
+    ],
+  });
+  const fixture = TestBed.createComponent(ChestGameComponent);
+  fixture.componentRef.setInput('courseId', 'course-a');
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return fixture;
+}
+
 describe('ChestGameComponent', () => {
   let fixture: ComponentFixture<ChestGameComponent>;
 
@@ -79,43 +95,32 @@ describe('ChestGameComponent', () => {
   it('renders confirmed reward banner when game is won', async () => {
     const stubGame: ChestGame = {
       open: vi.fn().mockResolvedValue({
-        attempt_id: 'att-1',
+        attemptId: 'att-1',
         cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
       }),
-      begin: vi.fn().mockResolvedValue({ card_count: 28 }),
+      begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
       pick: vi
         .fn()
         .mockResolvedValueOnce({
           state: 'FIRST',
           symbol: 'kotlin',
-          reward: { status: 'NONE', amount: 0 },
+          reward: { status: 'NONE', amount: null },
         })
         .mockResolvedValueOnce({
           state: 'WON',
           symbol: 'kotlin',
-          reward: { status: 'CONFIRMED', amount: 2, balance_after: 10 },
+          reward: { status: 'CONFIRMED', amount: 2, balanceAfter: 10 },
         }),
       getAttempt: vi.fn(),
       getStatus: vi.fn(),
       close: vi.fn(),
     };
 
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        { provide: AssetCacheService, useValue: { load: vi.fn() } },
-        { provide: CHEST_GAME, useValue: stubGame },
-      ],
-    });
-    const wonFixture = TestBed.createComponent(ChestGameComponent);
-    wonFixture.componentRef.setInput('courseId', 'course-a');
+    const wonFixture = await mountWithStub(stubGame);
     let wonEmitted = false;
     wonFixture.componentInstance.won.subscribe(() => {
       wonEmitted = true;
     });
-    await wonFixture.whenStable();
-    wonFixture.detectChanges();
 
     vi.useFakeTimers();
     try {
@@ -141,19 +146,141 @@ describe('ChestGameComponent', () => {
     }
   });
 
-  it('handles pending reward and polls until confirmed', async () => {
+  it('renders defeat callout without emitting won when second pick returns LOST', async () => {
     const stubGame: ChestGame = {
       open: vi.fn().mockResolvedValue({
-        attempt_id: 'att-pending',
+        attemptId: 'att-lost',
         cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
       }),
-      begin: vi.fn().mockResolvedValue({ card_count: 28 }),
+      begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
       pick: vi
         .fn()
         .mockResolvedValueOnce({
           state: 'FIRST',
           symbol: 'kotlin',
-          reward: { status: 'NONE', amount: 0 },
+          reward: { status: 'NONE', amount: null },
+        })
+        .mockResolvedValueOnce({
+          state: 'LOST',
+          symbol: 'rust',
+          reward: { status: 'NONE', amount: null },
+        }),
+      getAttempt: vi.fn(),
+      getStatus: vi.fn(),
+      close: vi.fn(),
+    };
+
+    const lostFixture = await mountWithStub(stubGame);
+    let wonEmitted = false;
+    lostFixture.componentInstance.won.subscribe(() => {
+      wonEmitted = true;
+    });
+
+    vi.useFakeTimers();
+    try {
+      const root = lostFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      lostFixture.detectChanges();
+
+      const cards = root.querySelectorAll<HTMLButtonElement>('.chest-card');
+      cards[0].click();
+      await vi.advanceTimersByTimeAsync(0);
+      lostFixture.detectChanges();
+
+      cards[1].click();
+      await vi.runAllTimersAsync();
+      lostFixture.detectChanges();
+
+      expect(wonEmitted).toBe(false);
+      expect(root.textContent).toContain('Esta vez no salió');
+      expect(root.textContent).toContain('Volver a la isla');
+      expect(stubGame.getAttempt).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('transitions to error state with retry hint when begin() fails', async () => {
+    const stubGame: ChestGame = {
+      open: vi.fn().mockResolvedValue({
+        attemptId: 'att-begin-err',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      begin: vi.fn().mockRejectedValue(new Error('Network error on start')),
+      pick: vi.fn(),
+      getAttempt: vi.fn(),
+      getStatus: vi.fn(),
+      close: vi.fn(),
+    };
+
+    const errFixture = await mountWithStub(stubGame);
+
+    vi.useFakeTimers();
+    try {
+      const root = errFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      errFixture.detectChanges();
+
+      expect(root.textContent).toContain(
+        'Volvé a la isla y abrí el cofre para intentarlo de nuevo.',
+      );
+      expect(root.textContent).toContain('Volver a la isla');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('transitions to error state with retry hint when pick() fails', async () => {
+    const stubGame: ChestGame = {
+      open: vi.fn().mockResolvedValue({
+        attemptId: 'att-pick-err',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
+      pick: vi.fn().mockRejectedValue(new Error('Network error on pick')),
+      getAttempt: vi.fn(),
+      getStatus: vi.fn(),
+      close: vi.fn(),
+    };
+
+    const errFixture = await mountWithStub(stubGame);
+
+    vi.useFakeTimers();
+    try {
+      const root = errFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      errFixture.detectChanges();
+
+      const cards = root.querySelectorAll<HTMLButtonElement>('.chest-card');
+      cards[0].click();
+      await vi.runAllTimersAsync();
+      errFixture.detectChanges();
+
+      expect(root.textContent).toContain(
+        'Volvé a la isla y abrí el cofre para intentarlo de nuevo.',
+      );
+      expect(root.textContent).toContain('Volver a la isla');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles pending reward and polls until confirmed', async () => {
+    const stubGame: ChestGame = {
+      open: vi.fn().mockResolvedValue({
+        attemptId: 'att-pending',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
+      pick: vi
+        .fn()
+        .mockResolvedValueOnce({
+          state: 'FIRST',
+          symbol: 'kotlin',
+          reward: { status: 'NONE', amount: null },
         })
         .mockResolvedValueOnce({
           state: 'WON',
@@ -162,24 +289,13 @@ describe('ChestGameComponent', () => {
         }),
       getAttempt: vi.fn().mockResolvedValue({
         state: 'WON',
-        reward: { status: 'CONFIRMED', amount: 2, balance_after: 12 },
+        reward: { status: 'CONFIRMED', amount: 2, balanceAfter: 12 },
       }),
       getStatus: vi.fn(),
       close: vi.fn(),
     };
 
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        { provide: AssetCacheService, useValue: { load: vi.fn() } },
-        { provide: CHEST_GAME, useValue: stubGame },
-      ],
-    });
-    const pendingFixture = TestBed.createComponent(ChestGameComponent);
-    pendingFixture.componentRef.setInput('courseId', 'course-a');
-    await pendingFixture.whenStable();
-    pendingFixture.detectChanges();
+    const pendingFixture = await mountWithStub(stubGame);
 
     vi.useFakeTimers();
     try {
@@ -194,14 +310,11 @@ describe('ChestGameComponent', () => {
       pendingFixture.detectChanges();
 
       cards[1].click();
-      // Wait for pick revealing animation
       await vi.advanceTimersByTimeAsync(700);
       pendingFixture.detectChanges();
 
-      // At this point status is PENDING
       expect(root.textContent).toContain('Acreditando tus monedas en tu cuenta…');
 
-      // Now advance timer to trigger pollReward interval
       await vi.advanceTimersByTimeAsync(1600);
       pendingFixture.detectChanges();
 
@@ -212,13 +325,68 @@ describe('ChestGameComponent', () => {
     }
   });
 
-  it('does not render credited coins when reward amount is null on PENDING or FAILED states', async () => {
+  it('keeps PENDING status with delayed settlement notice after exhausting all 8 poll attempts', async () => {
     const stubGame: ChestGame = {
       open: vi.fn().mockResolvedValue({
-        attempt_id: 'att-failed',
+        attemptId: 'att-still-pending',
         cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
       }),
-      begin: vi.fn().mockResolvedValue({ card_count: 28 }),
+      begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
+      pick: vi
+        .fn()
+        .mockResolvedValueOnce({
+          state: 'FIRST',
+          symbol: 'kotlin',
+          reward: { status: 'NONE', amount: null },
+        })
+        .mockResolvedValueOnce({
+          state: 'WON',
+          symbol: 'kotlin',
+          reward: { status: 'PENDING', amount: 2 },
+        }),
+      getAttempt: vi.fn().mockResolvedValue({
+        state: 'WON',
+        reward: { status: 'PENDING', amount: 2 },
+      }),
+      getStatus: vi.fn(),
+      close: vi.fn(),
+    };
+
+    const stillPendingFixture = await mountWithStub(stubGame);
+
+    vi.useFakeTimers();
+    try {
+      const root = stillPendingFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      stillPendingFixture.detectChanges();
+
+      const cards = root.querySelectorAll<HTMLButtonElement>('.chest-card');
+      cards[0].click();
+      await vi.advanceTimersByTimeAsync(0);
+      stillPendingFixture.detectChanges();
+
+      cards[1].click();
+      await vi.runAllTimersAsync();
+      stillPendingFixture.detectChanges();
+
+      expect(stubGame.getAttempt).toHaveBeenCalledTimes(8);
+      expect(root.textContent).toContain('Tu premio quedó registrado y se acreditará en breve.');
+      expect(root.textContent).not.toContain(
+        'No se pudieron acreditar las monedas en este momento.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not render credited coins when backend returns FAILED or null amount', async () => {
+    const stubGame: ChestGame = {
+      open: vi.fn().mockResolvedValue({
+        attemptId: 'att-failed',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
       pick: vi
         .fn()
         .mockResolvedValueOnce({
@@ -239,18 +407,7 @@ describe('ChestGameComponent', () => {
       close: vi.fn(),
     };
 
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        { provide: AssetCacheService, useValue: { load: vi.fn() } },
-        { provide: CHEST_GAME, useValue: stubGame },
-      ],
-    });
-    const failedFixture = TestBed.createComponent(ChestGameComponent);
-    failedFixture.componentRef.setInput('courseId', 'course-a');
-    await failedFixture.whenStable();
-    failedFixture.detectChanges();
+    const failedFixture = await mountWithStub(stubGame);
 
     vi.useFakeTimers();
     try {
@@ -274,6 +431,7 @@ describe('ChestGameComponent', () => {
       await vi.advanceTimersByTimeAsync(1600);
       failedFixture.detectChanges();
 
+      expect(root.textContent).toContain('No se pudieron acreditar las monedas en este momento.');
       expect(root.textContent).not.toContain('Se acreditaron');
     } finally {
       vi.useRealTimers();

@@ -601,8 +601,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly formattedCooldownTime = computed(() => {
     const status = this.chestStatus();
-    if (!status || status.cooldown_remaining_seconds <= 0) return '';
-    const totalSec = status.cooldown_remaining_seconds;
+    if (!status || status.cooldownRemainingSeconds <= 0) return '';
+    const totalSec = status.cooldownRemainingSeconds;
     const hours = Math.floor(totalSec / 3600);
     const minutes = Math.floor((totalSec % 3600) / 60);
     if (hours > 0) {

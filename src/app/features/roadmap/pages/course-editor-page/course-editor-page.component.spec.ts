@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { CourseChestConfigService } from '../../data-access/chest-game/course-chest-config.service';
+import type { CourseChestConfig } from '../../domain/chest-game';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from '../../data-access/roadmap/roadmap-selection';
@@ -36,13 +37,13 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
         {
           provide: CourseChestConfigService,
           useValue: {
-            fetch: () =>
+            fetch: (): Observable<CourseChestConfig> =>
               of({
                 enabled: true,
-                reward_coins: 2,
-                cooldown_hours: 6,
-                jitter_percent: 25,
-                expiration_hours: null,
+                rewardCoins: 2,
+                cooldownHours: 6,
+                jitterPercent: 25,
+                expirationHours: null,
               }),
             save: vi.fn(),
           },

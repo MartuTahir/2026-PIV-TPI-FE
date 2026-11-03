@@ -22,11 +22,11 @@
         @if (reward(); as r) {
           @if (r.status === 'CONFIRMED' && r.amount !== null && r.amount !== undefined) {
             <generic-callout tone="success" [live]="true">
-              @if (r.balance_after !== undefined) {
+              @if (r.balanceAfter !== undefined) {
                 <p>
                   {{
                     'chestGame.rewardConfirmedWithBalance'
-                      | t: { amount: r.amount, balance: r.balance_after }
+                      | t: { amount: r.amount, balance: r.balanceAfter }
                   }}
                 </p>
               } @else {
@@ -35,7 +35,12 @@
             </generic-callout>
           } @else if (r.status === 'PENDING') {
             <generic-callout tone="info" [live]="true">
-              <p>{{ 'chestGame.rewardPending' | t }}</p>
+              <p>
+                {{
+                  (pollExhausted() ? 'chestGame.rewardPendingDelayed' : 'chestGame.rewardPending')
+                    | t
+                }}
+              </p>
             </generic-callout>
           } @else if (r.status === 'FAILED') {
             <generic-callout tone="danger" [live]="true">

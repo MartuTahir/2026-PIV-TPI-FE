@@ -17,10 +17,10 @@ describe('CourseChestSettingsComponent', () => {
 
   const defaultConfig: CourseChestConfig = {
     enabled: true,
-    reward_coins: 2,
-    cooldown_hours: 6,
-    jitter_percent: 25,
-    expiration_hours: null,
+    rewardCoins: 2,
+    cooldownHours: 6,
+    jitterPercent: 25,
+    expirationHours: null,
   };
 
   beforeEach(() => {
@@ -41,7 +41,10 @@ describe('CourseChestSettingsComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  function render(courseId = 'course-123') {
+  function render(courseId = 'course-123'): {
+    component: CourseChestSettingsComponent;
+    el: HTMLElement;
+  } {
     fixture = TestBed.createComponent(CourseChestSettingsComponent);
     fixture.componentRef.setInput('courseId', courseId);
     fixture.detectChanges();
@@ -56,7 +59,6 @@ describe('CourseChestSettingsComponent', () => {
     await fixture.whenStable();
 
     expect(configService.fetch).toHaveBeenCalledWith('course-123');
-    // Access protected signals for assertions
     const protectedComp = component as unknown as {
       enabled: () => boolean;
       rewardCoins: () => number;
@@ -104,9 +106,9 @@ describe('CourseChestSettingsComponent', () => {
 
     expect(configService.save).toHaveBeenCalledWith('course-123', {
       enabled: true,
-      reward_coins: 4,
-      cooldown_hours: 6,
-      expiration_hours: null,
+      rewardCoins: 4,
+      cooldownHours: 6,
+      expirationHours: null,
     });
     expect(toastService.show).toHaveBeenCalledWith('success', expect.any(String));
   });

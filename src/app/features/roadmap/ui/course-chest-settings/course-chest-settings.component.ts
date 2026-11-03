@@ -74,10 +74,10 @@ export class CourseChestSettingsComponent {
         untracked(() => {
           this.initialLoaded.set(config);
           this.enabled.set(config.enabled);
-          this.rewardCoins.set(config.reward_coins);
-          this.cooldownHours.set(config.cooldown_hours);
-          this.hasExpiration.set(config.expiration_hours !== null && config.expiration_hours > 0);
-          this.expirationHours.set(config.expiration_hours ?? DEFAULT_EXPIRATION_HOURS);
+          this.rewardCoins.set(config.rewardCoins);
+          this.cooldownHours.set(config.cooldownHours);
+          this.hasExpiration.set(config.expirationHours !== null && config.expirationHours > 0);
+          this.expirationHours.set(config.expirationHours ?? DEFAULT_EXPIRATION_HOURS);
         });
       }
     });
@@ -89,9 +89,9 @@ export class CourseChestSettingsComponent {
     const currentExp = this.hasExpiration() ? this.expirationHours() : null;
     return (
       this.enabled() !== initial.enabled ||
-      this.rewardCoins() !== initial.reward_coins ||
-      this.cooldownHours() !== initial.cooldown_hours ||
-      currentExp !== initial.expiration_hours
+      this.rewardCoins() !== initial.rewardCoins ||
+      this.cooldownHours() !== initial.cooldownHours ||
+      currentExp !== initial.expirationHours
     );
   });
 
@@ -125,9 +125,9 @@ export class CourseChestSettingsComponent {
 
     const payload: SaveChestConfigRequest = {
       enabled: this.enabled(),
-      reward_coins: this.rewardCoins(),
-      cooldown_hours: this.cooldownHours(),
-      expiration_hours: this.hasExpiration() ? this.expirationHours() : null,
+      rewardCoins: this.rewardCoins(),
+      cooldownHours: this.cooldownHours(),
+      expirationHours: this.hasExpiration() ? this.expirationHours() : null,
     };
 
     this.configService.save(this.courseId(), payload).subscribe({

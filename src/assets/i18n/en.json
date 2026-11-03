@@ -36109,6 +36109,7 @@
     "rewardConfirmed": "{{ amount }} coins have been credited to your account.",
     "rewardConfirmedWithBalance": "{{ amount }} coins have been credited to your account. Current balance: {{ balance }}.",
     "rewardPending": "Crediting your coins to your account…",
+    "rewardPendingDelayed": "Your reward has been recorded and will be credited shortly.",
     "rewardFailed": "Could not credit coins at this time.",
     "cooldownActive": "Chest cooling down. Next attempt in {{ time }}.",
     "disabled": "Chest is disabled in this course."

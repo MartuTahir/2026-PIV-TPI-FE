@@ -5,15 +5,20 @@ import { skipErrorToast } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type { CourseChestConfig } from '../../domain/chest-game';
 
+/**
+ * Request DTO in camelCase; `caseConverterInterceptor` converts keys to snake_case
+ * (`reward_coins`, `cooldown_hours`, `expiration_hours`) on the wire.
+ */
 export interface SaveChestConfigRequest {
   enabled: boolean;
-  reward_coins: number;
-  cooldown_hours: number;
-  expiration_hours: number | null;
+  rewardCoins: number;
+  cooldownHours: number;
+  expirationHours: number | null;
 }
 
 /**
  * Service to manage teacher configuration for the course chest game.
+ * Responses arrive in camelCase after `caseConverterInterceptor` (same wire convention as `HttpRoadmapAdapter`).
  */
 @Injectable({
   providedIn: 'root',

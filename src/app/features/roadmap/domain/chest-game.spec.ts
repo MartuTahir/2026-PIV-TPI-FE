@@ -14,84 +14,76 @@ describe('matching chest backend-aligned mock', () => {
     }
   });
 
-  it('begins returning card_count without leaking card symbols', async () => {
+  it('begins returning cardCount without leaking card symbols', async () => {
     const game = new MockChestGame();
     const attempt = await game.open(courseId);
-    const start = await game.begin(courseId, attempt.attempt_id);
-    expect(start).toEqual({ card_count: 28 });
+    const start = await game.begin(courseId, attempt.attemptId);
+    expect(start).toEqual({ cardCount: 28 });
   });
 
   it('awards confirmed reward on matching second pick and tracks balance', async () => {
     const game = new MockChestGame();
     const attempt = await game.open(courseId);
-    await game.begin(courseId, attempt.attempt_id);
+    await game.begin(courseId, attempt.attemptId);
 
-    // Pick first card
-    const firstPick = await game.pick(courseId, attempt.attempt_id, 0);
+    const firstPick = await game.pick(courseId, attempt.attemptId, 0);
     expect(firstPick.state).toBe('FIRST');
     expect(typeof firstPick.symbol).toBe('string');
     expect(firstPick.reward).toEqual({ status: 'NONE', amount: null });
 
-    // Repeated pick of the first card remains FIRST
-    expect((await game.pick(courseId, attempt.attempt_id, 0)).state).toBe('FIRST');
+    expect((await game.pick(courseId, attempt.attemptId, 0)).state).toBe('FIRST');
 
-    // Find the matching card index by checking the underlying cards
-    // or picking until match/mismatch
-    // We can inspect attempt through picking or using internal map for test assertion
     const internalAttempt = (
       game as unknown as { attempts: Map<string, { cards: { symbol: string }[] }> }
-    ).attempts.get(attempt.attempt_id)!;
+    ).attempts.get(attempt.attemptId)!;
     const secondIndex = internalAttempt.cards.findIndex(
       (card, idx) => idx > 0 && card.symbol === firstPick.symbol,
     );
 
-    const winResult = await game.pick(courseId, attempt.attempt_id, secondIndex);
+    const winResult = await game.pick(courseId, attempt.attemptId, secondIndex);
     expect(winResult.state).toBe('WON');
     expect(winResult.symbol).toBe(firstPick.symbol);
-    expect(winResult.reward).toEqual({ status: 'CONFIRMED', amount: 2, balance_after: 2 });
+    expect(winResult.reward).toEqual({ status: 'CONFIRMED', amount: 2, balanceAfter: 2 });
 
-    // Idempotent result on subsequent picks
-    expect(await game.pick(courseId, attempt.attempt_id, secondIndex)).toEqual(winResult);
-    expect(await game.pick(courseId, attempt.attempt_id, 1)).toEqual(winResult);
+    expect(await game.pick(courseId, attempt.attemptId, secondIndex)).toEqual(winResult);
+    expect(await game.pick(courseId, attempt.attemptId, 1)).toEqual(winResult);
 
-    // getAttempt returns state and reward
-    const details = await game.getAttempt(courseId, attempt.attempt_id);
+    const details = await game.getAttempt(courseId, attempt.attemptId);
     expect(details).toEqual({ state: 'WON', reward: winResult.reward });
   });
 
   it('ends on mismatch without awarding coins', async () => {
     const game = new MockChestGame();
     const attempt = await game.open(courseId);
-    await game.begin(courseId, attempt.attempt_id);
+    await game.begin(courseId, attempt.attemptId);
 
-    const firstPick = await game.pick(courseId, attempt.attempt_id, 0);
+    const firstPick = await game.pick(courseId, attempt.attemptId, 0);
     const internalAttempt = (
       game as unknown as { attempts: Map<string, { cards: { symbol: string }[] }> }
-    ).attempts.get(attempt.attempt_id)!;
+    ).attempts.get(attempt.attemptId)!;
     const mismatchIndex = internalAttempt.cards.findIndex(card => card.symbol !== firstPick.symbol);
 
-    const lossResult = await game.pick(courseId, attempt.attempt_id, mismatchIndex);
+    const lossResult = await game.pick(courseId, attempt.attemptId, mismatchIndex);
     expect(lossResult.state).toBe('LOST');
     expect(lossResult.reward).toEqual({ status: 'NONE', amount: null });
 
-    // Idempotent
-    expect(await game.pick(courseId, attempt.attempt_id, mismatchIndex)).toEqual(lossResult);
+    expect(await game.pick(courseId, attempt.attemptId, mismatchIndex)).toEqual(lossResult);
   });
 
   it('isolates attempts by courseId', async () => {
     const game = new MockChestGame();
     const attempt = await game.open(courseId);
-    await expect(game.begin('other-course', attempt.attempt_id)).rejects.toThrow();
-    await expect(game.pick('other-course', attempt.attempt_id, 0)).rejects.toThrow();
+    await expect(game.begin('other-course', attempt.attemptId)).rejects.toThrow();
+    await expect(game.pick('other-course', attempt.attemptId, 0)).rejects.toThrow();
   });
 
   it('rejects pick before start or invalid index', async () => {
     const game = new MockChestGame();
     const attempt = await game.open(courseId);
-    await expect(game.pick(courseId, attempt.attempt_id, 0)).rejects.toThrow();
+    await expect(game.pick(courseId, attempt.attemptId, 0)).rejects.toThrow();
 
-    await game.begin(courseId, attempt.attempt_id);
-    await expect(game.pick(courseId, attempt.attempt_id, -1)).rejects.toThrow();
-    await expect(game.pick(courseId, attempt.attempt_id, 28)).rejects.toThrow();
+    await game.begin(courseId, attempt.attemptId);
+    await expect(game.pick(courseId, attempt.attemptId, -1)).rejects.toThrow();
+    await expect(game.pick(courseId, attempt.attemptId, 28)).rejects.toThrow();
   });
 });

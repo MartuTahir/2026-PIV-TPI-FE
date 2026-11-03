@@ -1,7 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { HttpChestGame } from './http-chest-game.adapter';
 
@@ -11,7 +12,11 @@ describe('HttpChestGame', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), HttpChestGame],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpChestGame,
+      ],
     });
     service = TestBed.inject(HttpChestGame);
     httpTesting = TestBed.inject(HttpTestingController);
@@ -21,14 +26,14 @@ describe('HttpChestGame', () => {
     httpTesting.verify();
   });
 
-  it('opens an attempt via POST /api/roadmap/courses/{courseId}/chest-game/attempts', async () => {
+  it('opens an attempt via POST /api/roadmap/courses/{courseId}/chest-game/attempts and maps snake_case wire keys', async () => {
     const promise = service.open('course-101');
 
     const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/attempts');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({});
 
-    const mockResponse: ApiResponse<{
+    const wireResponse: ApiResponse<{
       attempt_id: string;
       cards: { id: string; symbol: string }[];
     }> = {
@@ -42,15 +47,15 @@ describe('HttpChestGame', () => {
         ],
       },
     };
-    req.flush(mockResponse);
+    req.flush(wireResponse);
 
     const result = await promise;
-    expect(result.attempt_id).toBe('att-uuid-1');
+    expect(result.attemptId).toBe('att-uuid-1');
     expect(result.cards).toHaveLength(2);
     expect(result.cards[0].symbol).toBe('kotlin');
   });
 
-  it('starts game via POST .../{attemptId}/start returning card_count without cards', async () => {
+  it('starts game via POST .../{attemptId}/start converting wire card_count to cardCount', async () => {
     const promise = service.begin('course-101', 'att-uuid-1');
 
     const req = httpTesting.expectOne(
@@ -59,15 +64,15 @@ describe('HttpChestGame', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({});
 
-    const mockResponse: ApiResponse<{ card_count: number }> = {
+    const wireResponse: ApiResponse<{ card_count: number }> = {
       success: true,
       timestamp: '2026-11-01T12:00:00Z',
       data: { card_count: 28 },
     };
-    req.flush(mockResponse);
+    req.flush(wireResponse);
 
     const result = await promise;
-    expect(result.card_count).toBe(28);
+    expect(result.cardCount).toBe(28);
   });
 
   it('picks a card via POST .../{attemptId}/picks with { index }', async () => {
@@ -79,7 +84,7 @@ describe('HttpChestGame', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ index: 5 });
 
-    const mockResponse: ApiResponse<{
+    const wireResponse: ApiResponse<{
       state: 'FIRST';
       symbol: string;
       reward: { status: 'NONE'; amount: null; balance_after: null };
@@ -92,14 +97,14 @@ describe('HttpChestGame', () => {
         reward: { status: 'NONE', amount: null, balance_after: null },
       },
     };
-    req.flush(mockResponse);
+    req.flush(wireResponse);
 
     const result = await promise;
     expect(result.state).toBe('FIRST');
     expect(result.symbol).toBe('rust');
     expect(result.reward.status).toBe('NONE');
     expect(result.reward.amount).toBeNull();
-    expect(result.reward.balance_after).toBeUndefined();
+    expect(result.reward.balanceAfter).toBeUndefined();
   });
 
   it('preserves null and undefined reward.amount across NONE, PENDING and FAILED states', async () => {
@@ -124,7 +129,7 @@ describe('HttpChestGame', () => {
     expect(pendingPick.reward).toEqual({
       status: 'PENDING',
       amount: null,
-      balance_after: undefined,
+      balanceAfter: undefined,
     });
 
     const failedAttemptPromise = service.getAttempt('course-101', 'att-uuid-1');
@@ -146,7 +151,7 @@ describe('HttpChestGame', () => {
     expect(failedAttempt.reward).toEqual({
       status: 'FAILED',
       amount: null,
-      balance_after: undefined,
+      balanceAfter: undefined,
     });
 
     const omittedAmountPromise = service.getAttempt('course-101', 'att-uuid-2');
@@ -167,10 +172,10 @@ describe('HttpChestGame', () => {
     const omittedAmount = await omittedAmountPromise;
     expect(omittedAmount.reward.status).toBe('NONE');
     expect(omittedAmount.reward.amount).toBeUndefined();
-    expect(omittedAmount.reward.balance_after).toBeUndefined();
+    expect(omittedAmount.reward.balanceAfter).toBeUndefined();
   });
 
-  it('picks winning card with confirmed reward and updated balance', async () => {
+  it('picks winning card with confirmed reward and updated balanceAfter from wire balance_after', async () => {
     const promise = service.pick('course-101', 'att-uuid-1', 12);
 
     const req = httpTesting.expectOne(
@@ -179,7 +184,7 @@ describe('HttpChestGame', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ index: 12 });
 
-    const mockResponse: ApiResponse<{
+    const wireResponse: ApiResponse<{
       state: 'WON';
       symbol: string;
       reward: { status: 'CONFIRMED'; amount: number; balance_after: number };
@@ -192,17 +197,17 @@ describe('HttpChestGame', () => {
         reward: { status: 'CONFIRMED', amount: 2, balance_after: 10 },
       },
     };
-    req.flush(mockResponse);
+    req.flush(wireResponse);
 
     const result = await promise;
     expect(result.state).toBe('WON');
     expect(result.symbol).toBe('rust');
     expect(result.reward.status).toBe('CONFIRMED');
     expect(result.reward.amount).toBe(2);
-    expect(result.reward.balance_after).toBe(10);
+    expect(result.reward.balanceAfter).toBe(10);
   });
 
-  it('fetches attempt details via GET .../{attemptId}', async () => {
+  it('fetches attempt details via GET .../{attemptId} converting balance_after to balanceAfter', async () => {
     const promise = service.getAttempt('course-101', 'att-uuid-1');
 
     const req = httpTesting.expectOne(
@@ -210,7 +215,7 @@ describe('HttpChestGame', () => {
     );
     expect(req.request.method).toBe('GET');
 
-    const mockResponse: ApiResponse<{
+    const wireResponse: ApiResponse<{
       state: 'WON';
       reward: { status: 'CONFIRMED'; amount: 2; balance_after: 12 };
     }> = {
@@ -221,22 +226,22 @@ describe('HttpChestGame', () => {
         reward: { status: 'CONFIRMED', amount: 2, balance_after: 12 },
       },
     };
-    req.flush(mockResponse);
+    req.flush(wireResponse);
 
     const result = await promise;
     expect(result.state).toBe('WON');
     expect(result.reward.status).toBe('CONFIRMED');
     expect(result.reward.amount).toBe(2);
-    expect(result.reward.balance_after).toBe(12);
+    expect(result.reward.balanceAfter).toBe(12);
   });
 
-  it('gets student status via GET /api/roadmap/courses/{courseId}/chest-game/status', async () => {
+  it('gets student status via GET /api/roadmap/courses/{courseId}/chest-game/status converting snake_case fields', async () => {
     const promise = service.getStatus('course-101');
 
     const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/status');
     expect(req.request.method).toBe('GET');
 
-    const mockResponse: ApiResponse<{
+    const wireResponse: ApiResponse<{
       enabled: boolean;
       reward_coins: number;
       available: boolean;
@@ -249,18 +254,23 @@ describe('HttpChestGame', () => {
       data: {
         enabled: true,
         reward_coins: 3,
-        available: true,
-        cooldown_remaining_seconds: 0,
-        next_available_at: null,
+        available: false,
+        cooldown_remaining_seconds: 1800,
+        next_available_at: '2026-11-01T12:30:00Z',
         expires_at: null,
       },
     };
-    req.flush(mockResponse);
+    req.flush(wireResponse);
 
     const result = await promise;
-    expect(result.enabled).toBe(true);
-    expect(result.reward_coins).toBe(3);
-    expect(result.available).toBe(true);
+    expect(result).toEqual({
+      enabled: true,
+      rewardCoins: 3,
+      available: false,
+      cooldownRemainingSeconds: 1800,
+      nextAvailableAt: '2026-11-01T12:30:00Z',
+      expiresAt: null,
+    });
   });
 
   it('close is a no-op that produces no network requests', () => {

@@ -8,12 +8,14 @@ Identity and tenant context are derived entirely from the authentication token o
 
 ### Endpoints
 
+> Wire payloads use `snake_case`, which the global `caseConverterInterceptor` automatically converts to `camelCase` (`attemptId`, `cardCount`, `balanceAfter`, etc.) before reaching `HttpChestGame`.
+
 - **Create attempt (preview):**
   `POST /courses/{courseId}/chest-game/attempts`
-  Returns `{ attempt_id: string, cards: ChestCard[] }` (28 cards in preview order with `id` and `symbol`).
+  Returns `{ attempt_id: string, cards: ChestCard[] }` on the wire (`{ attemptId, cards }` in domain, 28 cards in preview order with `id` and `symbol`).
 - **Start round (shuffle):**
   `POST /courses/{courseId}/chest-game/attempts/{attemptId}/start`
-  Returns `{ card_count: number }`. The server shuffles authoritative cards; symbols and card IDs are NOT revealed to the client on start to prevent cheating or inspection.
+  Returns `{ card_count: number }` on the wire (`{ cardCount }` in domain). The server shuffles authoritative cards; symbols and card IDs are NOT revealed to the client on start to prevent cheating or inspection.
 - **Pick card:**
   `POST /courses/{courseId}/chest-game/attempts/{attemptId}/picks` with `{ "index": number }`
   Returns `{ state: 'FIRST' | 'WON' | 'LOST', symbol: string, reward: ChestReward }`.
@@ -26,9 +28,9 @@ Identity and tenant context are derived entirely from the authentication token o
 ### Reward Statuses
 
 - `NONE`: No reward (in progress or lost).
-- `PENDING`: Win registered; transaction is being processed with Accounting. UI shows a non-blocking crediting message and polls `GET /courses/{courseId}/chest-game/attempts/{attemptId}`.
-- `CONFIRMED`: Coins successfully credited. UI announces the awarded coins and current updated balance (`balance_after`).
-- `FAILED`: Reward could not be credited. UI notifies the learner without blocking chest victory.
+- `PENDING`: Win registered; transaction is being processed with Accounting. UI shows a non-blocking crediting message and polls `GET /courses/{courseId}/chest-game/attempts/{attemptId}` up to 8 times. If still `PENDING` after polling completes, the status remains `PENDING` (because the backend retry job keeps attempting settlement) and the UI informs the learner that the reward is recorded and will be credited shortly.
+- `CONFIRMED`: Coins successfully credited. UI announces the awarded coins and current updated balance (`balanceAfter`).
+- `FAILED`: Returned by the backend when the reward could not be credited. UI notifies the learner without blocking chest victory.
 
 ### Symbols & Odds
 

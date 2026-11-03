@@ -14,24 +14,29 @@ import type {
   StudentChestStatus,
 } from '../../domain/chest-game';
 
+/**
+ * Backend DTOs read after `caseConverterInterceptor` (registered in `app.config.ts`),
+ * which converts `snake_case` wire keys (`attempt_id`, `card_count`, `balance_after`, etc.)
+ * into `camelCase` before the adapter receives `res.data`.
+ */
 interface BackendCardView {
   id: string;
   symbol: string;
 }
 
 interface BackendAttemptOpened {
-  attempt_id: string;
+  attemptId: string;
   cards: BackendCardView[];
 }
 
 interface BackendCardsDealt {
-  card_count: number;
+  cardCount: number;
 }
 
 interface BackendRewardView {
   status: ChestRewardStatus;
   amount?: number | null;
-  balance_after?: number | null;
+  balanceAfter?: number | null;
 }
 
 interface BackendCardPicked {
@@ -45,21 +50,31 @@ interface BackendAttemptStatus {
   reward: BackendRewardView;
 }
 
+interface BackendStudentChestStatus {
+  enabled: boolean;
+  rewardCoins: number;
+  available: boolean;
+  cooldownRemainingSeconds: number;
+  nextAvailableAt: string | null;
+  expiresAt: string | null;
+}
+
 function toChestReward(reward: BackendRewardView): ChestReward {
   return {
     status: reward.status,
     amount:
       reward.amount !== null && reward.amount !== undefined ? Number(reward.amount) : reward.amount,
-    balance_after:
-      reward.balance_after !== null && reward.balance_after !== undefined
-        ? Number(reward.balance_after)
+    balanceAfter:
+      reward.balanceAfter !== null && reward.balanceAfter !== undefined
+        ? Number(reward.balanceAfter)
         : undefined,
   };
 }
 
 /**
  * Authoritative HTTP adapter for the roadmap matching chest game.
- * Communicates with tpi-roadmap endpoints via API Gateway.
+ * Communicates with `tpi-roadmap` endpoints via API Gateway; responses arrive in camelCase
+ * after `caseConverterInterceptor` (same wire convention as `HttpRoadmapAdapter`).
  */
 @Injectable({
   providedIn: 'root',
@@ -76,7 +91,7 @@ export class HttpChestGame implements ChestGame {
       this.http.post<ApiResponse<BackendAttemptOpened>>(this.basePath(courseId), {}),
     );
     return {
-      attempt_id: res.data.attempt_id,
+      attemptId: res.data.attemptId,
       cards: res.data.cards,
     };
   }
@@ -89,7 +104,7 @@ export class HttpChestGame implements ChestGame {
       ),
     );
     return {
-      card_count: res.data.card_count,
+      cardCount: res.data.cardCount,
     };
   }
 
@@ -121,11 +136,18 @@ export class HttpChestGame implements ChestGame {
 
   async getStatus(courseId: string): Promise<StudentChestStatus> {
     const res = await firstValueFrom(
-      this.http.get<ApiResponse<StudentChestStatus>>(
+      this.http.get<ApiResponse<BackendStudentChestStatus>>(
         `/api/roadmap/courses/${encodeURIComponent(courseId)}/chest-game/status`,
       ),
     );
-    return res.data;
+    return {
+      enabled: res.data.enabled,
+      rewardCoins: Number(res.data.rewardCoins),
+      available: res.data.available,
+      cooldownRemainingSeconds: Number(res.data.cooldownRemainingSeconds),
+      nextAvailableAt: res.data.nextAvailableAt ?? null,
+      expiresAt: res.data.expiresAt ?? null,
+    };
   }
 
   close(_courseId: string, _attemptId: string): void {

@@ -57,6 +57,7 @@ export class ChestGameComponent implements OnInit {
   protected readonly selected = signal<readonly number[]>([]);
   protected readonly revealedSymbols = signal<Map<number, string>>(new Map());
   protected readonly reward = signal<ChestReward | null>(null);
+  protected readonly pollExhausted = signal(false);
   protected readonly pending = signal(false);
   protected readonly statusKey = signal('chestGame.loading');
 
@@ -87,10 +88,10 @@ export class ChestGameComponent implements OnInit {
     try {
       const attempt = await this.game.open(this.courseId());
       if (this.destroyRef.destroyed) {
-        this.game.close(this.courseId(), attempt.attempt_id);
+        this.game.close(this.courseId(), attempt.attemptId);
         return;
       }
-      this.attemptId = attempt.attempt_id;
+      this.attemptId = attempt.attemptId;
       this.previewCards.set(attempt.cards);
       this.cardCount.set(attempt.cards.length);
       this.setPhase('preview');
@@ -112,7 +113,7 @@ export class ChestGameComponent implements OnInit {
       const start = await this.game.begin(this.courseId(), this.attemptId);
       await this.wait(750);
       if (!this.alive()) return;
-      this.cardCount.set(start.card_count);
+      this.cardCount.set(start.cardCount);
       this.setPhase('dealing');
       await this.wait(650);
       if (this.alive()) this.setPhase('playing');
@@ -196,6 +197,7 @@ export class ChestGameComponent implements OnInit {
   }
 
   private async pollReward(): Promise<void> {
+    this.pollExhausted.set(false);
     for (let attempt = 0; attempt < 8; attempt++) {
       await this.wait(1500);
       if (!this.alive() || !this.attemptId || this.reward()?.status !== 'PENDING') return;
@@ -209,7 +211,7 @@ export class ChestGameComponent implements OnInit {
       }
     }
     if (this.alive() && this.reward()?.status === 'PENDING') {
-      this.reward.set({ status: 'FAILED', amount: null });
+      this.pollExhausted.set(true);
     }
   }
 

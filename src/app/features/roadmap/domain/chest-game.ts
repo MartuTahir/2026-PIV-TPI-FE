@@ -10,16 +10,16 @@ export type ChestRewardStatus = 'NONE' | 'PENDING' | 'CONFIRMED' | 'FAILED';
 export interface ChestReward {
   status: ChestRewardStatus;
   amount?: number | null;
-  balance_after?: number;
+  balanceAfter?: number;
 }
 
 export interface ChestAttempt {
-  attempt_id: string;
+  attemptId: string;
   cards: readonly ChestCard[];
 }
 
 export interface ChestStartResult {
-  card_count: number;
+  cardCount: number;
 }
 
 export interface ChestPickResult {
@@ -35,22 +35,22 @@ export interface ChestAttemptDetails {
 
 export interface CourseChestConfig {
   enabled: boolean;
-  reward_coins: number;
-  cooldown_hours: number;
-  jitter_percent: number;
-  expiration_hours: number | null;
+  rewardCoins: number;
+  cooldownHours: number;
+  jitterPercent: number;
+  expirationHours: number | null;
 }
 
 export interface StudentChestStatus {
   enabled: boolean;
-  reward_coins: number;
+  rewardCoins: number;
   available: boolean;
-  cooldown_remaining_seconds: number;
-  next_available_at: string | null;
-  expires_at: string | null;
+  cooldownRemainingSeconds: number;
+  nextAvailableAt: string | null;
+  expiresAt: string | null;
 }
 
-/** Replace with HTTP when the backend routes in tpi-roadmap are deployed. */
+/** Port for the roadmap matching chest game, backed by `HttpChestGame` in production. */
 export interface ChestGame {
   open(courseId: string): Promise<ChestAttempt>;
   begin(courseId: string, attemptId: string): Promise<ChestStartResult>;
@@ -106,17 +106,17 @@ export class MockChestGame implements ChestGame {
   async open(courseId: string): Promise<ChestAttempt> {
     await Promise.resolve();
     if (!courseId) throw new Error('Missing courseId');
-    const attempt_id = crypto.randomUUID();
+    const attemptId = crypto.randomUUID();
     const cards = CHEST_SYMBOLS.flatMap(symbol =>
       [0, 1].map(copy => ({ id: `${symbol.id}-${copy}`, symbol: symbol.id })),
     );
-    this.attempts.set(attempt_id, {
+    this.attempts.set(attemptId, {
       courseId,
       cards,
       started: false,
       reward: { status: 'NONE', amount: null },
     });
-    return { attempt_id, cards: cards.map(card => ({ ...card })) };
+    return { attemptId, cards: cards.map(card => ({ ...card })) };
   }
 
   async begin(courseId: string, attemptId: string): Promise<ChestStartResult> {
@@ -126,7 +126,7 @@ export class MockChestGame implements ChestGame {
       attempt.cards = shuffleChestCards(attempt.cards);
       attempt.started = true;
     }
-    return { card_count: attempt.cards.length };
+    return { cardCount: attempt.cards.length };
   }
 
   async pick(courseId: string, attemptId: string, index: number): Promise<ChestPickResult> {
@@ -146,9 +146,9 @@ export class MockChestGame implements ChestGame {
     if (won) {
       const amount = 2;
       const current = this.balances.get(courseId) ?? 0;
-      const balance_after = current + amount;
-      this.balances.set(courseId, balance_after);
-      attempt.reward = { status: 'CONFIRMED', amount, balance_after };
+      const balanceAfter = current + amount;
+      this.balances.set(courseId, balanceAfter);
+      attempt.reward = { status: 'CONFIRMED', amount, balanceAfter };
       attempt.result = { state: 'WON', symbol, reward: attempt.reward };
     } else {
       attempt.reward = { status: 'NONE', amount: null };
@@ -177,11 +177,11 @@ export class MockChestGame implements ChestGame {
     await Promise.resolve();
     return {
       enabled: true,
-      reward_coins: 2,
+      rewardCoins: 2,
       available: true,
-      cooldown_remaining_seconds: 0,
-      next_available_at: null,
-      expires_at: null,
+      cooldownRemainingSeconds: 0,
+      nextAvailableAt: null,
+      expiresAt: null,
     };
   }
 
@@ -198,8 +198,8 @@ export class MockChestGame implements ChestGame {
   simulateConfirmedReward(attemptId: string, balance?: number): void {
     const attempt = this.attempts.get(attemptId);
     if (attempt) {
-      const balance_after = balance ?? this.balances.get(attempt.courseId) ?? 0;
-      attempt.reward = { status: 'CONFIRMED', amount: 2, balance_after };
+      const balanceAfter = balance ?? this.balances.get(attempt.courseId) ?? 0;
+      attempt.reward = { status: 'CONFIRMED', amount: 2, balanceAfter };
       if (attempt.result) attempt.result.reward = attempt.reward;
     }
   }

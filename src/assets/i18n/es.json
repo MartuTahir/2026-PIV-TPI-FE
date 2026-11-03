@@ -36109,6 +36109,7 @@
     "rewardConfirmed": "Se acreditaron {{ amount }} monedas a tu cuenta.",
     "rewardConfirmedWithBalance": "Se acreditaron {{ amount }} monedas a tu cuenta. Saldo actual: {{ balance }}.",
     "rewardPending": "Acreditando tus monedas en tu cuenta…",
+    "rewardPendingDelayed": "Tu premio quedó registrado y se acreditará en breve.",
     "rewardFailed": "No se pudieron acreditar las monedas en este momento.",
     "cooldownActive": "Cofre en recarga. Próximo intento en {{ time }}.",
     "disabled": "Cofre inactivo en este curso."

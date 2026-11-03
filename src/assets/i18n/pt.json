@@ -36109,6 +36109,7 @@
     "rewardConfirmed": "{{ amount }} moedas foram creditadas na sua conta.",
     "rewardConfirmedWithBalance": "{{ amount }} moedas foram creditadas na sua conta. Saldo atual: {{ balance }}.",
     "rewardPending": "Creditando suas moedas na sua conta…",
+    "rewardPendingDelayed": "Sua recompensa foi registrada e será creditada em breve.",
     "rewardFailed": "Não foi possível creditar as moedas neste momento.",
     "cooldownActive": "Baú recarregando. Próxima tentativa em {{ time }}.",
     "disabled": "Baú inativo neste curso."
