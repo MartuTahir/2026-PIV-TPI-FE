@@ -133,11 +133,14 @@ describe('Attempt workspace state', () => {
       expect(resolveWorkspaceState(validInput({ challengeMatches: false }))).toBe('invalid-notice');
     });
 
-    it('reports incomplete content when the statement or modality is missing', () => {
-      expect(resolveWorkspaceState(validInput({ statement: '   ' }))).toBe('incomplete');
-      expect(resolveWorkspaceState(validInput({ statement: null }))).toBe('incomplete');
+    it('reports incomplete content when the modality or language is missing', () => {
       expect(resolveWorkspaceState(validInput({ modalityDefined: false }))).toBe('incomplete');
       expect(resolveWorkspaceState(validInput({ languageDefined: false }))).toBe('incomplete');
+    });
+
+    it('opens a challenge without a statement because the template README carries it', () => {
+      expect(resolveWorkspaceState(validInput({ statement: '   ' }))).toBe('ready');
+      expect(resolveWorkspaceState(validInput({ statement: null }))).toBe('ready');
     });
 
     it('reports an unsupported modality when the workspace cannot host it', () => {

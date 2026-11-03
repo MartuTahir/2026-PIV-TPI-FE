@@ -1,11 +1,15 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, Routes, provideRouter } from '@angular/router';
+import { Route, Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { backofficeEntryGuard } from './authenticated-shell.routes';
+import {
+  backofficeEntryGuard,
+  teacherPanelOutsideBackofficeGuard,
+} from './authenticated-shell.routes';
 import { permissionGuard } from '../guards/permission.guard';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { TokenStoreService } from '../services/token-store.service';
@@ -54,19 +58,26 @@ interface Account {
   readonly organizationId?: string | null;
   readonly roles?: readonly string[];
   readonly permissions?: readonly string[];
+  /** State of the permission snapshot when the navigation starts; `loading` settles on `ready`. */
+  readonly snapshot?: 'ready' | 'loading' | 'error';
 }
 
 /** Navigates the real router so `canMatch` receives the segments it gets in the application. */
-async function navigate(url: string, account: Account = {}): Promise<string> {
+async function navigate(
+  url: string,
+  account: Account = {},
+  tree: Routes = routes(),
+): Promise<string> {
   TestBed.resetTestingModule();
   const authenticated = account.authenticated ?? true;
   const organizationId = account.organizationId === undefined ? 'org-a' : account.organizationId;
   const roles = account.roles ?? ['ADMIN'];
   const permissions = new Set(account.permissions ?? []);
+  let state = account.snapshot ?? 'ready';
 
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(routes()),
+      provideRouter(tree),
       {
         provide: TokenStoreService,
         useValue: {
@@ -80,8 +91,12 @@ async function navigate(url: string, account: Account = {}): Promise<string> {
       {
         provide: UserCapabilitiesService,
         useValue: {
-          state: (): 'ready' => 'ready',
+          state: (): 'ready' | 'loading' | 'error' => state,
           has: (permission: string): boolean => permissions.has(permission),
+          ensureLoaded: (): Observable<'ready'> => {
+            state = 'ready';
+            return of('ready' as const);
+          },
         },
       },
     ],
@@ -159,5 +174,160 @@ describe('backofficeEntryGuard', () => {
         permissions: [],
       }),
     ).toBe('/o/slug-a/admin/settings');
+  });
+});
+
+/** Where the teacher panel opened: in the Backoffice shell or on the professor's own route. */
+function teacherPanelRoutes(): Routes {
+  const backofficePanel: Routes = [
+    {
+      path: 'reports/teacher',
+      canMatch: [permissionGuard('openTeacherPanel')],
+      component: BlankPage,
+      data: { where: 'backoffice' },
+    },
+    {
+      path: 'reports/teacher/:courseId',
+      canMatch: [permissionGuard('viewTeacherPanel')],
+      component: BlankPage,
+      data: { where: 'backoffice' },
+    },
+  ];
+  // Same shape as the real route: `TEACHER_PANEL_ROUTES` under `admin/reports/teacher`.
+  const professorPanel: Route = {
+    path: 'admin/reports/teacher',
+    canMatch: [teacherPanelOutsideBackofficeGuard],
+    children: [
+      {
+        path: '',
+        canMatch: [permissionGuard('openTeacherPanel')],
+        component: BlankPage,
+        data: { where: 'outside' },
+      },
+      {
+        path: ':courseId',
+        canMatch: [permissionGuard('viewTeacherPanel')],
+        component: BlankPage,
+        data: { where: 'outside' },
+      },
+    ],
+  };
+  const backoffice: Route = {
+    path: 'admin',
+    canMatch: [backofficeEntryGuard],
+    children: [...backofficePanel, ...adminChildren()],
+  };
+  return [
+    {
+      path: 'o/:slug',
+      children: [
+        {
+          path: '',
+          children: [professorPanel, backoffice, { path: 'dashboard', component: BlankPage }],
+        },
+      ],
+    },
+    { path: '**', component: BlankPage },
+  ];
+}
+
+/** `data.where` of the deepest route the router activated. */
+function openedIn(): unknown {
+  let snapshot = TestBed.inject(Router).routerState.snapshot.root;
+  while (snapshot.firstChild) {
+    snapshot = snapshot.firstChild;
+  }
+  return snapshot.data['where'];
+}
+
+describe('teacherPanelOutsideBackofficeGuard', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const PROFESSOR: Account = { roles: ['PROFESSOR'], permissions: ['backoffice.reports.read'] };
+
+  it('opens the teacher panel of a course to a PROFESSOR, who cannot enter the Backoffice', async () => {
+    // GIVEN / WHEN
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      PROFESSOR,
+      teacherPanelRoutes(),
+    );
+
+    // THEN
+    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
+    expect(openedIn()).toBe('outside');
+  });
+
+  it('lets a PROFESSOR pick a course on the panel without one', async () => {
+    expect(await navigate('/o/slug-a/admin/reports/teacher', PROFESSOR, teacherPanelRoutes())).toBe(
+      '/o/slug-a/admin/reports/teacher',
+    );
+    expect(openedIn()).toBe('outside');
+  });
+
+  it('keeps the Backoffice staff on the panel inside the Backoffice shell', async () => {
+    // GIVEN: an ADMIN, who opens the Backoffice
+    const admin: Account = { permissions: ['users.users.write', 'backoffice.reports.read'] };
+
+    // WHEN
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      admin,
+      teacherPanelRoutes(),
+    );
+
+    // THEN
+    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
+    expect(openedIn()).toBe('backoffice');
+  });
+
+  it('sends a STUDENT, who holds no report code, to the dashboard', async () => {
+    expect(
+      await navigate(
+        '/o/slug-a/admin/reports/teacher/CURS-1',
+        { roles: ['STUDENT'], permissions: [] },
+        teacherPanelRoutes(),
+      ),
+    ).toBe('/o/slug-a/dashboard');
+  });
+
+  it('waits for the permission snapshot, so the staff is not sent outside by a role fallback', async () => {
+    // GIVEN: staff known only by its pack (no legacy role), whose snapshot is still loading when
+    // the navigation starts: the role table alone would send it to the professor's route
+    const admin: Account = {
+      roles: [],
+      permissions: ['users.users.write', 'backoffice.reports.read'],
+      snapshot: 'loading',
+    };
+
+    // WHEN
+    await navigate('/o/slug-a/admin/reports/teacher/CURS-1', admin, teacherPanelRoutes());
+
+    // THEN
+    expect(openedIn()).toBe('backoffice');
+  });
+
+  it('keeps the panel of a PROFESSOR while the snapshot failed, from the role table', async () => {
+    // GIVEN: Users is down; the organization capabilities fall back to the role table
+    const professor: Account = { roles: ['PROFESSOR'], permissions: [], snapshot: 'error' };
+
+    // WHEN
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      professor,
+      teacherPanelRoutes(),
+    );
+
+    // THEN
+    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
+    expect(openedIn()).toBe('outside');
+  });
+
+  it('opens nothing else of the Backoffice to a PROFESSOR', async () => {
+    // WHEN: any other Backoffice path falls to the Backoffice route
+    const url = await navigate('/o/slug-a/admin/users', PROFESSOR, teacherPanelRoutes());
+
+    // THEN: whose guard turns the professor away
+    expect(url).toBe('/o/slug-a/dashboard');
   });
 });

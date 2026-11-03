@@ -32,6 +32,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -393,6 +394,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 })
 export class AuctionsManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -549,7 +551,7 @@ export class AuctionsManagePageComponent {
           (status === 'ALL' || auctionStatusGroup(auction.status) === status) &&
           (!query || searchable(auction.lot?.name).includes(query)),
       )
-      .map(auction => toAuctionCardView(this.i18n, auction));
+      .map(auction => toAuctionCardView(this.i18n, this.format, auction));
   });
 
   readonly requestedPage = linkedSignal({
@@ -703,7 +705,7 @@ export class AuctionsManagePageComponent {
         ),
       () =>
         this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(start),
+          date: formatAuctionDateTime(start, this.format),
         }),
       () => this.scheduleOpen.set(false),
       message => this.scheduleFailure.set(message),

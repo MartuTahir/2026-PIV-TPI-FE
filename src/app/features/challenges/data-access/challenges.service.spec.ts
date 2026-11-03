@@ -112,7 +112,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       difficulty: 'MEDIUM',
       retries: 2,
       approvalThreshold: 70,
-      dueDate: '2099-12-31T23:59',
     };
 
     service.createChallenge(payload).subscribe(res => (result = res));
@@ -126,7 +125,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       difficulty: 'MEDIUM',
       retries: 2,
       approval_threshold: 70,
-      due_date: '2099-12-31T23:59',
     });
 
     req.flush({
@@ -650,7 +648,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         difficulty: 'BASIC',
         retries: 1,
         approvalThreshold: 50,
-        dueDate: '2099-12-31T23:59',
       })
       .subscribe({
         error: (err: HttpErrorResponse) => (failure = err),

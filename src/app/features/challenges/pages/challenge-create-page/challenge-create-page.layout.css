@@ -364,14 +364,6 @@
   flex: 1 1 auto;
 }
 
-.create-page .rt-mode {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--tpi-border);
-  border-radius: 7px;
-  background: var(--tpi-surface-2);
-}
-
 .create-page .rt-doc {
   position: relative;
 
@@ -508,29 +500,6 @@
 .create-page .rt-count.over {
   color: var(--tpi-danger);
   font-weight: 600;
-}
-
-/* Texto enriquecido / Manual: one switch at the right of the card header */
-.create-page .cardh .rt-mode {
-  flex: none;
-  margin-left: auto;
-  padding: 2px;
-  background: var(--tpi-surface);
-}
-
-.create-page .rt-plain {
-  margin-left: auto;
-  font-size: var(--fs-micro);
-  white-space: nowrap;
-  color: var(--tpi-text-muted);
-}
-
-.create-page .rt-plain[hidden] {
-  display: none;
-}
-
-.create-page .rt-plain:not([hidden]) + .rt-mode {
-  margin-left: 0;
 }
 
 .create-page .rt-link {

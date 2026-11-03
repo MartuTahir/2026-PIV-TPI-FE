@@ -12,6 +12,50 @@ import { SqlKind } from './sql-attempt.models';
 /** Repository path of the optional text the student's editor starts with. */
 export const SQL_STARTER_PATH = 'starter.sql';
 
+/** Longest answer path the backend accepts for an exercise solved in the desktop app. */
+export const SQL_SOURCE_MAX_LENGTH = 120;
+
+/** Windows device names a repository path cannot use as a segment. */
+const RESERVED_SOURCE_SEGMENTS = new Set(
+  [
+    'con',
+    'prn',
+    'aux',
+    'nul',
+    ...Array.from({ length: 9 }, (_, index) => `com${index + 1}`),
+    ...Array.from({ length: 9 }, (_, index) => `lpt${index + 1}`),
+  ].map(name => name.toLowerCase()),
+);
+
+/** Why an answer path cannot be used, or null when it can. */
+export type SqlSourceProblem = 'invalid' | 'reserved';
+
+/**
+ * Reads the answer path the way Practical does before it moves the attempt to the desktop app: a
+ * relative file below the repository root, ending in `.sql`, of at most 5 segments and 120
+ * characters, without reserved Windows names and never inside `tests` (the projection at delivery
+ * leaves those out, so the answer would be graded as missing). `starter.sql` is reserved too: a key
+ * naming it stays in the browser.
+ * @param source answer path as the professor wrote it
+ * @returns the problem to show, or null when the path can be used
+ */
+export function sqlSourceProblem(source: string): SqlSourceProblem | null {
+  const path = source.trim();
+  if (!path) return null;
+  if (path.length > SQL_SOURCE_MAX_LENGTH || !path.toLowerCase().endsWith('.sql')) return 'invalid';
+  const segments = path.split('/');
+  if (segments.length < 1 || segments.length > 5) return 'invalid';
+  for (const segment of segments) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(segment) || segment.endsWith('.')) return 'invalid';
+    const name = segment.split('.')[0]?.toLowerCase() ?? '';
+    if (RESERVED_SOURCE_SEGMENTS.has(name)) return 'invalid';
+  }
+  const first = segments[0]?.toLowerCase() ?? '';
+  if (first === '.git' || first === '.github' || first === 'tests') return 'invalid';
+  if (segments.some(segment => segment.toLowerCase() === 'tests')) return 'invalid';
+  return segments.length === 1 && first === SQL_STARTER_PATH ? 'reserved' : null;
+}
+
 /** Identifier of the dataset the student sees. */
 export const SQL_VISIBLE_DATASET_ID = 'visible';
 
@@ -28,6 +72,8 @@ export interface SqlDatasetDraft {
 export interface SqlAnswerKeyDraft {
   readonly kind: SqlKind;
   readonly scoringMode: InlineScoringMode;
+  /** Answer file of an exercise solved in the desktop app; empty keeps it in the browser. */
+  readonly source: string;
   readonly schema: string;
   readonly datasets: readonly SqlDatasetDraft[];
   readonly reference: string;
@@ -62,6 +108,7 @@ export const asksDatasetRows = (kind: SqlKind): boolean => kind === 'QUERY';
 export const emptySqlAnswerKey = (): SqlAnswerKeyDraft => ({
   kind: 'QUERY',
   scoringMode: 'ALL_OR_NOTHING',
+  source: '',
   schema: '',
   datasets: [{ id: SQL_VISIBLE_DATASET_ID, seed: '' }],
   reference: '',
@@ -83,6 +130,8 @@ export const toSqlAnswerKeyFile = (key: SqlAnswerKeyDraft): string => {
     type: ChallengeType.SqlQuery,
     kind: key.kind,
     scoring_mode: key.scoringMode,
+    // The answer file is what moves the attempt to the desktop app; an empty path keeps it inline.
+    ...(key.source.trim() ? { source: key.source.trim() } : {}),
     schema: key.schema,
     datasets: key.datasets.map(dataset => ({ id: dataset.id.trim(), seed: dataset.seed })),
     reference: key.reference,
@@ -138,6 +187,7 @@ export const fromSqlAnswerKeyFile = (content: string): SqlAnswerKeyDraft | undef
   return {
     kind,
     scoringMode: parsed['scoring_mode'] === 'PROPORTIONAL' ? 'PROPORTIONAL' : 'ALL_OR_NOTHING',
+    source: asText(parsed['source']),
     schema: asText(parsed['schema']),
     datasets: datasets.length
       ? datasets.map(dataset => ({ id: asText(dataset['id']), seed: asText(dataset['seed']) }))

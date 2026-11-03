@@ -208,7 +208,7 @@ describe('RankingCoursePickerComponent', () => {
     const { el, opened } = open([course('a', 'Algoritmos', '2026-03-01')]);
     const link = el.querySelector<HTMLAnchorElement>('a.course')!;
 
-    expect(link.getAttribute('href')).toBe('/ranking/a');
+    expect(link.getAttribute('href')).toBe('/courses/a/ranking');
     expect(link.textContent).toContain('Algoritmos');
     expect(link.textContent).toContain('Ver ranking de Algoritmos');
     expect(link.querySelector('a, button')).toBeNull();

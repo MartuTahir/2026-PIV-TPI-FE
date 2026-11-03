@@ -53,7 +53,6 @@ const CREATE_FIELDS: HelpField[] = [
   'description',
   'challengeCard',
   'rulesCard',
-  'hiddenFormat',
 ];
 
 describe('FieldHelpService', () => {

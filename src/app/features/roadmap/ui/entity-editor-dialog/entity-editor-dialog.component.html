@@ -4,7 +4,8 @@
     [open]="true"
     [size]="htmlEditorOpen() ? 'xl' : 'lg'"
     [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
-    (closed)="requestCancel()"
+    [confirmClose]="true"
+    (closeRequested)="requestCancel()"
   >
     <ng-container [ngTemplateOutlet]="editorBody" />
     <div footer><ng-container [ngTemplateOutlet]="editorFooter" /></div>
@@ -126,7 +127,7 @@
                 }}
               </span>
               <span [class.error]="htmlTooLarge()">
-                {{ 'courses.htmlPage.size' | t: { size: 1, max: 512 } }}
+                {{ 'courses.htmlPage.size' | t: { size: htmlSizeKb(), max: htmlMaxKb } }}
               </span>
             </div>
           </generic-card>
@@ -171,31 +172,26 @@
       the state on the right. The dialog keeps its accessible name through `ariaLabel`.
       TODO(ui-kit): replace with header slots on `GenericDrawer` when it has them.
     -->
-    <header class="editor-head">
-      <generic-breadcrumb [items]="breadcrumbItems()" />
-      <div class="editor-head-main">
-        <span class="editor-head-icon" aria-hidden="true">
-          <app-icon-3d [iconKey]="effectiveIconKey()" [size]="40" />
-        </span>
-        <div class="editor-head-titles">
-          <h1>{{ heading() || ('entityEditor.defaultHeading' | t) }}</h1>
-          <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
+    @if (!hostedOnPage()) {
+      <header class="editor-head">
+        <generic-breadcrumb [items]="breadcrumbItems()" />
+        <div class="editor-head-main">
+          <span class="editor-head-icon" aria-hidden="true">
+            <app-icon-3d [iconKey]="effectiveIconKey()" [size]="40" />
+          </span>
+          <div class="editor-head-titles">
+            <h1>{{ heading() || ('entityEditor.defaultHeading' | t) }}</h1>
+            <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
+          </div>
+          <generic-badge tone="neutral" appearance="soft" size="md">
+            {{ dirty() ? ('entityEditor.header.unsavedBadge' | t) : recordLabel() }}
+          </generic-badge>
         </div>
-        <generic-badge tone="neutral" appearance="soft" size="md">
-          {{
-            (dirty()
-              ? 'entityEditor.header.unsavedBadge'
-              : showTabs()
-                ? 'entityEditor.header.nodeBadge'
-                : 'entityEditor.header.breadcrumbNode'
-            ) | t
-          }}
-        </generic-badge>
-      </div>
-    </header>
+      </header>
+    }
 
     <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
-    @if (showTabs()) {
+    @if (showTabs() && !hostedOnPage()) {
       <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />
     }
 
@@ -409,9 +405,13 @@
                   class="icon-select"
                   [ariaLabel]="'entityEditor.icon' | t"
                   [options]="iconOptions()"
+                  [disabled]="iconLocked()"
                   [(value)]="iconValue"
                 />
               </div>
+              @if (iconLocked()) {
+                <p class="icon-hint">{{ 'entityEditor.iconLockedRecovery' | t }}</p>
+              }
             </div>
           }
         </fieldset>
@@ -447,7 +447,7 @@
                 {{ uploadError() }}
               </generic-callout>
             }
-            @if (resourcePublishedNotice()) {
+            @if (resourcePublishedNotice() && !hostedOnPage()) {
               <generic-callout tone="success" [title]="'entityEditor.resourcePublishedTitle' | t">
                 {{ 'entityEditor.resourcePublishedBody' | t }}
               </generic-callout>
@@ -736,7 +736,12 @@
                       [availability]="availability"
                       (edit)="requestEditChallenge()"
                     />
-                  } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
+                  } @else if (chosenChallengeLocked()) {
+                    <!-- La acción no se esconde: se dice por qué no está. -->
+                    <p class="challenge-card-hint">
+                      {{ 'entityEditor.challengePicker.editQuestionsNotAuthor' | t }}
+                    </p>
+                  } @else if (canAuthorChallenge()) {
                     <generic-button
                       variant="ghost"
                       size="sm"
@@ -1091,8 +1096,9 @@
             </div>
           </generic-disclosure>
 
-          <!-- §5 Inteligencia artificial -->
-          @if (nodeType() !== 'theory') {
+          <!-- §5 Inteligencia artificial: only a practical challenge configures it. A theoretical
+               challenge corrects its open answers per question in its own editor. -->
+          @if (supportsAiConfig()) {
             <generic-disclosure
               [title]="groupLabel('ai')"
               [summary]="summaryOf('ai')"
@@ -1121,7 +1127,7 @@
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
-                  @if (usesAi()) {
+                  @if (usesAi() || aiRolesOrigin() === 'own') {
                     <div
                       class="ai-roles"
                       role="group"
@@ -1136,6 +1142,47 @@
                         />
                       }
                     </div>
+                    @if (correctorRubricMissing()) {
+                      <generic-popover
+                        [triggerLabel]="'entityEditor.ai.correctorRubric.trigger' | t"
+                        [panelLabel]="'entityEditor.ai.correctorRubric.title' | t"
+                        [(open)]="correctorPopoverOpen"
+                      >
+                        <span popoverTrigger class="ai-corrector-warning">
+                          <generic-status-icon tone="warning" [size]="16" />
+                          <span>{{ 'entityEditor.ai.correctorRubric.missingShort' | t }}</span>
+                        </span>
+                        <div class="ai-corrector-rubric">
+                          <p class="ai-corrector-rubric-title">
+                            {{ 'entityEditor.ai.correctorRubric.title' | t }}
+                          </p>
+                          <p>{{ 'entityEditor.ai.correctorRubric.body' | t }}</p>
+                          <div class="ai-corrector-rubric-actions">
+                            <generic-button
+                              size="sm"
+                              variant="primary"
+                              (click)="openCorrectorRubric()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.openRubric' | t }}
+                            </generic-button>
+                            <generic-button
+                              size="sm"
+                              variant="secondary"
+                              (click)="keepEditingCorrector()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.keepEditing' | t }}
+                            </generic-button>
+                            <generic-button
+                              size="sm"
+                              variant="ghost"
+                              (click)="recheckCorrectorRubric()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.recheck' | t }}
+                            </generic-button>
+                          </div>
+                        </div>
+                      </generic-popover>
+                    }
                   }
                   @if (isGroupOwn('ai')) {
                     <div class="group-reset">
@@ -1223,7 +1270,7 @@
             <ul class="edit-log">
               @for (entry of entries; track entry.editedAt) {
                 <li>
-                  <strong>{{ entry.editedAt | date: 'short' }}</strong>
+                  <strong>{{ entry.editedAt | appDateTime }}</strong>
                   · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
                   <br />
                   {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
@@ -1247,24 +1294,28 @@
         [id]="tabPanelId('rules')"
         [attr.aria-labelledby]="tabTabId('rules')"
       >
-        <header class="config-head">
-          <h2>{{ 'entityEditor.prerequisites.heading' | t }}</h2>
-          <generic-badge tone="neutral" appearance="soft" size="md">
-            {{ 'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length } }}
-          </generic-badge>
-          <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [iconOnly]="true"
-              [ariaLabel]="
-                'entityEditor.helpAbout' | t: { topic: ('entityEditor.prerequisites.heading' | t) }
-              "
-            >
-              <generic-status-icon tone="info" [size]="16" />
-            </generic-button>
-          </generic-tooltip>
-        </header>
+        <!-- On a page the count and the help move into the block, so the title above is dropped. -->
+        @if (!hostedOnPage()) {
+          <header class="config-head">
+            <h2>{{ 'entityEditor.prerequisites.heading' | t }}</h2>
+            <generic-badge tone="neutral" appearance="soft" size="md">
+              {{ 'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length } }}
+            </generic-badge>
+            <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'entityEditor.helpAbout'
+                    | t: { topic: ('entityEditor.prerequisites.heading' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
+          </header>
+        }
 
         @if (!showsRulePicker()) {
           <generic-callout tone="info" [title]="'entityEditor.sections.rules' | t">
@@ -1276,6 +1327,26 @@
               <h3 id="prerequisites-pick-title">
                 {{ 'entityEditor.prerequisites.chooseHeading' | t }}
               </h3>
+              @if (hostedOnPage()) {
+                <generic-badge tone="neutral" appearance="soft" size="md">
+                  {{
+                    'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length }
+                  }}
+                </generic-badge>
+                <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [iconOnly]="true"
+                    [ariaLabel]="
+                      'entityEditor.helpAbout'
+                        | t: { topic: ('entityEditor.prerequisites.chooseHeading' | t) }
+                    "
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </generic-button>
+                </generic-tooltip>
+              }
             </header>
 
             <generic-search-field
@@ -1414,6 +1485,17 @@
       @if (submitted() && blockingError()) {
         <p class="blocking-error" role="status">{{ blockingError() }}</p>
       }
+      <!-- On a page the notice lives in the bar below the blocks, so it never moves them. -->
+      @if (hostedOnPage() && resourcePublishedNotice()) {
+        <generic-callout
+          class="published-note"
+          tone="success"
+          density="compact"
+          [title]="'entityEditor.resourcePublishedTitle' | t"
+        >
+          {{ 'entityEditor.resourcePublishedBody' | t }}
+        </generic-callout>
+      }
       <generic-button variant="ghost" size="sm" (click)="requestCancel()">
         {{ 'entityEditor.cancel' | t }}
       </generic-button>
@@ -1428,12 +1510,24 @@
         </generic-button>
       } @else {
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
-          {{ 'entityEditor.save' | t }}
+          {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
         </generic-button>
       }
     }
   </div>
 </ng-template>
+
+<generic-confirm-modal
+  [open]="discardConfirmationOpen()"
+  [title]="'entityEditor.discard.title' | t"
+  [message]="'entityEditor.discard.message' | t"
+  [confirmLabel]="'entityEditor.discard.confirm' | t"
+  [cancelLabel]="'entityEditor.discard.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDiscardForm()"
+  (cancelled)="keepEditingForm()"
+/>
+
 <generic-confirm-modal
   [open]="richContentLeaveConfirmationOpen()"
   [title]="'courses.htmlPage.leave.title' | t"

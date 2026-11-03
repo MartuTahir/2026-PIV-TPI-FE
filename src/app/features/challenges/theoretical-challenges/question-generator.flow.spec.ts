@@ -1,4 +1,6 @@
 import { HttpRequest, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../core/config/system-settings/system-settings.testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -101,10 +103,13 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   beforeEach(() => {
     // jsdom has no layout; the flow still exercises the real navigation and HTTP contract.
     Element.prototype.scrollIntoView = vi.fn();
+    // The draw of the form: 0.009 gives a type of 5 questions the split 3/1/1.
+    vi.spyOn(Math, 'random').mockReturnValue(0.009);
     // Only the timers: Angular and the router rely on promises, which stay real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     TestBed.configureTestingModule({
       providers: [
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -130,6 +135,10 @@ describe('Question generator, from the request to the bank (HU92)', () => {
 
   afterEach(() => {
     try {
+      // The regional format of the dates reads the settings of the platform, on its own.
+      http.match(request => request.url.includes('system-settings'));
+      // The review asks for the categories as it opens; these scenarios choose none.
+      http.match(request => request.url.endsWith('/item-categories'));
       http.verify();
     } finally {
       vi.useRealTimers();
@@ -229,8 +238,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   };
 
   const card = (position: number): HTMLElement => {
-    const found = Array.from(page().querySelectorAll<HTMLElement>('article')).find(article =>
-      article.querySelector('h3')?.textContent?.includes(`Pregunta ${position}`),
+    const found = Array.from(page().querySelectorAll<HTMLElement>('article')).find(
+      article => article.querySelector('h3')?.getAttribute('aria-label') === `Pregunta ${position}`,
     );
     if (!found) {
       throw new Error(`There is no card for question ${position}`);
@@ -302,7 +311,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await typeInto('Verdadero o falso', '0');
     await typeInto('Respuesta corta', '0');
     await typeInto('Respuesta abierta', '0');
-    buttonByText('Generar preguntas').click();
+    buttonByText('Generar ').click();
     await settle();
 
     // E1: one POST, with the idempotency key and the snake_case body of the contract.
@@ -314,8 +323,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       kind: 'THEORY',
       total_questions: 5,
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
-      // HU120: the 5 questions keep the 3/5/2 of the difficulty as 2/2/1 (largest remainder).
-      difficulty_percent: { easy: 40, medium: 40, hard: 20 },
+      // HU92: the 5 questions of the type follow the draw the form started with.
+      difficulty_percent: { easy: 60, medium: 20, hard: 20 },
+      distribution: [{ type: 'MULTIPLE_CHOICE', easy: 3, medium: 1, hard: 1 }],
       documents: [{ document_id: 'doc-1' }],
     });
     create.flush(wireRequest('PENDING'), { status: 202, statusText: 'Accepted' });
@@ -363,7 +373,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     for (const position of [1, 2, 3, 4, 5]) {
       expect(text()).toContain(`¿Cuál es la pregunta número ${position}?`);
     }
-    expect(text()).toContain('5 pendientes · 0 aprobadas · 0 descartadas');
+    expect(text()).toMatch(/Pendientes\s+5/);
+    expect(text()).toMatch(/Aprobadas\s+0/);
+    expect(text()).toMatch(/Descartadas\s+0/);
   });
 
   it('Scenario 4 - a request without enough material is adjusted with one more document and sent as a new request that becomes ready', async () => {
@@ -409,7 +421,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     // The professor adds the second document and sends: E1 again, as a new request.
     page().querySelectorAll<HTMLInputElement>('generic-checkbox input')[1]?.click();
     await settle();
-    buttonByText('Generar preguntas').click();
+    buttonByText('Generar ').click();
     await settle();
     const [create] = http.match(
       request => request.method === 'POST' && request.url === GENERATION_REQUESTS,
@@ -421,6 +433,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
       // HU120: 30/50/20 % of 5 questions is 2/2/1 in the form, sent back as 40/40/20 %.
       difficulty_percent: { easy: 40, medium: 40, hard: 20 },
+      distribution: [{ type: 'MULTIPLE_CHOICE', easy: 2, medium: 2, hard: 1 }],
       documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }, { document_id: 'doc-2' }],
       instructions: 'Preguntas cortas.',
     });
@@ -474,7 +487,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       review.flush(wireQuestion(position, status));
       await settle();
     }
-    expect(text()).toContain('0 pendientes · 3 aprobadas · 2 descartadas');
+    expect(text()).toMatch(/Pendientes\s+0/);
+    expect(text()).toMatch(/Aprobadas\s+3/);
+    expect(text()).toMatch(/Descartadas\s+2/);
 
     // E8: the whole set is approved; the draft is frozen.
     buttonByText('Aprobar el conjunto').click();
@@ -490,9 +505,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await settle();
 
     // Import: exactly one POST /items per approved question, in position order.
-    buttonByText('Importar al banco').click();
+    buttonByText('Añadir 3 preguntas al banco').click();
     await settle();
-    answerDialog('Importar 3');
+    answerDialog('Añadir 3');
     await settle();
     const imported: unknown[] = [];
     for (const position of [1, 2, 3]) {
@@ -511,7 +526,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     ]);
     // Nothing else goes to the bank: the discarded ones (4 and 5) never leave the draft.
     expect(pending(ITEMS_URL, 'POST')).toHaveLength(0);
-    expect(text()).toContain('3 creadas en tu banco.');
-    expect(text()).toContain('0 ya estaban importadas.');
+    expect(text()).toContain('3 preguntas ya están en el banco');
+    expect(text()).toContain('3 nuevas');
   });
 });

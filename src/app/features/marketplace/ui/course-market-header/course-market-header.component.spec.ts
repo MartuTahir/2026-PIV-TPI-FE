@@ -66,57 +66,20 @@ describe('CourseMarketHeaderComponent', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
-  });
-
-  describe('under the market route, which is titled like the shell section', () => {
-    const marketRoutes = (): Route[] => [
-      {
-        path: 'marketplace',
-        title: 'Mercado',
-        children: [
-          { path: 'course/:courseId/catalog', component: BlankPageComponent },
-          {
-            path: 'course/:courseId/goals/:goalId',
-            title: 'Meta',
-            component: BlankPageComponent,
-          },
-        ],
-      },
-    ];
-
-    it('ends the trail at the section, without the market route coming back after it', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/catalog', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Tienda']);
-    });
-
-    it('ends the trail at the goal detail, with the market once', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual([
-        'Cursos',
-        'Programación IV',
-        'Mercado',
-        'Metas colaborativas',
-        'Meta',
-      ]);
-    });
+    expect(labels).toEqual([
+      'Mis cursos',
+      'Programación IV',
+      'Mercado',
+      'Metas colaborativas',
+      'Meta',
+    ]);
   });
 
   it('shows the course hierarchy in every market section', async () => {
     await render('Curso uno');
     const breadcrumb = TestBed.inject(BreadcrumbService);
     expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Curso uno',
       'Mercado',
       'Vitrina',
@@ -129,7 +92,7 @@ describe('CourseMarketHeaderComponent', () => {
           .items()
           .slice(0, 3)
           .map(item => item.label),
-      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
+      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
     }
   });
 

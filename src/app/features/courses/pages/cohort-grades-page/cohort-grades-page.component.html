@@ -28,15 +28,12 @@
       </div>
     }
     @case ('error') {
-      <div class="state">
-        <generic-empty-state
-          [title]="'courses.grades.states.errorTitle' | t"
-          [description]="'courses.grades.states.errorDescription' | t"
-        />
-        <generic-button variant="primary" (click)="retry()">
-          {{ 'courses.grades.states.retry' | t }}
-        </generic-button>
-      </div>
+      <app-error-state
+        [title]="'courses.grades.states.errorTitle' | t"
+        [description]="'courses.grades.states.errorDescription' | t"
+        [retryLabel]="'courses.grades.states.retry' | t"
+        (retry)="retry()"
+      />
     }
     @case ('noChallenges') {
       <generic-empty-state
@@ -59,8 +56,9 @@
         [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
-        [correctionsLink]="correctionsLink()"
         [submissionItems]="submissionItems()"
+        [reviewQueueLink]="reviewQueueLink()"
+        [recalculationLink]="recalculationLink()"
         (challengeChange)="setChallengeFilter($event)"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"

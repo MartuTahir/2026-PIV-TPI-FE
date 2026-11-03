@@ -94,6 +94,7 @@ let fixture: ComponentFixture<LearningMapCanvasComponent>;
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  vi.stubGlobal('requestAnimationFrame', undefined);
   TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   fixture = TestBed.createComponent(LearningMapCanvasComponent);
   fixture.componentRef.setInput('units', UNITS);
@@ -443,24 +444,21 @@ describe('LearningMapCanvasComponent pan', () => {
     expect(camera()).toEqual({ x: 0, y: 0, zoom: 1 });
   });
 
-  // Rule: the camera may go past the map but never so far that the map leaves the screen; at
-  // least 120 px of content stay visible (learning-map-layout.md › Camera math: clampCamera).
-  // Given an 800 × 600 viewport,
-  // When the teacher drags the map far to the right and then far to the left,
-  // Then a slice of the content stays on screen at each end.
-  it('keeps part of the map on screen however far it is dragged', () => {
+  it('pans freely in every direction and fits the map again', () => {
     resize(800, 600);
-    const box = content();
-
+    const initial = camera();
     pointer(viewport(), 'pointerdown', 400, 300);
-    pointer(viewport(), 'pointermove', 5400, 300);
-    const left = toScreen(box.x, box.y).x;
-    expect(800 - left).toBeGreaterThanOrEqual(120);
-
-    pointer(viewport(), 'pointermove', -5000, 300);
-    const right = toScreen(box.x + box.width, box.y).x;
-    expect(right).toBeGreaterThanOrEqual(120);
-    pointer(viewport(), 'pointerup', -5000, 300);
+    pointer(viewport(), 'pointermove', 5400, 5300);
+    expect(camera().x).toBeCloseTo(initial.x + 5000);
+    expect(camera().y).toBeCloseTo(initial.y + 5000);
+    pointer(viewport(), 'pointermove', -4600, -4700);
+    expect(camera().x).toBeCloseTo(initial.x - 5000);
+    expect(camera().y).toBeCloseTo(initial.y - 5000);
+    pointer(viewport(), 'pointerup', -4600, -4700);
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+    fixture.detectChanges();
+    expect(camera().x).toBeCloseTo(initial.x);
+    expect(camera().y).toBeCloseTo(initial.y);
   });
 });
 
@@ -674,6 +672,20 @@ describe('LearningMapCanvasComponent minimap', () => {
     expect(frame().y).toBeCloseTo(-y / zoom, 6);
     expect(frame().width).toBeCloseTo(800 / zoom, 6);
     expect(frame().height).toBeCloseTo(600 / zoom, 6);
+  });
+
+  it('keeps both distant viewport and content inside the minimap viewBox', () => {
+    pointer(viewport(), 'pointerdown', 400, 300);
+    pointer(viewport(), 'pointermove', 50400, -49700);
+    pointer(viewport(), 'pointerup', 50400, -49700);
+    fixture.detectChanges();
+    const [x, y, width, height] = minimap().getAttribute('viewBox')!.split(' ').map(Number);
+    const view = frame();
+    const box = content();
+    expect(x).toBeLessThanOrEqual(Math.min(view.x, box.x));
+    expect(y).toBeLessThanOrEqual(Math.min(view.y, box.y));
+    expect(x + width).toBeGreaterThanOrEqual(Math.max(view.x + view.width, box.x + box.width));
+    expect(y + height).toBeGreaterThanOrEqual(Math.max(view.y + view.height, box.y + box.height));
   });
 
   // Rule: «Minimap click or drag: centres the camera on that point» (learning-map-editor.md ›

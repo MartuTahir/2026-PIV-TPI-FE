@@ -1,5 +1,4 @@
 import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ApplicationRef,
@@ -19,8 +18,18 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  catchError,
+  filter,
+  finalize,
+  map,
+  of,
+  Subject,
+  switchMap,
+  take,
+  type Observable,
+} from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -36,14 +45,21 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../../core/http';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { withFragment } from '../../../../core/utils/with-fragment';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
+import type {
+  CourseContent,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import {
   CatalogManageService,
   mapOffer,
@@ -103,6 +119,7 @@ import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
   prerequisitesOf,
+  ruleElementNames,
   type RuleCandidate,
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
@@ -422,6 +439,8 @@ export class RoadmapSectionNodesComponent {
   });
 
   readonly editing = signal<Editing | null>(null);
+  /** The node editor's save is in flight: a second «Guardar» must not create the node twice. */
+  readonly nodeSaving = signal(false);
   /**
    * What the rule of the node being edited can require: every mandatory node of the course, plus
    * every unit and subsection. Recomputed only when the roadmap or the open node changes.
@@ -444,6 +463,15 @@ export class RoadmapSectionNodesComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);
   readonly wizardDraft = signal<NodeWizardDraft | null>(null);
+  /**
+   * «Subir archivo» of the assistant: the file is published in the Courses section with the same
+   * service the node editor's upload uses, and the assistant links the published content.
+   */
+  readonly contentUploading = signal(false);
+  readonly contentUploadError = signal<string | null>(null);
+  readonly uploadedContent = signal<CourseContent | null>(null);
+  private readonly courseContent = inject(CourseContentService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
@@ -947,7 +975,11 @@ export class RoadmapSectionNodesComponent {
     );
     const units = new Map(sections.map(section => [section.id, section] as const));
     const edges = connectionsWithoutBoundary(this.store.sections(), this.store.connections());
-    const result = new Map<string, { requirements: string[]; dependents: string[] }>();
+    const result = new Map<
+      string,
+      { requirements: string[]; dependents: string[]; ruleText: string | null }
+    >();
+    const names = ruleElementNames(this.store.sections());
     const references = (node: Activity): { kind: 'node' | 'section'; id: string }[] =>
       node.rule
         ? ruleLeavesTyped(node.rule, 'node')
@@ -976,7 +1008,15 @@ export class RoadmapSectionNodesComponent {
         )
           dependents.push(section.name);
       }
-      result.set(row.node.id, { requirements, dependents });
+      // A combined rule says how its parts join («and», «or»); the list of names would not.
+      const ruleText = row.node.rule
+        ? describeRuleTree(
+            row.node.rule,
+            id => names.get(id) ?? id,
+            (key, params) => this.i18n.t(key, params),
+          )
+        : null;
+      result.set(row.node.id, { requirements, dependents, ruleText });
     }
     return result;
   });
@@ -1085,7 +1125,7 @@ export class RoadmapSectionNodesComponent {
     }
     let rule: string;
     if (combined) {
-      const names = new Map(prerequisites.map(p => [p.id, p.name]));
+      const names = ruleElementNames(this.store.sections());
       rule = describeRuleTree(
         combined,
         id => names.get(id) ?? id,
@@ -1220,9 +1260,7 @@ export class RoadmapSectionNodesComponent {
     }
     const combined = combinedRuleOf(node);
     if (combined) {
-      const names = new Map(
-        activitiesOf(this.store.sections()).map(activity => [activity.id, activity.name]),
-      );
+      const names = ruleElementNames(this.store.sections());
       parts.push(
         describeRuleTree(
           combined,
@@ -1477,22 +1515,37 @@ export class RoadmapSectionNodesComponent {
    * and leaves the content for last. It comes back here with the node already created.
    */
   addChallenge(): void {
-    this.ensureUnit(unit => {
-      const cohortId = this.store.courseCohortId();
-      if (!cohortId) return;
-      const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
-      void this.router.navigate(
-        [
-          '/courses',
-          cohortId,
-          'general',
-          ...(courseSectionId ? ['sections', courseSectionId] : []),
-          'challenge',
-          'new',
-        ],
-        { queryParams: { nodeUnitId: unit.id, returnUrl: this.router.url } },
-      );
-    });
+    this.ensureUnit(unit => this.openCreationPage('challenge', unit.id));
+  }
+
+  /**
+   * Leaves for the creation page of a node (challenge or content): the same page shell for both,
+   * with the unit and the way back in the query. It comes back here with the node created.
+   */
+  private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) {
+      this.feedback.error(this.i18n.t('roadmapNodes.courseNotLoaded'));
+      return;
+    }
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unitId,
+          // Back to the section the teacher was in, not to the top of the course.
+          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
+        },
+      },
+    );
   }
 
   /**
@@ -1625,8 +1678,11 @@ export class RoadmapSectionNodesComponent {
               : {}),
             description: draft.form.description || null,
             difficulty: this.motorDifficultyOf(draft.form.difficulty) ?? null,
-            // The node's own "uses AI" switch decides which AI options the next screens offer.
-            ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+            // The node's own "uses AI" switch decides which AI options the next screens offer; an
+            // untouched switch (`null`) sends no value and the challenge keeps deciding.
+            ...(typeof draft.form.usesAi === 'boolean'
+              ? { usesAi: String(draft.form.usesAi) }
+              : {}),
             ...context,
             ...(draft.nodeId && draft.form.nodeType !== 'boss'
               ? {
@@ -1640,7 +1696,9 @@ export class RoadmapSectionNodesComponent {
             // The challenge data first; from there the professor continues to its content.
             commands: ['/challenges', edit.challengeId, 'edit'],
             queryParams: {
-              ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+              ...(typeof draft.form.usesAi === 'boolean'
+                ? { usesAi: String(draft.form.usesAi) }
+                : {}),
               ...context,
             },
           }
@@ -1682,12 +1740,13 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» opens the node dialog in this section or subsection.
+   * «Añadir contenido → Actividad o recurso» opens the content creation page for this section or
+   * subsection.
    * A missing roadmap zone is created or synchronized first, so the page never falls back to the
    * separate resources screen.
    */
   addContent(): boolean {
-    this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
+    this.ensureUnit(unit => this.openCreationPage('content', unit.id));
     return true;
   }
 
@@ -1841,7 +1900,8 @@ export class RoadmapSectionNodesComponent {
       allowedRetries: node.allowedRetries,
       timeLimitMinutes: node.timeLimitMinutes ?? undefined,
       allowedItemEffects: node.allowedItemEffects,
-      usesAi: node.usesAi ?? false,
+      usesAi: node.usesAi ?? null,
+      aiRoles: node.aiRoles,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
@@ -1863,7 +1923,7 @@ export class RoadmapSectionNodesComponent {
     // so that refusal is not worth a toast.
     return this.challenges
       .getChallengeVersions(challengeId, {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         map(versions => challengeDefaultsOf(versions[0])),
@@ -1871,20 +1931,22 @@ export class RoadmapSectionNodesComponent {
       );
   }
 
-  /** Defaults of a foreign challenge, read from the published catalogue instead of its history. */
+  /**
+   * Defaults of a foreign challenge, read from the published catalogue instead of its history. A
+   * failure only leaves the preview without them, so it raises no toast.
+   */
   private catalogDefaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
-    return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
-      map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
-      catchError(() => of(null)),
-    );
+    return this.challenges
+      .getOwnChallenges(
+        { status: 'PUBLISHED', size: CATALOG_PAGE_SIZE },
+        { context: skipErrorToast() },
+      )
+      .pipe(
+        map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
+        catchError(() => of(null)),
+      );
   }
 
-  /**
-   * The challenge authored from this unit's editor comes back in the history state. The node
-   * dialog is already open with the state the teacher left; this selects the new challenge on it.
-   * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
-   * the node unavailable: students cannot start it until the professor turns it on.
-   */
   /**
    * Back from writing the content of a challenge whose node the creation page already made: no
    * dialog waits for it. The node shows the challenge's name and state; a published challenge
@@ -1928,7 +1990,9 @@ export class RoadmapSectionNodesComponent {
     }
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
+    // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
+    const quiet = { context: skipErrorToast() };
+    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }, quiet).subscribe({
       next: page => {
         const challenge = page.content.find(c => c.id === created.challengeId);
         if (!challenge || challenge.status === 'ARCHIVED') {
@@ -2042,6 +2106,37 @@ export class RoadmapSectionNodesComponent {
     this.wizardDraft.set(null);
     this.wizardSectionId.set(null);
     this.wizardSaving.set(false);
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
+  }
+
+  /**
+   * Publishes the file the assistant asked to upload; once published, the assistant selects it as
+   * the node's material. A failure stays in the assistant, which keeps what was chosen.
+   */
+  onWizardContentUpload(request: SectionContentPublishRequest): void {
+    if (this.contentUploading()) return;
+    const courseCohortId = this.store.courseCohortId();
+    if (!courseCohortId) {
+      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+      return;
+    }
+    this.contentUploading.set(true);
+    this.contentUploadError.set(null);
+    this.courseContent
+      .publish(courseCohortId, request.draft, request.courseSectionId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.contentUploading.set(false)),
+      )
+      .subscribe({
+        next: content => {
+          this.uploadedContent.set(content);
+          this.store.loadMaterials();
+        },
+        error: (error: unknown) =>
+          this.contentUploadError.set(contentErrorMessage(error, this.i18n)),
+      });
   }
 
   /** Saves the assistant node once, at the chosen position; a second click is ignored. */
@@ -2133,21 +2228,27 @@ export class RoadmapSectionNodesComponent {
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
   onSave(r: EditorResult): void {
     const e = this.editing();
-    if (!e) return;
-    const close = (): void => this.cancelEditing();
+    if (!e || this.nodeSaving()) return;
+    const close = (): void => {
+      this.nodeSaving.set(false);
+      this.cancelEditing();
+    };
+    // A failed step keeps the editor open with what was typed, ready to save again.
+    const failed = (): void => this.nodeSaving.set(false);
     if (e.isNew) {
       if (!r.title.trim()) return;
+      this.nodeSaving.set(true);
       // A rule only comes when the teacher opened the rules tab; without it the node keeps the
       // default of unlocking after the previous one. An empty rule means "no prerequisites".
       if (r.ruleIds === undefined) {
-        this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close);
+        this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close, failed);
       } else {
         this.store.addActivityAt(
           e.sectionId,
           newNodeFromEditor(r),
           '__end',
           close,
-          undefined,
+          failed,
           r.rule ?? flatRule(r.ruleMode ?? 'AND', r.ruleIds),
         );
       }
@@ -2156,6 +2257,7 @@ export class RoadmapSectionNodesComponent {
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
       // A boundary has no editable type and the backend refuses its edit (HU-64).
       if (!current || !isEditableActivity(current)) return;
+      this.nodeSaving.set(true);
       const dto = editedNodeFromEditor(r, current);
       // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
       // chained after the edit: if the edit fails, availability stays untouched.
@@ -2169,7 +2271,7 @@ export class RoadmapSectionNodesComponent {
           close();
           return;
         }
-        this.store.updateAiUsage(nodeId, usesAi, close);
+        this.store.updateAiUsage(nodeId, usesAi, close, failed);
       };
       const saveRules = (): void => {
         if (r.ruleIds === undefined) {
@@ -2186,6 +2288,7 @@ export class RoadmapSectionNodesComponent {
             ...(r.rule ? { rule: r.rule } : {}),
           },
           saveEffects,
+          failed,
         );
       };
       const saveEffects = (): void => {
@@ -2200,16 +2303,16 @@ export class RoadmapSectionNodesComponent {
           saveAi();
           return;
         }
-        this.store.updateItemEffects(nodeId, effects, saveAi);
+        this.store.updateItemEffects(nodeId, effects, saveAi, failed);
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, saveRules);
+          this.store.updateAvailability(nodeId, r.available, saveRules, failed);
         } else {
           saveRules();
         }
       };
-      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
+      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability, failed);
     }
   }
 }

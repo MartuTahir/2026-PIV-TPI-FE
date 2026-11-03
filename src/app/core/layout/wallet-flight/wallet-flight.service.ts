@@ -1,8 +1,8 @@
 import { createComponent, EnvironmentInjector, inject, Injectable } from '@angular/core';
 import { GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
 
-/** Wallet links of the shell: the desktop rail, then the mobile bottom bar. */
-const WALLET_LINKS = 'app-sidebar a[href$="/accounting"], app-bottom-nav a[href$="/accounting"]';
+/** Where the wallet is on screen: the inventory tab of the course, for students. */
+const WALLET_LINKS = '.cohort-nav a[href$="/inventory"]';
 const ICON_SIZE = 56;
 
 /** Icon of the credited item, as `GenericItemIcon` draws it. */

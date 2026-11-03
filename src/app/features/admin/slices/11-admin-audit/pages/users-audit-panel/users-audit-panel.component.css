@@ -8,10 +8,14 @@
   gap: var(--page-gap);
 }
 
-/* The same card and the same grid as the parameters tab, so both toolbars read as one. */
+/*
+ * The same card as the parameters tab, so both toolbars read as one. Every filter is one cell of
+ * the same grid: the same minimum width, the same gap, aligned on the bottom edge. `min-width: 0`
+ * lets a cell shrink instead of pushing over the next one.
+ */
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: var(--space-4);
   align-items: end;
   padding: var(--space-4);
@@ -20,25 +24,34 @@
   border-radius: var(--radius-card);
 }
 
-/* The actions share the height of a field, so the export button lines up with the inputs. */
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  min-height: var(--control-height);
+.toolbar > * {
+  min-width: 0;
 }
 
-/* Four filters and the actions on one row; the custom dates, when chosen, wrap to the next. */
-@media (width >= 960px) {
-  .toolbar {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  }
+.toolbar generic-combobox,
+.toolbar generic-search-field,
+.toolbar generic-input,
+.toolbar app-multi-select-dropdown {
+  display: block;
+  width: 100%;
+}
 
-  .toolbar-actions {
-    grid-column: 5;
-    grid-row: 1;
-  }
+/* ui-review: UI-004; TODO(ui-kit#356): the combobox is an inline box with a 140px minimum, so it keeps its own width
+   instead of filling its cell and spills over the next one. Drop this rule once GenericCombobox
+   has a full-width input. */
+.toolbar generic-combobox ::ng-deep .tpi-combobox {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+/* The export and the view toggle sit on the right, above the results, on one line. */
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 /* A plain block: the pager measures its own box to choose its layout. */

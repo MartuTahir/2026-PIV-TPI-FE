@@ -93,6 +93,12 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
+            <!-- A file or link of the section that no node reads yet: not a node, so it says so. -->
+            @if (!node) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.resourceOnlyBadge' | t }}
+              </generic-badge>
+            }
             @if (node && savedConnections().get(node.id); as connections) {
               @if (!node.rule && prerequisiteChips().get(node.id); as dependencies) {
                 <app-prerequisite-chips
@@ -100,6 +106,8 @@
                   [modeKey]="dependencies.modeKey"
                   (chosen)="goToPrerequisite($event)"
                 />
+              } @else if (connections.ruleText) {
+                <generic-badge tone="neutral" size="sm">{{ connections.ruleText }}</generic-badge>
               } @else if (connections.requirements.length) {
                 <generic-badge tone="neutral" size="sm">
                   {{ 'roadmap.sectionNodes.requirements.label' | t }}:
@@ -217,7 +225,8 @@
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
       [itemOffers]="itemOffers()"
-      [initialUsesAi]="e.usesAi ?? false"
+      [initialUsesAi]="e.usesAi ?? null"
+      [initialAiRoles]="e.aiRoles"
       [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
@@ -239,6 +248,7 @@
       [canAddResource]="canLeaveToCreate()"
       [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
+      [saving]="nodeSaving()"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="challengePoolStore.reload()"
@@ -271,6 +281,10 @@
       [courseCohortId]="store.courseCohortId() ?? ''"
       [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
+      [contentUploading]="contentUploading()"
+      [contentUploadError]="contentUploadError()"
+      [uploadedContent]="uploadedContent()"
+      (contentUploadRequested)="onWizardContentUpload($event)"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"
       (retryMaterials)="store.loadMaterials()"

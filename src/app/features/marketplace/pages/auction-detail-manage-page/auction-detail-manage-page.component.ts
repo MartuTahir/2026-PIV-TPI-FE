@@ -18,6 +18,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -335,6 +336,7 @@ function isPendingBidsConflict(error: unknown): boolean {
 })
 export class AuctionDetailManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -367,7 +369,7 @@ export class AuctionDetailManagePageComponent {
   readonly view = computed(() => {
     this.i18n.lang();
     const auction = this.auction();
-    return auction ? toAuctionCardView(this.i18n, auction) : undefined;
+    return auction ? toAuctionCardView(this.i18n, this.format, auction) : undefined;
   });
 
   protected readonly status = computed(() => statusView(this.view()?.family ?? 'idle'));
@@ -431,7 +433,7 @@ export class AuctionDetailManagePageComponent {
       {
         label: label('opens'),
         value: opens
-          ? formatAuctionDateTime(opens)
+          ? formatAuctionDateTime(opens, this.format)
           : this.i18n.t('marketplace.professor.auctions.notScheduled'),
       },
       {
@@ -442,10 +444,16 @@ export class AuctionDetailManagePageComponent {
     if (auction.finalPhaseMinutes && auction.endsAt) {
       rows.push({
         label: label('finalFrom'),
-        value: formatAuctionDateTime(minutesBefore(auction.endsAt, auction.finalPhaseMinutes)),
+        value: formatAuctionDateTime(
+          minutesBefore(auction.endsAt, auction.finalPhaseMinutes),
+          this.format,
+        ),
       });
     }
-    rows.push({ label: label('closes'), value: formatAuctionDateTime(auction.endsAt) || '—' });
+    rows.push({
+      label: label('closes'),
+      value: formatAuctionDateTime(auction.endsAt, this.format) || '—',
+    });
     return rows;
   });
 

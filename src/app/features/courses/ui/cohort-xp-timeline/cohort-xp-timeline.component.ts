@@ -18,6 +18,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -64,6 +65,7 @@ const CHART_HEIGHT = 280;
 })
 export class CohortXpTimelineComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the series is doing. */
   readonly state = input.required<BlockState>();
@@ -180,7 +182,7 @@ export class CohortXpTimelineComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.timeline()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.timeline()?.generatedAt, this.regionalFormat),
   );
 
   /** Key of the line above the chart: the cohort one says it does not filter the rest of the tab. */

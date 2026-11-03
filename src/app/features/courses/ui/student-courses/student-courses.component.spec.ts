@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
@@ -37,6 +38,7 @@ const COURSES: readonly StudentCourse[] = [
 
 describe('StudentCoursesComponent', () => {
   let fixture: ComponentFixture<StudentCoursesComponent>;
+  const isDesktop = signal(true);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -48,10 +50,12 @@ describe('StudentCoursesComponent', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    isDesktop.set(true);
     await TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: DesktopViewportService, useValue: { isDesktop } },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
       imports: [StudentCoursesComponent],
@@ -97,15 +101,26 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('searches by course name', () => {
+  it('leaves the free-text search to the server and does not filter the list itself', () => {
     fixture.componentInstance.onTabChange('all');
+    fixture.detectChanges();
+    const all = visibleCount();
+
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(0);
 
-    fixture.componentInstance.search.set('programación');
+    expect(all).toBe(3);
+    expect(visibleCount()).toBe(3);
+  });
+
+  it('carries what is typed in the search field to the search state', () => {
+    const field = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(field).not.toBeNull();
+
+    (field.componentInstance as { value: { set(value: string): void } }).value.set('program');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(1);
+
+    expect(fixture.componentInstance.search()).toBe('program');
   });
 
   it('switches between grid and list layouts', () => {
@@ -138,6 +153,20 @@ describe('StudentCoursesComponent', () => {
     fixture.componentInstance.onViewChange('3d');
 
     expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
+  });
+
+  it('offers the 3D view on a desktop', () => {
+    const values = fixture.componentInstance.viewOptions().map(option => option.value);
+
+    expect(values).toEqual(['cards', 'list', '3d']);
+  });
+
+  it('does not offer the 3D view outside a desktop, because the harbor is blocked there', () => {
+    isDesktop.set(false);
+
+    const values = fixture.componentInstance.viewOptions().map(option => option.value);
+
+    expect(values).toEqual(['cards', 'list']);
   });
 
   it('re-emits the Adventure Mode cohort id', () => {

@@ -25,6 +25,7 @@
   @for (item of drawn(); track item.relation.key) {
     <g
       class="edge-group"
+      [attr.data-edge-group]="item.relation.key"
       [attr.data-emphasis]="item.emphasis"
       [attr.data-kind]="item.relation.kind"
       [attr.data-style]="item.relation.lineStyle"
@@ -118,21 +119,28 @@
     </g>
   }
   @for (pending of pendingPaths(); track pending.key) {
-    <path class="pending-link" [attr.d]="pending.d" marker-end="url(#lm-arrow-info)" />
+    <path
+      class="pending-link"
+      [attr.data-pending-key]="pending.key"
+      [attr.d]="pending.d"
+      marker-end="url(#lm-arrow-info)"
+    />
   }
   @for (port of ports(); track $index) {
-    <circle
-      class="map-port input-port"
-      r="5"
-      [attr.cx]="port.x"
-      [attr.cy]="port.y + port.height / 2"
-    />
-    <circle
-      class="map-port output-port"
-      r="5"
-      [attr.cx]="port.x + port.width"
-      [attr.cy]="port.y + port.height / 2"
-    />
+    <g [attr.data-port-index]="$index">
+      <circle
+        class="map-port input-port"
+        r="5"
+        [attr.cx]="port.x"
+        [attr.cy]="port.y + port.height / 2"
+      />
+      <circle
+        class="map-port output-port"
+        r="5"
+        [attr.cx]="port.x + port.width"
+        [attr.cy]="port.y + port.height / 2"
+      />
+    </g>
   }
   @if (previewPath(); as preview) {
     <path

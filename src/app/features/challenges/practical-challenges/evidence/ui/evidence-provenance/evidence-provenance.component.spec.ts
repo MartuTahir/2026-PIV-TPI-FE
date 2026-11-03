@@ -53,8 +53,9 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 100,
       totalChars: 1000,
     });
-    expect(root.textContent).toContain('Estimación');
-    expect(root.textContent).toContain('no quién lo escribió');
+    expect(root.querySelector('app-evidence-info-hint button')).not.toBeNull();
+    expect(fixture.componentInstance.hint()).toContain('Estimación');
+    expect(fixture.componentInstance.hint()).toContain('no quién lo escribió');
   });
 
   it('shows the four origins with their numbers and their explanation, never by color alone', async () => {
@@ -67,12 +68,14 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 100,
       totalChars: 1000,
     });
-    expect(root.querySelectorAll('generic-progress').length).toBe(4);
+    expect(root.querySelectorAll('tbody tr').length).toBe(4);
     expect(root.textContent).toContain('Tipeado');
     expect(root.textContent).toContain('Pegado desde afuera');
     expect(root.textContent).toContain('Pegado parecido al tutor');
     expect(root.textContent).toContain('Sin explicación');
-    expect(root.textContent).toContain('500 caracteres (50 %)');
+    expect(root.textContent).toContain('500');
+    expect(root.textContent).toContain('50 %');
+    expect(root.textContent).toContain('Texto que apareció como escritura');
   });
 
   it('says there is nothing to attribute when no code was edited', async () => {
@@ -85,7 +88,7 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 0,
       totalChars: 0,
     });
-    expect(root.querySelectorAll('generic-progress').length).toBe(0);
+    expect(root.querySelectorAll('tbody tr').length).toBe(0);
     expect(root.textContent).toContain('No hay cambios para atribuir');
   });
 
@@ -100,5 +103,51 @@ describe('EvidenceProvenanceComponent', () => {
       totalChars: 10,
     });
     expect(root.querySelector('generic-callout')?.textContent).toContain('no marcó esta cifra');
+  });
+
+  it('stays quiet while most of the code appeared typed, and warns from half of it', async () => {
+    const root = await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 900,
+      pastedChars: 100,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      totalChars: 1000,
+    });
+    expect(fixture.componentInstance.level()).toBeNull();
+    expect(root.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('warns when half of the code did not appear typed', async () => {
+    await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 500,
+      pastedChars: 500,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      totalChars: 1000,
+    });
+    expect(fixture.componentInstance.level()).toBe('warning');
+  });
+
+  it('turns the notice into a danger when almost nothing appeared typed', async () => {
+    const root = await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 34,
+      pastedChars: 56836,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      totalChars: 56870,
+    });
+    expect(fixture.componentInstance.level()).toBe('danger');
+    expect(root.querySelector('generic-callout')?.textContent).toContain('100 %');
+    const rowTone = fixture.componentInstance.rowTone;
+    expect(rowTone({ id: 'pasted', share: 100 })).toBe('danger');
+    expect(rowTone({ id: 'pasted', share: 60 })).toBe('gold');
+    expect(rowTone({ id: 'pasted', share: 20 })).toBeNull();
+    expect(rowTone({ id: 'typed', share: 100 })).toBeNull();
   });
 });

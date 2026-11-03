@@ -740,8 +740,8 @@ describe('ChallengeCreatePageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -750,7 +750,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     const selector = root.querySelector('app-web-stack-selector');
     expect(selector).not.toBeNull();
-    expect(selector?.textContent).toContain('Framework: spring-boot');
+    expect(selector?.textContent).toContain('Spring Boot');
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
@@ -1186,7 +1186,6 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
-    component.descriptionMode.set('rich');
     component.title.set('Algoritmos');
     component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
@@ -1196,22 +1195,6 @@ describe('ChallengeCreatePageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea#rtEditor[name="description"]',
     );
-    expect(document.activeElement).toBe(field);
-    expect(serviceStub.callCount).toBe(0);
-  });
-
-  it('focuses the shown description when a new challenge is written in manual mode', async () => {
-    expect(component.descriptionMode()).toBe('manual');
-    component.title.set('Algoritmos');
-    component.description.set('B'.repeat(20001));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    component.onSubmit();
-    await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
-      '.rt-manual textarea',
-    );
-    expect(field).not.toBeNull();
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
   });
@@ -1444,6 +1427,19 @@ describe('ChallengeCreatePageComponent', () => {
   function parameters(): FakeAuthoringParametersService {
     return TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
   }
+
+  it('says the experience values failed to load and asks the service to read them again', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-rules-card .xp-unavailable')).toBeNull();
+
+    parameters().failed.set(true);
+    fixture.detectChanges();
+    const notice = root.querySelector('app-challenge-rules-card .xp-unavailable');
+
+    expect(notice).not.toBeNull();
+    notice?.querySelector('button')?.click();
+    expect(parameters().reloads).toBe(1);
+  });
 
   it('accepts retries above three, which PAR-13 now allows', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 5 });
@@ -1870,6 +1866,48 @@ describe('ChallengeCreatePageComponent', () => {
       expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
+    it('opened from a roadmap node, its Cancel names the node and goes back to it', async () => {
+      await openWithContext({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-cancel',
+      )!;
+
+      expect(cancel.textContent?.trim()).toBe('Cancelar y volver al nodo');
+      cancel.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+    });
+
+    it('opened from a roadmap node in read-only, its button names the node', async () => {
+      await openWithContext(
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          nodeUnitId: 'unit-7',
+          returnUrl: COURSE_RETURN_URL,
+        },
+        'challenge-existing-1',
+      );
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToNode');
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancel?.textContent?.trim()).toBe('Volver al nodo');
+    });
+
+    it('opened from the course alone, keeps «Cancelar»', async () => {
+      await openWithContext({ origin: 'course', returnUrl: COURSE_RETURN_URL });
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.cancel');
+    });
+
     it('keeps the standalone selection when the query update carries no modality', async () => {
       const route = await openWithContext({});
       component.type.set('THEORETICAL');
@@ -2071,7 +2109,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(bindSpy).toHaveBeenCalled();
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2088,7 +2126,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
       ]);
     });
@@ -2166,7 +2204,7 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2233,7 +2271,7 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Curso', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2268,7 +2306,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.isReadOnly()).toBe(true);
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
       expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');
@@ -2501,21 +2539,15 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
+  it('turns the modality into the SQL query as soon as SQL resolves, without asking', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
-    fillRequired();
-    component.onSubmit();
-    expect(ensureFromMotor).not.toHaveBeenCalled();
-
-    component.confirmTypeReplacement();
-    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
+    fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
       mockCreatedChallenge.id,
@@ -2539,8 +2571,8 @@ describe('ChallengeCreatePageComponent', () => {
 
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
-    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
-    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBeNull();
   });
 
   describe('course AI permission on challenge creation (F7)', () => {
@@ -2660,7 +2692,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(submittedLlmAllowed()).toBe(false);
     });
 
-    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and submits llm_allowed=false', async () => {
+    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and preserves the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({ courseCohortId: COHORT_B });
       httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
       await settleAi();
@@ -2668,12 +2700,14 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('denied');
       expect(createButton()?.disabled).toBe(false);
 
+      // The course forbids the AI at runtime, but it never rewrites the challenge's own setting:
+      // a cohort that turns the AI back on must not need the challenge edited again.
       component.settings.update(s => ({ ...s, llmAllowed: true }));
       TestBed.flushEffects();
       fixture.detectChanges();
 
-      expect(component.settings().llmAllowed).toBe(false);
-      expect(submittedLlmAllowed()).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
+      expect(submittedLlmAllowed()).toBe(true);
     });
 
     it('3) Error 500 sets unknown state, sends llm_allowed=false, and retry re-requests permission', async () => {
@@ -2721,7 +2755,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(submittedLlmAllowed()).toBe(false);
     });
 
-    it('6) Cambio A -> B -> A por query param re-queries each time and turns switch off without reactivating', async () => {
+    it('6) Cambio A -> B -> A por query param re-queries each time and keeps the challenge tutor setting', async () => {
       const { setQuery, httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
       httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
       await settleAi();
@@ -2730,18 +2764,18 @@ describe('ChallengeCreatePageComponent', () => {
       component.settings.update(s => ({ ...s, llmAllowed: true }));
       expect(component.settings().llmAllowed).toBe(true);
 
-      // Change to B
+      // Change to B: the cohort forbids the AI, but the challenge keeps its own setting.
       setQuery({ courseCohortId: COHORT_B });
       TestBed.flushEffects();
       fixture.detectChanges();
 
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
 
       httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
       await settleAi();
 
       expect(component.aiPermission()).toBe('denied');
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
 
       // Change back to A
       setQuery({ courseCohortId: COHORT_A });
@@ -2752,7 +2786,7 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiPermission()).toBe('allowed');
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
     });
 
     it('7) Payload y query params never contain aiEnabled or ai_enabled', async () => {
@@ -2905,6 +2939,37 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
+      it('goes to the course when saved with a course but without a return URL', async () => {
+        await openEdit('challenge-node-4', { origin: 'course', courseCohortId: COHORT_A });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${COHORT_A}/general`);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('stays on the challenge when saved with no context', async () => {
+        await openEdit('challenge-node-6', {});
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-node-6']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+
+      it('goes to the return URL when saved with one', async () => {
+        await openEdit('challenge-node-5', { origin: 'course', returnUrl: RETURN_URL });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
       it('continues to the content editor with the same course context when saved with "continuar"', async () => {
         await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
 
@@ -2923,7 +2988,7 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
-      it('returns to the courses after the plain save when the edit did not come from a node', async () => {
+      it('stays on the challenge after the plain save when the edit did not come from a node', async () => {
         await openEdit('challenge-plain-1', {});
 
         expect(component.canContinueToContent()).toBe(false);
@@ -2933,8 +2998,8 @@ describe('ChallengeCreatePageComponent', () => {
         component.onSubmit();
         await fixture.whenStable();
 
-        expect(navigateByUrl).toHaveBeenLastCalledWith('/courses');
-        expect(navigate).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-plain-1']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
       });
     });
 
@@ -3073,7 +3138,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.settings().llmAllowed).toBe(false);
     });
 
-    it('11) Node without AI: offers no AI options and keeps tutor and evaluator off', async () => {
+    it('11) Node without AI: hides the AI options, clears the evaluator and keeps the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({
         origin: 'course',
         courseCohortId: COHORT_A,
@@ -3086,7 +3151,9 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiHidden()).toBe(true);
-      expect(component.settings().llmAllowed).toBe(false);
+      // The node decides its AI at runtime: hiding the block never rewrites the challenge default,
+      // only the evaluator, which belongs to the authoring plan.
+      expect(component.settings().llmAllowed).toBe(true);
       expect(component.aiEvaluator()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),

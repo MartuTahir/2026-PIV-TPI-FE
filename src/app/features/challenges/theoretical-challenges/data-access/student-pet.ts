@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, defer, map, of } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
@@ -137,27 +137,30 @@ export class StudentPetService {
     return defer(() => {
       this.current.set(DEFAULT_PET);
       const endpoint = courseId ? coursePetEndpoint(courseId) : GLOBAL_PET_ENDPOINT;
-      return this.http.get<ApiResponse<StudentPetResponse>>(endpoint).pipe(
-        catchError((error: unknown) => {
-          this.logger.warn('Roadmap did not answer for the pet: the default one plays', {
-            courseId,
-            status: (error as { status?: number } | null)?.status,
-          });
-          return of(null);
-        }),
-        map(response => {
-          const data = response?.data ?? null;
-          const pet = petFromResponse(data);
-          const sent = petIdOf(data?.pet);
-          if (sent && sent !== NO_PET && sent !== pet.kind) {
-            this.logger.warn('Roadmap sent a pet the arcade cannot draw: the default one plays', {
+      // A failure plays the default pet (catchError below): no toast.
+      return this.http
+        .get<ApiResponse<StudentPetResponse>>(endpoint, { context: skipErrorToast() })
+        .pipe(
+          catchError((error: unknown) => {
+            this.logger.warn('Roadmap did not answer for the pet: the default one plays', {
               courseId,
-              pet: data?.pet,
+              status: (error as { status?: number } | null)?.status,
             });
-          }
-          this.current.set(pet);
-        }),
-      );
+            return of(null);
+          }),
+          map(response => {
+            const data = response?.data ?? null;
+            const pet = petFromResponse(data);
+            const sent = petIdOf(data?.pet);
+            if (sent && sent !== NO_PET && sent !== pet.kind) {
+              this.logger.warn('Roadmap sent a pet the arcade cannot draw: the default one plays', {
+                courseId,
+                pet: data?.pet,
+              });
+            }
+            this.current.set(pet);
+          }),
+        );
     });
   }
 

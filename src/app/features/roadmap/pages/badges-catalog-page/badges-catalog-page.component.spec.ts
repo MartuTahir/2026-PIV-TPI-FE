@@ -13,6 +13,7 @@ import {
   BadgeCriterion,
   BadgeIconTier,
   BadgeType,
+  describeBadge,
 } from '../../data-access/badges/badges.models';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -48,7 +49,6 @@ interface BadgesCatalogInternals {
   ruleLocked: Signal<boolean>;
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
-  canSuggest: Signal<boolean>;
   statsOpen: WritableSignal<boolean>;
   showHidden: WritableSignal<boolean>;
   hiddenCount: Signal<number>;
@@ -63,13 +63,24 @@ interface BadgesCatalogInternals {
   detailOpen: WritableSignal<boolean>;
   closeSuggested: () => void;
   toggleSuggested: (key: string, checked: boolean) => void;
+  setSuggestedValue: (key: string, value: string) => void;
   pickAllSuggested: (all: boolean) => void;
   suggestedPanelOpen: Signal<boolean>;
   suggestedPicked: Signal<ReadonlySet<string>>;
   suggestedCount: Signal<number>;
   suggestedAvailable: Signal<number>;
-  suggestedItems: Signal<{ key: string; exists: boolean }[]>;
-  suggestedOutcome: Signal<{ tone: string; message: string } | null>;
+  suggestedItems: Signal<
+    {
+      key: string;
+      exists: boolean;
+      name: string;
+      rule: string;
+      value: number | null;
+      error: string;
+    }[]
+  >;
+  suggestedSelectionValid: Signal<boolean>;
+  suggestedOutcome: Signal<{ tone: string; title: string; message: string } | null>;
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
   query: WritableSignal<string>;
@@ -1029,15 +1040,72 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.repeatedRule()?.badgeId).toBe('b-5');
     });
 
-    it('offers the suggested badges only to a teacher whose course has none of XP, level or streak', async () => {
-      expect((await open([NODE_BADGE])).canSuggest()).toBe(true);
+    it('shows a suggested badges button to the teacher', async () => {
+      await open([NODE_BADGE]);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+
+      expect(actions?.textContent).toContain('Insignias sugeridas');
     });
 
-    it('does not offer them once the course has an XP badge', async () => {
-      expect((await open([SAMPLE_BADGE])).canSuggest()).toBe(false);
+    it('keeps the suggested badges button after one is created and opens the remaining ones', async () => {
+      const bronze = {
+        ...SAMPLE_BADGE,
+        name: 'Hito de XP · Bronce',
+        valueCriterion: 800,
+      };
+      const comp = await open([bronze]);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+      const suggestedButton = [...(actions?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Insignias sugeridas'),
+      );
+
+      suggestedButton?.click();
+      expect(comp.suggestedPanelOpen()).toBe(true);
+      expect(comp.suggestedAvailable()).toBe(6);
+      expect(comp.suggestedCount()).toBe(6);
+      expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.exists).toBe(true);
+      expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.rule).toContain('800 XP');
+      harness.detectChanges();
+      const savedValue = harness.routeNativeElement!.querySelector<HTMLInputElement>(
+        '.suggested-choice generic-input input',
+      );
+      expect(savedValue?.value).toBe('800');
     });
 
-    it('does not offer them when the catalog failed to load, since an empty list is not an empty course', async () => {
+    it('lets the teacher review suggested badges when all seven already exist', async () => {
+      const rules = [
+        ['Hito de XP · Bronce', 'MIN_XP', 600],
+        ['Hito de XP · Plata', 'MIN_XP', 1800],
+        ['Hito de XP · Oro', 'MIN_XP', 4200],
+        ['Subiste de nivel', 'LEVEL_REACHED', 2],
+        ['Constancia · 30 días', 'MAX_STREAK', 30],
+        ['Constancia · 60 días', 'MAX_STREAK', 60],
+        ['Constancia · 90 días', 'MAX_STREAK', 90],
+      ] as const;
+      const existing = rules.map(([name, criterion, valueCriterion], index) => ({
+        ...SAMPLE_BADGE,
+        badgeId: `suggested-${index}`,
+        name,
+        criterion,
+        valueCriterion,
+      }));
+      const comp = await open(existing);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+      const suggestedButton = [...(actions?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Insignias sugeridas'),
+      );
+
+      suggestedButton?.click();
+      harness.detectChanges();
+
+      expect(comp.suggestedPanelOpen()).toBe(true);
+      expect(comp.suggestedAvailable()).toBe(0);
+      expect(harness.routeNativeElement?.textContent).toContain(
+        'Todas las insignias sugeridas ya están en el curso.',
+      );
+    });
+
+    it('disables the suggested badges button when the catalog failed to load', async () => {
       await setup();
       badgesDataMock.getCatalog.mockReturnValue(throwError(() => new Error('offline')));
       component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
@@ -1045,7 +1113,11 @@ describe('BadgesCatalogPageComponent', () => {
       const page = component as unknown as BadgesCatalogInternals;
 
       expect(page.loadError()).toBe(true);
-      expect(page.canSuggest()).toBe(false);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+      const suggestedButton = [...(actions?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Insignias sugeridas'),
+      );
+      expect(suggestedButton?.disabled).toBe(true);
     });
 
     it('creates the seven suggested badges one after another and says how many', async () => {
@@ -1069,7 +1141,8 @@ describe('BadgesCatalogPageComponent', () => {
         'MAX_STREAK:90:badge_streak_flame',
       ]);
       expect(comp.suggestedOutcome()?.tone).toBe('success');
-      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 7. Ya existían: 0.');
+      expect(comp.suggestedOutcome()?.title).toBe('Se crearon 7 insignias');
+      expect(comp.suggestedOutcome()?.message).toBe('');
     });
 
     it('counts a badge whose name already exists as already there and goes on', async () => {
@@ -1084,7 +1157,24 @@ describe('BadgesCatalogPageComponent', () => {
       comp.createSuggested();
 
       expect(badgesDataMock.create).toHaveBeenCalledTimes(7);
-      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 6. Ya existían: 1.');
+      expect(comp.suggestedOutcome()?.title).toBe('Se crearon 6 insignias');
+      expect(comp.suggestedOutcome()?.message).toBe('Una ya existía.');
+    });
+
+    it('shows a compact singular confirmation that can be dismissed', async () => {
+      const comp = await open([NODE_BADGE]);
+
+      comp.openSuggested();
+      comp.pickAllSuggested(false);
+      comp.toggleSuggested('xpBronze', true);
+      comp.createSuggested();
+      harness.detectChanges();
+
+      const notice = harness.routeNativeElement!.querySelector('generic-callout.suggested-outcome');
+      expect(notice?.textContent).toContain('Se creó 1 insignia');
+      expect(notice?.textContent).not.toContain('Ya existían: 0');
+      notice?.querySelector('button')?.click();
+      expect(comp.suggestedOutcome()).toBeNull();
     });
 
     it('stops at the first real failure and reports it', async () => {
@@ -1170,8 +1260,71 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedCount()).toBe(7);
       expect(comp.suggestedAvailable()).toBe(7);
       const root = harness.routeNativeElement!;
-      expect(root.querySelectorAll('generic-type-card')).toHaveLength(7);
+      expect(root.querySelectorAll('.suggested-choice generic-checkbox')).toHaveLength(7);
+      expect(root.querySelectorAll('.suggested-choice generic-input')).toHaveLength(7);
       expect(root.querySelector('.suggested-count')?.textContent).toContain('7 de 7 elegidas');
+    });
+
+    it('creates edited XP and streak values while leaving other defaults in place', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.setSuggestedValue('xpBronze', '750');
+      comp.setSuggestedValue('streak30', '45');
+      expect(comp.suggestedSelectionValid()).toBe(true);
+      expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.rule).toContain('750 XP');
+      expect(comp.suggestedItems().find(item => item.key === 'streak30')?.name).toBe(
+        'Constancia · 45 días',
+      );
+      comp.createSuggested();
+
+      const calls = badgesDataMock.create.mock.calls as [
+        string,
+        { valueCriterion: number; name: string },
+      ][];
+      expect(calls.map(([, badge]) => badge.valueCriterion)).toEqual([
+        750, 1800, 4200, 2, 45, 60, 90,
+      ]);
+      expect(calls[4]?.[1].name).toBe('Constancia · 45 días');
+    });
+
+    it('does not create selected badges with invalid or repeated values', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.setSuggestedValue('xpBronze', '0');
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.setSuggestedValue('xpBronze', '1000001');
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.setSuggestedValue('xpBronze', '750');
+      comp.setSuggestedValue('xpSilver', '750');
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      expect(comp.suggestedItems().find(item => item.key === 'xpSilver')?.error).toContain(
+        'mismo criterio',
+      );
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.toggleSuggested('xpSilver', false);
+      expect(comp.suggestedSelectionValid()).toBe(true);
+    });
+
+    it('rejects an edited threshold already used by another course badge', async () => {
+      const existing = { ...SAMPLE_BADGE, valueCriterion: 750 };
+      const comp = await open([existing]);
+      comp.openSuggested();
+
+      comp.setSuggestedValue('xpBronze', '750');
+
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
     });
 
     it('creates only the ones left ticked', async () => {
@@ -1185,7 +1338,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       const calls = badgesDataMock.create.mock.calls as [string, { valueCriterion: number }][];
       expect(calls.map(([, dto]) => dto.valueCriterion)).toEqual([600, 4200, 2, 30, 60]);
-      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 5. Ya existían: 0.');
+      expect(comp.suggestedOutcome()?.title).toBe('Se crearon 5 insignias');
+      expect(comp.suggestedOutcome()?.message).toBe('');
       expect(comp.suggestedPanelOpen()).toBe(false);
     });
 
@@ -1218,8 +1372,8 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedItems().find(i => i.key === 'xpBronze')?.exists).toBe(true);
       expect(comp.suggestedAvailable()).toBe(6);
       expect(comp.suggestedCount()).toBe(6);
-      const cards = [...harness.routeNativeElement!.querySelectorAll('generic-type-card')];
-      expect(cards.filter(card => card.textContent?.includes('Ya existe'))).toHaveLength(1);
+      const choices = [...harness.routeNativeElement!.querySelectorAll('.suggested-choice')];
+      expect(choices.filter(choice => choice.textContent?.includes('Ya existe'))).toHaveLength(1);
       comp.createSuggested();
       expect(badgesDataMock.create).toHaveBeenCalledTimes(6);
     });
@@ -1708,6 +1862,16 @@ describe('BadgesCatalogPageComponent', () => {
       expect(document.activeElement).toBe(
         harness.routeNativeElement!.querySelector('input[name="nombre"]'),
       );
+    });
+
+    it('opens the edit form blank for a built description, so it is built again on save', async () => {
+      const built = { ...PER_NODE_BADGE, description: describeBadge(PER_NODE_BADGE) };
+      const comp = await open([built]);
+
+      comp.startEdit(built);
+
+      expect(comp.description()).toBe('');
+      expect(comp.formDirty()).toBe(false);
     });
 
     it('keeps the form open and says why when the new name is already taken (409)', async () => {
