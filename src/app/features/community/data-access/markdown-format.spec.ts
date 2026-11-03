@@ -63,61 +63,129 @@ describe('applyMarkdown', () => {
     });
   });
 
-  describe('code (fenced block by default)', () => {
-    it('wraps the selection in a fenced block and keeps the code selected', () => {
-      expect(applyMarkdown('word', 0, 4, 'code')).toEqual({
-        value: '```\nword\n```',
-        selectionStart: 4,
-        selectionEnd: 8,
+  describe('code', () => {
+    describe('a selection on one line, or a cursor in the middle of text: inline code', () => {
+      it('wraps the selection in backticks and keeps it selected', () => {
+        expect(applyMarkdown('word', 0, 4, 'code')).toEqual({
+          value: '`word`',
+          selectionStart: 1,
+          selectionEnd: 5,
+        });
+      });
+
+      it('restores the original text when applied twice on a selection inside a sentence', () => {
+        const once = applyMarkdown('say hi now', 4, 6, 'code');
+        expect(once.value).toBe('say `hi` now');
+        expect(applyMarkdown(once.value, once.selectionStart, once.selectionEnd, 'code')).toEqual({
+          value: 'say hi now',
+          selectionStart: 4,
+          selectionEnd: 6,
+        });
+      });
+
+      it('inserts a pair of backticks around a cursor in the middle of a line', () => {
+        expect(applyMarkdown('ab', 1, 1, 'code')).toEqual({
+          value: 'a``b',
+          selectionStart: 2,
+          selectionEnd: 2,
+        });
       });
     });
 
-    it('keeps the fences on their own lines when the selection sits in the middle of a line', () => {
-      expect(applyMarkdown('say hi now', 4, 6, 'code')).toEqual({
-        value: 'say \n```\nhi\n```\n now',
-        selectionStart: 9,
-        selectionEnd: 11,
+    describe('a selection with a line break, or a cursor on an empty line: fenced block', () => {
+      it('wraps a multi-line selection as one block and keeps the code selected', () => {
+        expect(applyMarkdown('a\nb', 0, 3, 'code')).toEqual({
+          value: '```\na\nb\n```',
+          selectionStart: 4,
+          selectionEnd: 7,
+        });
+      });
+
+      it('keeps the fences on their own lines when the selection starts or ends mid-line', () => {
+        expect(applyMarkdown('say a\nb now', 4, 7, 'code')).toEqual({
+          value: 'say \n```\na\nb\n```\n now',
+          selectionStart: 9,
+          selectionEnd: 12,
+        });
+      });
+
+      it('leaves out the newline that ends a whole-line selection (Shift+Down, triple click)', () => {
+        expect(applyMarkdown('a\nlet x\nb', 2, 8, 'code')).toEqual({
+          value: 'a\n```\nlet x\n```\nb',
+          selectionStart: 6,
+          selectionEnd: 11,
+        });
+      });
+
+      it('inserts an empty block with the cursor inside when the line is empty', () => {
+        expect(applyMarkdown('', 0, 0, 'code')).toEqual({
+          value: '```\n\n```',
+          selectionStart: 4,
+          selectionEnd: 4,
+        });
+        expect(applyMarkdown('a\n\nb', 2, 2, 'code')).toEqual({
+          value: 'a\n```\n\n```\nb',
+          selectionStart: 6,
+          selectionEnd: 6,
+        });
+      });
+
+      it('uses a longer fence when the selection already contains one', () => {
+        const value = 'mirá:\n```js\nfoo()\n```';
+        expect(applyMarkdown(value, 0, value.length, 'code')).toEqual({
+          value: '````\nmirá:\n```js\nfoo()\n```\n````',
+          selectionStart: 5,
+          selectionEnd: 5 + value.length,
+        });
       });
     });
 
-    it('does not add blank lines when the selection already spans whole lines', () => {
-      expect(applyMarkdown('a\nlet x\nb', 2, 7, 'code')).toEqual({
-        value: 'a\n```\nlet x\n```\nb',
-        selectionStart: 6,
-        selectionEnd: 11,
+    describe('inside a fenced block: remove the fences', () => {
+      it('removes them, language included, when the selection includes them', () => {
+        expect(applyMarkdown('```java\nlet x\n```', 0, 17, 'code')).toEqual({
+          value: 'let x',
+          selectionStart: 0,
+          selectionEnd: 5,
+        });
+      });
+
+      it('removes them when they surround the selection', () => {
+        expect(applyMarkdown('a\n```java\nlet x\n```\nb', 10, 15, 'code')).toEqual({
+          value: 'a\nlet x\nb',
+          selectionStart: 2,
+          selectionEnd: 7,
+        });
+      });
+
+      it('removes them when the cursor is inside the block, never cutting the code', () => {
+        expect(applyMarkdown('```java\nlet x = 1;\n```', 12, 12, 'code')).toEqual({
+          value: 'let x = 1;',
+          selectionStart: 0,
+          selectionEnd: 10,
+        });
+      });
+
+      it('restores the original text when a whole-line block is applied twice', () => {
+        const once = applyMarkdown('a\nlet x\nb', 2, 8, 'code');
+        expect(
+          applyMarkdown(once.value, once.selectionStart, once.selectionEnd, 'code').value,
+        ).toBe('a\nlet x\nb');
       });
     });
 
-    it('wraps a multi-line selection as one block', () => {
-      expect(applyMarkdown('a\nb', 0, 3, 'code').value).toBe('```\na\nb\n```');
-    });
-
-    it('inserts an empty block with the cursor inside when nothing is selected', () => {
-      expect(applyMarkdown('ab', 2, 2, 'code')).toEqual({
-        value: 'ab\n```\n\n```',
-        selectionStart: 7,
-        selectionEnd: 7,
+    describe('text that only looks like a fence', () => {
+      it('does not merge two blocks when the selection sits between them', () => {
+        const value = '```\ncode1\n```\nand then\n```\ncode2\n```';
+        expect(applyMarkdown(value, 14, 22, 'code').value).toBe(
+          '```\ncode1\n```\n`and then`\n```\ncode2\n```',
+        );
       });
-    });
 
-    it('removes the fences when the selection includes them, language included', () => {
-      expect(applyMarkdown('```java\nlet x\n```', 0, 17, 'code')).toEqual({
-        value: 'let x',
-        selectionStart: 0,
-        selectionEnd: 5,
+      it('does not read a ``` in the middle of a line as a fence', () => {
+        expect(applyMarkdown('usá ```x\nfoo\n```', 9, 12, 'code').value).toBe(
+          'usá ```x\n`foo`\n```',
+        );
       });
-    });
-
-    it('removes the fences when they surround the selection', () => {
-      expect(applyMarkdown('a\n```java\nlet x\n```\nb', 10, 15, 'code')).toEqual({
-        value: 'a\nlet x\nb',
-        selectionStart: 2,
-        selectionEnd: 7,
-      });
-    });
-
-    it('does not change the other inline commands', () => {
-      expect(applyMarkdown('word', 0, 4, 'bold').value).toBe('**word**');
     });
   });
 
