@@ -78,11 +78,10 @@ export function stackBlockCode(
   if (!input.selection.includes(stack.technologyId)) return 'TECHNOLOGY_REQUIRED';
   const persistence = persistenceOption(input.options);
   const withDatabase = persistence != null && input.selection.includes(persistence.id);
-  // While a stack is chosen it owns the persistence, so switching stacks re-syncs it; with no
-  // stack chosen the database is the author's own pick and a stack that brings none contradicts it.
-  if (input.chosenStack == null && withDatabase && stack.persistence !== H2_STACK_PERSISTENCE) {
-    return 'PERSISTENCE_CONFLICT';
-  }
+  // The database the project states is part of the pick: a stack that carries none cannot express
+  // it, even when the stack chosen right now carries one. To change stacks, the author removes the
+  // database first (which drops the stack) instead of losing a choice silently.
+  if (withDatabase && stack.persistence !== H2_STACK_PERSISTENCE) return 'PERSISTENCE_CONFLICT';
   return null;
 }
 

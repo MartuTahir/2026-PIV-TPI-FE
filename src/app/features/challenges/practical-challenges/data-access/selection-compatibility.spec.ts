@@ -87,9 +87,9 @@ describe('selection compatibility', () => {
       expect(stackBlockCode(SPRING_H2, input(['java', 'h2']))).toBeNull();
     });
 
-    it('stays offered to switch stacks, because the chosen stack owns that database', () => {
-      expect(stackBlockCode(SPRING, input(['java', 'h2'], SPRING_H2))).toBeNull();
-      expect(stackBlockCode(SPRING_H2, input(['java'], SPRING_H2))).toBeNull();
+    it('keeps a stack without a database refused while the pick carries one', () => {
+      expect(stackBlockCode(SPRING, input(['java', 'h2'], SPRING_H2))).toBe('PERSISTENCE_CONFLICT');
+      expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], SPRING_H2))).toBeNull();
     });
   });
 

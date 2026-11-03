@@ -904,11 +904,14 @@ describe('TechnologySelectionStore', () => {
       await settlePick();
       expect(store.selection()).toEqual(['java', 'h2']);
 
-      store.chooseStack('spring-boot');
-      await settlePick();
+      // With the database in the pick, the stack that carries none is not offered: the author
+      // removes the database first instead of losing that choice when switching stacks.
+      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
 
-      expect(store.selection()).toEqual(['java']);
-      expect(store.chosenStackId()).toBe('spring-boot');
+      store.toggle('h2', false);
+      await settlePick();
+      expect(store.chosenStackId()).toBeNull();
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
     });
 
     it('blocks the database row while the chosen stack brings none', async () => {

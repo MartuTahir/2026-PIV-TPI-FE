@@ -18,7 +18,6 @@ import {
   CompatibilityInput,
   StackBlockCode,
   TechnologyBlockCode,
-  persistenceOption,
   stackBlockCode,
   stackImpliedIds,
   technologyBlockCode,
@@ -206,14 +205,16 @@ export class TechnologySelectionStore {
       });
     });
 
-    // A stack survives only while the technology it backs stays picked. Changing the pick to
-    // another language forgets it instead of hiding it, so bringing the technology back later
-    // never sends a stack the author did not pick again.
+    // A stack survives only while the pick carries what it names: its technology and, when it
+    // carries the in-process database, that database. Removing either forgets it instead of hiding
+    // it, so bringing the same pick back later never sends a stack the author did not pick again.
     effect(() => {
       const chosen = this.stackChoice();
       if (chosen == null) return;
       const stack = this.stackOptions().find(option => option.id === chosen);
-      if (!stack || this.selection().includes(stack.technologyId)) return;
+      const implied = stack ? stackImpliedIds(stack, this.options()) : [];
+      const survives = implied.length > 0 && implied.every(id => this.selection().includes(id));
+      if (survives) return;
       untracked(() => this.stackChoice.set(null));
     });
   }
@@ -404,24 +405,16 @@ export class TechnologySelectionStore {
   /**
    * Remembers the web stack chosen for the backend, or forgets it with null. A stack names the
    * technology and the persistence it runs, so choosing one is a single decision: its technology is
-   * ticked and, when it carries the in-process database, so is the persistence. Switching to a
-   * stack without a database drops the one the previous stack had added.
+   * ticked and, when it carries the in-process database, so is the persistence.
    * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
-    const previous = this.chosenStack();
     this.stackChoice.set(id);
     if (id == null) return;
     const stack = this.stackOptions().find(option => option.id === id);
     if (!stack) return;
-    const implied = stackImpliedIds(stack, this.options());
-    for (const impliedId of implied) {
+    for (const impliedId of stackImpliedIds(stack, this.options())) {
       if (!this.selection().includes(impliedId)) this.toggle(impliedId, true);
-    }
-    const persistence = persistenceOption(this.options());
-    const carried = persistence != null && implied.includes(persistence.id);
-    if (persistence && !carried && previous != null && this.selection().includes(persistence.id)) {
-      this.toggle(persistence.id, false);
     }
   }
 }
