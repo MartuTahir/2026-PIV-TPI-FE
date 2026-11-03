@@ -9425,7 +9425,6 @@
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
         "viewAnswers": "See my answers",
         "viewSummary": "See summary",
-        "showDetail": "Show details on this screen",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
         "rejectedTitle": "Late submission rejected",
@@ -26155,42 +26154,7 @@
   },
   "attemptResult": {
     "summary": {
-      "correct": "Correct",
-      "ofLimit": "of {{ limit }}",
-      "xp": "Experience",
-      "map": "Your questions",
-      "verdict": {
-        "passed": {
-          "title": "You passed!",
-          "message": "You went over the minimum of this challenge."
-        },
-        "failed": {
-          "title": "You did not reach the minimum",
-          "message": "Review your answers to see what you can improve."
-        }
-      },
-      "title": "Challenge result",
-      "score": "Score",
-      "inReview": "Under review",
-      "noAnswers": "No answers",
-      "noGrade": "No grade",
-      "answered": "Questions answered",
-      "answeredValue": "{{ answered }} of {{ total }}",
-      "time": "Time",
-      "coins": "Coins",
-      "lives": "Lives",
-      "calculating": "Calculating…",
-      "noData": "No data",
-      "pending": "Pending",
-      "backToRoadmap": "Back to roadmap",
-      "backToCourse": "Back to course"
-    },
-    "outcome": {
-      "pending": "Pending grading",
-      "correct": "Correct",
-      "partial": "Partially correct",
-      "incorrect": "Incorrect",
-      "penalized": "Incorrect, with penalty"
+      "ofLimit": "of {{ limit }}"
     },
     "notice": {
       "DEADLINE_PASSED": {
@@ -26226,26 +26190,64 @@
         "message": "You submitted after the deadline and this challenge does not take late submissions, so there is no grade."
       }
     },
-    "question": "Question",
     "result": "Result",
-    "partialCorrection": "Partial grading",
     "yourGrade": "Your grade:",
-    "correctOne": "{{ correct }} of {{ total }} question correct",
-    "correctMany": "{{ correct }} of {{ total }} questions correct",
-    "detail": "Detail by question",
-    "points": "{{ points }} pts",
+    "correctOne": "{{ correct }} of {{ total }} question correct ({{ percent }}%)",
+    "correctMany": "{{ correct }} of {{ total }} questions correct ({{ percent }}%)",
+    "gradeOutOf": "/ {{ scale }}",
+    "verdict": {
+      "passed": "Passed",
+      "failed": "Failed"
+    },
+    "attempt": {
+      "title": "Your attempt",
+      "number": "Attempt no.: {{ number }}",
+      "deliveredAt": "Submission date: {{ date }}",
+      "duration": "Time:",
+      "durationFormat": {
+        "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "ms": "{{ minutes }} min {{ seconds }} s",
+        "s": "{{ seconds }} s"
+      }
+    },
     "reward": {
       "title": "Attempt reward",
-      "heading": "Rewards",
       "correcting": "Correcting your submission…",
       "settling": "Calculating your coins and lives…",
-      "coinsLabel": "Coins",
+      "coinsLabel": "Coins earned",
       "livesLabel": "Lives",
-      "xpLabel": "XP",
+      "xpLabel": "XP earned",
       "adjusted": "Grade change adjustment",
-      "nothing": "Your submission did not change your coins or lives.",
+      "coins": {
+        "none": "You did not earn coins in this attempt.",
+        "unavailable": "We could not read your coins for this attempt.",
+        "unconfirmed": "Could not be confirmed."
+      },
+      "xp": {
+        "none": "You did not earn XP in this attempt."
+      },
+      "lives": {
+        "lost": "You lost a life.",
+        "shielded": "You did not lose a life: the shield protected it.",
+        "unchanged": "Your lives did not change.",
+        "unknown": "We could not confirm yet what happened to your lives."
+      },
+      "items": {
+        "heading": "Items consumed",
+        "none": "No items were consumed in this attempt.",
+        "unavailable": "We could not read the items used. Try again later.",
+        "consumed": "The item was consumed.",
+        "charge": "A charge was consumed: {{ left }}/{{ max }} left.",
+        "loading": "Reading the items of the attempt…",
+        "pending": "We are still confirming whether any item was consumed.",
+        "used": "Used in this attempt."
+      },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
-      "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed."
+      "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
+      "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
+      "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
+      "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
+      "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
   },

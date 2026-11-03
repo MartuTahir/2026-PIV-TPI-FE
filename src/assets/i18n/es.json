@@ -9425,7 +9425,6 @@
         "expiredText": "El plazo de corrección terminó y el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
         "viewSummary": "Ver resumen",
-        "showDetail": "Ver detalle en esta pantalla",
         "closedTitle": "El intento se cerró",
         "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
         "rejectedTitle": "Entrega tardía rechazada",
@@ -26155,42 +26154,7 @@
   },
   "attemptResult": {
     "summary": {
-      "correct": "Correctas",
-      "ofLimit": "de {{ limit }}",
-      "xp": "Experiencia",
-      "map": "Tus preguntas",
-      "verdict": {
-        "passed": {
-          "title": "¡Aprobaste!",
-          "message": "Superaste el mínimo de este desafío."
-        },
-        "failed": {
-          "title": "No alcanzaste el mínimo",
-          "message": "Revisá tus respuestas para ver qué podés mejorar."
-        }
-      },
-      "title": "Resultado del desafío",
-      "score": "Puntaje",
-      "inReview": "En corrección",
-      "noAnswers": "Sin respuestas",
-      "noGrade": "Sin nota",
-      "answered": "Preguntas respondidas",
-      "answeredValue": "{{ answered }} de {{ total }}",
-      "time": "Tiempo",
-      "coins": "Monedas",
-      "lives": "Vidas",
-      "calculating": "Calculando…",
-      "noData": "Sin datos",
-      "pending": "Pendiente",
-      "backToRoadmap": "Volver al roadmap",
-      "backToCourse": "Volver al curso"
-    },
-    "outcome": {
-      "pending": "Pendiente de corrección",
-      "correct": "Correcta",
-      "partial": "Parcialmente correcta",
-      "incorrect": "Incorrecta",
-      "penalized": "Incorrecta, con penalización"
+      "ofLimit": "de {{ limit }}"
     },
     "notice": {
       "DEADLINE_PASSED": {
@@ -26226,26 +26190,64 @@
         "message": "Entregaste después del plazo y este desafío no acepta entregas tardías, así que no hay nota."
       }
     },
-    "question": "Pregunta",
     "result": "Resultado",
-    "partialCorrection": "Corrección parcial",
     "yourGrade": "Tu nota:",
-    "correctOne": "{{ correct }} de {{ total }} pregunta correcta",
-    "correctMany": "{{ correct }} de {{ total }} preguntas correctas",
-    "detail": "Detalle por pregunta",
-    "points": "{{ points }} pts",
+    "correctOne": "{{ correct }} de {{ total }} pregunta correcta ({{ percent }}%)",
+    "correctMany": "{{ correct }} de {{ total }} preguntas correctas ({{ percent }}%)",
+    "gradeOutOf": "/ {{ scale }}",
+    "verdict": {
+      "passed": "Aprobado",
+      "failed": "Desaprobado"
+    },
+    "attempt": {
+      "title": "Tu intento",
+      "number": "Nº de intento: {{ number }}",
+      "deliveredAt": "Fecha de entrega: {{ date }}",
+      "duration": "Tiempo:",
+      "durationFormat": {
+        "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "ms": "{{ minutes }} min {{ seconds }} s",
+        "s": "{{ seconds }} s"
+      }
+    },
     "reward": {
       "title": "Recompensa del intento",
-      "heading": "Recompensas",
       "correcting": "Corrigiendo tu entrega…",
       "settling": "Calculando tus monedas y tus vidas…",
-      "coinsLabel": "Monedas",
+      "coinsLabel": "Monedas ganadas",
       "livesLabel": "Vidas",
-      "xpLabel": "XP",
+      "xpLabel": "XP adquirido",
       "adjusted": "Ajuste por cambio de nota",
-      "nothing": "Tu entrega no cambió tus monedas ni tus vidas.",
+      "coins": {
+        "none": "No sumaste monedas en este intento.",
+        "unavailable": "No pudimos leer tus monedas de este intento.",
+        "unconfirmed": "No se pudo confirmar."
+      },
+      "xp": {
+        "none": "No sumaste XP en este intento."
+      },
+      "lives": {
+        "lost": "Perdiste una vida.",
+        "shielded": "No perdiste una vida: el escudo la protegió.",
+        "unchanged": "Tus vidas no cambiaron.",
+        "unknown": "Todavía no pudimos confirmar qué pasó con tus vidas."
+      },
+      "items": {
+        "heading": "Ítems consumidos",
+        "none": "No se consumieron ítems en este intento.",
+        "unavailable": "No pudimos leer los ítems usados. Probá de nuevo más tarde.",
+        "consumed": "Se consumió el ítem.",
+        "charge": "Se consumió una carga: quedan {{ left }}/{{ max }}.",
+        "loading": "Leyendo los ítems del intento…",
+        "pending": "Todavía estamos confirmando si se consumieron ítems.",
+        "used": "Se usó en este intento."
+      },
       "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
-      "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen."
+      "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
+      "unconfirmed": "No pudimos confirmar tus monedas ni tus vidas de este intento. Revisalas en tu economía.",
+      "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
+      "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
+      "notConfirmed": "Todavía sin confirmar."
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
   },
