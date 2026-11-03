@@ -24782,6 +24782,7 @@
     }
   },
   "requirementsPicker": {
+    "pickedNodeCount": "{{ n }} selecionados",
     "subtitleNode": "Defina o que o aluno deve concluir antes de entrar.",
     "subtitleUnit": "Defina o que o aluno deve concluir antes de entrar.",
     "back": "Voltar",
