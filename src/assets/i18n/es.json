@@ -31019,30 +31019,25 @@
       },
       "tasks": {
         "title": "Para atender",
-        "doneTitle": "Estás al día",
         "doneBody": "No hay nada para corregir ni responder.",
-        "answers": "Respuestas por corregir: {{ count }}",
+        "answers": "Desafíos sin corregir: {{ count }}",
         "appeals": "Apelaciones: {{ count }}",
         "requests": "Solicitudes de inscripción: {{ count }}",
         "answersAction": "Corregir",
         "appealsAction": "Revisar",
         "requestsAction": "Ver",
-        "due": "Vence el {{ date }}",
+        "due": "Vence {{ when }}",
         "overdue": "Venció el {{ date }}",
         "more": "Y {{ count }} más."
       },
       "dashboard": {
-        "title": "Estado de tus cursos",
-        "course": "Curso",
-        "approval": "Aprobación",
-        "progress": "Nodos completados (promedio)",
-        "active": "Alumnos activos",
-        "attendance": "Asistencia",
-        "risk": "En riesgo alto",
-        "noData": "Sin datos",
-        "partial": "{{ shown }} de {{ total }} cursos"
+        "title": "Tus cursos",
+        "panel": "Panel docente",
+        "active": "{{ active }} de {{ enrolled }} activos",
+        "noStudents": "Sin alumnos inscriptos",
+        "noActivity": "Sin actividad esta semana",
+        "more": "Y {{ count }} más en Mis cursos"
       },
-
       "activeCourses": "Cursos activos",
       "flagged": "Alumnos con alerta",
       "pending": "Solicitudes pendientes",
@@ -31055,7 +31050,30 @@
       "nextSteps": "Accesos docentes",
       "nextStepsHint": "Abrí un curso para revisar la asistencia completa y su planilla de calificaciones.",
       "reviewAttendance": "Ver asistencias",
-      "reviewGrades": "Ver calificaciones"
+      "reviewGrades": "Ver calificaciones",
+      "summary": {
+        "title": "Resumen del día",
+        "youHave": "Tenés",
+        "challengesOne": "1 desafío sin corregir",
+        "challengesOther": "{{ count }} desafíos sin corregir",
+        "firstDue": "el primero vence",
+        "otherPending": "Tenés pendientes en tus cursos.",
+        "clear": "Estás al día en tus {{ count }} cursos.",
+        "active": "Esta semana participaron {{ active }} de {{ enrolled }} alumnos."
+      },
+      "stats": {
+        "challenges": "Desafíos sin corregir",
+        "appeals": "Apelaciones",
+        "requests": "Solicitudes de inscripción",
+        "active": "Alumnos activos esta semana",
+        "firstDue": "el primero vence {{ when }}",
+        "none": "nada pendiente"
+      },
+      "when": {
+        "today": "hoy",
+        "tomorrow": "mañana",
+        "date": "el {{ date }}"
+      }
     },
     "manager": {
       "pendingAccess": "Solicitudes de acceso",

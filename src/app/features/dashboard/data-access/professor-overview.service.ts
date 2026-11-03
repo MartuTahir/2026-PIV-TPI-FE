@@ -1,12 +1,10 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, forkJoin, map, of, timeout } from 'rxjs';
+import { Observable, catchError, forkJoin, from, map, mergeMap, of, timeout, toArray } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { teacherPanelEndpoint } from '../../admin/slices/16-teacher-panel/data-access/teacher-panel.models';
-import type { TeacherPanel } from '../../admin/slices/16-teacher-panel/data-access/teacher-panel.models';
 import { APPEALS_PATH } from '../../challenges/theoretical-challenges/data-access/appeal-queue.service';
 import type { PendingAppeal } from '../../challenges/theoretical-challenges/data-access/appeal.models';
 import { PENDING_BY_CONTENT_PATH } from '../../challenges/theoretical-challenges/data-access/manual-correction.service';
@@ -21,12 +19,18 @@ import type { CourseCohortItem } from '../../courses/data-access/course-cohort.m
 import { ProfessorCourseOverview } from './professor-overview.models';
 
 /** A read slower than this shows as "no data": it cannot hold the to-do list back. */
-const READ_TIMEOUT_MS = 4000;
+const READ_TIMEOUT_MS = 10000;
+/**
+ * Courses read at the same time. Each one is four requests and the browser opens only a few
+ * connections per host: reading all eight at once queued the last ones past the timeout, and the
+ * table came back empty.
+ */
+const COURSES_AT_ONCE = 2;
 
 /**
  * Reads what the professor home shows of each course.
  *
- * There is no endpoint for every course together, so each course costs five reads.
+ * There is no endpoint for every course together, so each course costs four reads.
  * ponytail: one fan-out per course, replace it with a backend summary when there is one.
  */
 @Injectable({ providedIn: 'root' })
@@ -42,7 +46,13 @@ export class ProfessorOverviewService {
         const list = cohorts();
         return list.length > 0 ? { list } : undefined;
       },
-      stream: ({ params }) => forkJoin(params.list.map(cohort => this.course(cohort))),
+      stream: ({ params }) =>
+        from(params.list).pipe(
+          mergeMap(cohort => this.course(cohort), COURSES_AT_ONCE),
+          toArray(),
+          // Back in the order of the list, which is the order the home shows.
+          map(read => params.list.map(cohort => read.find(course => course.id === cohort.id)!)),
+        ),
     });
   }
 
@@ -52,11 +62,10 @@ export class ProfessorOverviewService {
     return forkJoin({
       summary: this.read<CohortSummary>(cohortSummaryEndpoint(id)),
       progress: this.read<ApiResponse<RoadmapCohortProgressWire>>(cohortProgressEndpoint(id)),
-      panel: this.read<TeacherPanel>(teacherPanelEndpoint(id)),
       answers: this.read<PendingByContent[]>(PENDING_BY_CONTENT_PATH, params),
       appeals: this.read<PendingAppeal[]>(APPEALS_PATH, params),
     }).pipe(
-      map(({ summary, progress, panel, answers, appeals }) => {
+      map(({ summary, progress, answers, appeals }) => {
         const wire = progress?.data ?? null;
         const dues = (answers ?? [])
           .map(item => item.nextTeacherDueAt ?? item.nextDueAt)
@@ -65,13 +74,10 @@ export class ProfessorOverviewService {
         return {
           id,
           name: cohort.courseBaseName,
-          approvalRate: panel?.courseApprovalRate ?? null,
-          progress: wire?.nodes?.completedPctAverage ?? null,
           active: wire?.activeLast7Days ?? wire?.activeLast_7Days ?? null,
           enrolled: wire?.totalEnrolled ?? null,
-          attendance: summary?.attendance.averagePercent ?? null,
-          highRisk: panel ? (panel.riskDistribution.RED ?? 0) : null,
-          pendingAnswers: answers ? answers.reduce((sum, item) => sum + item.pending, 0) : null,
+          // One row per challenge: the home counts challenges with something to grade, not answers.
+          pendingChallenges: answers ? answers.filter(item => item.pending > 0).length : null,
           nextDueAt: dues[0] ?? null,
           appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,

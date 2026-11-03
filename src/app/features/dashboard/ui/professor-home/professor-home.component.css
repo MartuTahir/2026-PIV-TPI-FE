@@ -74,10 +74,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.rows li:last-child {
-  border-bottom: 0;
-}
-
 /* Plain like the rest of the row: the client does not want underlined or blue links. */
 .course-link {
   font-weight: 600;
@@ -92,4 +88,104 @@
 .course-link:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
+}
+
+/* The summary: a sentence, then the numbers in a row with a thin rule between them, no boxes. */
+.summary {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--fs-lead);
+  color: var(--tpi-text-secondary);
+}
+
+.lead strong {
+  color: var(--tpi-text);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats li {
+  padding-inline: var(--space-5);
+  border-left: var(--border-width) solid var(--tpi-border);
+}
+
+.stats a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+
+.stats a:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 4px;
+}
+
+/* Nothing to do: the number stays, quieter. */
+.stats li.zero {
+  opacity: 0.7;
+}
+
+/* Courses: the course colour as a band on the left. */
+.courses li {
+  position: relative;
+  padding-left: var(--space-4);
+}
+
+.courses li::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-3) auto var(--space-3) 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--course-color);
+}
+
+.activity {
+  display: grid;
+  grid-template-columns: 10rem auto;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quiet {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.more-link {
+  color: var(--tpi-text-secondary);
+  text-decoration: none;
+}
+
+.more-link:hover {
+  color: var(--tpi-primary);
+}
+
+.more-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.rows li:last-child {
+  border-bottom: 0;
+}
+
+.stats li:first-child {
+  padding-left: 0;
+  border-left: 0;
 }

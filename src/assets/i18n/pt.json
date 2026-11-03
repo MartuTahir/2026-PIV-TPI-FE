@@ -31151,30 +31151,25 @@
       },
       "tasks": {
         "title": "Para atender",
-        "doneTitle": "Você está em dia",
         "doneBody": "Nada para corrigir ou responder.",
-        "answers": "Respostas para corrigir: {{ count }}",
+        "answers": "Desafios sem corrigir: {{ count }}",
         "appeals": "Recursos: {{ count }}",
         "requests": "Pedidos de inscrição: {{ count }}",
         "answersAction": "Corrigir",
         "appealsAction": "Revisar",
         "requestsAction": "Ver",
-        "due": "Vence em {{ date }}",
+        "due": "Vence {{ when }}",
         "overdue": "Venceu em {{ date }}",
         "more": "E mais {{ count }}."
       },
       "dashboard": {
-        "title": "Situação dos seus cursos",
-        "course": "Curso",
-        "approval": "Aprovação",
-        "progress": "Nós concluídos (média)",
-        "active": "Alunos ativos",
-        "attendance": "Presença",
-        "risk": "Em risco alto",
-        "noData": "Sem dados",
-        "partial": "{{ shown }} de {{ total }} cursos"
+        "title": "Seus cursos",
+        "panel": "Painel docente",
+        "active": "{{ active }} de {{ enrolled }} ativos",
+        "noStudents": "Sem alunos inscritos",
+        "noActivity": "Sem atividade nesta semana",
+        "more": "E mais {{ count }} em Meus cursos"
       },
-
       "activeCourses": "Cursos ativos",
       "flagged": "Alunos em alerta",
       "pending": "Solicitações pendentes",
@@ -31187,7 +31182,30 @@
       "nextSteps": "Acessos docentes",
       "nextStepsHint": "Abra um curso para revisar a frequência completa e sua folha de notas.",
       "reviewAttendance": "Ver presenças",
-      "reviewGrades": "Ver notas"
+      "reviewGrades": "Ver notas",
+      "summary": {
+        "title": "Resumo do dia",
+        "youHave": "Você tem",
+        "challengesOne": "1 desafio sem corrigir",
+        "challengesOther": "{{ count }} desafios sem corrigir",
+        "firstDue": "o primeiro vence",
+        "otherPending": "Você tem pendências nos seus cursos.",
+        "clear": "Você está em dia nos seus {{ count }} cursos.",
+        "active": "Nesta semana participaram {{ active }} de {{ enrolled }} alunos."
+      },
+      "stats": {
+        "challenges": "Desafios sem corrigir",
+        "appeals": "Recursos",
+        "requests": "Pedidos de inscrição",
+        "active": "Alunos ativos nesta semana",
+        "firstDue": "o primeiro vence {{ when }}",
+        "none": "nada pendente"
+      },
+      "when": {
+        "today": "hoje",
+        "tomorrow": "amanhã",
+        "date": "em {{ date }}"
+      }
     },
     "manager": {
       "pendingAccess": "Solicitações de acesso",

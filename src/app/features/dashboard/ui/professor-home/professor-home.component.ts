@@ -4,28 +4,60 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButtonStyle,
   GenericCallout,
+  GenericProgress,
   GenericSkeleton,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
+  GenericStat,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { readCohortSettings } from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { professorTasks } from '../../data-access/professor-overview.models';
+import { courseTermLabel } from '../../../courses/data-access/course-term';
+import {
+  ProfessorCourseOverview,
+  ProfessorTask,
+  ProfessorTaskKind,
+  professorTasks,
+  professorTotals,
+} from '../../data-access/professor-overview.models';
 import { ProfessorOverviewService } from '../../data-access/professor-overview.service';
 
 /** Courses the home reads at most: each one costs several requests (see the service). */
 const VISIBLE_COURSES = 8;
 
-/** Tasks the home lists at most; the rest are counted below the list. */
-const VISIBLE_TASKS = 5;
+/** Rows each list shows at most; the rest are counted below it. */
+const VISIBLE_ROWS = 5;
 
-/** Sober professor home: what to do today, then how each course is doing. */
+const DAY_MS = 86_400_000;
+
+/** One number of the summary strip. */
+interface SummaryStat {
+  readonly key: string;
+  readonly value: number;
+  readonly of?: string;
+  readonly bar?: number;
+  readonly hint?: string;
+  /** Where the number leads: the first task of its kind. None when there is nothing to do. */
+  readonly link: readonly string[] | null;
+}
+
+/** One row of "Tus cursos". */
+interface CourseRow {
+  readonly course: ProfessorCourseOverview;
+  readonly color: string;
+  readonly period: string;
+  readonly tasks: number;
+}
+
+/**
+ * Sober professor home: a sentence and a few numbers that sum up the day, what to do, and a short
+ * list of the courses. The analysis of each course lives in the teacher panel, linked once.
+ */
 @Component({
   selector: 'app-professor-home',
   standalone: true,
@@ -33,12 +65,13 @@ const VISIBLE_TASKS = 5;
     RouterLink,
     GenericButtonStyle,
     GenericCallout,
+    GenericProgress,
     GenericSkeleton,
-    GenericTable,
-    GenericTableCell,
+    GenericStat,
     GenericText,
     GenericTitle,
     TPipe,
+    VisionColorPipe,
   ],
   templateUrl: './professor-home.component.html',
   styleUrl: './professor-home.component.css',
@@ -47,6 +80,7 @@ const VISIBLE_TASKS = 5;
 export class ProfessorHomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  private readonly permissions = inject(PermissionsService);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly totalCourses = input.required<number>();
@@ -62,67 +96,94 @@ export class ProfessorHomeComponent {
     return this.courses().length === 1 && !only.enrolled ? only : null;
   });
 
-  protected readonly shownTasks = computed(() => this.tasks().slice(0, VISIBLE_TASKS));
+  protected readonly shownTasks = computed(() => this.tasks().slice(0, VISIBLE_ROWS));
   protected readonly moreTasks = computed(() => this.tasks().length - this.shownTasks().length);
-  /** Courses left out of the table, so the professor knows the list is not complete. */
-  protected readonly partial = computed(() => this.totalCourses() > this.visible().length);
+  protected readonly canOpenPanel = computed(() => this.permissions.can('viewTeacherPanel'));
 
-  /** Each metric column, and whether some course has a value for it. */
-  private readonly known = computed<Record<string, boolean>>(() => {
-    const list = this.courses();
-    const some = (read: (course: (typeof list)[number]) => unknown): boolean =>
-      list.some(course => read(course) !== null);
-    return {
-      approval: some(course => course.approvalRate),
-      progress: some(course => course.progress),
-      active: list.some(course => course.active !== null && !!course.enrolled),
-      attendance: some(course => course.attendance),
-      risk: some(course => course.highRisk),
+  protected readonly totals = computed(() => professorTotals(this.courses()));
+
+  /** The numbers of the strip; a value no course could read is left out, never shown as 0. */
+  protected readonly stats = computed<SummaryStat[]>(() => {
+    const totals = this.totals();
+    const firstOf = (kind: ProfessorTaskKind): ProfessorTask | undefined =>
+      this.tasks().find(task => task.kind === kind);
+    const none = this.i18n.t('homeSummary.professor.stats.none');
+    const stats: SummaryStat[] = [];
+    const add = (
+      key: string,
+      kind: ProfessorTaskKind,
+      value: number | null,
+      hint: string,
+    ): void => {
+      if (value === null) return;
+      stats.push({ key, value, hint: value > 0 ? hint : none, link: firstOf(kind)?.link ?? null });
     };
+    add(
+      'challenges',
+      'answers',
+      totals.challenges,
+      totals.firstDue
+        ? this.i18n.t('homeSummary.professor.stats.firstDue', { when: this.when(totals.firstDue) })
+        : '',
+    );
+    add('appeals', 'appeals', totals.appeals, '');
+    add('requests', 'requests', totals.requests, '');
+    if (totals.active !== null && totals.enrolled) {
+      stats.push({
+        key: 'active',
+        value: totals.active,
+        of: `/ ${totals.enrolled}`,
+        bar: Math.round((totals.active / totals.enrolled) * 100),
+        link: null,
+      });
+    }
+    return stats;
   });
 
-  /** A column with no value in any course is left out: a column of "No data" reads as broken. */
-  protected readonly columns = computed<GenericTableColumn[]>(() =>
-    ['course', 'approval', 'progress', 'active', 'attendance', 'risk']
-      .filter(key => key === 'course' || this.known()[key])
-      .map(key => ({
-        key,
-        header: this.i18n.t(`homeSummary.professor.dashboard.${key}`),
-        align: key === 'course' ? ('left' as const) : ('right' as const),
-        // Only students at high risk ask for action, so only they get the danger mark.
-        ...(key === 'risk'
-          ? {
-              dot: (row: GenericTableRow) => (Number(row['risk']) > 0 ? 'var(--tpi-danger)' : null),
-            }
-          : {}),
-      })),
+  /** Courses with something to do first, then the most active; the rest are counted below. */
+  protected readonly courseRows = computed<CourseRow[]>(() => {
+    const cohorts = new Map(this.visible().map(cohort => [cohort.id, cohort]));
+    const pending = new Map<string, number>();
+    for (const task of this.tasks()) {
+      pending.set(task.courseId, (pending.get(task.courseId) ?? 0) + 1);
+    }
+    return this.courses()
+      .map(course => {
+        const cohort = cohorts.get(course.id);
+        return {
+          course,
+          color: cohort ? readCohortSettings(cohort.settings).color : '',
+          period: cohort ? courseTermLabel(cohort.startDate, cohort.endDate, this.i18n) : '',
+          tasks: pending.get(course.id) ?? 0,
+        };
+      })
+      .sort((a, b) => b.tasks - a.tasks || (b.course.active ?? -1) - (a.course.active ?? -1))
+      .slice(0, VISIBLE_ROWS);
+  });
+  protected readonly moreCourses = computed(() =>
+    Math.max(0, this.totalCourses() - this.courseRows().length),
   );
 
-  protected readonly rows = computed<GenericTableRow[]>(() =>
-    this.courses().map(course => {
-      const known = course.active !== null && !!course.enrolled;
-      return {
-        id: course.id,
-        course: course.name,
-        approval: this.percent(course.approvalRate),
-        progress: this.percent(course.progress),
-        active: known ? `${course.active} / ${course.enrolled}` : this.noData(),
-        attendance: this.percent(course.attendance),
-        risk: course.highRisk === null ? this.noData() : String(course.highRisk),
-      };
-    }),
-  );
+  /** "hoy", "mañana" or "el 06/11/2026", for the sentences that name a deadline. */
+  protected when(dueAt: string): string {
+    const day = (time: number): number =>
+      Math.floor((time - new Date(time).getTimezoneOffset() * 60_000) / DAY_MS);
+    const days = day(Date.parse(dueAt)) - day(Date.now());
+    if (days === 0) return this.i18n.t('homeSummary.professor.when.today');
+    if (days === 1) return this.i18n.t('homeSummary.professor.when.tomorrow');
+    return this.i18n.t('homeSummary.professor.when.date', { date: this.format.date(dueAt) });
+  }
 
   protected dueLabel(dueAt: string): string {
-    const key = Date.parse(dueAt) < Date.now() ? 'overdue' : 'due';
-    return this.i18n.t(`homeSummary.professor.tasks.${key}`, { date: this.format.date(dueAt) });
+    return Date.parse(dueAt) < Date.now()
+      ? this.i18n.t('homeSummary.professor.tasks.overdue', { date: this.format.date(dueAt) })
+      : this.i18n.t('homeSummary.professor.tasks.due', { when: this.when(dueAt) });
   }
 
-  protected noData(): string {
-    return this.i18n.t('homeSummary.professor.dashboard.noData');
-  }
-
-  private percent(value: number | null): string {
-    return value === null ? this.noData() : `${Math.round(value)}%`;
+  protected challengesText(count: number): string {
+    return this.i18n.t(
+      `homeSummary.professor.summary.${count === 1 ? 'challengesOne' : 'challengesOther'}`,
+      { count },
+    );
   }
 }

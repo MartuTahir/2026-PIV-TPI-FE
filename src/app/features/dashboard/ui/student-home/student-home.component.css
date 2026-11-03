@@ -111,6 +111,28 @@ aside {
   border-left: var(--border-width) solid var(--tpi-border);
 }
 
+/* Small laptops: the side column would squeeze the bars, so it goes below, side by side. */
+@media (width <= 1200px) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  aside {
+    grid-row: auto;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    grid-template-rows: none;
+    padding-top: var(--space-6);
+    padding-left: 0;
+    border-top: var(--border-width) solid var(--tpi-border);
+    border-left: 0;
+  }
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -142,7 +164,7 @@ h2 {
 
 .levels li {
   display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr) 11rem;
+  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
 }

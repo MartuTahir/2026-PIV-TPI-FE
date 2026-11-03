@@ -65,6 +65,57 @@
   @if (overview.error()) {
     <generic-callout tone="danger" [title]="'homeSummary.loadError' | t" />
   }
+
+  <section class="summary" [attr.aria-label]="'homeSummary.professor.summary.title' | t">
+    <p class="lead">
+      @if (totals().challenges) {
+        {{ 'homeSummary.professor.summary.youHave' | t }}
+        <strong>{{ challengesText(totals().challenges ?? 0) }}</strong>
+        @if (totals().firstDue; as due) {
+          ; {{ 'homeSummary.professor.summary.firstDue' | t }}
+          <strong>{{ when(due) }}</strong>
+        }
+        .
+      } @else if (tasks().length > 0) {
+        {{ 'homeSummary.professor.summary.otherPending' | t }}
+      } @else {
+        {{ 'homeSummary.professor.summary.clear' | t: { count: totalCourses() } }}
+      }
+      @if (totals().active !== null && totals().enrolled) {
+        {{
+          'homeSummary.professor.summary.active'
+            | t: { active: totals().active, enrolled: totals().enrolled }
+        }}
+      }
+    </p>
+
+    @if (stats().length > 0) {
+      <ul class="stats">
+        @for (stat of stats(); track stat.key) {
+          <li [class.zero]="stat.value === 0">
+            @if (stat.link && stat.value > 0) {
+              <a [routerLink]="stat.link">
+                <generic-stat
+                  [label]="'homeSummary.professor.stats.' + stat.key | t"
+                  [value]="stat.value"
+                  [hint]="stat.hint ?? ''"
+                />
+              </a>
+            } @else {
+              <generic-stat
+                [label]="'homeSummary.professor.stats.' + stat.key | t"
+                [value]="stat.value"
+                [of]="stat.of ?? ''"
+                [bar]="stat.bar"
+                [hint]="stat.hint ?? ''"
+              />
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
   <section aria-labelledby="tasks-heading">
     <div class="head">
       <generic-title [level]="2" id="tasks-heading">
@@ -73,7 +124,6 @@
     </div>
     @if (tasks().length === 0) {
       <div class="done">
-        <strong>{{ 'homeSummary.professor.tasks.doneTitle' | t }}</strong>
         <generic-text [muted]="true">{{ 'homeSummary.professor.tasks.doneBody' | t }}</generic-text>
       </div>
     } @else {
@@ -110,13 +160,10 @@
         {{ 'homeSummary.professor.dashboard.title' | t }}
       </generic-title>
       <div class="head-actions">
-        @if (partial()) {
-          <span class="more">
-            {{
-              'homeSummary.professor.dashboard.partial'
-                | t: { shown: visible().length, total: totalCourses() }
-            }}
-          </span>
+        @if (canOpenPanel()) {
+          <a genericButton variant="ghost" size="sm" routerLink="/admin/reports/teacher">
+            {{ 'homeSummary.professor.dashboard.panel' | t }}
+          </a>
         }
         <a genericButton variant="ghost" size="sm" routerLink="/courses">
           {{ 'dashboard.viewCourses' | t }}
@@ -124,15 +171,50 @@
       </div>
     </div>
 
-    <generic-table
-      [caption]="'homeSummary.professor.dashboard.title' | t"
-      [columns]="columns()"
-      [rows]="rows()"
-      [searchable]="false"
-    >
-      <ng-template genericTableCell="course" let-row>
-        <a class="course-link" [routerLink]="['/courses', row.id]">{{ row.course }}</a>
-      </ng-template>
-    </generic-table>
+    <ul class="rows courses">
+      @for (row of courseRows(); track row.course.id) {
+        <li [style.--course-color]="(row.color | visionColor) ?? 'var(--tpi-primary)'">
+          <span class="text">
+            <a class="course-link" [routerLink]="['/courses', row.course.id]">
+              {{ row.course.name }}
+            </a>
+            @if (row.period) {
+              <small>{{ row.period }}</small>
+            }
+          </span>
+          @if (row.course.enrolled === 0) {
+            <span class="quiet">{{ 'homeSummary.professor.dashboard.noStudents' | t }}</span>
+          } @else if (row.course.active === 0) {
+            <span class="quiet">{{ 'homeSummary.professor.dashboard.noActivity' | t }}</span>
+          } @else if (row.course.active !== null && row.course.enrolled) {
+            <span class="activity">
+              <generic-progress
+                size="sm"
+                tone="primary"
+                [value]="row.course.active"
+                [max]="row.course.enrolled"
+                [ariaLabel]="
+                  'homeSummary.professor.dashboard.active'
+                    | t: { active: row.course.active, enrolled: row.course.enrolled }
+                "
+              />
+              <span aria-hidden="true">
+                {{
+                  'homeSummary.professor.dashboard.active'
+                    | t: { active: row.course.active, enrolled: row.course.enrolled }
+                }}
+              </span>
+            </span>
+          }
+        </li>
+      }
+    </ul>
+    @if (moreCourses() > 0) {
+      <p class="more">
+        <a class="more-link" routerLink="/courses">
+          {{ 'homeSummary.professor.dashboard.more' | t: { count: moreCourses() } }}
+        </a>
+      </p>
+    }
   </section>
 }

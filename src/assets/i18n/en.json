@@ -31019,30 +31019,25 @@
       },
       "tasks": {
         "title": "To do",
-        "doneTitle": "You're up to date",
         "doneBody": "Nothing to grade or answer.",
-        "answers": "Answers to grade: {{ count }}",
+        "answers": "Challenges to grade: {{ count }}",
         "appeals": "Appeals: {{ count }}",
         "requests": "Enrollment requests: {{ count }}",
         "answersAction": "Grade",
         "appealsAction": "Review",
         "requestsAction": "See",
-        "due": "Due on {{ date }}",
+        "due": "Due {{ when }}",
         "overdue": "Overdue since {{ date }}",
         "more": "And {{ count }} more."
       },
       "dashboard": {
-        "title": "How your courses are doing",
-        "course": "Course",
-        "approval": "Approval",
-        "progress": "Nodes completed (average)",
-        "active": "Active students",
-        "attendance": "Attendance",
-        "risk": "High risk",
-        "noData": "No data",
-        "partial": "{{ shown }} of {{ total }} courses"
+        "title": "Your courses",
+        "panel": "Teacher panel",
+        "active": "{{ active }} of {{ enrolled }} active",
+        "noStudents": "No students enrolled",
+        "noActivity": "No activity this week",
+        "more": "And {{ count }} more in My courses"
       },
-
       "activeCourses": "Active courses",
       "flagged": "Students with alerts",
       "pending": "Pending requests",
@@ -31055,7 +31050,30 @@
       "nextSteps": "Teaching shortcuts",
       "nextStepsHint": "Open a course to review full attendance and its gradebook.",
       "reviewAttendance": "View attendance",
-      "reviewGrades": "View grades"
+      "reviewGrades": "View grades",
+      "summary": {
+        "title": "Today at a glance",
+        "youHave": "You have",
+        "challengesOne": "1 challenge to grade",
+        "challengesOther": "{{ count }} challenges to grade",
+        "firstDue": "the first one is due",
+        "otherPending": "You have pending items in your courses.",
+        "clear": "You are up to date in your {{ count }} courses.",
+        "active": "This week {{ active }} of {{ enrolled }} students took part."
+      },
+      "stats": {
+        "challenges": "Challenges to grade",
+        "appeals": "Appeals",
+        "requests": "Enrollment requests",
+        "active": "Active students this week",
+        "firstDue": "the first one is due {{ when }}",
+        "none": "nothing pending"
+      },
+      "when": {
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "date": "on {{ date }}"
+      }
     },
     "manager": {
       "pendingAccess": "Access requests",
