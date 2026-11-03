@@ -11705,7 +11705,8 @@
         "title": "Month summary",
         "filters": {
           "label": "Summary filters",
-          "month": "Month"
+          "month": "Month",
+          "year": "Year"
         },
         "month": {
           "measured": "Data of {{ month }}",
@@ -11986,7 +11987,17 @@
           }
         },
         "auditErrorTitle": "Could not read the consumption",
-        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again."
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
+        "tabHelp": {
+          "students": {
+            "step1": "Adds up what the students of each course spent: no student is listed on their own.",
+            "step2": "Only the courses where a student used the AI appear. What professors spend is in the Professors tab."
+          },
+          "professors": {
+            "step1": "Lists what each professor spent in each course, with their cost, calls and tokens.",
+            "step2": "A course can appear here and not in Courses: Courses only counts the students."
+          }
+        }
       },
       "providers": {
         "tableCaption": "Balance by provider",
@@ -12050,7 +12061,10 @@
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
         "keysWithoutKey": "{{ keys }} · {{ amount }} without a key",
-        "periodWithoutKey": "+ {{ amount }} without a key"
+        "periodWithoutKey": "+ {{ amount }} without a key",
+        "filterByKey": "Show the balance of key {{ name }}",
+        "keysOf": "Keys of {{ name }}",
+        "withoutKey": "{{ amount }} without a key"
       },
       "keys": {
         "title": "Balance per key",
@@ -12078,7 +12092,10 @@
         "movement": {
           "SET": "Corrected to {{ amount }} · {{ date }}",
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
-        }
+        },
+        "filteredBy": "Showing: {{ name }}",
+        "clearFilter": "Clear filter",
+        "actions": "Actions for {{ name }}"
       },
       "systems": {
         "title": "Systems",
@@ -12095,9 +12112,9 @@
         "providersCaption": "Calls and tokens of each provider",
         "provider": "Provider",
         "calls": "Calls",
-        "tokensIn": "Input tokens",
-        "tokensOut": "Output tokens",
-        "tokensTotal": "Total tokens",
+        "tokensIn": "Input",
+        "tokensOut": "Output",
+        "tokensTotal": "Total",
         "latencyTitle": "Latency by domain (p50 / p95)",
         "latencyP50Chart": "p50 by domain, in milliseconds",
         "latencyP95Chart": "p95 by domain, in milliseconds",
@@ -12105,7 +12122,22 @@
         "domain": "Domain",
         "p50": "p50 (ms)",
         "p95": "p95 (ms)",
-        "chartSummary": "{{ count }} values, highest {{ max }}"
+        "chartSummary": "{{ count }} values, highest {{ max }}",
+        "tokensInOut": "In / out",
+        "hints": {
+          "providers": {
+            "step1": "Adds up the input tokens (what was sent to the model) and the output tokens (what it answered) of each provider.",
+            "step2": "The bar compares the total tokens of each provider with those of the one that used the most."
+          },
+          "models": {
+            "step1": "Each row is a model, with its provider under it. Errors are the calls that did not end well.",
+            "step2": "The cost is an estimate from the tokens and the price table: it may differ from the provider invoice."
+          },
+          "latency": {
+            "step1": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds.",
+            "step2": "Both bars use the same scale, so they can be compared. Domains with no calls do not appear."
+          }
+        }
       },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",

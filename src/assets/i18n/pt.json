@@ -11861,7 +11861,8 @@
         "title": "Resumo do mês",
         "filters": {
           "label": "Filtros de resumo",
-          "month": "Mês"
+          "month": "Mês",
+          "year": "Ano"
         },
         "month": {
           "measured": "Dados de {{ month }}",
@@ -12142,7 +12143,17 @@
           }
         },
         "auditErrorTitle": "Não foi possível ler o consumo",
-        "auditErrorHint": "O serviço não pôde auditar a consulta e, portanto, não retornou os dados. Tente novamente."
+        "auditErrorHint": "O serviço não pôde auditar a consulta e, portanto, não retornou os dados. Tente novamente.",
+        "tabHelp": {
+          "students": {
+            "step1": "Soma o que os alunos de cada curso gastaram: nenhum aluno é listado separadamente.",
+            "step2": "Só aparecem os cursos em que algum aluno usou a IA. O que os professores gastam está na aba Professores."
+          },
+          "professors": {
+            "step1": "Lista o que cada professor gastou em cada curso, com seu custo, suas chamadas e seus tokens.",
+            "step2": "Um curso pode aparecer aqui e não em Cursos: em Cursos só contam os alunos."
+          }
+        }
       },
       "providers": {
         "tableCaption": "Saldo por fornecedor",
@@ -12206,7 +12217,10 @@
         "keysOne": "{{ count }} chave",
         "keysMany": "{{ count }} chaves",
         "keysWithoutKey": "{{ keys }} · {{ amount }} sem chave",
-        "periodWithoutKey": "+ {{ amount }} sem chave"
+        "periodWithoutKey": "+ {{ amount }} sem chave",
+        "filterByKey": "Ver o saldo da chave {{ name }}",
+        "keysOf": "Chaves de {{ name }}",
+        "withoutKey": "{{ amount }} sem chave"
       },
       "keys": {
         "title": "Saldo por chave",
@@ -12234,7 +12248,10 @@
         "movement": {
           "SET": "Correção a {{ amount }} · {{ date }}",
           "TOP_UP": "Recarga de {{ amount }} · {{ date }}"
-        }
+        },
+        "filteredBy": "Mostrando: {{ name }}",
+        "clearFilter": "Remover filtro",
+        "actions": "Ações de {{ name }}"
       },
       "systems": {
         "title": "Sistemas",
@@ -12251,9 +12268,9 @@
         "providersCaption": "Chamadas e tokens de cada provedor",
         "provider": "Fornecedor",
         "calls": "Chamadas",
-        "tokensIn": "Tokens de entrada",
-        "tokensOut": "Tokens de saída",
-        "tokensTotal": "Total de tokens",
+        "tokensIn": "Entrada",
+        "tokensOut": "Saída",
+        "tokensTotal": "Total",
         "latencyTitle": "Latência por domínio (p50 / p95)",
         "latencyP50Chart": "p50 por domínio, em milissegundos",
         "latencyP95Chart": "p95 por domínio, em milissegundos",
@@ -12261,7 +12278,22 @@
         "domain": "Domínio",
         "p50": "p50 (ms)",
         "p95": "p95 (ms)",
-        "chartSummary": "{{ count }} valores, máximo {{ max }}"
+        "chartSummary": "{{ count }} valores, máximo {{ max }}",
+        "tokensInOut": "Entrada / saída",
+        "hints": {
+          "providers": {
+            "step1": "Soma os tokens de entrada (o que foi enviado ao modelo) e de saída (o que ele respondeu) de cada provedor.",
+            "step2": "A barra compara os tokens totais de cada provedor com os do que mais usou."
+          },
+          "models": {
+            "step1": "Cada linha é um modelo, com seu provedor embaixo. Erros são as chamadas que não terminaram bem.",
+            "step2": "O custo é uma estimativa com os tokens e a tabela de preços: pode diferir da fatura do provedor."
+          },
+          "latency": {
+            "step1": "p50 é a mediana do tempo das chamadas de um domínio e p95, o tempo que 95 % delas não superou, em milissegundos.",
+            "step2": "As duas barras usam a mesma escala, então podem ser comparadas. Os domínios sem chamadas não aparecem."
+          }
+        }
       },
       "keyFunds": {
         "topUpTitle": "Adicionar saldo — {{ key }}",
