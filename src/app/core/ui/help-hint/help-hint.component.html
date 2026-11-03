@@ -1,5 +1,10 @@
 @if (staff()) {
-  <app-staff-hint [text]="staffText()" [label]="triggerText()" [iconSize]="iconSize()" />
+  <app-staff-hint
+    [text]="staffText()"
+    [label]="triggerText()"
+    [iconSize]="iconSize()"
+    [position]="placement()"
+  />
 } @else {
   <generic-popover
     [triggerLabel]="triggerText()"

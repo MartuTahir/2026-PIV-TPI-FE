@@ -1124,6 +1124,18 @@ describe('HelpHintComponent', () => {
       expect(staff.text()).toBe('Un solo paso.');
     });
 
+    it('opens the tooltip of staff on the side the screen asked for', () => {
+      create({ roles: ['PROFESSOR'], topic: COINS });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+      expect(staff.position()).toBe('right');
+
+      fixture.componentRef.setInput('placement', 'left');
+      fixture.detectChanges();
+
+      expect(staff.position()).toBe('left');
+    });
+
     it('gives staff the short text of the topic when it has one, instead of the steps', () => {
       create({ roles: ['PROFESSOR'], topic: COINS_WITH_SUMMARY });
       const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
