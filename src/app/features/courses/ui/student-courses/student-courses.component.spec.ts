@@ -164,6 +164,17 @@ describe('StudentCoursesComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
   });
 
+  it('keeps the ranking reachable from the content card menu', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+    const instance = fixture.componentInstance;
+
+    expect(instance.cardActions().map(action => action.id)).toEqual(['ranking']);
+    instance.onCardAction('c-1', { id: 'ranking', label: 'Ranking' });
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'c-1', 'ranking']);
+  });
+
   it('offers the 3D view on a desktop', () => {
     const values = fixture.componentInstance.viewOptions().map(option => option.value);
 
