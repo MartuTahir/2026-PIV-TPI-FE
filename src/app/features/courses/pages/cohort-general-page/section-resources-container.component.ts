@@ -392,6 +392,19 @@ export class SectionResourcesContainerComponent {
     studentSegmentsOf(this.unit()?.activities ?? [], this.challengeNodes(), this.resourceEntries()),
   );
 
+  /**
+   * The student's list waits for the files, the roadmap and the progress together: drawn as each
+   * arrives, it showed the bare files first and only then the challenges and their states.
+   */
+  readonly studentLoading = computed(() => {
+    if (this.contentsResource.isLoading()) return true;
+    const store = this.store;
+    if (!store) return false;
+    const status = store.roadmapStatus();
+    if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
+    return !store.progress() && store.progressLoading();
+  });
+
   /** Index of the first run of readings: the completion checkbox belongs to its first row. */
   readonly firstReadingSegment = computed(() =>
     this.studentSegments().findIndex(segment => segment.kind === 'resources'),
