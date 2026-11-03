@@ -154,7 +154,7 @@ import {
   CatalogManageService,
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
-import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { BIOME_LABEL, NODE_TYPE_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
@@ -1530,7 +1530,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly sectionBiomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(value => ({
+    return SELECTABLE_BIOMES.map(value => ({
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));
