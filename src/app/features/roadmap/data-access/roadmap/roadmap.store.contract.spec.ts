@@ -412,6 +412,23 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     });
 
     /*
+     * Given a screen that says «added» on its own and asks the store to stay silent
+     * When the node is created
+     * Then the node is created and handed back, and the store toasts nothing.
+     */
+    it('does not toast the success when the screen asks for silence', () => {
+      const onOk = vi.fn();
+      store.addActivityAt('s-1', NEW_READING, '__end', onOk, vi.fn(), COMBINED, { silent: true });
+
+      flushRoadmapRead();
+      expectRequest('POST', '/sections/s-1/nodes').flush(envelope(CREATED_READING));
+      flushRoadmapRead();
+
+      expect(onOk).toHaveBeenCalledTimes(1);
+      expect(okSpy).not.toHaveBeenCalled();
+    });
+
+    /*
      * Contract: a flat wizard rule travels in the create too, as a one-level tree (store
      * `addActivityAt`).
      * Given the wizard adds a reading requiring n-1 OR n-2
