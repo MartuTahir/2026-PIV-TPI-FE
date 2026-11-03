@@ -430,6 +430,35 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2]));
   });
 
+  it('filters and paginates source questions without changing selections on other pages', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    const questions = Array.from({ length: 8 }, (_, index) => ({
+      ...MOCK_QUESTIONS[0],
+      itemId: index + 1,
+      statement: `Question ${index + 1}`,
+      type: index === 7 ? ('OPEN_ANSWER' as const) : ('TRUE_FALSE' as const),
+    }));
+    fixture.componentRef.setInput('originQuestions', questions);
+    fixture.detectChanges();
+
+    expect(component.pagedCloneQuestions().map(question => question.itemId)).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
+    component.cloneQuestionPage.set(1);
+    expect(component.pagedCloneQuestions().map(question => question.itemId)).toEqual([7, 8]);
+
+    component.setCloneQuestionSelected(8, false);
+    component.setCloneQuestionType('TRUE_FALSE');
+    expect(component.cloneQuestionPage()).toBe(0);
+    expect(component.filteredCloneQuestions().length).toBe(7);
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
+
+    component.setCloneQuestionSearch('question 3');
+    expect(component.filteredCloneQuestions().map(question => question.itemId)).toEqual([3]);
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
+  });
+
   it('shows a reading node with linked material even when the content list is empty', () => {
     component.setCreationMode('CLONE');
     fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
