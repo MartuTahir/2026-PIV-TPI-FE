@@ -411,6 +411,8 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentRef.setInput('courseSectionId', 'roadmap-unit-1');
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.resources()[0]?.repository).toBe(true);
+
     const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
       .componentInstance as RoadmapSectionNodesComponent;
     nodes.pickResource(fixture.componentInstance.resources()[0]);
