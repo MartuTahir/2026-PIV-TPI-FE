@@ -69,6 +69,15 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'review-authoring/:challengeId',
+    title: () => inject(I18nPort).t('reviewAuthoring.routeTitle'),
+    canMatch: [permissionGuard('authorChallenges')],
+    loadComponent: () =>
+      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
+        m => m.ReviewChallengeAuthoringPageComponent,
+      ),
+  },
+  {
     path: 'authoring/:challengeId',
     pathMatch: 'full',
     redirectTo: 'edit/:challengeId',
