@@ -1,7 +1,7 @@
 import { Injectable, ResourceRef, computed, inject } from '@angular/core';
 import { rxResource, toObservable } from '@angular/core/rxjs-interop';
 
-import { EMPTY, Observable, expand, filter, last, map, takeUntil } from 'rxjs';
+import { EMPTY, Observable, expand, filter, last, map, reduce, takeUntil } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import {
@@ -18,6 +18,37 @@ import {
 @Injectable({ providedIn: 'root' })
 export class EvidenceStudentService {
   private readonly http = inject(HttpGenericService);
+
+  /** The name of every student of a course by user id; a 403 or a failure is the caller's to absorb. */
+  roster(cohortId: string): Observable<ReadonlyMap<string, string>> {
+    const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace(
+      '{cohortId}',
+      encodeURIComponent(cohortId),
+    );
+    const page = (index: number): Observable<CohortParticipantPageResponse> =>
+      this.http.get<CohortParticipantPageResponse>(
+        `${endpoint}?page=${index}&size=100&role=STUDENT`,
+        { context: skipErrorToast() },
+      );
+    return page(0).pipe(
+      expand(result =>
+        Array.isArray(result.content) && result.page + 1 < result.totalPages
+          ? page(result.page + 1)
+          : EMPTY,
+      ),
+      reduce((names, result) => {
+        for (const person of result.content ?? []) {
+          const full = person.fullName?.trim() ?? '';
+          const name =
+            full.length > 0
+              ? full
+              : [person.firstName, person.lastName].filter(Boolean).join(' ').trim();
+          if (name) names.set(person.userId, name);
+        }
+        return names;
+      }, new Map<string, string>()),
+    );
+  }
 
   nameResource(
     identity: () => { attemptId: string; studentId: string; cohortId: string } | undefined,

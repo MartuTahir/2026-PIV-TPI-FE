@@ -2,6 +2,7 @@ import { ItemIconVariant } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
 import { chestIconOf } from './chest-icon';
+import { ChestEditorAction } from './chest-manage-display';
 import {
   ChestLimitPeriod,
   ChestPrizeRequest,
@@ -10,6 +11,7 @@ import {
   ChestRarityWeights,
   ChestRequest,
   ChestResponse,
+  ChestStatus,
   DEFAULT_CHEST_RARITY_WEIGHTS,
   isCoinsPrize,
   suggestRarity,
@@ -640,4 +642,68 @@ export function isChestEditorDirty(
   pristine: ChestEditorFormValue,
 ): boolean {
   return JSON.stringify(current) !== JSON.stringify(pristine);
+}
+
+/**
+ * Step that holds a field the editor marks from a tpi-market refusal (`chestEditorFieldErrors`):
+ * the prizes on Premios, the weights on Rarezas, everything else on Datos.
+ * @param field the editor key of the field
+ * @returns the index of its step
+ */
+export function chestEditorFieldStep(field: string): number {
+  if (field === 'prizes') return CHEST_EDITOR_STEPS.indexOf('prizes');
+  if (field === 'rarityWeights') return CHEST_EDITOR_STEPS.indexOf('rarities');
+  return CHEST_EDITOR_STEPS.indexOf('data');
+}
+
+/** The two buttons of the review step: the main one on the right and the other beside it. */
+export interface ChestEditorActions {
+  readonly primary: ChestEditorAction;
+  readonly secondary: ChestEditorAction;
+}
+
+/**
+ * Actions of the review step by the status of the chest (Taiga #14156): a new chest or a draft is
+ * saved or published; a published one keeps its changes and can be deactivated; a deactivated one
+ * keeps its changes and can be reactivated.
+ * @param status the status of the saved chest, `null` while it is new
+ * @returns the two actions
+ */
+export function chestEditorActions(status: ChestStatus | null): ChestEditorActions {
+  switch (status) {
+    case 'PUBLISHED':
+      return { primary: 'saveChanges', secondary: 'deactivate' };
+    case 'DEACTIVATED':
+      return { primary: 'saveChanges', secondary: 'reactivate' };
+    default:
+      return { primary: 'publish', secondary: 'saveDraft' };
+  }
+}
+
+/**
+ * Editor keys (`chestEditorFieldErrors`) of the fields that differ between two states, so the
+ * error tpi-market gave a field goes away once the professor changes it.
+ * @param before the state before the change
+ * @param after the state after it
+ * @returns the keys of the changed fields
+ */
+export function chestEditorChangedFields(
+  before: ChestEditorFormValue,
+  after: ChestEditorFormValue,
+): readonly string[] {
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const changed: string[] = [];
+  if (before.name !== after.name) changed.push('name');
+  if (before.description !== after.description) changed.push('description');
+  if (before.coinPrice !== after.coinPrice) changed.push('coinPrice');
+  if (
+    before.limitEnabled !== after.limitEnabled ||
+    before.limitMax !== after.limitMax ||
+    before.limitPeriod !== after.limitPeriod
+  ) {
+    changed.push('limitMax');
+  }
+  if (!same(before.rarityWeights, after.rarityWeights)) changed.push('rarityWeights');
+  if (!same(before.prizes, after.prizes)) changed.push('prizes');
+  return changed;
 }

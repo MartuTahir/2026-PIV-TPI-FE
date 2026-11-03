@@ -25,6 +25,17 @@ export interface PrerequisiteRef {
 export type PrerequisiteRejection =
   'missing' | 'self' | 'optional' | 'boundary' | 'recovery' | 'containment' | 'cycle';
 
+/**
+ * Whether a node can block another one, the same rule the backend applies to a rule leaf: it must
+ * exist in the graph (a boundary is system bookkeeping), be mandatory and not be a recovery node.
+ * A recovery node only opens when the student runs out of lives, so it can never be a requirement.
+ */
+export function canBePrerequisite(activity: Activity): boolean {
+  return (
+    isEditableActivity(activity) && activity.isMandatory && activity.livesPolicy !== 'RECOVERY'
+  );
+}
+
 /** The policy's answer for one owner/candidate pair. */
 export interface PrerequisiteVerdict {
   /** True exactly when `reasons` is empty. */

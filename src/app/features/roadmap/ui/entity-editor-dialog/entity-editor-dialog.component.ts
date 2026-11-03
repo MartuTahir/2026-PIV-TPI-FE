@@ -139,6 +139,11 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import {
+  countPrerequisiteElements,
+  filterPrerequisiteSections,
+  type PrerequisiteKindFilter,
+} from '../../domain/prerequisite-filter';
 import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
@@ -238,7 +243,7 @@ export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | '
  * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
  */
 /** The profile a challenge node takes: consuming a life, recovering one, or an exam. */
-export type ChallengeProfile = 'consume' | 'recovery' | 'exam';
+export type ChallengeProfile = 'consume' | 'free' | 'recovery' | 'exam';
 
 /** Minutes and hours the exam profile preloads; the teacher can change both. */
 const EXAM_PROFILE_MINUTES = 90;
@@ -259,9 +264,6 @@ const ICON_EMOJI: Readonly<Record<string, string>> = {
 };
 
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
-
-/** One group of the prerequisites tree the panel can filter to. */
-export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
 
 export interface EditorResult {
   /** Roadmap node name; challenge nodes use the Motor challenge title. */
@@ -477,6 +479,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
+  /**
+   * The editor sits inside a page that draws its own title and steps (the node creation pages):
+   * the editor's header and tab strip are left out, and the page drives `activeTab` instead.
+   */
+  readonly hostedOnPage = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
   /** The graph picker fixes the modality before opening this editor. */
@@ -818,7 +825,8 @@ export class EntityEditorDialogComponent implements OnInit {
     return options.map(option => ({
       ...option,
       disabled: true,
-      ...(resourceAlreadyAssociated
+      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
+      ...(resourceAlreadyAssociated && !this.hostedOnPage()
         ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
         : {}),
     }));
@@ -1262,9 +1270,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.lastHandledChallengeId = this.initialChallengeId();
     this.userEditedTitle = !this.isNew();
     this.isMandatory.set(this.initialIsMandatory());
-    // The editor never shows nor saves the LLM policy: a node saved with it falls back to
-    // consuming a life, which is the explicit choice the teacher sees here.
-    this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+    // LLM is the policy of a node that takes no life (an optional challenge): it stays as it was
+    // saved, so opening and saving the node never turns it into one that consumes a life.
+    const savedPolicy = this.initialLivesPolicy();
+    this.livesPolicy.set(
+      savedPolicy === 'RECOVERY' || savedPolicy === 'LLM' ? savedPolicy : 'STANDARD',
+    );
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
     // The assistants have their own origin: a node can inherit the flag from its challenge and
@@ -1319,7 +1330,9 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialized.set(true);
     // A saved node that already asks for the corrector shows whether it can run, without opening
     // the popover on its own: the teacher opened the node, not the problem.
-    if (this.aiRoles().includes('CORRECTOR')) this.checkCorrectorRubric(false);
+    if (this.supportsAiConfig() && this.aiRoles().includes('CORRECTOR')) {
+      this.checkCorrectorRubric(false);
+    }
     this.formBaseline.set(this.formFingerprint());
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1328,6 +1341,13 @@ export class EntityEditorDialogComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+    });
+    // A tab can disappear while the dialog stays open (a recovery node has no prerequisites):
+    // fall back to the first step so the body is never left empty.
+    effect(() => {
+      const tabs = this.tabs();
+      if (tabs.length === 0 || tabs.some(tab => tab.id === this.activeTab())) return;
+      untracked(() => this.activeTab.set(tabs[0].id as NodeEditorTab));
     });
     effect(() => {
       const nodeId = this.nodeId();
@@ -2009,6 +2029,15 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.isChallengeType() || this.nodeType() === 'boss';
   }
 
+  /**
+   * Whether this node can configure the AI assistants. A theoretical challenge receives its AI
+   * correction per open-answer question in its own editor, so the node neither shows nor changes
+   * that configuration. Only a practical challenge (or its exam) asks for the tutor or corrector.
+   */
+  supportsAiConfig(): boolean {
+    return this.supportsChallengeConfig() && this.challengeModality() === 'practical-challenge';
+  }
+
   /** An exam is the Motor exam flag over the linked challenge. */
   isExam(): boolean {
     return this.nodeType() === 'boss';
@@ -2399,7 +2428,7 @@ export class EntityEditorDialogComponent implements OnInit {
       case 'lives':
         return this.i18n.t('entityEditor.overrides.livesSummary', {
           consume: this.i18n.t(
-            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.no' : 'entityEditor.lives.yes',
+            this.livesPolicy() === 'STANDARD' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
           ),
           recovery: this.i18n.t(
             this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
@@ -2527,6 +2556,8 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly correctorRubricMissing = computed(
     () =>
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
       this.aiRoles().includes('CORRECTOR') &&
       (this.correctorRubric() === 'missing' || this.correctorRubric() === 'failed'),
   );
@@ -2557,7 +2588,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.timeLimitOrigin() === 'own') groups.push('timeLimit');
     if (this.retriesOrigin() === 'own') groups.push('retries');
     if (this.difficultyOrigin() === 'own') groups.push('difficulty');
-    if (this.aiOrigin() === 'own') groups.push('ai');
+    if (this.supportsAiConfig() && this.aiOrigin() === 'own') groups.push('ai');
     if (!this.itemEffectsInherited()) groups.push('items');
     return groups;
   });
@@ -2566,9 +2597,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly inheritedGroups = computed<readonly OverrideGroup[]>(() => {
     if (!this.supportsChallengeConfig()) return [];
     const own = new Set(this.ownGroups());
-    return (['timeLimit', 'retries', 'difficulty', 'ai', 'items'] as const).filter(
-      group => !own.has(group),
-    );
+    return (['timeLimit', 'retries', 'difficulty', 'ai', 'items'] as const)
+      .filter(group => group !== 'ai' || this.supportsAiConfig())
+      .filter(group => !own.has(group));
   });
 
   /**
@@ -2702,13 +2733,16 @@ export class EntityEditorDialogComponent implements OnInit {
     const challengeId = this.challengeId();
     if (!challengeId) return;
     const view = this.document.defaultView;
-    const query = new URLSearchParams({ tab: 'rubric' });
+    const query = new URLSearchParams();
     if (this.courseCohortId()) {
       query.set('origin', 'course');
       query.set('courseCohortId', this.courseCohortId() ?? '');
     }
     if (view?.location) query.set('returnUrl', `${view.location.pathname}${view.location.search}`);
-    const url = `/challenges/practical/edit/${encodeURIComponent(challengeId)}?${query.toString()}`;
+    const search = query.toString();
+    const url =
+      `/challenges/practical/rubric/${encodeURIComponent(challengeId)}` +
+      (search ? `?${search}` : '');
     view?.open(url, '_blank', 'noopener');
     this.correctorPopoverOpen.set(false);
   }
@@ -2930,30 +2964,14 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Groups of the tree the picker draws, narrowed by the search and the two filters. */
-  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() => {
-    const query = this.prerequisiteSearch().trim().toLowerCase();
-    const unit = this.prerequisiteUnit();
-    const kind = this.prerequisiteKind();
-    if (!query && unit === 'all' && kind === 'all') return this.rulePickerOptions().sections;
-    const keep = (section: PrerequisiteSection): PrerequisiteSection | null => {
-      const children = section.sections
-        .map(keep)
-        .filter((child): child is PrerequisiteSection => child !== null);
-      const nodes = section.nodes.filter(node => !query || node.name.toLowerCase().includes(query));
-      const matchesSelf = matchesPrerequisiteSection(section, query, kind);
-      if (!matchesSelf && children.length === 0 && nodes.length === 0) return null;
-      return {
-        element: section.element,
-        nodes: matchesSelf || children.length > 0 ? section.nodes : nodes,
-        sections: children,
-      };
-    };
-    const units =
-      unit === 'all'
-        ? this.rulePickerOptions().sections
-        : this.rulePickerOptions().sections.filter(section => section.element.id === unit);
-    return units.map(keep).filter((section): section is PrerequisiteSection => section !== null);
-  });
+  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() =>
+    filterPrerequisiteSections(
+      this.rulePickerOptions().sections,
+      this.prerequisiteSearch(),
+      this.prerequisiteUnit(),
+      this.prerequisiteKind(),
+    ),
+  );
 
   /** How many elements the current filters leave to pick, for the counter of the section. */
   readonly visiblePrerequisiteCount = computed(() =>
@@ -3002,11 +3020,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialIconKey() ?? '',
     this.initialContentId() ?? NO_MATERIAL,
     this.initialLivesPolicy(),
-    this.initialDifficulty() ?? '',
+    // The backend sends «MEDIUM»; the form holds «medium». Both sides are read the same way.
+    this.initialDifficulty() ? toNodeDifficulty(this.initialDifficulty()) : '',
     this.initialAllowedRetries() ?? null,
     this.initialTimeLimitMinutes() ?? null,
-    this.initialAvailableFrom() ?? '',
-    this.initialAvailableUntil() ?? '',
+    localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
+    localDateTimeToIso(isoToLocalDateTime(this.initialAvailableUntil())) ?? '',
     this.initialUsesAi(),
     this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
@@ -3039,7 +3058,13 @@ export class EntityEditorDialogComponent implements OnInit {
    * taken (its preset below).
    */
   readonly challengeProfile = computed<ChallengeProfile>(() =>
-    this.isExam() ? 'exam' : this.livesPolicy() === 'RECOVERY' ? 'recovery' : 'consume',
+    this.isExam()
+      ? 'exam'
+      : this.livesPolicy() === 'RECOVERY'
+        ? 'recovery'
+        : this.livesPolicy() === 'LLM'
+          ? 'free'
+          : 'consume',
   );
 
   readonly challengeProfileOptions = computed<GenericSegmentedOption[]>(() => {
@@ -3048,6 +3073,11 @@ export class EntityEditorDialogComponent implements OnInit {
       {
         value: 'consume',
         label: this.i18n.t('entityEditor.profiles.consume'),
+        disabled: this.recoveryOnly(),
+      },
+      {
+        value: 'free',
+        label: this.i18n.t('entityEditor.profiles.free'),
         disabled: this.recoveryOnly(),
       },
       { value: 'recovery', label: this.i18n.t('entityEditor.profiles.recovery') },
@@ -3067,7 +3097,7 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
     this.setExam(false);
-    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : 'STANDARD');
+    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : value === 'free' ? 'LLM' : 'STANDARD');
   }
 
   /**
@@ -3100,7 +3130,7 @@ export class EntityEditorDialogComponent implements OnInit {
     return keys[keys.length - 1] ?? 'hard';
   }
 
-  /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
+  /** Lives of a challenge node: consuming one per attempt, or recovering one. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -3141,8 +3171,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   setLivesPolicy(policy: string): void {
-    // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
-    if (policy !== 'STANDARD' && policy !== 'RECOVERY') return;
+    if (policy !== 'STANDARD' && policy !== 'RECOVERY' && policy !== 'LLM') return;
     this.livesPolicy.set(policy);
   }
 
@@ -3156,12 +3185,16 @@ export class EntityEditorDialogComponent implements OnInit {
     }));
   });
 
-  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  /** Label of a PAR-01 key: base keys share the challenge labels, custom ones read as saved. */
   difficultyLabel(key: string): string {
     const normalized =
       key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
     const base: readonly string[] = BASE_DIFFICULTIES;
-    if (base.includes(normalized)) return this.i18n.t(`entityEditor.difficulties.${normalized}`);
+    if (base.includes(normalized)) {
+      const challengeKey =
+        normalized === 'easy' ? 'BASIC' : normalized === 'hard' ? 'ADVANCED' : 'MEDIUM';
+      return this.i18n.t(`teacherCatalog.difficulties.${challengeKey}`);
+    }
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
@@ -3197,23 +3230,38 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /**
+   * Whether a recovery node carries a saved rule that has to be cleared: it has no prerequisites,
+   * it only opens when the student has no lives left.
+   */
+  private readonly clearsRules = computed(
+    () =>
+      this.kind() === 'node' &&
+      this.livesPolicy() === 'RECOVERY' &&
+      (this.initialRule() !== undefined ||
+        this.initialRuleIds().length > 0 ||
+        this.ruleIds().length > 0),
+  );
+
+  /**
    * Whether the rule section applies: a node with something it can require. A node that does not
    * exist yet has no id to take candidates from, so the host offers it the full picker options.
    */
   readonly showRules = computed(() => {
-    if (this.kind() !== 'node') return false;
+    if (this.kind() !== 'node' || this.livesPolicy() === 'RECOVERY') return false;
     return this.isNew() ? this.ruleOptions().elements.length > 0 : this.ruleCandidates().length > 0;
   });
 
   /**
    * Whether the rule travels in the result. A saved node always sends it; a new one only once the
    * teacher touched the rules tab (or came back from the Motor with rules already chosen), so an
-   * untouched tab leaves the default (unlock after the previous node of the unit) as it was.
+   * untouched tab leaves the default (unlock after the previous node of the unit) as it was. A
+   * recovery node always sends an empty rule: the host clears any saved one and skips the default.
    */
   private readonly sendsRule = computed(
     () =>
-      this.showsRulePicker() &&
-      (!this.isNew() || this.ruleDraft() !== null || this.initialRuleIds().length > 0),
+      this.clearsRules() ||
+      (this.showsRulePicker() &&
+        (!this.isNew() || this.ruleDraft() !== null || this.initialRuleIds().length > 0)),
   );
 
   /** The full picker options, or a flat list built from the host's candidates. */
@@ -3584,9 +3632,9 @@ export class EntityEditorDialogComponent implements OnInit {
           : this.materials().status === 'ready'
             ? null
             : undefined,
-      ruleIds: this.sendsRule() ? this.ruleLeafIds() : undefined,
-      ruleMode: this.sendsRule() ? this.ruleModeOfSave() : undefined,
-      rule: this.sendsRule() ? this.ruleTree() : undefined,
+      ruleIds: this.sendsRule() ? (this.clearsRules() ? [] : this.ruleLeafIds()) : undefined,
+      ruleMode: this.sendsRule() ? (this.clearsRules() ? 'AND' : this.ruleModeOfSave()) : undefined,
+      rule: this.sendsRule() && !this.clearsRules() ? this.ruleTree() : undefined,
       // An inherited difficulty travels as «no value», which is what the backend reads as
       // «the Motor decides»; a full replace clears the saved one with `null`.
       difficulty: this.supportsChallengeConfig() ? this.sentDifficulty() : undefined,
@@ -3609,11 +3657,17 @@ export class EntityEditorDialogComponent implements OnInit {
       // `null` gives the decision back to the challenge (the course still forbids it); a node saved
       // with the AI off keeps `false`, which is not the same as inheriting. A course without AI
       // sends nothing, so saving the node never pins it off for good.
-      usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : undefined,
-      // Always explicit for a challenge: `null` inherits the challenge's assistants and `[]`
-      // allows none. The assistants have their own origin, so a node that inherits the flag keeps
-      // the override it already saved instead of erasing it.
-      aiRoles: this.supportsChallengeConfig()
+      usesAi:
+        this.supportsAiConfig() && this.aiAllowed()
+          ? this.aiOrigin() === 'own'
+            ? this.usesAi()
+            : null
+          : undefined,
+      // Always explicit for a practical challenge: `null` inherits the challenge's assistants and
+      // `[]` allows none. The assistants have their own origin, so a node that inherits the flag
+      // keeps the override it already saved instead of erasing it. A theoretical challenge never
+      // sends AI fields: its correction is configured per open-answer question.
+      aiRoles: this.supportsAiConfig()
         ? this.aiRolesOrigin() === 'inherit'
           ? null
           : [...this.aiRoles()]
@@ -3629,28 +3683,4 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.difficultyOrigin() === 'own') return this.difficulty();
     return this.initialDifficulty() !== undefined ? null : undefined;
   }
-}
-
-/** Whether a section of the tree survives the search and the kind filter, ignoring its children. */
-function matchesPrerequisiteSection(
-  section: PrerequisiteSection,
-  query: string,
-  kind: PrerequisiteKindFilter,
-): boolean {
-  const byKind =
-    kind === 'all' ||
-    (kind === 'unit' && section.element.path === '') ||
-    (kind === 'subsection' && section.element.path !== '') ||
-    kind === 'node';
-  if (!byKind) return false;
-  return !query || section.element.name.toLowerCase().includes(query);
-}
-
-/** Elements a filtered tree offers: its sections plus every node they list, nested ones included. */
-function countPrerequisiteElements(sections: readonly PrerequisiteSection[]): number {
-  return sections.reduce(
-    (total, section) =>
-      total + 1 + section.nodes.length + countPrerequisiteElements(section.sections),
-    0,
-  );
 }

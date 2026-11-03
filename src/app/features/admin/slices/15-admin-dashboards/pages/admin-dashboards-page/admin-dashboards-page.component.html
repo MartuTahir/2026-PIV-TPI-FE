@@ -97,27 +97,27 @@
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.courses.title' | t">
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.totalCourses' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().totalCourses }}</div>
+            <div class="kpi-value">{{ courseMetrics().totalCourses | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.activeCourses' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().activeCourses }}</div>
+            <div class="kpi-value">{{ courseMetrics().activeCourses | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.plannedCourses' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().plannedCourses }}</div>
+            <div class="kpi-value">{{ courseMetrics().plannedCourses | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.finishedCourses' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().finishedCourses }}</div>
+            <div class="kpi-value">{{ courseMetrics().finishedCourses | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.totalEnrollments' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().totalEnrollments }}</div>
+            <div class="kpi-value">{{ courseMetrics().totalEnrollments | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.activeEnrollments' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().activeEnrollments }}</div>
+            <div class="kpi-value">{{ courseMetrics().activeEnrollments | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.activeEnrollmentRate' | t }}</div>
@@ -127,7 +127,7 @@
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.totalProfessors' | t }}</div>
-            <div class="kpi-value">{{ courseMetrics().totalProfessors }}</div>
+            <div class="kpi-value">{{ courseMetrics().totalProfessors | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">
@@ -208,11 +208,11 @@
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.users.title' | t">
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.totalUsers' | t }}</div>
-            <div class="kpi-value">{{ userMetrics().totalUsers }}</div>
+            <div class="kpi-value">{{ userMetrics().totalUsers | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.activeUsers' | t }}</div>
-            <div class="kpi-value">{{ userMetrics().activeUsers }}</div>
+            <div class="kpi-value">{{ userMetrics().activeUsers | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.activeLast30d' | t }}</div>
@@ -503,19 +503,19 @@
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.market.title' | t">
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.market.coursesWithSales' | t }}</div>
-            <div class="kpi-value">{{ marketMetrics().coursesWithSales }}</div>
+            <div class="kpi-value">{{ marketMetrics().coursesWithSales | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.market.totalSales' | t }}</div>
-            <div class="kpi-value">{{ marketMetrics().totalSales }}</div>
+            <div class="kpi-value">{{ marketMetrics().totalSales | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.market.grossRevenue' | t }}</div>
-            <div class="kpi-value">{{ marketMetrics().grossRevenue }}</div>
+            <div class="kpi-value">{{ marketMetrics().grossRevenue | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.market.activeOffers' | t }}</div>
-            <div class="kpi-value">{{ marketMetrics().activeOffers }}</div>
+            <div class="kpi-value">{{ marketMetrics().activeOffers | appNumber }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.market.confirmedOrders' | t }}</div>

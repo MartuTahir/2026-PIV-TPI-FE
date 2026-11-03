@@ -110,6 +110,7 @@ describe('ComposeQuizPageComponent', () => {
   let element: HTMLElement;
   let http: HttpTestingController;
   let router: Router;
+  let conflictsResource: ReturnType<typeof vi.fn>;
   let compose: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
   let loadForEdit: ReturnType<typeof vi.fn>;
@@ -152,6 +153,7 @@ describe('ComposeQuizPageComponent', () => {
   let courseAiEnabled: boolean;
 
   beforeEach(async () => {
+    conflictsResource = vi.fn(() => ({ value: () => [], hasValue: () => true, reload: vi.fn() }));
     compose = vi
       .fn()
       .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
@@ -199,7 +201,7 @@ describe('ComposeQuizPageComponent', () => {
             update,
             pointsImpact: vi.fn(() => of({ affectedCount: 0 })),
             updatePoints: vi.fn(() => of({ contentId: 'content-1' })),
-            conflictsResource: () => ({ value: () => [], hasValue: () => true, reload: vi.fn() }),
+            conflictsResource,
             deactivationCheck: vi.fn(() => of({ allowed: true })),
           },
         },
@@ -1602,6 +1604,22 @@ describe('ComposeQuizPageComponent', () => {
       expect(saved).toHaveBeenCalledWith(created);
       expect(navigate).not.toHaveBeenCalled();
       expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('embedded, it does not ask for the recalculation conflicts of the course', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
+      await start();
+
+      const cohortOf = conflictsResource.mock.calls.at(-1)?.[0] as () => string | undefined;
+      expect(cohortOf()).toBeUndefined();
+    });
+
+    it('standalone, it asks for the recalculation conflicts of its course', async () => {
+      await start();
+
+      const cohortOf = conflictsResource.mock.calls.at(-1)?.[0] as () => string | undefined;
+      expect(cohortOf()).toBe(courseCohortId);
     });
 
     it('embedded, a quiz without questions is not saved, whatever the challenge', async () => {

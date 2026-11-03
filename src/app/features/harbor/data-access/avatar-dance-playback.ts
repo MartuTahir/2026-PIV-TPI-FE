@@ -1,5 +1,7 @@
 import { AnimationMixer, AnimationClip, type AnimationAction, LoopOnce, Object3D } from 'three';
 
+import { AvatarDanceProp } from './avatar-dance-prop';
+import { dancePropForClip } from './avatar-dance-props';
 import { AvatarPiratePatch } from './avatar-pirate-patch';
 
 /** A finite, interruptible celebration on an existing rig, returning to its original idle/pose. */
@@ -8,6 +10,8 @@ export class AvatarDancePlayback {
   private elapsed = 0;
   private active = false;
   private patch: AvatarPiratePatch | null = null;
+  /** The object in the hands for this dance (guitar, ball...), if it carries one. */
+  private prop: AvatarDanceProp | null = null;
 
   constructor(
     private readonly mixer: AnimationMixer,
@@ -28,11 +32,14 @@ export class AvatarDancePlayback {
     this.elapsed = 0;
     this.active = true;
     this.patch?.dispose();
+    this.prop?.dispose();
     const root = this.mixer.getRoot();
     this.patch =
       clip.name === 'emote-belgrano-pirata' && root instanceof Object3D
         ? new AvatarPiratePatch(root)
         : null;
+    const kind = dancePropForClip(clip.name);
+    this.prop = kind && root instanceof Object3D ? new AvatarDanceProp(root, kind) : null;
   }
 
   stop(immediate = false): void {
@@ -40,6 +47,8 @@ export class AvatarDancePlayback {
     this.active = false;
     this.patch?.dispose();
     this.patch = null;
+    this.prop?.dispose();
+    this.prop = null;
     this.settled?.reset().setEffectiveWeight(1).play();
     if (immediate) this.action?.stop();
     else if (this.settled) this.action?.crossFadeTo(this.settled, 0.45, false);

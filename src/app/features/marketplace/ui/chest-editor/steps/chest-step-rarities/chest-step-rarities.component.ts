@@ -102,7 +102,7 @@ export class ChestStepRaritiesComponent {
 
   readonly formChange = output<Partial<ChestEditorFormValue>>();
 
-  /** Weights whose field lost the focus: their error shows from then on, as in `chest-form`. */
+  /** Weights whose field lost the focus: their error shows from then on. */
   private readonly blurredWeights = signal<ReadonlySet<keyof ChestRarityWeights>>(new Set());
 
   /** The last thing the professor did that the live region reads: a prize moved, or a reset. */

@@ -71,6 +71,8 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /** Cancelling an open attempt is a compensating action of the professor or an administrator. */
+  annulAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
    * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
@@ -155,6 +157,12 @@ const RULES = {
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
    */
   viewAlerts: ['ADMIN', 'GESTOR'],
+  /**
+   * Sending a manual notice to students (`POST /reports/alerts/manual`, `backoffice.alerts.write`).
+   * The backend lets ADMIN and PROFESSOR through (`legacyRoles`) and checks that the teacher
+   * teaches the course, so the button only shows to the accounts that can use it.
+   */
+  sendStudentNotices: ['ADMIN', 'PROFESSOR'],
   /**
    * The administrative audit history (Backoffice `GET /backoffice/audit`, `backoffice.audit.read`,
    * organization scope, ADMIN pack). It used to ride on the platform access capability, which never
@@ -337,6 +345,8 @@ const RULES = {
   viewOwnWallet: ['STUDENT'],
   /** The surveys a student answers after a course closes (`course.surveys.respond`). */
   respondSurveys: ['STUDENT'],
+  /** Roadmap POST /nodes/{nodeId}/read requires roadmap.student-progress.write; ADMIN has no own progress. */
+  markContentRead: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
   viewOwnAttempts: ['STUDENT'],
   /**
@@ -462,6 +472,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The annulment endpoint also asks for the PROFESSOR/ADMIN legacy role in code.
+  'annulAttempts',
   // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
   'generateQuestions',
 ];
@@ -556,6 +568,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
     'theoretical-challenge.content.read',
     'theoretical-challenge.correction.read',
@@ -570,6 +583,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
   respondSurveys: ['course.surveys.respond'],
+  markContentRead: ['roadmap.student-progress.write'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
@@ -592,6 +606,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  sendStudentNotices: ['backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],

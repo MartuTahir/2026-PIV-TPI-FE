@@ -286,9 +286,7 @@
 }
 
 .create-page .board .cardh > .ch-ic,
-.create-page .board .cardh > app-field-help,
-.create-page .board .cardh > .rt-plain,
-.create-page .board .cardh > .rt-mode {
+.create-page .board .cardh > app-field-help {
   flex: none;
 }
 
