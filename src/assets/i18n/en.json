@@ -33194,6 +33194,8 @@
         "none": "No appeal",
         "appealed": "With appeal"
       },
+      "version": "Version",
+      "versionOption": "Version {{ number }} ({{ attempts }} attempts)",
       "question": "Question",
       "allQuestions": "All questions",
       "questionOption": "Question {{ number }}: {{ statement }} ({{ count }})",
@@ -33225,7 +33227,7 @@
     },
     "emptyTitle": "No answers to revise",
     "emptyDescription": "This challenge has no graded open or short answers yet.",
-    "missingContent": "This challenge has no associated quiz.",
+    "noAttemptedVersions": "No version of the quiz has attempts in this course.",
     "saved": "The revised grade was recorded.",
     "back": "Back to submissions",
     "loadError": "Could not load the answers. Try again.",

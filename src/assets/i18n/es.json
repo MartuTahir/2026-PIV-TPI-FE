@@ -33194,6 +33194,8 @@
         "none": "Sin apelación",
         "appealed": "Con apelación"
       },
+      "version": "Versión",
+      "versionOption": "Versión {{ number }} ({{ attempts }} intentos)",
       "question": "Pregunta",
       "allQuestions": "Todas las preguntas",
       "questionOption": "Pregunta {{ number }}: {{ statement }} ({{ count }})",
@@ -33225,7 +33227,7 @@
     },
     "emptyTitle": "Sin respuestas para rectificar",
     "emptyDescription": "Este desafío todavía no tiene respuestas abiertas o cortas con nota asentada.",
-    "missingContent": "Este desafío no tiene un cuestionario asociado.",
+    "noAttemptedVersions": "Ninguna versión del cuestionario tiene intentos en este curso.",
     "saved": "La nota rectificada quedó asentada.",
     "back": "Volver a las entregas",
     "loadError": "No se pudieron cargar las respuestas. Volvé a intentar.",
