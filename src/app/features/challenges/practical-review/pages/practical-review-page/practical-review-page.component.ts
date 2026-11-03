@@ -49,8 +49,16 @@ import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/
 import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
 import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
 import { variantsEndpoint } from '../../../practical-challenges/data-access/challenge-variants.service';
-import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
-import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
+import {
+  InlineAnswerKind,
+  InlineCounts,
+  InlineResultComponent,
+} from '../../../practical-challenges/ui/inline-result/inline-result.component';
+import {
+  isInlineType,
+  toInlineResult,
+  toInlineReview,
+} from '../../../practical-challenges/data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
 import {
   ChallengeType,
@@ -113,6 +121,9 @@ import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.c
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
+import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
+import { InlineBugReviewComponent } from '../../ui/inline-bug-review/inline-bug-review.component';
+import { InlineCompletionReviewComponent } from '../../ui/inline-completion-review/inline-completion-review.component';
 import {
   CodeFailure,
   CodeState,
@@ -245,6 +256,9 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
     InlineResultComponent,
+    InlineBugReviewComponent,
+    InlineCompletionReviewComponent,
+    GradeAdjustActionComponent,
     GradingFeedbackComponent,
   ],
   templateUrl: './practical-review-page.component.html',
@@ -253,6 +267,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
 })
 export class PracticalReviewPageComponent {
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
+  protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
@@ -286,7 +301,7 @@ export class PracticalReviewPageComponent {
     if (this.isTeacher) return this.teacherBack().url;
     const courseId = this.current()?.courseId;
     return this.query().get('courseId') === courseId && courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts`
+      ? `/courses/${encodeURIComponent(courseId)}/progress/attempts`
       : REVIEW_BACK_URL;
   });
   readonly backQuery = computed(() => {
@@ -590,7 +605,7 @@ export class PracticalReviewPageComponent {
       }
       crumbs.push({
         label: this.i18n.t('myAttempts.title'),
-        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+        path: `/courses/${encodeURIComponent(courseId)}/progress/attempts`,
       });
       return crumbs;
     }
@@ -704,17 +719,108 @@ export class PracticalReviewPageComponent {
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
-  /** Whether the student reviews an attempt that was solved in the browser. */
+  /**
+   * Whether the reviewed attempt was solved in the browser. The attempt context is the student's
+   * own read, so the teacher tells it by the type of the challenge instead.
+   */
   readonly isInline = computed(() => {
+    if (this.isTeacher) return this.teacherInline();
     const detail = this.attemptContext.hasValue() ? this.attemptContext.value() : undefined;
     return detail?.id === this.attemptId() && detail?.resolutionMode === ResolutionMode.Inline;
   });
+  /** Teacher only: the challenge is bug hunting or code completion, solved without a repository. */
+  private readonly teacherInline = computed(() => {
+    const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
+    return challenge?.id === this.challengeId() && isInlineType(challenge.type);
+  });
+
+  // ---- teacher only: the inline answer next to the answer key, in place of the Git delivery ----
+  private readonly inlineReviewResource = this.inlineApi.reviewResource(() =>
+    this.isTeacher &&
+    this.teacherInline() &&
+    this.canInspectSubmission() &&
+    (this.codeOpen() || this.activeTab() === 'review')
+      ? (this.attemptId() ?? undefined)
+      : undefined,
+  );
+  /** The answer of the student next to the key, for the attempt in the address bar. */
+  readonly inlineReview = computed(() => {
+    const wire = this.inlineReviewResource.hasValue()
+      ? this.inlineReviewResource.value()
+      : undefined;
+    return wire?.attempt_id === this.attemptId() ? toInlineReview(wire) : undefined;
+  });
+  /**
+   * Whether the teacher reads the delivery from the inline answer instead of Git. An attempt of an
+   * inline challenge that still answered in Git says so with 409, and falls back to its repository.
+   */
+  readonly inlineDelivery = computed(
+    () =>
+      this.isTeacher &&
+      this.teacherInline() &&
+      httpStatusOf(this.inlineReviewResource.error()) !== 409,
+  );
+  /**
+   * Whether the delivery is read from Git: the teacher waits for the challenge type, since an
+   * inline challenge has no repository to read files, diffs, re-corrections or an AI evaluation of.
+   */
+  private readonly gitDelivery = computed(
+    () => !this.isTeacher || (!this.codeChallenge.isLoading() && !this.inlineDelivery()),
+  );
+  /**
+   * Whether the reviewed answer was solved in the browser and is shown as such: graded by rules,
+   * never run. The teacher sees it only once it is read from inline/review.
+   */
+  readonly inlineAnswer = computed(() =>
+    this.isTeacher ? this.inlineDelivery() : this.isInline(),
+  );
+  /**
+   * Teacher only: how many marked ranges or blanks were right and wrong, how they add up to the
+   * grade and, for code completion, whether the blanks were picked from the teacher's blocks or
+   * written, for the review tab, which shows the count and leaves each item to the delivery tab.
+   */
+  readonly inlineCounts = computed<InlineCounts | null>(() => {
+    const review = this.inlineReview();
+    if (!review) return null;
+    const bugHunting = review.challengeType !== ChallengeType.CodeCompletion;
+    const verdicts = bugHunting
+      ? review.markedRanges.map(range => range.correct)
+      : review.blanks.map(blank => blank.correct);
+    const right = verdicts.filter(Boolean).length;
+    const kinds = new Set(review.blanks.map(blank => blank.kind));
+    const answerKind: InlineAnswerKind | null =
+      bugHunting || kinds.size === 0
+        ? null
+        : kinds.size > 1
+          ? 'MIXED'
+          : kinds.has('FREE_TEXT')
+            ? 'FREE_TEXT'
+            : 'OPTIONS';
+    return {
+      right,
+      wrong: verdicts.length - right,
+      scoringMode: review.scoringMode,
+      bugHunting,
+      answerKind,
+    };
+  });
+  readonly inlineReviewFailed = computed(
+    () => this.inlineDelivery() && !!this.inlineReviewResource.error(),
+  );
+  /** Asks the teacher review of the inline answer again after a failed read. */
+  reloadInlineReview(): void {
+    this.inlineReviewResource.reload();
+  }
   private readonly inlineResultId = computed(() =>
     this.canInspectSubmission() && (this.isInline() || this.isSqlReview())
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
-  private readonly inlineResultResource = this.inlineApi.resultResource(this.inlineResultId);
+  // Quiet for the teacher: a refused read leaves the "correction unavailable" notice, never a toast.
+  private readonly inlineResultResource = this.inlineApi.resultResource(
+    this.inlineResultId,
+    this.isTeacher,
+  );
   /** The grade of an inline attempt, with the verdict of each item. */
   readonly inlineResult = computed(() => {
     const wire = this.inlineResultResource.hasValue()
@@ -730,6 +836,7 @@ export class PracticalReviewPageComponent {
       this.correctionFailure() === 'unavailable' &&
       !this.inlineResult() &&
       (this.attemptContext.isLoading() ||
+        (this.isTeacher && this.codeChallenge.isLoading()) ||
         (this.isInline() && this.inlineResultResource.isLoading())),
   );
   readonly submission = this.service.submission(this.projectId);
@@ -745,7 +852,9 @@ export class PracticalReviewPageComponent {
   });
   // Practical serves the AI evaluation to the student who owns the attempt and to a teacher of its course.
   readonly aiEvaluation = this.service.aiEvaluation(() =>
-    this.aiEvaluationRequested() && !this.isSqlReview() ? this.projectId() : undefined,
+    this.aiEvaluationRequested() && !this.isSqlReview() && this.gitDelivery()
+      ? this.projectId()
+      : undefined,
   );
   readonly aiEvaluationData = computed(() => {
     const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
@@ -769,6 +878,8 @@ export class PracticalReviewPageComponent {
   });
   private readonly codeReadable = computed(() => {
     if (!this.codeOpen() || this.submission.isLoading()) return false;
+    // An inline attempt has no repository: its delivery is the answer, read from inline/review.
+    if (!this.gitDelivery()) return false;
     return !(this.submission.hasValue() && !this.submission.value().filesAvailable);
   });
   /** Set when a "show more lines" control of the changes needs the whole file. */
@@ -890,7 +1001,7 @@ export class PracticalReviewPageComponent {
   // ---- teacher only: "what if" re-grades of the last published round ----
   /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
   readonly regrades = this.reviews.regrades(() =>
-    this.isTeacher && this.codeOpen() ? this.projectId() : undefined,
+    this.isTeacher && this.codeOpen() && this.gitDelivery() ? this.projectId() : undefined,
   );
   /** The last published round, when it has a suggestion to apply; the only one worth re-grading. */
   readonly regradeRound = computed(() => {
@@ -985,7 +1096,10 @@ export class PracticalReviewPageComponent {
     );
   }
 
-  /** Confirms a grade for the newest published round, apart from any publication. */
+  /**
+   * Confirms a grade for the newest published round, apart from any publication. An inline answer
+   * has no rounds, so its grade names none, as the back allows.
+   */
   adjustGrade(change: GradeChange): void {
     const attemptId = this.attemptId();
     if (!attemptId) return;

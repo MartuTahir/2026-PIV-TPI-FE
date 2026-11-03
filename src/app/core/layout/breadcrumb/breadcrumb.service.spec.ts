@@ -597,15 +597,16 @@ describe('BreadcrumbService', () => {
   });
 
   it.each<[Role, string[]]>([
-    ['ADMIN', ['Monitoreo', 'Alertas de IA']],
-    ['PROFESSOR', ['Alertas de IA']],
+    ['ADMIN', ['Monitoreo', 'Monitor de datos']],
+    ['PROFESSOR', ['Monitor de datos']],
   ])('takes the section from the menu of the %s session', async (role, expected) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
           {
-            path: 'admin/ia-governance',
-            children: [{ path: 'alerts', component: PageStub, title: 'Alertas de IA' }],
+            path: 'admin/ingestion',
+            component: PageStub,
+            title: 'Monitor de datos',
           },
         ]),
         provideFakeI18n({ 'admin.backoffice.groups.monitoring': 'Monitoreo' }),
@@ -621,7 +622,7 @@ describe('BreadcrumbService', () => {
       ],
     });
     const service = TestBed.inject(BreadcrumbService);
-    await TestBed.inject(Router).navigateByUrl('/admin/ia-governance/alerts');
+    await TestBed.inject(Router).navigateByUrl('/admin/ingestion');
 
     expect(service.items().map(item => item.label)).toEqual(expected);
   });

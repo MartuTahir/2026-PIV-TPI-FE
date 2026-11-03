@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { ItemCategory, ItemCategorySummary } from './item-category.models';
 import { ITEMS_PATH, THEORETICAL_CHALLENGE_API_PATH } from './theory-bank.service';
@@ -29,7 +29,7 @@ export class ItemCategoryService {
    */
   create(name: string): Observable<ItemCategory> {
     return this.httpService
-      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name })
+      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name }, { context: skipErrorToast() })
       .pipe(tap(() => this.reload()));
   }
 
@@ -41,7 +41,7 @@ export class ItemCategoryService {
    */
   rename(id: number, name: string): Observable<ItemCategory> {
     return this.httpService
-      .put<ItemCategory>(`${ITEM_CATEGORIES_PATH}/${id}`, { name })
+      .put<ItemCategory>(`${ITEM_CATEGORIES_PATH}/${id}`, { name }, { context: skipErrorToast() })
       .pipe(tap(() => this.reload()));
   }
 
@@ -53,7 +53,7 @@ export class ItemCategoryService {
    */
   delete(id: number): Observable<void> {
     return this.httpService
-      .delete<void>(`${ITEM_CATEGORIES_PATH}/${id}`)
+      .delete<void>(`${ITEM_CATEGORIES_PATH}/${id}`, { context: skipErrorToast() })
       .pipe(tap(() => this.reload()));
   }
 
@@ -65,7 +65,11 @@ export class ItemCategoryService {
    */
   assign(itemId: number, categoryIds: readonly number[]): Observable<ItemCategorySummary[]> {
     return this.httpService
-      .put<ItemCategorySummary[]>(`${ITEMS_PATH}/${itemId}/categories`, { categoryIds })
+      .put<ItemCategorySummary[]>(
+        `${ITEMS_PATH}/${itemId}/categories`,
+        { categoryIds },
+        { context: skipErrorToast() },
+      )
       .pipe(tap(() => this.reload()));
   }
 

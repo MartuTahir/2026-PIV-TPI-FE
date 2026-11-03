@@ -22,7 +22,7 @@ import {
   chestActionItems,
 } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
-import { chestWarningCountText } from '../../data-access/chest-warning.text';
+import { chestWarningCount, chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
@@ -208,7 +208,7 @@ export class ChestManageCardComponent {
 
   protected readonly icon = computed(() => chestIconOf(this.chest()));
 
-  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
+  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes, this.i18n));
 
   protected readonly prizesCountLabel = computed(() =>
     chestPrizeCountText(this.chest().prizes.length, this.i18n),
@@ -227,6 +227,6 @@ export class ChestManageCardComponent {
   });
 
   protected readonly warningCountLabel = computed(() =>
-    chestWarningCountText(this.chest().warnings.length, this.i18n),
+    chestWarningCountText(chestWarningCount(this.chest().warnings), this.i18n),
   );
 }

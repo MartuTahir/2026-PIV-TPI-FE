@@ -74,21 +74,18 @@ describe('CohortGradesToolbarComponent', () => {
     expect(filters?.textContent).toContain('Desafío');
   });
 
-  it('offers the correction shortcuts only when the page passes them', () => {
-    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+  it('links to the submissions page only when the page passes it, and no review queue link', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
 
-    fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
-    fixture.componentRef.setInput('reviewQueueLink', '/courses/c1/review-queue');
+    fixture.componentRef.setInput('submissionsLink', '/courses/c1/grades/submissions');
     fixture.detectChanges();
 
-    const queue = host.querySelector('a[href="/courses/c1/review-queue"]');
-    expect(queue?.textContent).toContain('Entregas a revisar');
-    expect(queue?.classList.contains('tpi-btn-gold')).toBe(true);
-    const link = host.querySelector('a[href="/challenges/theoretical/corrections"]');
-    expect(link?.textContent).toContain('Corregir pendientes');
+    const link = host.querySelector('a[href="/courses/c1/grades/submissions"]');
+    expect(link?.textContent).toContain('Ver entregas');
+    expect(host.querySelector('generic-popover .dropdown-trigger-btn')).toBeNull();
+    expect(host.textContent).not.toContain('Entregas a revisar');
   });
 
   it('offers the recalculation of the filtered challenge only when the page passes the link', () => {

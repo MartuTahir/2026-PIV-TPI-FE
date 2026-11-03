@@ -1027,12 +1027,18 @@ export function registerCommunityMock(app, { requireSession } = {}) {
 
   app.get('/api/course/course-cohorts/:cohortId/membership', (req, res) => {
     const { cohortId } = req.params;
+    const user = requireSession(req, res);
+    if (!user) return;
+    // The session that asks decides the membership: a professor opening the cohort needs to be a
+    // teaching member, or every authoring screen inside it redirects away.
+    const professor = user.role === 'PROFESSOR' || user.role === 'GESTOR';
+    const role = professor ? 'PROFESSOR' : 'STUDENT';
     res.json({
       course_cohort_id: cohortId,
       cohort_id: cohortId,
-      user_id: 'u-student',
-      roles: ['STUDENT'],
-      role: 'STUDENT',
+      user_id: user.id,
+      roles: [role],
+      role,
       status: 'ACTIVE',
       is_active: true,
       can_read: true,

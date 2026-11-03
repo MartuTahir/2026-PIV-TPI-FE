@@ -15,7 +15,6 @@ const baseRow: QuizQuestionRow = {
   pointsError: '',
   locked: false,
   pendingBankWrite: false,
-  classicOnly: false,
 };
 
 @Component({
@@ -77,23 +76,13 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.querySelector('.statement')?.textContent?.trim()).not.toBe('');
   });
 
-  it('marks a question that will be written to the bank', () => {
+  it('marks a bank question that was edited here and will be written to the bank', () => {
     expect(element.textContent).not.toContain('Se guarda en el banco');
 
     host.row.set({ ...baseRow, pendingBankWrite: true });
     fixture.detectChanges();
 
     expect(element.textContent).toContain('Se guarda en el banco');
-  });
-
-  it('marks a question the arcade cannot show whole as classic only (D-D, 6.3)', () => {
-    expect(element.textContent).not.toContain('Solo Clásico');
-
-    host.row.set({ ...baseRow, classicOnly: true });
-    fixture.detectChanges();
-
-    expect(element.textContent).toContain('Solo Clásico');
-    expect(element.querySelector('span[title]')?.getAttribute('title')).toContain('arcade');
   });
 
   it('emits what the professor types in the points', () => {

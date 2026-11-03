@@ -39,19 +39,58 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  // The criterion is shown only when the AI corrects the question, so the course has AI by default.
   const render = (
     type: TheoryItemType,
     item: TheoryItem | null = null,
+    courseHasAi = true,
   ): ComponentFixture<TheoryItemFormComponent> => {
     const fixture = TestBed.createComponent(TheoryItemFormComponent);
     fixture.componentRef.setInput('type', type);
     fixture.componentRef.setInput('item', item);
+    fixture.componentRef.setInput('courseHasAi', courseHasAi);
     fixture.detectChanges();
     return fixture;
   };
 
   const element = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement =>
     fixture.nativeElement as HTMLElement;
+
+  describe('only when the AI corrects the question', () => {
+    const criterionOf = (fixture: ComponentFixture<TheoryItemFormComponent>): Element | null =>
+      element(fixture).querySelector('app-open-answer-criterion');
+
+    it('hides the criterion and its library when the professor turns the AI correction off', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(criterionOf(fixture)).not.toBeNull();
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+
+      expect(criterionOf(fixture)).toBeNull();
+      expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
+    });
+
+    it('hides the criterion in a course without AI, where nothing corrects with AI', () => {
+      expect(criterionOf(render('OPEN_ANSWER', null, false))).toBeNull();
+    });
+
+    it('keeps the hidden criterion: turning the AI back on shows it, and it is still sent', () => {
+      const fixture = render('OPEN_ANSWER', aiOpenAnswer());
+      const form = fixture.componentInstance;
+      form.aiCorrection.set(false);
+      fixture.detectChanges();
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ gradingInstructions: 'Mentions abstractions' }),
+      );
+
+      form.aiCorrection.set(true);
+      fixture.detectChanges();
+      expect(criterionOf(fixture)).not.toBeNull();
+      expect(form.openGradingInstructions()).toBe('Mentions abstractions');
+    });
+  });
 
   describe('made by hand', () => {
     it('shows the statement as the only prompt: no folded corrector section, and the criterion stays', () => {
@@ -92,6 +131,66 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(
         statement!.compareDocumentPosition(answer!) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+    });
+  });
+
+  describe('model answer', () => {
+    const MODEL_ANSWER_LABEL = 'Respuesta modelo (opcional)';
+
+    const hasModelAnswer = (fixture: ComponentFixture<TheoryItemFormComponent>): boolean =>
+      (element(fixture).textContent ?? '').includes(MODEL_ANSWER_LABEL);
+
+    it('is asked on a question made by hand, outside the folded corrector section', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+    });
+
+    it('is asked with the AI correction on and off, and in a course without AI', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(fixture.componentInstance.aiCorrection()).toBe(true);
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      expect(hasModelAnswer(render('OPEN_ANSWER', null, false))).toBe(true);
+    });
+
+    it('sends the text trimmed as the rubric of the criterion', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openRubric.set('  High-level modules depend on abstractions.  ');
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ rubric: 'High-level modules depend on abstractions.' }),
+      );
+    });
+
+    it('sends no criterion when it is left empty or blank', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+
+      form.openRubric.set('   ');
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+    });
+
+    it('does not fold a question that only has a model answer into the corrector section', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        payload: {},
+        criterion: { rubric: 'Look at the example' },
+      });
+
+      expect(fixture.componentInstance.hasCorrectorData()).toBe(false);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+      expect(element(fixture).querySelector('.open-hint')).not.toBeNull();
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(fixture.componentInstance.openRubric()).toBe('Look at the example');
     });
   });
 
@@ -141,6 +240,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
     const withCriteria = (over: Partial<OpenAnswerCriterion> = {}): TheoryItem => ({
       ...aiOpenAnswer(),
+      aiCorrection: true,
       criterion: { criteria: CRITERIA.map(each => ({ ...each })), ...over },
     });
 

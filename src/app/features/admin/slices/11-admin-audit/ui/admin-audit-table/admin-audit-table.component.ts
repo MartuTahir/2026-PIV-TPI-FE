@@ -10,7 +10,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { RegionalFormatService } from '../../../../../../core/format';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
@@ -23,16 +23,18 @@ import {
   isRemoval,
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
-import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
+import {
+  formatAuditTimestamp,
+  personLabel,
+  resourceKeyOf,
+  resourceOf,
+} from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
   eventLabelKey,
   eventTone,
   serviceRoleLabelKey,
 } from '../../data-access/audit-event-types';
-
-/** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
-export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 
 /** Placeholder for a value T01 did not report. */
 export const MISSING_VALUE = '—';
@@ -137,7 +139,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         (sortChange)="onSortChange($event.key, $event.direction)"
       >
         <!-- The cell holds the ISO instant, so the table's own sort agrees with the backend's;
-             the person reads it in the regional format. -->
+             the person reads it in the fixed audit format (24h, as in the exports). -->
         <ng-template genericTableCell="occurredAt" let-row>{{ row.occurredAtText }}</ng-template>
         <ng-template genericTableCell="actor" let-row>
           <div class="cell-line">
@@ -185,7 +187,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditTableComponent {
-  private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly roleLabel = inject(RoleLabelPipe);
 
@@ -246,10 +248,13 @@ export class AdminAuditTableComponent {
       resolving: this.resolving(),
     };
     const names = this.names();
+    const { numberLocale, timeZone } = this.systemSettings.settings();
     return this.entries().map(entry => ({
       eventId: entry.eventId,
       occurredAt: entry.occurredAt,
-      occurredAtText: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
+      // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
+      occurredAtText:
+        formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
         : personLabel(entry.actorId, names, naming),

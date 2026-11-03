@@ -1,4 +1,4 @@
-import { formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 
 /**
@@ -35,6 +35,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  */
 export function lastUpdatedLabel(
   i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'date'>,
   lastUpdatedAt: string | null,
   today: Date = new Date(),
 ): string {
@@ -57,6 +58,6 @@ export function lastUpdatedLabel(
     return i18n.t('marketplace.misc.vitrina.updated.daysAgo', { days });
   }
   return i18n.t('marketplace.misc.vitrina.updated.on', {
-    date: formatIsoDay(lastUpdatedAt, i18n.locale()) ?? `${day}/${month}/${year}`,
+    date: format.date(`${year}-${month}-${day}`, 'UTC') || `${day}/${month}/${year}`,
   });
 }

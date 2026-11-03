@@ -83,6 +83,39 @@ describe('QuizBankPanelComponent', () => {
     expect(element.querySelector('.bank-row .row-type')?.textContent).toContain('Opción múltiple');
   });
 
+  it('asks for a new question from the top of the drawer', () => {
+    const create = vi.fn();
+    panel.create.subscribe(create);
+
+    buttonByText('Crear pregunta')?.click();
+
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('opens the form of a category and sends its trimmed name', () => {
+    const createCategory = vi.fn();
+    panel.createCategory.subscribe(createCategory);
+    expect(element.querySelector('.category-form')).toBeNull();
+
+    buttonByText('Crear categoría')?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.category-form')).not.toBeNull();
+
+    panel.categoryName.set('  Signals  ');
+    fixture.detectChanges();
+    buttonByText('Agregar')?.click();
+
+    expect(createCategory).toHaveBeenCalledWith('Signals');
+  });
+
+  it('shows the questions being created and the one that failed', () => {
+    set('creating', 2);
+    set('createError', 'No se pudo crear la pregunta «X».');
+
+    expect(element.querySelector('.creating')?.textContent).toContain('2');
+    expect(element.textContent).toContain('No se pudo crear la pregunta «X».');
+  });
+
   it('goes back to the quiz from the bottom of the drawer', () => {
     const back = vi.fn();
     panel.back.subscribe(back);

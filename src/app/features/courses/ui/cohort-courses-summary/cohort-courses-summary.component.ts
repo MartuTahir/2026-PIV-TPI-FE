@@ -10,6 +10,7 @@ import {
 
 import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { BlockState } from '../../../../core/utils/block-state';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -50,6 +51,7 @@ const KEYS = 'dashboards.course.summary';
 })
 export class CohortCoursesSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the counters is doing. */
   readonly state = input.required<BlockState>();
@@ -72,9 +74,11 @@ export class CohortCoursesSummaryComponent {
   /** The attendance average as text: the percent, or "not available" with the reason below it. */
   protected readonly attendanceAverage = computed<{ value: string; hint: string }>(() => {
     const average = this.attendance()?.average;
-    const locale = this.i18n.locale();
     if (average?.kind === 'value') {
-      return { value: formatPercent(average.percent, locale), hint: '' };
+      return {
+        value: formatPercent(average.percent, this.regionalFormat.numberLocale()),
+        hint: '',
+      };
     }
     const reason = average?.kind ?? 'unavailable';
     return {
@@ -84,7 +88,7 @@ export class CohortCoursesSummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.summary()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.summary()?.generatedAt, this.regionalFormat),
   );
 
   protected readonly unfinishedHint = computed<string>(() => {
@@ -96,10 +100,8 @@ export class CohortCoursesSummaryComponent {
       : this.i18n.t(`${KEYS}.enrollment.unfinishedHintDays`, { days });
   });
 
-  private readonly numbers = computed(() => new Intl.NumberFormat(this.i18n.locale()));
-
   protected count(value: number): string {
-    return this.numbers().format(value);
+    return this.regionalFormat.number(value);
   }
 
   /** Whether each section is open: both start closed and open on their own. */

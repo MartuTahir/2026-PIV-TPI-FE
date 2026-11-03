@@ -352,7 +352,7 @@ describe('AttemptReviewPageComponent', () => {
 
     const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
 
-    expect(link?.getAttribute('href')).toBe('/courses/c-1/my-attempts?challengeId=ch%201');
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/progress/attempts?challengeId=ch%201');
     expect(link?.textContent?.trim()).toBe('Mis intentos');
   });
 
@@ -363,7 +363,7 @@ describe('AttemptReviewPageComponent', () => {
 
     const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
 
-    expect(link?.getAttribute('href')).toBe('/courses/c-1/my-attempts');
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/progress/attempts');
   });
 
   it('offers a link back to the attempt', () => {
@@ -742,7 +742,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(crumbs).toEqual([
         { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
-        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/progress/attempts' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });

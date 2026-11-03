@@ -21,6 +21,7 @@ describe('TheoryChoiceEditorComponent', () => {
     component = fixture.componentInstance;
     setInputs({
       options: ['Java', 'Python', 'TypeScript'],
+      optionIds: ['o1', 'o2', 'o3'],
       mode: 'SINGLE',
       kind: 'SINGLE',
       modeOptions: [
@@ -139,11 +140,11 @@ describe('TheoryChoiceEditorComponent', () => {
   });
 
   it('HU122: keeps every row the same width, with or without its remove action', () => {
-    setInputs({ options: ['A', 'B'] });
+    setInputs({ options: ['A', 'B'], optionIds: ['o1', 'o2'] });
     expect(fixture.debugElement.queryAll(By.css('.option-row .remove-slot'))).toHaveLength(2);
     expect(fixture.debugElement.queryAll(By.css('.option-row .remove-option'))).toHaveLength(0);
 
-    setInputs({ options: ['A', 'B', 'C'] });
+    setInputs({ options: ['A', 'B', 'C'], optionIds: ['o1', 'o2', 'o3'] });
     expect(fixture.debugElement.queryAll(By.css('.option-row .remove-slot'))).toHaveLength(0);
     expect(fixture.debugElement.queryAll(By.css('.option-row .remove-option'))).toHaveLength(3);
   });
@@ -187,7 +188,7 @@ describe('TheoryChoiceEditorComponent', () => {
   });
 
   it('does not offer removal while the question has only two options', () => {
-    setInputs({ options: ['Java', 'Python'] });
+    setInputs({ options: ['Java', 'Python'], optionIds: ['o1', 'o2'] });
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.option-row .remove-option'),
     ).toHaveLength(0);

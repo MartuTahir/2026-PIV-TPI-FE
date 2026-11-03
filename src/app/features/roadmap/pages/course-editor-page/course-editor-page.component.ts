@@ -16,12 +16,13 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
+import { CourseChestSettingsComponent } from '../../ui/course-chest-settings/course-chest-settings.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
-/** Tabs of the course editor: the nodes map, the roadmaps of the course (T-57.3) and the badges. */
-type EditorTab = 'nodes' | 'roadmaps' | 'badges';
+/** Tabs of the course editor: the nodes map, the roadmaps of the course (T-57.3), the badges and the chest. */
+type EditorTab = 'nodes' | 'roadmaps' | 'badges' | 'chest';
 
 /** Child route of the roadmaps tab (T-57.3). */
 const ROADMAPS_PATH = 'roadmaps';
@@ -34,6 +35,9 @@ const TAB_PATHS: Readonly<Record<string, string>> = {
   roadmaps: ROADMAPS_PATH,
   badges: BADGES_PATH,
 };
+
+/** Value of `?tab=` that opens the chest tab. */
+const CHEST_TAB_PARAM = 'cofre';
 
 /** Tabs that show one roadmap of the course, and so keep the picked one (`?roadmap=`, REPO-03). */
 function isRoadmapTab(id: string): boolean {
@@ -59,6 +63,7 @@ function isRoadmapTab(id: string): boolean {
     RouterOutlet,
     RoadmapCourseStatusComponent,
     LevelHudComponent,
+    CourseChestSettingsComponent,
     StreakComponent,
     GenericBadge,
     GenericButtonStyle,
@@ -111,33 +116,59 @@ export class CourseEditorPageComponent {
     { initialValue: this.currentChildPath() },
   );
 
-  /**
-   * A non-primary roadmap is open on a tab that edits it (map): the page says so and
-   * offers the way back to the list of roadmaps.
-   */
+  private readonly chestQuery = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('tab') === CHEST_TAB_PARAM)),
+    { initialValue: this.route.snapshot.queryParamMap.get('tab') === CHEST_TAB_PARAM },
+  );
+
   /**
    * Tab whose page the child route holds: the nodes map (default, as «Ver mapa» always opened),
-   * the roadmaps of the course (T-57.3) or the badges.
+   * the roadmaps of the course (T-57.3) or the badges. The chest tab opens over it without changing
+   * the route.
    */
-  readonly activeTab = computed<EditorTab>(() => {
+  private readonly routedTab = computed<Exclude<EditorTab, 'chest'>>(() => {
     if (this.childPath() === ROADMAPS_PATH) return 'roadmaps';
     if (this.childPath() === BADGES_PATH) return 'badges';
     return 'nodes';
   });
 
+  /** Tab of the page: the routed one, or the chest settings while `?tab=cofre` is set. */
+  readonly activeTab = computed<EditorTab>(() => (this.chestQuery() ? 'chest' : this.routedTab()));
+
+  /**
+   * Tab whose route panel is in the outlet; the chest tab has its own panel. Under the chest tab
+   * the outlet still holds the routed page, so its panel keeps that tab's id and label.
+   */
+  readonly outletTab = this.routedTab;
+
+  /**
+   * A non-primary roadmap is open on a tab that edits it (map): the page says so and
+   * offers the way back to the list of roadmaps.
+   */
   readonly showOtherRoadmap = computed(() => !!this.roadmapId() && isRoadmapTab(this.activeTab()));
 
   readonly tabs = computed(() => [
     { id: 'nodes', label: this.i18n.t('courseEditor.tabGraph') },
     { id: 'roadmaps', label: this.i18n.t('courseEditor.tabRoadmaps') },
     { id: 'badges', label: this.i18n.t('courseEditor.tabBadges') },
+    { id: 'chest', label: this.i18n.t('courseEditor.tabChest') },
   ]);
 
   /**
-   * Opens a tab: each one is a child route (`map`, `roadmaps`, `badges`).
+   * Opens a tab. The chest tab is kept in the address (`?tab=cofre`), so a reload or a shared link
+   * lands on it; the nodes, roadmaps and badges ones are the child routes `map`, `roadmaps` and `badges`.
    * @param id tab to open
    */
   selectTab(id: string): void {
+    if (id === 'chest') {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab: CHEST_TAB_PARAM },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      return;
+    }
     // The map edits one roadmap (`?roadmap=`); the roadmaps tab drops it, and leaving that tab
     // opens the primary roadmap.
     const keepRoadmap = isRoadmapTab(id) && this.childPath() !== ROADMAPS_PATH;

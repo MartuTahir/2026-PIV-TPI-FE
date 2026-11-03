@@ -10,6 +10,7 @@ import {
 
 import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -50,6 +51,7 @@ interface StatText {
 })
 export class CohortProgressSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the progress is doing. */
   readonly state = input.required<BlockState>();
@@ -70,10 +72,6 @@ export class CohortProgressSummaryComponent {
       return null;
     }
     const view = toProgressView(data);
-    // Reading the locale makes every text below follow the language.
-    const locale = this.i18n.locale();
-    const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-    const whole = new Intl.NumberFormat(locale);
     const text = (
       metric: ProgressMetric,
       format: (value: number) => string,
@@ -89,19 +87,23 @@ export class CohortProgressSummaryComponent {
       };
     };
     return {
-      progress: text(view.averageProgressPercent, value => formatPercent(value, locale)),
-      xp: text(view.averageXp, value => oneDecimal.format(value)),
+      progress: text(view.averageProgressPercent, value =>
+        formatPercent(value, this.regionalFormat.numberLocale()),
+      ),
+      xp: text(view.averageXp, value => this.regionalFormat.number(value, '1.0-1')),
       active: text(
         view.activeLast7Days,
-        value => whole.format(value),
-        this.i18n.t(`${KEYS}.activeHint`, { total: whole.format(view.totalEnrolled) }),
+        value => this.regionalFormat.number(value),
+        this.i18n.t(`${KEYS}.activeHint`, {
+          total: this.regionalFormat.number(view.totalEnrolled),
+        }),
       ),
       note: view.blockReason ? this.i18n.t(`${KEYS}.reason.${view.blockReason}`) : '',
     };
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.progress()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.progress()?.generatedAt, this.regionalFormat),
   );
 
   /** Whether the section is open: it starts closed and opens on its own. */

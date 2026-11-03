@@ -17,7 +17,9 @@ import {
   DEV_LAVA_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
+  DEV_STRESS_ATTEMPTS,
   DEV_JAPAN_ATTEMPT_ID,
+  DEV_JAPAN_LONG_ATTEMPT_ID,
   DEV_ZOMBIE_ATTEMPT_ID,
   DEV_PYRAMIDS_ATTEMPT_ID,
   DEV_DOORS_ATTEMPT_ID,
@@ -627,7 +629,167 @@ const MANY_GAPS_QUESTIONS: DevQuestion[] = [
   },
 ];
 
+/** Deliberately verbose development fixture for variable-height content. */
+const JAPAN_LONG_QUESTIONS: DevQuestion[] = [
+  {
+    question: {
+      itemVersionId: 9402,
+      statement:
+        'Ejemplo de desarrollo para probar la lectura de una pregunta extensa. En un formulario de suscripci\u00f3n a un bolet\u00edn se utiliza el siguiente componente de ejemplo. El c\u00f3digo conserva sus l\u00edneas completas y su indentaci\u00f3n; las l\u00edneas que no entran deben poder recorrerse horizontalmente dentro del bloque.\n\n```typescript\ninterface Subscription {\n  email: string;\n  confirmed: boolean;\n}\n\nexport class NewsletterExample {\n  readonly subscriptions: Subscription[] = [];\n\n  add(email: string): void {\n    const normalized = email.trim().toLowerCase();\n    const existing = this.subscriptions.find(subscription => subscription.email === normalized);\n    if (existing) return;\n    this.subscriptions.push({ email: normalized, confirmed: false });\n  }\n\n  confirm(email: string): void {\n    const entry = this.subscriptions.find(subscription => subscription.email === email);\n    if (entry) entry.confirmed = true;\n  }\n}\n```\n\nPara esta prueba de interfaz, seleccion\u00e1 la primera y la \u00faltima opci\u00f3n. Las seis alternativas tienen varias l\u00edneas para comprobar que se puede leer todo el contenido, seleccionar m\u00e1s de una respuesta y volver a revisar las selecciones antes de entregar. No es una transcripci\u00f3n ni una resoluci\u00f3n de la pregunta de las fotos.',
+      type: 'MULTIPLE_CHOICE',
+      payload: {
+        multipleAnswers: true,
+        options: [
+          'Primera respuesta de prueba: esta alternativa es deliberadamente extensa para comprobar que el texto se distribuye en varias l\u00edneas, que la casilla conserva su posici\u00f3n y que se puede seleccionar toda la opci\u00f3n sin perder la lectura del enunciado.',
+          'Segunda respuesta de prueba: el usuario debe poder desplazarse hasta el final de la explicaci\u00f3n sin que el contenido se recorte, sin que las opciones se encimen y sin que cambie el tama\u00f1o de la tipograf\u00eda para compensar la extensi\u00f3n del texto.',
+          'Tercera respuesta de prueba: una l\u00ednea larga del bloque de programaci\u00f3n puede necesitar desplazamiento horizontal, pero ese desplazamiento debe pertenecer al c\u00f3digo y no ensanchar toda la tarjeta ni desplazar los botones del panel.',
+          'Cuarta respuesta de prueba: al desplazarse verticalmente por el cuerpo de la pregunta, el t\u00edtulo y las acciones deben seguir disponibles en sus lugares, conservando la posibilidad de volver al inicio para releer el ejemplo completo.',
+          'Quinta respuesta de prueba: esta alternativa comprueba que las opciones con diferentes longitudes puedan crecer de forma natural y mantener una separaci\u00f3n legible entre ellas, incluso cuando la pregunta tiene varios p\u00e1rrafos antes de las respuestas.',
+          '\u00daltima respuesta de prueba: seleccion\u00e1 tambi\u00e9n esta opci\u00f3n para comprobar que se conserva la primera selecci\u00f3n al recorrer el cuerpo hasta el final y que ambas se mantienen al volver hacia arriba antes de utilizar el bot\u00f3n Entregar.',
+        ],
+      },
+      points: 50,
+    },
+    key: {
+      kind: 'multiple',
+      indexes: [0, 5],
+    },
+  },
+  {
+    question: {
+      itemVersionId: 9401,
+      statement: [
+        'Un equipo desarrolla una plataforma de turnos con una API REST en Java. Cada turno pertenece a un paciente y a un profesional, mientras que ambos pueden tener muchos turnos a lo largo del tiempo. La plataforma debe consultar disponibilidad, impedir reservas simultaneas sobre un mismo horario y mantener un historial de cancelaciones.',
+        'La reserva comienza al recibir una solicitud HTTP. Antes de persistirla se verifica que el profesional este habilitado, que el horario siga disponible y que el paciente no tenga otra reserva incompatible. Dos solicitudes pueden llegar al mismo tiempo desde dispositivos distintos; por eso, una validacion realizada solamente en el navegador no alcanza para garantizar consistencia.',
+        'Ademas, el sistema debe enviar una notificacion cuando la reserva queda confirmada. Esa notificacion puede fallar temporalmente, pero ese fallo no debe borrar un turno ya confirmado ni provocar una segunda reserva cuando el cliente reintenta la solicitud. El equipo quiere separar las reglas del dominio de los detalles de transporte y persistencia.',
+        'Considerando la cardinalidad de las relaciones, el limite transaccional y la concurrencia, selecciona la alternativa que mejor conserva la integridad de los datos y permite evolucionar el sistema sin duplicar las reglas en cada controlador.',
+      ].join('\n\n'),
+      type: 'MULTIPLE_CHOICE',
+      payload: {
+        options: [
+          'Modelar Turno como una entidad independiente con referencias a Paciente y Profesional. Coordinar la reserva desde un servicio de aplicacion, proteger la disponibilidad en la base de datos y publicar la notificacion de forma recuperable despues de confirmar la transaccion. Tratar los reintentos con una estrategia de idempotencia.',
+          'Guardar todos los turnos como arrays duplicados dentro de Paciente y Profesional. Actualizar cada array desde un controlador diferente y confiar en que el navegador deshabilite el boton mientras espera, ya que asi ninguna otra solicitud puede reservar el mismo horario.',
+          'Enviar primero la notificacion y crear despues el turno, sin una transaccion que proteja la disponibilidad. Si el cliente no recibe respuesta, repetir todas las operaciones desde el principio, aunque la solicitud anterior haya alcanzado a persistir una reserva.',
+          'Representar pacientes, profesionales y turnos en una sola fila con columnas repetidas para cada horario. Permitir que cada endpoint interprete por su cuenta las reglas de compatibilidad y resolver los conflictos eliminando la reserva anterior cuando llegue una nueva.',
+        ],
+      },
+      points: 50,
+    },
+    key: { kind: 'single', index: 0 },
+  },
+];
+
+/** Synthetic layout copy: intentionally verbose, not an academic assessment. */
+const STRESS_PARAGRAPH =
+  'Caso sintetico de interfaz: revisa cada parrafo completo antes de responder. La pregunta debe poder leerse sin reducir el texto, sin perder palabras contra los adornos y sin desplazar las acciones fuera del panel. Esta explicacion representa un contexto extenso con requisitos, restricciones y excepciones que necesitan conservar su separacion visual. Comprueba que puedes volver al inicio, recorrer todas las opciones y mantener tus selecciones despues de desplazarte. ';
+
+const stressLabel = (label: string): string => `${label} — ${STRESS_PARAGRAPH.repeat(2)}`;
+
+/** Enlarge display text while preserving discriminators, numbers and blank markers. */
+const stressPayload = (payload: unknown): unknown => {
+  if (Array.isArray(payload)) return payload.map(stressPayload);
+  if (!payload || typeof payload !== 'object') return payload;
+  return Object.fromEntries(
+    Object.entries(payload).map(([name, value]) => {
+      if (['options', 'items', 'left', 'right'].includes(name) && Array.isArray(value)) {
+        return [
+          name,
+          value.map((option: unknown): unknown =>
+            typeof option === 'string' ? stressLabel(option) : option,
+          ),
+        ];
+      }
+      if (['text', 'instructions'].includes(name) && typeof value === 'string') {
+        return [name, `${STRESS_PARAGRAPH}\n\n${value}\n\n${STRESS_PARAGRAPH}`];
+      }
+      return [name, stressPayload(value)];
+    }),
+  );
+};
+
+/** Labels are also identities for ordering and matching; keep their keys aligned. */
+const stressKey = (key: DevKey): DevKey => {
+  if (key.kind === 'order') return { ...key, order: key.order.map(stressLabel) };
+  if (key.kind === 'pairs') {
+    return {
+      ...key,
+      pairs: Object.fromEntries(
+        Object.entries(key.pairs).map(([left, right]) => [stressLabel(left), stressLabel(right)]),
+      ),
+    };
+  }
+  if (key.kind === 'cloze') {
+    return { ...key, blanks: key.blanks.map(blank => ({ ...blank, key: stressKey(blank.key) })) };
+  }
+  return key;
+};
+
+/** Two compact controls, both choice modes, then every other supported type. */
+const PIRATE_STRESS_CASES: DevQuestion[] = [
+  ...PIRATE_QUESTIONS.slice(0, 2),
+  ...[
+    {
+      ...JAPAN_LONG_QUESTIONS[0],
+      question: {
+        ...JAPAN_LONG_QUESTIONS[0].question,
+        payload: {
+          multipleAnswers: true,
+          options: Array.from({ length: 6 }, (_, index) =>
+            [
+              `Alternative ${index + 1}: preserve this code and its indentation.`,
+              '```typescript',
+              `const selectedAlternative = ${index + 1};`,
+              'const matchingSubscriptions = subscriptions.filter(subscription => subscription.confirmed && subscription.email.endsWith("@example.edu"));',
+              'for (const subscription of matchingSubscriptions) {',
+              '  notifySubscriber(subscription.email, selectedAlternative);',
+              '}',
+              '```',
+            ].join('\n'),
+          ),
+        },
+      },
+    },
+    FOREST_QUESTIONS[0],
+    ...MACHINE_QUESTIONS,
+    ...FOREST_QUESTIONS.filter(({ question }) =>
+      ['ORDERING', 'MISSING_WORD'].includes(question.type),
+    ),
+    CASTLE_QUESTIONS[1],
+    {
+      ...CASTLE_QUESTIONS[1],
+      question: { ...CASTLE_QUESTIONS[1].question, type: 'RANDOM_MATCHING' },
+    },
+    ...TYPES_QUESTIONS.slice(0, 3),
+    MANY_GAPS_QUESTIONS[1],
+  ].map(({ question, key }, index) => ({
+    question: {
+      ...question,
+      itemVersionId: 9600 + index,
+      statement: `[Layout stress ${question.type}]\n\n${STRESS_PARAGRAPH.repeat(4)}\n\n${question.statement}\n\n${STRESS_PARAGRAPH}`,
+      payload: stressPayload(question.payload),
+    },
+    key: stressKey(key),
+  })),
+];
+
+const PIRATE_STRESS_QUESTIONS: DevQuestion[] = PIRATE_STRESS_CASES.map((entry, index, entries) => {
+  const points = Math.floor(100 / entries.length);
+  return {
+    ...entry,
+    question: {
+      ...entry.question,
+      points: index === entries.length - 1 ? 100 - points * (entries.length - 1) : points,
+    },
+  };
+});
+
 const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
+  ...Object.fromEntries(
+    DEV_STRESS_ATTEMPTS.map(({ id, world }) => [
+      id,
+      { questions: PIRATE_STRESS_QUESTIONS, presentationMode: 'ARCADE', world } satisfies DevQuiz,
+    ]),
+  ),
   [DEV_ATTEMPT_ID]: { questions: CLASSIC_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_TYPES_ATTEMPT_ID]: { questions: TYPES_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_ARCADE_ATTEMPT_ID]: {
@@ -664,6 +826,11 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
     questions: PIRATE_QUESTIONS,
     presentationMode: 'ARCADE',
     world: 'PIRATE_ISLAND',
+  },
+  [DEV_JAPAN_LONG_ATTEMPT_ID]: {
+    questions: JAPAN_LONG_QUESTIONS,
+    presentationMode: 'ARCADE',
+    world: 'JAPAN',
   },
   [DEV_JAPAN_ATTEMPT_ID]: {
     questions: CLIFFS_QUESTIONS,
@@ -749,7 +916,10 @@ export const devContent = (attemptId: string, now: Date = new Date()): StudentCo
     questions: quiz.questions.map(({ question }) => question),
     draft: null,
     presentationMode: quiz.presentationMode,
-    closesAt: devDeadline(attemptId, now),
+    // Visual QA must remain editable while inspecting all sixteen long-content cases.
+    closesAt: DEV_STRESS_ATTEMPTS.some(attempt => attempt.id === attemptId)
+      ? null
+      : devDeadline(attemptId, now),
     serverTime: now.toISOString(),
   };
 };

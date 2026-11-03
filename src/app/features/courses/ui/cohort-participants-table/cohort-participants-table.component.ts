@@ -9,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericCheckbox,
-  GenericEmptyState,
-  GenericPagination,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -55,7 +49,6 @@ export type ParticipantSortDir = 'asc' | 'desc';
     AnnouncePaginationDirective,
     NgStyle,
     GenericBadge,
-    GenericCheckbox,
     GenericEmptyState,
     GenericPagination,
     GenericTooltip,
@@ -161,7 +154,7 @@ export class CohortParticipantsTableComponent {
 
   /** List of participants on the current page that can be selected. */
   readonly selectableParticipants = computed<CohortParticipant[]>(() =>
-    this.participants().filter(p => !this.isInactive(p)),
+    this.participants().filter(p => !this.isInactive(p) && !this.isSelf(p)),
   );
 
   /** Whether every selectable participant on the current page is selected. */
@@ -266,8 +259,13 @@ export class CohortParticipantsTableComponent {
     return this.i18n.has(label) ? this.i18n.t(label) : label;
   }
 
+  isSelf(participant: CohortParticipant): boolean {
+    const myId = this.currentUserId();
+    return Boolean(myId && (participant.userId === myId || participant.id === myId));
+  }
+
   isRowEditing(participant: CohortParticipant): boolean {
-    if (this.isInactive(participant)) {
+    if (this.isInactive(participant) || this.isSelf(participant)) {
       return false;
     }
     return this.activeEditId() === participant.id;
@@ -329,7 +327,7 @@ export class CohortParticipantsTableComponent {
   }
 
   toggleEditRow(participant: CohortParticipant): void {
-    if (this.isInactive(participant)) {
+    if (this.isInactive(participant) || this.isSelf(participant)) {
       return;
     }
     if (this.activeEditId() === participant.id) {

@@ -708,6 +708,8 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
+    ...(dto.reservedLives === undefined ? {} : { reservedLives: dto.reservedLives }),
+    ...(dto.freeLives === undefined ? {} : { freeLives: dto.freeLives }),
     currentStreak: dto.currentStreak ?? 0,
     maxStreak: dto.maxStreak ?? 0,
     nodes: dto.nodes.map((node): NodeProgress => {

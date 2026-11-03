@@ -61,6 +61,8 @@ export class ChatPanelListComponent {
   readonly individualRows = input.required<readonly PanelRow[]>();
   readonly groupRows = input.required<readonly PanelRow[]>();
   readonly status = input.required<'loading' | 'ready' | 'error'>();
+  /** Some courses could not be read: the rows below may lack their people or their room. */
+  readonly partial = input(false);
   /**
    * People the actor may write to. When set, the individual tab lists them
    * instead of only the rooms that already exist.

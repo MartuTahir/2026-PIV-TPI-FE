@@ -59,6 +59,20 @@
   gap: var(--space-3);
 }
 
+.worlds-action {
+  flex: none;
+  color: var(--tpi-text-secondary);
+}
+
+.worlds-action:hover {
+  color: var(--tpi-text);
+}
+
+.worlds-action:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
 .worlds-status {
   display: flex;
   flex: 1 1 auto;
@@ -484,6 +498,12 @@
 .worlds-zone-controls-3d:focus-within {
   clip-path: none;
   background: var(--tpi-bg);
+}
+
+.worlds-loading-page {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
 }
 
 .worlds-loading-overlay {

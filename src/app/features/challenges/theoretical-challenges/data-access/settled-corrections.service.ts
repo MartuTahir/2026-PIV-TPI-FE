@@ -17,6 +17,7 @@ import {
   BulkRectifyRequest,
   BulkRectifyResponse,
   SettledCorrectionAnswer,
+  SettledVersion,
 } from './settled-corrections.models';
 
 export const BULK_CORRECTIONS_ENDPOINT = '/theoretical-challenge/corrections/bulk';
@@ -107,6 +108,29 @@ export class SettledCorrectionsService {
     return this.http.resource<CorrectionHistoryEntry[]>(() => {
       const id = correctionId();
       return id ? { url: correctionHistoryEndpoint(id), context: inlineErrors() } : undefined;
+    });
+  }
+
+  /**
+   * The versions of the quiz of a challenge that have attempts in the course, read from the quiz service.
+   * @param challengeId the challenge
+   * @param cohortId the course; without it there is nothing to read
+   * @returns the versions, newest first
+   */
+  versions(
+    challengeId: () => string | undefined,
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<SettledVersion[] | undefined> {
+    return this.http.resource<SettledVersion[]>(() => {
+      const challenge = challengeId();
+      const course = cohortId();
+      return challenge && course
+        ? {
+            url: '/theoretical-challenge/corrections/settled/versions',
+            params: { challenge_id: challenge, cohortId: course },
+            context: inlineErrors(),
+          }
+        : undefined;
     });
   }
 

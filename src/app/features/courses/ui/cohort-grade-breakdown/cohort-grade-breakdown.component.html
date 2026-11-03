@@ -260,7 +260,8 @@
                           genericButton
                           variant="secondary"
                           size="sm"
-                          [routerLink]="['/courses', cohortId(), 'grades', 'corrections']"
+                          [routerLink]="['/challenges', challenge.id, 'tracking']"
+                          [queryParams]="{ cohortId: cohortId() }"
                           [attr.aria-label]="
                             'courses.grades.breakdown.correctNamed'
                               | t: { attempt: attempt.title, challenge: challenge.title }
@@ -269,6 +270,28 @@
                           {{ 'courses.grades.breakdown.correct' | t }}
                         </a>
                       }
+                    </div>
+                  }
+                  @if (canAnnulAttempts() && attempt.open) {
+                    <div class="attempt-actions">
+                      <generic-button
+                        variant="danger"
+                        size="sm"
+                        (click)="
+                          annulAttempt.emit({
+                            challengeId: challenge.id,
+                            challengeTitle: challenge.title,
+                            attemptId: attempt.id,
+                            attemptTitle: attempt.title,
+                          })
+                        "
+                        [ariaLabel]="
+                          'courses.grades.annul.actionNamed'
+                            | t: { attempt: attempt.title, challenge: challenge.title }
+                        "
+                      >
+                        {{ 'courses.grades.annul.action' | t }}
+                      </generic-button>
                     </div>
                   }
                 </article>

@@ -169,11 +169,18 @@ export class CourseRubricsService {
     );
   }
 
-  /** Published institutional templates a course rubric starts from. */
-  templatesResource(when: () => boolean): CalibrationResource<Page<RubricVersion>> {
+  /**
+   * Published institutional templates a course rubric starts from.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  templatesResource(
+    when: () => boolean,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<RubricVersion>> {
     return safe(
       this.http.resource<Page<RubricVersion>>(() =>
-        when() ? { url: '/llm/rubric-templates', context: WIRE.context } : undefined,
+        when() ? { url: '/llm/rubric-templates', context: options.context } : undefined,
       ),
     );
   }
@@ -477,6 +484,14 @@ export class CourseCalibrationRunsService {
             }
           : undefined;
       }),
+    );
+  }
+
+  /** The per-case numbers of one run, read once (the 3 runs of a group, side by side). */
+  metrics(courseId: string, runId: string): Observable<RunMetrics> {
+    return this.http.get<RunMetrics>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/metrics`,
+      QUIET_WIRE,
     );
   }
 

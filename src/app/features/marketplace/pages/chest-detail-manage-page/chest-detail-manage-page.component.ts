@@ -24,6 +24,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTableSeparator,
+  ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -39,12 +40,15 @@ import {
   ChestRarity,
   ChestStatus,
   formatProbability,
+  isCoinsPrize,
 } from '../../data-access/chest.models';
+import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestPrizeGroup, chestPrizeSummary } from '../../data-access/chest-prize-groups';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { chestWarningText } from '../../data-access/chest-warning.text';
+import { chestWarningTexts } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
@@ -145,7 +149,9 @@ export class ChestDetailManagePageComponent {
   /** Warnings in the professor's own words, naming the prize that causes each one. */
   protected readonly warningTexts = computed(() => {
     const chest = this.chest();
-    return chest ? chest.warnings.map(w => chestWarningText(w, chest.prizes, this.i18n)) : [];
+    if (!chest) return [];
+    const prizes = chest.prizes.map(prize => ({ ...prize, name: this.prizeLabel(prize) }));
+    return chestWarningTexts(chest.warnings, prizes, this.i18n);
   });
 
   protected readonly pageTitle = computed(
@@ -244,8 +250,10 @@ export class ChestDetailManagePageComponent {
       ...group.prizes.map(prize => ({
         id: `prize-${prize.prizeId}`,
         prizeId: prize.prizeId,
-        name: prize.name,
-        type: this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
+        name: this.prizeLabel(prize),
+        type: isCoinsPrize(prize)
+          ? this.i18n.t('marketplace.chests.coinsPrize.type')
+          : this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
         value: formatCoinAmount(this.i18n, prize.itemValue),
         probability: this.probabilityText(prize.probability),
       })),
@@ -295,6 +303,21 @@ export class ChestDetailManagePageComponent {
 
   protected prizeOf(row: GenericTableRow): ChestPrizeResponse | undefined {
     return this.prizesById().get(row['prizeId'] as number);
+  }
+
+  /** Sprite of a prize: a coin for a coins prize, its item type's otherwise. */
+  protected prizeKind(prize: ChestPrizeResponse): ItemKind {
+    return chestPrizeKind(prize);
+  }
+
+  /** Shape and colour the prize's offer stored, or the derived shape while the backend omits it. */
+  protected prizeIcon(prize: ChestPrizeResponse): ItemIcon {
+    return itemIconOf(prize.itemType, prize, prize);
+  }
+
+  /** Name of a prize in the active language; a coins prize is named by its amount. */
+  protected prizeLabel(prize: ChestPrizeResponse): string {
+    return chestPrizeLabel(prize, prize.name, this.i18n);
   }
 
   /** "Peso 25 · 25 % del sorteo", or that a rarity with weight 0 never comes out. */

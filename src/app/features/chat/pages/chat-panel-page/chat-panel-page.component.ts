@@ -151,6 +151,15 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
   readonly requests = inject(ChatMessageRequestsService);
+
+  /** Something waiting for an answer could not be read: an empty list may not mean there is none. */
+  readonly requestsFailed = computed(() => this.requests.failed() || this.invitations.failed());
+
+  /** Reads the requests and the invitations again. */
+  retryRequests(): void {
+    this.invitations.load();
+    this.requests.load();
+  }
   private readonly notifications = inject(NotificationsService);
 
   private readonly presence = inject(PresenceService);
@@ -406,6 +415,13 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    // The directory of the "+" is a pass through: it must not be open again the next time the
+    // panel opens.
+    effect(() => {
+      if (this.state.isOpen()) return;
+      untracked(() => this.closeNewGroup());
+    });
+
     effect(() => {
       const query = this.trimmedQuery();
       untracked(() => this.directorySearch.setQuery(query));

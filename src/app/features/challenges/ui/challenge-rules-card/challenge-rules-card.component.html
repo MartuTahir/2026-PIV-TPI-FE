@@ -141,17 +141,18 @@
         />
       } @else {
         <div class="lbl">
-          {{ 'challengeCreate.rules.attemptsLabel' | t }}
+          {{ 'challengeCreate.rules.retriesLabel' | t }}
           <span class="req">*</span>
           <app-field-help placement="right" field="retries" />
         </div>
         <app-number-stepper
-          [label]="'challengeCreate.rules.attemptsLabel' | t"
-          [min]="1"
+          kind="attempts"
+          [label]="'challengeCreate.rules.retriesLabel' | t"
+          [min]="0"
           [max]="99"
-          [value]="attempts()"
+          [value]="retriesNumber()"
           [disabled]="disabled()"
-          (valueChange)="updateAttempts($event)"
+          (valueChange)="updateRetries($event)"
         />
         @if (validationErrors()['retries']) {
           <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>
@@ -172,29 +173,35 @@
           <app-field-help placement="right" field="timeLimitMinutes" />
         </div>
         <div class="time-parts" [class.is-off]="timeLimit() === null">
-          <generic-select
+          <generic-input
+            type="number"
+            name="timeHours"
+            [value]="'' + timeHours()"
+            [min]="0"
+            [max]="timeHoursMax()"
+            [unit]="'challengeCreate.rules.timeHoursUnit' | t"
             [label]="'challengeCreate.rules.timeHours' | t"
             [labelHidden]="true"
-            [options]="timeHourOptions()"
-            [value]="'' + timeHours()"
             [disabled]="disabled() || timeLimit() === null"
             (valueChange)="setTimeHours($event)"
           />
-          <generic-select
+          <generic-input
+            type="number"
+            name="timeMinutes"
+            [value]="'' + timeMinutes()"
+            [min]="0"
+            [max]="59"
+            [unit]="'challengeCreate.rules.timeMinutesUnit' | t"
             [label]="'challengeCreate.rules.timeMinutes' | t"
             [labelHidden]="true"
-            [options]="timeMinuteOptions()"
-            [value]="'' + timeMinutes()"
             [disabled]="disabled() || timeLimit() === null"
             (valueChange)="setTimeMinutes($event)"
           />
         </div>
-        <!-- One line kept for it, so the row never moves: the cap, or why zero cannot be. -->
-        <p class="time-note" [class.is-error]="timeLimit() === 0" role="status">
+        <!-- The live region stays in the page, so the zero error is announced when it appears. -->
+        <p class="time-note" role="status">
           @if (timeLimit() === 0) {
             {{ 'challengeCreate.rules.timeLimitZero' | t }}
-          } @else {
-            {{ 'challengeCreate.rules.timeLimitMax' | t: timeMaxParams() }}
           }
         </p>
       } @else {

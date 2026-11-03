@@ -44,7 +44,10 @@ import {
   unlinkCriteria,
   withSavedRefs,
 } from '../../data-access/saved-library.rules';
-import { SavedLibraryService } from '../../data-access/saved-library.service';
+import {
+  SavedLibraryService,
+  isLibraryRouteMissing,
+} from '../../data-access/saved-library.service';
 import {
   FieldErrors,
   OpenAnswerGradingCriterion,
@@ -140,6 +143,18 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected readonly saving = signal(false);
   protected readonly rubricName = signal('');
   protected readonly rubricDescription = signal('');
+  /** The name of the rubric the criteria came from, once read; empty when unknown or gone. */
+  protected readonly originName = signal('');
+  /**
+   * Updating overwrites the rubric the criteria came from, so it is offered only while the name is
+   * still that rubric's: a different name means another rubric, which is saved as a new one.
+   */
+  protected readonly canUpdateOrigin = computed(
+    () =>
+      this.savedRubricRef() !== null &&
+      this.originName() !== '' &&
+      this.rubricName().trim() === this.originName(),
+  );
   protected readonly rubricFieldErrors = signal<FieldErrors>({});
   protected readonly rubricProblems = signal<readonly RubricProblem[]>([]);
 
@@ -238,6 +253,7 @@ export class OpenAnswerCriteriaLibraryComponent {
     this.rubricProblems.set([]);
     this.rubricName.set('');
     this.rubricDescription.set('');
+    this.originName.set('');
     this.saveOpen.set(true);
     const cohortId = this.cohortId();
     const origin = this.savedRubricRef();
@@ -247,6 +263,7 @@ export class OpenAnswerCriteriaLibraryComponent {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: rubric => {
+            this.originName.set(rubric.name.trim());
             // Only when the professor has not started typing.
             if (this.rubricName() === '') {
               this.rubricName.set(rubric.name);
@@ -266,7 +283,7 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected saveRubric(mode: 'create' | 'update'): void {
     const cohortId = this.cohortId();
     const origin = this.savedRubricRef();
-    if (!cohortId || this.saving() || (mode === 'update' && !origin)) {
+    if (!cohortId || this.saving() || (mode === 'update' && !this.canUpdateOrigin())) {
       return;
     }
     const request = rubricRequest(
@@ -391,7 +408,9 @@ export class OpenAnswerCriteriaLibraryComponent {
   private reasonOf(error: unknown): string {
     const status = httpStatusOf(error);
     if (status === 404) {
-      return this.i18n.t(`${KEY}.notProfessor`);
+      return this.i18n.t(
+        isLibraryRouteMissing(error) ? `${KEY}.unavailable` : `${KEY}.notProfessor`,
+      );
     }
     if (status === 403) {
       return this.i18n.t(`${KEY}.noWrite`);

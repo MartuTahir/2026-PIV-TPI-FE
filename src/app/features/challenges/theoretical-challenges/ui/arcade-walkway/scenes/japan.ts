@@ -12,7 +12,8 @@ export const JAPAN_SCENE: SceneArt = {
     { image: `${ART}/japan/background/layer-4.png`, depth: 0.25 },
     { image: `${ART}/japan/background/layer-5.png`, depth: 0.45 },
     { image: `${ART}/japan/background/layer-6.png`, depth: 0.7 },
-    { image: `${ART}/japan/background/layer-7.png`, depth: 1 },
+    // The shared foreground has one grass surface above soil, matching the platform tiles.
+    { image: `${ART}/pirate-island/background/layer-4.png`, depth: 1 },
   ],
   characters: [4, 4, 1].map((frames, index) => ({
     idle: { image: `${ART}/japan/characters/npc-${index + 1}-idle.png`, frames },
@@ -28,7 +29,8 @@ export const JAPAN_SCENE: SceneArt = {
   spriteSize: 44.4,
   // A pet pixel is 2 background pixels of the 180 px village: 24 × 2 × 100 / 180.
   petSize: 26.7,
-  floor: 13.3,
+  // Match the shared 32 px grass-and-soil foreground baseline.
+  floor: 17.8,
   door: null,
   sign: {
     board: '#f3e7d0',
@@ -40,10 +42,15 @@ export const JAPAN_SCENE: SceneArt = {
     accentInk: '#fff6ea',
     // The paper board and the red ribbon of the pack's shrine palette, framed in wood.
     art: {
-      board: `${ART}/japan/props/sign-board.png`,
+      board: `${ART}/japan/shrine/ui/confirmation_panel.png`,
+      question: `${ART}/japan/shrine/ui/question_panel.png`,
+      resultsBoard: `${ART}/japan/shrine/ui/results_panel.png`,
       boardSlice: 12,
       ribbon: `${ART}/japan/props/sign-ribbon.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#ffffff',
+      ribbonOutline: '#10141c',
     },
   },
   props: {
@@ -62,12 +69,12 @@ export const JAPAN_SCENE: SceneArt = {
     pattern: [0, 1, 2, 1, 0],
     // A level is one 32 px tile: 32 × 100 / 180.
     levelStep: 17.8,
-    platformTop: `${ART}/japan/props/platform-top.png`,
-    platformFill: `${ART}/japan/props/platform-fill.png`,
-    platformTopLeft: `${ART}/japan/props/platform-top-left.png`,
-    platformTopRight: `${ART}/japan/props/platform-top-right.png`,
-    platformLeft: `${ART}/japan/props/platform-left.png`,
-    platformRight: `${ART}/japan/props/platform-right.png`,
+    platformTop: `${ART}/pirate-island/props/platform-top.png`,
+    platformFill: `${ART}/pirate-island/props/platform-fill.png`,
+    platformTopLeft: `${ART}/pirate-island/props/platform-top-left.png`,
+    platformTopRight: `${ART}/pirate-island/props/platform-top-right.png`,
+    platformLeft: `${ART}/pirate-island/props/platform-left.png`,
+    platformRight: `${ART}/pirate-island/props/platform-right.png`,
     ladder: `${ART}/japan/props/ladder.png`,
     ladderWidth: 14,
     // The pond: the sea of the pirate island recolored to water, with two koi swimming in it.

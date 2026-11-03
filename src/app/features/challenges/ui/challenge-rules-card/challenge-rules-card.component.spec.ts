@@ -42,11 +42,11 @@ describe('ChallengeRulesCardComponent', () => {
     expect(retried).toHaveBeenCalledTimes(1);
   });
 
-  it('translates retries to attempts and back', () => {
+  it('shows the attempts that do not consume lives and writes them back', () => {
     fixture.componentRef.setInput('retries', '2');
-    expect(component.attempts()).toBe(3);
-    component.updateAttempts(5);
-    expect(component.retries()).toBe('4');
+    expect(component.retriesNumber()).toBe(2);
+    component.updateRetries(5);
+    expect(component.retries()).toBe('5');
   });
 
   describe('choices instead of steppers (course challenge page)', () => {
@@ -62,7 +62,7 @@ describe('ChallengeRulesCardComponent', () => {
       fixture.componentRef.setInput('retries', '5');
       fixture.detectChanges();
 
-      expect(labels().some(label => label.startsWith('Reintentos'))).toBe(true);
+      expect(labels().some(label => label.startsWith('Intentos que no consumen vidas'))).toBe(true);
       expect(component.retryOptions().map(option => option.value)).toEqual([
         '0',
         '1',
@@ -77,11 +77,10 @@ describe('ChallengeRulesCardComponent', () => {
     });
 
     it('switches the time on and off and combines its hours and minutes up to the maximum', () => {
-      fixture.componentRef.setInput('timeLimitMax', 599);
+      fixture.componentRef.setInput('timeLimitMax', 24 * 60);
       fixture.detectChanges();
 
-      expect(component.timeHourOptions().length).toBe(10);
-      expect(component.timeMinuteOptions().length).toBe(60);
+      expect(component.timeHoursMax()).toBe(24);
       component.setTimeLimitOn(true);
       expect(component.settings().timeLimitMinutes).toBe(30);
       expect(component.settings().onTimeLimit).not.toBeNull();
@@ -101,6 +100,29 @@ describe('ChallengeRulesCardComponent', () => {
       expect(component.settings().timeLimitMinutes).toBeNull();
       component.setTimeLimitOn(true);
       expect(component.settings().timeLimitMinutes).toBe(45);
+    });
+
+    it('types the hours and minutes in their boxes, with no note while the time is valid', () => {
+      fixture.componentRef.setInput('timeLimitMax', 24 * 60);
+      fixture.detectChanges();
+      component.setTimeLimitOn(true);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const boxes = root.querySelectorAll<HTMLInputElement>('.time-parts input[type="number"]');
+      expect(boxes.length).toBe(2);
+      expect(root.querySelector('.time-note')?.textContent?.trim()).toBe('');
+
+      // Past the top, each box keeps its own: 24 h, 59 min, and never more than 24 h in all.
+      component.setTimeMinutes('75');
+      expect(component.settings().timeLimitMinutes).toBe(59);
+      component.setTimeHours('30');
+      expect(component.settings().timeLimitMinutes).toBe(24 * 60);
+      component.setTimeHours('');
+      component.setTimeMinutes('20');
+      expect(component.settings().timeLimitMinutes).toBe(20);
+      component.setTimeHours('1.5');
+      expect(component.settings().timeLimitMinutes).toBe(20);
     });
 
     it('switches each AI use on and off on its own', () => {
@@ -215,7 +237,9 @@ describe('ChallengeRulesCardComponent', () => {
       root.querySelector(`[aria-describedby~="${id}"]`)?.tagName.toLowerCase();
 
     // The testing dictionary leaves `{{count}}` as it is; the app fills it in.
-    expect(root.querySelector('#attemptsHint')?.textContent).toContain('Puede entregar');
+    expect(root.querySelector('#attemptsHint')?.textContent).toContain(
+      'intentos que no consumen vidas',
+    );
     expect(described('attemptsHint')).toBe('input');
     expect(root.querySelector('#timeHint')?.textContent?.trim()).toBe('Sin límite de tiempo.');
     expect(described('timeHint')).toBe('input');
