@@ -22617,7 +22617,7 @@
     "statementRequired": "Escribí la consigna antes de guardar: es lo primero que lee el alumno.",
     "comingSoon": "(próximamente)",
     "backToContent": "Volver a «Contenido»",
-    "saveAndReturnToContent": "Guardar y volver a «Contenido»"
+    "saveAndReturnToUnit": "Guardar y volver a la unidad"
   },
   "arcadeWalkway": {
     "true": "Verdadero",
@@ -28180,6 +28180,184 @@
     "reload": "Recargar",
     "timeUpTitle": "Se terminó el tiempo",
     "timeUpBody": "Se va a entregar lo último que se guardó."
+  },
+  "inlineWorkbench": {
+    "lineCount": "Líneas: {{ count }}",
+    "markedCount": "Líneas marcadas: {{ count }}",
+    "lineLabel": "Línea {{ line }}",
+    "blockLabel": "Líneas {{ from }}–{{ to }}",
+    "removeBlock": "Quitar la marca: {{ lines }}",
+    "marksCleared": "Quitaste todas las marcas.",
+    "undo": "Deshacer",
+    "tabs": {
+      "statement": "Consigna",
+      "answer": "Respuesta",
+      "marks": "Tus marcas",
+      "progress": "Tu avance"
+    },
+    "tools": {
+      "editCode": "Editar código",
+      "clearMarks": "Limpiar marcas",
+      "focus": "Expandir",
+      "exitFocus": "Salir del modo foco"
+    },
+    "statement": {
+      "title": "Consigna",
+      "region": "Texto de la consigna",
+      "empty": "Este desafío no tiene consigna.",
+      "emptyTeacher": "Todavía no escribiste la consigna. Usá «Editar» para agregarla.",
+      "openReading": "Abrir lectura cómoda",
+      "closeReading": "Volver al editor"
+    },
+    "marker": {
+      "keyboardHint": "Usá las flechas para moverte entre las líneas. Para marcar un bloque, apretá Espacio en su primera línea y después en la última. Para marcar una sola línea, apretá Espacio dos veces sobre ella. Esc cancela el bloque que empezaste.",
+      "marked": "Marcaste la línea {{ line }}.",
+      "unmarked": "Quitaste la marca de la línea {{ line }}.",
+      "markedSpan": "Marcaste las líneas {{ from }} a {{ to }}.",
+      "unmarkedSpan": "Quitaste la marca de las líneas {{ from }} a {{ to }}.",
+      "blockStarted": "Empezaste un bloque en la línea {{ line }}. Elegí su última línea, o la misma para marcar solo esa.",
+      "blockCancelled": "Cancelaste el bloque.",
+      "startTag": "Inicio del bloque",
+      "pending": "Bloque desde la línea {{ line }}: hacé clic en su última línea.",
+      "teacherTag": "Referencia",
+      "studentTag": "Tu marca"
+    },
+    "authoring": {
+      "eyebrow": "{{ kind }} · Configuración",
+      "stepsLabel": "Etapas de la configuración",
+      "steps": {
+        "code": "Código",
+        "answer": "Respuesta"
+      },
+      "stepHint": {
+        "code": "Prepará el código que va a leer el alumno.",
+        "answer": "Definí la respuesta directamente sobre el código."
+      },
+      "instruction": {
+        "codeBugs": "Escribí el código con los bugs. Las líneas que ya marcaste siguen a su código mientras editás.",
+        "codeBlanks": "Escribí el código completo y correcto. Para crear un hueco, seleccioná un fragmento y apretá Alt+M o elegí «Marcar fragmento».",
+        "answerBugs": "Marcá las líneas donde está el bug. Para marcar un bloque, hacé clic en su primera línea y después en la última. Para marcar una sola línea, hacé doble clic sobre ella.",
+        "answerBlanks": "Seleccioná un fragmento de una línea y elegí «Marcar fragmento» (o Alt+M). Tocá un hueco para configurarlo."
+      },
+      "codeLabel": "Código del desafío",
+      "codeEditorLabel": "Editor del código del desafío",
+      "markFragment": "Marcar fragmento",
+      "markInvalid": "Ese fragmento no puede ser un hueco: elegí texto de una sola línea que no toque otro hueco.",
+      "blankCreated": "Creaste el hueco {{ n }}.",
+      "blankToken": "Configurar el hueco {{ n }}: {{ answer }}",
+      "bugsTitle": "Líneas de referencia",
+      "bugsEmpty": "Todavía no hay líneas marcadas. Marcalas en el editor.",
+      "blanksTitle": "Fragmentos a completar",
+      "blanksCount": "Huecos: {{ count }}",
+      "blanksEmpty": "Todavía no hay huecos. Seleccioná un fragmento del código para crear el primero.",
+      "configure": "Configurar",
+      "configureNamed": "Configurar el hueco {{ n }}",
+      "tipBugs": "Para quitar marcas, repetí lo mismo sobre las líneas marcadas. Si empezaste un bloque por error, apretá Esc o «Cancelar».",
+      "tipBlanks": "Seleccioná texto en el código y elegí «Marcar fragmento».",
+      "sideLabel": "Consigna y respuesta",
+      "ready": "Listo para guardar",
+      "readySaved": "Guardado",
+      "unsaved": "Tenés cambios sin guardar.",
+      "savedState": "Cambios guardados.",
+      "clean": "Sin cambios pendientes."
+    },
+    "settings": {
+      "answerMode": "Cómo responde el alumno",
+      "options": "Elige entre opciones",
+      "written": "Escribe cada fragmento",
+      "scoring": "Cómo se califica",
+      "allOrNothing": "Todo o nada",
+      "proportional": "Proporcional a los aciertos",
+      "note": "Al corregir se ignoran los espacios de más; las mayúsculas y minúsculas cuentan."
+    },
+    "actions": {
+      "toAnswer": "Definir respuesta",
+      "save": "Guardar desafío"
+    },
+    "warnings": {
+      "trigger": "Pendientes: {{ count }}",
+      "title": "Antes de guardar",
+      "blocked": "Todavía hay pendientes: revisalos antes de guardar."
+    },
+    "issues": {
+      "statement": "Completá la consigna.",
+      "code": "Agregá el código del desafío.",
+      "noBugs": "Marcá al menos una línea con un bug.",
+      "bugOutside": "Hay marcas fuera del código.",
+      "bugOverlap": "Hay bugs que comparten líneas: volvé a marcarlos.",
+      "noBlanks": "Marcá al menos un fragmento como hueco.",
+      "duplicateBlank": "Hay un hueco repetido en el código: borrá el marcador de más.",
+      "blankAnswer": "Hueco {{ n }}: escribí su respuesta correcta.",
+      "blankOptions": "Hueco {{ n }}: agregá al menos una opción incorrecta."
+    },
+    "statementModal": {
+      "title": "Qué tiene que resolver el alumno",
+      "label": "Consigna",
+      "hint": "Es el texto que va a leer el alumno. Podés usar Markdown.",
+      "save": "Guardar consigna",
+      "saved": "Guardaste la consigna."
+    },
+    "blankModal": {
+      "title": "Configurar el hueco {{ n }}",
+      "subtitle": "Solo lo ves vos · línea {{ line }}",
+      "correct": "Respuesta correcta",
+      "correctHint": "Es el fragmento que marcaste en el código.",
+      "correctRequired": "Escribí la respuesta correcta.",
+      "wrong": "Opciones incorrectas",
+      "wrongHint": "Una por línea. El alumno las ve mezcladas con la correcta.",
+      "wrongRequired": "Agregá al menos una opción incorrecta distinta de la correcta.",
+      "accepted": "Otras respuestas aceptadas",
+      "acceptedHint": "Opcional, una por línea. Se ignoran los espacios de más; las mayúsculas cuentan.",
+      "remove": "Eliminar hueco",
+      "removeTitle": "¿Eliminar el hueco {{ n }}?",
+      "removeMessage": "El fragmento vuelve a ser parte del código y se pierde la configuración del hueco.",
+      "removeConfirm": "Sí, eliminar",
+      "saved": "Guardaste el hueco {{ n }}.",
+      "removed": "Eliminaste el hueco {{ n }}."
+    },
+    "attempt": {
+      "eyebrow": "{{ kind }} · Resolución",
+      "stepsLabel": "Etapas del desafío",
+      "steps": {
+        "read": "Leé la consigna",
+        "answer": "Respondé",
+        "submit": "Entregá"
+      },
+      "stepHint": "Trabajá en el editor: la consigna queda a mano.",
+      "statusInProgress": "En curso",
+      "statusSubmitted": "Entregado",
+      "fileLabel": "Código del desafío",
+      "codeLabel": "Código del desafío",
+      "sideLabel": "Consigna y respuesta",
+      "instructionBugs": "Marcá las líneas con errores. Para marcar un bloque, hacé clic en su primera línea y después en la última. Para marcar una sola línea, hacé doble clic sobre ella.",
+      "instructionOptions": "Elegí una opción en cada hueco del código. Tab te lleva al siguiente.",
+      "instructionWritten": "Escribí el fragmento que falta en cada hueco. Tab te lleva al siguiente.",
+      "tipBugs": "Para quitar marcas, repetí lo mismo sobre las líneas marcadas. Si empezaste un bloque por error, apretá Esc o «Cancelar».",
+      "tipBlanks": "Completá cada hueco directamente en el código.",
+      "marksTitle": "Tus líneas marcadas",
+      "marksEmpty": "Todavía no marcaste líneas. Marcalas en el editor.",
+      "progressTitle": "Tu avance",
+      "progressCount": "{{ done }} de {{ total }} huecos",
+      "blankDone": "Completado",
+      "blankPending": "Pendiente",
+      "choose": "Hueco {{ n }}",
+      "blankRight": "Correcto",
+      "blankWrong": "Incorrecto",
+      "review": "Revisar y entregar",
+      "back": "Volver a la unidad",
+      "needsMarks": "Marcá al menos una línea antes de entregar.",
+      "needsBlanks": "Completá todos los huecos antes de entregar. Huecos sin responder: {{ count }}.",
+      "result": "Respuesta entregada: {{ quality }}/100",
+      "blanksScore": "Acertaste {{ correct }} de {{ total }} huecos."
+    },
+    "submitModal": {
+      "title": "Revisá tu respuesta",
+      "bugs": "Líneas marcadas ({{ count }}): {{ lines }}.",
+      "blank": "Hueco {{ n }}: {{ answer }}",
+      "warning": "Después de entregar no vas a poder cambiarla. La nota se calcula al confirmar.",
+      "keepEditing": "Seguir editando",
+      "confirm": "Sí, entregar"
+    }
   },
   "sqlAttempt": {
     "loading": "Cargando el desafío…",

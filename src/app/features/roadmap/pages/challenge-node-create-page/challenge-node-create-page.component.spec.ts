@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
@@ -288,6 +288,63 @@ function reachPracticalContent(): void {
   expect(page.step()).toBe('content');
 }
 
+/** The page as it waits in the session for the practical editor: «Contenido», generated. */
+function handedBackDraft(): string {
+  return JSON.stringify({
+    title: 'Parcial',
+    description: '',
+    type: 'PRACTICAL',
+    difficulty: 'MEDIUM',
+    retries: '0',
+    approvalThreshold: '60',
+    settings: page.form.settings(),
+    practicalType: page.form.practicalType(),
+    aiEvaluator: false,
+    technologies: ['java'],
+    executionFunction: null,
+    iconKey: page.iconKey(),
+    hasWindow: false,
+    availableFrom: page.availableFrom(),
+    availableUntil: page.availableUntil(),
+    isMandatory: true,
+    publishVisible: true,
+    livesMode: 'STANDARD',
+    prerequisiteIds: [],
+    prerequisiteMode: 'AND',
+    lastItemEffects: [],
+    reached: 3,
+    progress: {
+      challenge: { ...CREATED, type: 'PRACTICAL' },
+      practicalReady: true,
+      nodeId: null,
+      contentSaved: false,
+    },
+  });
+}
+
+/** History state the practical editor returns with; `saved` when its content was saved. */
+function editorHandBack(saved: boolean): void {
+  TestBed.inject(Location).replaceState('/', '', {
+    [CREATED_CHALLENGE_STATE_KEY]: {
+      nodeUnitId: UNIT_ID,
+      challengeId: CREATED.id,
+      ...(saved ? { contentSaved: true } : {}),
+    },
+  });
+}
+
+/** Answers the course read, whose AI switch the page waits for before it saves by itself. */
+async function answerCourse(): Promise<void> {
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController)
+    .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}`))
+    .forEach(request => request.flush({ id: COHORT_ID, aiEnabled: false }));
+  // The resource takes the answer after the current task, as the XP read above does.
+  await settle();
+  fixture.detectChanges();
+  expect(page.aiPermission()).not.toBe('checking');
+}
+
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
     await createPage();
@@ -401,39 +458,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
-    sessionStorage.setItem(
-      DRAFT_KEY,
-      JSON.stringify({
-        title: 'Parcial',
-        description: '',
-        type: 'PRACTICAL',
-        difficulty: 'MEDIUM',
-        retries: '0',
-        approvalThreshold: '60',
-        settings: page.form.settings(),
-        practicalType: page.form.practicalType(),
-        aiEvaluator: false,
-        technologies: ['java'],
-        executionFunction: null,
-        iconKey: page.iconKey(),
-        hasWindow: false,
-        availableFrom: page.availableFrom(),
-        availableUntil: page.availableUntil(),
-        isMandatory: true,
-        publishVisible: true,
-        livesMode: 'STANDARD',
-        prerequisiteIds: [],
-        prerequisiteMode: 'AND',
-        lastItemEffects: [],
-        reached: 3,
-        progress: {
-          challenge: { ...CREATED, type: 'PRACTICAL' },
-          practicalReady: true,
-          nodeId: null,
-          contentSaved: false,
-        },
-      }),
-    );
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
 
     page.ngOnInit();
@@ -444,6 +469,65 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
     expect(page.contentState()).toBe('generated');
+  });
+
+  it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    // As «Siguiente» and «Guardar» on «Revisión»: the node goes into the unit, hidden and linked.
+    expect(page.step()).toBe('review');
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious.mock.calls[0][0]).toBe(UNIT_ID);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+      state: {
+        [CREATED_CHALLENGE_STATE_KEY]: {
+          nodeUnitId: UNIT_ID,
+          challengeId: CREATED.id,
+          nodeId: 'node-1',
+          publishVisible: true,
+        },
+      },
+    });
+    // The hand-back is taken: a reload reopens «Contenido» instead of saving again.
+    const state = TestBed.inject(Location).getState() as Record<string, unknown> | null;
+    expect(state?.[CREATED_CHALLENGE_STATE_KEY]).toBeUndefined();
+  });
+
+  it('only reopens «Contenido» when the editor was left without saving', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('waits on «Contenido» when the saved challenge’s repository is not ready yet', async () => {
+    provisioningStatus.mockReturnValueOnce(of({ status: 'PROVISIONING' }));
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.practicalGeneration()).toBe('provisioning');
+    expect(page.step()).toBe('content');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('refuses a node name longer than the roadmap accepts', () => {

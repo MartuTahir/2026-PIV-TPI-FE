@@ -28,14 +28,11 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
-  GenericIcon,
-  GenericIconButton,
   GenericInput,
   GenericCard,
   GenericTabItem,
@@ -117,11 +114,7 @@ import {
   syncBlanksWithSource,
   toAnswerKeyFile,
 } from '../../data-access/inline-answer-key';
-import {
-  isInlineType,
-  isKeyAuthoredType,
-  rangeLabel,
-} from '../../data-access/inline-attempt.models';
+import { isInlineType, isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import {
   SQL_STARTER_PATH,
   SqlAnswerKeyDraft,
@@ -129,7 +122,7 @@ import {
   fromSqlAnswerKeyFile,
   toSqlAnswerKeyFile,
 } from '../../data-access/sql-answer-key';
-import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
+import { InlineAuthoringWorkbenchComponent } from '../../ui/inline-authoring-workbench/inline-authoring-workbench.component';
 import {
   ChallengeTitleUnavailableError,
   injectChallengeTitleEditor,
@@ -310,25 +303,21 @@ const writeEditorHeight = (key: string, height: number): void => {
  */
 @Component({
   selector: 'app-challenge-content-page',
-  host: { '[attr.data-editor-viewport]': 'isInline() ? "" : null' },
   imports: [
     NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
-    GenericBadge,
     GenericButton,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericIcon,
-    GenericIconButton,
     GenericInput,
     GenericCard,
     GenericTabs,
     GenericTextarea,
     GenericTitle,
-    InlineKeyEditorComponent,
+    InlineAuthoringWorkbenchComponent,
     SqlSetupWizardComponent,
     GenericPageLoading,
     GenericSpinner,
@@ -343,7 +332,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     TPipe,
   ],
   template: `
-    <section class="content" [class.content--editor-viewport]="isInline()">
+    <section class="content">
       <!-- The SQL wizard uses the shell breadcrumb as its back navigation. -->
       @if (!sqlWizard()) {
         <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
@@ -545,31 +534,11 @@ const writeEditorHeight = (key: string, height: number): void => {
           (save)="saveSqlSetup()"
         />
       } @else if (challengeDetail(); as detail) {
-        <header class="content__header">
-          <h1>{{ detail.title }}</h1>
-          @if (isInline()) {
-            <div class="content__meta">
-              <generic-badge tone="secondary" appearance="soft" size="sm">
-                {{ 'inlineAttempt.kind.' + inlineType() | t }}
-              </generic-badge>
-              <generic-badge tone="secondary" appearance="soft" size="sm">
-                {{ language().label }}
-              </generic-badge>
-              <generic-badge
-                [tone]="configurationReady() ? 'success' : 'gold'"
-                appearance="soft"
-                size="sm"
-              >
-                {{
-                  (configurationReady()
-                    ? 'inlineAuthoring.configured'
-                    : 'inlineAuthoring.needsReview'
-                  ) | t
-                }}
-              </generic-badge>
-            </div>
-          }
-        </header>
+        @if (!isInline()) {
+          <header class="content__header">
+            <h1>{{ detail.title }}</h1>
+          </header>
+        }
 
         @if (statusFailed()) {
           <generic-callout tone="danger" [title]="'contentPage.statusFailedTitle' | t">
@@ -645,131 +614,40 @@ const writeEditorHeight = (key: string, height: number): void => {
           </generic-card>
         </ng-template>
 
-        @if (isBugHunting()) {
-          <div class="bug-authoring-layout">
-            <div class="bug-authoring-sidebar">
-              <ng-container [ngTemplateOutlet]="statementPanel" />
-              <generic-card class="bug-list" fill stack>
-                <generic-title id="bug-list-title" [level]="2">
-                  {{ 'inlineAuthoring.bugsTitle' | t }}
-                </generic-title>
-                <generic-badge tone="gold" appearance="soft" size="sm">
-                  {{ 'inlineAuthoring.bugCount' | t: { count: inlineKey().bugs.length } }}
-                </generic-badge>
-                @if (inlineKey().bugs.length === 0) {
-                  <p class="add__hint">{{ 'inlineAuthoring.noBugs' | t }}</p>
-                } @else {
-                  <div class="bug-list__scroll">
-                    <ol class="bug-list__items">
-                      @for (bug of inlineKey().bugs; track bug.id; let index = $index) {
-                        <li class="bug-list__item">
-                          <span class="bug-list__label">
-                            <strong>{{ 'inlineAuthoring.bugNumber' | t: { n: index + 1 } }}</strong>
-                            <span>
-                              {{ 'inlineAuthoring.lines' | t: { lines: bugRangeLabel(bug.lines) } }}
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            genericIconButton
-                            size="sm"
-                            [attr.aria-label]="
-                              'inlineAuthoring.removeNamed'
-                                | t: { name: ('codeLines.rangeTag' | t: { range: index + 1 }) }
-                            "
-                            [attr.title]="'inlineAuthoring.remove' | t"
-                            (click)="removeInlineBug(index)"
-                          >
-                            <generic-icon name="close" [size]="16" />
-                          </button>
-                        </li>
-                      }
-                    </ol>
-                  </div>
-                }
-              </generic-card>
-            </div>
-            <generic-card class="bug-authoring-editor" fill stack>
-              @if (inlineKeyEditable()) {
-                <app-inline-key-editor
-                  [source]="inlineSource()"
-                  [keyDraft]="inlineKey()"
-                  [theme]="monacoTheme()"
-                  [language]="language().monacoId"
-                  [showBugList]="false"
-                  (sourceChange)="onInlineSource($event)"
-                  (keyChange)="onInlineKey($event)"
-                />
-              } @else {
-                <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
-                  <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
-                </generic-callout>
-              }
-            </generic-card>
-            <generic-card class="configuration-status" stack>
-              <generic-title [level]="2">
-                {{ 'inlineAuthoring.configurationStatus' | t }}
-              </generic-title>
-              <generic-badge
-                [tone]="configurationReady() ? 'success' : 'gold'"
-                appearance="soft"
-                size="sm"
-              >
-                {{
-                  (configurationReady()
-                    ? 'inlineAuthoring.configured'
-                    : 'inlineAuthoring.needsReview'
-                  ) | t
-                }}
-              </generic-badge>
-              <ul class="configuration-status__items">
-                <li>
-                  {{
-                    (statement().trim()
-                      ? 'inlineAuthoring.statementComplete'
-                      : 'inlineAuthoring.statementMissing'
-                    ) | t
-                  }}
-                </li>
-                <li>
-                  {{
-                    (inlineSource().trim()
-                      ? 'inlineAuthoring.codeLoaded'
-                      : 'inlineAuthoring.codeMissing'
-                    ) | t
-                  }}
-                </li>
-                <li>{{ 'inlineAuthoring.bugCount' | t: { count: inlineKey().bugs.length } }}</li>
-              </ul>
-              @if (inlineProblems().length > 0) {
-                <generic-callout tone="warning" [title]="'inlineAuthoring.reviewWarnings' | t">
-                  <p>{{ 'inlineAuthoring.reviewBeforeSave' | t }}</p>
-                  <ul>
-                    @for (problem of inlineProblems(); track problem) {
-                      <li>{{ problem | t }}</li>
-                    }
-                  </ul>
-                </generic-callout>
-              }
-            </generic-card>
-            <div class="save-area bug-authoring-save">
-              @if (contentSaved()) {
-                <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
-              }
-              <generic-button
-                variant="primary"
-                size="md"
-                [disabled]="savingContent() || !configurationReady() || !inlineKeyEditable()"
-                (click)="saveAndReturnToCatalog()"
-              >
-                {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
-              </generic-button>
-            </div>
-          </div>
-        } @else {
-          @if (!isInline()) {
+        @if (isInline()) {
+          @if (inlineKeyEditable()) {
+            <app-inline-authoring-workbench
+              [challengeTitle]="detail.title"
+              [type]="inlineType()"
+              [languageLabel]="language().label"
+              [monacoLanguage]="language().monacoId"
+              [monacoTheme]="monacoTheme()"
+              [fileName]="inlineFileName()"
+              [source]="inlineSource()"
+              [keyDraft]="inlineKey()"
+              [statement]="statement()"
+              [saving]="savingContent()"
+              [statementError]="statementError() ?? ''"
+              [statementSaves]="statementSaves()"
+              [saved]="contentSaved()"
+              [dirty]="hasLocalChanges()"
+              [saveLabel]="saveAndReturnLabelKey() | t"
+              (sourceChange)="onInlineSource($event)"
+              (keyChange)="onInlineKey($event)"
+              (statementSave)="saveInlineStatement($event)"
+              (save)="saveAndReturnToCatalog()"
+            />
+          } @else {
+            <header class="content__header">
+              <h1>{{ detail.title }}</h1>
+            </header>
             <ng-container [ngTemplateOutlet]="statementPanel" />
+            <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
+              <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
+            </generic-callout>
           }
+        } @else {
+          <ng-container [ngTemplateOutlet]="statementPanel" />
           @if (isSql()) {
             <section class="card">
               <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
@@ -790,40 +668,6 @@ const writeEditorHeight = (key: string, height: number): void => {
                 </generic-button>
               </div>
             </section>
-          } @else if (isInline()) {
-            @if (inlineKeyEditable()) {
-              <app-inline-key-editor
-                [twoColumnLayout]="true"
-                [source]="inlineSource()"
-                [keyDraft]="inlineKey()"
-                [theme]="monacoTheme()"
-                [language]="language().monacoId"
-                (sourceChange)="onInlineSource($event)"
-                (keyChange)="onInlineKey($event)"
-              >
-                <div editorStatement class="completion-statement">
-                  <ng-container [ngTemplateOutlet]="statementPanel" />
-                </div>
-                <div editorActions class="save-area completion-save">
-                  @if (contentSaved()) {
-                    <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
-                  }
-                  <generic-button
-                    variant="primary"
-                    size="md"
-                    [disabled]="savingContent() || !configurationReady() || !inlineKeyEditable()"
-                    (click)="saveAndReturnToCatalog()"
-                  >
-                    {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
-                  </generic-button>
-                </div>
-              </app-inline-key-editor>
-            } @else {
-              <ng-container [ngTemplateOutlet]="statementPanel" />
-              <generic-callout tone="warning" [title]="'inlineAuthoring.handWrittenTitle' | t">
-                <p>{{ 'inlineAuthoring.handWrittenBody' | t }}</p>
-              </generic-callout>
-            }
           } @else {
             <section class="card">
               <header class="template-heading">
@@ -1073,185 +917,13 @@ const writeEditorHeight = (key: string, height: number): void => {
         gap: var(--page-gap);
       }
 
-      .content--editor-viewport {
-        gap: var(--space-3);
-      }
-
-      :host:has(.content--editor-viewport) {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      :host([data-editor-viewport]) {
-        flex: 1;
-        min-height: 0;
-      }
-
-      .content--editor-viewport {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      .content--editor-viewport:has(.bug-authoring-layout) {
-        overflow: hidden;
-      }
-
-      .bug-authoring-layout {
-        display: grid;
-        flex: 1 1 0;
-        max-height: calc(
-          100% - var(--space-4) - var(--space-4) - var(--space-4) - var(--space-4) - var(
-              --page-gap
-            ) - var(--page-gap)
-        );
-        grid-template-columns: minmax(16rem, 0.5fr) minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto auto;
-        gap: var(--page-gap);
-        min-height: 0;
-      }
-
-      .bug-authoring-sidebar {
-        display: grid;
-        grid-column: 1;
-        grid-row: 1 / span 3;
-        grid-template-rows: fit-content(calc((100% - var(--space-4)) / 2)) minmax(0, 1fr);
-        gap: var(--space-4);
+      .statement-card {
         min-width: 0;
-        min-height: 0;
-      }
-
-      .bug-list {
-        min-width: 0;
-        min-height: 0;
-      }
-
-      .statement-card,
-      .configuration-status {
-        min-width: 0;
-      }
-
-      .content--editor-viewport .statement-card {
-        min-height: 0;
-        max-height: 40dvh;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-      }
-
-      .completion-statement {
-        display: grid;
-        min-height: 0;
-      }
-
-      @media (width > 70rem) and (height > 44rem) {
-        .bug-authoring-sidebar > .statement-card,
-        .completion-statement > .statement-card {
-          max-height: 100%;
-        }
       }
 
       .statement-card:focus-visible {
         outline: 2px solid var(--tpi-primary);
         outline-offset: 2px;
-      }
-
-      .bug-list generic-badge {
-        margin-block-start: var(--space-2);
-      }
-
-      .configuration-status generic-badge {
-        margin-block: var(--space-2);
-      }
-
-      .configuration-status__items {
-        display: grid;
-        gap: var(--space-2);
-        margin: 0;
-        padding-inline-start: var(--space-4);
-      }
-
-      .bug-list__items {
-        display: grid;
-        gap: var(--space-3);
-        margin: 0;
-        padding-inline-start: var(--space-4);
-      }
-
-      .bug-list__scroll {
-        flex: 1 1 0;
-        margin-block-start: var(--space-2);
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-      }
-
-      .bug-list__item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-        padding-block: var(--space-2);
-        border-bottom: 1px solid var(--tpi-border);
-      }
-
-      .bug-list__label {
-        display: grid;
-        gap: var(--space-1);
-      }
-
-      .bug-list__label > span {
-        color: var(--tpi-warning);
-      }
-
-      .bug-authoring-editor {
-        grid-column: 2;
-        grid-row: 1;
-        min-width: 0;
-        min-height: 0;
-      }
-
-      .bug-authoring-editor app-inline-key-editor {
-        display: block;
-        flex: 1 1 0;
-        min-width: 0;
-        min-height: 0;
-      }
-
-      .bug-authoring-save {
-        grid-column: 2;
-        grid-row: 3;
-        flex-direction: row;
-        align-items: center;
-        justify-content: flex-end;
-      }
-
-      .configuration-status {
-        grid-column: 2;
-        grid-row: 2;
-      }
-
-      .content--editor-viewport > .card:has(app-inline-key-editor) {
-        display: grid;
-        flex: 1;
-        grid-template-rows: minmax(0, 1fr) auto;
-        min-height: 0;
-        overflow: hidden;
-      }
-
-      .content--editor-viewport app-inline-key-editor {
-        display: block;
-        min-width: 0;
-      }
-
-      .content--editor-viewport > app-inline-key-editor {
-        flex: 1 1 0;
-        min-height: 0;
-      }
-
-      .save-area.completion-save {
-        align-items: flex-end;
       }
 
       .content__back {
@@ -1446,77 +1118,6 @@ const writeEditorHeight = (key: string, height: number): void => {
       .add__hint--warn {
         color: var(--tpi-warning, #b45309);
       }
-
-      @media (width <= 70rem), (height <= 44rem) {
-        :host([data-editor-viewport]),
-        .content--editor-viewport,
-        .content--editor-viewport > app-inline-key-editor {
-          flex: 0 0 auto;
-        }
-
-        .content--editor-viewport > .card:has(app-inline-key-editor) {
-          flex: 0 0 auto;
-          overflow: visible;
-        }
-
-        .content--editor-viewport app-inline-key-editor {
-          height: auto;
-        }
-
-        .content--editor-viewport:has(.bug-authoring-layout) {
-          flex: 0 0 auto;
-          overflow-y: visible;
-        }
-
-        .bug-authoring-layout {
-          flex: 0 0 auto;
-          max-height: none;
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: auto auto auto auto;
-          min-height: auto;
-        }
-
-        .bug-authoring-sidebar {
-          grid-column: 1;
-          grid-row: 1;
-          grid-template-rows: auto auto;
-          overflow: visible;
-          padding-inline-end: 0;
-        }
-
-        .bug-list {
-          min-height: auto;
-        }
-
-        .bug-list__items {
-          min-height: auto;
-        }
-
-        .bug-list__scroll {
-          flex: 0 0 auto;
-          max-height: 40dvh;
-          overflow-y: auto;
-        }
-
-        .bug-authoring-editor {
-          display: block;
-          grid-column: 1;
-          grid-row: 2;
-          min-height: 22rem;
-          overflow: hidden;
-        }
-
-        .configuration-status {
-          grid-column: 1;
-          grid-row: 3;
-        }
-
-        .bug-authoring-save {
-          grid-column: 1;
-          grid-row: 4;
-          flex-wrap: wrap;
-        }
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1627,12 +1228,13 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   });
 
   /**
-   * Translation key of the inline save, which names where it returns: the «Contenido» step that
+   * Translation key of the save, which names where it returns: the unit the roadmap wizard adds the
+   * challenge to (the wizard ends by itself once the content is saved), the roadmap node that
    * opened it, the course or the catalog.
    */
   readonly saveAndReturnLabelKey = computed(() => {
     const context = this.authoringContext();
-    if (context.returnTo === 'content') return 'contentPage.saveAndReturnToContent';
+    if (context.returnTo === 'content') return 'contentPage.saveAndReturnToUnit';
     if (returnsToNode(context)) return 'contentPage.saveAndReturnToNode';
     return context.returnUrl
       ? 'contentPage.saveAndReturnToCourse'
@@ -1705,20 +1307,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
-  /** Whether marked bug ranges are shown beside the statement. */
-  readonly isBugHunting = computed(() => this.inlineType() === ChallengeType.BugHunting);
-  readonly inlineProblems = computed(() =>
-    answerKeyProblems(this.inlineKey(), this.inlineSource()),
-  );
-  readonly configurationReady = computed(
-    () =>
-      this.statement().trim() !== '' &&
-      this.inlineSource().trim() !== '' &&
-      this.inlineProblems().length === 0,
-  );
 
   /** Repository path of the code of an inline challenge: the main source of its language. */
   readonly inlineSourcePath = computed(() => this.language().mainSource || INLINE_SOURCE_PATH);
+
+  /** Name of the file of the code of an inline challenge, shown above its editor. */
+  readonly inlineFileName = computed(() => fileNameOf(this.inlineSourcePath()));
 
   /** Code the student of an inline challenge reads. */
   readonly inlineSource = computed(
@@ -1884,23 +1478,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   onInlineKey(key: AnswerKeyDraft): void {
     this.editedInlineKey.set(key);
     this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key, this.inlineSourcePath()));
-  }
-
-  /** Removes a marked bug from the sidebar and renumbers the remaining ranges. */
-  removeInlineBug(index: number): void {
-    const key = this.inlineKey();
-    if (!key.bugs[index]) return;
-    this.onInlineKey({
-      ...key,
-      bugs: key.bugs
-        .filter((_, position) => position !== index)
-        .map((bug, position) => ({ ...bug, id: `bug-${position + 1}` })),
-    });
-  }
-
-  /** Readable label for one bug's line range. */
-  bugRangeLabel(range: { from: number; to: number }): string {
-    return rangeLabel(range);
   }
 
   /**
@@ -2291,7 +1868,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       (this.ensuring() ||
         this.checkingPrepared() ||
         ((isKeyAuthoredType(this.typeChosen()) || this.isInline() || this.isSql()) &&
-          (this.challenge.isLoading() || this.filesResource.isLoading()))),
+          // Only the first read: the reload after a save keeps the editor and what it shows.
+          ((this.challenge.isLoading() && !this.challenge.hasValue()) ||
+            (this.filesResource.isLoading() && !this.filesResource.hasValue())))),
   );
 
   /**
@@ -2337,6 +1916,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly statementError = signal<string | undefined>(undefined);
 
   /**
+   * Statement saves that ended well, so the inline workbench closes its dialog even when the save
+   * had nothing to send and ended at once.
+   */
+  readonly statementSaves = signal(0);
+
+  /**
    * Challenge id the per-challenge state was prepared for, so a route change
    * to another challenge resets it.
    */
@@ -2361,11 +1946,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     {
       read: ElementRef,
     },
-  );
-  /** The answer key editor, whose problem list explains a key that cannot be saved. */
-  private readonly keyEditor = viewChild<InlineKeyEditorComponent, ElementRef<HTMLElement>>(
-    InlineKeyEditorComponent,
-    { read: ElementRef },
   );
 
   /**
@@ -2910,16 +2490,26 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   }
 
   /**
+   * Saves the statement edited in the dialog of the inline workbench. The dialog closes once the
+   * save ends without an error.
+   * @param statement the statement typed
+   */
+  saveInlineStatement(statement: string): void {
+    this.onStatementChange(statement);
+    this.saveStatement();
+  }
+
+  /**
    * Goes back to the course the flow came from, or to the catalog when standalone. Everything was
    * just saved, but the statement only reads as clean once the detail reloads, so the return skips
-   * the leave guard.
+   * the leave guard. The challenge travels back saved: the roadmap wizard waiting for it adds its
+   * node and lands on the unit by itself, while the back link only reopens its «Contenido».
    */
   private returnToOrigin(): void {
     const returnUrl = this.authoringContext().returnUrl;
     if (returnUrl) {
-      void this.leave.runUnguarded(() =>
-        this.router.navigateByUrl(returnUrl, { state: this.backState() }),
-      );
+      const state = nodeHandBackState(this.authoringContext(), this.challengeId(), true);
+      void this.leave.runUnguarded(() => this.router.navigateByUrl(returnUrl, { state }));
     } else {
       void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
     }
@@ -2971,16 +2561,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       return;
     }
     this.statementError.set(undefined);
-    if (this.isInline() && this.inlineKeyEditable()) {
-      const problems = answerKeyProblems(this.inlineKey(), this.inlineSource());
-      if (problems.length) {
-        // The key editor lists the problems under it: bring the list into view, no toast.
-        this.savingContent.set(false);
-        this.keyEditor()
-          ?.nativeElement.querySelector('.problems')
-          ?.scrollIntoView?.({ block: 'nearest' });
-        return;
-      }
+    if (
+      this.isInline() &&
+      this.inlineKeyEditable() &&
+      answerKeyProblems(this.inlineKey(), this.inlineSource()).length > 0
+    ) {
+      // The workbench lists the problems and takes the professor to each one: no toast.
+      this.savingContent.set(false);
+      return;
     }
     this.ensureInlineReadme();
     // The statement is derived by the backend from the challenge row, so the
@@ -3317,6 +2905,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       next: () => {
         this.savingContent.set(false);
         this.savedStatement.set(statement);
+        this.statementSaves.update(saves => saves + 1);
         this.setStatementEditing(false);
       },
       error: (error: unknown) => {
