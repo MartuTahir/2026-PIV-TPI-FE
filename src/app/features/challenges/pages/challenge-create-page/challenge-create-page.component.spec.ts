@@ -1186,7 +1186,6 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
-    component.descriptionMode.set('rich');
     component.title.set('Algoritmos');
     component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
@@ -1196,22 +1195,6 @@ describe('ChallengeCreatePageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea#rtEditor[name="description"]',
     );
-    expect(document.activeElement).toBe(field);
-    expect(serviceStub.callCount).toBe(0);
-  });
-
-  it('focuses the shown description when a new challenge is written in manual mode', async () => {
-    expect(component.descriptionMode()).toBe('manual');
-    component.title.set('Algoritmos');
-    component.description.set('B'.repeat(20001));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    component.onSubmit();
-    await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
-      '.rt-manual textarea',
-    );
-    expect(field).not.toBeNull();
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
   });
@@ -2556,21 +2539,15 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
+  it('turns the modality into the SQL query as soon as SQL resolves, without asking', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
-    fillRequired();
-    component.onSubmit();
-    expect(ensureFromMotor).not.toHaveBeenCalled();
-
-    component.confirmTypeReplacement();
-    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
+    fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
       mockCreatedChallenge.id,
@@ -2594,8 +2571,8 @@ describe('ChallengeCreatePageComponent', () => {
 
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
-    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
-    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBeNull();
   });
 
   describe('course AI permission on challenge creation (F7)', () => {

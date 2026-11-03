@@ -1235,7 +1235,7 @@
           "useRegrade": "Use this grade",
           "finalLabel": "Solution grade (0 to 100)",
           "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
-          "reasonLabel": "Reason for the grade",
+          "reasonLabel": "Reason for the grade (optional)",
           "line": "Grade in force: {{ quality }} (revision {{ revision }})",
           "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
           "adjustAction": "Adjust grade",
@@ -1244,7 +1244,7 @@
           "minimums": {
             "failedNotice": "This attempt did not meet the required minimums of the grading plan. If you only change the grade, the student will still fail.",
             "waiveLabel": "Pass even though it does not meet the required minimums",
-            "waiveNotice": "You are going to waive the required minimums of this attempt. If the grade reaches the passing threshold, the student passes, receives the coins and the experience, and the challenges that depend on this one unlock. The decision is recorded with your name and the reason.",
+            "waiveNotice": "You are going to waive the required minimums of this attempt. If the grade reaches the passing threshold, the student passes, receives the coins and the experience, and the challenges that depend on this one unlock. The decision is recorded with your name and, if you write one, the reason.",
             "confirmTitle": "Pass without meeting the minimums?",
             "confirmMessage": "Check the grade and the reason. A later adjustment without this option applies the minimums again.",
             "confirmAction": "Pass anyway"
@@ -1255,7 +1255,6 @@
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
             },
             "reason": {
-              "required": "The reason is required to confirm a grade.",
               "tooLong": "The reason is too long (2000 characters at most)."
             }
           }
@@ -3688,7 +3687,6 @@
     "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
-    "hiddenFormat": "If you switch back to Rich text without changing the text, formatting returns.",
     "ariaLabel": "Help about: {{ field }}",
     "names": {
       "approvalThreshold": "Minimum passing score"
@@ -10131,6 +10129,10 @@
       "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
       "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
+    },
+    "blocks": {
+      "STANDS_ALONE": "It stands alone: it is never combined with another technology.",
+      "STACK_WITHOUT_DATABASE": "The chosen stack has no database. Pick a stack that includes one, or drop the database from the project."
     }
   },
   "webStackSelector": {
@@ -10161,6 +10163,10 @@
       "STACK_NOT_ENABLED": "The platform has not enabled this stack yet.",
       "TEMPLATE_PIN_MISSING": "The stack is missing its verified template.",
       "GRADING_PROFILE_MISMATCH": "The grading profile of the stack does not match the one of the challenge."
+    },
+    "compatibility": {
+      "TECHNOLOGY_REQUIRED": "Requires {{ technology }}: the challenge is already built with another technology.",
+      "PERSISTENCE_CONFLICT": "This stack does not include the database you already chose."
     }
   },
   "teachingDestination": {
@@ -18289,6 +18295,8 @@
       "moved": "«{{ title }}» moved to position {{ position }} of {{ total }}"
     },
     "resourceList": {
+      "markRead": "Mark as read",
+      "markReadAria": "Mark {{ title }} as read",
       "loading": "Loading resources...",
       "aria": "Section resources",
       "title": "Resources",
@@ -21485,6 +21493,7 @@
       "saveChanges": "Save changes",
       "publish": "Publish",
       "published": "Done: the repository is published with what you chose.",
+      "nodeNotCreated": "The repository was published, but its node could not be created. You can create it from the section list.",
       "updated": "Done: students now see what you chose.",
       "titleRequired": "Write a title for the repository.",
       "collapseFolder": "Close the folder {{ name }}",
@@ -23876,14 +23885,14 @@
       "heading": "Prerequisites to unlock",
       "selectedCount": "{{ count }} selected",
       "chooseHeading": "Choose prerequisites",
-      "search": "Search a node, unit or subsection",
-      "searchPlaceholder": "Node, unit or subsection name…",
-      "unitFilter": "Source unit",
+      "search": "Search a node, section or subsection",
+      "searchPlaceholder": "Node, section or subsection name…",
+      "unitFilter": "Source section",
       "kindFilter": "Element type",
-      "allUnits": "Every unit",
+      "allUnits": "Every section",
       "allKinds": "Every type",
       "kinds": {
-        "unit": "Unit",
+        "unit": "Section",
         "subsection": "Subsection",
         "node": "Node"
       },
@@ -23893,7 +23902,7 @@
       "summaryNone": "No prerequisites · 0 selected",
       "summaryOne": "{{ count }} element selected",
       "summaryMany": "{{ count }} elements selected",
-      "appliesNotice": "The prerequisite unlocks this node; the rest of the unit does not change."
+      "appliesNotice": "The prerequisite unlocks this node; the rest of the section does not change."
     },
     "challengePicker": {
       "confirmed": "Challenge confirmed on this node",
@@ -24499,7 +24508,8 @@
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "noNodeYet": "Reading not set up",
+    "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
+    "resourceOnlyBadge": "Resource without node",
     "newChallengeHeading": "New challenge",
     "newContentHeading": "New content",
     "biome": "Unit biome",
@@ -24912,11 +24922,11 @@
     "groupMembersLabel": "Elements of group {{ n }}",
     "previewLabel": "The rule reads:",
     "tree": {
-      "unitTag": "Unit",
+      "unitTag": "Section",
       "subsectionTag": "Subsection",
       "nodeTag": "Node",
       "pickHint": "Click or Space to choose or remove",
-      "selectingHint": "Selection mode: a click on any element adds it to the rule or takes it out; the arrow of a unit or subsection only opens or closes it. Esc leaves the mode.",
+      "selectingHint": "Selection mode: a click on any element adds it to the rule or takes it out; the arrow of a section or subsection only opens or closes it. Esc leaves the mode.",
       "unitPicked": "{{ n }} in the rule",
       "leafOrder": "prerequisite {{ n }} of the rule",
       "blocked": "It cannot be chosen: it would close a prerequisite cycle.",
@@ -25255,6 +25265,12 @@
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
+    "blocked": {
+      "message": "Your equipped items do not go into this challenge, so you enter without items.",
+      "listLabel": "Items blocked by the challenge",
+      "badge": "Blocked by the challenge",
+      "note": "The challenge does not allow these items: they stay equipped and are not spent."
+    },
     "unknown": {
       "message": "We could not see your equipped items. If one of them works in this challenge, it is still reserved when you enter and spent by the result."
     },
@@ -32581,9 +32597,8 @@
       "retriesLabel": "Retries",
       "timeHours": "Hours",
       "timeMinutes": "Minutes",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
     },
     "ui": {
@@ -32677,11 +32692,6 @@
       "codeTitle": "Code (Ctrl+E)",
       "linkTitle": "Link (Ctrl+K), description only",
       "listTitle": "List (Ctrl+Shift+8), description only",
-      "modeLabel": "How to write the title and description",
-      "richMode": "Rich text",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formatting hidden",
-      "hiddenFormatTitle": "If you switch back to Rich text without changing the text, formatting returns.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Link address",
       "addLink": "Add",
@@ -35632,6 +35642,16 @@
       }
     }
   },
+  "contentNodeCreate": {
+    "leaveWithResources": {
+      "title": "You uploaded resources that are not in a node yet",
+      "message": "The resources you uploaded do not belong to any node yet: {{ names }}. So that none is left loose, save the node or delete the resources.",
+      "remove": "Delete them and leave",
+      "removing": "Deleting…",
+      "stay": "Keep editing",
+      "error": "The resources could not be deleted. Try again or keep them."
+    }
+  },
   "challengeNodeCreate": {
     "title": "New challenge",
     "backToCourse": "Course content",
@@ -35677,7 +35697,12 @@
       "modeLabel": "Students must complete",
       "modeAll": "All of them",
       "modeAny": "Any of them",
-      "prerequisitesHint": "What students must complete before they can start this challenge.",
+      "prerequisitesHint": "Choose the challenge or unit that unlocks this node.",
+      "examMode": "Exam mode",
+      "examTimeMissing": "An exam needs a time per attempt.",
+      "examGoToRules": "Set it in Rules",
+      "examNoLives": "An exam is taken without lives.",
+      "examUnitsMissing": "An exam needs at least one whole unit: choose it above.",
       "pickChallenges": "Choose the challenge that unlocks this one",
       "pickUnits": "Choose the unit to complete to enable it",
       "noNode": "No node",
