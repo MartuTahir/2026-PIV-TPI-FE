@@ -142,12 +142,15 @@ const SANITIZE_CONFIG: Config = {
   ALLOW_ARIA_ATTR: false,
 };
 
-/** Class of the visually hidden new-tab notice; styled in `community-markdown.component.css`. */
-const NEW_TAB_NOTICE_CLASS = 'sr-only';
+/** UI kit class for visually hidden text; the kit ships it globally, so no local style is needed. */
+const NEW_TAB_NOTICE_CLASS = 'tpi-sr-only';
 
 /**
  * Second-pass config: the only place `span` and `class` are allowed, because author markup was
  * already sanitized with `SANITIZE_CONFIG` before the notice is added.
+ *
+ * INVARIANT: this config must only ever run in `applyLinkPolicy`, after the first pass. Never
+ * sanitize author HTML with it, or `class` (and so any kit class) becomes author-controlled.
  */
 const LINK_POLICY_SANITIZE_CONFIG: Config = {
   ...SANITIZE_CONFIG,

@@ -311,7 +311,7 @@ describe('renderMarkdown', () => {
 
     it('wraps the new-tab notice in a visually hidden span so only the link shows', () => {
       const doc = renderHtml('[guide](https://other.example)', options);
-      const notice = doc.querySelector('a > span.sr-only');
+      const notice = doc.querySelector('a > span.tpi-sr-only');
 
       expect(notice?.textContent).toBe(' (opens in a new tab)');
       expect(doc.querySelector('a')?.textContent).toBe('guide (opens in a new tab)');
@@ -319,7 +319,7 @@ describe('renderMarkdown', () => {
 
     it('does not let authors inject the hidden-text span or its class', () => {
       const doc = renderHtml(
-        '[guide](/community) <span class="sr-only">hidden</span> <b class="sr-only">x</b>',
+        '[guide](/community) <span class="tpi-sr-only">hidden</span> <b class="tpi-sr-only">x</b>',
         options,
       );
 
