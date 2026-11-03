@@ -50,10 +50,7 @@
     "verify:push": "npm run verify && node scripts/harness/report-status.mjs",
     "pre-push": "npm run verify",
     "prepare": "husky",
-    "dev:community": "ng serve --port 4200 --proxy-config proxy.conf.community-local.cjs",
-    "test:pr": "node scripts/harness/run-profile.mjs pr",
-    "test:balanced": "node scripts/harness/run-profile.mjs balanced",
-    "test:aggressive": "node scripts/harness/run-profile.mjs aggressive"
+    "dev:community": "ng serve --port 4200 --proxy-config proxy.conf.community-local.cjs"
   },
   "dependencies": {
     "@2026-p4-fe/ui": "^0.14.0",
