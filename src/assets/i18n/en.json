@@ -8340,7 +8340,6 @@
           "review": "Review"
         },
         "pending": {
-          "rarities": "Here you will set the weight of each rarity. This step is not available yet.",
           "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
         },
         "frozenNotice": "Prizes and rarity weights are locked because this chest was already published.",
@@ -8396,6 +8395,31 @@
             "description": "A prize that adds coins to the student's balance, with no catalog offer.",
             "add": "Add coins"
           }
+        },
+        "rarities": {
+          "description": "Opening the chest first draws a rarity by its weight, then a prize of that rarity, all equally likely.",
+          "moveHint": "Move a prize with the arrows or by dragging it.",
+          "weightLabel": "Weight",
+          "weightAria": "{{ rarity }} weight",
+          "weightError": "Enter a whole number from 0 to {{ max }}.",
+          "nothingToDraw": "No rarity with prizes has weight: the chest cannot be drawn. Give weight to a rarity with prizes or move a prize to a rarity with weight.",
+          "resetWeights": "Reset weights",
+          "weightsReset": "Weights reset to 60, 25, 12 and 3.",
+          "resuggestAll": "Back to suggested",
+          "allResuggested": "Every prize is back in its suggested rarity.",
+          "suggested": "Suggested",
+          "picked": "Picked · suggested: {{ rarity }}",
+          "pickedNoSuggestion": "Picked",
+          "resetPrize": "Move {{ name }} back to its suggested rarity, {{ rarity }}",
+          "moveDown": "Move {{ name }} down to {{ rarity }}",
+          "moveUp": "Move {{ name }} up to {{ rarity }}",
+          "moved": "{{ name }} moved to {{ rarity }}: {{ probability }}.",
+          "movedNoDraw": "{{ name }} moved to {{ rarity }}.",
+          "share": "{{ share }} of the draw",
+          "empty": "No prizes: this weight is left out of the draw",
+          "countNone": "No prizes",
+          "dropHint": "Drop a prize here",
+          "probabilityLabel": "Probability:"
         },
         "help": {
           "showProbabilities": {
