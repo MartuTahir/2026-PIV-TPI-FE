@@ -11834,7 +11834,8 @@
         "title": "Resumo do mês",
         "filters": {
           "label": "Filtros de resumo",
-          "month": "Mês"
+          "month": "Mês",
+          "year": "Ano"
         },
         "month": {
           "measured": "Dados de {{ month }}",

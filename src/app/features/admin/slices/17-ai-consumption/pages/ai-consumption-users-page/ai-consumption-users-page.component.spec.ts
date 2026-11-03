@@ -195,7 +195,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     // THEN: the help sits beside the heading, never inside it, and replaces the description and
     // the estimated amounts note
-    const row = host().querySelector('header.page-head .title-row');
+    const row = host().querySelector('app-consumption-page-head .title');
     expect(row?.querySelector('generic-title')?.textContent?.trim()).toBe('Consumo por curso');
     expect(row?.querySelector('app-help-hint')).not.toBeNull();
     expect(row?.querySelector('generic-title app-help-hint')).toBeNull();
@@ -206,7 +206,9 @@ describe('AiConsumptionUsersPageComponent', () => {
   it('help_open_explainsTheScreenAndThatTheAmountsAreEstimated', async () => {
     // GIVEN
     await render(answer());
-    const button = host().querySelector<HTMLButtonElement>('.title-row app-help-hint button')!;
+    const button = host().querySelector<HTMLButtonElement>(
+      'app-consumption-page-head .title app-help-hint button',
+    )!;
 
     // WHEN
     button.click();

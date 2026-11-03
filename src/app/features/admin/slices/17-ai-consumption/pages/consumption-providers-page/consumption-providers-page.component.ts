@@ -22,6 +22,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -41,6 +42,7 @@ import {
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { KeyFundsDrawerComponent } from '../../ui/key-funds-drawer/key-funds-drawer.component';
 import {
@@ -144,7 +146,9 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
     GenericSelect,
     GenericTable,
     GenericTableCell,
+    GenericTitle,
     GenericViewToggle,
+    ConsumptionPageHeadComponent,
     TPipe,
     ConsumptionStateComponent,
     HelpHintComponent,
@@ -153,47 +157,33 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   ],
   template: `
     <section class="providers-page" aria-labelledby="providers-page-title">
-      <header class="page-header">
-        <div class="header-intro">
-          <div class="title-row">
-            <h1 id="providers-page-title" class="page-title">
-              {{ 'admin.aiConsumption.providers.title' | t }}
-            </h1>
-            <app-help-hint [topic]="help.balanceByProvider" />
+      <app-consumption-page-head>
+        <generic-title id="providers-page-title" [level]="1">
+          {{ 'admin.aiConsumption.providers.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.balanceByProvider" />
+        <div
+          filters
+          class="filter-controls"
+          role="search"
+          [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
+        >
+          <div class="filter-search">
+            <generic-input
+              type="search"
+              [placeholder]="'admin.aiConsumption.providers.filters.searchPlaceholder' | t"
+              [ariaLabel]="'admin.aiConsumption.providers.filters.search' | t"
+              [value]="searchTerm()"
+              (valueChange)="onSearchChange($event)"
+            />
           </div>
-        </div>
 
-        <div class="header-actions">
-          <generic-view-toggle
-            [mode]="viewMode()"
-            (modeChange)="onViewModeChange($event)"
-            [groupLabel]="'admin.aiConsumption.providers.viewMode' | t"
-            [cardsLabel]="'admin.aiConsumption.providers.viewCards' | t"
-            [listLabel]="'admin.aiConsumption.providers.viewList' | t"
-          />
-        </div>
-      </header>
-
-      <div
-        class="filters-bar"
-        role="search"
-        [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
-      >
-        <div class="filter-search">
-          <generic-input
-            type="search"
-            [placeholder]="'admin.aiConsumption.providers.filters.searchPlaceholder' | t"
-            [ariaLabel]="'admin.aiConsumption.providers.filters.search' | t"
-            [value]="searchTerm()"
-            (valueChange)="onSearchChange($event)"
-          />
-        </div>
-
-        <div class="filter-controls">
           <div class="filter-item filter-date">
             <generic-input
               type="date"
               [label]="'admin.aiConsumption.providers.filters.from' | t"
+              labelHidden
+              [prefix]="'admin.aiConsumption.providers.filters.from' | t"
               [value]="from()"
               [max]="to()"
               (valueChange)="onFromChange($event)"
@@ -204,6 +194,8 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
             <generic-input
               type="date"
               [label]="'admin.aiConsumption.providers.filters.to' | t"
+              labelHidden
+              [prefix]="'admin.aiConsumption.providers.filters.to' | t"
               [value]="to()"
               [min]="from()"
               [max]="today"
@@ -230,8 +222,16 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
               (valueChange)="onSortChange($event)"
             />
           </div>
+
+          <generic-view-toggle
+            [mode]="viewMode()"
+            (modeChange)="onViewModeChange($event)"
+            [groupLabel]="'admin.aiConsumption.providers.viewMode' | t"
+            [cardsLabel]="'admin.aiConsumption.providers.viewCards' | t"
+            [listLabel]="'admin.aiConsumption.providers.viewList' | t"
+          />
         </div>
-      </div>
+      </app-consumption-page-head>
 
       <app-consumption-state
         [loading]="query.isLoading()"

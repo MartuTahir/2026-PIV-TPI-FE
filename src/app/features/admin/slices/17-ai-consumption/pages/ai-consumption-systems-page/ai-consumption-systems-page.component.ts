@@ -23,6 +23,7 @@ import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { aggregateSystems, SystemsOverview } from '../../data-access/systems-aggregate';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainLatencyComponent } from '../../ui/domain-latency/domain-latency.component';
 import { DomainModelsTableComponent } from '../../ui/domain-models-table/domain-models-table.component';
@@ -47,6 +48,7 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
     GenericTitle,
     HelpHintComponent,
     TPipe,
+    ConsumptionPageHeadComponent,
     ConsumptionStateComponent,
     DomainLatencyComponent,
     DomainModelsTableComponent,
@@ -55,34 +57,38 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
   ],
   template: `
     <section class="systems-page" aria-labelledby="systems-page-title">
-      <div class="title-row">
+      <app-consumption-page-head>
         <generic-title id="systems-page-title" [level]="1">
           {{ 'admin.aiConsumption.systems.title' | t }}
         </generic-title>
         <app-help-hint [topic]="help.systems" />
-      </div>
-
-      <div
-        class="toolbar-row"
-        role="search"
-        [attr.aria-label]="'admin.aiConsumption.systems.filtersAria' | t"
-      >
-        <generic-input
-          type="date"
-          [label]="'admin.aiConsumption.systems.filterFrom' | t"
-          [value]="from()"
-          [max]="to()"
-          (valueChange)="onFromChange($event)"
-        />
-        <generic-input
-          type="date"
-          [label]="'admin.aiConsumption.systems.filterTo' | t"
-          [value]="to()"
-          [min]="from()"
-          [max]="today"
-          (valueChange)="onToChange($event)"
-        />
-      </div>
+        <div
+          filters
+          class="toolbar-row"
+          role="search"
+          [attr.aria-label]="'admin.aiConsumption.systems.filtersAria' | t"
+        >
+          <generic-input
+            type="date"
+            [label]="'admin.aiConsumption.systems.filterFrom' | t"
+            labelHidden
+            [prefix]="'admin.aiConsumption.systems.filterFrom' | t"
+            [value]="from()"
+            [max]="to()"
+            (valueChange)="onFromChange($event)"
+          />
+          <generic-input
+            type="date"
+            [label]="'admin.aiConsumption.systems.filterTo' | t"
+            labelHidden
+            [prefix]="'admin.aiConsumption.systems.filterTo' | t"
+            [value]="to()"
+            [min]="from()"
+            [max]="today"
+            (valueChange)="onToChange($event)"
+          />
+        </div>
+      </app-consumption-page-head>
 
       <app-consumption-state
         [loading]="query.isLoading()"

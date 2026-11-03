@@ -11678,7 +11678,8 @@
         "title": "Month summary",
         "filters": {
           "label": "Summary filters",
-          "month": "Month"
+          "month": "Month",
+          "year": "Year"
         },
         "month": {
           "measured": "Data of {{ month }}",

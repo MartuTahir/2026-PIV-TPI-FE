@@ -8,76 +8,28 @@
   gap: var(--space-4);
 }
 
-.page-header {
+/* The search, period, status, sort and view controls live in the shared head, to the right of the
+   heading: no bar of their own. */
+.filter-controls {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: flex-end;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding-bottom: var(--space-2);
-}
-
-.header-intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-/* A heading and its help, side by side: the button is beside the heading, never inside it.
-   The title may wrap at narrow widths, so the help never falls off the screen. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.page-title {
-  font-size: var(--fs-title-2);
-  font-weight: 700;
-  margin: 0;
-  color: var(--tpi-text);
-  line-height: 1.2;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-shrink: 0;
-}
-
-.filters-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
 }
 
 .filter-search {
-  flex: 1 1 16rem;
-  min-width: min(100%, 14rem);
-}
-
-.filter-controls {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+  flex: 1 1 6.5rem;
+  min-width: 6.5rem;
+  max-width: 12rem;
 }
 
 .filter-item {
-  min-width: 11rem;
+  inline-size: 10rem;
 }
 
 .filter-date {
-  min-width: 9.5rem;
+  inline-size: 11rem;
 }
 
 .table-container {

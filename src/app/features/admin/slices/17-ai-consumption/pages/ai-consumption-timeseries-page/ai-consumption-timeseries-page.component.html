@@ -1,8 +1,25 @@
 <section class="timeseries-page" aria-labelledby="h-timeseries">
   <header class="page-head">
-    <generic-title id="h-timeseries" [level]="1">
-      {{ 'admin.aiConsumption.timeseries.title' | t }}
-    </generic-title>
+    <app-consumption-page-head>
+      <generic-title id="h-timeseries" [level]="1">
+        {{ 'admin.aiConsumption.timeseries.title' | t }}
+      </generic-title>
+      <app-timeseries-filters
+        filters
+        [granularityOptions]="granularityOptions()"
+        [domainOptions]="domainOptions()"
+        [granularity]="granularity()"
+        [domain]="domain()"
+        [from]="from()"
+        [to]="to()"
+        [fromError]="fromError()"
+        [toError]="toError()"
+        (granularityChange)="setGranularity($event)"
+        (domainChange)="setDomain($event)"
+        (fromChange)="setFrom($event)"
+        (toChange)="setTo($event)"
+      />
+    </app-consumption-page-head>
     <p class="page-subtitle">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
     <p class="scope-item">
       {{ 'admin.aiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
@@ -10,21 +27,6 @@
   </header>
 
   <app-estimated-amounts-note />
-
-  <app-timeseries-filters
-    [granularityOptions]="granularityOptions()"
-    [domainOptions]="domainOptions()"
-    [granularity]="granularity()"
-    [domain]="domain()"
-    [from]="from()"
-    [to]="to()"
-    [fromError]="fromError()"
-    [toError]="toError()"
-    (granularityChange)="setGranularity($event)"
-    (domainChange)="setDomain($event)"
-    (fromChange)="setFrom($event)"
-    (toChange)="setTo($event)"
-  />
 
   <section
     class="results"

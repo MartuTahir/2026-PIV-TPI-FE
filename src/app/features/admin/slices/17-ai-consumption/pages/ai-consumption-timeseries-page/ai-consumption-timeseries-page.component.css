@@ -1,6 +1,7 @@
 :host {
-  /* Height of the sticky top bar of the admin shell: the focused chart heading must clear it. */
-  --sticky-bar-clearance: 5rem;
+  /* Height of the sticky top bar of the admin shell plus the section tabs under it: the focused
+     chart heading must clear both. */
+  --sticky-bar-clearance: 9rem;
 
   /* Short enough not to delay reading the answer, long enough not to flash. */
   --stale-transition: 160ms;
@@ -11,7 +12,7 @@
 .timeseries-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--page-gap);
+  gap: var(--space-4);
 }
 
 .page-head {
@@ -42,7 +43,7 @@
 .data {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  gap: var(--space-4);
   transition: filter var(--stale-transition) var(--ease-out);
 }
 

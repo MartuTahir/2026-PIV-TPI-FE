@@ -59,6 +59,7 @@ import {
   rangeProblemField,
   validateRange,
 } from '../../data-access/timeseries-range';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import {
@@ -185,6 +186,7 @@ function incompleteReason(
   selector: 'app-ai-consumption-timeseries-page',
   standalone: true,
   imports: [
+    ConsumptionPageHeadComponent,
     AnnouncePaginationDirective,
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
