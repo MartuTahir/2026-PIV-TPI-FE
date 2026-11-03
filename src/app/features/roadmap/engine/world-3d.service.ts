@@ -26,6 +26,7 @@ import {
   trailRoad,
 } from './world-3d.procedural';
 import { CameraController } from './camera-controller';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import { ProfessorNpcController } from './professor-npc-controller';
@@ -6834,7 +6835,7 @@ export class World3dService {
     this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
     this.renderer = null;
     this.party = [];
     this.grow = [];

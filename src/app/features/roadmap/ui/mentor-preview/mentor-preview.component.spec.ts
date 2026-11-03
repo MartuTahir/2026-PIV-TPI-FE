@@ -45,6 +45,32 @@ describe('MentorPreviewComponent', () => {
     fixture.destroy();
   });
 
+  it('releases the WebGL context of the preview when the component is destroyed', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AvatarModularService, useValue: { buildAvatar: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    fixture.componentRef.setInput('name', 'Ana');
+    fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
+    fixture.detectChanges();
+    const renderer = {
+      forceContextLoss: vi.fn(),
+      dispose: vi.fn(),
+    } as unknown as THREE.WebGLRenderer;
+    const component = fixture.componentInstance as unknown as {
+      renderer: THREE.WebGLRenderer | null;
+    };
+    component.renderer = renderer;
+
+    fixture.destroy();
+
+    expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+    expect(renderer.dispose).toHaveBeenCalledOnce();
+  });
+
   it('evaluates Idle_A and initializes pet placement for a full player preview', async () => {
     const body = new THREE.Group();
     body.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1)));

@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 
+import { releaseRenderer } from '../../../../core/three/release-renderer';
+
 import {
   type ArcadeStage,
   type SparkShape,
@@ -144,8 +146,7 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
     this.intersection?.disconnect();
     if (this.renderer) {
       try {
-        this.renderer.forceContextLoss();
-        this.renderer.dispose();
+        releaseRenderer(this.renderer);
       } catch {
         // Ignored on teardown
       }
