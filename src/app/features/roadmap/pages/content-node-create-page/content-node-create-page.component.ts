@@ -136,7 +136,8 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
-  readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
+  /** The way back as an address with its query and its fragment, so the course opens where it was. */
+  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
 
   /** Courses section the files of the new reading are published in. */
   readonly courseSectionId = computed(() => this.sectionId() ?? this.unit()?.courseSectionId ?? '');

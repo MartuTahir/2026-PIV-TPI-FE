@@ -453,7 +453,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
-  readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
+  /** The way back as an address with its query and its fragment, so the course opens where it was. */
+  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
 
   // ---- Steps.
   readonly step = signal<ChallengeNodeStep>('challenge');

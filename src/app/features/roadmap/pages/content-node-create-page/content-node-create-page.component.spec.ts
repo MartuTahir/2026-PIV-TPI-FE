@@ -124,7 +124,9 @@ describe('ContentNodeCreatePageComponent', () => {
 
   it('goes back to the course page it came from', () => {
     expect(fixture.componentInstance.exitUrl()).toBe(RETURN_URL);
-    expect(fixture.componentInstance.backLink()).toBe(RETURN_URL);
+    expect(TestBed.inject(Router).serializeUrl(fixture.componentInstance.backLink())).toBe(
+      RETURN_URL,
+    );
   });
 
   it('publishes the files in the Courses section of the route', () => {

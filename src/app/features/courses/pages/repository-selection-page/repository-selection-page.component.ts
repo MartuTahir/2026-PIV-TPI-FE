@@ -199,7 +199,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly context = computed(() =>
     [this.courseName(), this.section()?.title ?? ''].filter(part => !!part.trim()).join(' · '),
   );
-  readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
+  /** The way back as an address with its query and its fragment, so the course opens where it was. */
+  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
   /** The `h1`: publishing a repository, or changing what a published one shows. */
   readonly pageTitle = computed(() => {
     this.i18n.lang();
