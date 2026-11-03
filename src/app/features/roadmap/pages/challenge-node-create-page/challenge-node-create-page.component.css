@@ -981,3 +981,18 @@ app-challenge-node-create-page .cn-actions .cn-back {
     grid-column: 1 / -1;
   }
 }
+
+/* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
+@media (width >= 64rem) {
+  app-challenge-node-create-page .title-row {
+    position: relative;
+  }
+
+  app-challenge-node-create-page .title-row > .actions {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    justify-content: center;
+  }
+}

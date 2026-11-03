@@ -52,6 +52,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { withFragment } from '../../../../core/utils/with-fragment';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
 import type {
@@ -1503,22 +1504,34 @@ export class RoadmapSectionNodesComponent {
    * and leaves the content for last. It comes back here with the node already created.
    */
   addChallenge(): void {
-    this.ensureUnit(unit => {
-      const cohortId = this.store.courseCohortId();
-      if (!cohortId) return;
-      const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
-      void this.router.navigate(
-        [
-          '/courses',
-          cohortId,
-          'general',
-          ...(courseSectionId ? ['sections', courseSectionId] : []),
-          'challenge',
-          'new',
-        ],
-        { queryParams: { nodeUnitId: unit.id, returnUrl: this.router.url } },
-      );
-    });
+    this.ensureUnit(unit => this.openCreationPage('challenge', unit.id));
+  }
+
+  /**
+   * Leaves for the creation page of a node (challenge or content): the same page shell for both,
+   * with the unit and the way back in the query. It comes back here with the node created.
+   */
+  private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) return;
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unitId,
+          // Back to the section the teacher was in, not to the top of the course.
+          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
+        },
+      },
+    );
   }
 
   /**
@@ -1713,12 +1726,13 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» opens the node dialog in this section or subsection.
+   * «Añadir contenido → Actividad o recurso» opens the content creation page for this section or
+   * subsection.
    * A missing roadmap zone is created or synchronized first, so the page never falls back to the
    * separate resources screen.
    */
   addContent(): boolean {
-    this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
+    this.ensureUnit(unit => this.openCreationPage('content', unit.id));
     return true;
   }
 

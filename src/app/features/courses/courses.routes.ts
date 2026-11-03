@@ -179,6 +179,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],
+        // Its own roadmap store: a published repository gets its node, so it is never loose.
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
@@ -190,6 +192,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],
+        // Its own roadmap store: a published repository gets its node, so it is never loose.
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
@@ -219,6 +223,42 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
             m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      // «Añadir a la sección → Subsección»: the form of the side sheet as a page, like the challenge.
+      {
+        path: 'general/sections/:sectionId/subsection/new',
+        title: titleOf('courses.sectionForm.titles.newSubsection'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
+      // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
+      {
+        path: 'general/sections/:sectionId/content/new',
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/content/new',
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
           ),
       },
       // An HTML page of the course, shown as a web page and never as source.

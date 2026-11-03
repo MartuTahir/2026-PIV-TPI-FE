@@ -36,6 +36,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { withFragment } from '../../../../core/utils/with-fragment';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -62,7 +63,6 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -143,7 +143,6 @@ function errorCode(error: unknown): string | undefined {
     GenericIcon,
     GenericSelect,
     GenericSpinner,
-    RepositorySelectionDrawerComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -372,13 +371,6 @@ function errorCode(error: unknown): string | undefined {
         [error]="sectionDeleteError()"
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
-      />
-    }
-    @if (repositorySection(); as target) {
-      <!-- «Repositorio de GitHub» opens as a side sheet like the other buttons of the menu. -->
-      <app-repository-selection-drawer
-        [sectionId]="target.linkedCourseSectionId ?? target.id"
-        (finished)="onRepositoryFinished()"
       />
     }
     @if (drawerSection(); as section) {
@@ -975,7 +967,28 @@ export class CohortGeneralPageComponent {
   private sectionOrderSnapshot: readonly SectionResponse[] | null = null;
   private sectionReorderEpoch = 0;
 
+  /** The element the address points at (`#section-…`), once the page has been scrolled to it. */
+  private landedOnFragment = false;
+
   constructor() {
+    // Coming back from a creation page the address names the section the teacher was working in:
+    // the page scrolls to it once its card is there (the sections arrive after the page).
+    effect(() => {
+      this.cardSections();
+      this.allSections();
+      const fragment = this.route.snapshot.fragment;
+      if (!fragment || this.landedOnFragment) return;
+      afterNextRender(
+        () => {
+          const target = document.getElementById(fragment);
+          if (!target) return;
+          this.landedOnFragment = true;
+          target.scrollIntoView?.({ block: 'start' });
+        },
+        { injector: this.injector },
+      );
+    });
+
     effect(() => {
       const id = this.currentSectionId();
       if (!id || !this.isStudent() || this.landedOnCurrentSection) return;
@@ -1183,7 +1196,7 @@ export class CohortGeneralPageComponent {
       return;
     }
     if (item.id === 'add-subsection') {
-      this.openCreateSubsection(section);
+      this.openSubsectionPage(section);
       return;
     }
     if (item.id === 'settings') {
@@ -1279,6 +1292,24 @@ export class CohortGeneralPageComponent {
         ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
       },
     });
+  }
+
+  /**
+   * «Subsección»: the page where the teacher sets it up, like the challenge, content and repository
+   * pages; it creates it and comes back here. Only up to the fifth level.
+   */
+  openSubsectionPage(parent: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!this.canWrite() || !cohortId || this.getSectionDepth(parent) >= 5) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', parent.id, 'subsection', 'new'],
+      {
+        queryParams: {
+          returnUrl: withFragment(this.router.url, `section-${parent.id}`),
+          ...(this.isNonPrimaryRoadmap() ? { roadmapId: this.selectedRoadmapId() } : {}),
+        },
+      },
+    );
   }
 
   /** Opens the subsection form under `parent`; only up to the fifth level. */
@@ -1674,21 +1705,25 @@ export class CohortGeneralPageComponent {
     );
   }
 
-  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  /**
+   * «Repositorio de GitHub»: the page where the professor chooses what students see of a
+   * repository, like the challenge and the content pages. It publishes the repository together
+   * with its node and comes back here.
+   */
   openRepositoryBoard(section: SectionResponse): void {
-    if (!this.cohortId()) return;
-    this.repositorySection.set(section);
-  }
-
-  /** Section whose repository side sheet is open; null when it is closed. */
-  readonly repositorySection = signal<SectionResponse | null>(null);
-
-  /** The panel published, saved or was discarded: close it and show what changed. */
-  onRepositoryFinished(): void {
-    this.repositorySection.set(null);
-    this.sectionsResource.reload();
-    this.roadmapStore.reload();
-    this.roadmapStore.loadMaterials();
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        'sections',
+        section.linkedCourseSectionId ?? section.id,
+        'repository',
+      ],
+      { queryParams: { returnUrl: withFragment(this.router.url, `section-${section.id}`) } },
+    );
   }
 
   toggleSectionVisibility(section: SectionResponse): void {

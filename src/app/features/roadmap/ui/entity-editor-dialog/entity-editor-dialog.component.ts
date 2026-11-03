@@ -475,6 +475,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
+  /**
+   * The editor sits inside a page that draws its own title and steps (the node creation pages):
+   * the editor's header and tab strip are left out, and the page drives `activeTab` instead.
+   */
+  readonly hostedOnPage = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
   /** The graph picker fixes the modality before opening this editor. */
@@ -816,7 +821,8 @@ export class EntityEditorDialogComponent implements OnInit {
     return options.map(option => ({
       ...option,
       disabled: true,
-      ...(resourceAlreadyAssociated
+      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
+      ...(resourceAlreadyAssociated && !this.hostedOnPage()
         ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
         : {}),
     }));
