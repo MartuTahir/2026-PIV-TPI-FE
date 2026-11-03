@@ -439,6 +439,7 @@ export class ChallengeAttemptService {
             // The gate already answered: the preparing screen can be shown now, without waiting
             // for it, and the attempt is asked for right after.
             this.openPendingScreen(command, studentId, challengeId);
+            if (eligibility) this.handoff.describeAi(eligibility.aiAllowed);
           } else if (practical) {
             this.followChallenge(command, challengeId);
           }
