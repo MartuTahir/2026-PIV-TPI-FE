@@ -131,14 +131,14 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', component: ChestsManagePageComponent },
       {
-        path: 'publish',
+        path: 'new',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
         component: ChestPublishManagePageComponent,
       },
       {
-        path: 'new',
-        redirectTo: 'publish',
+        path: 'publish',
+        redirectTo: 'new',
         pathMatch: 'full',
       },
       {
