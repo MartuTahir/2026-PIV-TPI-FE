@@ -8340,7 +8340,6 @@
           "review": "Revisar"
         },
         "pending": {
-          "rarities": "Aqui você vai definir o peso de cada raridade. Esta etapa ainda não está disponível.",
           "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
         },
         "frozenNotice": "Os prêmios e pesos de raridade ficam fixos porque este baú já foi publicado.",
@@ -8396,6 +8395,31 @@
             "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
             "add": "Adicionar moedas"
           }
+        },
+        "rarities": {
+          "description": "Ao abrir o baú, primeiro é sorteada uma raridade pelo seu peso e depois um prêmio dessa raridade, com chances iguais.",
+          "moveHint": "Mova um prêmio com as setas ou arrastando-o.",
+          "weightLabel": "Peso",
+          "weightAria": "Peso de {{ rarity }}",
+          "weightError": "Digite um número inteiro de 0 a {{ max }}.",
+          "nothingToDraw": "Nenhuma raridade com prêmios tem peso: o baú não pode ser sorteado. Dê peso a uma raridade com prêmios ou mova um prêmio para uma raridade com peso.",
+          "resetWeights": "Restaurar pesos",
+          "weightsReset": "Pesos restaurados para 60, 25, 12 e 3.",
+          "resuggestAll": "Voltar ao sugerido",
+          "allResuggested": "Todos os prêmios voltaram à raridade sugerida.",
+          "suggested": "Sugerida",
+          "picked": "Escolhida · sugerida: {{ rarity }}",
+          "pickedNoSuggestion": "Escolhida",
+          "resetPrize": "Voltar {{ name }} à raridade sugerida, {{ rarity }}",
+          "moveDown": "Baixar {{ name }} para {{ rarity }}",
+          "moveUp": "Subir {{ name }} para {{ rarity }}",
+          "moved": "{{ name }} passou para {{ rarity }}: {{ probability }}.",
+          "movedNoDraw": "{{ name }} passou para {{ rarity }}.",
+          "share": "{{ share }} do sorteio",
+          "empty": "Sem prêmios: este peso fica fora do sorteio",
+          "countNone": "Sem prêmios",
+          "dropHint": "Solte um prêmio aqui",
+          "probabilityLabel": "Probabilidade:"
         },
         "help": {
           "showProbabilities": {
@@ -15691,7 +15715,6 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
-      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
@@ -21512,6 +21535,12 @@
         "loadErrorTitle": "Não foi possível carregar os cursos",
         "loadError": "Algumas disciplinas aparecem sem seus cursos. Tente novamente.",
         "failed": "Não conseguimos carregar os cursos desta disciplina."
+      },
+      "sort": {
+        "label": "Ordenar por",
+        "name": "Nome (A-Z)",
+        "newest": "Mais novo",
+        "oldest": "Mais antigo"
       }
     },
     "reviewQueue": {
