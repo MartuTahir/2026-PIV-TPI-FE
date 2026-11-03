@@ -613,6 +613,30 @@ export class World3dService {
     }
   }
 
+  /** Makes the student's character play an emote; false when it cannot (moving, reduced motion). */
+  playEmote(clip: THREE.AnimationClip): boolean {
+    if (this.reducedMotion) return false;
+    return this.charController?.playEmote(clip) ?? false;
+  }
+
+  /**
+   * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
+   * null when there is no character yet or it is behind the camera.
+   */
+  headScreenPoint(): { x: number; y: number } | null {
+    const char = this.charController?.char;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!char || !camera || !canvas) return null;
+    const top = new THREE.Box3().setFromObject(char).max.y;
+    const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
+    if (ndc.z > 1) return null;
+    return {
+      x: ((ndc.x + 1) / 2) * canvas.clientWidth,
+      y: ((1 - ndc.y) / 2) * canvas.clientHeight,
+    };
+  }
+
   // Persist overlay state across async initialization and unit reloads.
   private controlsBlocked = false;
 

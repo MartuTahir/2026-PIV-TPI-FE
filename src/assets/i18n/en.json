@@ -23053,6 +23053,16 @@
     "coinsBoostApplied": "The boost was applied to the coins you earned."
   },
   "hexWorld": {
+    "emotes": {
+      "title": "Dances",
+      "open": "Open the dances",
+      "help": "Hold B, pick with the mouse and release to dance",
+      "wheel": "Dance wheel",
+      "none": "Release to cancel",
+      "page": "{{ page }} / {{ pages }}",
+      "chosen": "Dance chosen: {{ name }}",
+      "noneChosen": "No dance chosen"
+    },
     "readingFailed": "We could not read your reading progress. Try again to see its current state.",
     "zoneLinks": "Zones of this island",
     "zoneLinkBack": "Back to {{ name }}",
