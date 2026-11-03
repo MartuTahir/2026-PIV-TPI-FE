@@ -111,6 +111,7 @@
                     <generic-status-label
                       tone="warning"
                       [label]="'roadmapNodes.studentStatus.blocked' | t"
+                      [detail]="blockedDetail(node)"
                     />
                   } @else if (studentNodeState(node) === 'loading') {
                     <generic-status-label

@@ -77,7 +77,11 @@ import {
 import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
-import { LIVES_POLICY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import {
+  LIVES_POLICY_LABEL,
+  NODE_BLOCK_REASON_LABEL,
+  NODE_TYPE_LABEL,
+} from '../../../roadmap/ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -277,6 +281,14 @@ export class SectionResourcesContainerComponent {
     // rule is checked here too: a node whose prerequisites are pending reads as blocked.
     if (!this.ruleMetOf()(node)) return 'blocked';
     return 'available';
+  }
+
+  /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
+  blockedDetail(node: Activity): string {
+    const reason = this.progressNodesById().get(node.id)?.blockReason;
+    if (!reason) return '';
+    this.i18n.lang();
+    return this.i18n.t(NODE_BLOCK_REASON_LABEL[reason]);
   }
 
   isCompleted(node: Activity): boolean {
