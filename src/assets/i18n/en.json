@@ -15284,18 +15284,16 @@
         },
         "marketOverview": {
           "title": "Market metrics",
-          "step1": "Consolidates sales volume, gross revenue, and active offers in the institutional marketplace.",
+          "step1": "Shows the coins spent on confirmed purchases, how many orders were confirmed or failed and how many courses sold something in the period.",
           "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
           "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
         }
       },
       "market": {
         "title": "Market Metrics",
-        "caption": "Summary of sales, orders, and offers in institutional market",
+        "caption": "Summary of sales and orders in institutional market",
         "coursesWithSales": "Courses with sales",
-        "totalSales": "Total sales",
-        "grossRevenue": "Gross revenue",
-        "activeOffers": "Active offers",
+        "coinsSpent": "Coins spent",
         "orderStatusChart": "Order distribution by status",
         "error": "Failed to load market metrics.",
         "confirmedOrders": "Confirmed orders",
