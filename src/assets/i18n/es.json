@@ -19451,14 +19451,16 @@
           "body": "Cuerpo",
           "back": "Espalda",
           "hands": "Manos",
-          "pet": "Mascota"
+          "pet": "Mascota",
+          "dialogue": "Diálogo"
         },
         "categoryHint": {
           "head": "Rostro, cabello, barba y accesorios",
           "body": "Armadura, clase, pantalones y botas",
           "back": "Mochila, capa y guitarra",
           "hands": "Armas, periféricos y accesorios en mano",
-          "pet": "Compañeros voladores y terrestres"
+          "pet": "Compañeros voladores y terrestres",
+          "dialogue": "Frases que dice tu personaje al interactuar con los alumnos"
         },
         "subtab": {
           "headStyle": "Rostro / Clase",
@@ -19659,7 +19661,17 @@
           "skeletonRogue": "Esqueleto pícaro",
           "skeletonMinion": "Esqueleto minion",
           "mannequin": "Maniquí"
-        }
+        },
+        "dialogueTitle": "Frases de tu personaje",
+        "dialogueSubtitle": "Configurá hasta 3 frases. Cuando los alumnos hablen con tu personaje en el mapa, dirá una de ellas al azar.",
+        "dialogueLabel1": "Diálogo 1 (por defecto)",
+        "dialogueLabel2": "Diálogo 2 (opcional)",
+        "dialogueLabel3": "Diálogo 3 (opcional)",
+        "dialoguePlaceholder": "Escribí una frase aquí (máximo 200 caracteres)...",
+        "defaultGreeting": "¡Hola!",
+        "defaultGreetingWithName": "Hola, soy {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Error al guardar el personaje. Revisá tu conexión e intentá de nuevo."
       },
       "backToCourse": "Volver al curso",
       "sceneAria": "Escenario 3D interactivo del muelle",

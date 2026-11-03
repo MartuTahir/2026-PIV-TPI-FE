@@ -19451,14 +19451,16 @@
           "body": "Body",
           "back": "Back",
           "hands": "Hands",
-          "pet": "Pet"
+          "pet": "Pet",
+          "dialogue": "Dialogue"
         },
         "categoryHint": {
           "head": "Face, hair, beard and accessories",
           "body": "Armor, class, pants and boots",
           "back": "Backpack, cape and guitar",
           "hands": "Weapons, peripherals and hand accessories",
-          "pet": "Flying and ground companions"
+          "pet": "Flying and ground companions",
+          "dialogue": "Phrases spoken by your character when interacting with students"
         },
         "subtab": {
           "headStyle": "Face / Class",
@@ -19659,7 +19661,17 @@
           "skeletonRogue": "Skeleton Rogue",
           "skeletonMinion": "Skeleton Minion",
           "mannequin": "Mannequin"
-        }
+        },
+        "dialogueTitle": "Character dialogues",
+        "dialogueSubtitle": "Configure up to 3 phrases. When students talk to your character on the map, one will be chosen at random.",
+        "dialogueLabel1": "Dialogue 1 (default)",
+        "dialogueLabel2": "Dialogue 2 (optional)",
+        "dialogueLabel3": "Dialogue 3 (optional)",
+        "dialoguePlaceholder": "Write a phrase here (max 200 characters)...",
+        "defaultGreeting": "Hello!",
+        "defaultGreetingWithName": "Hello, I am {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Failed to save character. Check your connection and try again."
       },
       "backToCourse": "Back to course",
       "sceneAria": "Interactive 3D harbor stage",
