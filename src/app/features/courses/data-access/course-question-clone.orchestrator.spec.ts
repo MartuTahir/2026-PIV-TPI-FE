@@ -39,8 +39,11 @@ describe('cloneSelectedCourseQuestions', () => {
     const reload = vi.fn();
     const progress: { completed: number; total: number }[] = [];
     const createItem = vi.fn(
-      (request: Parameters<CourseQuestionClonePort['createItem']>[0], _cohortId: string) =>
-        of({ ...detail(1), ...request }),
+      (
+        request: Parameters<CourseQuestionClonePort['createItem']>[0],
+        _cohortId: string,
+        _reloadAfterCreate?: boolean,
+      ) => of({ ...detail(1), ...request }),
     );
 
     const copied = await firstValueFrom(
@@ -79,8 +82,11 @@ describe('cloneSelectedCourseQuestions', () => {
   it('makes no requests when every question is excluded', async () => {
     const getItem = vi.fn((itemId: number) => of(detail(itemId)));
     const createItem = vi.fn(
-      (request: Parameters<CourseQuestionClonePort['createItem']>[0], _cohortId: string) =>
-        of({ ...detail(1), ...request }),
+      (
+        request: Parameters<CourseQuestionClonePort['createItem']>[0],
+        _cohortId: string,
+        _reloadAfterCreate?: boolean,
+      ) => of({ ...detail(1), ...request }),
     );
 
     const copied = await firstValueFrom(
@@ -126,8 +132,11 @@ describe('cloneSelectedCourseQuestions', () => {
     } as TheoryItem;
     const getItem = vi.fn(() => of(item));
     const createItem = vi.fn(
-      (_request: Parameters<CourseQuestionClonePort['createItem']>[0], _cohortId: string) =>
-        of(item),
+      (
+        _request: Parameters<CourseQuestionClonePort['createItem']>[0],
+        _cohortId: string,
+        _reloadAfterCreate?: boolean,
+      ) => of(item),
     );
 
     await firstValueFrom(
