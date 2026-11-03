@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import {
   HttpGenericService,
   type RequestOptions,
@@ -141,6 +143,7 @@ describe('NotificationBellComponent', () => {
       providers: [
         NotificationsService,
         { provide: HttpGenericService, useValue: http },
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         {
           provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
           useValue: (): EventSource => new FakeEventSource() as unknown as EventSource,

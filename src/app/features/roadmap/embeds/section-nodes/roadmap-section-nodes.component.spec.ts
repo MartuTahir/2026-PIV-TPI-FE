@@ -2075,6 +2075,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
     });
 
+    it('identifies a GitHub repository when opening its node editor', () => {
+      const repository = { ...FILE, repository: true };
+      const { fixture, section } = mountWith([repository]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(entry => entry.resource?.id === repository.id);
+      if (!row) throw new Error('no repository row');
+
+      component.edit(row);
+      expect(component.editing()?.repositoryContentId).toBe(repository.id);
+
+      const existingNode = section.activities.find(activity => activity.type === 'theory');
+      if (!existingNode) throw new Error('no node in section');
+      component.editNode(section.id, { ...existingNode, contentId: repository.id });
+      expect(component.editing()?.repositoryContentId).toBe(repository.id);
+    });
+
     it('deletes a unique attached resource when its node is deleted', () => {
       const { fixture, section } = mountWith([FILE]);
       const component = fixture.componentInstance;

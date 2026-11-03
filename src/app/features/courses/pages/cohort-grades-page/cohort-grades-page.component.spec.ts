@@ -471,18 +471,12 @@ describe('CohortGradesPageComponent', () => {
     expect(page.selectedStudentId()).toBe('u9');
   });
 
-  it('lets a professor reach the submissions of each challenge and the ones to review', async () => {
+  it('links a professor to the submissions page of the course', async () => {
     await render();
-    const page = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    expect(page.reviewQueueLink()).toBe('/courses/cohort-1/review-queue');
-    expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
-    page.openSubmissions('c1');
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
-      queryParams: { cohortId: 'cohort-1' },
-    });
+    expect(fixture.componentInstance.submissionsLink()).toBe(
+      '/courses/cohort-1/grades/submissions',
+    );
   });
 
   it('offers the recalculation of the filtered practical challenge, never of a theoretical one', async () => {
@@ -534,14 +528,16 @@ describe('CohortGradesPageComponent', () => {
     await render();
 
     expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
-    expect(fixture.componentInstance.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
+    expect(fixture.componentInstance.submissionsLink()).toBe(
+      '/courses/cohort-1/grades/submissions',
+    );
   });
 
-  it('hides the submissions menu from a course manager', async () => {
+  it('hides the submissions link from a course manager', async () => {
     isProfessor = false;
     await render();
 
-    expect(fixture.componentInstance.submissionItems()).toEqual([]);
+    expect(fixture.componentInstance.submissionsLink()).toBeNull();
   });
 
   it('cancels an open attempt with its reason and closes the dialog', async () => {

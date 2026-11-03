@@ -29,7 +29,6 @@ import type {
   BackendNodeRequest,
   BackendNodeResponse,
   BackendRuleTreeRequest,
-  BackendRulesRequest,
   BackendSectionRulesRequest,
 } from '../roadmap-http/backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
@@ -202,20 +201,20 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
    */
   describe('saveRules (node rules)', () => {
     /*
-     * Contract: a choice without `rule` is saved with the flat body (DTO `BackendRulesRequest`), and
-     * a success re-reads the roadmap before telling the teacher (store `updateRules`).
+     * Contract: a choice without `rule` is saved as a one-level tree (`BackendRuleTreeRequest`),
+     * because the live backend rejects the flat `{ mode, prerequisite_node_ids }` body with
+     * `ROADMAP_RULE_REQUEST_INCOMPLETE`; a success re-reads the roadmap before telling the teacher.
      * Given the teacher saves n-3 as "n-1 OR n-2"
      * When the backend accepts it
-     * Then the PATCH carries the flat body, the roadmap is read again and «Reglas guardadas» shows.
+     * Then the PATCH carries the one-level tree, the roadmap is read again and «Reglas guardadas» shows.
      */
-    it('sends a flat choice with the flat body, then reloads and confirms', () => {
+    it('sends a flat choice as a one-level tree, then reloads and confirms', () => {
       const onOk = vi.fn();
       store.saveRules('n-3', { mode: 'OR', prerequisiteIds: ['n-1', 'n-2'] }, onOk);
 
       const request = expectRequest('PATCH', '/nodes/n-3/rules');
-      const expected: Wire<BackendRulesRequest> = {
-        mode: 'OR',
-        prerequisite_node_ids: ['n-1', 'n-2'],
+      const expected: Wire<BackendRuleTreeRequest> = {
+        rule: { op: 'OR', operands: [{ element_id: 'n-1' }, { element_id: 'n-2' }] },
       };
       expect(sentJson(request)).toEqual(expected);
       request.flush(envelope({ mode: 'OR', prerequisite_node_ids: ['n-1', 'n-2'] }));

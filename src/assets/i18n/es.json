@@ -5935,7 +5935,7 @@
       "saving": "Guardando…",
       "newTitle": "Nueva pregunta",
       "editTitle": "Editar pregunta",
-      "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
+      "newSubtitle": "Se agrega al cuestionario.",
       "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
       "editSavedSubtitle": "Los cambios van a la versión nueva del cuestionario cuando lo guardes; los intentos anteriores siguen con la pregunta como estaba.",
       "closeEditor": "Cerrar el editor",
@@ -5967,8 +5967,9 @@
         "stay": "Seguir editando"
       },
       "addToQuiz": "Agregar al cuestionario",
-      "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
+      "questionAdded": "Agregada al cuestionario: «{{ statement }}». Podés escribir la siguiente.",
+      "keepChanges": "Guardar cambios",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
       "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
@@ -6178,7 +6179,12 @@
       "allCategories": "Todas",
       "addAll": "Agregar todas las de este filtro",
       "addingAll": "Agregando…",
-      "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo."
+      "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo.",
+      "createQuestion": "Crear pregunta",
+      "createCategory": "Crear categoría",
+      "recoverQuestion": "Volver a editarla",
+      "creatingQuestions": "Creando preguntas… ({{ count }})",
+      "createFailed": "No se pudo crear la pregunta «{{ statement }}». Probá de nuevo."
     },
     "modalities": {
       "manual": "Corrección manual",
@@ -6813,6 +6819,8 @@
       "cohortFailedTitle": "No pudimos cargar el curso",
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
       "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
+      "cohortFailedStore": "Sin eso no sabemos si podés publicar, pausar o editar ofertas acá.",
+      "cohortFailedAuctions": "Sin eso no sabemos si podés crear o editar subastas acá.",
       "loadingTemplates": "Cargando plantillas...",
       "loadingCohort": "Cargando el curso...",
       "templatesFailedTitle": "No pudimos cargar las plantillas",
@@ -7027,6 +7035,7 @@
       "wallet": {
         "available": "{{ n }} disponibles",
         "reserved": "{{ n }} reservadas",
+        "failed": "No pudimos leer tu saldo.",
         "tooltip": "Las monedas reservadas están retenidas por compras en proceso y por tus ofertas abiertas en subastas. Vuelven a tus disponibles si la compra falla o si tu oferta no gana."
       },
       "coins": "{{ n }} monedas"
@@ -8242,7 +8251,7 @@
           "pricePlaceholder": "Ej. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
           "limitMaxError": "Ingresá un número entero de 1 a 999.",
-          "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
+          "prizeSuggestedRarity": "Rareza sugerida: {{ rarity }}",
           "publishNow": "Guardar y publicar",
           "warningsTitle": "Advertencias de configuración",
           "priceHint": "De 1 a 999.999 monedas.",
@@ -8322,7 +8331,8 @@
           },
           "LIFE_PRIZE_AT_CAP": {
             "named": "Un alumno que ya tiene el tope de vidas pierde {{ prize }} si le sale.",
-            "generic": "Un alumno que ya tiene el tope de vidas pierde el premio de vida si le sale."
+            "generic": "Un alumno que ya tiene el tope de vidas pierde el premio de vida si le sale.",
+            "many": "Un alumno que ya tiene el tope de vidas no recibe vidas adicionales si le sale."
           },
           "EMPTY_RARITY_WITH_WEIGHT": {
             "named": "La rareza {{ rarity }} tiene peso pero ningún premio: no entra en el sorteo.",
@@ -8735,6 +8745,9 @@
       "openError": "No se pudo abrir la conversación de soporte."
     },
     "panel": {
+      "partial": {
+        "message": "No pudimos leer algunos cursos, así que pueden faltar personas o salas en la lista."
+      },
       "title": "Mensajes",
       "triggerUnread": "Chat, {{ count }} sin leer",
       "back": "Volver a la lista",
@@ -8878,6 +8891,7 @@
       "invitedTo": "Te invitó a {{ group }}",
       "wantsToWrite": "Quiere enviarte un mensaje",
       "someone": "Alguien",
+      "loadFailed": "No pudimos leer tus solicitudes, así que la lista puede estar incompleta.",
       "acceptInvitationFrom": "Aceptar invitación de {{ name }}",
       "declineInvitationFrom": "Rechazar invitación de {{ name }}",
       "acceptRequestFrom": "Aceptar solicitud de {{ name }}",
@@ -8892,6 +8906,7 @@
       }
     },
     "compose": {
+      "back": "Volver",
       "write": "Escribir",
       "createGroup": "Crear grupo",
       "sent": "Le enviaste una solicitud a {{ name }}",
@@ -11706,7 +11721,8 @@
         "title": "Resumen del mes",
         "filters": {
           "label": "Filtros del resumen",
-          "month": "Mes"
+          "month": "Mes",
+          "year": "Año"
         },
         "month": {
           "measured": "Datos de {{ month }}",
@@ -11987,7 +12003,17 @@
           }
         },
         "auditErrorTitle": "No se pudo leer el consumo",
-        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo."
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
+        "tabHelp": {
+          "students": {
+            "step1": "Suma lo que gastaron los alumnos de cada curso: no se lista ningún alumno por separado.",
+            "step2": "Solo aparecen los cursos donde algún alumno usó la IA. Lo que gastan los profesores está en la pestaña Profesores."
+          },
+          "professors": {
+            "step1": "Lista lo que gastó cada profesor en cada curso, con su costo, sus llamadas y sus tokens.",
+            "step2": "Un curso puede aparecer acá y no en Cursos: en Cursos solo cuentan los alumnos."
+          }
+        }
       },
       "providers": {
         "tableCaption": "Saldo por proveedor",
@@ -12051,7 +12077,10 @@
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
         "keysWithoutKey": "{{ keys }} · {{ amount }} sin key",
-        "periodWithoutKey": "+ {{ amount }} sin key"
+        "periodWithoutKey": "+ {{ amount }} sin key",
+        "filterByKey": "Ver el saldo de la key {{ name }}",
+        "keysOf": "Keys de {{ name }}",
+        "withoutKey": "{{ amount }} sin key"
       },
       "keys": {
         "title": "Saldo por key",
@@ -12079,7 +12108,10 @@
         "movement": {
           "SET": "Corrección a {{ amount }} · {{ date }}",
           "TOP_UP": "Recarga de {{ amount }} · {{ date }}"
-        }
+        },
+        "filteredBy": "Mostrando: {{ name }}",
+        "clearFilter": "Quitar filtro",
+        "actions": "Acciones de {{ name }}"
       },
       "systems": {
         "title": "Sistemas",
@@ -12096,9 +12128,9 @@
         "providersCaption": "Llamadas y tokens de cada proveedor",
         "provider": "Proveedor",
         "calls": "Llamadas",
-        "tokensIn": "Tokens de entrada",
-        "tokensOut": "Tokens de salida",
-        "tokensTotal": "Tokens totales",
+        "tokensIn": "Entrada",
+        "tokensOut": "Salida",
+        "tokensTotal": "Total",
         "latencyTitle": "Latencia por dominio (p50 / p95)",
         "latencyP50Chart": "p50 por dominio, en milisegundos",
         "latencyP95Chart": "p95 por dominio, en milisegundos",
@@ -12106,7 +12138,22 @@
         "domain": "Dominio",
         "p50": "p50 (ms)",
         "p95": "p95 (ms)",
-        "chartSummary": "{{ count }} valores, máximo {{ max }}"
+        "chartSummary": "{{ count }} valores, máximo {{ max }}",
+        "tokensInOut": "Entrada / salida",
+        "hints": {
+          "providers": {
+            "step1": "Suma los tokens de entrada (lo que se envió al modelo) y de salida (lo que respondió) de cada proveedor.",
+            "step2": "La barra compara los tokens totales de cada proveedor con los del que más usó."
+          },
+          "models": {
+            "step1": "Cada fila es un modelo, con su proveedor debajo. Errores son las llamadas que no terminaron bien.",
+            "step2": "El costo es una estimación con los tokens y la tabla de precios: puede diferir de la factura del proveedor."
+          },
+          "latency": {
+            "step1": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos.",
+            "step2": "Las dos barras usan la misma escala, así que se pueden comparar. Los dominios sin llamadas no aparecen."
+          }
+        }
       },
       "keyFunds": {
         "topUpTitle": "Agregar saldo — {{ key }}",
@@ -15239,18 +15286,16 @@
         },
         "marketOverview": {
           "title": "Métricas de mercado",
-          "step1": "Consolida el volumen de ventas, ingresos brutos y ofertas activas en el mercado institucional.",
+          "step1": "Muestra las monedas gastadas en compras confirmadas, cuántas órdenes se confirmaron o fallaron y cuántos cursos vendieron algo en el período.",
           "step2": "Permite monitorear la tasa de éxito entre órdenes confirmadas y fallidas para detectar anomalías.",
           "step3": "Los datos provienen del servicio central de mercado y se actualizan con el rango seleccionado."
         }
       },
       "market": {
         "title": "Métricas de Mercado",
-        "caption": "Resumen de ventas, órdenes y ofertas del mercado institucional",
+        "caption": "Resumen de ventas y órdenes del mercado institucional",
         "coursesWithSales": "Cursos con ventas",
-        "totalSales": "Ventas totales",
-        "grossRevenue": "Ingresos brutos",
-        "activeOffers": "Ofertas activas",
+        "coinsSpent": "Monedas gastadas",
         "orderStatusChart": "Distribución por estado de órdenes",
         "error": "No se pudieron cargar las métricas de mercado.",
         "confirmedOrders": "Órdenes confirmadas",
@@ -17452,6 +17497,23 @@
       "cloneChallengeKind": "Desafío",
       "cloneContentLoading": "Cargando las secciones y el contenido del curso…",
       "cloneContentError": "No pudimos cargar el contenido del curso origen.",
+      "cloneQuestionsTitle": "Banco de preguntas",
+      "cloneQuestionsSelected": "{{ selected }} de {{ total }} seleccionadas",
+      "cloneQuestionsSearch": "Buscar por enunciado",
+      "cloneQuestionsClearSearch": "Limpiar búsqueda",
+      "cloneQuestionsType": "Tipo de pregunta",
+      "cloneQuestionsAllTypes": "Todos los tipos",
+      "cloneQuestionsFilterHint": "Estos filtros solo te ayudan a encontrar preguntas. No modifican la selección.",
+      "cloneQuestionsNoResults": "No hay preguntas que coincidan con estos filtros.",
+      "cloneQuestionsNoun": "preguntas",
+      "cloneQuestionsHelp": "Elegí qué preguntas del curso origen querés copiar.",
+      "cloneQuestionsLoading": "Cargando las preguntas del curso origen…",
+      "cloneQuestionsError": "No pudimos cargar el banco de preguntas del curso origen. Intentá de nuevo.",
+      "cloneQuestionsUnavailable": "Podés continuar sin copiar preguntas. Para incluirlas, reintentá la carga antes de confirmar.",
+      "cloneQuestionsProgress": "Copiando preguntas: {{ completed }} de {{ total }}",
+      "cloneQuestionsProgressLabel": "Progreso de copia de preguntas",
+      "cloneQuestionsEmpty": "Este curso no tiene preguntas en su banco.",
+      "cloneQuestionsFailed": "El curso se creó, pero no se pudieron copiar todas las preguntas. Revisá el banco del curso nuevo.",
       "cloneMaterialLabel": "Material: {{ name }}",
       "cloneChallengeLabel": "Desafío: {{ name }}",
       "subjectLabel": "Materia *",
@@ -17772,6 +17834,10 @@
       "gradesAppeals": {
         "title": "Apelaciones",
         "description": "Notas de preguntas abiertas que los alumnos pidieron revisar."
+      },
+      "gradesSubmissions": {
+        "title": "Entregas",
+        "description": "Los desafíos del curso con cuántos alumnos entregaron, aprobaron o esperan corrección."
       },
       "groups": {
         "title": "Grupos",
@@ -20032,14 +20098,9 @@
         "activeFilters": "Filtros activos",
         "removeFilter": "Quitar filtro {{ filter }}",
         "clearAll": "Limpiar todo",
-        "submissionsOf": "Ver entregas: {{ challenge }}",
         "challenge": "Desafío",
         "allChallenges": "Todos los desafíos",
-        "searchChallenge": "Buscar desafío",
-        "searchChallengePlaceholder": "Buscar por nombre...",
-        "noChallengesFound": "No se encontraron desafíos",
         "submissions": "Ver entregas",
-        "reviewQueue": "Entregas a revisar",
         "recalculate": "Recalcular notas"
       },
       "table": {
@@ -21557,6 +21618,8 @@
       "saveError": "Probá de nuevo en unos minutos.",
       "chooseSomething": "Elegí al menos un archivo para publicar.",
       "noChanges": "Todavía no cambiaste nada.",
+      "inlineChooseSomething": "Elegí al menos un archivo para guardar la selección.",
+      "inlineSaveHint": "La selección se guarda al continuar a otra pestaña.",
       "readyNote": "Se van a publicar {{ files }} archivos.",
       "saving": "Publicando...",
       "saveChanges": "Guardar cambios",
@@ -21758,6 +21821,37 @@
       "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
       "action": "Revisar y recalcular",
       "dismiss": "Ahora no"
+    },
+    "submissions": {
+      "title": "Entregas",
+      "noun": "desafíos",
+      "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
+      "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
+      "caption": "Entregas por desafío",
+      "search": "Buscar desafío",
+      "noMatch": "Ningún desafío coincide con la búsqueda",
+      "actions": "Acciones",
+      "tracking": "Ver seguimiento",
+      "columns": {
+        "challenge": "Desafío",
+        "type": "Tipo",
+        "submitted": "Entregaron",
+        "passed": "Aprobados",
+        "pending": "Pendientes de corregir"
+      },
+      "types": {
+        "PRACTICAL": "Práctico",
+        "THEORETICAL": "Teórico",
+        "unknown": "Sin tipo"
+      },
+      "empty": {
+        "title": "Este curso todavía no tiene desafíos",
+        "description": "Cuando el recorrido tenga desafíos, vas a ver sus entregas acá."
+      },
+      "error": {
+        "title": "No se pudieron cargar las entregas",
+        "description": "Probá de nuevo en unos instantes."
+      }
     }
   },
   "attemptLaunch": {
@@ -22247,8 +22341,8 @@
     "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
     "promptLabel": "Qué tiene que hacer el alumno",
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
-    "rubricLabel": "Rúbrica (opcional)",
-    "rubricPlaceholder": "Qué vas a mirar al corregir. El alumno no la ve.",
+    "rubricLabel": "Respuesta modelo (opcional)",
+    "rubricPlaceholder": "Una respuesta correcta y completa. Se usa para sugerir la corrección cuando no corrige la IA; el alumno no la ve.",
     "clozeTitle": "Texto con espacios",
     "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada espacio. Cada espacio tiene su propio tipo de respuesta y sus puntos; los puntos de todos los espacios tienen que sumar {{ total }}.",
     "clozePlaceholder": "Por ejemplo: Java corre sobre la ___ y lo creó ___.",
@@ -22544,7 +22638,7 @@
     "statementRequired": "Escribí la consigna antes de guardar: es lo primero que lee el alumno.",
     "comingSoon": "(próximamente)",
     "backToContent": "Volver a «Contenido»",
-    "saveAndReturnToContent": "Guardar y volver a «Contenido»"
+    "saveAndReturnToUnit": "Guardar y volver a la unidad"
   },
   "arcadeWalkway": {
     "true": "Verdadero",
@@ -22772,8 +22866,6 @@
     },
     "group": {
       "untitled": "Desafío sin nombre ({{ position }})",
-      "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
-      "closes": "La corrección cierra {{ timeLeft }}",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
@@ -22786,24 +22878,41 @@
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
-      "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
       "nextChallenge": "Seguir con {{ title }}",
-      "status": "Respuesta {{ position }} de {{ total }} · {{ done }} corregidas · {{ left }} pendientes",
       "stripLabel": "Respuestas de este desafío",
       "previous": "Anterior",
       "previousLabel": "Respuesta anterior",
       "next": "Siguiente",
       "nextLabel": "Respuesta siguiente",
-      "stripHint": "Tocá una respuesta para verla o corregirla de nuevo.",
       "chipScore": "{{ points }}/{{ scale }}",
-      "chipPending": "Pendiente",
-      "chipGradedLabel": "Respuesta {{ position }}, corregida: {{ points }} de {{ scale }}",
-      "chipPendingLabel": "Respuesta {{ position }}, pendiente",
       "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
       "savedLast": "Guardada: {{ points }} de {{ max }}. No quedan respuestas pendientes.",
-      "savedChange": "Cambio guardado: {{ points }} de {{ max }}."
+      "savedChange": "Cambio guardado: {{ points }} de {{ max }}.",
+      "barTitle": "{{ title }} · Corregir pendientes",
+      "teacherDueBadge": "Tu plazo vence {{ timeLeft }} · después corrige la IA",
+      "flaggedCount": "{{ count }} para revisar",
+      "railTitle": "Respuestas",
+      "filterLabel": "Filtrar respuestas",
+      "filterPending": "Pendientes",
+      "filterAll": "Todas",
+      "searchLabel": "Buscar por alumno",
+      "searchPlaceholder": "Buscar alumno",
+      "searchClear": "Borrar búsqueda",
+      "searchEmpty": "Ninguna respuesta coincide con la búsqueda.",
+      "legendDone": "Corregida",
+      "legendPending": "Pendiente",
+      "legendReview": "Revisar",
+      "rowFallback": "Respuesta {{ position }}",
+      "rowGradedLabel": "{{ name }}, corregida: {{ points }} de {{ scale }}",
+      "rowPendingLabel": "{{ name }}, pendiente",
+      "rowReviewLabel": "{{ name }}, pendiente, para revisar",
+      "showStatement": "Ver enunciado completo",
+      "hideStatement": "Ver menos",
+      "teacherDueExplanation": "Si no la corregís antes, la corrige la IA ({{ when }}).",
+      "closesBadge": "Cierra {{ timeLeft }}",
+      "closesExplanation": "La corrección cierra el {{ when }}."
     },
     "row": {
       "suspect": "Sospechosa",
@@ -22845,19 +22954,18 @@
     "feedback": {
       "sent": "Lo que le escribiste al alumno",
       "none": "Sin devolución: el alumno solo ve la nota.",
-      "label": "Devolución para el alumno (opcional)",
-      "hint": "El estudiante verá la nota y esta devolución.",
+      "label": "Devolución · la ve el alumno",
       "useAsBase": "Usar la justificación de la IA como base",
       "replaceTitle": "¿Reemplazar la devolución?",
       "replaceMessage": "Se borra lo que escribiste y se pone la justificación de la IA para que la edites.",
       "replaceConfirm": "Reemplazar",
       "replaceCancel": "Cancelar",
-      "accept": "Aceptar sugerencia",
-      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}",
       "acceptConfirmTitle": "¿Asentar la nota que sugiere la IA?",
       "acceptConfirmMessage": "Se asienta {{ points }} / {{ scale }} como nota de esta respuesta, con la devolución que escribiste. Para cambiarla después vas a tener que indicar un motivo.",
       "acceptConfirm": "Asentar nota sugerida",
-      "acceptCancel": "Cancelar"
+      "acceptCancel": "Cancelar",
+      "placeholder": "Opcional",
+      "acceptPoints": "Aceptar {{ points }} / {{ scale }}"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -26864,7 +26972,12 @@
         "priority": "Prioridad",
         "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
         "noParams": "Esta evaluación no tiene parámetros para configurar.",
-        "remove": "Quitar del plan"
+        "remove": "Quitar del plan",
+        "removeConfirm": {
+          "title": "¿Quitar del plan?",
+          "message": "Se quita esta evaluación del plan y se pierde lo que escribiste en ella.",
+          "confirm": "Quitar"
+        }
       },
       "prompt": {
         "title": "Prompt de la IA",
@@ -28090,6 +28203,184 @@
     "timeUpTitle": "Se terminó el tiempo",
     "timeUpBody": "Se va a entregar lo último que se guardó."
   },
+  "inlineWorkbench": {
+    "lineCount": "Líneas: {{ count }}",
+    "markedCount": "Líneas marcadas: {{ count }}",
+    "lineLabel": "Línea {{ line }}",
+    "blockLabel": "Líneas {{ from }}–{{ to }}",
+    "removeBlock": "Quitar la marca: {{ lines }}",
+    "marksCleared": "Quitaste todas las marcas.",
+    "undo": "Deshacer",
+    "tabs": {
+      "statement": "Consigna",
+      "answer": "Respuesta",
+      "marks": "Tus marcas",
+      "progress": "Tu avance"
+    },
+    "tools": {
+      "editCode": "Editar código",
+      "clearMarks": "Limpiar marcas",
+      "focus": "Expandir",
+      "exitFocus": "Salir del modo foco"
+    },
+    "statement": {
+      "title": "Consigna",
+      "region": "Texto de la consigna",
+      "empty": "Este desafío no tiene consigna.",
+      "emptyTeacher": "Todavía no escribiste la consigna. Usá «Editar» para agregarla.",
+      "openReading": "Abrir lectura cómoda",
+      "closeReading": "Volver al editor"
+    },
+    "marker": {
+      "keyboardHint": "Usá las flechas para moverte entre las líneas. Para marcar un bloque, apretá Espacio en su primera línea y después en la última. Para marcar una sola línea, apretá Espacio dos veces sobre ella. Esc cancela el bloque que empezaste.",
+      "marked": "Marcaste la línea {{ line }}.",
+      "unmarked": "Quitaste la marca de la línea {{ line }}.",
+      "markedSpan": "Marcaste las líneas {{ from }} a {{ to }}.",
+      "unmarkedSpan": "Quitaste la marca de las líneas {{ from }} a {{ to }}.",
+      "blockStarted": "Empezaste un bloque en la línea {{ line }}. Elegí su última línea, o la misma para marcar solo esa.",
+      "blockCancelled": "Cancelaste el bloque.",
+      "startTag": "Inicio del bloque",
+      "pending": "Bloque desde la línea {{ line }}: hacé clic en su última línea.",
+      "teacherTag": "Referencia",
+      "studentTag": "Tu marca"
+    },
+    "authoring": {
+      "eyebrow": "{{ kind }} · Configuración",
+      "stepsLabel": "Etapas de la configuración",
+      "steps": {
+        "code": "Código",
+        "answer": "Respuesta"
+      },
+      "stepHint": {
+        "code": "Prepará el código que va a leer el alumno.",
+        "answer": "Definí la respuesta directamente sobre el código."
+      },
+      "instruction": {
+        "codeBugs": "Escribí el código con los bugs. Las líneas que ya marcaste siguen a su código mientras editás.",
+        "codeBlanks": "Escribí el código completo y correcto. Para crear un hueco, seleccioná un fragmento y apretá Alt+M o elegí «Marcar fragmento».",
+        "answerBugs": "Marcá las líneas donde está el bug. Para marcar un bloque, hacé clic en su primera línea y después en la última. Para marcar una sola línea, hacé doble clic sobre ella.",
+        "answerBlanks": "Seleccioná un fragmento de una línea y elegí «Marcar fragmento» (o Alt+M). Tocá un hueco para configurarlo."
+      },
+      "codeLabel": "Código del desafío",
+      "codeEditorLabel": "Editor del código del desafío",
+      "markFragment": "Marcar fragmento",
+      "markInvalid": "Ese fragmento no puede ser un hueco: elegí texto de una sola línea que no toque otro hueco.",
+      "blankCreated": "Creaste el hueco {{ n }}.",
+      "blankToken": "Configurar el hueco {{ n }}: {{ answer }}",
+      "bugsTitle": "Líneas de referencia",
+      "bugsEmpty": "Todavía no hay líneas marcadas. Marcalas en el editor.",
+      "blanksTitle": "Fragmentos a completar",
+      "blanksCount": "Huecos: {{ count }}",
+      "blanksEmpty": "Todavía no hay huecos. Seleccioná un fragmento del código para crear el primero.",
+      "configure": "Configurar",
+      "configureNamed": "Configurar el hueco {{ n }}",
+      "tipBugs": "Para quitar marcas, repetí lo mismo sobre las líneas marcadas. Si empezaste un bloque por error, apretá Esc o «Cancelar».",
+      "tipBlanks": "Seleccioná texto en el código y elegí «Marcar fragmento».",
+      "sideLabel": "Consigna y respuesta",
+      "ready": "Listo para guardar",
+      "readySaved": "Guardado",
+      "unsaved": "Tenés cambios sin guardar.",
+      "savedState": "Cambios guardados.",
+      "clean": "Sin cambios pendientes."
+    },
+    "settings": {
+      "answerMode": "Cómo responde el alumno",
+      "options": "Elige entre opciones",
+      "written": "Escribe cada fragmento",
+      "scoring": "Cómo se califica",
+      "allOrNothing": "Todo o nada",
+      "proportional": "Proporcional a los aciertos",
+      "note": "Al corregir se ignoran los espacios de más; las mayúsculas y minúsculas cuentan."
+    },
+    "actions": {
+      "toAnswer": "Definir respuesta",
+      "save": "Guardar desafío"
+    },
+    "warnings": {
+      "trigger": "Pendientes: {{ count }}",
+      "title": "Antes de guardar",
+      "blocked": "Todavía hay pendientes: revisalos antes de guardar."
+    },
+    "issues": {
+      "statement": "Completá la consigna.",
+      "code": "Agregá el código del desafío.",
+      "noBugs": "Marcá al menos una línea con un bug.",
+      "bugOutside": "Hay marcas fuera del código.",
+      "bugOverlap": "Hay bugs que comparten líneas: volvé a marcarlos.",
+      "noBlanks": "Marcá al menos un fragmento como hueco.",
+      "duplicateBlank": "Hay un hueco repetido en el código: borrá el marcador de más.",
+      "blankAnswer": "Hueco {{ n }}: escribí su respuesta correcta.",
+      "blankOptions": "Hueco {{ n }}: agregá al menos una opción incorrecta."
+    },
+    "statementModal": {
+      "title": "Qué tiene que resolver el alumno",
+      "label": "Consigna",
+      "hint": "Es el texto que va a leer el alumno. Podés usar Markdown.",
+      "save": "Guardar consigna",
+      "saved": "Guardaste la consigna."
+    },
+    "blankModal": {
+      "title": "Configurar el hueco {{ n }}",
+      "subtitle": "Solo lo ves vos · línea {{ line }}",
+      "correct": "Respuesta correcta",
+      "correctHint": "Es el fragmento que marcaste en el código.",
+      "correctRequired": "Escribí la respuesta correcta.",
+      "wrong": "Opciones incorrectas",
+      "wrongHint": "Una por línea. El alumno las ve mezcladas con la correcta.",
+      "wrongRequired": "Agregá al menos una opción incorrecta distinta de la correcta.",
+      "accepted": "Otras respuestas aceptadas",
+      "acceptedHint": "Opcional, una por línea. Se ignoran los espacios de más; las mayúsculas cuentan.",
+      "remove": "Eliminar hueco",
+      "removeTitle": "¿Eliminar el hueco {{ n }}?",
+      "removeMessage": "El fragmento vuelve a ser parte del código y se pierde la configuración del hueco.",
+      "removeConfirm": "Sí, eliminar",
+      "saved": "Guardaste el hueco {{ n }}.",
+      "removed": "Eliminaste el hueco {{ n }}."
+    },
+    "attempt": {
+      "eyebrow": "{{ kind }} · Resolución",
+      "stepsLabel": "Etapas del desafío",
+      "steps": {
+        "read": "Leé la consigna",
+        "answer": "Respondé",
+        "submit": "Entregá"
+      },
+      "stepHint": "Trabajá en el editor: la consigna queda a mano.",
+      "statusInProgress": "En curso",
+      "statusSubmitted": "Entregado",
+      "fileLabel": "Código del desafío",
+      "codeLabel": "Código del desafío",
+      "sideLabel": "Consigna y respuesta",
+      "instructionBugs": "Marcá las líneas con errores. Para marcar un bloque, hacé clic en su primera línea y después en la última. Para marcar una sola línea, hacé doble clic sobre ella.",
+      "instructionOptions": "Elegí una opción en cada hueco del código. Tab te lleva al siguiente.",
+      "instructionWritten": "Escribí el fragmento que falta en cada hueco. Tab te lleva al siguiente.",
+      "tipBugs": "Para quitar marcas, repetí lo mismo sobre las líneas marcadas. Si empezaste un bloque por error, apretá Esc o «Cancelar».",
+      "tipBlanks": "Completá cada hueco directamente en el código.",
+      "marksTitle": "Tus líneas marcadas",
+      "marksEmpty": "Todavía no marcaste líneas. Marcalas en el editor.",
+      "progressTitle": "Tu avance",
+      "progressCount": "{{ done }} de {{ total }} huecos",
+      "blankDone": "Completado",
+      "blankPending": "Pendiente",
+      "choose": "Hueco {{ n }}",
+      "blankRight": "Correcto",
+      "blankWrong": "Incorrecto",
+      "review": "Revisar y entregar",
+      "back": "Volver a la unidad",
+      "needsMarks": "Marcá al menos una línea antes de entregar.",
+      "needsBlanks": "Completá todos los huecos antes de entregar. Huecos sin responder: {{ count }}.",
+      "result": "Respuesta entregada: {{ quality }}/100",
+      "blanksScore": "Acertaste {{ correct }} de {{ total }} huecos."
+    },
+    "submitModal": {
+      "title": "Revisá tu respuesta",
+      "bugs": "Líneas marcadas ({{ count }}): {{ lines }}.",
+      "blank": "Hueco {{ n }}: {{ answer }}",
+      "warning": "Después de entregar no vas a poder cambiarla. La nota se calcula al confirmar.",
+      "keepEditing": "Seguir editando",
+      "confirm": "Sí, entregar"
+    }
+  },
   "sqlAttempt": {
     "loading": "Cargando el desafío…",
     "loadFailedTitle": "No se pudo cargar el intento",
@@ -28572,6 +28863,7 @@
         "eyebrow": "Audio in-app",
         "title": "Alertas Sonoras",
         "enabled": "Sonidos habilitados",
+        "loadFailed": "No pudimos leer tus preferencias de sonido, así que no sabemos cómo las tenés guardadas.",
         "disabled": "Sonidos silenciados",
         "switchLabel": "Alternar alertas sonoras de notificaciones"
       },
@@ -31330,6 +31622,23 @@
     "save": "Guardar rúbrica",
     "saving": "Guardando…",
     "discard": "Descartar cambios",
+    "confirm": {
+      "discard": {
+        "title": "¿Descartar los cambios?",
+        "message": "Se pierden los cambios que hiciste en la rúbrica desde la última vez que la guardaste.",
+        "confirm": "Descartar"
+      },
+      "criterion": {
+        "title": "¿Quitar el criterio?",
+        "message": "Se quita el criterio de la rúbrica y se pierde lo que escribiste en él.",
+        "confirm": "Quitar"
+      },
+      "section": {
+        "title": "¿Quitar la sección?",
+        "message": "Se quita la sección de las instrucciones y se pierde lo que escribiste en ella.",
+        "confirm": "Quitar"
+      }
+    },
     "notConfiguredTitle": "Este desafío todavía no tiene rúbrica LLM",
     "notConfiguredBody": "Partimos de la plantilla editable del sistema. Revisala y guardala para crear la primera versión.",
     "evaluator": {
@@ -34072,11 +34381,6 @@
       "title": "Texto inicial del editor",
       "body": "El alumno comienza con este texto. Podés incluir una pista o la estructura de la consulta.",
       "file": "editor-inicial.sql"
-    },
-    "source": {
-      "label": "Archivo de la respuesta en el repositorio",
-      "hint": "Opcional. Con un archivo acá, el alumno resuelve el ejercicio en la app de escritorio (cuando la plataforma lo habilita) y entrega ese archivo del repositorio. Vacío, se resuelve en el navegador.",
-      "placeholder": "solution.sql"
     },
     "datasets": {
       "title": "Conjuntos de datos",

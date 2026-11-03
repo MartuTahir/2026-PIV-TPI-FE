@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -119,7 +119,9 @@ import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challen
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
 import {
+  CREATED_CHALLENGE_STATE_KEY,
   type ChallengeAuthoringContext,
+  handsBackSavedContent,
   nodeHandBackState,
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../../challenges/utils/challenge-authoring-destination.util';
@@ -398,6 +400,7 @@ const NOTHING_SAVED: Progress = {
 })
 export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnInit {
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly regional = inject(RegionalFormatService);
@@ -1347,6 +1350,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Saving.
   readonly saving = signal(false);
+  /**
+   * The practical editor handed the challenge back with its content saved: the page goes on to
+   * «Revisión» and saves there by itself, landing on the unit (see the constructor).
+   */
+  private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
   private readonly progress = signal<Progress>(NOTHING_SAVED);
   /** Which step an attempt to continue marked, so its errors show only after the teacher tried. */
@@ -1416,6 +1424,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         });
       }
     });
+    // Handed back with its content saved, the challenge needs nothing more from the teacher: the
+    // page saves as «Guardar» on «Revisión» would, once it has read the map, the course's AI and
+    // the repository. A repository not ready, or a step that lacks a value, leaves the page open.
+    effect(() => {
+      if (!this.finishOnReturn() || this.loading() || this.aiPermission() === 'checking') return;
+      const generation = this.practicalGeneration();
+      if (generation === 'idle' || generation === 'checking') return;
+      untracked(() => {
+        this.finishOnReturn.set(false);
+        if (generation !== 'ready' || !this.unit()) return;
+        this.next();
+        if (this.step() === 'review') this.submit();
+      });
+    });
   }
 
   /**
@@ -1431,13 +1453,34 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return chosen && this.aiPermission() === 'allowed' ? { usesAi: true } : {};
   }
 
-  /** Handed back by the practical editor: the page opens «Contenido» as the teacher left it. */
+  /**
+   * Handed back by the practical editor: the page opens «Contenido» as the teacher left it or, when
+   * the editor saved the content, goes on and saves by itself.
+   */
   ngOnInit(): void {
     if (this.resume() !== RESUME_CONTENT) return;
     const draft = this.readDraft();
     if (!draft) return;
     this.restoreDraft(draft);
+    const challenge = this.progress().challenge;
+    if (challenge) this.finishOnReturn.set(this.takeSavedHandBack(challenge.id));
     this.checkPracticalGeneration();
+  }
+
+  /**
+   * Whether the editor handed the challenge back with its content saved. The hand-back leaves the
+   * history state, so a reload or a later visit reopens «Contenido» as usual.
+   * @param challengeId the challenge this page generated
+   * @returns true when the editor saved it
+   */
+  private takeSavedHandBack(challengeId: string): boolean {
+    const state = this.location.getState();
+    if (typeof state !== 'object' || state === null || !(CREATED_CHALLENGE_STATE_KEY in state)) {
+      return false;
+    }
+    const { [CREATED_CHALLENGE_STATE_KEY]: _handBack, ...rest } = state as Record<string, unknown>;
+    this.location.replaceState(this.location.path(true), '', rest);
+    return handsBackSavedContent(state, challengeId);
   }
 
   // ---- 4b. Generating the practical challenge in its editor, and coming back.

@@ -56,6 +56,7 @@ interface PickerCourse {
   template: `
     <app-searchable-select
       [label]="label()"
+      [labelHidden]="labelHidden()"
       [placeholder]="texts().placeholder"
       [noResultsLabel]="texts().noResults"
       [options]="options()"
@@ -81,6 +82,8 @@ export class CoursePickerComponent {
 
   /** Visible name of the field. */
   readonly label = input.required<string>();
+  /** Hides the name visually (the screen head already says what the picker is); it still names the control. */
+  readonly labelHidden = input(false);
   /** Id of the course picked; empty for none (or for the whole platform with `allowAll`). */
   readonly value = input('');
   /** Offers "whole platform" first, for a field where no course is a valid answer. */

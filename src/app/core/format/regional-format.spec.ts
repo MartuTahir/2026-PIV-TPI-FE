@@ -105,6 +105,12 @@ describe('regional-format', () => {
       expect(datePartOf('HH:mm')).toBe(FALLBACK_DATE_PATTERN);
       expect(datePartOf('')).toBe(FALLBACK_DATE_PATTERN);
     });
+
+    it('finds the date when the time comes first', () => {
+      expect(datePartOf('HH:mm dd/MM/yyyy')).toBe('dd/MM/yyyy');
+      expect(datePartOf('hh:mm a, dd.MM.yyyy')).toBe('dd.MM.yyyy');
+      expect(datePartOf('HH:mm:ss - yyyy-MM-dd')).toBe('yyyy-MM-dd');
+    });
   });
 
   describe('withSeconds', () => {
@@ -122,6 +128,12 @@ describe('regional-format', () => {
     it('takes the time part of the pattern', () => {
       expect(timePartOf('dd/MM/yyyy HH:mm')).toBe('HH:mm');
       expect(timePartOf('dd/MM/yyyy hh:mm a')).toBe('hh:mm a');
+    });
+
+    it('takes only the time when the date comes after it', () => {
+      expect(timePartOf('HH:mm dd/MM/yyyy')).toBe('HH:mm');
+      expect(timePartOf('hh:mm a, dd.MM.yyyy')).toBe('hh:mm a');
+      expect(timePartOf('HH:mm:ss - yyyy-MM-dd')).toBe('HH:mm:ss');
     });
 
     it('answers HH:mm for a pattern without hour and minute', () => {
@@ -190,6 +202,17 @@ describe('regional-format', () => {
       expect(formatInstant(INSTANT, 'yyyy-MM-dd HH:mm', 'en-US', CORDOBA)).toBe('2026-10-20 14:30');
     });
 
+    it('writes 12 hours with the AM/PM marker when the pattern asks for it', () => {
+      // es-AR writes the marker as "p. m." with a narrow no-break space (U+202F)
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy hh:mm a', 'es-AR', CORDOBA)).toBe(
+        '20/10/2026 02:30 p. m.',
+      );
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy hh:mm a', 'en-US', CORDOBA)).toBe(
+        '20/10/2026 02:30 PM',
+      );
+      expect(formatInstant('2026-10-20T03:05:00Z', 'hh:mm a', 'en-US', 'UTC')).toBe('03:05 AM');
+    });
+
     it('accepts epoch milliseconds and Date objects', () => {
       const instant = new Date(INSTANT);
       expect(formatInstant(instant.getTime(), 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe(
@@ -213,6 +236,15 @@ describe('regional-format', () => {
       expect(formatInstant('not a date', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('not a date');
     });
 
+    it('treats 0, NaN and infinite numbers as an empty value, not as 1970 or "NaN"', () => {
+      // GIVEN a backend that sends 0 for "never" and a calculation that ended in NaN
+      for (const empty of [0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        // WHEN / THEN the screen shows nothing instead of 31/12/1969 or "NaN"
+        expect(formatInstant(empty, 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe('');
+        expect(dayKeyOf(empty, CORDOBA)).toBe('');
+      }
+    });
+
     it('retries with the fallback pattern when Angular rejects the configured one', () => {
       // GIVEN SYS-03 holds a pattern longer than Angular accepts
       const rejected = 'y'.repeat(300);
@@ -222,6 +254,45 @@ describe('regional-format', () => {
 
       // THEN the screen shows the agreed fallback instead of breaking
       expect(text).toBe('20/10/2026');
+    });
+  });
+
+  describe('Intl formatter cache', () => {
+    it('builds one formatter per zone for the offset, not one per call', () => {
+      // GIVEN a zone no other test of this file has used
+      const zone = 'Pacific/Auckland';
+      const create = vi.spyOn(Intl, 'DateTimeFormat');
+
+      // WHEN the same zone is read for several instants (a table of rows does exactly that)
+      offsetAt(new Date('2026-01-15T12:00:00Z'), zone);
+      offsetAt(new Date('2026-07-15T12:00:00Z'), zone);
+      offsetAt(new Date('2026-10-20T12:00:00Z'), zone);
+
+      // THEN only the first call built a formatter, and the offsets still follow daylight saving
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(offsetAt(new Date('2026-01-15T12:00:00Z'), zone)).toBe('+1300');
+      expect(offsetAt(new Date('2026-07-15T12:00:00Z'), zone)).toBe('+1200');
+      create.mockRestore();
+    });
+
+    it('builds one formatter per zone for the day key, not one per call', () => {
+      const zone = 'Asia/Kolkata';
+      const create = vi.spyOn(Intl, 'DateTimeFormat');
+
+      dayKeyOf('2026-10-20T12:00:00Z', zone);
+      dayKeyOf('2026-10-21T12:00:00Z', zone);
+      const keys = [dayKeyOf('2026-10-20T20:00:00Z', zone)];
+
+      expect(create).toHaveBeenCalledTimes(1);
+      // 20:00 UTC is already the next morning in India (UTC+5:30)
+      expect(keys).toEqual(['2026-10-21']);
+      create.mockRestore();
+    });
+
+    it('does not keep a formatter for a zone Intl rejects, and still falls back', () => {
+      expect(offsetAt(new Date(INSTANT), 'Nowhere/Zone')).toBeUndefined();
+      expect(offsetAt(new Date(INSTANT), 'Nowhere/Zone')).toBeUndefined();
+      expect(dayKeyOf(INSTANT, 'Nowhere/Zone')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
   });
 

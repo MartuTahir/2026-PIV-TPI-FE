@@ -1,6 +1,8 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,9 +10,13 @@ import { GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { RepositorySelectionPageComponent } from '../../../courses/pages/repository-selection-page/repository-selection-page.component';
 import type {
   ChallengePoolCatalog,
   MotorChallengeDefaults,
@@ -3782,5 +3788,185 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
 
     expect(component.htmlSizeKb()).toBe(3);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('3 KB de 512 KB');
+  });
+});
+
+describe('EntityEditorDialogComponent — GitHub repository node editing', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+  let updateSelection: ReturnType<typeof vi.fn>;
+  const repository: CourseContent = {
+    id: 'repo-1',
+    courseCohortId: 'cohort-1',
+    courseSectionId: 'section-1',
+    type: 'GITHUB_REPO',
+    title: 'Repository',
+    externalUrl: 'https://github.com/utn/tp/tree/0123456789abcdef0123456789abcdef01234567',
+    repository: {
+      owner: 'utn',
+      name: 'tp',
+      ref: 'main',
+      commitSha: '0123456789abcdef0123456789abcdef01234567',
+      description: null,
+      treeTruncated: false,
+      visibility: 'PUBLIC',
+    },
+    fileName: null,
+    contentType: null,
+    size: null,
+    status: 'READY',
+    createdDatetime: '2026-10-10T12:00:00Z',
+  };
+  const repositoryPreview = {
+    repository: repository.repository!,
+    entries: [
+      { name: 'README.md', path: 'README.md', type: 'FILE' as const, size: 20 },
+      { name: 'src', path: 'src', type: 'DIRECTORY' as const, size: null },
+      { name: 'main.ts', path: 'src/main.ts', type: 'FILE' as const, size: 30 },
+    ],
+  };
+
+  beforeEach(() => {
+    updateSelection = vi.fn(() => of(repository));
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: {
+            publish: publishContent,
+            listContents: (): unknown => ({
+              hasValue: (): boolean => true,
+              value: (): CourseContent[] => [repository],
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: vi.fn(),
+            }),
+            previewRepository: vi.fn(() => of(repositoryPreview)),
+            repositorySelection: vi.fn(() => of({ includePaths: ['README.md'], excludePaths: [] })),
+            updateRepositorySelection: updateSelection,
+          },
+        },
+        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+        {
+          provide: SectionsService,
+          useValue: {
+            getSectionById: (): unknown => ({
+              hasValue: (): boolean => true,
+              value: (): { id: string; courseCohortId: string } => ({
+                id: 'section-1',
+                courseCohortId: 'cohort-1',
+              }),
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: vi.fn(),
+            }),
+          },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
+      ],
+    });
+  });
+
+  async function open(): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura del repositorio');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialContentId', repository.id);
+    fixture.componentRef.setInput('repositoryContentId', repository.id);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function selectDifferentFiles(): void {
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectAll();
+  }
+
+  it('saves the changed file selection before moving to another tab', async () => {
+    await open();
+    selectDifferentFiles();
+
+    component.onTabChange('availability');
+
+    expect(updateSelection).toHaveBeenCalledWith(
+      repository.id,
+      { includePaths: [], excludePaths: [] },
+      undefined,
+    );
+    expect(component.activeTab()).toBe('availability');
+  });
+
+  it('includes repository changes in the discard confirmation', async () => {
+    await open();
+    selectDifferentFiles();
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+  });
+
+  it('saves the repository selection before emitting the node result', async () => {
+    await open();
+    selectDifferentFiles();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    await fixture.whenStable();
+
+    expect(updateSelection).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(1);
+    expect(results[0]?.contentId).toBe(repository.id);
+  });
+
+  it('does not leave a node save pending when the repository selection cannot be saved', async () => {
+    await open();
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectNone();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    expect(editor.canSave()).toBe(false);
+    editor.selected.set(new Set(['README.md']));
+    editor.saved.emit();
+    await fixture.whenStable();
+
+    expect(results).toHaveLength(0);
+  });
+
+  it('clears the deferred node save when repository persistence fails', async () => {
+    updateSelection
+      .mockImplementationOnce(() => throwError(() => new Error('repository save failed')))
+      .mockImplementation(() => of(repository));
+    await open();
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectAll();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    await fixture.whenStable();
+    editor.selected.set(new Set(['README.md']));
+    editor.saved.emit();
+    await fixture.whenStable();
+
+    expect(updateSelection).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(0);
   });
 });

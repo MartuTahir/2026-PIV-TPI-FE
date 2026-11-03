@@ -59,14 +59,41 @@ export interface EconomySummaryDto {
   };
 }
 
-/** External contract DTO from tpi-market#272: GET /api/market/sales/summary */
+/**
+ * Whether any purchase closed in the period. With `NO_DATA` every counter comes at zero, which is
+ * not a measured zero.
+ */
+export type MarketSalesDataStatus = 'OK' | 'NO_DATA';
+
+/**
+ * External contract DTO from tpi-market#272: GET /api/market/sales/summary
+ * (`PlatformSalesSummaryDto`). The wire is snake_case (`total_coins_spent`, ...); the case-converter
+ * interceptor hands it over in camelCase. It also carries `topOffers` and `failures`, which this
+ * dashboard does not show yet.
+ */
 export interface MarketSalesSummaryDto {
-  readonly coursesWithSales: number;
-  readonly totalSales: number;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly generatedAt: string;
+  readonly status: MarketSalesDataStatus;
+  readonly totalCoinsSpent: number;
   readonly confirmedOrders: number;
   readonly failedOrders: number;
-  readonly grossRevenue: number;
-  readonly activeOffers: number;
+  readonly coursesWithSales: number;
+}
+
+/**
+ * External contract DTO from tpi-market: GET /api/market/courses/{courseId}/sales/summary
+ * (`CourseSalesSummaryDto`). The same counters as the platform summary for one course, without
+ * `status` or `coursesWithSales`. It also carries `offers` and `failures`, not shown yet.
+ */
+export interface MarketCourseSalesSummaryDto {
+  readonly courseId: string;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly totalCoinsSpent: number;
+  readonly confirmedOrders: number;
+  readonly failedOrders: number;
 }
 
 export interface CourseMetricsData {
@@ -119,13 +146,18 @@ export interface AccountingMetricsData {
   readonly cohortsWithAccounts: number | null;
 }
 
+/**
+ * Market figures of the period. A `null` figure is "not available": the backend did not report it,
+ * which is not the same as 0. With `status` `NO_DATA` no purchase closed in the period and the
+ * page shows an empty state instead of the counters.
+ */
 export interface MarketMetricsData {
-  readonly coursesWithSales: number;
-  readonly totalSales: number;
-  readonly confirmedOrders: number;
-  readonly failedOrders: number;
-  readonly grossRevenue: number;
-  readonly activeOffers: number;
+  readonly status: MarketSalesDataStatus;
+  readonly coursesWithSales: number | null;
+  /** Coins spent on the confirmed purchases of the period (`total_coins_spent`). */
+  readonly coinsSpent: number | null;
+  readonly confirmedOrders: number | null;
+  readonly failedOrders: number | null;
   readonly orderStatusDistribution: readonly { readonly label: string; readonly value: number }[];
 }
 

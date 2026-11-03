@@ -254,6 +254,13 @@ interface EditorState {
   /** HU122: the types a new question went through, each with its own form and what it holds. */
   visited: TheoryItemType[];
   fieldErrors: FieldErrors;
+  /**
+   * A new question written from the bank drawer: it is created in the bank at once, in the background,
+   * and added to the quiz, instead of waiting for the quiz to be saved as a unique question.
+   */
+  intoBank?: boolean;
+  /** A question that could not be created, put back so the professor can fix it and send it again. */
+  seed?: TheoryItemRequest;
 }
 
 /** The steps of the composition, in order. */
@@ -590,6 +597,21 @@ export class ComposeQuizPageComponent {
   readonly pendingNavigation = signal<PendingNavigation>(null);
   /** The bank drawer; the bank is fetched only while it is open. */
   readonly bankOpen = signal(false);
+  /** Questions being created in the bank from the drawer: the professor keeps writing meanwhile. */
+  readonly bankCreating = signal(0);
+  /** The last question of the drawer that could not be created, in words; empty when none. */
+  readonly bankCreateError = signal('');
+  /** The last question the drawer added to the quiz, so the editor that stays open can say so. */
+  readonly bankAdded = signal('');
+  /** The last question the bank refused, with what the backend said of its fields, to write it again. */
+  readonly bankFailed = signal<{ request: TheoryItemRequest; fieldErrors: FieldErrors } | null>(
+    null,
+  );
+  /** The form of a new category in the drawer. */
+  readonly categoryFormOpen = signal(false);
+  readonly categoryName = signal('');
+  readonly categoryBusy = signal(false);
+  readonly categoryError = signal('');
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
@@ -997,7 +1019,7 @@ export class ComposeQuizPageComponent {
       locked: selection.locked,
       pointsHidden: this.randomDraw(),
       excludedFromDraw: this.drawExcluded().includes(index + 1),
-      pendingBankWrite: selection.kind === 'draft' || !!selection.request,
+      pendingBankWrite: selection.kind === 'bank' && !!selection.request,
     }));
   });
 
@@ -1139,6 +1161,12 @@ export class ComposeQuizPageComponent {
       : null;
   });
 
+  /** The question put back after the bank refused it: the form of its type starts from it. */
+  readonly editorSeed = computed<TheoryItem | null>(() => {
+    const seed = this.editor()?.seed;
+    return seed ? itemFromRequest(seed) : null;
+  });
+
   /** Whether the bank question the editor opened failed to load, so it can be retried. */
   readonly editorLoadFailed = computed(() => {
     const state = this.editor();
@@ -1173,6 +1201,10 @@ export class ComposeQuizPageComponent {
       if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
     });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    // A category error belongs to the form that showed it: closing the form or the drawer drops it.
+    effect(() => {
+      if (!this.categoryFormOpen() || !this.bankOpen()) this.categoryError.set('');
+    });
     effect(() => {
       this.i18n.lang();
       // Embedded, the page that holds it names the tab.
@@ -1272,10 +1304,30 @@ export class ComposeQuizPageComponent {
 
   // ── Bank ────────────────────────────────────────────────────────────
 
-  /** A new question from the bank drawer: the drawer gives way to the editor. */
+  /** A new question from the bank drawer: the editor opens over it, and the drawer stays. */
   createFromBank(): void {
-    this.bankOpen.set(false);
-    this.openNewQuestion();
+    this.openEditor({ key: null, type: null, visited: [], fieldErrors: {}, intoBank: true });
+  }
+
+  /** Creates a category of the professor from the bank drawer, keeping the drawer open. */
+  createCategory(name: string): void {
+    this.categoryError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.create(name).subscribe({
+      next: () => {
+        this.categoryBusy.set(false);
+        this.categoryName.set('');
+        this.categoryFormOpen.set(false);
+      },
+      error: (error: unknown) => {
+        this.categoryBusy.set(false);
+        this.categoryError.set(
+          parseBackendError(this.i18n, error).fieldErrors['name'] ??
+            errorCodeMessage(error, this.i18n) ??
+            this.i18n.t('theoryBankUi.categories.saveFailed'),
+        );
+      },
+    });
   }
 
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */
@@ -1609,6 +1661,23 @@ export class ComposeQuizPageComponent {
       return;
     }
     const request = form.buildRequest();
+    if (state.key === null && state.intoBank) {
+      const cohortId = this.savingContext().courseCohortId;
+      if (!cohortId) {
+        this.editorProblems.set([this.i18n.t('myQuiz.save.needsCourse')]);
+        return;
+      }
+      this.createInBank(request, cohortId);
+      // The editor stays on screen, blank, for the next question: the bank is not shown again.
+      this.openEditor({
+        key: null,
+        type: state.type,
+        visited: [state.type],
+        fieldErrors: {},
+        intoBank: true,
+      });
+      return;
+    }
     if (state.key === null) {
       const draft: DraftSelection = {
         kind: 'draft',
@@ -1634,10 +1703,64 @@ export class ComposeQuizPageComponent {
     this.closeEditor();
   }
 
+  /** Opens the editor again with the question the bank refused, so it is not written from scratch. */
+  recoverFailedQuestion(): void {
+    const failed = this.bankFailed();
+    if (!failed) return;
+    this.bankFailed.set(null);
+    this.bankCreateError.set('');
+    this.openEditor({
+      key: null,
+      type: failed.request.type,
+      visited: [failed.request.type],
+      fieldErrors: failed.fieldErrors,
+      intoBank: true,
+      seed: failed.request,
+    });
+  }
+
+  /**
+   * Creates a question of the bank in the background and adds it to the quiz once it is saved, so
+   * the professor can write the next one without waiting.
+   * @param request the question as written
+   * @param cohortId the course whose bank it goes to
+   */
+  private createInBank(request: TheoryItemRequest, cohortId: string): void {
+    const requestedChallengeId = this.challengeId();
+    this.bankCreateError.set('');
+    this.bankFailed.set(null);
+    this.bankCreating.update(count => count + 1);
+    this.bankService
+      .createItem(request, cohortId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: item => {
+          this.bankCreating.update(count => count - 1);
+          if (this.challengeId() !== requestedChallengeId) return;
+          this.addItems([item]);
+          this.bank.reload();
+          this.bankAdded.set(statementText(request.statement).trim());
+        },
+        error: (error: unknown) => {
+          this.bankCreating.update(count => count - 1);
+          this.bankFailed.set({
+            request,
+            fieldErrors: parseBackendError(this.i18n, error).fieldErrors,
+          });
+          this.bankCreateError.set(
+            this.i18n.t('myQuiz.bank.createFailed', {
+              statement: statementText(request.statement).trim(),
+            }),
+          );
+        },
+      });
+  }
+
   closeEditor(): void {
     this.editor.set(null);
     this.editorProblems.set([]);
     this.editorDiscardPending.set(false);
+    this.bankAdded.set('');
   }
 
   /**
@@ -2134,7 +2257,7 @@ export class ComposeQuizPageComponent {
               const request = withConfirmation(write);
               const api$ =
                 write.kind === 'create'
-                  ? this.bankService.createItem(request, write.cohortId)
+                  ? this.bankService.createItem({ ...request, inBank: false }, write.cohortId)
                   : this.bankService.updateItem(write.itemId, request);
               return api$.pipe(
                 tap(item => this.replaceWithSaved(write.key, item)),
@@ -2247,7 +2370,7 @@ export class ComposeQuizPageComponent {
 
   // ── Internals ───────────────────────────────────────────────────────
 
-  private addItems(items: readonly TheoryItemSummary[]): void {
+  private addItems(items: readonly TheoryItemBase[]): void {
     const fresh = items.filter(
       (item, index) =>
         !this.isSelected(item.itemVersionId) &&

@@ -1,19 +1,12 @@
 :host {
   display: grid;
-  gap: var(--page-gap);
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .page-head {
   display: grid;
   gap: var(--space-2);
-}
-
-/* The help sits beside the heading, never inside it, as on the other AI consumption screens. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 .lead,
@@ -30,9 +23,9 @@
   gap: var(--space-4);
 }
 
+/* The course picker sits in the shared head, to the right of the heading. */
 .picker {
-  flex: 1 1 18rem;
-  min-width: 0;
+  inline-size: min(18rem, 100%);
 }
 
 .period {
@@ -102,4 +95,11 @@
 
 .policy-note {
   margin-block-start: var(--space-3);
+}
+
+/* A section heading and its help button side by side; the row never shrinks under the button. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }

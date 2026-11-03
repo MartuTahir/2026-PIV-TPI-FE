@@ -182,6 +182,7 @@ interface Editing extends Pick<
   challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  repositoryContentId?: string;
   difficulty?: Difficulty;
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
   richContentFormat?: 'html' | 'markdown';
@@ -1449,6 +1450,7 @@ export class RoadmapSectionNodesComponent {
       url: resource.url ?? '',
       isMandatory: true,
       contentId: resource.id,
+      repositoryContentId: resource.repository ? resource.id : undefined,
     });
   }
 
@@ -1894,6 +1896,10 @@ export class RoadmapSectionNodesComponent {
       challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      repositoryContentId: this.resources().find(resource => resource.id === node.contentId)
+        ?.repository
+        ? node.contentId
+        : undefined,
       difficulty: node.difficulty,
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,

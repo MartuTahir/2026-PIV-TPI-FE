@@ -56,7 +56,7 @@ describe('KeyFundsTableComponent', () => {
   it('rows_orderedByProviderThenByName', () => {
     render([GROQ_B, ANTHROPIC, GROQ_A]);
 
-    expect(fixture.componentInstance.rows().map(row => row['id'])).toEqual(['z', 'a', 'b']);
+    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['z', 'a', 'b']);
   });
 
   it('row_showsScopeAmountsAndTheLastLoad', () => {
@@ -75,34 +75,29 @@ describe('KeyFundsTableComponent', () => {
     render([{ ...GROQ_B, periodSpentUsd: '1.2500' }, ANTHROPIC]);
 
     const rows = fixture.componentInstance.rows();
-    expect(fixture.componentInstance.columns().map(column => column.key)).toContain('periodSpent');
-    expect(rows.find(row => row['id'] === 'b')?.['periodSpent']).toMatch(/US\$\s?1,25/);
-    expect(rows.find(row => row['id'] === 'z')?.['periodSpent']).toMatch(/US\$\s?0,00/);
+    expect(rows.find(row => row.id === 'b')?.periodSpent).toMatch(/US\$\s?1,25/);
+    expect(rows.find(row => row.id === 'z')?.periodSpent).toMatch(/US\$\s?0,00/);
   });
 
   it('row_spentAndNeverLoaded_isRedAndSaysSo', () => {
     const host = render([GROQ_A]);
 
-    expect(host.querySelector('.remaining.spent')).not.toBeNull();
+    expect(host.querySelector('.amount.spent')).not.toBeNull();
     expect(host.textContent).toContain('Sin cargar');
     expect(host.textContent).toContain('Curso');
   });
 
-  it('rowActions_areTheTablesOwnMenu_andAskForThatLoadOnThatKey', () => {
+  it('rowActions_areAMenuPerKey_andAskForThatLoadOnThatKey', () => {
     const host = render([GROQ_B]);
     const asked: KeyFundsRequest[] = [];
     fixture.componentInstance.loadRequest.subscribe(request => asked.push(request));
 
-    expect(host.querySelector('.actions-cell')).toBeNull();
     expect(host.querySelectorAll('generic-dropdown').length).toBe(1);
     expect(fixture.componentInstance.menuItems().map(action => action.id)).toEqual([
       'TOP_UP',
       'SET',
     ]);
-    fixture.componentInstance.onAction(
-      fixture.componentInstance.rows()[0],
-      fixture.componentInstance.menuItems()[1],
-    );
+    fixture.componentInstance.pick('b', 'SET');
 
     expect(asked).toEqual([{ credential: GROQ_B, kind: 'SET' }]);
   });
@@ -121,6 +116,22 @@ describe('KeyFundsTableComponent', () => {
       { credential: GROQ_A, kind: 'TOP_UP' },
       { credential: GROQ_B, kind: 'SET' },
     ]);
+  });
+
+  it('columnTitle_clicked_ordersTheKeysAndFlipsOnTheSecondClick', () => {
+    const host = render([GROQ_B, ANTHROPIC, GROQ_A]);
+    const title = (): HTMLButtonElement =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('app-sort-header button')).find(button =>
+        button.textContent?.includes('Restante'),
+      )!;
+
+    title().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['a', 'z', 'b']);
+
+    title().click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['z', 'b', 'a']);
   });
 
   it('menu_offersAgregarAndCorregir', () => {
