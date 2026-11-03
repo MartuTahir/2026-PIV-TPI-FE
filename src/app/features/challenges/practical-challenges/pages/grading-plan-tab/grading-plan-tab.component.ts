@@ -674,6 +674,25 @@ export class GradingPlanTabComponent {
     }));
   }
 
+  /** Which evaluation the teacher is about to take out of the plan; null when none. */
+  readonly removalIndex = signal<number | null>(null);
+
+  /** Asks first: taking an evaluation out also drops what was written in it. */
+  askRemoveItem(index: number): void {
+    if (!this.draft() || this.saving()) return;
+    this.removalIndex.set(index);
+  }
+
+  confirmRemoveItem(): void {
+    const index = this.removalIndex();
+    this.removalIndex.set(null);
+    if (index !== null) this.removeItem(index);
+  }
+
+  cancelRemoveItem(): void {
+    this.removalIndex.set(null);
+  }
+
   removeItem(index: number): void {
     const draft = this.draft();
     if (!draft || this.saving()) return;

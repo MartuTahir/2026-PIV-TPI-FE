@@ -6812,6 +6812,8 @@
       "cohortFailedTitle": "Não foi possível carregar o curso",
       "cohortFailedPublish": "Sem isso não sabemos se você pode publicar ofertas aqui.",
       "cohortFailedEdit": "Sem isso não sabemos se você pode editar ofertas aqui.",
+      "cohortFailedStore": "Sem isso não sabemos se você pode publicar, pausar ou editar ofertas aqui.",
+      "cohortFailedAuctions": "Sem isso não sabemos se você pode criar ou editar leilões aqui.",
       "loadingTemplates": "Carregando modelos...",
       "loadingCohort": "Carregando o curso...",
       "templatesFailedTitle": "Não conseguimos carregar os templates",
@@ -7026,6 +7028,7 @@
       "wallet": {
         "available": "{{ n }} disponíveis",
         "reserved": "{{ n }} reservadas",
+        "failed": "Não foi possível ler o seu saldo.",
         "tooltip": "As moedas reservadas estão retidas por compras em andamento e por seus lances abertos em leilões. Voltam aos seus disponíveis se a compra falhar ou se seu lance não vencer."
       },
       "coins": "{{ n }} moedas"
@@ -8734,6 +8737,9 @@
       "openError": "Não foi possível abrir a conversa de suporte."
     },
     "panel": {
+      "partial": {
+        "message": "Não foi possível ler alguns cursos, então podem faltar pessoas ou salas na lista."
+      },
       "title": "Mensagens",
       "triggerUnread": "Chat, {{ count }} não lidas",
       "back": "Voltar à lista",
@@ -8877,6 +8883,7 @@
       "invitedTo": "Convidou você para {{ group }}",
       "wantsToWrite": "Quer enviar uma mensagem a você",
       "someone": "Alguém",
+      "loadFailed": "Não foi possível ler suas solicitações, então a lista pode estar incompleta.",
       "acceptInvitationFrom": "Aceitar o convite de {{ name }}",
       "declineInvitationFrom": "Rejeitar o convite de {{ name }}",
       "acceptRequestFrom": "Aceitar o pedido de {{ name }}",
@@ -8891,6 +8898,7 @@
       }
     },
     "compose": {
+      "back": "Voltar",
       "write": "Escrever",
       "createGroup": "Criar grupo",
       "sent": "Você enviou uma solicitação para {{ name }}",
@@ -26893,7 +26901,12 @@
         "priority": "Prioridade",
         "priorityHint": "Número inteiro a partir de 1. As mais altas são corrigidas primeiro.",
         "noParams": "Esta avaliação não tem parâmetros para configurar.",
-        "remove": "Remover do plano"
+        "remove": "Remover do plano",
+        "removeConfirm": {
+          "title": "Remover do plano?",
+          "message": "Esta avaliação sai do plano e o que você escreveu nela é perdido.",
+          "confirm": "Remover"
+        }
       },
       "prompt": {
         "title": "Prompt da IA",
@@ -28733,6 +28746,7 @@
         "eyebrow": "Áudio no aplicativo",
         "title": "Alertas sonoros",
         "enabled": "Sons ativados",
+        "loadFailed": "Não foi possível ler suas preferências de som, então não sabemos como você as salvou.",
         "disabled": "Sons silenciados",
         "switchLabel": "Alternar alertas sonoros de notificação"
       },
@@ -31491,6 +31505,23 @@
     "save": "Salvar rubrica",
     "saving": "Salvando…",
     "discard": "Descartar alterações",
+    "confirm": {
+      "discard": {
+        "title": "Descartar as alterações?",
+        "message": "Você perde as alterações feitas na rubrica desde a última vez que a salvou.",
+        "confirm": "Descartar"
+      },
+      "criterion": {
+        "title": "Remover o critério?",
+        "message": "O critério sai da rubrica e o que você escreveu nele é perdido.",
+        "confirm": "Remover"
+      },
+      "section": {
+        "title": "Remover a seção?",
+        "message": "A seção sai das instruções e o que você escreveu nela é perdido.",
+        "confirm": "Remover"
+      }
+    },
     "notConfiguredTitle": "Este desafio ainda não tem uma rubrica LLM",
     "notConfiguredBody": "Partimos do template editável do sistema. Revise-o e salve para criar a primeira versão.",
     "evaluator": {

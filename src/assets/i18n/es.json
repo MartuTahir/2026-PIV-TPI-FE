@@ -6818,6 +6818,8 @@
       "cohortFailedTitle": "No pudimos cargar el curso",
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
       "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
+      "cohortFailedStore": "Sin eso no sabemos si podés publicar, pausar o editar ofertas acá.",
+      "cohortFailedAuctions": "Sin eso no sabemos si podés crear o editar subastas acá.",
       "loadingTemplates": "Cargando plantillas...",
       "loadingCohort": "Cargando el curso...",
       "templatesFailedTitle": "No pudimos cargar las plantillas",
@@ -7032,6 +7034,7 @@
       "wallet": {
         "available": "{{ n }} disponibles",
         "reserved": "{{ n }} reservadas",
+        "failed": "No pudimos leer tu saldo.",
         "tooltip": "Las monedas reservadas están retenidas por compras en proceso y por tus ofertas abiertas en subastas. Vuelven a tus disponibles si la compra falla o si tu oferta no gana."
       },
       "coins": "{{ n }} monedas"
@@ -8740,6 +8743,9 @@
       "openError": "No se pudo abrir la conversación de soporte."
     },
     "panel": {
+      "partial": {
+        "message": "No pudimos leer algunos cursos, así que pueden faltar personas o salas en la lista."
+      },
       "title": "Mensajes",
       "triggerUnread": "Chat, {{ count }} sin leer",
       "back": "Volver a la lista",
@@ -8883,6 +8889,7 @@
       "invitedTo": "Te invitó a {{ group }}",
       "wantsToWrite": "Quiere enviarte un mensaje",
       "someone": "Alguien",
+      "loadFailed": "No pudimos leer tus solicitudes, así que la lista puede estar incompleta.",
       "acceptInvitationFrom": "Aceptar invitación de {{ name }}",
       "declineInvitationFrom": "Rechazar invitación de {{ name }}",
       "acceptRequestFrom": "Aceptar solicitud de {{ name }}",
@@ -8897,6 +8904,7 @@
       }
     },
     "compose": {
+      "back": "Volver",
       "write": "Escribir",
       "createGroup": "Crear grupo",
       "sent": "Le enviaste una solicitud a {{ name }}",
@@ -26899,7 +26907,12 @@
         "priority": "Prioridad",
         "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
         "noParams": "Esta evaluación no tiene parámetros para configurar.",
-        "remove": "Quitar del plan"
+        "remove": "Quitar del plan",
+        "removeConfirm": {
+          "title": "¿Quitar del plan?",
+          "message": "Se quita esta evaluación del plan y se pierde lo que escribiste en ella.",
+          "confirm": "Quitar"
+        }
       },
       "prompt": {
         "title": "Prompt de la IA",
@@ -28607,6 +28620,7 @@
         "eyebrow": "Audio in-app",
         "title": "Alertas Sonoras",
         "enabled": "Sonidos habilitados",
+        "loadFailed": "No pudimos leer tus preferencias de sonido, así que no sabemos cómo las tenés guardadas.",
         "disabled": "Sonidos silenciados",
         "switchLabel": "Alternar alertas sonoras de notificaciones"
       },
@@ -31365,6 +31379,23 @@
     "save": "Guardar rúbrica",
     "saving": "Guardando…",
     "discard": "Descartar cambios",
+    "confirm": {
+      "discard": {
+        "title": "¿Descartar los cambios?",
+        "message": "Se pierden los cambios que hiciste en la rúbrica desde la última vez que la guardaste.",
+        "confirm": "Descartar"
+      },
+      "criterion": {
+        "title": "¿Quitar el criterio?",
+        "message": "Se quita el criterio de la rúbrica y se pierde lo que escribiste en él.",
+        "confirm": "Quitar"
+      },
+      "section": {
+        "title": "¿Quitar la sección?",
+        "message": "Se quita la sección de las instrucciones y se pierde lo que escribiste en ella.",
+        "confirm": "Quitar"
+      }
+    },
     "notConfiguredTitle": "Este desafío todavía no tiene rúbrica LLM",
     "notConfiguredBody": "Partimos de la plantilla editable del sistema. Revisala y guardala para crear la primera versión.",
     "evaluator": {

@@ -6818,6 +6818,8 @@
       "cohortFailedTitle": "We could not load the cohort",
       "cohortFailedPublish": "Without it we do not know whether you can publish offers here.",
       "cohortFailedEdit": "Without it we do not know whether you can edit offers here.",
+      "cohortFailedStore": "Without it we do not know whether you can publish, pause or edit offers here.",
+      "cohortFailedAuctions": "Without it we do not know whether you can create or edit auctions here.",
       "loadingTemplates": "Loading templates...",
       "loadingCohort": "Loading the cohort...",
       "templatesFailedTitle": "We could not load the templates",
@@ -7032,6 +7034,7 @@
       "wallet": {
         "available": "{{ n }} available",
         "reserved": "{{ n }} reserved",
+        "failed": "We could not read your balance.",
         "tooltip": "Reserved coins are held by purchases in progress and by your open bids in auctions. They go back to your available coins if the purchase fails or your bid does not win."
       },
       "coins": "{{ n }} coins"
@@ -8740,6 +8743,9 @@
       "openError": "Could not open the support conversation."
     },
     "panel": {
+      "partial": {
+        "message": "We could not read some courses, so people or rooms may be missing from the list."
+      },
       "title": "Messages",
       "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
@@ -8883,6 +8889,7 @@
       "invitedTo": "Invited you to {{ group }}",
       "wantsToWrite": "Wants to send you a message",
       "someone": "Someone",
+      "loadFailed": "We could not read your requests, so the list may be incomplete.",
       "acceptInvitationFrom": "Accept the invitation from {{ name }}",
       "declineInvitationFrom": "Decline the invitation from {{ name }}",
       "acceptRequestFrom": "Accept the request from {{ name }}",
@@ -8897,6 +8904,7 @@
       }
     },
     "compose": {
+      "back": "Back",
       "write": "Write",
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
@@ -26899,7 +26907,12 @@
         "priority": "Priority",
         "priorityHint": "Whole number from 1. Higher ones are graded first.",
         "noParams": "This evaluation has no parameters to configure.",
-        "remove": "Remove from the plan"
+        "remove": "Remove from the plan",
+        "removeConfirm": {
+          "title": "Remove it from the plan?",
+          "message": "This evaluation leaves the plan and what you wrote in it is lost.",
+          "confirm": "Remove"
+        }
       },
       "prompt": {
         "title": "AI prompt",
@@ -28607,6 +28620,7 @@
         "eyebrow": "In-app audio",
         "title": "Sound Alerts",
         "enabled": "Sounds enabled",
+        "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
         "switchLabel": "Toggle notification sound alerts"
       },
@@ -31365,6 +31379,23 @@
     "save": "Save rubric",
     "saving": "Saving…",
     "discard": "Discard changes",
+    "confirm": {
+      "discard": {
+        "title": "Discard the changes?",
+        "message": "You lose the changes you made to the rubric since you last saved it.",
+        "confirm": "Discard"
+      },
+      "criterion": {
+        "title": "Remove the criterion?",
+        "message": "The criterion leaves the rubric and what you wrote in it is lost.",
+        "confirm": "Remove"
+      },
+      "section": {
+        "title": "Remove the section?",
+        "message": "The section leaves the instructions and what you wrote in it is lost.",
+        "confirm": "Remove"
+      }
+    },
     "notConfiguredTitle": "This challenge has no LLM rubric yet",
     "notConfiguredBody": "The editable system template is loaded below. Review it and save it to create the first version.",
     "evaluator": {
