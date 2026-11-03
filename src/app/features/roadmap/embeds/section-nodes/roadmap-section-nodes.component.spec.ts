@@ -329,6 +329,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.editing()).toBeNull();
   });
 
+  it('tells the teacher the course is still loading instead of doing nothing', () => {
+    const { fixture } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+    vi.spyOn(store(), 'courseCohortId').mockReturnValue(null);
+
+    component.addChallenge();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(errorToast).toHaveBeenCalledWith(expect.stringContaining('cargando'));
+  });
+
   it('takes «Añadir contenido → Desafío» to the challenge page of the unit, with the way back', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;
@@ -1683,6 +1696,30 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(other.name);
     expect(connections.get(required.id)?.dependents).toContain(dependent.name);
     expect(text(fixture)).not.toContain('Conexiones');
+  });
+
+  it('reads a combined rule with its «or», not as a list that looks like «all»', () => {
+    const sections = store().sections();
+    const owner = sections.find(
+      section => section.activities.filter(isEditableActivity).length >= 2,
+    );
+    const other = sections.find(section => section.id !== owner?.id);
+    if (!owner || !other) throw new Error('the seed needs two sections and two nodes');
+    const [required, dependent] = owner.activities.filter(isEditableActivity);
+    const join = (op: 'AND' | 'OR'): string => {
+      dependent.rule = {
+        op,
+        operands: [
+          { elementId: required.id, elementType: 'NODE' },
+          { elementId: other.id, elementType: 'SECTION' },
+        ],
+      };
+      const fixture = mount(owner.name);
+      return fixture.componentInstance.savedConnections().get(dependent.id)?.ruleText ?? '';
+    };
+
+    expect(join('OR')).toBe(`Requiere: ${required.name} o ${other.name}`);
+    expect(join('AND')).toBe(`Requiere: ${required.name} y ${other.name}`);
   });
 
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {

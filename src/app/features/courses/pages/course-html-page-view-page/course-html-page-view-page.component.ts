@@ -11,6 +11,7 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import { CourseHtmlPageService } from '../../data-access/course-html-page.service';
 import { isHtmlPage } from '../../data-access/html-page';
 import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame.component';
+import { MarkContentReadComponent } from '../mark-content-read/mark-content-read.component';
 
 /**
  * An HTML page of the course as the students see it: a web page inside a sandboxed frame, with no
@@ -19,7 +20,14 @@ import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame
 @Component({
   selector: 'app-course-html-page-view-page',
   standalone: true,
-  imports: [BackLinkComponent, ErrorStateComponent, GenericSkeleton, HtmlPageFrameComponent, TPipe],
+  imports: [
+    BackLinkComponent,
+    ErrorStateComponent,
+    GenericSkeleton,
+    HtmlPageFrameComponent,
+    MarkContentReadComponent,
+    TPipe,
+  ],
   template: `
     <section class="page" aria-labelledby="html-page-view-title">
       @if (cohortId(); as cohort) {
@@ -29,7 +37,10 @@ import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame
         />
       }
       @if (page.hasValue() && content(); as current) {
-        <h1 id="html-page-view-title" class="title">{{ current.title }}</h1>
+        <header class="header">
+          <h1 id="html-page-view-title" class="title">{{ current.title }}</h1>
+          <app-mark-content-read [courseCohortId]="cohortId()" [contentId]="current.id" />
+        </header>
         <app-html-page-frame [document]="page.value()" [label]="current.title" />
       } @else if (failed()) {
         <h1 id="html-page-view-title" class="tpi-sr-only">
@@ -60,6 +71,14 @@ import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame
       flex-direction: column;
       gap: var(--space-4);
       min-width: 0;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
     }
 
     .title {

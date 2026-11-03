@@ -1642,7 +1642,7 @@
       "fields": "Verifique os campos marcados e tente novamente.",
       "settings": "Revise as configurações avançadas e tente novamente.",
       "title": "O título deve ter entre 1 e 100 caracteres.",
-      "description": "A descrição pode ter até 500 caracteres.",
+      "description": "A descrição pode ter até 20.000 caracteres.",
       "type": "Selecione um tipo de desafio na lista.",
       "difficulty": "Selecione uma dificuldade na lista.",
       "retries": "Revise a quantidade de novas tentativas e insira outro valor.",
@@ -2588,6 +2588,10 @@
         "gitFetch": {
           "name": "Download do Git",
           "help": "O proxy do Git registrou que o ambiente baixou alterações do repositório. É atividade técnica habitual e, por si só, não indica ajuda externa."
+        },
+        "browserConsoleLog": {
+          "name": "Mensagens do console da pré-visualização",
+          "help": "O aplicativo informou as mensagens que a página do aluno escreveu no console (por exemplo com console.log), encurtadas, sem segredos e agrupadas por repetição. Mostra o que a página imprimiu; não mostra o que o aluno digitou nas ferramentas de desenvolvimento nem prova uso indevido por si só."
         }
       },
       "values": {
@@ -3041,6 +3045,42 @@
           "textHash": "Hash de texto",
           "copyNote": "A cópia preserva o arquivo, o intervalo e o tamanho; não salva o texto copiado.",
           "truncatedNote": "O texto salvo está truncado: apenas uma parte foi preservada."
+        },
+        "preview": {
+          "destination": "Destino",
+          "protocol": "Protocolo",
+          "attempts": "Tentativas",
+          "surface": "Onde ocorreu",
+          "surfacePreview": "Pré-visualização da aplicação do aluno",
+          "egressNote": "A pré-visualização só pode carregar a aplicação do próprio desafio. Isto mostra o destino que tentou alcançar; o caminho e o conteúdo da requisição não são guardados.",
+          "devtools": "Ferramentas de desenvolvimento",
+          "devtoolsOpen": "Abertas na pré-visualização",
+          "devtoolsClosed": "Fechadas",
+          "devtoolsNote": "Com as ferramentas abertas o aluno pode alterar a página ao vivo sem tocar no código. A nota vem dos testes do commit entregue, não de como a pré-visualização se via.",
+          "errors": "Erros no console",
+          "warnings": "Avisos no console",
+          "mostFrequent": "Erros mais frequentes",
+          "window": "Pré-visualização",
+          "windowOpen": "Aberta",
+          "windowClosed": "Fechada",
+          "port": "Porta do servidor",
+          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. O que o aluno digita ou executa nas ferramentas de desenvolvimento não é registrado; as mensagens que a página escreve no console aparecem no seu próprio evento quando o aluno aceitou o consentimento 5 ou posterior.",
+          "logTitle": "Mensagens do console",
+          "logNote": "Só aparecem as mensagens que a página escreveu. O que o aluno digita no console das ferramentas de desenvolvimento não é registrado se não fizer a página imprimir algo, então uma lista vazia não significa que não executou nada.",
+          "logDropped": "{{ count }} mensagens a mais não couberam neste registro.",
+          "logColumns": {
+            "level": "Nível",
+            "message": "Mensagem",
+            "count": "Vezes",
+            "origin": "Origem"
+          },
+          "logLevels": {
+            "log": "Registro",
+            "info": "Info",
+            "warn": "Aviso",
+            "error": "Erro",
+            "debug": "Depuração"
+          }
         }
       },
       "values": {
@@ -3084,6 +3124,9 @@
           "autoPeriodic": "Envio automático periódico",
           "submit": "Envio da entrega"
         }
+      },
+      "flagged": {
+        "title": "Por que este evento foi marcado"
       }
     },
     "attempts": {
@@ -3167,7 +3210,17 @@
           "thisAttempt": "Esta tentativa",
           "otherAttempt": "A outra tentativa",
           "noText": "O texto deste trecho não está disponível.",
-          "lines": "{{ file }}, linhas {{ from }} a {{ to }}"
+          "lines": "{{ file }}, linhas {{ from }} a {{ to }}",
+          "otherStudent": "Outro aluno do curso",
+          "matched": "O que coincide para o comparador (nomes, textos e números contam igual):"
+        },
+        "how": {
+          "title": "O que realmente compara",
+          "normalized": "Antes de comparar, o código é normalizado: nomes de variáveis, textos e números contam como iguais, e comentários e formatação são ignorados.",
+          "structure": "O que sobra é a estrutura: palavras-chave e símbolos, como chaves, dois-pontos e ponto e vírgula. Por isso dois blocos podem parecer semelhantes mesmo com texto diferente, por exemplo duas listas de variáveis CSS.",
+          "starter": "O que veio no código inicial do desafio é descartado, porque todos o receberam.",
+          "score": "A porcentagem é a proporção de impressões dessa estrutura que as duas entregas têm em comum (coeficiente de Dice). Cada fragmento é uma zona onde coincidem.",
+          "limit": "Áreas de HTML e CSS costumam coincidir pela forma e não por cópia: leia o fragmento antes de dar peso. Não prova quem copiou de quem."
         }
       },
       "provenance": {
@@ -3204,13 +3257,23 @@
           "chars": "Caracteres",
           "percent": "Percentual"
         },
-        "caption": "Como o código da tentativa apareceu, por origem estimada"
+        "caption": "Como o código da tentativa apareceu, por origem estimada",
+        "level": {
+          "warning": {
+            "title": "Boa parte do código não apareceu digitada",
+            "description": "{{ percent }} % do código apareceu por colagem, parecido com uma resposta do tutor ou sem explicação. Vale ver a linha do tempo para entender de onde veio."
+          },
+          "danger": {
+            "title": "Quase todo o código não apareceu digitado",
+            "description": "{{ percent }} % do código apareceu por colagem, parecido com uma resposta do tutor ou sem explicação. É um sinal para revisar, não uma prova de uso indevido."
+          }
+        }
       },
       "work": {
         "title": "Como o código foi sendo montado",
         "note": "Mostra quanto código o aluno adicionou ao longo do tempo, sem contar o código inicial do desafio, e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
         "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
-        "legend": "Linha tracejada: colagem ou bloco inserido de uma vez. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em um ponto da linha ou em uma colagem da lista para ir a esse evento.",
+        "legend": "Bolha rosa: colagem ou bloco inserido de uma vez; quanto maior, mais linhas trouxe. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em uma bolha ou em uma colagem da lista para ir a esse evento. O eixo horizontal segue a ordem das mudanças e não o relógio: uma pausa longa não ocupa espaço e um bloco que chega de uma vez é uma subida íngreme.",
         "lines": "Linhas adicionadas",
         "paste": "Colagem",
         "insertion": "Bloco inserido",
@@ -3228,9 +3291,25 @@
         "empty": {
           "title": "Sem mudanças de código nem saídas do app",
           "description": "Esta tentativa não registrou mudanças de arquivos, colagens nem mudanças de foco."
-        }
+        },
+        "columns": {
+          "when": "Quando",
+          "duration": "Fora do app",
+          "kind": "Tipo",
+          "file": "Arquivo",
+          "lines": "Linhas"
+        },
+        "stillAway": "{{ duration }}, até o último evento lido",
+        "kindPaste": "Colagem",
+        "kindInsertion": "Bloco inserido"
       },
       "hint": "Mais informações"
+    },
+    "flagNotice": {
+      "summary": "{{ count }} sinais para revisar nesta tentativa. O motivo de cada um está no seu evento da linha do tempo.",
+      "viewFlagged": "Ver só os eventos marcados",
+      "filtering": "Mostrando só os {{ count }} eventos marcados com um sinal.",
+      "clear": "Ver todos os eventos"
     }
   },
   "teacherCatalog": {
@@ -3656,7 +3735,6 @@
     "description": "Ele é salvo como HTML. A prévia mostra como ficará nos Desafios; scripts, <style> e imagens são removidos.",
     "challengeCard": "O que é e quando é entregue",
     "rulesCard": "Como é corrigido e o que ganha",
-    "hiddenFormat": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
     "ariaLabel": "Ajuda sobre: {{ field }}",
     "names": {
       "approvalThreshold": "Pontuação mínima para aprovação"
@@ -18265,6 +18343,8 @@
       "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}"
     },
     "resourceList": {
+      "markRead": "Marcar como lido",
+      "markReadAria": "Marcar {{ title }} como lido",
       "loading": "Carregando recursos...",
       "aria": "Recursos da seção",
       "title": "Recursos",
@@ -24177,6 +24257,7 @@
     "profiles": {
       "heading": "Perfis de desafio",
       "consume": "Consome vida",
+      "free": "Não consome vida",
       "recovery": "Recuperação de vida",
       "exam": "Tipo exame",
       "examHint": "Deixa o nó pronto para ser realizado: 90 minutos, janela de 3 horas a partir de agora, sem tentativas, dificuldade alta, sem IA e sem itens. Depois você pode alterar cada valor."
@@ -24462,6 +24543,7 @@
     "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
+    "courseNotLoaded": "O curso ainda está carregando. Tente novamente em alguns segundos.",
     "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso",
     "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso",
     "removeResourceConfirmTitle": "Excluir este material?",
@@ -24798,6 +24880,7 @@
     }
   },
   "requirementsPicker": {
+    "pickedNodeCount": "{{ n }} selecionados",
     "subtitleNode": "Defina o que o aluno deve concluir antes de entrar.",
     "subtitleUnit": "Defina o que o aluno deve concluir antes de entrar.",
     "back": "Voltar",
@@ -25233,6 +25316,12 @@
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
+    "blocked": {
+      "message": "Seus itens equipados não entram neste desafio, então você entra sem itens.",
+      "listLabel": "Itens bloqueados pelo desafio",
+      "badge": "Bloqueado pelo desafio",
+      "note": "O desafio não permite estes itens: eles continuam equipados e não são gastos."
+    },
     "unknown": {
       "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
     },
@@ -32699,9 +32788,8 @@
       "retriesLabel": "Novas tentativas",
       "timeHours": "Horas",
       "timeMinutes": "Minutos",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Máximo {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto."
     },
     "ui": {
@@ -32795,11 +32883,6 @@
       "codeTitle": "Código (Ctrl+E)",
       "linkTitle": "Link (Ctrl+K), somente na descrição",
       "listTitle": "Lista (Ctrl+Shift+8), apenas na descrição",
-      "modeLabel": "Como escrever o título e a descrição",
-      "richMode": "Texto formatado",
-      "manualMode": "Manual",
-      "hiddenFormat": "Formato oculto",
-      "hiddenFormatTitle": "Se você voltar ao Texto enriquecido sem alterar o texto, a formatação volta.",
       "urlPlaceholder": "https://…",
       "urlLabel": "Endereço do link",
       "addLink": "Adicionar",
@@ -35673,7 +35756,12 @@
       "modeLabel": "O aluno precisa concluir",
       "modeAll": "Todos",
       "modeAny": "Algum",
-      "prerequisitesHint": "O que o aluno precisa concluir antes de poder começar este desafio.",
+      "prerequisitesHint": "Selecione o desafio ou a unidade que desbloqueia este nó.",
+      "examMode": "Modo prova",
+      "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
+      "examGoToRules": "Defina em Regras",
+      "examNoLives": "Uma prova é feita sem vidas.",
+      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",
