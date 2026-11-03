@@ -27,7 +27,6 @@ import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/con
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainLatencyComponent } from '../../ui/domain-latency/domain-latency.component';
 import { DomainModelsTableComponent } from '../../ui/domain-models-table/domain-models-table.component';
-import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-tokens.component';
 
 /**
@@ -52,7 +51,6 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
     ConsumptionStateComponent,
     DomainLatencyComponent,
     DomainModelsTableComponent,
-    EstimatedAmountsNoteComponent,
     ProviderTokensComponent,
   ],
   template: `
@@ -110,10 +108,13 @@ import { ProviderTokensComponent } from '../../ui/provider-tokens/provider-token
             </generic-callout>
           }
           @if (data.latency.length > 0) {
-            <app-estimated-amounts-note />
-            <app-provider-tokens [providers]="data.providers" />
-            <app-domain-models-table [models]="data.models" />
-            <app-domain-latency [latency]="data.latency" />
+            <div class="blocks">
+              <div class="column">
+                <app-provider-tokens [providers]="data.providers" />
+                <app-domain-models-table [models]="data.models" />
+              </div>
+              <app-domain-latency [latency]="data.latency" />
+            </div>
           } @else {
             <generic-empty-state
               [title]="'admin.aiConsumption.systems.emptyTitle' | t"

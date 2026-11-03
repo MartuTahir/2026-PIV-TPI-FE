@@ -12113,9 +12113,9 @@
         "providersCaption": "Llamadas y tokens de cada proveedor",
         "provider": "Proveedor",
         "calls": "Llamadas",
-        "tokensIn": "Tokens de entrada",
-        "tokensOut": "Tokens de salida",
-        "tokensTotal": "Tokens totales",
+        "tokensIn": "Entrada",
+        "tokensOut": "Salida",
+        "tokensTotal": "Total",
         "latencyTitle": "Latencia por dominio (p50 / p95)",
         "latencyP50Chart": "p50 por dominio, en milisegundos",
         "latencyP95Chart": "p95 por dominio, en milisegundos",
@@ -12123,7 +12123,22 @@
         "domain": "Dominio",
         "p50": "p50 (ms)",
         "p95": "p95 (ms)",
-        "chartSummary": "{{ count }} valores, máximo {{ max }}"
+        "chartSummary": "{{ count }} valores, máximo {{ max }}",
+        "tokensInOut": "Entrada / salida",
+        "hints": {
+          "providers": {
+            "step1": "Suma los tokens de entrada (lo que se envió al modelo) y de salida (lo que respondió) de cada proveedor.",
+            "step2": "La barra compara los tokens totales de cada proveedor con los del que más usó."
+          },
+          "models": {
+            "step1": "Cada fila es un modelo, con su proveedor debajo. Errores son las llamadas que no terminaron bien.",
+            "step2": "El costo es una estimación con los tokens y la tabla de precios: puede diferir de la factura del proveedor."
+          },
+          "latency": {
+            "step1": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos.",
+            "step2": "Las dos barras usan la misma escala, así que se pueden comparar. Los dominios sin llamadas no aparecen."
+          }
+        }
       },
       "keyFunds": {
         "topUpTitle": "Agregar saldo — {{ key }}",
