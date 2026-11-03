@@ -8340,6 +8340,7 @@
           "review": "Revisar"
         },
         "pending": {
+          "rarities": "Acá vas a definir el peso de cada rareza. Este paso todavía no está disponible.",
           "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
         },
         "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
@@ -8395,31 +8396,6 @@
             "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
             "add": "Agregar monedas"
           }
-        },
-        "rarities": {
-          "description": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
-          "moveHint": "Mové un premio con las flechas o arrastrándolo.",
-          "weightLabel": "Peso",
-          "weightAria": "Peso de {{ rarity }}",
-          "weightError": "Ingresá un número entero de 0 a {{ max }}.",
-          "nothingToDraw": "Ninguna rareza con premios tiene peso: el cofre no se puede sortear. Dale peso a una rareza con premios o mové un premio a una rareza con peso.",
-          "resetWeights": "Restablecer pesos",
-          "weightsReset": "Pesos restablecidos a 60, 25, 12 y 3.",
-          "resuggestAll": "Volver a lo sugerido",
-          "allResuggested": "Todos los premios volvieron a su rareza sugerida.",
-          "suggested": "Sugerida",
-          "picked": "Elegida · sugerida: {{ rarity }}",
-          "pickedNoSuggestion": "Elegida",
-          "resetPrize": "Volver {{ name }} a su rareza sugerida, {{ rarity }}",
-          "moveDown": "Bajar {{ name }} a {{ rarity }}",
-          "moveUp": "Subir {{ name }} a {{ rarity }}",
-          "moved": "{{ name }} pasó a {{ rarity }}: {{ probability }}.",
-          "movedNoDraw": "{{ name }} pasó a {{ rarity }}.",
-          "share": "{{ share }} del sorteo",
-          "empty": "Sin premios: este peso no entra en el sorteo",
-          "countNone": "Sin premios",
-          "dropHint": "Soltá un premio acá",
-          "probabilityLabel": "Probabilidad:"
         },
         "help": {
           "showProbabilities": {

@@ -25,6 +25,8 @@ import {
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -38,6 +40,7 @@ import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   CourseBaseCourse,
   CourseBaseResponse,
+  CourseBaseSortOrder,
   CourseBaseStatusFilter,
   CreateCourseBaseRequest,
   filterCourseBases,
@@ -100,6 +103,7 @@ interface Feedback {
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
+    GenericSelect,
     GenericSkeleton,
     PageComponent,
     TPipe,
@@ -138,6 +142,16 @@ export class SubjectsPageComponent {
 
   readonly query = signal('');
   readonly status = signal<CourseBaseStatusFilter>('ACTIVE');
+  readonly sort = signal<CourseBaseSortOrder>('NAME');
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'NAME', label: this.i18n.t('courses.subjects.sort.name') },
+      { value: 'NEWEST', label: this.i18n.t('courses.subjects.sort.newest') },
+      { value: 'OLDEST', label: this.i18n.t('courses.subjects.sort.oldest') },
+    ];
+  });
   readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return (['ACTIVE', 'INACTIVE', 'ALL'] as const).map(value => ({
@@ -146,9 +160,10 @@ export class SubjectsPageComponent {
     }));
   });
 
-  readonly filtered = computed(() =>
-    filterCourseBases(this.subjects(), this.status(), this.query()),
-  );
+  readonly filtered = computed(() => {
+    const list = filterCourseBases(this.subjects(), this.status(), this.query());
+    return sortCourseBases(list, this.sort());
+  });
   readonly total = computed(() => this.filtered().length);
   readonly activeCount = computed(() => this.subjects().filter(isCourseBaseActive).length);
   /** Filters or search hide every subject, although the institution has some. */
@@ -161,14 +176,19 @@ export class SubjectsPageComponent {
    * clamped to the last one when subjects leave the list.
    */
   readonly page = linkedSignal<
-    { query: string; status: CourseBaseStatusFilter; total: number },
+    { query: string; status: CourseBaseStatusFilter; sort: CourseBaseSortOrder; total: number },
     number
   >({
-    source: () => ({ query: this.query(), status: this.status(), total: this.total() }),
+    source: () => ({
+      query: this.query(),
+      status: this.status(),
+      sort: this.sort(),
+      total: this.total(),
+    }),
     computation: (current, previous) => {
       if (!previous) return 0;
-      const { query, status } = previous.source;
-      if (query !== current.query || status !== current.status) return 0;
+      const { query, status, sort } = previous.source;
+      if (query !== current.query || status !== current.status || sort !== current.sort) return 0;
       const lastPage = Math.max(0, Math.ceil(current.total / PAGE_SIZE) - 1);
       return Math.min(previous.value, lastPage);
     },
@@ -232,9 +252,14 @@ export class SubjectsPageComponent {
     if (value === 'ACTIVE' || value === 'INACTIVE' || value === 'ALL') this.status.set(value);
   }
 
+  onSortChange(value: string): void {
+    this.sort.set(value as CourseBaseSortOrder);
+  }
+
   clearFilters(): void {
     this.query.set('');
     this.status.set('ACTIVE');
+    this.sort.set('NAME');
   }
 
   /** @param subject a subject @returns its name with its short name beside it, if it has one */
