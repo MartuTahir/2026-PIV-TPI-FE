@@ -567,6 +567,87 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(call[5]?.op).toBe('OR');
   });
 
+  it('groups the challenges to wait for by unit and subsection, without the blocked ones', () => {
+    const node = (id: string, blocked = false): object => ({
+      id,
+      kind: 'node',
+      name: id,
+      path: '',
+      blocked,
+    });
+    const unit = (id: string, name: string): object => ({
+      id,
+      kind: 'section',
+      name,
+      path: '',
+      blocked: false,
+    });
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [
+        {
+          element: unit('unit-1', 'Unidad 1'),
+          nodes: [node('node-a'), node('node-b', true)],
+          sections: [{ element: unit('sub-1', 'Práctica'), nodes: [node('node-c')], sections: [] }],
+        },
+        { element: unit('unit-2', 'Unidad 2'), nodes: [], sections: [] },
+      ],
+      elements: [],
+    } as unknown as ReturnType<typeof page.prerequisiteOptions>);
+
+    expect(
+      page
+        .prerequisiteNodeGroups()
+        .map(group => [group.key, group.name, group.options.map(option => option.value)]),
+    ).toEqual([
+      ['none', '', ['none']],
+      ['unit-1', 'Unidad 1', ['node-a']],
+      ['sub-1', 'Unidad 1 › Práctica', ['node-c']],
+    ]);
+  });
+
+  it('saves an exam: whole units only, as an EXAM node with its time per attempt', async () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+    reachReview();
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    page.setExamMode(true);
+    expect(page.prerequisiteIds()).toEqual(['unit-b']);
+    expect(page.reviewNode().some(item => item.key === 'exam')).toBe(true);
+
+    page.submit();
+    await settle();
+
+    const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
+    expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('holds an exam without time per attempt, and offers it only for a new challenge', () => {
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+
+    page.setExamMode(true);
+    expect(page.examTimeMissing()).toBe(true);
+    expect(page.courseStepValid()).toBe(false);
+
+    page.setSource('existing');
+    expect(page.examOn()).toBe(false);
+    expect(page.courseStepValid()).toBe(true);
+    page.setExamMode(false);
+    page.setExamMode(true);
+    expect(page.examMode()).toBe(false);
+  });
+
   it('adds an existing challenge to the course without creating one or opening its content', async () => {
     page.setSource('existing');
     page.existingId.set('existing-1');

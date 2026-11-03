@@ -64,7 +64,10 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
-import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
+import type {
+  MultiSelectGroup,
+  MultiSelectOption,
+} from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
 import {
@@ -221,6 +224,8 @@ interface PageDraft {
   readonly livesAmount: number;
   readonly prerequisiteIds: readonly string[];
   readonly prerequisiteMode: PrerequisiteMode;
+  /** Absent in a draft kept before the exam mode existed. */
+  readonly examMode?: boolean;
   readonly lastItemEffects: readonly string[];
   readonly reached: number;
   readonly progress: Progress;
@@ -739,6 +744,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   );
   readonly prerequisiteIds = signal<readonly string[]>([]);
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
+  /**
+   * The node is an exam (roadmap `EXAM`): it waits only for whole units, takes no lives and the
+   * roadmap asks it for a time per attempt, which a new challenge sets in «Reglas».
+   */
+  readonly examMode = signal(false);
+  /** An existing challenge skips «Reglas», so there is no time to give an exam. */
+  readonly examAvailable = computed(() => this.source() === 'new');
+  /** The node goes as an exam: switched on, for a challenge that can have one. */
+  readonly examOn = computed(() => this.examMode() && this.examAvailable());
+  /** An exam without time per attempt: the roadmap refuses it. */
+  readonly examTimeMissing = computed(
+    () => this.examOn() && !this.form.settings().timeLimitMinutes,
+  );
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -765,24 +783,33 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /** «No challenge» first, then every node the rule can require, with the unit it lives in. */
-  readonly prerequisiteNodeOptions = computed<MultiSelectOption[]>(() => {
+  /**
+   * «No challenge» first, then the nodes the rule can require, a group per unit or subsection:
+   * ticking a group ticks every node created in it.
+   */
+  readonly prerequisiteNodeGroups = computed<MultiSelectGroup[]>(() => {
     this.i18n.lang();
-    const options: MultiSelectOption[] = [
-      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noNode') },
+    const groups: MultiSelectGroup[] = [
+      {
+        name: '',
+        key: NO_PREREQUISITE,
+        options: [
+          { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noNode') },
+        ],
+      },
     ];
-    const walk = (sections: readonly PrerequisiteSection[]): void => {
+    const walk = (sections: readonly PrerequisiteSection[], path: string): void => {
       for (const section of sections) {
-        for (const node of section.nodes) {
-          if (!node.blocked) {
-            options.push({ value: node.id, label: `${node.name} · ${section.element.name}` });
-          }
-        }
-        walk(section.sections);
+        const name = path ? `${path} › ${section.element.name}` : section.element.name;
+        const options: MultiSelectOption[] = section.nodes
+          .filter(node => !node.blocked)
+          .map(node => ({ value: node.id, label: node.name }));
+        if (options.length) groups.push({ name, key: section.element.id, options });
+        walk(section.sections, name);
       }
     };
-    walk(this.prerequisiteOptions().sections);
-    return options;
+    walk(this.prerequisiteOptions().sections, '');
+    return groups;
   });
   /** «No unit» first, then every unit or subsection the node can wait for. */
   readonly prerequisiteUnitOptions = computed<MultiSelectOption[]>(() => {
@@ -840,7 +867,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ? this.i18n.t('challengeNodeCreate.course.fromPast')
       : '';
   });
-  readonly courseStepValid = computed(() => !this.windowError() && !this.fromError());
+  readonly courseStepValid = computed(
+    () => !this.windowError() && !this.fromError() && !this.examTimeMissing(),
+  );
 
   // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
   readonly contentTiming = signal<ContentTiming>('now');
@@ -1280,6 +1309,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           this.isMandatory() ? 'challengeNodeCreate.review.yes' : 'challengeNodeCreate.review.no',
         ),
       },
+      ...(this.examOn()
+        ? [
+            {
+              key: 'exam',
+              label: t('challengeNodeCreate.course.examMode'),
+              value: t('challengeNodeCreate.review.yes'),
+            },
+          ]
+        : []),
       {
         label: t('entityEditor.sections.lives'),
         value:
@@ -1535,6 +1573,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       livesAmount: this.livesAmount(),
       prerequisiteIds: this.prerequisiteIds(),
       prerequisiteMode: this.prerequisiteMode(),
+      examMode: this.examMode(),
       lastItemEffects: this.lastItemEffects,
       reached: this.reached(),
       progress: this.progress(),
@@ -1589,6 +1628,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.livesAmount.set(draft.livesAmount);
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
+    this.examMode.set(draft.examMode ?? false);
     this.lastItemEffects = draft.lastItemEffects;
     this.contentTiming.set('now');
     this.reached.set(Math.max(draft.reached, STEPS.indexOf('content')));
@@ -1707,6 +1747,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   setPrerequisiteMode(value: string): void {
     this.prerequisiteMode.set(value === 'OR' ? 'OR' : 'AND');
+  }
+
+  /** An exam waits only for whole units: turning it on drops the challenges already chosen. */
+  setExamMode(on: boolean): void {
+    if (on && !this.examAvailable()) return;
+    this.examMode.set(on);
+    if (on) {
+      this.prerequisiteIds.update(ids =>
+        ids.filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
+      );
+    }
   }
 
   setIconKey(value: string): void {
@@ -1882,7 +1933,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.hideNode();
     };
     const failed = (): void => this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
-    const ids = this.prerequisiteIds();
+    // An exam waits only for whole units, even if a challenge was left chosen before.
+    const ids = this.examOn() ? this.prerequisiteUnitIds() : this.prerequisiteIds();
     if (ids.length === 0) {
       this.store.addActivityAfterPrevious(unitId, dto, created, failed);
     } else {
@@ -1964,9 +2016,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     // Without dates the node is open from the moment it is created.
     const availableFrom = this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined;
     const availableUntil = this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined;
+    // An exam is its own node type; the roadmap refuses one without its time per attempt.
+    const exam = this.examOn();
     return {
       name: this.nodeName(),
-      type: type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+      type: exam ? 'boss' : type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+      ...(exam ? { timeLimitMinutes: this.form.settings().timeLimitMinutes } : {}),
       isMandatory: this.isMandatory(),
       description:
         this.source() === 'new'

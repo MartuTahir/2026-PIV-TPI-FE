@@ -11,6 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { GenericButtonStyle, GenericCheckbox } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../core/i18n';
 import type { MultiSelectGroup, MultiSelectOption } from './multi-select-dropdown.models';
 
@@ -35,7 +37,7 @@ let nextInstanceId = 0;
  */
 @Component({
   selector: 'app-multi-select-dropdown',
-  imports: [TPipe],
+  imports: [GenericButtonStyle, GenericCheckbox, TPipe],
   templateUrl: './multi-select-dropdown.component.html',
   styleUrl: './multi-select-dropdown.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,10 +74,21 @@ export class MultiSelectDropdownComponent {
    */
   readonly single = input(false);
 
+  /**
+   * Each named group opens and closes on its own and has a checkbox that ticks or unticks all of
+   * its options at once. A group holding a chosen option starts open; the rest start closed.
+   */
+  readonly groupSelect = input(false);
+
+  /** The trigger cannot open the popover. */
+  readonly disabled = input(false);
+
   /** Emitted with the full selection every time a checkbox changes. */
   readonly selectionChange = output<string[]>();
 
   readonly isOpen = signal(false);
+  /** Groups opened or closed by hand, by key; the others follow whether they hold a choice. */
+  private readonly groupsToggled = signal<ReadonlyMap<string, boolean>>(new Map());
   /** `id` of the trigger and the label/panel: unique per instance. */
   readonly instanceId = `multi-select-${nextInstanceId++}`;
 
@@ -120,10 +133,16 @@ export class MultiSelectDropdownComponent {
 
   readonly isGrouped = computed(() => this.groups().length > 0);
 
+  /**
+   * Closes on a click outside. The path is read as it was when the click happened: a checkbox
+   * that redraws itself on the click is no longer in the page by now, but it was inside.
+   */
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
+    const host = this.elementRef.nativeElement;
     const target = event.target as Node | null;
-    if (target && !this.elementRef.nativeElement.contains(target)) {
+    const inside = event.composedPath().includes(host) || (!!target && host.contains(target));
+    if (target && !inside) {
       this.isOpen.set(false);
     }
   }
@@ -145,7 +164,42 @@ export class MultiSelectDropdownComponent {
   }
 
   toggleMenu(): void {
+    if (this.disabled()) return;
     this.isOpen.update(open => !open);
+  }
+
+  groupKey(group: MultiSelectGroup): string {
+    return group.key ?? group.name;
+  }
+
+  isGroupOpen(group: MultiSelectGroup): boolean {
+    return (
+      this.groupsToggled().get(this.groupKey(group)) ??
+      group.options.some(option => this.selected().includes(option.value))
+    );
+  }
+
+  toggleGroupOpen(group: MultiSelectGroup): void {
+    const open = !this.isGroupOpen(group);
+    this.groupsToggled.update(toggled => new Map(toggled).set(this.groupKey(group), open));
+  }
+
+  /** How many options of the group are chosen: none, some or all. */
+  groupState(group: MultiSelectGroup): 'none' | 'some' | 'all' {
+    const chosen = group.options.filter(option => this.selected().includes(option.value)).length;
+    if (chosen === 0) return 'none';
+    return chosen === group.options.length ? 'all' : 'some';
+  }
+
+  /** Ticks every option of the group still missing, or unticks them all when all were ticked. */
+  toggleGroup(group: MultiSelectGroup): void {
+    const values = group.options.map(option => option.value);
+    const current = this.selected();
+    this.selectionChange.emit(
+      this.groupState(group) === 'all'
+        ? current.filter(value => !values.includes(value))
+        : [...current, ...values.filter(value => !current.includes(value))],
+    );
   }
 
   toggle(value: string): void {

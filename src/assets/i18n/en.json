@@ -27603,6 +27603,8 @@
       "resultsOne": "1 result",
       "more": "More filters",
       "selectAll": "Select all",
+      "showGroup": "Show {{ name }}",
+      "hideGroup": "Hide {{ name }}",
       "clearSelection": "Clear"
     },
     "pagination": {
@@ -35570,7 +35572,10 @@
       "modeLabel": "Students must complete",
       "modeAll": "All of them",
       "modeAny": "Any of them",
-      "prerequisitesHint": "What students must complete before they can start this challenge.",
+      "prerequisitesHint": "Choose the challenge or unit that unlocks this node.",
+      "examMode": "Exam mode",
+      "examTimeMissing": "An exam needs a time per attempt.",
+      "examGoToRules": "Set it in Rules",
       "pickChallenges": "Choose the challenge that unlocks this one",
       "pickUnits": "Choose the unit to complete to enable it",
       "noNode": "No node",

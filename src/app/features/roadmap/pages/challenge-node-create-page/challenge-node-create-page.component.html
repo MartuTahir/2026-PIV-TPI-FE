@@ -397,9 +397,12 @@
                   stack
                 >
                   <div class="cn-stack cn-fill">
+                    <!-- A group per unit: ticking it ticks its challenges. An exam takes none. -->
                     <app-multi-select-dropdown
                       [label]="'challengeNodeCreate.course.pickChallenges' | t"
-                      [options]="prerequisiteNodeOptions()"
+                      [groups]="prerequisiteNodeGroups()"
+                      [groupSelect]="true"
+                      [disabled]="examOn()"
                       [selected]="prerequisiteNodeSelection()"
                       [emptyLabel]="'challengeNodeCreate.course.noNode' | t"
                       [showNames]="true"
@@ -419,6 +422,14 @@
                       role="status"
                       [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
                     >
+                      @if (examTimeMissing()) {
+                        <p class="cn-rule-error" role="alert">
+                          <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
+                          <button genericButton variant="link" type="button" (click)="goTo(1)">
+                            {{ 'challengeNodeCreate.course.examGoToRules' | t }}
+                          </button>
+                        </p>
+                      }
                       @if (prerequisiteSummary().length === 0) {
                         <p class="cn-rule-empty">
                           {{ 'challengeNodeCreate.course.ruleAfterPrevious' | t }}
@@ -437,13 +448,23 @@
                         </ul>
                       }
                     </div>
-                    <!-- Always in place, so choosing a second prerequisite does not move the card. -->
-                    <generic-segmented
-                      [label]="'challengeNodeCreate.course.modeLabel' | t"
-                      [options]="modeOptions()"
-                      [value]="prerequisiteMode()"
-                      (valueChange)="setPrerequisiteMode($event)"
-                    />
+                    <!-- Always in place, so choosing a second prerequisite does not move the card;
+                         the exam switch shares its row, so the card keeps its height. -->
+                    <div class="cn-prereq-foot">
+                      <generic-segmented
+                        [label]="'challengeNodeCreate.course.modeLabel' | t"
+                        [options]="modeOptions()"
+                        [value]="prerequisiteMode()"
+                        (valueChange)="setPrerequisiteMode($event)"
+                      />
+                      <generic-switch
+                        class="cn-exam-switch"
+                        [label]="'challengeNodeCreate.course.examMode' | t"
+                        [checked]="examOn()"
+                        [disabled]="!examAvailable()"
+                        (checkedChange)="setExamMode($event)"
+                      />
+                    </div>
                   </div>
                 </generic-section-card>
               </div>

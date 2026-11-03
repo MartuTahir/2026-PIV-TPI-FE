@@ -806,6 +806,30 @@ app-challenge-node-create-page .cn-rule-title {
   margin-bottom: var(--space-2);
 }
 
+/* An exam without time per attempt: why the step cannot go on, with the way back to «Reglas». */
+app-challenge-node-create-page .cn-rule-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
+/* The «all / any» choice and the exam switch share one row under the rule. */
+app-challenge-node-create-page .cn-prereq-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+app-challenge-node-create-page .cn-prereq-foot .cn-exam-switch {
+  width: auto;
+}
+
 app-challenge-node-create-page .cn-rule-list {
   display: grid;
   gap: var(--space-1);

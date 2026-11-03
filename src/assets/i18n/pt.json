@@ -27710,6 +27710,8 @@
       "resultsOne": "1 resultado",
       "more": "Mais filtros",
       "selectAll": "Selecionar tudo",
+      "showGroup": "Mostrar {{ name }}",
+      "hideGroup": "Ocultar {{ name }}",
       "clearSelection": "Limpar"
     },
     "pagination": {
@@ -35545,7 +35547,10 @@
       "modeLabel": "O aluno precisa concluir",
       "modeAll": "Todos",
       "modeAny": "Algum",
-      "prerequisitesHint": "O que o aluno precisa concluir antes de poder começar este desafio.",
+      "prerequisitesHint": "Selecione o desafio ou a unidade que desbloqueia este nó.",
+      "examMode": "Modo prova",
+      "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
+      "examGoToRules": "Defina em Regras",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",
