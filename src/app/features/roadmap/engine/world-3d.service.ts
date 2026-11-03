@@ -3612,48 +3612,14 @@ export class World3dService {
       p.build?.detach();
       if (p.build?.groundPet) {
         this.groupRemove(p.build.groundPet);
-        this.disposeThreeHierarchy(p.build.groundPet);
         this.scene?.remove(p.build.groundPet);
       }
       this.groupRemove(p.root);
-      this.disposeThreeHierarchy(p.root);
       this.scene?.remove(p.root);
       const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
       if (idx !== -1) this.npcs.splice(idx, 1);
     }
     this.professorNpcs = [];
-  }
-
-  private disposeMaterial(mat: THREE.Material): void {
-    const withMaps = mat as THREE.Material & {
-      map?: THREE.Texture | null;
-      normalMap?: THREE.Texture | null;
-      roughnessMap?: THREE.Texture | null;
-      metalnessMap?: THREE.Texture | null;
-      emissiveMap?: THREE.Texture | null;
-      alphaMap?: THREE.Texture | null;
-    };
-    withMaps.map?.dispose();
-    withMaps.normalMap?.dispose();
-    withMaps.roughnessMap?.dispose();
-    withMaps.metalnessMap?.dispose();
-    withMaps.emissiveMap?.dispose();
-    withMaps.alphaMap?.dispose();
-    mat.dispose();
-  }
-
-  private disposeThreeHierarchy(root: THREE.Object3D): void {
-    root.traverse(obj => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.isMesh) {
-        mesh.geometry?.dispose();
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach(m => this.disposeMaterial(m));
-        } else if (mesh.material) {
-          this.disposeMaterial(mesh.material);
-        }
-      }
-    });
   }
 
   /**
