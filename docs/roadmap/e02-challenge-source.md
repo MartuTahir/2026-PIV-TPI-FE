@@ -58,14 +58,12 @@ challenge goes back to the course with the same hand-back state the content edit
 until the challenge is published. An existing challenge goes straight back to the
 course.
 
-**Pending in the roadmap: lives per node.** The page offers «No consume vida»,
-«Consume vida» (1 to 5 lives, warning above the 3 a student starts with) or «Recupera
-vida» (1 to 3 lives). The bank still caps lives at 3 (PAR-12): raising the cap to 5,
-with 3 to start, is pending there. The roadmap keeps only
-`livesPolicy` (`STANDARD`, `RECOVERY`, `LLM`): «Consume» saves `STANDARD`,
-«Recupera» saves `RECOVERY`, and «No consume» saves `STANDARD` too, while the
-amount is not sent. The roadmap needs a «no life» policy and an amount field before
-the page can save them (`LivesMode` in the page says the same).
+**Pending in the roadmap: the amount of lives per node.** The page offers «No consume vida»,
+«Consume vida» or «Recupera vida». The roadmap keeps `livesPolicy` (`STANDARD`, `RECOVERY`,
+`LLM`): «Consume» saves `STANDARD`, «Recupera» saves `RECOVERY` and «No consume» saves `LLM`, the
+historic name of the profile that takes no life. How many lives a node takes or gives back has no
+field in the roadmap, and the bank caps lives at 3 (PAR-12), so the page does not offer the amount
+until both exist (`LivesMode` in the page says the same).
 
 The node drawer no longer offers «Crear desafío nuevo» (`offersNewChallenge`); it
 still picks an existing challenge and edits the linked one. The challenge editor

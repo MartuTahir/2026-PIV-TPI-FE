@@ -77,11 +77,10 @@ describe('ChallengeRulesCardComponent', () => {
     });
 
     it('switches the time on and off and combines its hours and minutes up to the maximum', () => {
-      fixture.componentRef.setInput('timeLimitMax', 599);
+      fixture.componentRef.setInput('timeLimitMax', 24 * 60);
       fixture.detectChanges();
 
-      expect(component.timeHourOptions().length).toBe(10);
-      expect(component.timeMinuteOptions().length).toBe(60);
+      expect(component.timeHoursMax()).toBe(24);
       component.setTimeLimitOn(true);
       expect(component.settings().timeLimitMinutes).toBe(30);
       expect(component.settings().onTimeLimit).not.toBeNull();
@@ -101,6 +100,29 @@ describe('ChallengeRulesCardComponent', () => {
       expect(component.settings().timeLimitMinutes).toBeNull();
       component.setTimeLimitOn(true);
       expect(component.settings().timeLimitMinutes).toBe(45);
+    });
+
+    it('types the hours and minutes in their boxes, with no note while the time is valid', () => {
+      fixture.componentRef.setInput('timeLimitMax', 24 * 60);
+      fixture.detectChanges();
+      component.setTimeLimitOn(true);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const boxes = root.querySelectorAll<HTMLInputElement>('.time-parts input[type="number"]');
+      expect(boxes.length).toBe(2);
+      expect(root.querySelector('.time-note')?.textContent?.trim()).toBe('');
+
+      // Past the top, each box keeps its own: 24 h, 59 min, and never more than 24 h in all.
+      component.setTimeMinutes('75');
+      expect(component.settings().timeLimitMinutes).toBe(59);
+      component.setTimeHours('30');
+      expect(component.settings().timeLimitMinutes).toBe(24 * 60);
+      component.setTimeHours('');
+      component.setTimeMinutes('20');
+      expect(component.settings().timeLimitMinutes).toBe(20);
+      component.setTimeHours('1.5');
+      expect(component.settings().timeLimitMinutes).toBe(20);
     });
 
     it('switches each AI use on and off on its own', () => {

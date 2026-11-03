@@ -3,6 +3,9 @@
 }
 
 .subsection-card {
+  /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
+  scroll-margin-top: 9rem;
+
   /* Follows the appearance like the unit around it: square in arcade, rounded in sober. */
   display: grid;
   gap: 0.65rem;

@@ -1186,7 +1186,6 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
-    component.descriptionMode.set('rich');
     component.title.set('Algoritmos');
     component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
@@ -1196,22 +1195,6 @@ describe('ChallengeCreatePageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea#rtEditor[name="description"]',
     );
-    expect(document.activeElement).toBe(field);
-    expect(serviceStub.callCount).toBe(0);
-  });
-
-  it('focuses the shown description when a new challenge is written in manual mode', async () => {
-    expect(component.descriptionMode()).toBe('manual');
-    component.title.set('Algoritmos');
-    component.description.set('B'.repeat(20001));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    component.onSubmit();
-    await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
-      '.rt-manual textarea',
-    );
-    expect(field).not.toBeNull();
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
   });
@@ -2556,21 +2539,15 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
+  it('turns the modality into the SQL query as soon as SQL resolves, without asking', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
-    fillRequired();
-    component.onSubmit();
-    expect(ensureFromMotor).not.toHaveBeenCalled();
-
-    component.confirmTypeReplacement();
-    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
+    fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
       mockCreatedChallenge.id,
@@ -2594,8 +2571,8 @@ describe('ChallengeCreatePageComponent', () => {
 
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
-    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
-    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBeNull();
   });
 
   describe('course AI permission on challenge creation (F7)', () => {
@@ -2962,6 +2939,37 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
+      it('goes to the course when saved with a course but without a return URL', async () => {
+        await openEdit('challenge-node-4', { origin: 'course', courseCohortId: COHORT_A });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${COHORT_A}/general`);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('stays on the challenge when saved with no context', async () => {
+        await openEdit('challenge-node-6', {});
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-node-6']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+
+      it('goes to the return URL when saved with one', async () => {
+        await openEdit('challenge-node-5', { origin: 'course', returnUrl: RETURN_URL });
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
       it('continues to the content editor with the same course context when saved with "continuar"', async () => {
         await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
 
@@ -2980,7 +2988,7 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
-      it('returns to the courses after the plain save when the edit did not come from a node', async () => {
+      it('stays on the challenge after the plain save when the edit did not come from a node', async () => {
         await openEdit('challenge-plain-1', {});
 
         expect(component.canContinueToContent()).toBe(false);
@@ -2990,8 +2998,8 @@ describe('ChallengeCreatePageComponent', () => {
         component.onSubmit();
         await fixture.whenStable();
 
-        expect(navigateByUrl).toHaveBeenLastCalledWith('/courses');
-        expect(navigate).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-plain-1']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
       });
     });
 

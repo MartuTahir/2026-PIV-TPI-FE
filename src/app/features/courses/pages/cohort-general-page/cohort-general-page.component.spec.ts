@@ -51,7 +51,6 @@ import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/enti
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
-import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
 
 /** Every capability granted: the embedded roadmap editor reads the gates of the session. */
 const permissionsStub = { can: (): boolean => true };
@@ -373,72 +372,38 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  describe('repository panel of a section', () => {
-    const drawer = (): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('generic-drawer');
-    const closeButton = (): HTMLButtonElement =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        'generic-drawer .tpi-drawer-head button',
-      )!;
+  describe('subsection page of a section', () => {
+    it('opens the subsection page under the section and comes back here', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    function openPanel(): RepositorySelectionPageComponent {
-      const component = fixture.componentInstance;
-      component.openRepositoryBoard(sectionsService.section);
-      fixture.detectChanges();
-      return fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
-        .componentInstance as RepositorySelectionPageComponent;
-    }
+      fixture.componentInstance.handleSectionAction(sectionsService.section, {
+        id: 'add-subsection',
+        label: 'Subsección',
+      });
 
-    it('closes at once from the X while nothing was chosen', () => {
-      openPanel();
-      expect(drawer()).not.toBeNull();
-
-      closeButton().click();
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.repositorySection()).toBeNull();
-      expect(drawer()).toBeNull();
+      const [commands, extras] = navigate.mock.calls[0] ?? [];
+      expect((commands as string[]).slice(-3)).toEqual([
+        sectionsService.section.id,
+        'subsection',
+        'new',
+      ]);
+      expect(extras?.queryParams).toHaveProperty('returnUrl');
+      expect(fixture.componentInstance.isCreateSectionOpen()).toBe(false);
     });
+  });
 
-    it('keeps the panel and asks before the X discards unsaved choices', () => {
-      const panel = openPanel();
-      panel.url.set('https://github.com/utn/tp');
-      fixture.detectChanges();
+  describe('repository page of a section', () => {
+    it('opens the repository page of the section and comes back here', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      closeButton().click();
-      fixture.detectChanges();
+      fixture.componentInstance.openRepositoryBoard(sectionsService.section);
 
-      // The drawer did not close by itself: the panel and its confirmation are still there.
-      expect(drawer()).not.toBeNull();
-      expect(fixture.componentInstance.repositorySection()).not.toBeNull();
-      expect(panel.leaveConfirmationOpen()).toBe(true);
-    });
-
-    it('closes once the professor confirms leaving, and can be opened again for the same section', () => {
-      const panel = openPanel();
-      panel.url.set('https://github.com/utn/tp');
-      closeButton().click();
-      fixture.detectChanges();
-
-      panel.confirmLeave();
-      fixture.detectChanges();
-      expect(drawer()).toBeNull();
-
-      openPanel();
-      expect(drawer()).not.toBeNull();
-    });
-
-    it('stays open when the professor decides to keep working', () => {
-      const panel = openPanel();
-      panel.url.set('https://github.com/utn/tp');
-      closeButton().click();
-      fixture.detectChanges();
-
-      panel.cancelLeave();
-      fixture.detectChanges();
-
-      expect(drawer()).not.toBeNull();
-      expect(panel.leaveConfirmationOpen()).toBe(false);
+      const [commands, extras] = navigate.mock.calls[0] ?? [];
+      expect((commands as string[]).slice(-2)).toEqual([
+        sectionsService.section.linkedCourseSectionId ?? sectionsService.section.id,
+        'repository',
+      ]);
+      expect(extras?.queryParams).toHaveProperty('returnUrl');
     });
   });
 

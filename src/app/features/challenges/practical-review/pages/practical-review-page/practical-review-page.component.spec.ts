@@ -19,6 +19,7 @@ import {
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
+import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
@@ -2076,6 +2077,269 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       http.expectNone('/api/practical-challenge/attempts/a1');
+    });
+  });
+
+  describe('inline attempts reviewed by the teacher', () => {
+    const bugReview = {
+      attempt_id: 'a1',
+      challenge_type: 'BUG_HUNTING',
+      status: 'SUBMITTED',
+      source: 'int a = 1;\nint b = a / 0;\n',
+      line_count: 2,
+      marked_ranges: [{ from: 1, to: 1, correct: false }],
+      bugs: [{ id: 'b1', lines: { from: 2, to: 2 }, description: 'Divide por cero' }],
+      blanks: [],
+    };
+    const completionReview = {
+      attempt_id: 'a1',
+      challenge_type: 'CODE_COMPLETION',
+      status: 'SUBMITTED',
+      source: 'if ([[1]]) {}',
+      line_count: 1,
+      marked_ranges: [],
+      bugs: [],
+      blanks: [
+        {
+          blank_id: 'cond',
+          number: 1,
+          kind: 'OPTIONS',
+          answer: 'i <= n',
+          correct: false,
+          expected: 'i < n',
+          accepted: [],
+        },
+      ],
+    };
+
+    /** Opens the delivery of an inline attempt, which Motor reports without an engine correction. */
+    const openInlineDelivery = async (type: string): Promise<void> => {
+      challengeBody = { id: 'c1', language: 'JAVA', type };
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review(DELIVERED, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }));
+      await answerTeacherReads();
+      await tick();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.selectTab('technical');
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 0,
+        items: [{ item_id: 'bugs', correct: false }],
+      });
+      http
+        .match(req => req.url === TEACHER_REVIEWS || req.url.endsWith('/grade-adjustments'))
+        .forEach(req => req.flush({ published: [], draft: null, adjustments: [] }));
+      await tick();
+    };
+    const panel = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '#student-review-panel-technical',
+      )!;
+    const expectNoGitReads = (): void => {
+      http.expectNone(req => /\/submission\/(diff|files)|\/regrades|\/ai-evaluation/.test(req.url));
+    };
+
+    it('shows the marked lines of a bug hunting answer instead of a repository', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(panel().querySelector('app-inline-bug-review')).not.toBeNull();
+      expect(panel().querySelector('app-submission-code-viewer')).toBeNull();
+      expect(panel().querySelector('.code-line-wrong')?.textContent).toContain('int a = 1;');
+      expectNoGitReads();
+    });
+
+    it('lets the teacher adjust the grade of an inline answer, with no code review round', async () => {
+      const grades = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      const action = fixture.debugElement.query(By.directive(GradeAdjustActionComponent));
+      expect(action).not.toBeNull();
+      (action.componentInstance as GradeAdjustActionComponent).adjust.emit({
+        quality: 80,
+        reason: 'Marcó bien el bug principal.',
+      });
+      await tick();
+
+      const adjust = http.expectOne(grades);
+      expect(adjust.request.method).toBe('POST');
+      expect(adjust.request.body).toEqual({
+        quality: 80,
+        reason: 'Marcó bien el bug principal.',
+        code_review_id: null,
+      });
+      adjust.flush(
+        { adjustment_id: 'j1', grade_revision: 2 },
+        { status: 201, statusText: 'Created' },
+      );
+      await tick();
+      http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
+      http.expectOne(grades).flush({
+        attempt_id: 'a1',
+        current_revision: 2,
+        current_quality: 80,
+        required_minimums_met: null,
+        adjustments: [],
+      });
+      await tick();
+
+      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
+    });
+
+    it('shows the answer of each blank of a code completion answer', async () => {
+      await openInlineDelivery('CODE_COMPLETION');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(completionReview);
+      await tick();
+
+      expect(panel().querySelector('app-inline-completion-review')).not.toBeNull();
+      expect(
+        panel().querySelector('app-inline-completion-review .tpi-badge')?.textContent,
+      ).toContain('i <= n');
+      expectNoGitReads();
+    });
+
+    it('does not report run data, since an inline answer is never run', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(panel().querySelector('app-run-telemetry')).toBeNull();
+      expect(panel().textContent).not.toContain('practicalReview.tabs.noRun');
+    });
+
+    it('shows only how many answers were right and wrong in the review tab', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      await tick();
+
+      const result = (fixture.nativeElement as HTMLElement).querySelector(
+        '#student-review-panel-review app-inline-result',
+      )!;
+      expect(result.querySelector('ul')).toBeNull();
+      expect(result.querySelectorAll('.counts generic-badge').length).toBe(2);
+      expect(result.textContent).toContain('inlineAttempt.result.rightCount');
+      expect(result.textContent).toContain('inlineAttempt.result.wrongCount');
+      // Bug hunting is graded all or nothing, which the counts alone would not tell.
+      expect(result.textContent).toContain('inlineAttempt.result.ruleAllOrNothingBugs');
+      expect(fixture.componentInstance.inlineCounts()).toEqual({
+        right: 0,
+        wrong: 1,
+        scoringMode: 'ALL_OR_NOTHING',
+        bugHunting: true,
+        answerKind: null,
+      });
+      expect(result.textContent).not.toContain('inlineAttempt.result.answer');
+    });
+
+    it('tells a proportional code completion apart in the review tab', async () => {
+      await openInlineDelivery('CODE_COMPLETION');
+      http
+        .expectOne(PRACTICAL('a1', 'inline/review'))
+        .flush({ ...completionReview, scoring_mode: 'PROPORTIONAL' });
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      await tick();
+
+      const result = (fixture.nativeElement as HTMLElement).querySelector(
+        '#student-review-panel-review app-inline-result',
+      )!;
+      expect(result.textContent).toContain('inlineAttempt.result.ruleProportional');
+      // The blanks were picked from the teacher's blocks, which the line under the rule says.
+      expect(result.textContent).toContain('inlineAttempt.result.answerOptions');
+      expect(fixture.componentInstance.inlineCounts()).toEqual({
+        right: 0,
+        wrong: 1,
+        scoringMode: 'PROPORTIONAL',
+        bugHunting: false,
+        answerKind: 'OPTIONS',
+      });
+    });
+
+    it.each([
+      [['FREE_TEXT', 'FREE_TEXT'], 'FREE_TEXT', 'inlineAttempt.result.answerWritten'],
+      [['OPTIONS', 'FREE_TEXT'], 'MIXED', 'inlineAttempt.result.answerMixed'],
+    ])('says the blanks were %j as %s in the review tab', async (kinds, answerKind, key) => {
+      await openInlineDelivery('CODE_COMPLETION');
+      const blank = completionReview.blanks[0];
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush({
+        ...completionReview,
+        blanks: kinds.map((kind, index) => ({
+          ...blank,
+          blank_id: `b${index}`,
+          number: index + 1,
+          kind,
+        })),
+      });
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      await tick();
+
+      expect(fixture.componentInstance.inlineCounts()?.answerKind).toBe(answerKind);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '#student-review-panel-review app-inline-result',
+        )?.textContent,
+      ).toContain(key);
+    });
+
+    it('shows the grade of the items instead of a missing correction', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(fixture.componentInstance.inlineResult()?.items).toEqual([
+        { itemId: 'bugs', correct: false },
+      ]);
+    });
+
+    it('explains a failed read and asks again on retry', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http
+        .expectOne(PRACTICAL('a1', 'inline/review'))
+        .flush({}, { status: 500, statusText: 'Failed' });
+      await tick();
+
+      expect(panel().textContent).toContain('practicalReview.inline.failedBody');
+      const retry = Array.from(panel().querySelectorAll('generic-callout button')).find(button =>
+        button.textContent?.includes('practicalReview.retry'),
+      ) as HTMLButtonElement;
+      retry.click();
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(panel().querySelector('app-inline-bug-review')).not.toBeNull();
+    });
+
+    it('falls back to the repository when the attempt still answered in Git', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http
+        .expectOne(PRACTICAL('a1', 'inline/review'))
+        .flush({}, { status: 409, statusText: 'Conflict' });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.match(req => req.url.endsWith('/regrades')).forEach(req => req.flush({ regrades: [] }));
+      await tick();
+
+      expect(panel().querySelector('app-inline-bug-review')).toBeNull();
+      expect(panel().querySelector('app-submission-code-viewer')).not.toBeNull();
     });
   });
 
