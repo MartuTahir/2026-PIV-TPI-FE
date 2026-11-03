@@ -182,6 +182,7 @@
       "ROADMAP_RULE_MIN_XP_INVALID": "El XP mínimo debe ser un número entero. Corregilo y guardá de nuevo.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "El mínimo de XP no puede ser negativo. Corregilo y guardá de nuevo.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Los reintentos superan el límite permitido. Revisá el valor en Editar y guardá de nuevo.",
+      "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "Ese nodo todavía es prerrequisito de otro nodo: quitá esa dependencia antes de pasarlo a recuperación.",
       "ROADMAP_COURSE_ARCHIVED": "El curso está archivado: sus roadmaps son de solo lectura.",
       "ROADMAP_COURSE_NOT_OWNER": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "ROADMAP_NODE_UNAVAILABLE": "Este nodo no está disponible. Consultá al profesor sobre su habilitación antes de registrar la lectura.",

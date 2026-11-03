@@ -2103,12 +2103,27 @@ describe('RoadmapStore', () => {
       expect(store.connections().filter(c => c.nodeDestinationId === third.id)).toHaveLength(1);
 
       const onOk = vi.fn();
+      const order: string[] = [];
+      const rules = port.updateRuleTree.bind(port);
+      vi.spyOn(port, 'updateRuleTree').mockImplementation((...args) => {
+        order.push('rules');
+        return rules(...args);
+      });
+      const update = port.updateActivity.bind(port);
+      vi.spyOn(port, 'updateActivity').mockImplementation((...args) => {
+        order.push('node');
+        return update(...args);
+      });
       store.editActivity(section.id, second.id, { ...second, livesPolicy: 'RECOVERY' }, onOk);
 
       const saved = store.sectionById(section.id)?.activities.find(a => a.id === second.id);
       expect(saved?.livesPolicy).toBe('RECOVERY');
       expect(store.connections().some(c => c.nodeDestinationId === second.id)).toBe(false);
       expect(store.connections().some(c => c.nodeDestinationId === third.id)).toBe(false);
+      // The backend refuses the profile change while the node is still a prerequisite: the rules
+      // are cleared first, and then the node is updated.
+      expect(order.filter(step => step === 'rules').length).toBeGreaterThan(0);
+      expect(order.at(-1)).toBe('node');
       expect(onOk).toHaveBeenCalledOnce();
     });
   });

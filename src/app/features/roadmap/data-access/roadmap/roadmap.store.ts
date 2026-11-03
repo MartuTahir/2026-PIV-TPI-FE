@@ -1366,48 +1366,45 @@ export class RoadmapStore {
       return;
     }
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
-    this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
-      next: saved => {
-        // A recovery node can own no rule and cannot be a prerequisite: the edit that turns it into
-        // one (or finds it still carrying rules) clears them, in its own rule and in the others'.
-        const cleanup =
-          dto.livesPolicy === 'RECOVERY' && this.recoveryCleanupNeeded(activityId, before);
-        // An edit with nothing to write comes back as the node already on screen: it was not
-        // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
-        if (before && sameData(saved, before) && !cleanup) {
-          onOk();
-          return;
-        }
-        if (cleanup) {
-          this.clearRecoveryRules(
-            activityId,
-            () => {
-              this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
-              onOk();
-            },
-            err => {
-              this.reload();
-              this.feedback.error(this.message(err, 'roadmapStore.recoveryRulesFailed'));
-              onError(err);
-            },
-          );
-          return;
-        }
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
-        onOk();
-      },
-      error: err => {
-        if (isContentLinkFailure(err)) {
-          // The rest of the edit is stored: show it. The form stays open to pick the material again.
+    // A recovery node can own no rule and cannot be a prerequisite. The backend refuses the edit
+    // while other nodes still require it, so the rules that mention it are removed first; then the
+    // node is saved with the new profile.
+    const cleanup =
+      dto.livesPolicy === 'RECOVERY' && this.recoveryCleanupNeeded(activityId, before);
+    const update = (): void => {
+      this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
+        next: saved => {
+          // An edit with nothing to write comes back as the node already on screen: it was not
+          // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
+          if (before && sameData(saved, before) && !cleanup) {
+            onOk();
+            return;
+          }
           this.reload();
-          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
+          this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+          onOk();
+        },
+        error: err => {
+          if (isContentLinkFailure(err)) {
+            // The rest of the edit is stored: show it. The form stays open to pick the material again.
+            this.reload();
+            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
+            onError(err);
+            return;
+          }
+          this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
           onError(err);
-          return;
-        }
-        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
-        onError(err);
-      },
+        },
+      });
+    };
+    if (!cleanup) {
+      update();
+      return;
+    }
+    this.clearRecoveryRules(activityId, update, err => {
+      this.reload();
+      this.feedback.error(this.message(err, 'roadmapStore.recoveryRulesFailed'));
+      onError(err);
     });
   }
 
@@ -1433,8 +1430,9 @@ export class RoadmapStore {
 
   /**
    * Removes the rules that a recovery node cannot keep: its own prerequisites and every reference
-   * to it as a prerequisite of another node. One reload after the batch, so the screen shows the
-   * cleaned graph.
+   * to it as a prerequisite of another node. The backend refuses the profile change while those
+   * references exist, so this runs before the node update. The tree body is used for both cases:
+   * the backend accepts it for a flat rule too, and the flat rules request is refused (400).
    */
   private clearRecoveryRules(
     activityId: string,
@@ -1447,7 +1445,7 @@ export class RoadmapStore {
       return;
     }
     const requests: Observable<unknown>[] = [
-      this.port.updateRules(courseCohortId, activityId, 'AND', []),
+      this.port.updateRuleTree(courseCohortId, activityId, { op: 'AND', operands: [] }),
     ];
     for (const other of withSubsections(this.sections()).flatMap(section => section.activities)) {
       if (other.id === activityId) continue;
@@ -1455,34 +1453,15 @@ export class RoadmapStore {
       const flat = prerequisitesOf(this.connections(), other.id);
       const inTree = !!rule && ruleLeaves(rule).includes(activityId);
       if (!inTree && !flat.includes(activityId)) continue;
-      if (inTree) {
-        const pruned = withoutElement(rule, activityId);
-        requests.push(
-          needsRuleTree(pruned)
-            ? this.port.updateRuleTree(courseCohortId, other.id, pruned)
-            : this.port.updateRules(courseCohortId, other.id, pruned.op, ruleLeaves(pruned)),
-        );
-        continue;
-      }
-      requests.push(
-        this.port.updateRules(
-          courseCohortId,
-          other.id,
-          other.prerequisiteMode ?? 'AND',
-          flat.filter(id => id !== activityId),
-        ),
-      );
+      const repaired = inTree
+        ? withoutElement(rule, activityId)
+        : {
+            op: other.prerequisiteMode ?? 'AND',
+            operands: flat.filter(id => id !== activityId).map(id => ({ elementId: id })),
+          };
+      requests.push(this.port.updateRuleTree(courseCohortId, other.id, repaired));
     }
-    forkJoin(requests).subscribe({
-      next: () => {
-        this.reload();
-        onOk();
-      },
-      error: err => {
-        this.reload();
-        onError(err);
-      },
-    });
+    forkJoin(requests).subscribe({ next: onOk, error: onError });
   }
 
   /**
