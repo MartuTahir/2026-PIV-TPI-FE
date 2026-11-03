@@ -402,7 +402,7 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
-  describe('addActivityAfterPrevious() (nodes unlock in the order of their unit)', () => {
+  describe('addActivityAfterPrevious() (a new node starts without prerequisites)', () => {
     const reading: NewActivity = {
       name: 'Lectura nueva',
       type: 'theory',
@@ -410,22 +410,15 @@ describe('RoadmapStore', () => {
       allowedRetries: 1,
     };
 
-    it('makes the new node require the one that was last in its unit', () => {
+    it('does not make the new node require the one that was last in its unit', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const previous = section.activities.at(-1);
-      if (!previous) throw new Error('The seed unit has no nodes');
 
       store.addActivityAfterPrevious(section.id, reading);
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([previous.id]);
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
     it('leaves the first node of a unit open from the start', () => {
@@ -447,12 +440,18 @@ describe('RoadmapStore', () => {
       const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
       let closed = false;
       let failed = false;
+      const rule = {
+        op: 'AND' as const,
+        operands: [{ elementId: section.activities[0].id }],
+      };
 
-      store.addActivityAfterPrevious(
+      store.addActivityAt(
         section.id,
         reading,
+        '__end',
         () => (closed = true),
         () => (failed = true),
+        rule,
       );
 
       expect(store.sectionById(section.id)?.activities.length).toBe(before);
@@ -506,7 +505,7 @@ describe('RoadmapStore', () => {
       expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
     });
 
-    it('inserts after a chosen node in the middle and chains both sides', () => {
+    it('inserts after a chosen node in the middle and chains only the following one', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const target = section.activities[0];
@@ -517,12 +516,8 @@ describe('RoadmapStore', () => {
       const after = store.sectionById(section.id)?.activities ?? [];
       const created = after[1];
       expect(created.name).toBe('Lectura nueva');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([target.id]);
+      // The new node starts without prerequisites; the node after it still follows it.
+      expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
       expect(
         store
           .connections()
@@ -559,22 +554,15 @@ describe('RoadmapStore', () => {
       ).toEqual([created.id, extraPrereq.id]);
     });
 
-    it('appends at the end with the previous node as prerequisite', () => {
+    it('appends at the end without prerequisites', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const last = section.activities.at(-1);
-      if (!last) throw new Error('The seed unit has no nodes');
 
       store.addActivityAt(section.id, reading, '__end');
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([last.id]);
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
     it('creates a recovery node in the middle without chaining any rule to it', () => {
@@ -621,13 +609,9 @@ describe('RoadmapStore', () => {
       store.addActivityAt(section.id, reading, first.id);
 
       const created = store.sectionById(section.id)?.activities[1];
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([first.id]);
-      // The recovery node takes no prerequisites; the node that follows it keeps the order.
+      // The new node starts without prerequisites; the recovery node cannot own one, and the node
+      // that follows both of them still keeps the order.
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
       expect(store.connections().some(c => c.nodeDestinationId === recovery?.id)).toBe(false);
       expect(
         store
@@ -637,11 +621,9 @@ describe('RoadmapStore', () => {
       ).toEqual([created?.id]);
     });
 
-    it('appends after a recovery node using the last node that can block', () => {
+    it('appends after a recovery node without chaining either of them', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const blocker = section.activities.at(-1);
-      if (!blocker) throw new Error('The seed unit has no nodes');
       store.addActivityAt(
         section.id,
         {
@@ -659,12 +641,7 @@ describe('RoadmapStore', () => {
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(recovery?.livesPolicy).toBe('RECOVERY');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([blocker.id]);
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
     it('saves the wizard rule as a tree with the create, never flattened', () => {
@@ -689,7 +666,7 @@ describe('RoadmapStore', () => {
       const created = store.sectionById(first.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
       expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, rule);
-      // The default «requires the node before it» is replaced, not added on top.
+      // The wizard rule travels in the create, never as a second request.
       expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', expect.anything());
       expect(closed).toBe(true);
     });

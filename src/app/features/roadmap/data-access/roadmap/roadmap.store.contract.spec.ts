@@ -383,7 +383,7 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     /*
      * Contract: GET (the adapter reads the unit), POST the node with the next `sort_order` and the
      * tree rule in the same body, then reload (store `addActivityAt`, DTO `BackendNodeRequest`).
-     * The wizard rule replaces the "requires the previous node" default.
+     * The wizard rule travels in the create, never as a second request.
      * Given the wizard adds a reading at the end of s-1 requiring n-1 AND (n-2 OR n-4)
      * When the backend creates it as n-9
      * Then the POST carries `{ rule }`, no PATCH /rules follows, and the roadmap is read again.
@@ -452,8 +452,8 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     });
 
     /*
-     * Contract: an empty wizard rule sends no rule at all: a new node starts without rules, and the
-     * "requires the previous node" default is not applied either (store `addActivityAt`).
+     * Contract: an empty wizard rule sends no rule at all: a new node starts without rules, and no
+     * unit-order default is applied (store `addActivityAt`).
      * Given the wizard adds a reading with no prerequisites marked
      * When the backend creates it
      * Then the POST has no `rule` and is followed directly by the reload, with no PATCH /rules.

@@ -1459,24 +1459,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(store().sectionById(second.id)?.rule).toBeUndefined();
   });
 
-  it('makes a new node require the last node of its unit', () => {
+  it('creates a new node without prerequisites, open from the start', () => {
     const { fixture, section } = unitWhere(s => s.activities.length > 0);
     const component = fixture.componentInstance;
-    const previous = section.activities.at(-1);
 
     openNewChallenge(fixture);
-    component.onSave({ title: 'Nodo encadenado', description: '', nodeType: 'theory' });
+    component.onSave({ title: 'Nodo suelto', description: '', nodeType: 'theory' });
     fixture.detectChanges();
 
     const created = store().sectionById(section.id)?.activities.at(-1);
-    expect(created?.name).toBe('Nodo encadenado');
+    expect(created?.name).toBe('Nodo suelto');
     expect(
       store()
         .connections()
-        .filter(c => c.nodeDestinationId === created?.id)
-        .map(c => c.nodeOriginId),
-    ).toEqual([previous?.id]);
-    expect(component.detailsOf(nodeRow(created!))).toContain(`Requiere: ${previous?.name}`);
+        .some(c => c.nodeDestinationId === created?.id),
+    ).toBe(false);
+    expect(component.detailsOf(nodeRow(created!))).not.toContain('Requiere:');
   });
 
   it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', () => {

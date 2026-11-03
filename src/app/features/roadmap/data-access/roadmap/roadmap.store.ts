@@ -45,13 +45,7 @@ import {
   zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
-import {
-  combinedRuleOf,
-  flatRule,
-  needsRuleTree,
-  replaceElement,
-  ruleLeaves,
-} from '../../domain/rule-tree';
+import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -1135,15 +1129,15 @@ export class RoadmapStore {
   }
 
   /**
-   * Adds a node at the end of its unit, requiring the last node that can block until now: nodes
-   * unlock in the order of the unit unless the teacher sets other rules. An optional or recovery
-   * node is skipped, because it can never be a prerequisite.
+   * Adds a node at the end of its unit without prerequisites: the teacher asks for them, and a
+   * node that has none opens as soon as it exists. An optional or recovery node is skipped when
+   * the node that follows is re-chained, because it can never be a prerequisite.
    */
   addActivityAfterPrevious(
     sectionId: string,
     dto: NewActivity,
     onOk: (created?: Activity) => void = noop,
-    onError: () => void = noop,
+    onError: (error?: unknown) => void = noop,
     options: AddActivityOptions = {},
   ): void {
     this.addActivityAt(sectionId, dto, '__end', onOk, onError, undefined, options);
@@ -1151,20 +1145,20 @@ export class RoadmapStore {
 
   /**
    * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
-   * `__end` or the id of the node it goes after. The new node requires the last node before it
-   * that can block, and the next node that can own a rule requires the new one (preserving its
-   * prerequisite mode and any other prerequisites, replacing the previous node), so the unit still
-   * unlocks in order unless the teacher sets other rules. Optional and recovery nodes are skipped
-   * on both sides: neither can be a prerequisite, and a recovery node can own no rule either. The
-   * node is appended first and then moved to its index. If a rule cannot be saved the node stays
-   * (it is shown and the form closes) and the teacher is told, so saving again does not duplicate
-   * it.
+   * `__end` or the id of the node it goes after. The new node is born with the rule it is given,
+   * or without prerequisites when it has none, and the next node that can own a rule requires the
+   * new one (preserving its prerequisite mode and any other prerequisites, replacing the previous
+   * node), so the unit still unlocks in order unless the teacher sets other rules. Optional and
+   * recovery nodes are skipped on both sides: neither can be a prerequisite, and a recovery node
+   * can own no rule either. The node is appended first and then moved to its index. If a rule
+   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
+   * saving again does not duplicate it.
    *
-   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»),
-   * instead of the default «requires the node before it». Either one travels in the create with
-   * `dto.available`, so the node is born with its rule and its availability or not at all. The node
-   * that follows is re-chained either way. A recovery node is the exception: it has no
-   * prerequisites and cannot be one, so neither its rule nor the unit-order default is sent.
+   * `rule` is the unlock rule the teacher built for the new node («Prerrequisitos»). It travels in
+   * the create with `dto.available`, so the node is born with its rule and its availability or not
+   * at all. Without a rule the node has no prerequisites: the unit order is not imposed on it. The
+   * node that follows is re-chained either way. A recovery node is the exception: it has no
+   * prerequisites and cannot be one, so its rule is never sent.
    * `onOk` receives the created node. With `options.silent` the success is not toasted.
    */
   addActivityAt(
@@ -1172,7 +1166,7 @@ export class RoadmapStore {
     dto: NewActivity,
     position: string,
     onOk: (created?: Activity) => void = noop,
-    onError: () => void = noop,
+    onError: (error?: unknown) => void = noop,
     rule?: RuleGroup,
     options: AddActivityOptions = {},
   ): void {
@@ -1185,7 +1179,7 @@ export class RoadmapStore {
     const activities = (this.sectionById(sectionId)?.activities ?? []).filter(isEditableActivity);
     const total = activities.length;
     // A recovery node only opens when the student has no lives left, so it never blocks the unit
-    // order: the new node requires the last node before it that can actually be a prerequisite.
+    // order: the node after it is chained to the last node before it that can be a prerequisite.
     const recovery = dto.livesPolicy === 'RECOVERY';
     const blockableBefore = (index: number): string | undefined => {
       for (let i = index; i >= 0; i--) {
@@ -1229,18 +1223,17 @@ export class RoadmapStore {
     const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
     const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
-    // The teacher's own rule replaces the unit-order default; an empty one sends nothing, since a
-    // new node starts without rules. It travels in the create with `available`, in one
-    // transaction: a node that has to wait is never startable without its prerequisites.
+    // The teacher's own rule is the node's only rule: without one the node starts with no
+    // prerequisites, since the unit order is no longer imposed on it. It travels in the create with
+    // `available`, in one transaction: a node that has to wait is never startable without its
+    // prerequisites.
     const ownRule = recovery
       ? undefined
       : rule
         ? needsRuleTree(rule) || rule.operands.length > 0
           ? rule
           : undefined
-        : previousId
-          ? flatRule('AND', [previousId])
-          : undefined;
+        : undefined;
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
@@ -1337,7 +1330,7 @@ export class RoadmapStore {
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
-          onError();
+          onError(err);
         },
       });
   }
@@ -1985,13 +1978,15 @@ export class RoadmapStore {
   }
 
   /**
-   * Marks a node available or not (T-41.3): visible but not startable while false.
+   * Marks a node available or not (T-41.3): visible but not startable while false. With
+   * `options.silent` the caller explains the outcome (the setup screen already toasts «added»).
    */
   updateAvailability(
     nodeId: string,
     available: boolean,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: { silent?: boolean } = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -2001,11 +1996,13 @@ export class RoadmapStore {
     this.port.updateAvailability(courseCohortId, nodeId, available).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.availabilitySaved'));
+        if (!options.silent) this.feedback.ok(this.i18n.t('roadmapStore.availabilitySaved'));
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
+        if (!options.silent) {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
+        }
         onError(err);
       },
     });
