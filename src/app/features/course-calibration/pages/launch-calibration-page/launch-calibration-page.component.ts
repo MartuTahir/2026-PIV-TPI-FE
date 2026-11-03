@@ -30,6 +30,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -150,6 +151,7 @@ export class LaunchCalibrationPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -168,7 +170,6 @@ export class LaunchCalibrationPageComponent {
   private readonly sets = inject(CourseGoldenSetsService).goldenSetsResource(this.courseId);
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
 
-  readonly page = signal(1);
   /** Every start runs 3 times: the history shows one row per start, with its 3 runs inside. */
   readonly groups = this.runs.groupsResource(this.courseId, QUIET_WIRE);
 
@@ -239,7 +240,7 @@ export class LaunchCalibrationPageComponent {
       .subscribe({
         next: run => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
-          this.page.set(1);
+          this.page.set(0);
           this.groups.reload();
           this.waitForRun(run.id);
         },
@@ -289,6 +290,11 @@ export class LaunchCalibrationPageComponent {
     [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly total = computed(() => this.allGroups().length);
+  /** Zero-based, and pulled back to the last page when the history shrinks under it. */
+  readonly page = linkedSignal<number, number>({
+    source: () => Math.max(0, Math.ceil(this.total() / PAGE_SIZE) - 1),
+    computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
+  });
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -308,7 +314,7 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const page = this.allGroups().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE);
+    const page = this.allGroups().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE);
     return page.map(group => {
       const lead = leadRun(group);
       const difference = averageDifference(group);
@@ -662,12 +668,7 @@ export class LaunchCalibrationPageComponent {
 
   private date(value: string | undefined): string {
     if (!value) return '—';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(value));
+    return this.regionalFormat.dateTime(value);
   }
 
   /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */

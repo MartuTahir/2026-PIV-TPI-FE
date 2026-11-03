@@ -9,7 +9,7 @@ import {
   isChestEditorDirty,
   validateChestDataStep,
 } from './chest-editor-form';
-import { ChestResponse, DEFAULT_CHEST_RARITY_WEIGHTS } from './chest.models';
+import { ChestResponse } from './chest.models';
 
 describe('chest-editor-form', () => {
   const dummyChestResponse: ChestResponse = {
@@ -62,7 +62,7 @@ describe('chest-editor-form', () => {
       expect(form.limitPeriod).toBe('DAY');
       expect(form.iconShape).toBe(1);
       expect(form.iconVariant).toBe('default');
-      expect(form.rarityWeights).toEqual(DEFAULT_CHEST_RARITY_WEIGHTS);
+      expect(form.rarityWeights).toEqual({ common: '60', rare: '25', epic: '12', legendary: '3' });
       expect(form.prizes).toEqual([]);
     });
   });
@@ -77,12 +77,7 @@ describe('chest-editor-form', () => {
       expect(form.limitEnabled).toBe(true);
       expect(form.limitMax).toBe('5');
       expect(form.limitPeriod).toBe('WEEK');
-      expect(form.rarityWeights).toEqual({
-        common: 50,
-        rare: 30,
-        epic: 15,
-        legendary: 5,
-      });
+      expect(form.rarityWeights).toEqual({ common: '50', rare: '30', epic: '15', legendary: '5' });
       expect(form.prizes).toHaveLength(1);
       expect(form.prizes[0].sourceOfferId).toBe(101);
       expect(form.prizes[0].rarity).toBe('COMMON');

@@ -126,6 +126,91 @@
   gap: 0.5rem;
 }
 
+/* Question pool: the switch and its "?" sit together, on the left of the list tools. */
+.draw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.help-dot {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-dot:hover,
+.help-dot:focus-visible {
+  border-color: var(--tpi-primary);
+  color: var(--tpi-text);
+}
+
+.help-dot:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.draw-open-notice {
+  display: block;
+  margin: 0.75rem 1.25rem 0;
+}
+
+.draw-open-notice p {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.draw-panel {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 1.25rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--tpi-radius-md, 0.75rem);
+}
+
+.draw-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.draw-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.draw-count {
+  min-width: 2rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.draw-share {
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .quiz-list-frame {
   /* The rows lay out by the width of this list, not of the window. */
   container-type: inline-size;
@@ -188,6 +273,12 @@
  * HU122: the forms of the types the professor left keep what was written, out of sight. The
  * wrapper carries the hidden state: the form has its own display rules, which would win over it.
  */
+.editor-status {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
 .editor-slot {
   flex: 1;
   min-height: 0;

@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 import {
   AdminCourseCatalogService,
@@ -55,6 +56,7 @@ interface PickerCourse {
   template: `
     <app-searchable-select
       [label]="label()"
+      [labelHidden]="labelHidden()"
       [placeholder]="texts().placeholder"
       [noResultsLabel]="texts().noResults"
       [options]="options()"
@@ -74,11 +76,14 @@ export class CoursePickerComponent {
   private readonly catalog = inject(AdminCourseCatalogService);
   private readonly lookup = inject(CourseLookupService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly locale = inject(LOCALE_ID);
 
   /** Visible name of the field. */
   readonly label = input.required<string>();
+  /** Hides the name visually (the screen head already says what the picker is); it still names the control. */
+  readonly labelHidden = input(false);
   /** Id of the course picked; empty for none (or for the whole platform with `allowAll`). */
   readonly value = input('');
   /** Offers "whole platform" first, for a field where no course is a valid answer. */
@@ -180,7 +185,7 @@ export class CoursePickerComponent {
         return { value: course.id, label: labels[index] };
       }
       if (course.entry) {
-        const dates = cohortStatusAndDates(course.entry, this.locale, this.i18n);
+        const dates = cohortStatusAndDates(course.entry, this.locale, this.i18n, this.format);
         return { value: course.id, label: `${labels[index]} · ${dates}` };
       }
       const place = (places.get(key) ?? 0) + 1;

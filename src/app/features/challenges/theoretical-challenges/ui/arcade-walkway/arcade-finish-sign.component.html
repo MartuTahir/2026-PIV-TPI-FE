@@ -74,7 +74,7 @@
       (click)="back.emit()"
     >
       {{
-        (hasRoadmap() ? 'theoretical.attempt.header.backToRoadmap' : 'arcadeWalkway.finishHome') | t
+        (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
     </button>
     <button
@@ -100,7 +100,7 @@
       (click)="back.emit()"
     >
       {{
-        (hasRoadmap() ? 'theoretical.attempt.header.backToRoadmap' : 'arcadeWalkway.finishHome') | t
+        (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
     </button>
     <!-- Enter and space must press the button, not reach the scene, which talks with them. -->

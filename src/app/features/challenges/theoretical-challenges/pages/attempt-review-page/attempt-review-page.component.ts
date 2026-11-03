@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
@@ -100,12 +101,12 @@ export interface AppealFailure {
  * Maps a failed appeal to what the student reads (HU122). It decides by the `code` of the error
  * contract, never by its text, and shows the deadline only when the back sent it.
  * @param error the failed request
- * @param formatDate formats the deadline in the language of the interface
+ * @param formatDeadline formats the deadline with the active system settings
  * @returns the message and what to do next
  */
 export const appealFailureOf = (
   error: unknown,
-  formatDate: (iso: string) => string,
+  formatDeadline: (iso: string) => string,
 ): AppealFailure => {
   const code = errorCode(error);
   const params = errorBody(error)?.['params'];
@@ -117,7 +118,7 @@ export const appealFailureOf = (
     return { key: 'theoretical.appeal.errors.notGraded', params: {}, closes: true, reload: false };
   }
   if (code === 'THEORY_APPEAL_DEADLINE_PASSED') {
-    const date = typeof deadline === 'string' ? formatDate(deadline) : '';
+    const date = typeof deadline === 'string' ? formatDeadline(deadline) : '';
     return date
       ? {
           key: 'theoretical.appeal.errors.deadlinePassedOn',
@@ -525,6 +526,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
 export class AttemptReviewPageComponent {
   readonly roadmapReturn = inject(RoadmapReturnContext);
   private readonly reviews = inject(AttemptReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly appealService = inject(StudentAppealService);
@@ -723,7 +725,7 @@ export class AttemptReviewPageComponent {
             return;
           }
           this.setAppealing(id, false);
-          const failure = appealFailureOf(error, iso => this.formatDate(iso));
+          const failure = appealFailureOf(error, iso => this.formatDeadline(iso));
           const message = this.i18n.t(failure.key, failure.params);
           if (failure.closes) {
             // It applies to every question, so the page says it once instead of one question only.
@@ -739,21 +741,16 @@ export class AttemptReviewPageComponent {
   }
 
   /**
-   * Writes the deadline the back sent. A date without a time (`2026-10-30`) is a calendar day, not
-   * an instant: it is read as UTC midnight, so it is written in UTC too or a browser behind UTC
-   * would show the day before. A moment with a time is written in the student's own time zone.
+   * Writes a calendar day in UTC or an instant with the active system date-time settings.
    */
-  private formatDate(iso: string): string {
+  private formatDeadline(iso: string): string {
     const date = new Date(iso);
     const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(iso);
     return Number.isNaN(date.getTime())
       ? ''
-      : date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-          ...(calendarDay ? { timeZone: 'UTC' } : {}),
-        });
+      : calendarDay
+        ? this.regionalFormat.date(iso, 'UTC')
+        : this.regionalFormat.dateTime(iso);
   }
 
   private setAppealing(itemVersionId: number, sending: boolean): void {

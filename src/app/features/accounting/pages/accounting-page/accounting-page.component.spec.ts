@@ -429,11 +429,11 @@ describe('AccountingPageComponent', () => {
 
       const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
         .componentInstance as GenericDropdown;
-      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
       expect(picker.items().map(item => item.label)).toEqual([
-        'Gestión de Desarrollo de Software · 13/10 – 11/12',
+        'Gestión de Desarrollo de Software · 13/10/2026 – 11/12/2026',
       ]);
-      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
     });
 
     describe('cohorts of the mesh (2026-10-28)', () => {
@@ -886,6 +886,46 @@ describe('AccountingPageComponent', () => {
       await harness.navigateByUrl('/accounting/movements?scope=auctions');
 
       expect(asked.items()).toBeUndefined();
+    });
+
+    it('offers the way back to the challenge the student came from, in the inventory only', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
+      const { host, harness } = await open(
+        `/accounting/inventory?course=${first.courseId}&returnTo=${back}`,
+      );
+
+      const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(link?.textContent).toContain('Volver al desafío');
+      expect(link?.getAttribute('href')).toBe('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
+
+      await harness.navigateByUrl(`/accounting?course=${first.courseId}&returnTo=${back}`);
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('keeps the way back through a detour to the movements', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(
+        `/accounting/movements?course=${first.courseId}&returnTo=${back}`,
+      );
+
+      // The way back to the wallet, and from it to the inventory, carries the challenge along.
+      const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(toWallet?.getAttribute('href')).toContain(`returnTo=${back}`);
+    });
+
+    it('offers no way back when the backpack opened another course than the challenge', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
+
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('follows no address outside the app on the way back', async () => {
+      const { host } = await open(
+        `/accounting/inventory?returnTo=${encodeURIComponent('https://evil.example')}`,
+      );
+
+      expect(host.textContent).not.toContain('Volver al desafío');
     });
 
     it('shows the full inventory at /accounting/inventory', async () => {

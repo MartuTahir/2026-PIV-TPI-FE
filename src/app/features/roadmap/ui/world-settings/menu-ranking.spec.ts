@@ -52,6 +52,26 @@ describe('compact menu ranking', () => {
     expect(rows.map(row => row.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(rows[5].own).toBe(true);
   });
+  it('lists the own row once in a trimmed list, at its real place', () => {
+    // What a student out of the top ten receives: 1, 2, 3 … 10 … 41 … 91 … 98, 99, 100.
+    const places = [1, 2, 3, 10, 41, 91, 98, 99, 100];
+    const list = places.map(position =>
+      position === 41
+        ? { studentId: 'me', position, xpTotal: 50 }
+        : { pseudonym: `p${position}`, position, xpTotal: 200 - position },
+    );
+    const view = {
+      role: 'STUDENT',
+      totalEnrolled: 100,
+      list,
+      top3: [],
+      me: { studentId: 'me', position: 41, name: 'Ana', lastName: '', xpTotal: 50 },
+    } as unknown as RankingView;
+    const rows = menuRankingRows(view);
+    expect(rows.filter(row => row.own)).toHaveLength(1);
+    expect(rows.find(row => row.own)).toMatchObject({ position: 41, label: 'Ana' });
+    expect(new Set(rows.map(row => `${row.position}:${row.own}`)).size).toBe(rows.length);
+  });
   it('shows the anonymous podium and the current student without exposing other identities', () => {
     const view = {
       role: 'STUDENT',

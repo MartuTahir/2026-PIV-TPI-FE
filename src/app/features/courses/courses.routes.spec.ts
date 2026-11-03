@@ -322,7 +322,6 @@ describe('COURSES_ROUTES', () => {
       ManualCorrectionPageComponent,
     );
     expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
-    expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
   it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {
@@ -618,6 +617,11 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
+  });
+  it('lets only an enrolled student of a course with AI read their own credits', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(item => item.path === 'my-ai-credits');
+    expect(route?.canActivate).toEqual([cohortStudentGuard, cohortAiEnabledGuard]);
+    expect(await route?.loadComponent?.()).toBeDefined();
   });
   it('guards professor credit pages including the agreed student detail URL', async () => {
     for (const path of ['ai-consumption/credits/students/:studentId']) {

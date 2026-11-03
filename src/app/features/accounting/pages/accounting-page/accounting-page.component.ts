@@ -82,6 +82,7 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -90,6 +91,7 @@ import {
   CourseSwitcherComponent,
   SwitchableCourse,
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
@@ -194,6 +196,7 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -376,6 +379,31 @@ export class AccountingPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
     { initialValue: null },
   );
+  /** Screen the backpack was opened from (`?returnTo=`): the challenge's entry question sends it. */
+  private readonly returnParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('returnTo'))),
+    { initialValue: null },
+  );
+  /**
+   * The way back to the challenge the student left to equip items, in the inventory only. The
+   * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
+   */
+  protected readonly returnTo = computed(() => {
+    // Only for the course it was opened for: another course is not the challenge's.
+    const asked = this.embeddedCourseId() ?? this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
+    return url ? this.router.parseUrl(url) : null;
+  });
+
+  /**
+   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
+   * detour through the movements does not lose the way back; only an internal path goes on.
+   */
+  private returnQuery(): { returnTo?: string } {
+    const url = safeReturnUrl(this.returnParam());
+    return url ? { returnTo: url } : {};
+  }
 
   /**
    * Course last seen on this page in the tab, kept per organization and account. A signal, not a
@@ -446,7 +474,7 @@ export class AccountingPageComponent {
   /** Courses of the picker, with the dates of the cohorts that share a subject name. */
   protected readonly switchableCourses = computed((): SwitchableCourse[] => {
     this.i18n.lang();
-    return courseSwitcherNames(this.i18n, this.data.courses());
+    return courseSwitcherNames(this.i18n, this.format, this.data.courses());
   });
 
   /** Name of the picked course in the picker: the same one its menu entry shows. */
@@ -579,18 +607,6 @@ export class AccountingPageComponent {
   protected readonly recentAuctions = computed(() =>
     scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
   );
-  private readonly shortDate = computed(
-    () =>
-      new Intl.DateTimeFormat(this.i18n.locale(), {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        // A 24-hour clock in every language: no AM/PM anywhere in the app.
-        hour12: false,
-      }),
-  );
-
   /**
    * The count received when a ledger or the XP history was cut, so the list states how many were
    * shown. The XP page says its total in the envelope instead of a `totalElements`.
@@ -665,12 +681,13 @@ export class AccountingPageComponent {
     return {
       ...(courseId && !this.base() ? { course: courseId } : {}),
       ...(scope === 'auctions' ? { scope } : {}),
+      ...this.returnQuery(),
     };
   }
 
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
   protected movementMeta(movement: WalletMovement): string {
-    return this.shortDate().format(movement.occurredAt);
+    return this.format.dateTime(movement.occurredAt);
   }
 
   /** Unit written after the amount of a movement, in singular or plural. */
@@ -687,7 +704,10 @@ export class AccountingPageComponent {
   protected goToInventory(): void {
     const courseId = this.activeCourseId();
     void this.router.navigate([economyPath(this.base(), 'inventory')], {
-      queryParams: courseId && !this.base() ? { course: courseId } : undefined,
+      queryParams: {
+        ...(courseId && !this.base() ? { course: courseId } : {}),
+        ...this.returnQuery(),
+      },
     });
   }
 
@@ -704,7 +724,8 @@ export class AccountingPageComponent {
     }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: courseId },
+      // Another course is no longer the one of the challenge the student came from.
+      queryParams: { course: courseId, returnTo: null },
       queryParamsHandling: 'merge',
     });
   }

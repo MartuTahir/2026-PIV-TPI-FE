@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, input, model, output } from '@angul
 import { GenericButton, GenericCallout, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 /** Shows the course AI preferences and reports what the teacher does with them. */
 @Component({
   selector: 'app-course-ai-settings-form',
-  imports: [GenericButton, GenericCallout, GenericSwitch, TPipe],
+  imports: [GenericButton, GenericCallout, GenericSwitch, HelpHintComponent, TPipe],
   templateUrl: './course-ai-settings-form.component.html',
   styleUrl: './course-ai-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,4 +27,16 @@ export class CourseAiSettingsFormComponent {
   readonly authoringHint = input('');
   readonly discard = output();
   readonly save = output();
+
+  /** @param on the new state of "Usar IA": a switch is a decision, so it is saved right away */
+  setAi(on: boolean): void {
+    this.aiEnabled.set(on);
+    this.save.emit();
+  }
+
+  /** @param on the new state of "Permitir autoría": saved right away like the other switch */
+  setAuthoring(on: boolean): void {
+    this.authoringEnabled.set(on);
+    this.save.emit();
+  }
 }

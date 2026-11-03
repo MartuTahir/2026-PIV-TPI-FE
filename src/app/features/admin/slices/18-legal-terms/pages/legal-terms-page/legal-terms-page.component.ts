@@ -10,7 +10,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 
 import {
@@ -37,6 +36,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -259,7 +259,6 @@ function semVerOf(code: string | null | undefined): SemVer {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
     OverlayFocusDirective,
     FillDrawerHeightDirective,
     HelpHintBesideTitleDirective,
@@ -291,6 +290,7 @@ function semVerOf(code: string | null | undefined): SemVer {
   styleUrl: './legal-terms-page.component.css',
 })
 export class LegalTermsPageComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly adminTerms = inject(AdminTermsService);
   private readonly i18n = inject(I18nPort);
 
@@ -1175,8 +1175,13 @@ export class LegalTermsPageComponent {
     if (!at || Number.isNaN(at.getTime())) return null;
     return {
       edited,
-      date: at.toLocaleString(this.i18n.lang(), { dateStyle: 'short', timeStyle: 'short' }),
+      date: this.format.dateTime(at),
     };
+  }
+
+  /** Formats a calendar day stored as midnight UTC without moving it to SYS-02. */
+  protected dateAtUtc(value: string | null | undefined): string {
+    return this.format.date(value, 'UTC');
   }
 
   /** The line under a draft's summary: "Edited on …" once it was edited, otherwise "Created on …". */

@@ -183,6 +183,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],
+        // Its own roadmap store: a published repository gets its node, so it is never loose.
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
@@ -194,6 +196,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],
+        // Its own roadmap store: a published repository gets its node, so it is never loose.
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
@@ -225,6 +229,42 @@ export const COURSES_ROUTES: Routes = [
             m => m.ChallengeNodeCreatePageComponent,
           ),
       },
+      // «Añadir a la sección → Subsección»: the form of the side sheet as a page, like the challenge.
+      {
+        path: 'general/sections/:sectionId/subsection/new',
+        title: titleOf('courses.sectionForm.titles.newSubsection'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
+      // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
+      {
+        path: 'general/sections/:sectionId/content/new',
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/content/new',
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',
@@ -233,6 +273,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
             m => m.CourseHtmlPageViewPageComponent,
           ),
+        // «Marcar como leído» registers the reading through the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
@@ -266,6 +308,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
           ),
+        // «Marcar como leído» registers the reading through the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       {
         path: 'repositories/:contentId/file',
@@ -515,6 +559,16 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        path: 'my-ai-credits',
+        title: titleOf('myAiCredits.title'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/my-ai-credits-page/my-ai-credits-page.component').then(
+            m => m.MyAiCreditsPageComponent,
+          ),
+        data: { title: 'myAiCredits.title', description: 'myAiCredits.description' },
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
@@ -544,6 +598,22 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // The challenges of the course with their submission counts, the way into each tracking.
+        // Same capability the tracking of a challenge asks for.
+        path: 'grades/submissions',
+        title: titleOf('courses.routes.gradesSubmissions.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-submissions-page/cohort-submissions-page.component').then(
+            m => m.CohortSubmissionsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesSubmissions.title',
+          description: 'courses.routes.gradesSubmissions.description',
+        },
+      },
+      {
         // TEMPORARY, while the challenges screen is retired: the professor's manual correction
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
@@ -551,12 +621,12 @@ export const COURSES_ROUTES: Routes = [
         // The queue is the theoretical one: its backend asks for the theoretical correction code.
         canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
             m => m.ManualCorrectionPageComponent,
           ),
         data: {
-          showTheoryNav: false,
           title: 'courses.routes.gradesCorrections.title',
           description: 'courses.routes.gradesCorrections.description',
         },

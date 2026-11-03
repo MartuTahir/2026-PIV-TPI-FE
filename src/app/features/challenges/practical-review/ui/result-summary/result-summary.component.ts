@@ -16,7 +16,15 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
-import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
+import {
+  MotorExperienceBreakdown,
+  StreakBoostModifier,
+} from '../../data-access/attempt-feedback.models';
+import {
+  adjustmentModifiersOf,
+  streakBonusesOf,
+  streakBoostsOf,
+} from '../../data-access/experience-modifiers.rules';
 import { breakdownRowName, criterionIdName, rowNamers } from '../../data-access/breakdown-row-name';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
@@ -55,6 +63,7 @@ interface SegmentView {
 /** One base-XP contribution, shown as a segment before modifiers are applied. */
 interface ExperienceSegmentView {
   readonly id: string;
+  readonly kind: 'row' | 'item-boost' | 'streak-boost';
   readonly criterionId: string | null;
   readonly label: string;
   readonly xp: number;
@@ -120,7 +129,7 @@ export class ResultSummaryComponent {
   private animationStartedAt = 0;
   private animationDurationMs = TEXT_COUNT_DURATION_MS;
   private animationExperienceSegments: ExperienceSegmentView[] = [];
-  private animationAdjustmentDelta = 0;
+  private animationModifierDelta = 0;
   private animationAdjustmentStartMs = 0;
   private animationAdjustmentDurationMs = 0;
   private animationResultTarget: number | null = null;
@@ -134,6 +143,7 @@ export class ResultSummaryComponent {
     const active = this.textAnimationActive();
     const result = this.resultValue();
     const experience = this.experience();
+    const segments = this.compact() ? [] : this.experienceSegments();
     if (!active || !key) {
       this.animationEntryActive = false;
       this.animationPlayedThisEntry.set(false);
@@ -143,7 +153,15 @@ export class ResultSummaryComponent {
       this.stopTextAnimation();
       return;
     }
-    if (this.animationEntryActive && this.lastAnimationKey === key) return;
+    const experienceArrived = this.animationExperienceTarget === null && experience !== null;
+    const segmentsArrived = this.animationExperienceSegments.length === 0 && segments.length > 0;
+    if (
+      this.animationEntryActive &&
+      this.lastAnimationKey === key &&
+      !experienceArrived &&
+      !segmentsArrived
+    )
+      return;
     if (result === null && experience === null) return;
 
     this.stopTextAnimation();
@@ -158,26 +176,22 @@ export class ResultSummaryComponent {
     this.animatedResult.set(result === null || !this.compact() ? null : 0);
     this.animatedExperience.set(experience === null ? null : 0);
     this.animatedCoins.set(this.animationCoinsTarget === null ? null : 0);
-    this.animationExperienceSegments = this.compact() ? [] : this.experienceSegments();
-    this.animationAdjustmentDelta = this.compact()
+    this.animationExperienceSegments = segments;
+    const modifiers = this.experienceBreakdown()?.modifiers ?? [];
+    this.animationModifierDelta = this.compact()
       ? 0
-      : (this.experienceBreakdown()?.modifiers ?? []).reduce(
-          (total, modifier) =>
-            modifier.type === 'ITEM_XP_BOOST' ? total : total + modifier.bonusXp,
+      : [...adjustmentModifiersOf(modifiers), ...streakBonusesOf(modifiers)].reduce(
+          (total, modifier) => total + modifier.bonusXp,
           0,
         );
-    const rowSegments = this.animationExperienceSegments.filter(
-      segment => segment.criterionId !== 'boost',
-    );
+    const rowSegments = this.animationExperienceSegments.filter(segment => segment.kind === 'row');
     this.animationAdjustmentStartMs = Math.max(
       0,
       ...rowSegments.map(segment => segment.delay + XP_SEGMENT_FILL_DURATION_MS),
     );
-    const boostSegment = this.animationExperienceSegments.find(
-      segment => segment.criterionId === 'boost',
-    );
+    const boostSegment = this.animationExperienceSegments.find(segment => segment.kind !== 'row');
     this.animationAdjustmentDurationMs =
-      this.animationAdjustmentDelta === 0
+      this.animationModifierDelta === 0
         ? 0
         : boostSegment
           ? Math.max(1, boostSegment.delay - this.animationAdjustmentStartMs)
@@ -233,18 +247,39 @@ export class ResultSummaryComponent {
   readonly bonusLabels = computed(() => {
     this.i18n.lang();
     return (this.experienceBreakdown()?.modifiers ?? []).flatMap(modifier => {
-      if (modifier.type === 'ITEM_XP_BOOST') return [];
-      if (modifier.bonusXp === 0) return [];
       const delta = this.signedXp(modifier.bonusXp);
-      if (modifier.type === 'AI_ADJUSTMENT') {
-        return [
-          this.t('aiAdjustment', {
-            score: this.regional.number(modifier.aiUsageScore, '1.0-0'),
-            delta,
-          }),
-        ];
+      switch (modifier.type) {
+        case 'AI_ADJUSTMENT':
+          return modifier.bonusXp === 0
+            ? []
+            : [
+                this.t('aiAdjustment', {
+                  score: this.regional.number(modifier.aiUsageScore, '1.0-0'),
+                  delta,
+                }),
+              ];
+        case 'CAP':
+          return modifier.bonusXp === 0 ? [] : [this.t('capAdjustment', { delta })];
+        case 'DAILY_GOAL':
+        case 'DAILY_STREAK':
+        case 'CHALLENGE_STREAK': {
+          const key =
+            modifier.type === 'DAILY_GOAL'
+              ? 'dailyGoalBonus'
+              : modifier.type === 'DAILY_STREAK'
+                ? 'dailyStreakBonus'
+                : 'challengeStreakBonus';
+          return [
+            this.t(key, {
+              count: this.regional.number(modifier.streakLength, '1.0-0'),
+              delta,
+              coins: this.regional.number(modifier.bonusCoins, '1.0-0'),
+            }),
+          ];
+        }
+        default:
+          return [];
       }
-      return [this.t('capAdjustment', { delta })];
     });
   });
   readonly baseExperienceLabel = computed(() => {
@@ -267,9 +302,13 @@ export class ResultSummaryComponent {
     const boost = breakdown?.modifiers.find(
       modifier => modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0,
     );
+    const streakBoosts = streakBoostsOf(breakdown?.modifiers ?? []);
     const maximum = this.maxExperience();
     // Negative modifiers can make the final award fit the cap even when raw rows plus boost do not.
-    const scale = Math.max(maximum ?? 0, total + (boost?.bonusXp ?? 0));
+    const scale = Math.max(
+      maximum ?? 0,
+      total + (boost?.bonusXp ?? 0) + streakBoosts.reduce((sum, item) => sum + item.bonusXp, 0),
+    );
     const rubricRows = this.breakdown()?.rows ?? [];
     const matchedCriteria = rows.map(row => {
       if (row.rowId === 'base') return null;
@@ -309,6 +348,7 @@ export class ResultSummaryComponent {
       const width = Math.max(0, Math.min(100 - offset, (row.xpAwarded / scale) * 100));
       const segment: ExperienceSegmentView = {
         id: row.rowId,
+        kind: 'row',
         criterionId: criterion ? criterionId : null,
         label,
         xp: row.xpAwarded,
@@ -325,6 +365,7 @@ export class ResultSummaryComponent {
       const width = Math.max(0, Math.min(100 - offset, (boost.bonusXp / scale) * 100));
       segments.push({
         id: 'boost',
+        kind: 'item-boost',
         criterionId: 'boost',
         label: this.t('xpBoostName', {
           multiplier: this.regional.number(boost.multiplier, '1.0-2'),
@@ -336,6 +377,24 @@ export class ResultSummaryComponent {
         delay: segments.length * 1200,
         color: 'var(--accent-gold-fill)',
       });
+      offset += width;
+    }
+    for (const streak of streakBoosts) {
+      const id = streak.type === 'DAILY_STREAK_BOOST' ? 'streak-daily' : 'streak-challenges';
+      const width = Math.max(0, Math.min(100 - offset, (streak.bonusXp / scale) * 100));
+      segments.push({
+        id,
+        kind: 'streak-boost',
+        criterionId: id,
+        label: this.streakLabel(streak),
+        xp: streak.bonusXp,
+        xpText: this.regional.number(streak.bonusXp, '1.0-1'),
+        width,
+        center: offset + width / 2,
+        delay: segments.length * 1200,
+        color: streak.type === 'DAILY_STREAK_BOOST' ? 'var(--tpi-primary)' : 'var(--tpi-success)',
+      });
+      offset += width;
     }
     return segments;
   });
@@ -354,7 +413,7 @@ export class ResultSummaryComponent {
         value: baseTotal === null ? '' : `+${baseTotal} / ${this.maxExperienceText() ?? baseTotal}`,
       };
     }
-    if (activeId === 'boost') {
+    if (active.kind !== 'row') {
       return { label: active.label, value: `${this.signedXp(active.xp)} XP` };
     }
     return {
@@ -374,11 +433,13 @@ export class ResultSummaryComponent {
     const activeId = this.activeCriterionId();
     const active = this.experienceSegments().find(segment => segment.criterionId === activeId);
     if (!active || !activeId) return null;
-    if (activeId === 'boost') {
+    if (active.kind !== 'row') {
       return {
         name: active.label,
         xp: this.signedXp(active.xp),
-        detail: this.t('xpBoostAnnotation'),
+        detail: this.t(
+          active.kind === 'item-boost' ? 'xpBoostAnnotation' : 'streakBoostAnnotation',
+        ),
         color: active.color,
       };
     }
@@ -422,6 +483,39 @@ export class ResultSummaryComponent {
       .join('. ');
     return this.t('xpBarAria', { base, awarded, max, criteria });
   });
+  readonly streakBoosts = computed(() => {
+    this.i18n.lang();
+    return streakBoostsOf(this.experienceBreakdown()?.modifiers ?? []).map(streak => ({
+      ...streak,
+      label: this.streakLabel(streak),
+      unit: this.streakUnit(streak),
+      delta: this.signedXp(streak.bonusXp),
+    }));
+  });
+
+  private streakUnit(streak: StreakBoostModifier): string {
+    return this.t(
+      streak.type === 'DAILY_STREAK_BOOST'
+        ? streak.streakLength === 1
+          ? 'streakDayOne'
+          : 'streakDayOther'
+        : streak.streakLength === 1
+          ? 'streakChallengeOne'
+          : 'streakChallengeOther',
+    );
+  }
+
+  private streakLabel(streak: StreakBoostModifier): string {
+    return this.t(
+      streak.type === 'DAILY_STREAK_BOOST' ? 'streakDailyBoost' : 'streakChallengeBoost',
+      {
+        count: this.regional.number(streak.streakLength, '1.0-0'),
+        percent: this.regional.number(streak.boostPercent, '1.0-2'),
+        unit: this.streakUnit(streak),
+      },
+    );
+  }
+
   readonly xpBoostItem = computed(() => {
     const boost = this.experienceBreakdown()?.modifiers.find(
       modifier => modifier.type === 'ITEM_XP_BOOST',
@@ -484,7 +578,7 @@ export class ResultSummaryComponent {
     const isAnimating =
       !this.compact() && this.showAnimatedText() && this.runningAnimationKey() === key;
     if (!isAnimating || this.animatedExperience() === null) return boost.delta;
-    const segment = this.animationExperienceSegments.find(item => item.criterionId === 'boost');
+    const segment = this.animationExperienceSegments.find(item => item.kind === 'item-boost');
     if (!segment) return boost.delta;
     const elapsed = Date.now() - this.animationStartedAt;
     const progress = Math.max(
@@ -670,11 +764,11 @@ export class ResultSummaryComponent {
       const segmentProgress = (segment: ExperienceSegmentView): number =>
         Math.max(0, Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS));
       const rowXp = this.animationExperienceSegments.reduce((total, segment) => {
-        if (segment.criterionId === 'boost') return total;
+        if (segment.kind !== 'row') return total;
         return total + segment.xp * segmentProgress(segment);
       }, 0);
       const boostXp = this.animationExperienceSegments.reduce((total, segment) => {
-        if (segment.criterionId !== 'boost') return total;
+        if (segment.kind === 'row') return total;
         return total + segment.xp * segmentProgress(segment);
       }, 0);
       const adjustmentProgress =
@@ -695,7 +789,10 @@ export class ResultSummaryComponent {
         this.animationExperienceSegments.length > 0
           ? progress >= 1
             ? this.animationExperienceTarget
-            : rowXp + this.animationAdjustmentDelta * adjustmentProgress + boostXp
+            : Math.min(
+                this.animationExperienceTarget,
+                rowXp + this.animationModifierDelta * adjustmentProgress + boostXp,
+              )
           : this.animationExperienceTarget * eased;
       this.animatedExperience.set(experienceValue);
     }

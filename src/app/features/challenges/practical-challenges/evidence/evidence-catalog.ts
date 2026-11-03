@@ -43,6 +43,7 @@ export const EVIDENCE_EVENT_CATALOG: Readonly<
   DEVTOOLS_OPENED: { key: 'devtoolsOpened', group: 'workspace' },
   DEVTOOLS_CLOSED: { key: 'devtoolsClosed', group: 'workspace' },
   BROWSER_CONSOLE_SUMMARY: { key: 'browserConsoleSummary', group: 'execution' },
+  BROWSER_CONSOLE_LOG: { key: 'browserConsoleLog', group: 'execution' },
   APP_QUIT: { key: 'appQuit', group: 'connection' },
   SESSION_STARTED: { key: 'sessionStarted', group: 'connection' },
   SESSION_SUPERSEDED: { key: 'sessionSuperseded', group: 'connection' },

@@ -173,15 +173,6 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'manageAlertThresholds',
       },
       {
-        // Outside the Backoffice shell (it is also the professor's console): the prefix keeps the
-        // group lit on the calibration screen of a course.
-        id: 'ia-governance',
-        labelKey: `${NAV}.iaGovernance`,
-        route: '/admin/ia-governance/alerts',
-        match: '/admin/ia-governance',
-        capability: 'viewIaGovernanceAlerts',
-      },
-      {
         id: 'ingestion',
         labelKey: `${NAV}.ingestion`,
         route: '/admin/ingestion',

@@ -37,7 +37,7 @@ export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 export interface ResourceNodeInfo {
   /** Name of the reading node: the teacher's title, which may differ from the file's. */
   readonly name: string;
-  readonly state: 'resolved' | 'available' | 'blocked';
+  readonly state: 'resolved' | 'available' | 'blocked' | 'loading';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
 }
@@ -103,6 +103,8 @@ export interface ResourceEntry {
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
+                  } @else if (info?.state === 'loading') {
+                    <span class="resource-title">{{ titleOf(row) }}</span>
                   } @else if (content.type === 'GITHUB_REPO') {
                     <!-- A repository opens its folders under its row, without leaving the page. -->
                     <generic-button
@@ -160,6 +162,23 @@ export interface ResourceEntry {
                     tone="neutral"
                     [label]="'studentNodeStatus.pendingReading' | t"
                   />
+                  @if (canMarkRead()) {
+                    <!-- Same reading the 3D world registers when the student finishes a chest. -->
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="markingKeys().has(row.key)"
+                      [ariaLabel]="'courses.resourceList.markReadAria' | t: { title: titleOf(row) }"
+                      (click)="markReadRequested.emit(row.key)"
+                    >
+                      {{ 'courses.resourceList.markRead' | t }}
+                    </generic-button>
+                  }
+                } @else if (info?.state === 'loading') {
+                  <generic-status-label
+                    tone="neutral"
+                    [label]="'roadmapNodes.studentStatus.loading' | t"
+                  />
                 }
                 @if (isFirst && showCompletion()) {
                   <generic-checkbox
@@ -172,7 +191,12 @@ export interface ResourceEntry {
                   />
                 }
               </span>
-              @if (content.type === 'GITHUB_REPO' && info?.state !== 'blocked' && isExpanded(row)) {
+              @if (
+                content.type === 'GITHUB_REPO' &&
+                info?.state !== 'blocked' &&
+                info?.state !== 'loading' &&
+                isExpanded(row)
+              ) {
                 <app-repository-folder-tree
                   class="repository-contents"
                   [contentId]="content.id"
@@ -369,6 +393,11 @@ export class SectionResourceListComponent {
   /** A file, or a YouTube or Vimeo video, to show in the viewer page. */
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
+  /** Whether a pending reading node offers «Marcar como leído» (only a student registers readings). */
+  readonly canMarkRead = input(false);
+  readonly markingKeys = input<ReadonlySet<string>>(new Set());
+  /** Id of the reading node the student marked as read. */
+  readonly markReadRequested = output<string>();
 
   private readonly i18n = inject(I18nPort);
 

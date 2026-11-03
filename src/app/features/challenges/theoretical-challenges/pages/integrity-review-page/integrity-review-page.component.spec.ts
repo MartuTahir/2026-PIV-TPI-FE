@@ -102,6 +102,14 @@ describe('IntegrityReviewPageComponent', () => {
     const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
     expect(back?.getAttribute('href')).toBe('/challenges/challenge-2/tracking?cohortId=cohort-9');
   });
+  it('goes back to the gradebook of the course when it has no challenge of origin', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9');
+    fixture.detectChanges();
+
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-9/grades');
+    expect(back?.textContent).toContain('Calificaciones');
+  });
   it('shows the global tabs and asks for no course when opened on its own', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(cohortId()).toBe('');

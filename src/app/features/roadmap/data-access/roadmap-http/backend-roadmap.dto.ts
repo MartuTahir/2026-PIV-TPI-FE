@@ -206,6 +206,11 @@ export interface BackendNodeRequest {
   timeLimitMinutes?: number | null;
   /** Assistants of the node; null gives the challenge's own back, [] allows none. */
   aiRoles?: string[] | null;
+  /**
+   * Only read by the create: false makes the node visible but not startable from the start;
+   * absent means available. The full `PUT` ignores it (availability has its own endpoint).
+   */
+  available?: boolean;
 }
 
 /**
@@ -345,6 +350,13 @@ export interface BackendStudentProgress {
   courseId: string;
   xpTotal: number;
   currentLives: number;
+  /**
+   * Lives held by open attempts (Accounting). Optional: an older backend omits it, and then the
+   * front reads the balance as the free amount instead of inventing a reservation.
+   */
+  reservedLives?: number;
+  /** Lives the student can still put in play (`currentLives - reservedLives`). */
+  freeLives?: number;
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
    * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking
