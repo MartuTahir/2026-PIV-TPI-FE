@@ -77,9 +77,8 @@ describe('QuizScoreFooterComponent', () => {
       'save-button',
     ]);
     expect(element.querySelector('generic-badge')).toBeNull();
-    expect(element.querySelector('.random-order-field')?.getAttribute('title')).toBe(
-      'Cada intento ve su propio orden',
-    );
+    // The hint is read by the switch and by the (i), so no native title repeats it on hover.
+    expect(element.querySelector('.random-order-field')?.hasAttribute('title')).toBe(false);
   });
 
   it('shows the message line only while there is a message', () => {

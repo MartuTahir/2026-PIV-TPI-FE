@@ -38,8 +38,6 @@ describe('MARKETPLACE_HELP_TOPICS', () => {
       'auctionRules',
       'auctionType',
       'auctions',
-      'catalog',
-      'catalogSpent',
       'chestLimits',
       'chestPrizes',
       'chestWeights',
