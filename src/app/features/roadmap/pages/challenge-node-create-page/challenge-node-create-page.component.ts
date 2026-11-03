@@ -1381,9 +1381,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     effect(() => {
       if (this.offersStacks()) this.form.selection.openStacks();
     });
-    // Without the course's AI, nothing about it is offered or saved.
+    // Without the course's AI, nothing about it is offered or saved. Only a terminal answer resets
+    // the chips: while the cohort is still loading ('checking') the teacher's choice must survive,
+    // and after a failed read ('unknown') nothing is saved anyway (usesAi and llm_allowed both
+    // need 'allowed') so keeping the choice lets a retry restore it instead of silently wiping it.
     effect(() => {
-      if (this.aiPermission() !== 'allowed') {
+      if (this.aiHidden()) {
         untracked(() => {
           if (this.form.settings().llmAllowed) {
             this.form.settings.update(s => ({ ...s, llmAllowed: false }));
@@ -1399,6 +1402,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         });
       }
     });
+  }
+
+  /**
+   * The `uses_ai` this page may write on the node (and on the authoring context). It is `true` only
+   * when the course allows the AI and the teacher turned the tutor or the evaluator on for the
+   * challenge created here. In every other case the key is left out so the node inherits: it never
+   * sends `false`, because an explicit `false` makes the node win over the challenge and the cohort
+   * (an existing challenge never hydrates these chips, so they would always read as off).
+   */
+  private usesAiToSend(): { usesAi?: true } {
+    const chosen =
+      this.source() === 'new' && (this.form.settings().llmAllowed || this.form.aiEvaluator());
+    return chosen && this.aiPermission() === 'allowed' ? { usesAi: true } : {};
   }
 
   /** Handed back by the practical editor: the page opens «Contenido» as the teacher left it. */
@@ -1471,7 +1487,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       returnUrl: this.resumeUrl(),
       returnTo: 'content',
       nodeUnitId: this.unit()?.id,
-      usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
+      ...this.usesAiToSend(),
     };
     const { commands, queryParams } = challengeAuthoringDestination({
       challenge,
@@ -1949,7 +1965,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
-      usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
+      ...this.usesAiToSend(),
     };
   }
 
@@ -1975,7 +1991,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       nodeUnitId: this.unit()?.id,
       nodeId,
       publishVisible: this.publishVisible(),
-      usesAi: Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed',
+      ...this.usesAiToSend(),
     };
     // Back to the course with the challenge, as the content editors hand it back: the course
     // reports it and keeps its node not startable while it is a draft.
