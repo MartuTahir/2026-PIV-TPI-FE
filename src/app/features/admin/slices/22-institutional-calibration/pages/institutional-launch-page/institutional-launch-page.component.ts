@@ -203,7 +203,7 @@ export class InstitutionalLaunchPageComponent {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           this.profile.reload();
           this.target.reload();
-          this.page.set(1);
+          this.page.set(0);
           this.history.reload();
           if (run?.id) this.openRun(run.id);
         },

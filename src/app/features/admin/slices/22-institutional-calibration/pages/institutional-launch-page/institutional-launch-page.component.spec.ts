@@ -129,11 +129,13 @@ describe('InstitutionalLaunchPageComponent', () => {
 
   it('launches straight away when the profile and the model did not change', () => {
     render();
+    page.page.set(1);
 
     page.launch();
 
     expect(calls).toEqual(['start']);
     expect(page.detailOpen()).toBe(true);
+    expect(page.page()).toBe(0);
   });
 
   it('saves the profile and the model first when the admin changed them', () => {
