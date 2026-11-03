@@ -182,7 +182,7 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).not.toContain('Chat');
   });
 
-  it('renders gamification HUD and description when available', () => {
+  it('renders the gamification HUD but not the description in the card view', () => {
     const richCourse: StudentCourse = {
       id: 'cohort-2',
       name: 'Programación IV',
@@ -209,7 +209,7 @@ describe('StudentCourseCardComponent', () => {
     fixture.componentRef.setInput('course', richCourse);
     fixture.detectChanges();
 
-    expect(element().textContent).toContain('Materia avanzada de desarrollo');
+    expect(element().textContent).not.toContain('Materia avanzada de desarrollo');
     expect(element().textContent).toContain('Virtual');
     expect(element().querySelector('.gamification-hud')).not.toBeNull();
     expect(element().textContent).toContain('3/5');
