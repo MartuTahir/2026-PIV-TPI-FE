@@ -101,12 +101,7 @@
           </div>
         </div>
         @if (webPreferencesFailed()) {
-          <generic-callout
-            class="web-preferences-failed"
-            tone="danger"
-            density="compact"
-            role="status"
-          >
+          <generic-callout class="web-preferences-failed" tone="danger" density="compact">
             <p>{{ 'notifications.preferences.sound.loadFailed' | t }}</p>
             <generic-button
               action
