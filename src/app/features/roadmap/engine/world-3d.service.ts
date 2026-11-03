@@ -127,6 +127,7 @@ import {
   advanceUnlockRing,
   createUnlockRing,
   createSelectionRing,
+  SELECTION_RING_SECONDS,
   disposeUnlockRing,
   projectToCanvas,
   type UnlockRing,
@@ -932,6 +933,7 @@ export class World3dService {
   private layout: WorldLayout | null = null;
   private selectedNodeId: string | null = null;
   private selectionRing: UnlockRing | null = null;
+  private selectionRingTimer: ReturnType<typeof setTimeout> | null = null;
   private callbacks: WorldCallbacks | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
@@ -3217,17 +3219,31 @@ export class World3dService {
     return true;
   }
 
-  /** A steady marker independent of the temporary unlock ring and hover guide. */
+  /**
+   * Marks the node picked from the list or by a link, independent of the temporary unlock ring and
+   * hover guide. The ring goes away by itself after {@link SELECTION_RING_SECONDS}; picking the same
+   * node again brings it back.
+   */
   setSelectedNode(nodeId: string | null): void {
     if (nodeId === this.selectedNodeId && this.selectionRing) return;
-    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
-    this.selectionRing = null;
+    this.clearSelectionRing();
     this.selectedNodeId = nodeId;
     const point = nodeId ? this.nodeRingPoint(nodeId) : null;
     if (!point || this.isDestroyed) return;
     // Outside the unlock pulse, so both states remain visible without coplanar overlap.
     this.selectionRing = createSelectionRing(point, 1.8);
     this.scene.add(this.selectionRing.mesh);
+    this.selectionRingTimer = setTimeout(
+      () => this.clearSelectionRing(),
+      SELECTION_RING_SECONDS * 1000,
+    );
+  }
+
+  private clearSelectionRing(): void {
+    if (this.selectionRingTimer) clearTimeout(this.selectionRingTimer);
+    this.selectionRingTimer = null;
+    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
+    this.selectionRing = null;
   }
 
   /**
@@ -7040,6 +7056,7 @@ export class World3dService {
       (r.ring.material as THREE.Material).dispose();
     }
     this.recoveryRings = [];
+    this.clearSelectionRing();
     this.clearNodeMarks();
     this.nodeSpots.clear();
     this.groups.clear();
