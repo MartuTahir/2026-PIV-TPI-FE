@@ -47,6 +47,26 @@ export function storeRankingPickerView(mode: ViewMode): void {
   }
 }
 
+export const RANKING_SCENE_STORAGE_KEY = 'tpi.view.ranking.scene';
+
+/** Whether a staff member looks at the 3D scene instead of the plain page, in this browser. */
+export function readRankingScene(): boolean {
+  try {
+    return localStorage.getItem(RANKING_SCENE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/** Stores the staff choice of the 3D scene. Storage errors are caught and ignored. */
+export function storeRankingScene(scene: boolean): void {
+  try {
+    localStorage.setItem(RANKING_SCENE_STORAGE_KEY, String(scene));
+  } catch {
+    // Local storage may be disabled or restricted in private browsing.
+  }
+}
+
 export const RANKING_ORDER_STORAGE_KEY = 'tpi.view.ranking.order';
 
 /**

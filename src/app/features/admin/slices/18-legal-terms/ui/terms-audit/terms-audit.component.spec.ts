@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   TermsAuditEntry,
@@ -56,6 +57,7 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
     imports: [TermsAuditComponent],
     providers: [
       provideFakeI18n(),
+      provideSystemSettingsTesting(),
       {
         provide: AdminTermsService,
         useValue: {
@@ -244,6 +246,35 @@ describe('TermsAuditComponent', () => {
       'GESTOR',
       'ADMIN',
     ]);
+  });
+
+  it('reads the open log again on its own, and asks nothing while it is closed', async () => {
+    vi.useFakeTimers();
+    const { fixture, reload } = await create();
+
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    open(fixture);
+    vi.advanceTimersByTime(10_000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a later page and a filter being typed alone, so no row shifts under the reader', async () => {
+    vi.useFakeTimers();
+    const { fixture, reload } = await create();
+    open(fixture);
+
+    (fixture.componentInstance as unknown as { page: { set: (page: number) => void } }).page.set(1);
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    // Back on the first page, a filter typed right before the next tick is still resting at it.
+    (fixture.componentInstance as unknown as { page: { set: (page: number) => void } }).page.set(0);
+    vi.advanceTimersByTime(9_900);
+    page(fixture).setText('user', 'so');
+    vi.advanceTimersByTime(200);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('waits for the typing to rest before filtering by version or person', async () => {

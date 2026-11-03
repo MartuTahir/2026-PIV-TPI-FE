@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
@@ -14,7 +15,14 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericDisclosure,
+  GenericStatusLabel,
+  GenericDropdown,
+  GenericIcon,
+  GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -55,8 +63,11 @@ export interface SectionCardAction {
   imports: [
     CdkDragHandle,
     GenericBadge,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
+    GenericStatusLabel,
+    NgTemplateOutlet,
     HelpHintComponent,
     RichContentComponent,
     SectionMarkdownComponent,
@@ -105,6 +116,8 @@ export class GeneralSectionCardComponent {
   private pointerDownTime = 0;
   private wasDragged = false;
 
+  /** A student only starts with the section they are on open; the rest wait closed. */
+  readonly collapsedForStudent = input(false);
   /** Emitted when an entry of a section (or subsection) menu is picked. */
   readonly action = output<SectionCardAction>();
   /** Student requested toggling the backend-persisted completion of this node. */
@@ -116,6 +129,8 @@ export class GeneralSectionCardComponent {
   private readonly resources = viewChild(SectionResourcesContainerComponent);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
+  /** Kit disclosure of the student view: it keeps its own open state. */
+  private readonly studentDisclosure = viewChild(GenericDisclosure);
 
   constructor() {
     effect(() => {
@@ -170,8 +185,8 @@ export class GeneralSectionCardComponent {
       id: this.section().id,
       defaultExpanded:
         !this.section().settings.presentation.collapsible ||
-        !this.section().settings.presentation.collapsedByDefault ||
-        this.holdsWaitingDraft(),
+        (!this.collapsedForStudent() &&
+          (!this.section().settings.presentation.collapsedByDefault || this.holdsWaitingDraft())),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -199,6 +214,21 @@ export class GeneralSectionCardComponent {
   activityCount(section: SectionResponse): number {
     return section.activeActivityCount ?? 0;
   }
+
+  /** What a student reads on the right of the row. */
+  readonly studentStatus = computed<{ label: string; tone: 'success' | 'info' | 'neutral' } | null>(
+    () => {
+      this.i18n.lang();
+      const section = this.section();
+      if (section.isCompleted) {
+        return { label: this.i18n.t('courses.studentOverview.sectionDone'), tone: 'success' };
+      }
+      if (this.isLocked(section)) return { label: this.lockedMessage(section), tone: 'neutral' };
+      return this.collapsedForStudent()
+        ? null
+        : { label: this.i18n.t('courses.studentOverview.sectionCurrent'), tone: 'info' };
+    },
+  );
 
   /** Descriptive stats list for the section (subsections, resources, challenges). */
   readonly statsList = computed<readonly string[]>(() => {
@@ -342,6 +372,15 @@ export class GeneralSectionCardComponent {
       event.preventDefault();
       event.stopPropagation();
     }
+  }
+
+  setStudentExpanded(open: boolean): void {
+    if (!this.section().settings.presentation.collapsible) {
+      this.studentDisclosure()?.open.set(true);
+      return;
+    }
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
+    this.sectionExpanded.set(open);
   }
 
   setSectionExpanded(event: Event): void {

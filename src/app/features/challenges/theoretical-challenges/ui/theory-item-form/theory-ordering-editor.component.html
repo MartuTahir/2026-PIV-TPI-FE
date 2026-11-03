@@ -17,7 +17,8 @@
 
   <!-- HU122: the right order, top to bottom; each place has its number in its own color. -->
   <ol class="row-list">
-    @for (item of items(); track $index) {
+    @for (itemId of itemIds(); track itemId) {
+      @let item = items()[$index];
       <li class="row">
         <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
         <generic-input

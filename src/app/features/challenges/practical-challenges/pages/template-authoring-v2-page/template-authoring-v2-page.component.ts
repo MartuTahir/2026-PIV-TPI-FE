@@ -180,6 +180,7 @@ import {
   refactoringRunRequestProblem,
   refactoringRunStatus,
   refactoringSaveRequestProblem,
+  isRefactoringTestFile,
 } from '../../data-access/refactoring-baseline-notice';
 import { referenceRunState, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import {
@@ -188,6 +189,7 @@ import {
 } from '../../data-access/refactoring-source-hash';
 import {
   nodeHandBackState,
+  returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
@@ -238,6 +240,7 @@ interface SaveRequest {
 }
 
 const STATEMENT_FILE_NAME = 'consigna.md';
+const README_FILE_NAME = 'readme.md';
 const PREVIEW_DEBOUNCE_MS = 400;
 
 interface CopilotDecisionContext {
@@ -352,6 +355,15 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       ) | t: { count: headerPending() }
                     }}
                   </span>
+                  @if (statementPendingPublish()) {
+                    <generic-badge
+                      tone="gold"
+                      appearance="outline"
+                      data-testid="statement-missing-badge"
+                    >
+                      {{ 'practicalAuthoringV2.statementNotPublished' | t }}
+                    </generic-badge>
+                  }
                 </div>
               </div>
             </div>
@@ -1526,9 +1538,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.i18n.t(
       context.returnTo === 'content'
         ? 'practicalAuthoringV2.exitContent'
-        : context.returnUrl
-          ? 'practicalAuthoringV2.exitCourse'
-          : 'practicalAuthoringV2.exitChallenges',
+        : returnsToNode(context)
+          ? 'practicalAuthoringV2.exitNode'
+          : context.returnUrl
+            ? 'practicalAuthoringV2.exitCourse'
+            : 'practicalAuthoringV2.exitChallenges',
     );
   });
   /**
@@ -1561,9 +1575,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.i18n.t(
       context.returnTo === 'content'
         ? 'practicalAuthoringV2.exitContentHint'
-        : context.returnUrl
-          ? 'practicalAuthoringV2.exitCourseHint'
-          : 'practicalAuthoringV2.exitChallengesHint',
+        : returnsToNode(context)
+          ? 'practicalAuthoringV2.exitNodeHint'
+          : context.returnUrl
+            ? 'practicalAuthoringV2.exitCourseHint'
+            : 'practicalAuthoringV2.exitChallengesHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
@@ -1652,6 +1668,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.draftFiles().find(
       file => (file.path.split('/').pop() ?? '').toLowerCase() === STATEMENT_FILE_NAME,
     ),
+  );
+  /** The backend derives the statement from this file when the template has no consigna of its own. */
+  private readonly statementSource = computed(() =>
+    this.draftFiles().find(file =>
+      [STATEMENT_FILE_NAME, README_FILE_NAME].includes(
+        (file.path.split('/').pop() ?? '').toLowerCase(),
+      ),
+    ),
+  );
+  /**
+   * The challenge still has no statement. An empty statement is allowed end to end, so it is only
+   * the base of {@link #statementPendingPublish}: it never warns on its own.
+   */
+  private readonly statementMissing = computed(
+    () =>
+      this.service.challenge.hasValue() &&
+      !(this.service.challenge.value()?.statement ?? '').trim(),
+  );
+  /**
+   * The stored statement is empty and the working copy already carries the text it is derived
+   * from (`consigna.md` or, as the flow works today, the template README that came with it):
+   * saving the content is what publishes the statement, even when the README did not change, so
+   * the header offers that one action and explains it until it lands.
+   */
+  readonly statementPendingPublish = computed(
+    () => this.statementMissing() && !!this.statementSource()?.content.trim(),
   );
   /** Debounced copy of the statement working copy that feeds the preview tab. */
   readonly previewSource = signal('');
@@ -2701,7 +2743,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       !this.autoGrading.canSaveGradingConfig(),
   );
   readonly canSave = computed(
-    () => this.isDirty() && !this.saving() && !this.saveBlockedKey() && !this.gradingBlocksSave(),
+    () =>
+      (this.isDirty() || this.statementPendingPublish()) &&
+      !this.saving() &&
+      !this.saveBlockedKey() &&
+      !this.gradingBlocksSave(),
   );
   readonly dirtyPaths = computed(() =>
     this.draftFiles()
@@ -2760,7 +2806,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the tab order with `aria-disabled` and its tooltip explains why it cannot save.
    */
   readonly saveNativeDisabled = computed(
-    () => this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),
+    () =>
+      this.headerSaving() ||
+      (!this.headerDirty() && !this.statementPendingPublish() && !this.saveBlocked()),
   );
 
   readonly pendingChanges = computed(() => {
@@ -4854,9 +4902,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   rerunRefactoringBaseline(): void {
     if (!this.canPreviewRefactoring()) return;
     if (this.rerunningRefactoringBaseline()) return;
+    const draftFiles = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
-    const problem = refactoringDraftPreviewProblem(files, this.language());
+    const problem = refactoringDraftPreviewProblem(draftFiles, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -4884,7 +4933,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * private tests, grading configuration and refactoring policy), saved or not.
    */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    return this.draftFiles().map(file => ({ path: file.path, content: file.content }));
+    const language = this.language();
+    return this.draftFiles()
+      .filter(file => !isRefactoringTestFile(file.path, language))
+      .map(file => ({ path: file.path, content: file.content }));
   }
 
   /** Files that identify the preview: documentation never changes what the analyzer measures. */

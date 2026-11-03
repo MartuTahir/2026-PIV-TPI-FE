@@ -446,7 +446,8 @@ describe('PracticalChallengesService', () => {
       expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/workspace/sync');
       expect(lastPost?.body).toEqual({ files: [{ path: 'a.java', content: 'x' }] });
       // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
-      expect(lastPost?.options).toBeUndefined();
+      // The workspace says a failed write itself: no global toast.
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('posts to the submit endpoint and resolves the evaluation status', async () => {

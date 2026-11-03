@@ -21,6 +21,7 @@ import {
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -181,6 +182,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
 })
 export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly catalog = inject(CatalogManageService);
   private readonly permissions = inject(PermissionsService);
@@ -391,7 +393,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         return this.i18n.t('marketplace.professor.auctions.toasts.opened');
       case 'SCHEDULED':
         return this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(toAuctionStart(value.start)),
+          date: formatAuctionDateTime(toAuctionStart(value.start), this.format),
         });
       default:
         return this.i18n.t(

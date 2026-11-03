@@ -548,7 +548,7 @@ describe('ParameterCatalogPageComponent', () => {
     }
   });
 
-  it('should not list PAR-27: the system settings screen edits it', async () => {
+  it('should list PAR-27: it is the platform default, and the settings screen edits each organization value', async () => {
     await createFixture({
       value: [
         ...apiParameters,
@@ -556,14 +556,11 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     });
 
-    expect(rowKeys()).not.toContain('PAR-27');
-    expect(fixture.componentInstance.allParameters().map(param => param.key)).not.toContain(
-      'PAR-27',
-    );
-    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
+    expect(fixture.componentInstance.allParameters().map(param => param.key)).toContain('PAR-27');
+    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 6);
   });
 
-  it('should keep PAR-27 out of the download too', async () => {
+  it('should keep PAR-27 in the download too', async () => {
     await createFixture({
       value: [...apiParameters, { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED' }],
     });
@@ -571,6 +568,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual([
       'PAR-01',
       'PAR-19',
+      'PAR-27',
     ]);
   });
 
@@ -1500,6 +1498,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('shows the create parameter button when user has admin role', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
 
       // WHEN
       const buttons = Array.from(element().querySelectorAll('generic-button'));
@@ -1545,26 +1545,25 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
     });
 
-    it('disables create parameter button when active tab is course', async () => {
+    it('hides the create parameter button when active tab is course', async () => {
       // GIVEN
       await createFixture();
       fixture.componentInstance.activeTab.set('course');
       fixture.detectChanges();
 
       // WHEN / THEN
-      const createBtn = element().querySelector<HTMLButtonElement>(
-        '.head-actions generic-button button',
-      );
-      expect(createBtn?.disabled).toBe(true);
-      expect(createBtn?.textContent).toContain('Crear parámetro');
+      expect(element().querySelector('.head-actions generic-button')).toBeNull();
 
       // openCreateDrawer does not open when tab is course
       fixture.componentInstance.openCreateDrawer();
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
 
-      // Switching to system tab enables it
+      // Switching to system tab shows it
       fixture.componentInstance.activeTab.set('system');
       fixture.detectChanges();
+      const createBtn = element().querySelector<HTMLButtonElement>(
+        '.head-actions generic-button button',
+      );
       expect(createBtn?.disabled).toBe(false);
       expect(createBtn?.textContent).toContain('Crear parámetro');
     });

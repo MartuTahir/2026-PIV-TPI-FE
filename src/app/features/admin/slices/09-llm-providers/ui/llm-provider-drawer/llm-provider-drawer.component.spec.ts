@@ -49,6 +49,100 @@ describe('LlmProviderDrawerComponent', () => {
     expect(drawer.protocolOptions()[0].description).toContain('URL fija');
   });
 
+  it('pickingAProviderMovesStraightToStep2_withNoFooterInStep1', () => {
+    render('add');
+
+    expect(document.querySelector('.foot')?.children.length ?? 0).toBe(0);
+
+    drawer.pickProtocol('anthropic');
+    fixture.detectChanges();
+
+    expect(drawer.subtitle()).toBe('Paso 2 de 2 · conexión');
+    expect(document.querySelector('.foot')?.textContent).toContain('Atrás');
+    expect(document.querySelector('.foot')?.textContent).not.toContain('Continuar');
+  });
+
+  it('internalRadioArrowKeydownSelectsWithoutAdvancingUntilEnter', () => {
+    render('add');
+    const radio = document.querySelector<HTMLElement>('generic-option-cards input[type="radio"]');
+    expect(radio).not.toBeNull();
+    radio!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(drawer.pickedProtocol()).toBe('onnx-local');
+    expect(drawer.protocolKey()).toBeUndefined();
+    expect(document.querySelector('generic-option-cards')).not.toBeNull();
+    const selected = document.querySelector<HTMLElement>(
+      'generic-option-cards input[type="radio"]:checked',
+    );
+    expect(selected).not.toBeNull();
+    selected!.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }));
+    selected!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    expect(drawer.protocolKey()).toBe('onnx-local');
+  });
+
+  it('clickingAnInternalRadioStillAdvancesAfterReturningToStep1', () => {
+    render('add');
+    const radio = document.querySelector<HTMLInputElement>(
+      'generic-option-cards input[type="radio"]',
+    );
+    expect(radio).not.toBeNull();
+    radio!.click();
+    fixture.detectChanges();
+    expect(drawer.protocolKey()).toBe('anthropic');
+
+    drawer.back();
+    fixture.detectChanges();
+    const remounted = document.querySelector<HTMLInputElement>(
+      'generic-option-cards input[type="radio"]',
+    );
+    expect(remounted).not.toBeNull();
+    remounted!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(drawer.pickedProtocol()).toBe('onnx-local');
+    expect(drawer.protocolKey()).toBeUndefined();
+    remounted!.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }));
+    remounted!.click();
+    fixture.detectChanges();
+    expect(drawer.protocolKey()).toBe('anthropic');
+  });
+
+  it('theArrowsOnlyMoveTheSelection_andEnterGoesOn', () => {
+    render('add');
+
+    drawer.onCardsKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    drawer.pickProtocol('anthropic');
+    drawer.onCardsKeyup();
+    fixture.detectChanges();
+
+    // Still on step 1: the keyboard user can read the options before choosing.
+    expect(drawer.pickedProtocol()).toBe('anthropic');
+    expect(drawer.protocolKey()).toBeUndefined();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    drawer.onCardsKeydown(enter);
+    drawer.onCardsEnter(enter);
+    fixture.detectChanges();
+
+    expect(drawer.protocolKey()).toBe('anthropic');
+    expect(enter.defaultPrevented).toBe(true);
+  });
+
+  it('theSpaceBarOnlySelects_andANormalClickGoesOn', () => {
+    render('add');
+
+    drawer.onCardsKeydown(new KeyboardEvent('keydown', { key: ' ' }));
+    drawer.pickProtocol('anthropic');
+    drawer.onCardsKeyup();
+    expect(drawer.protocolKey()).toBeUndefined();
+
+    drawer.back();
+    drawer.pickProtocol('anthropic');
+    expect(drawer.protocolKey()).toBe('anthropic');
+  });
+
   it('openAiCompatibleOffersThePresets_whichFillNameAndUrl', () => {
     render('add');
     drawer.pickedProtocol.set('openai-compatible:groq');
@@ -66,7 +160,24 @@ describe('LlmProviderDrawerComponent', () => {
 
     drawer.applyPreset('custom');
     expect(drawer.value('displayName')).toBe('');
-    expect(drawer.presetOptions().at(-1)?.label).toBe('Otro');
+    // The provider is chosen in step 1, so step 2 has no second bar to switch it.
+    expect(document.querySelector('generic-segmented')).toBeNull();
+  });
+
+  it('goingBackLetsYouPickTheSameProviderAgain', () => {
+    render('add');
+    drawer.pickProtocol('openai-compatible:groq');
+    fixture.detectChanges();
+    expect(drawer.subtitle()).toBe('Paso 2 de 2 · conexión');
+
+    drawer.back();
+    fixture.detectChanges();
+    expect(drawer.pickedProtocol()).toBeUndefined();
+
+    drawer.pickProtocol('openai-compatible:groq');
+    fixture.detectChanges();
+    expect(drawer.subtitle()).toBe('Paso 2 de 2 · conexión');
+    expect(drawer.value('displayName')).toBe('Groq');
   });
 
   it('requiresTheKeyAndAnHttpsUrlBeforeAdding', () => {

@@ -101,17 +101,26 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('shows what the page gives it: the text search is made by the server, not here', () => {
+  it('leaves the free-text search to the server and does not filter the list itself', () => {
     fixture.componentInstance.onTabChange('all');
+    fixture.detectChanges();
+    const all = visibleCount();
+
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
 
+    expect(all).toBe(3);
     expect(visibleCount()).toBe(3);
+  });
 
-    fixture.componentRef.setInput('courses', [COURSES[1]]);
+  it('carries what is typed in the search field to the search state', () => {
+    const field = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(field).not.toBeNull();
+
+    (field.componentInstance as { value: { set(value: string): void } }).value.set('program');
     fixture.detectChanges();
 
-    expect(visibleCount()).toBe(1);
+    expect(fixture.componentInstance.search()).toBe('program');
   });
 
   it('switches between grid and list layouts', () => {

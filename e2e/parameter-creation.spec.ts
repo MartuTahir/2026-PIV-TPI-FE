@@ -77,6 +77,8 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
   await installSession(page, { role: 'ADMIN' });
 
   await page.goto('/admin/parameters');
+  // Creation is only offered under system parameters; the course tab hides the button.
+  await page.getByRole('tab', { name: 'Parámetros de sistema' }).click();
   await page
     .getByRole('button', { name: /Crear parámetro/i })
     .first()

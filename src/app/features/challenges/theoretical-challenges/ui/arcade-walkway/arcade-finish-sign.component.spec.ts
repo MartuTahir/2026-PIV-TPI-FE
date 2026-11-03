@@ -65,21 +65,24 @@ describe('ArcadeFinishSignComponent', () => {
     },
   );
 
-  it.each([false, true])('preserves the home and roadmap actions with desert=%s', desert => {
-    fixture.componentRef.setInput('themedActions', desert);
-    const back = vi.fn();
-    fixture.componentInstance.back.subscribe(back);
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
+  it.each([false, true])(
+    'always offers the way out, the course when it is known, else the home, with desert=%s',
+    desert => {
+      fixture.componentRef.setInput('themedActions', desert);
+      const back = vi.fn();
+      fixture.componentInstance.back.subscribe(back);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
-    fixture.componentRef.setInput('hasRoadmap', true);
-    fixture.detectChanges();
-    expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
-    host.querySelector<HTMLButtonElement>('.finish-back')!.click();
+      fixture.componentRef.setInput('hasCourse', true);
+      fixture.detectChanges();
+      expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al curso');
+      host.querySelector<HTMLButtonElement>('.finish-back')!.click();
 
-    expect(back).toHaveBeenCalledTimes(1);
-  });
+      expect(back).toHaveBeenCalledTimes(1);
+    },
+  );
 
   describe('rewards', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;

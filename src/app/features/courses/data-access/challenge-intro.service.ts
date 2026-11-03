@@ -1,7 +1,10 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
+import { Observable, map } from 'rxjs';
+
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** Kind of challenge, as the Motor names it. */
@@ -54,5 +57,26 @@ export class ChallengeIntroService {
           }
         : undefined;
     });
+  }
+
+  /**
+   * Modality of one challenge, for a screen that has to choose how to open it before the student
+   * reads the introduction (a roadmap exam node, which the roadmap itself types as `boss`).
+   *
+   * This is the only challenge read a student may make: the catalog lookup is staff-only and
+   * answers 403, so guessing the modality would send a practical exam to the theoretical screen.
+   * Its failure belongs to the caller, which tells it instead of the global toast.
+   *
+   * @param courseId course cohort the student is playing
+   * @param challengeId challenge behind the node
+   * @returns its modality as the Motor names it
+   */
+  modality(courseId: string, challengeId: string): Observable<ChallengeIntroType> {
+    return this.http
+      .get<ChallengeIntro>(
+        `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/intro`,
+        { context: skipErrorToast() },
+      )
+      .pipe(map(intro => intro.type));
   }
 }
