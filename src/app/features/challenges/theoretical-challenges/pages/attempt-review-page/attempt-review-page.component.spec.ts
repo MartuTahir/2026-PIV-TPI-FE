@@ -145,10 +145,12 @@ describe('AttemptReviewPageComponent', () => {
       expect(root().querySelectorAll('li.question').length).toBeGreaterThan(0);
     });
 
-    it('is not a second main landmark', () => {
+    it('is not a second main landmark, and the region it becomes has a name', () => {
       renderEmbedded(true);
 
-      expect(root().querySelector('main')?.getAttribute('role')).toBe('region');
+      const region = root().querySelector('main');
+      expect(region?.getAttribute('role')).toBe('region');
+      expect(region?.getAttribute('aria-label')).toBeTruthy();
     });
   });
 

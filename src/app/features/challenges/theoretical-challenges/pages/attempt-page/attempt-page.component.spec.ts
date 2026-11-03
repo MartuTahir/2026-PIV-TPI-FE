@@ -2788,10 +2788,30 @@ describe('AttemptPageComponent', () => {
           fixture.detectChanges();
 
           expect(navigate).not.toHaveBeenCalled();
-          expect(root.querySelector('#theory-result-panel-reward')).toBeNull();
+          expect(root.querySelector<HTMLElement>('#theory-result-panel-reward')?.hidden).toBe(true);
           expect(
             root.querySelector('#theory-result-panel-review app-attempt-review-page'),
           ).not.toBeNull();
+        });
+
+        it('keeps the review mounted, hidden, when the student goes back to the reward', () => {
+          TestBed.overrideComponent(AttemptReviewPageComponent, {
+            set: { template: '<p class="review-stub">review</p>', imports: [] },
+          });
+          const root = delivered(graded(100));
+          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          fixture.detectChanges();
+          const review = root.querySelector('app-attempt-review-page');
+
+          fixture.componentInstance.selectOutcomeTab('reward');
+          fixture.detectChanges();
+
+          // The same element, not a new one that asks the review of the back again.
+          expect(root.querySelector('app-attempt-review-page')).toBe(review);
+          expect(root.querySelector<HTMLElement>('#theory-result-panel-review')?.hidden).toBe(true);
+          expect(root.querySelector<HTMLElement>('#theory-result-panel-reward')?.hidden).toBe(
+            false,
+          );
         });
 
         it('keeps the summary of before, with no tabs, while the attempt waits for its correction', () => {
@@ -3326,6 +3346,32 @@ describe('AttemptPageComponent', () => {
         of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
       );
       render();
+      expect(modeSwitch()).not.toBeNull();
+    });
+
+    it('hides the switch while the delivery plays and brings it back when it ends', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      service.submit.mockReturnValue(
+        of({
+          ...open,
+          status: 'GRADED',
+          submitted: true,
+          correction: 'IMMEDIATE',
+          grade: 100,
+          items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+        }),
+      );
+      const page = render();
+      expect(modeSwitch()).not.toBeNull();
+
+      page.submit();
+      fixture.detectChanges();
+      expect(page.delivery()).toBe('sending');
+      expect(modeSwitch()).toBeNull();
+
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+      expect(page.delivery()).toBe('idle');
       expect(modeSwitch()).not.toBeNull();
     });
 

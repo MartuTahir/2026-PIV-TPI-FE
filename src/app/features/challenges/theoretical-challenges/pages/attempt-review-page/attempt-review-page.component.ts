@@ -194,7 +194,11 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     TPipe,
   ],
   template: `
-    <main class="review-page" [attr.role]="embedded() ? 'region' : null">
+    <main
+      class="review-page"
+      [attr.role]="embedded() ? 'region' : null"
+      [attr.aria-label]="embedded() ? ('theoretical.attempt.review.title' | t) : null"
+    >
       @if (!embedded()) {
         <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
         <header class="header">

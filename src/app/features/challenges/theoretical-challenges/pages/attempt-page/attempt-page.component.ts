@@ -375,37 +375,40 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               idPrefix="theory-result"
               [tabs]="outcomeTabs()"
               [activeId]="outcomeTab()"
-              (activeIdChange)="outcomeTab.set($event)"
+              (activeIdChange)="selectOutcomeTab($event)"
             />
-            @if (outcomeTab() === 'reward') {
-              <section
-                class="outcome-panel"
-                role="tabpanel"
-                id="theory-result-panel-reward"
-                aria-labelledby="theory-result-tab-reward"
-                tabindex="0"
+            <!-- Both panels stay once the review was opened, hidden when it is not the tab shown, so
+                 coming back to a tab keeps what was read, scrolled or expanded there. -->
+            <section
+              class="outcome-panel"
+              role="tabpanel"
+              id="theory-result-panel-reward"
+              aria-labelledby="theory-result-tab-reward"
+              tabindex="0"
+              [hidden]="outcomeTab() !== 'reward'"
+            >
+              <app-attempt-summary
+                [result]="attempt"
+                [reward]="reward()"
+                [items]="attemptItems()"
+                [itemsLoading]="attemptItemsLoading()"
+                (viewAnswers)="selectOutcomeTab('review')"
               >
-                <app-attempt-summary
-                  [result]="attempt"
-                  [reward]="reward()"
-                  [items]="attemptItems()"
-                  [itemsLoading]="attemptItemsLoading()"
-                  (viewAnswers)="outcomeTab.set('review')"
-                >
-                  @if (dev()) {
-                    <generic-button variant="ghost" (click)="restart()">
-                      {{ 'theoretical.attempt.dev.restart' | t }}
-                    </generic-button>
-                  }
-                </app-attempt-summary>
-              </section>
-            } @else {
+                @if (dev()) {
+                  <generic-button variant="ghost" (click)="restart()">
+                    {{ 'theoretical.attempt.dev.restart' | t }}
+                  </generic-button>
+                }
+              </app-attempt-summary>
+            </section>
+            @if (reviewOpened()) {
               <section
                 class="outcome-panel"
                 role="tabpanel"
                 id="theory-result-panel-review"
                 aria-labelledby="theory-result-tab-review"
                 tabindex="0"
+                [hidden]="outcomeTab() !== 'review'"
               >
                 <app-attempt-review-page [attemptId]="attemptId()" [embedded]="true" />
               </section>
@@ -1315,6 +1318,18 @@ export class AttemptPageComponent {
   /** The tab of a graded attempt's result: what it earned ("reward") or its answers ("review"). */
   readonly outcomeTab = signal<string>('reward');
 
+  /** Whether the review tab was opened: it mounts the first time and stays, hidden, after that. */
+  readonly reviewOpened = signal(false);
+
+  /**
+   * Shows a tab of the result.
+   * @param id `reward` or `review`
+   */
+  selectOutcomeTab(id: string): void {
+    this.outcomeTab.set(id);
+    if (id === 'review') this.reviewOpened.set(true);
+  }
+
   /** The two tabs of the result, in the language of the interface. */
   readonly outcomeTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -1557,9 +1572,15 @@ export class AttemptPageComponent {
   /**
    * Whether the student can switch views: while answering, after the first pick (HU97), and also
    * once the attempt is delivered, to review it in the arcade or in the list whichever view it
-   * was played in.
+   * was played in. Not while the delivery plays (the plane, the tick, the walkway's run): the view
+   * would be torn down in the middle of it.
    */
-  readonly canSwitchMode = computed(() => this.arcadeEnabled && this.chosenMode() !== null);
+  readonly canSwitchMode = computed(
+    () =>
+      this.arcadeEnabled &&
+      this.chosenMode() !== null &&
+      (!this.submitted() || this.delivery() === 'idle'),
+  );
 
   /** The two views of the mode control, in the language of the page (HU97). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -2482,6 +2503,8 @@ export class AttemptPageComponent {
     this.freeStep.set(0);
     this.loadError.set(null);
     this.saveError.set(null);
+    this.outcomeTab.set('reward');
+    this.reviewOpened.set(false);
     this.chosenMode.set(storedMode(attemptId));
     this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
     this.challengeTitle.set(null);
