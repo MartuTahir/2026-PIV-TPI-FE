@@ -5934,7 +5934,7 @@
       "saving": "Saving…",
       "newTitle": "New question",
       "editTitle": "Edit question",
-      "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
+      "newSubtitle": "It is added to the quiz.",
       "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
       "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
@@ -5966,8 +5966,8 @@
         "stay": "Keep editing"
       },
       "addToQuiz": "Add to quiz",
+      "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
       "keepChanges": "Save changes",
-      "pendingBankWrite": "Saved to the bank",
       "lockPoints": "Fix the score of question {{ position }}",
       "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
@@ -6177,7 +6177,11 @@
       "allCategories": "All",
       "addAll": "Add all of this filter",
       "addingAll": "Adding…",
-      "addAllFailed": "The questions of the filter could not be fetched. Try again."
+      "addAllFailed": "The questions of the filter could not be fetched. Try again.",
+      "createQuestion": "Create question",
+      "createCategory": "Create category",
+      "creatingQuestions": "Creating questions… ({{ count }})",
+      "createFailed": "The question «{{ statement }}» could not be created. Try again."
     },
     "modalities": {
       "manual": "Manual grading",

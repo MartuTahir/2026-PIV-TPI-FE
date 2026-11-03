@@ -5934,7 +5934,7 @@
       "saving": "Guardando…",
       "newTitle": "Nueva pregunta",
       "editTitle": "Editar pregunta",
-      "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
+      "newSubtitle": "Se agrega al cuestionario.",
       "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
       "editSavedSubtitle": "Los cambios van a la versión nueva del cuestionario cuando lo guardes; los intentos anteriores siguen con la pregunta como estaba.",
       "closeEditor": "Cerrar el editor",
@@ -5966,8 +5966,8 @@
         "stay": "Seguir editando"
       },
       "addToQuiz": "Agregar al cuestionario",
+      "questionAdded": "Agregada al cuestionario: «{{ statement }}». Podés escribir la siguiente.",
       "keepChanges": "Guardar cambios",
-      "pendingBankWrite": "Se guarda en el banco",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
       "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
@@ -6177,7 +6177,11 @@
       "allCategories": "Todas",
       "addAll": "Agregar todas las de este filtro",
       "addingAll": "Agregando…",
-      "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo."
+      "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo.",
+      "createQuestion": "Crear pregunta",
+      "createCategory": "Crear categoría",
+      "creatingQuestions": "Creando preguntas… ({{ count }})",
+      "createFailed": "No se pudo crear la pregunta «{{ statement }}». Probá de nuevo."
     },
     "modalities": {
       "manual": "Corrección manual",

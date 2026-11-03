@@ -469,7 +469,7 @@
 <!-- The bank, on demand: search, filter by type, look at a question and add it to the quiz. -->
 <generic-drawer
   side="right"
-  size="lg"
+  size="xl"
   class="bank-drawer"
   [(open)]="bankOpen"
   [title]="'myQuiz.composer.bankTitle' | t"
@@ -495,6 +495,13 @@
     [total]="bankTotal()"
     [checkedCount]="bankChecked().size"
     [gradeScale]="gradeScale()"
+    [creating]="bankCreating()"
+    [createError]="bankCreateError()"
+    [categoryBusy]="categoryBusy()"
+    [categoryError]="categoryError()"
+    [(categoryFormOpen)]="categoryFormOpen"
+    [(categoryName)]="categoryName"
+    (createCategory)="createCategory($event)"
     (searchChange)="onBankSearchInput($event)"
     (typeChange)="onTypeChange($event)"
     (categoryChange)="onCategoryChange($event)"
@@ -559,6 +566,20 @@
               [courseHasAi]="courseHasAi()"
             />
           </div>
+        }
+      }
+      @if (state.intoBank) {
+        @if (bankCreating() > 0) {
+          <p class="editor-status" role="status">
+            {{ 'myQuiz.bank.creatingQuestions' | t: { count: bankCreating() } }}
+          </p>
+        } @else if (bankAdded()) {
+          <p class="editor-status" role="status">
+            {{ 'myQuiz.composer.questionAdded' | t: { statement: bankAdded() } }}
+          </p>
+        }
+        @if (bankCreateError()) {
+          <generic-callout tone="danger" [title]="bankCreateError()" />
         }
       }
       @if (editorProblems().length) {

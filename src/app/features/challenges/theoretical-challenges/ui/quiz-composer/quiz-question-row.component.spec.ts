@@ -14,7 +14,6 @@ const baseRow: QuizQuestionRow = {
   pointsInput: '50,00',
   pointsError: '',
   locked: false,
-  pendingBankWrite: false,
 };
 
 @Component({
@@ -74,15 +73,6 @@ describe('QuizQuestionRowComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('.statement')?.textContent?.trim()).not.toBe('');
-  });
-
-  it('marks a question that will be written to the bank', () => {
-    expect(element.textContent).not.toContain('Se guarda en el banco');
-
-    host.row.set({ ...baseRow, pendingBankWrite: true });
-    fixture.detectChanges();
-
-    expect(element.textContent).toContain('Se guarda en el banco');
   });
 
   it('emits what the professor types in the points', () => {
