@@ -265,6 +265,15 @@ export interface SaveFailureOptions {
   inlineError?: boolean;
 }
 
+/**
+ * How a node create reports its success. The store says «node added» in a toast; a screen that
+ * says it on its own, once its whole flow is saved, passes `silent` so the teacher reads it once.
+ * Failures are always told.
+ */
+export interface AddActivityOptions {
+  silent?: boolean;
+}
+
 /** Identity of one progress read: the fields that make the store ask for it again. */
 function progressKeyOf(query: {
   courseCohortId: string | null;
@@ -1135,8 +1144,9 @@ export class RoadmapStore {
     dto: NewActivity,
     onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
+    options: AddActivityOptions = {},
   ): void {
-    this.addActivityAt(sectionId, dto, '__end', onOk, onError);
+    this.addActivityAt(sectionId, dto, '__end', onOk, onError, undefined, options);
   }
 
   /**
@@ -1155,7 +1165,7 @@ export class RoadmapStore {
    * `dto.available`, so the node is born with its rule and its availability or not at all. The node
    * that follows is re-chained either way. A recovery node is the exception: it has no
    * prerequisites and cannot be one, so neither its rule nor the unit-order default is sent.
-   * `onOk` receives the created node.
+   * `onOk` receives the created node. With `options.silent` the success is not toasted.
    */
   addActivityAt(
     sectionId: string,
@@ -1164,6 +1174,7 @@ export class RoadmapStore {
     onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
     rule?: RuleGroup,
+    options: AddActivityOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -1315,7 +1326,7 @@ export class RoadmapStore {
       .subscribe({
         next: ({ chained, created }) => {
           this.reload();
-          if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+          if (chained && !options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
           onOk(created);
         },
         error: err => {
