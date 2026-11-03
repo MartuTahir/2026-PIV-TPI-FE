@@ -16809,6 +16809,10 @@
     }
   },
   "courses": {
+    "term": {
+      "first": "{{ year }} · 1.º quadrimestre",
+      "second": "{{ year }} · 2.º quadrimestre"
+    },
     "parameters": {
       "title": "Parâmetros",
       "subtitle": "Consulte e modifique os parâmetros do curso.",
@@ -31013,15 +31017,67 @@
       "flaggedCount": "{{ count }} em alerta"
     },
     "student": {
+      "hero": {
+        "levelUpTitle": "Você subiu para o nível {{ level }} em {{ course }}!",
+        "levelUpBody": "Continue assim: cada desafio te aproxima do próximo nível.",
+        "welcomeTitle": "Bem-vindo, {{ name }}! Eu estava te esperando",
+        "welcomeIntro": "Aqui você vai percorrer seus cursos, superar desafios e juntar moedas e insígnias.",
+        "welcomeBody": "Você ainda não tem cursos: peça ao seu professor o link de convite e começamos juntos.",
+        "firstTitle": "Você já está em {{ course }}!",
+        "firstBody": "Seu primeiro desafio te espera. Complete-o e ganhe seus primeiros XP e moedas.",
+        "firstAction": "Começar",
+        "attemptTitle": "Olá, {{ name }}! Você deixou {{ title }} pela metade",
+        "attemptBody": "Termine e continue somando XP em {{ course }}.",
+        "attemptAction": "Continuar",
+        "clearTitle": "Você está em dia, {{ name }}! Faltam {{ xp }} XP para o próximo nível",
+        "clearBody": "Nada pendente. Continue avançando em {{ course }}.",
+        "clearAction": "Ir ao curso"
+      },
+      "tutorial": {
+        "open": "Ver como funciona",
+        "step": "Passo {{ step }} de {{ total }}",
+        "skip": "Pular",
+        "next": "Próximo",
+        "done": "Pronto",
+        "title1": "Cada curso é feito de seções",
+        "body1": "Entre por Meus cursos e avance no seu ritmo. Eu mostro o que vem depois.",
+        "title2": "Os desafios dão XP",
+        "body2": "Ao superá-los, você soma XP e sobe de nível naquele curso.",
+        "title3": "Moedas e insígnias",
+        "body3": "Com as moedas você compra no Mercado. As insígnias ficam como suas conquistas.",
+        "title4": "Volte sempre",
+        "body4": "Atividade frequente soma sequência. Aqui sempre vou contar o que vem depois."
+      },
+      "remindersTitle": "Para não perder",
+      "badgesTitle": "Suas últimas insígnias",
+      "level": "Nível {{ level }}",
+      "xpLeft": "Faltam {{ xp }} XP",
+      "reminders": {
+        "survey": "Você tem uma pesquisa pendente",
+        "surveyHint": "{{ course }} · Necessária para continuar",
+        "auction": "O leilão de {{ name }} termina em {{ hours }} h",
+        "auctionHint": "{{ course }}",
+        "goal": "A meta {{ name }} fecha em {{ hours }} h",
+        "goalHint": "{{ course }}",
+        "attendance": "Sua presença está em risco",
+        "attendanceHint": "{{ course }} · Revise suas faltas",
+        "ranking": "Você está em {{ position }}.º no ranking",
+        "rankingHint": "{{ course }}"
+      },
+      "streak": "Sequência de {{ days }} dias",
+      "streakHint": "Entre hoje para não perdê-la",
+      "passed": "Aprovado",
+      "failed": "Reprovado",
+      "nearLevel": "Quase subindo de nível!",
       "subtitle": "Seus cursos, frequências e resultados recentes em um só lugar.",
       "activeCourses": "Cursos ativos",
       "results": "Resultados recentes",
       "resultsHint": "Entre as últimas tentativas",
       "inProgress": "Tentativas iniciadas",
       "attendanceTitle": "Presença por curso",
-      "resultsTitle": "Resultados e tentativas",
+      "resultsTitle": "Últimos resultados",
       "viewAttempts": "Ver minhas tentativas",
-      "progressTitle": "Meu progresso",
+      "progressTitle": "Seu progresso",
       "progressPending": "Ainda não há dados de progresso para este curso.",
       "progressMeta": "Nível {{ level }} · {{ xp }} XP",
       "noCourses": "Você ainda não tem cursos ativos.",
@@ -31032,6 +31088,49 @@
       "scoreNote": "Estas são notas de tentativas; Não representam a nota final do curso."
     },
     "professor": {
+      "welcome": {
+        "title": "Você ainda não tem cursos",
+        "body": "Crie o primeiro ou espere ser atribuído; aqui você verá como ele vai e o que precisa da sua atenção.",
+        "create": "Criar curso"
+      },
+      "firstSteps": {
+        "title": "Primeiros passos",
+        "content": "Prepare o conteúdo",
+        "contentHint": "Adicione seções e desafios ao curso",
+        "contentAction": "Ir ao curso",
+        "invite": "Convide seus alunos",
+        "inviteHint": "Compartilhe o link de convite",
+        "attendance": "Registre a primeira presença",
+        "attendanceHint": "Quando as aulas começarem",
+        "attendanceAction": "Ver presença"
+      },
+      "tasks": {
+        "title": "Para atender",
+        "doneTitle": "Você está em dia",
+        "doneBody": "Nada para corrigir ou responder.",
+        "answers": "Respostas para corrigir",
+        "appeals": "Recursos",
+        "requests": "Pedidos de inscrição",
+        "answersAction": "Corrigir",
+        "appealsAction": "Revisar",
+        "requestsAction": "Ver",
+        "due": "Vence em {{ date }}",
+        "overdue": "Venceu em {{ date }}"
+      },
+      "dashboard": {
+        "title": "Seus cursos em um relance",
+        "charts": "Gráficos",
+        "table": "Tabela",
+        "empty": "Ainda não há dados suficientes nos seus cursos.",
+        "viewLabel": "Vista do painel",
+        "course": "Curso",
+        "approval": "Aprovação",
+        "progress": "Avanço",
+        "active": "Alunos ativos",
+        "attendance": "Presença",
+        "risk": "Em risco alto",
+        "noData": "Sem dados"
+      },
       "subtitle": "Acompanhe seus cursos e detecte o que requer atenção.",
       "activeCourses": "Cursos ativos",
       "flagged": "Alunos em alerta",

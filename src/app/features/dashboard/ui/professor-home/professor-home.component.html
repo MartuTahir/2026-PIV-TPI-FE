@@ -1,0 +1,164 @@
+@if (cohorts().length === 0) {
+  <section class="welcome">
+    <generic-title [level]="2">{{ 'homeSummary.professor.welcome.title' | t }}</generic-title>
+    <generic-text [muted]="true">{{ 'homeSummary.professor.welcome.body' | t }}</generic-text>
+    <a genericButton variant="primary" size="lg" routerLink="/courses">
+      {{ 'homeSummary.professor.welcome.create' | t }}
+    </a>
+  </section>
+} @else if (overview.isLoading()) {
+  <div class="loading" aria-busy="true">
+    <generic-skeleton variant="text" />
+    <generic-skeleton variant="card" />
+  </div>
+} @else if (firstCourse(); as course) {
+  <section aria-labelledby="first-steps-heading">
+    <div class="head">
+      <generic-title [level]="2" id="first-steps-heading">
+        {{ 'homeSummary.professor.firstSteps.title' | t }}
+      </generic-title>
+    </div>
+    <ol class="rows">
+      <li>
+        <span class="count">1</span>
+        <span class="text">
+          <strong>{{ 'homeSummary.professor.firstSteps.content' | t }}</strong>
+          <small>{{ 'homeSummary.professor.firstSteps.contentHint' | t }}</small>
+        </span>
+        <a genericButton variant="ghost" size="sm" [routerLink]="['/courses', course.id]">
+          {{ 'homeSummary.professor.firstSteps.contentAction' | t }}
+        </a>
+      </li>
+      <li>
+        <span class="count">2</span>
+        <span class="text">
+          <strong>{{ 'homeSummary.professor.firstSteps.invite' | t }}</strong>
+          <small>{{ 'homeSummary.professor.firstSteps.inviteHint' | t }}</small>
+        </span>
+        <a
+          genericButton
+          variant="primary"
+          size="sm"
+          [routerLink]="['/courses', course.id, 'invitations']"
+        >
+          {{ 'homeSummary.professor.firstSteps.invite' | t }}
+        </a>
+      </li>
+      <li>
+        <span class="count">3</span>
+        <span class="text">
+          <strong>{{ 'homeSummary.professor.firstSteps.attendance' | t }}</strong>
+          <small>{{ 'homeSummary.professor.firstSteps.attendanceHint' | t }}</small>
+        </span>
+        <a
+          genericButton
+          variant="ghost"
+          size="sm"
+          [routerLink]="['/courses', course.id, 'attendance']"
+        >
+          {{ 'homeSummary.professor.firstSteps.attendanceAction' | t }}
+        </a>
+      </li>
+    </ol>
+  </section>
+} @else {
+  @if (overview.error()) {
+    <generic-callout tone="danger" [title]="'homeSummary.loadError' | t" />
+  }
+  <section aria-labelledby="tasks-heading">
+    <div class="head">
+      <generic-title [level]="2" id="tasks-heading">
+        {{ 'homeSummary.professor.tasks.title' | t }}
+      </generic-title>
+    </div>
+    @if (tasks().length === 0) {
+      <div class="done">
+        <strong>{{ 'homeSummary.professor.tasks.doneTitle' | t }}</strong>
+        <generic-text [muted]="true">{{ 'homeSummary.professor.tasks.doneBody' | t }}</generic-text>
+      </div>
+    } @else {
+      <ul class="rows">
+        @for (task of tasks().slice(0, 5); track task.courseId + task.kind; let first = $first) {
+          <li>
+            <span class="count">{{ task.count }}</span>
+            <span class="text">
+              <strong>{{ 'homeSummary.professor.tasks.' + task.kind | t }}</strong>
+              <small>
+                {{ task.courseName }}
+                @if (task.dueAt) {
+                  ·
+                  <span class="due">{{ dueLabel(task.dueAt) }}</span>
+                }
+              </small>
+            </span>
+            <a
+              genericButton
+              [variant]="first ? 'primary' : 'ghost'"
+              size="sm"
+              [routerLink]="task.link"
+            >
+              {{ 'homeSummary.professor.tasks.' + task.kind + 'Action' | t }}
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section aria-labelledby="courses-heading">
+    <div class="head">
+      <generic-title [level]="2" id="courses-heading">
+        {{ 'homeSummary.professor.dashboard.title' | t }}
+      </generic-title>
+      <div class="head-actions">
+        <generic-segmented
+          size="sm"
+          [label]="'homeSummary.professor.dashboard.viewLabel' | t"
+          [options]="viewOptions()"
+          [(value)]="view"
+        />
+        <a genericButton variant="ghost" size="sm" routerLink="/courses">
+          {{ 'dashboard.viewCourses' | t }}
+        </a>
+      </div>
+    </div>
+
+    @if (view() === 'table') {
+      <generic-table
+        [caption]="'homeSummary.professor.dashboard.title' | t"
+        [columns]="columns()"
+        [rows]="rows()"
+      />
+    } @else {
+      @if (charts().length === 0) {
+        <div class="done">
+          <generic-text [muted]="true">
+            {{ 'homeSummary.professor.dashboard.empty' | t }}
+          </generic-text>
+        </div>
+      }
+      <div class="metrics">
+        @for (metric of charts(); track metric.key) {
+          <section class="metric">
+            <h3>{{ 'homeSummary.professor.dashboard.' + metric.key | t }}</h3>
+            <ul>
+              @for (row of metric.rows; track row.id) {
+                <li>
+                  <span class="name">{{ row.name }}</span>
+                  <generic-progress
+                    size="sm"
+                    tone="primary"
+                    [value]="row.value ?? 0"
+                    [max]="row.max"
+                    [ariaLabel]="row.name + ': ' + row.text"
+                  />
+                  <span class="value">{{ row.text }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    }
+  </section>
+}

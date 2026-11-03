@@ -1,46 +1,128 @@
 :host {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.section-head {
+.head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--tpi-border);
+}
+
+.head-actions {
+  display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
 }
 
-.section-titles {
+.welcome {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-6);
+  text-align: center;
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: var(--border-width) solid var(--tpi-border);
+}
+
+.count {
+  flex: none;
+  width: 2.5rem;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.text small {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.due {
+  font-weight: 600;
+  color: var(--tpi-danger);
+}
+
+.done {
   display: grid;
   gap: var(--space-1);
+  padding-block: var(--space-3);
 }
 
-.course-grid {
+.metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-4);
-  list-style: none;
-  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.metric {
+  min-width: 0;
+}
+
+.metric h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.metric ul {
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
-  align-items: stretch;
+  padding: 0;
+  list-style: none;
 }
 
-.course-grid li {
-  display: flex;
-  min-width: 0;
-  height: 100%;
+.metric li {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
 }
 
-.course-grid li > app-professor-course-summary {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
+.name {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-@media (width <= 1400px) {
-  .course-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rows li:last-child {
+  border-bottom: 0;
 }

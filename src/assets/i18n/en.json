@@ -16809,6 +16809,10 @@
     }
   },
   "courses": {
+    "term": {
+      "first": "{{ year }} · 1st term",
+      "second": "{{ year }} · 2nd term"
+    },
     "parameters": {
       "title": "Parameters",
       "subtitle": "Review and change the course parameters.",
@@ -30881,15 +30885,67 @@
       "flaggedCount": "{{ count }} at risk"
     },
     "student": {
+      "hero": {
+        "levelUpTitle": "You reached level {{ level }} in {{ course }}!",
+        "levelUpBody": "Keep going: every challenge gets you closer to the next level.",
+        "welcomeTitle": "Welcome, {{ name }}! I was waiting for you",
+        "welcomeIntro": "Here you will go through your courses, beat challenges and collect coins and badges.",
+        "welcomeBody": "You have no courses yet: ask your teacher for the invitation link and we start together.",
+        "firstTitle": "You are in {{ course }}!",
+        "firstBody": "Your first challenge is waiting. Finish it to earn your first XP and coins.",
+        "firstAction": "Start",
+        "attemptTitle": "Hi, {{ name }}! You left {{ title }} halfway",
+        "attemptBody": "Finish it and keep earning XP in {{ course }}.",
+        "attemptAction": "Continue",
+        "clearTitle": "You're up to date, {{ name }}! You are {{ xp }} XP from the next level",
+        "clearBody": "Nothing pending. Keep going in {{ course }}.",
+        "clearAction": "Go to course"
+      },
+      "tutorial": {
+        "open": "See how it works",
+        "step": "Step {{ step }} of {{ total }}",
+        "skip": "Skip",
+        "next": "Next",
+        "done": "Done",
+        "title1": "Every course is made of sections",
+        "body1": "Open it from My courses and go at your own pace. I will show you what comes next.",
+        "title2": "Challenges give you XP",
+        "body2": "Beat them to earn XP and level up in that course.",
+        "title3": "Coins and badges",
+        "body3": "Spend coins in the Market. Badges stay as your achievements.",
+        "title4": "Come back often",
+        "body4": "Regular activity builds your streak. I will always tell you what comes next here."
+      },
+      "remindersTitle": "Don't miss",
+      "badgesTitle": "Your latest badges",
+      "level": "Level {{ level }}",
+      "xpLeft": "{{ xp }} XP to go",
+      "reminders": {
+        "survey": "You have a pending survey",
+        "surveyHint": "{{ course }} · Needed to keep going",
+        "auction": "The {{ name }} auction ends in {{ hours }} h",
+        "auctionHint": "{{ course }}",
+        "goal": "The {{ name }} goal closes in {{ hours }} h",
+        "goalHint": "{{ course }}",
+        "attendance": "Your attendance is at risk",
+        "attendanceHint": "{{ course }} · Check your absences",
+        "ranking": "You are #{{ position }} in the ranking",
+        "rankingHint": "{{ course }}"
+      },
+      "streak": "{{ days }}-day streak",
+      "streakHint": "Come in today to keep it",
+      "passed": "Passed",
+      "failed": "Failed",
+      "nearLevel": "About to level up!",
       "subtitle": "Your courses, attendance and recent results in one place.",
       "activeCourses": "Active courses",
       "results": "Recent results",
       "resultsHint": "Among your latest attempts",
       "inProgress": "Started attempts",
       "attendanceTitle": "Attendance by course",
-      "resultsTitle": "Results and attempts",
+      "resultsTitle": "Latest results",
       "viewAttempts": "View my attempts",
-      "progressTitle": "My progress",
+      "progressTitle": "Your progress",
       "progressPending": "There is no progress data for this course yet.",
       "progressMeta": "Level {{ level }} · {{ xp }} XP",
       "noCourses": "You have no active courses yet.",
@@ -30900,6 +30956,49 @@
       "scoreNote": "These are attempt scores, not your final course grade."
     },
     "professor": {
+      "welcome": {
+        "title": "You have no courses yet",
+        "body": "Create the first one or wait to be assigned; here you will see how it goes and what needs your attention.",
+        "create": "Create course"
+      },
+      "firstSteps": {
+        "title": "First steps",
+        "content": "Prepare the content",
+        "contentHint": "Add sections and challenges to your course",
+        "contentAction": "Go to course",
+        "invite": "Invite your students",
+        "inviteHint": "Share the invitation link",
+        "attendance": "Take the first attendance",
+        "attendanceHint": "When classes start",
+        "attendanceAction": "See attendance"
+      },
+      "tasks": {
+        "title": "To do",
+        "doneTitle": "You're up to date",
+        "doneBody": "Nothing to grade or answer.",
+        "answers": "Answers to grade",
+        "appeals": "Appeals",
+        "requests": "Enrollment requests",
+        "answersAction": "Grade",
+        "appealsAction": "Review",
+        "requestsAction": "See",
+        "due": "Due on {{ date }}",
+        "overdue": "Overdue since {{ date }}"
+      },
+      "dashboard": {
+        "title": "Your courses at a glance",
+        "charts": "Charts",
+        "table": "Table",
+        "empty": "There is not enough data in your courses yet.",
+        "viewLabel": "Dashboard view",
+        "course": "Course",
+        "approval": "Approval",
+        "progress": "Progress",
+        "active": "Active students",
+        "attendance": "Attendance",
+        "risk": "High risk",
+        "noData": "No data"
+      },
       "subtitle": "Keep track of your courses and what needs attention.",
       "activeCourses": "Active courses",
       "flagged": "Students with alerts",

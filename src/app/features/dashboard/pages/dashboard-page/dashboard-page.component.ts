@@ -27,19 +27,14 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
   ],
   template: `
     <div class="home">
-      <header class="home-head">
-        <div class="home-titles">
-          <generic-title [level]="1">{{ greeting() }}</generic-title>
-          <generic-text [muted]="true">
-            {{
-              (role() === 'STUDENT'
-                ? 'homeSummary.student.subtitle'
-                : 'homeSummary.professor.subtitle'
-              ) | t
-            }}
-          </generic-text>
-        </div>
-      </header>
+      @if (role() !== 'STUDENT') {
+        <header class="home-head">
+          <div class="home-titles">
+            <generic-title [level]="1">{{ greeting() }}</generic-title>
+            <generic-text [muted]="true">{{ 'homeSummary.professor.subtitle' | t }}</generic-text>
+          </div>
+        </header>
+      }
 
       @if (cohortsResource.isLoading()) {
         <div class="loading" [attr.aria-busy]="true">
@@ -55,7 +50,10 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
           (retry)="cohortsResource.reload()"
         />
       } @else if (role() === 'STUDENT') {
-        <app-student-home [cohorts]="cohortsResource.value()?.content ?? []" />
+        <app-student-home
+          [cohorts]="cohortsResource.value()?.content ?? []"
+          [firstName]="firstName()"
+        />
       } @else if (role() === 'PROFESSOR') {
         <app-professor-home
           [cohorts]="cohortsResource.value()?.content ?? []"
@@ -80,6 +78,8 @@ export class DashboardPageComponent {
   readonly cohortsResource = inject(DashboardService).activeCohorts(
     () => this.role() === 'STUDENT' || this.role() === 'PROFESSOR',
   );
+
+  readonly firstName = computed(() => this.auth.currentUser()?.firstName ?? '');
 
   readonly greeting = computed(() => {
     this.i18n.lang();

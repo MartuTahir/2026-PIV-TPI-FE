@@ -11,11 +11,11 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericContentCard,
   GenericEmptyState,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSelect,
   GenericTabItem,
   GenericTabs,
   GenericText,
@@ -27,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { courseTermLabel } from '../../data-access/course-term';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
   StudentCourse,
@@ -51,12 +52,12 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   imports: [
     GenericEmptyState,
     GenericSearchField,
-    GenericSelect,
     GenericTabs,
     GenericText,
     GenericTitle,
     GenericSegmented,
     HelpHintComponent,
+    GenericContentCard,
     StudentCourseCardComponent,
     TPipe,
   ],
@@ -84,14 +85,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
-          <generic-select
-            [ariaLabel]="'courses.list.sortAria' | t"
-            [options]="sortOptions()"
-            [value]="sort()"
-            (valueChange)="onSortChange($event)"
-          />
-        </div>
       </div>
       <div class="toolbar-actions">
         <generic-segmented
@@ -125,13 +118,14 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     } @else {
       <div class="courses-grid" aria-live="polite">
         @for (course of visible(); track course.id) {
-          <app-student-course-card
-            [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
-            (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
-            (openRoadmap)="openRoadmap.emit($event)"
+          <generic-content-card
+            [headingLevel]="2"
+            [title]="course.subject"
+            [subtitle]="periodOf(course.startDate, course.endDate)"
+            [color]="course.color ?? 'var(--tpi-primary)'"
+            cover
+            [href]="'/courses/' + course.id"
+            (opened)="openCard($event, course.id)"
           />
         }
       </div>
@@ -187,10 +181,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
-    }
-
-    .toolbar-sort {
-      flex: 0 1 15rem;
     }
 
     .toolbar-actions {
@@ -254,14 +244,6 @@ export class StudentCoursesComponent {
     }
   }
 
-  readonly sortOptions = computed(() => {
-    this.i18n.lang();
-    return [
-      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
-      { value: 'name', label: this.i18n.t('courses.list.sortName') },
-    ];
-  });
-
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return (['active', 'history', 'all'] as const).map(id => ({
@@ -280,15 +262,30 @@ export class StudentCoursesComponent {
     ),
   );
 
+  protected periodOf(startDate: string, endDate: string): string {
+    return courseTermLabel(startDate, endDate, this.i18n);
+  }
+
+  protected openCard(event: MouseEvent, courseId: string): void {
+    if (!this.isPlainClick(event)) return;
+    event.preventDefault();
+    this.opened.emit(courseId);
+  }
+
+  /** A plain click stays in the app; a click with a modifier key keeps the browser behaviour. */
+  private isPlainClick(event: MouseEvent): boolean {
+    return !(
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    );
+  }
+
   onTabChange(value: string): void {
     if (value === 'active' || value === 'history' || value === 'all') {
       this.tab.set(value);
-    }
-  }
-
-  onSortChange(value: string): void {
-    if (value === 'recent' || value === 'name') {
-      this.sort.set(value);
     }
   }
 }

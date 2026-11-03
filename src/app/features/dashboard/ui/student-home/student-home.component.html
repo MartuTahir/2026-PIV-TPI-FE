@@ -1,0 +1,290 @@
+<section class="hero" [class.first]="state() === 'noCourses' || state() === 'firstCourse'">
+  <!-- Decorative: the speech bubble carries the message. -->
+  <app-mascot inline class="robot" [mood]="mood()" />
+
+  <div class="bubble">
+    @if (tutorialStep(); as step) {
+      <p class="step">
+        {{ 'homeSummary.student.tutorial.step' | t: { step: step, total: tutorialSteps } }}
+      </p>
+      <h1>{{ 'homeSummary.student.tutorial.title' + step | t }}</h1>
+      <p>{{ 'homeSummary.student.tutorial.body' + step | t }}</p>
+      <div class="actions spread">
+        <button genericButton variant="ghost" (click)="closeTutorial()">
+          {{ 'homeSummary.student.tutorial.skip' | t }}
+        </button>
+        <button genericButton variant="primary" size="lg" (click)="nextTutorialStep()">
+          {{
+            (tutorialLast()
+              ? 'homeSummary.student.tutorial.done'
+              : 'homeSummary.student.tutorial.next'
+            ) | t
+          }}
+        </button>
+      </div>
+    } @else {
+      @switch (state()) {
+        @case ('noCourses') {
+          <h1>{{ 'homeSummary.student.hero.welcomeTitle' | t: { name: firstName() } }}</h1>
+          <p>{{ 'homeSummary.student.hero.welcomeIntro' | t }}</p>
+          <p>{{ 'homeSummary.student.hero.welcomeBody' | t }}</p>
+          <div class="actions">
+            <button genericButton variant="primary" size="lg" (click)="startTutorial()">
+              {{ 'homeSummary.student.tutorial.open' | t }}
+            </button>
+          </div>
+        }
+        @case ('levelUp') {
+          @if (levelUp(); as rise) {
+            <h1>
+              {{
+                'homeSummary.student.hero.levelUpTitle'
+                  | t: { level: rise.level, course: rise.course }
+              }}
+            </h1>
+            <p>{{ 'homeSummary.student.hero.levelUpBody' | t }}</p>
+            <div class="actions">
+              <a genericButton variant="primary" size="lg" [routerLink]="['/courses', rise.id]">
+                {{ 'homeSummary.student.hero.clearAction' | t }}
+              </a>
+            </div>
+          }
+        }
+        @case ('firstCourse') {
+          <h1>
+            {{ 'homeSummary.student.hero.firstTitle' | t: { course: focusCourse()?.name ?? '' } }}
+          </h1>
+          <p>{{ 'homeSummary.student.hero.firstBody' | t }}</p>
+          <div class="actions">
+            <button genericButton variant="ghost" size="lg" (click)="startTutorial()">
+              {{ 'homeSummary.student.tutorial.open' | t }}
+            </button>
+            <a
+              genericButton
+              variant="primary"
+              size="lg"
+              [routerLink]="['/courses', focusCourse()?.id]"
+            >
+              {{ 'homeSummary.student.hero.firstAction' | t }}
+            </a>
+          </div>
+        }
+        @case ('attempt') {
+          @if (openAttempt(); as attempt) {
+            <h1>
+              {{
+                'homeSummary.student.hero.attemptTitle'
+                  | t
+                    : {
+                        name: firstName(),
+                        title: attempt.title ?? ('homeSummary.student.untitled' | t),
+                      }
+              }}
+            </h1>
+            <p>
+              {{
+                'homeSummary.student.hero.attemptBody' | t: { course: focusCourse()?.name ?? '' }
+              }}
+            </p>
+            <div class="actions">
+              @if (focusCourse()?.stats; as stats) {
+                <generic-xp-bar
+                  class="xp"
+                  [level]="stats.level ?? null"
+                  [currentXp]="drawn(stats.currentXp)"
+                  [levelXp]="stats.levelXp ?? 0"
+                />
+              }
+              <button genericButton variant="primary" size="lg" (click)="openAttemptNow(attempt)">
+                {{ 'homeSummary.student.hero.attemptAction' | t }}
+              </button>
+            </div>
+          }
+        }
+        @default {
+          @if (focusCourse(); as course) {
+            <h1>
+              {{
+                'homeSummary.student.hero.clearTitle'
+                  | t: { name: firstName(), xp: xpLeftOf(course) }
+              }}
+            </h1>
+            <p>{{ 'homeSummary.student.hero.clearBody' | t: { course: course.name } }}</p>
+            <div class="actions">
+              @if (course.stats; as stats) {
+                <generic-xp-bar
+                  class="xp"
+                  tone="success"
+                  [level]="stats.level ?? null"
+                  [currentXp]="drawn(stats.currentXp)"
+                  [levelXp]="stats.levelXp ?? 0"
+                />
+              }
+              <a genericButton variant="primary" size="lg" [routerLink]="['/courses', course.id]">
+                {{ 'homeSummary.student.hero.clearAction' | t }}
+              </a>
+            </div>
+          }
+        }
+      }
+    }
+  </div>
+</section>
+
+@if (sheetVisible()) {
+  <div class="sheet">
+    <div class="main">
+      @if (progress().length > 0) {
+        <section aria-labelledby="student-progress-heading">
+          <div class="head">
+            <h2 id="student-progress-heading">{{ 'homeSummary.student.progressTitle' | t }}</h2>
+            <a class="more" routerLink="/courses">
+              {{ 'dashboard.viewCourses' | t }}
+              <generic-icon name="arrow-right" [size]="14" />
+            </a>
+          </div>
+          <ul class="levels">
+            @for (course of progress().slice(0, 3); track course.id) {
+              <li>
+                <span class="course">
+                  <strong class="clip">{{ course.subject }}</strong>
+                  <small>
+                    {{ 'homeSummary.student.level' | t: { level: course.stats?.level ?? 0 } }}
+                    @if (isNear(course)) {
+                      ·
+                      <span class="near-text">{{ 'homeSummary.student.nearLevel' | t }}</span>
+                    }
+                  </small>
+                </span>
+                <span
+                  class="bar"
+                  [class.shine]="arcade() && isNear(course)"
+                  [style.--accent-primary-fill]="course.color | visionColor"
+                  [class.near]="isNear(course)"
+                  [style.--filled]="(blocksOf(course) * 100) / blocks + '%'"
+                >
+                  @if (arcade()) {
+                    <span
+                      class="blocks"
+                      role="img"
+                      [attr.aria-label]="course.subject + ': ' + xpPercentOf(course) + '%'"
+                    >
+                      @for (slot of blockSlots; track slot) {
+                        <span class="block" [class.on]="slot < drawn(blocksOf(course))"></span>
+                      }
+                    </span>
+                  } @else {
+                    <generic-progress
+                      size="sm"
+                      [tone]="isNear(course) ? 'success' : 'primary'"
+                      [value]="xpPercentOf(course)"
+                      [ariaLabel]="course.subject + ': ' + xpPercentOf(course) + '%'"
+                    />
+                  }
+                </span>
+                <span class="left" [class.near]="isNear(course)">
+                  <strong>{{ xpPercentOf(course) }}%</strong>
+                  {{ 'homeSummary.student.xpLeft' | t: { xp: xpLeftOf(course) } }}
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (results().length > 0) {
+        <section aria-labelledby="student-results-heading">
+          <div class="head">
+            <h2 id="student-results-heading">{{ 'homeSummary.student.resultsTitle' | t }}</h2>
+            <a class="more" routerLink="/attempts">
+              {{ 'homeSummary.student.viewAttempts' | t }}
+              <generic-icon name="arrow-right" [size]="14" />
+            </a>
+          </div>
+          <ul class="rows">
+            @for (attempt of results(); track attempt.detail.attemptId) {
+              <li>
+                <span class="course">
+                  <strong>{{ attempt.title ?? ('homeSummary.student.untitled' | t) }}</strong>
+                  <small>{{ courseName(attempt.courseId) }}</small>
+                </span>
+                <span class="score">
+                  @if (attempt.detail.verdict === 'PASSED') {
+                    <span class="verdict passed">
+                      <generic-icon name="check" [size]="16" />
+                      {{ 'homeSummary.student.passed' | t }}
+                    </span>
+                  } @else if (attempt.detail.verdict === 'FAILED') {
+                    <span class="verdict failed">
+                      <generic-icon name="close" [size]="16" />
+                      {{ 'homeSummary.student.failed' | t }}
+                    </span>
+                  }
+                  {{ attempt.detail.effectiveScore ?? attempt.detail.score }} / 100
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    @if (hasReminders() || latestBadges().length > 0) {
+      <aside>
+        @if (hasReminders()) {
+          <section aria-labelledby="student-reminders-heading">
+            <div class="head">
+              <h2 id="student-reminders-heading">{{ 'homeSummary.student.remindersTitle' | t }}</h2>
+            </div>
+            <ul class="facts">
+              @for (item of reminders(); track item.kind) {
+                <li>
+                  <a [routerLink]="item.link">
+                    <strong>
+                      {{ 'homeSummary.student.reminders.' + item.kind | t: item.params }}
+                    </strong>
+                  </a>
+                  <small>
+                    {{ 'homeSummary.student.reminders.' + item.kind + 'Hint' | t: item.params }}
+                  </small>
+                </li>
+              }
+              @if (showStreak()) {
+                <li>
+                  <strong>{{ 'homeSummary.student.streak' | t: { days: streak() } }}</strong>
+                  <small>{{ 'homeSummary.student.streakHint' | t }}</small>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (latestBadges().length > 0) {
+          <section aria-labelledby="student-badges-heading">
+            <div class="head">
+              <h2 id="student-badges-heading">{{ 'homeSummary.student.badgesTitle' | t }}</h2>
+            </div>
+            <ul class="shelf">
+              @for (badge of latestBadges(); track badge.id) {
+                <li>
+                  @if (badge.imageUrl) {
+                    <img class="medal" [src]="badge.imageUrl" alt="" />
+                  } @else if (badge.art) {
+                    <generic-insignia-icon
+                      [kind]="badge.art"
+                      [color]="badge.color ?? ''"
+                      [size]="40"
+                    />
+                  }
+                  <span class="course">
+                    <strong>{{ badge.label }}</strong>
+                    <small>{{ badge.description }}</small>
+                  </span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </aside>
+    }
+  </div>
+}
