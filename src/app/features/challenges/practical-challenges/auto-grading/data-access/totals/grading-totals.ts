@@ -30,7 +30,10 @@ export interface TotalsStatus {
 export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses';
 
 /**
- * Splits {@link TARGET_POINTS} across `n` cards; the first cards get the remainder, one point each.
+ * Splits {@link TARGET_POINTS} across `n` cards as evenly as a cent allows: the division is done
+ * in hundredths (e.g. 100 / 3 is 33.34/33.33/33.33, not 34/33/33), so the cards are worth the same
+ * up to a cent and the sum is still exactly {@link TARGET_POINTS}. The first cards get the leftover
+ * cent each, same rule as before, just at cent precision instead of whole points.
  * @param n number of cards
  * @returns the points of each card in order, or `null` when `n` is 0 or above {@link MAX_SPLIT_CARDS}
  */
@@ -39,10 +42,14 @@ export function splitEvenly(n: number): number[] | null {
     return null;
   }
 
-  const base = Math.floor(TARGET_POINTS / n);
-  const remainder = TARGET_POINTS - base * n;
+  const totalCents = Math.round(TARGET_POINTS * 100);
+  const baseCents = Math.floor(totalCents / n);
+  const remainderCents = totalCents - baseCents * n;
 
-  return Array.from({ length: n }, (_, index) => (index < remainder ? base + 1 : base));
+  return Array.from(
+    { length: n },
+    (_, index) => (index < remainderCents ? baseCents + 1 : baseCents) / 100,
+  );
 }
 
 /**
@@ -52,13 +59,14 @@ export function splitEvenly(n: number): number[] | null {
  */
 export function totalsStatus(points: number): TotalsStatus {
   const safePoints = Number.isFinite(points) ? points : 0;
-  if (safePoints === TARGET_POINTS) {
+  // Rounded: raw float subtraction (100 - 93.33 === 6.670000000000002) would both fail the exact
+  // === check on an actually-complete sum and show a noisy decimal tail in the "faltan N" message.
+  const diff = Math.round((TARGET_POINTS - safePoints) * 100) / 100;
+  if (diff === 0) {
     return { kind: 'complete', amount: 0 };
   }
 
-  return safePoints < TARGET_POINTS
-    ? { kind: 'missing', amount: TARGET_POINTS - safePoints }
-    : { kind: 'over', amount: safePoints - TARGET_POINTS };
+  return diff > 0 ? { kind: 'missing', amount: diff } : { kind: 'over', amount: -diff };
 }
 
 /**
@@ -78,14 +86,17 @@ export function methodsCount(cards: readonly TestCard[]): number {
  * @returns the totals
  */
 export function computeTotals(cards: readonly TestCard[]): GradingTotals {
+  const rawPoints = cards.reduce((sum, card) => {
+    const p = card.points;
+    return sum + (typeof p === 'number' && Number.isFinite(p) ? p : 0);
+  }, 0);
   return {
     tests: cards.length,
     methods: methodsCount(cards),
     classes: cards.filter(card => card.className !== '').length,
-    points: cards.reduce((sum, card) => {
-      const p = card.points;
-      return sum + (typeof p === 'number' && Number.isFinite(p) ? p : 0);
-    }, 0),
+    // Rounded once here so every consumer (header, "faltan N", the 100% check) gets a clean number
+    // instead of an accumulated float artifact (e.g. 33.33 + 66.67 can land on 99.99999999999999).
+    points: Math.round(rawPoints * 100) / 100,
   };
 }
 

@@ -34,6 +34,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   BreadcrumbService,
@@ -98,6 +99,7 @@ export class SubmissionTrackingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly integrityBoard = inject(IntegrityBoardService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
@@ -337,15 +339,7 @@ export class SubmissionTrackingPageComponent {
     const date = row.attempt?.startedAt;
     if (!date) return '—';
     const parsed = new Date(date);
-    return Number.isNaN(parsed.getTime())
-      ? '—'
-      : new Intl.DateTimeFormat(
-          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
-          {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          },
-        ).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? '—' : this.regionalFormat.dateTime(date);
   }
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */
@@ -365,7 +359,7 @@ export class SubmissionTrackingPageComponent {
   }
 
   private formatScore(score: number): string {
-    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return this.regionalFormat.number(score);
   }
 
   /** Whether the row offers annulment at all; closed attempts show no button. */

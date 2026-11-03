@@ -172,24 +172,26 @@
       the state on the right. The dialog keeps its accessible name through `ariaLabel`.
       TODO(ui-kit): replace with header slots on `GenericDrawer` when it has them.
     -->
-    <header class="editor-head">
-      <generic-breadcrumb [items]="breadcrumbItems()" />
-      <div class="editor-head-main">
-        <span class="editor-head-icon" aria-hidden="true">
-          <app-icon-3d [iconKey]="effectiveIconKey()" [size]="40" />
-        </span>
-        <div class="editor-head-titles">
-          <h1>{{ heading() || ('entityEditor.defaultHeading' | t) }}</h1>
-          <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
+    @if (!hostedOnPage()) {
+      <header class="editor-head">
+        <generic-breadcrumb [items]="breadcrumbItems()" />
+        <div class="editor-head-main">
+          <span class="editor-head-icon" aria-hidden="true">
+            <app-icon-3d [iconKey]="effectiveIconKey()" [size]="40" />
+          </span>
+          <div class="editor-head-titles">
+            <h1>{{ heading() || ('entityEditor.defaultHeading' | t) }}</h1>
+            <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
+          </div>
+          <generic-badge tone="neutral" appearance="soft" size="md">
+            {{ dirty() ? ('entityEditor.header.unsavedBadge' | t) : recordLabel() }}
+          </generic-badge>
         </div>
-        <generic-badge tone="neutral" appearance="soft" size="md">
-          {{ dirty() ? ('entityEditor.header.unsavedBadge' | t) : recordLabel() }}
-        </generic-badge>
-      </div>
-    </header>
+      </header>
+    }
 
     <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
-    @if (showTabs()) {
+    @if (showTabs() && !hostedOnPage()) {
       <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />
     }
 
@@ -403,9 +405,13 @@
                   class="icon-select"
                   [ariaLabel]="'entityEditor.icon' | t"
                   [options]="iconOptions()"
+                  [disabled]="iconLocked()"
                   [(value)]="iconValue"
                 />
               </div>
+              @if (iconLocked()) {
+                <p class="icon-hint">{{ 'entityEditor.iconLockedRecovery' | t }}</p>
+              }
             </div>
           }
         </fieldset>
@@ -441,7 +447,7 @@
                 {{ uploadError() }}
               </generic-callout>
             }
-            @if (resourcePublishedNotice()) {
+            @if (resourcePublishedNotice() && !hostedOnPage()) {
               <generic-callout tone="success" [title]="'entityEditor.resourcePublishedTitle' | t">
                 {{ 'entityEditor.resourcePublishedBody' | t }}
               </generic-callout>
@@ -730,7 +736,12 @@
                       [availability]="availability"
                       (edit)="requestEditChallenge()"
                     />
-                  } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
+                  } @else if (chosenChallengeLocked()) {
+                    <!-- La acción no se esconde: se dice por qué no está. -->
+                    <p class="challenge-card-hint">
+                      {{ 'entityEditor.challengePicker.editQuestionsNotAuthor' | t }}
+                    </p>
+                  } @else if (canAuthorChallenge()) {
                     <generic-button
                       variant="ghost"
                       size="sm"
@@ -1258,7 +1269,7 @@
             <ul class="edit-log">
               @for (entry of entries; track entry.editedAt) {
                 <li>
-                  <strong>{{ entry.editedAt | date: 'short' }}</strong>
+                  <strong>{{ entry.editedAt | appDateTime }}</strong>
                   · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
                   <br />
                   {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
@@ -1282,24 +1293,28 @@
         [id]="tabPanelId('rules')"
         [attr.aria-labelledby]="tabTabId('rules')"
       >
-        <header class="config-head">
-          <h2>{{ 'entityEditor.prerequisites.heading' | t }}</h2>
-          <generic-badge tone="neutral" appearance="soft" size="md">
-            {{ 'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length } }}
-          </generic-badge>
-          <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [iconOnly]="true"
-              [ariaLabel]="
-                'entityEditor.helpAbout' | t: { topic: ('entityEditor.prerequisites.heading' | t) }
-              "
-            >
-              <generic-status-icon tone="info" [size]="16" />
-            </generic-button>
-          </generic-tooltip>
-        </header>
+        <!-- On a page the count and the help move into the block, so the title above is dropped. -->
+        @if (!hostedOnPage()) {
+          <header class="config-head">
+            <h2>{{ 'entityEditor.prerequisites.heading' | t }}</h2>
+            <generic-badge tone="neutral" appearance="soft" size="md">
+              {{ 'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length } }}
+            </generic-badge>
+            <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'entityEditor.helpAbout'
+                    | t: { topic: ('entityEditor.prerequisites.heading' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
+          </header>
+        }
 
         @if (!showsRulePicker()) {
           <generic-callout tone="info" [title]="'entityEditor.sections.rules' | t">
@@ -1311,6 +1326,26 @@
               <h3 id="prerequisites-pick-title">
                 {{ 'entityEditor.prerequisites.chooseHeading' | t }}
               </h3>
+              @if (hostedOnPage()) {
+                <generic-badge tone="neutral" appearance="soft" size="md">
+                  {{
+                    'entityEditor.prerequisites.selectedCount' | t: { count: ruleLeafIds().length }
+                  }}
+                </generic-badge>
+                <generic-tooltip [text]="'entityEditor.rulesPicker.hint' | t">
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [iconOnly]="true"
+                    [ariaLabel]="
+                      'entityEditor.helpAbout'
+                        | t: { topic: ('entityEditor.prerequisites.chooseHeading' | t) }
+                    "
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </generic-button>
+                </generic-tooltip>
+              }
             </header>
 
             <generic-search-field
@@ -1448,6 +1483,17 @@
       <!-- Only after a first attempt: it covers the fields of the tabs the teacher is not on. -->
       @if (submitted() && blockingError()) {
         <p class="blocking-error" role="status">{{ blockingError() }}</p>
+      }
+      <!-- On a page the notice lives in the bar below the blocks, so it never moves them. -->
+      @if (hostedOnPage() && resourcePublishedNotice()) {
+        <generic-callout
+          class="published-note"
+          tone="success"
+          density="compact"
+          [title]="'entityEditor.resourcePublishedTitle' | t"
+        >
+          {{ 'entityEditor.resourcePublishedBody' | t }}
+        </generic-callout>
       }
       <generic-button variant="ghost" size="sm" (click)="requestCancel()">
         {{ 'entityEditor.cancel' | t }}

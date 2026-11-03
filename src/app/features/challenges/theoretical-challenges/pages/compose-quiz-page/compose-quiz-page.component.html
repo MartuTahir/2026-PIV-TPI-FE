@@ -104,7 +104,7 @@
         }
       } @else {
         <generic-button variant="secondary" (click)="leaveEdit()">
-          {{ 'myQuiz.edit.backToCatalog' | t }}
+          {{ 'myQuiz.edit.backToChallenge' | t }}
         </generic-button>
       }
     </generic-callout>
@@ -201,6 +201,45 @@
               </h2>
             </div>
             <div class="head-buttons">
+              @if (drawBlocked() !== 'wizard') {
+                <!-- Question pool: each student gets some of the questions; the detail lives in the "?". -->
+                <span class="draw-toggle">
+                  <generic-switch
+                    [label]="'myQuiz.draw.label' | t"
+                    [checked]="randomDraw()"
+                    [disabled]="drawBlocked() !== null"
+                    (checkedChange)="onRandomDrawChange($event)"
+                  />
+                  <generic-tooltip
+                    [text]="
+                      (drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t
+                    "
+                    position="bottom"
+                  >
+                    <button
+                      genericButton
+                      variant="quiet"
+                      size="sm"
+                      iconOnly
+                      type="button"
+                      class="help-dot"
+                      [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                    >
+                      ?
+                    </button>
+                  </generic-tooltip>
+                </span>
+              }
+
+              <generic-view-toggle
+                class="view-toggle"
+                [(mode)]="listView"
+                [groupLabel]="'myQuiz.composer.view.label' | t"
+                [cardsLabel]="'myQuiz.composer.view.cards' | t"
+                [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+                [listLabel]="'myQuiz.composer.view.list' | t"
+                [listTitle]="'myQuiz.composer.view.listTitle' | t"
+              />
               @if (isEditing()) {
                 @if (canDeactivate()) {
                   <generic-button
@@ -237,16 +276,29 @@
               </generic-button>
             </div>
           </header>
-          <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
-            <generic-view-toggle
-              [(mode)]="listView"
-              [groupLabel]="'myQuiz.composer.view.label' | t"
-              [cardsLabel]="'myQuiz.composer.view.cards' | t"
-              [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-              [listLabel]="'myQuiz.composer.view.list' | t"
-              [listTitle]="'myQuiz.composer.view.listTitle' | t"
-            />
-          </div>
+          @if (drawExcluded().length > 0) {
+            <generic-callout tone="warning" class="draw-open-notice">
+              <p>
+                {{ 'myQuiz.draw.openNotice' | t: { count: drawExcluded().length } }}
+                <generic-tooltip [text]="'myQuiz.draw.openHelp' | t" position="bottom">
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    type="button"
+                    class="help-dot"
+                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                  >
+                    ?
+                  </button>
+                </generic-tooltip>
+              </p>
+              <generic-button variant="ghost" size="sm" (click)="removeOpenQuestions()">
+                {{ 'myQuiz.draw.removeOpen' | t }}
+              </generic-button>
+            </generic-callout>
+          }
           <div class="quiz-list-frame">
             @if (selected().length === 0) {
               <generic-empty-state [title]="'myQuiz.empty.title' | t">
@@ -296,6 +348,60 @@
               </ol>
             }
           </div>
+          @if (randomDraw() && selected().length > 0) {
+            <!-- Question pool: how many of these questions each student gets, and what each is worth. -->
+            <div class="draw-panel" role="group" [attr.aria-label]="'myQuiz.draw.panelLabel' | t">
+              <span class="draw-line">
+                {{ 'myQuiz.draw.each' | t }}
+                <span class="draw-stepper">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="drawLess() === null"
+                    [ariaLabel]="'myQuiz.draw.fewer' | t"
+                    (click)="onDrawStep(-1)"
+                  >
+                    −
+                  </generic-button>
+                  <output class="draw-count" aria-live="polite">{{ drawAmount() }}</output>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="drawMore() === null"
+                    [ariaLabel]="'myQuiz.draw.more' | t"
+                    (click)="onDrawStep(1)"
+                  >
+                    +
+                  </generic-button>
+                </span>
+                {{ 'myQuiz.draw.of' | t: { total: selected().length } }}
+                <generic-tooltip
+                  [text]="
+                    (drawAmount() === selected().length
+                      ? 'myQuiz.draw.helpAll'
+                      : 'myQuiz.draw.helpSplit'
+                    ) | t
+                  "
+                  position="top"
+                >
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    type="button"
+                    class="help-dot"
+                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                  >
+                    ?
+                  </button>
+                </generic-tooltip>
+              </span>
+              <span class="draw-share">
+                {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
+              </span>
+            </div>
+          }
         </section>
       </div>
 
@@ -312,6 +418,7 @@
         [navigationHint]="navigationHint()"
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
+        [drawMode]="randomDraw()"
         [canSave]="canSave()"
         [blockedReason]="(embedded() ? contentProblem() : problem())?.text ?? null"
         [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"

@@ -2,6 +2,7 @@ import { I18nPort } from '../../../core/i18n';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { ChestStatus } from './chest.models';
 import {
+  CHEST_ERROR_CODES,
   CHEST_ERROR_MAP,
   CHEST_ERROR_SLUGS,
   extractMarketCode,
@@ -118,15 +119,80 @@ export function chestCommandFailure(
   if (slug === NOT_DRAWABLE_SLUG && (command === 'publish' || command === 'reactivate')) {
     return { message: i18n.t('marketplace.chests.manage.list.toasts.notDrawable'), stale: false };
   }
-  const code = extractMarketCode(error);
-  const key =
-    (code ? CHEST_ERROR_MAP[code] : undefined) ??
-    (slug ? CHEST_ERROR_MAP[slug] : undefined) ??
-    null;
+  const key = knownChestErrorKey(error);
   const status = httpStatusOf(error);
   const stale = (key !== null && STALE_KEYS.has(key)) || status === 404 || status === 409;
   return {
     message: i18n.t(key ?? `marketplace.chests.manage.list.toasts.failed.${command}`),
     stale,
   };
+}
+
+/** Dictionary key of a known chest error, by its code first and then by its slug. */
+function knownChestErrorKey(error: unknown): string | null {
+  const code = extractMarketCode(error);
+  const slug = extractMarketSlug(error);
+  return (
+    (code ? CHEST_ERROR_MAP[code] : undefined) ?? (slug ? CHEST_ERROR_MAP[slug] : undefined) ?? null
+  );
+}
+
+/** What the step editor sends: the two saves plus the commands of the list (Taiga #14156). */
+export type ChestEditorAction =
+  'saveDraft' | 'saveChanges' | 'publish' | 'deactivate' | 'reactivate';
+
+/** How the professor gets out of a failed editor action. */
+export type ChestEditorRecovery = 'retry' | 'reload';
+
+/** What the editor callout says when an action fails. */
+export interface ChestEditorFailure {
+  readonly message: string;
+  /** "Reintentar" without connection or with a server failure, "Recargar cofre" on a 409. */
+  readonly recovery: ChestEditorRecovery | null;
+}
+
+/** Errors after which only the chest as saved can go on: someone changed it meanwhile. */
+const RELOAD_CODES: ReadonlySet<string> = new Set([
+  CHEST_ERROR_CODES.VERSION_CONFLICT,
+  CHEST_ERROR_CODES.STATE_CONFLICT,
+  CHEST_ERROR_SLUGS.VERSION_CONFLICT,
+  CHEST_ERROR_SLUGS.STATE_CONFLICT,
+]);
+
+/**
+ * The callout text of a failed editor action, in the professor's own words, and the way out it
+ * offers. Commands read their errors as `chestCommandFailure` does; a save gets the known chest
+ * errors or its own failure text, so no backend text reaches the screen.
+ * @param i18n translation port, read in the active language
+ * @param action the action that failed
+ * @param error the caught error
+ * @returns the message and the recovery to offer
+ */
+export function chestEditorFailure(
+  i18n: I18nPort,
+  action: ChestEditorAction,
+  error: unknown,
+): ChestEditorFailure {
+  const code = extractMarketCode(error);
+  const slug = extractMarketSlug(error);
+  if ((code && RELOAD_CODES.has(code)) || (slug && RELOAD_CODES.has(slug))) {
+    const conflict =
+      code === CHEST_ERROR_CODES.VERSION_CONFLICT || slug === CHEST_ERROR_SLUGS.VERSION_CONFLICT
+        ? 'versionConflict'
+        : 'stateConflict';
+    return { message: i18n.t(`marketplace.chests.editor.review.${conflict}`), recovery: 'reload' };
+  }
+  const status = httpStatusOf(error);
+  if (status === 0) {
+    return { message: i18n.t('marketplace.errors.market.connect'), recovery: 'retry' };
+  }
+  const recovery = status !== null && status >= 500 ? 'retry' : null;
+  if (action === 'saveDraft' || action === 'saveChanges') {
+    const key = knownChestErrorKey(error);
+    return {
+      message: i18n.t(key ?? `marketplace.chests.editor.review.failed.${action}`),
+      recovery,
+    };
+  }
+  return { message: chestCommandFailure(i18n, action, error).message, recovery };
 }

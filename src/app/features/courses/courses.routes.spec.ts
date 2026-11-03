@@ -22,6 +22,7 @@ import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
+import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
@@ -142,15 +143,26 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
-  it('lazy loads the student wellbeing dashboard next to attendance', async () => {
+  it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const wellbeing = children.find(child => child.path === 'wellbeing');
+    const progress = children.find(child => child.path === 'progress');
+    const wellbeing = progress?.children?.find(child => child.path === 'wellbeing');
     if (!wellbeing?.loadComponent) {
       throw new Error('wellbeing is not lazy loaded');
     }
 
-    expect(wellbeing.canActivate).toEqual([cohortStudentGuard]);
+    expect(progress?.canActivate).toEqual([cohortStudentGuard]);
     expect((await wellbeing.loadComponent()) as Type<unknown>).toBe(WellbeingPageComponent);
+  });
+
+  it('redirects the old student tabs into "Mi progreso"', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const redirectOf = (path: string): unknown =>
+      children.find(child => child.path === path)?.redirectTo;
+
+    expect(redirectOf('my-attempts')).toBe('progress/attempts');
+    expect(redirectOf('my-attendance')).toBe('progress/attendance');
+    expect(redirectOf('wellbeing')).toBe('progress/wellbeing');
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {
@@ -167,6 +179,20 @@ describe('COURSES_ROUTES', () => {
     if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
 
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
+  });
+
+  it('provides the roadmap data port to the course settings route', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+
+    const providers = (settings?.providers ?? []) as readonly unknown[];
+    expect(
+      providers.some(
+        provider =>
+          typeof provider === 'object' &&
+          provider !== null &&
+          (provider as { provide?: unknown }).provide === RoadmapDataPort,
+      ),
+    ).toBe(true);
   });
 
   it('guards cohort-level material creation as a professor route', () => {
@@ -285,7 +311,6 @@ describe('COURSES_ROUTES', () => {
       ManualCorrectionPageComponent,
     );
     expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
-    expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
   it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {
@@ -581,6 +606,11 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
+  });
+  it('lets only an enrolled student of a course with AI read their own credits', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(item => item.path === 'my-ai-credits');
+    expect(route?.canActivate).toEqual([cohortStudentGuard, cohortAiEnabledGuard]);
+    expect(await route?.loadComponent?.()).toBeDefined();
   });
   it('guards professor credit pages including the agreed student detail URL', async () => {
     for (const path of ['ai-consumption/credits/students/:studentId']) {

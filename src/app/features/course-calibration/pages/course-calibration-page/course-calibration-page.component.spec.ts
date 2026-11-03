@@ -34,7 +34,11 @@ describe('CourseCalibrationPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let cohort: ReturnType<typeof signal<{ id: string } | null>>;
 
-  function render(tab: string | null = null, canSeeAiGovernance = true): HTMLElement {
+  function render(
+    tab: string | null = null,
+    canSeeAiGovernance = true,
+    canSeeAlerts = canSeeAiGovernance,
+  ): HTMLElement {
     queryParams = new BehaviorSubject(convertToParamMap(tab ? { tab } : {}));
     cohort = signal<{ id: string } | null>({ id: 'c1' });
     const list = (): FakeResource<{ items: never[] }> => fakeResource({ items: [] });
@@ -61,7 +65,13 @@ describe('CourseCalibrationPageComponent', () => {
           useValue: { goldenSetsResource: list, baseVersionsResource: list },
         },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
-        { provide: PermissionsService, useValue: { can: (): boolean => canSeeAiGovernance } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageAlertThresholds' ? canSeeAlerts : canSeeAiGovernance,
+          },
+        },
       ],
     });
     TestBed.overrideComponent(CourseCalibrationPageComponent, {
@@ -88,7 +98,16 @@ describe('CourseCalibrationPageComponent', () => {
     const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav.links a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
       '/admin/ia-governance/calibration/c1',
-      '/admin/ia-governance/alerts',
+      '/admin/alerts',
+    ]);
+  });
+
+  it('keepsTheAlertsLinkAwayFromATeacherWhoCannotOpenTheAlertsScreen', () => {
+    const host = render(null, true, false);
+
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav.links a'));
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/admin/ia-governance/calibration/c1',
     ]);
   });
 

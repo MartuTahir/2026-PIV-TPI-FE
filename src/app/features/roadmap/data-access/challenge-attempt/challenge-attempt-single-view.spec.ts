@@ -55,7 +55,10 @@ describe('Practical attempt single-view opening', () => {
         { provide: Router, useValue: { navigate, events } },
         {
           provide: ChallengeEntryItemsService,
-          useValue: { forChallenge: () => of([]), hasOpenAttempt: () => of(false) },
+          useValue: {
+            forChallenge: () => of({ items: [], blocked: [] }),
+            hasOpenAttempt: () => of(false),
+          },
         },
       ],
     });

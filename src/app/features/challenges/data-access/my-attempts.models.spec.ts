@@ -23,9 +23,7 @@ export const ownAttempt: MyAttempt = {
 
 describe('own attempt actions and status', () => {
   it('offers review for a completed theoretical attempt and continuation for an open one', () => {
-    expect(myAttemptAction(ownAttempt)?.url).toBe(
-      '/challenges/theoretical/attempts/attempt-1/review',
-    );
+    expect(myAttemptAction(ownAttempt)?.url).toBe('/challenges/theoretical/attempts/attempt-1');
     expect(
       myAttemptAction({
         ...ownAttempt,
@@ -33,6 +31,11 @@ describe('own attempt actions and status', () => {
         detail: { ...ownAttempt.detail, status: 'STARTED' },
       })?.url,
     ).toBe('/challenges/practical/attempts/attempt-1');
+  });
+
+  it('takes the course along to the summary of a completed theoretical attempt, for "Volver al curso"', () => {
+    expect(myAttemptAction(ownAttempt)?.queryParams).toEqual({ courseId: 'course-1' });
+    expect(myAttemptAction({ ...ownAttempt, courseId: '' })?.queryParams).toBeUndefined();
   });
 
   describe('resuming an open attempt', () => {

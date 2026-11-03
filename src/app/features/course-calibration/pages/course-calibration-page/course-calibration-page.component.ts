@@ -53,6 +53,8 @@ export class CourseCalibrationPageComponent {
    * roles that open it; this is the way to it from the interface, besides an alert's own link.
    */
   readonly canSeeAiGovernance = computed(() => this.permissions.can('viewIaGovernanceAlerts'));
+  /** The alerts screen is admin-only: a teacher who can open the console must not be sent to it. */
+  readonly canSeeAlerts = computed(() => this.permissions.can('manageAlertThresholds'));
   /** Read-only teachers and archived cohorts see everything and change nothing. */
   readonly canWrite = this.facade.canWrite;
 

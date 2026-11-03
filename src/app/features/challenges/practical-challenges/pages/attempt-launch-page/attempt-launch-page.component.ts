@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatDate } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -26,6 +26,7 @@ import {
   ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { readAttemptItems } from '../../../../accounting/data-access/attempt-items';
@@ -332,6 +333,7 @@ export class AttemptLaunchPageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly regionalFormat = inject(RegionalFormatService);
   protected readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly startAgainButton = viewChild<GenericButton, ElementRef<HTMLElement>>(
@@ -772,7 +774,7 @@ export class AttemptLaunchPageComponent {
       return null;
     }
     return this.i18n.t('attemptLaunch.deadlineValue', {
-      date: formatDate(deadline, 'dd/MM, HH:mm', this.i18n.locale()),
+      date: this.regionalFormat.dateTime(deadline),
       left: formatTimeLeft(this.i18n, left),
     });
   });
@@ -780,7 +782,7 @@ export class AttemptLaunchPageComponent {
   readonly lastSignalText = computed(() => {
     this.i18n.lang();
     const signalAt = this.status()?.lastSignalAt;
-    return signalAt ? formatDate(signalAt, 'HH:mm:ss', this.i18n.locale()) : null;
+    return signalAt ? this.regionalFormat.timeWithSeconds(signalAt) : null;
   });
   /**
    * The code on screen is no longer valid. The kit countdown can be paused by the student (its own

@@ -320,8 +320,10 @@ export class PracticalChallengesService {
     if (!intentoId) {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
+    // The workspace says a failed reset itself (resetError).
     return this.httpService.get<WorkspaceFileDto[]>(
       `${workspaceFilesEndpoint(intentoId)}?ref=${ORIGINAL_FILES_REF}`,
+      { context: skipErrorToast() },
     );
   }
 
@@ -480,7 +482,9 @@ export class PracticalChallengesService {
   // 409/429/400.
   private writeJson<T>(path: string, body: unknown): Observable<T> {
     const operation = `POST ${path}`;
-    return this.httpService.post<T>(path, body).pipe(
+    // Quiet for every caller: the workspace tells each write (save, submit, evaluate, tutor) with
+    // the reason the WriteHttpError carries, and check:error-toasts holds every caller to it.
+    return this.httpService.post<T>(path, body, { context: skipErrorToast() }).pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {

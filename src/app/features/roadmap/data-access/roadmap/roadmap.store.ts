@@ -8,6 +8,7 @@ import {
   map,
   of,
   switchMap,
+  tap,
   type Observable,
   type Subscription,
 } from 'rxjs';
@@ -43,7 +44,13 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  flatRule,
+  needsRuleTree,
+  replaceElement,
+  ruleLeaves,
+} from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -257,6 +264,16 @@ export interface SaveFailureOptions {
   inlineError?: boolean;
 }
 
+/** Identity of one progress read: the fields that make the store ask for it again. */
+function progressKeyOf(query: {
+  courseCohortId: string | null;
+  studentId: string | undefined;
+  tick: number;
+  groupId: string | null;
+}): string {
+  return [query.courseCohortId, query.studentId, query.tick, query.groupId].join('|');
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private reloadAfterReorder = false;
@@ -376,6 +393,12 @@ export class RoadmapStore {
   private readonly _progressFailed = signal(false);
   /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
   readonly progressFailed = this._progressFailed.asReadonly();
+  /**
+   * Key of the last progress read that answered, whatever the answer was. An expected
+   * 401/403/404 also settles it: a screen waiting on `progress()` must not stay loading forever.
+   * It is a key, not a flag, so a new query reads as loading in the same tick it changes.
+   */
+  private readonly _progressSettledKey = signal<string | null>(null);
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       distinctUntilChanged(
@@ -387,28 +410,45 @@ export class RoadmapStore {
           a.groupId === b.groupId &&
           a.groupKnown === b.groupKnown,
       ),
-      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) => {
+      switchMap(query => {
+        const { courseCohortId, studentId, opened, groupId, groupKnown } = query;
         this._progressFailed.set(false);
-        return !opened || !studentId || !courseCohortId || !groupKnown
-          ? of(undefined)
-          : this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
-              // A course with no progress yet (or, against the real backend, a
-              // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
-              // screen that reads `progress()`.
-              catchError((error: unknown) => {
-                this.logger.error('Roadmap progress load failed', {
-                  status: statusOf(error),
-                  code: codeOf(error),
-                  traceId: traceIdOf(error),
-                });
-                // 401/403/404 are the expected cases above; anything else is worth a retry.
-                this._progressFailed.set(![401, 403, 404].includes(statusOf(error) ?? 0));
-                return of(undefined);
-              }),
-            );
+        if (!opened || !studentId || !courseCohortId || !groupKnown) return of(undefined);
+        const settle = (): void => this._progressSettledKey.set(progressKeyOf(query));
+        return this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
+          // A course with no progress yet (or, against the real backend, a
+          // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
+          // screen that reads `progress()`.
+          tap(settle),
+          catchError((error: unknown) => {
+            this.logger.error('Roadmap progress load failed', {
+              status: statusOf(error),
+              code: codeOf(error),
+              traceId: traceIdOf(error),
+            });
+            // 401/403/404 are the expected cases above; anything else is worth a retry.
+            this._progressFailed.set(![401, 403, 404].includes(statusOf(error) ?? 0));
+            settle();
+            return of(undefined);
+          }),
+        );
       }),
     ),
   );
+  /**
+   * Whether a student's progress is still being read: the screens that lock nodes by it must wait
+   * instead of treating every node as open. False for a teacher or before the course is opened.
+   */
+  readonly progressLoading = computed(() => {
+    const query = this.progressQuery();
+    return (
+      query.opened &&
+      !!query.studentId &&
+      !!query.courseCohortId &&
+      query.groupKnown &&
+      this._progressSettledKey() !== progressKeyOf(query)
+    );
+  });
   /**
    * Student's level in the open course (HU-38), resolved by the backend. `undefined` until loaded
    * or when it is not available (teachers/admins get 403, so does a student not enrolled yet):
@@ -504,23 +544,29 @@ export class RoadmapStore {
     });
   }
 
-  markContentRead(nodeId: string, onOk: () => void = noop): void {
+  markContentRead(nodeId: string, onOk: () => void = noop, onError: () => void = noop): void {
     const studentId = this.studentId;
     if (!studentId) {
       this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
       void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      onError();
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.markContentRead(studentId, courseCohortId, nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
         this.feedback.ok(this.i18n.t('roadmapStore.readingOk'));
         onOk();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed')));
+        onError();
+      },
     });
   }
 
@@ -1096,14 +1142,14 @@ export class RoadmapStore {
    * `__end` or the id of the node it goes after. The new node requires the node before it and the
    * node that now follows requires the new one (preserving its prerequisite mode and any other
    * prerequisites, replacing the previous node), so the unit still unlocks in order unless the
-   * teacher sets other rules. The node is appended first and then moved to its index. If a rule
-   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
-   * saving again does not duplicate it.
+   * teacher sets other rules. The node is appended first and then moved to its index. If the rule
+   * of the node that follows cannot be saved the new node stays (it is shown and the form closes)
+   * and the teacher is told, so saving again does not duplicate it.
    *
-   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
-   * node has no id until the backend answers, so the rule is saved right after the create, in the
-   * same chain, instead of the default «requires the node before it». The node that follows is
-   * re-chained either way. `onOk` receives the created node.
+   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»),
+   * instead of the default «requires the node before it». Either one travels in the create with
+   * `dto.available`, so the node is born with its rule and its availability or not at all. The node
+   * that follows is re-chained either way. `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
@@ -1149,27 +1195,24 @@ export class RoadmapStore {
     const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
     const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
+    // The teacher's own rule replaces the unit-order default; an empty one sends nothing, since a
+    // new node starts without rules. It travels in the create with `available`, in one
+    // transaction: a node that has to wait is never startable without its prerequisites.
+    const ownRule = rule
+      ? needsRuleTree(rule) || rule.operands.length > 0
+        ? rule
+        : undefined
+      : previousId
+        ? flatRule('AND', [previousId])
+        : undefined;
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(courseCohortId, sectionId, dto, targetOrder)
+      .addActivity(courseCohortId, sectionId, dto, targetOrder, ownRule)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (rule) {
-            // The teacher's own rule replaces the unit-order default. A tree (groups or a minimum
-            // XP) goes through the tree endpoint, so it is never flattened; an empty one sends
-            // nothing, since a new node starts without rules.
-            if (needsRuleTree(rule)) {
-              rules.push(this.port.updateRuleTree(courseCohortId, created.id, rule));
-            } else if (rule.operands.length > 0) {
-              rules.push(
-                this.port.updateRules(courseCohortId, created.id, rule.op, ruleLeaves(rule)),
-              );
-            }
-          } else if (previousId) {
-            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
-          }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);
           if (nextId && nextCombined) {
             // A rule with groups is never flattened: the new node takes the place of the previous

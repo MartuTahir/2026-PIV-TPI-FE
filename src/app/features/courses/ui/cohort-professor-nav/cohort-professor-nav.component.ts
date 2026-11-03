@@ -38,50 +38,25 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   },
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
   {
     id: 'ai-consumption',
     label: 'courses.nav.aiConsumption',
     path: 'ai-consumption/providers',
-    icon: 'star',
+    icon: 'bot',
   },
 ];
 
-/** Tabs a student sees, including their course market after progress. */
+/** Tabs a student sees: Mi progreso holds their attempts, attendance and wellbeing. */
 export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   GENERAL_TAB,
-  {
-    id: 'progress',
-    label: 'courses.nav.myProgress',
-    path: 'progress',
-    icon: 'map',
-  },
+  { id: 'progress', label: 'courses.nav.myProgress', path: 'progress', icon: 'map' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-  {
-    id: 'my-attempts',
-    label: 'courses.nav.myAttempts',
-    path: 'my-attempts',
-    icon: 'clock',
-  },
-  {
-    id: 'my-attendance',
-    label: 'courses.nav.attendance',
-    path: 'my-attendance',
-    icon: 'check',
-  },
-  {
-    id: 'community',
-    label: 'courses.nav.community',
-    path: 'community',
-    icon: 'chat',
-  },
-  {
-    id: 'wellbeing',
-    label: 'courses.nav.wellbeing',
-    path: 'wellbeing',
-    icon: 'heart',
-  },
+  { id: 'inventory', label: 'courses.nav.inventory', path: 'inventory', icon: 'backpack' },
+  { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
 ];
 
 /**
@@ -95,12 +70,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
-        @if (isSticky() && courseName()) {
-          <div class="nav-course-identity">
-            <span class="nav-course-name" [title]="courseName()">{{ courseName() }}</span>
-            <span class="nav-separator" aria-hidden="true">|</span>
-          </div>
-        }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li
@@ -154,13 +123,8 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
     </nav>
   `,
   styles: `
-    /* Sticks right below the shell topbar and one level under it: the topbar is sticky at
-       --z-sticky too, and painting the tabs on top hid its account menu behind them. */
     :host {
       display: block;
-      position: sticky;
-      top: var(--shell-header-height, 3.5rem);
-      z-index: calc(var(--z-sticky) - 1);
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
       box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
@@ -185,48 +149,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
 
     .nav-container::-webkit-scrollbar {
       display: none;
-    }
-
-    .nav-course-identity {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-right: 0.75rem;
-      flex-shrink: 0;
-      animation: nav-fade-in 0.18s ease-out;
-    }
-
-    @keyframes nav-fade-in {
-      from {
-        opacity: 0;
-        transform: translateX(-4px);
-      }
-      to {
-        opacity: 1;
-        transform: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .nav-course-identity {
-        animation: none;
-      }
-    }
-
-    .nav-course-name {
-      font-weight: 700;
-      font-size: var(--fs-small);
-      color: var(--tpi-text);
-      max-width: 18rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .nav-separator {
-      color: var(--tpi-border);
-      font-size: var(--fs-small);
-      user-select: none;
     }
 
     .nav-list {
@@ -317,8 +239,6 @@ export class CohortProfessorNavComponent {
     return url.startsWith(`/courses/${this.cohortId()}/ai-consumption`);
   });
   readonly cohortId = input.required<string>();
-  readonly courseName = input<string>('');
-  readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
@@ -327,11 +247,23 @@ export class CohortProfessorNavComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
+  /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
+  private readonly myAiCreditsTab: NavTab = {
+    id: 'my-ai-credits',
+    label: 'courses.nav.myAiCredits',
+    path: 'my-ai-credits',
+    icon: 'star',
+  };
 
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return STUDENT_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
+      // The student's AI credits exist only in a course with AI enabled, so the tab joins here and
+      // not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+      const tabs = this.aiEnabled()
+        ? [...STUDENT_COURSE_TABS, this.myAiCreditsTab]
+        : STUDENT_COURSE_TABS;
+      return tabs.filter(tab => !hidden.includes(tab.id));
     }
     return PROFESSOR_COURSE_TABS.filter(
       tab =>

@@ -337,8 +337,9 @@
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
         [class.hud-dialogue-beside-contents]="contentsOpen()"
-        [speaker]="talk.character.name | t"
+        [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
+        [avatarConfig]="talk.avatarConfig ?? null"
         [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
@@ -451,7 +452,7 @@
         [attr.aria-busy]="fb.status === 'loading'"
       >
         <generic-title [level]="2" class="hud-title">
-          {{ 'hexWorld.feedback.title' | t }}
+          {{ (fb.step === 'items' ? 'challengeItemRecap.title' : 'hexWorld.feedback.title') | t }}
         </generic-title>
         @if (fb.status === 'loading') {
           <div aria-busy="true">
@@ -465,26 +466,35 @@
           </generic-button>
         } @else if (fb.counted; as counted) {
           @if (counted.state === 'COUNTED') {
-            <p>{{ 'hexWorld.feedback.score' | t }}: {{ counted.countedScore ?? '—' }}</p>
-            @if (counted.verdict === 'PASSED' || counted.verdict === 'FAILED') {
-              <p>{{ feedbackVerdictKey(counted.verdict) | t }}</p>
-            }
-            @if (fb.summary?.feedbackState === 'AVAILABLE') {
-              <ul>
-                @for (item of fb.summary.summaryItems.slice(0, 3); track findingTrackKey(item)) {
-                  <li>
-                    {{ item.severity }}: {{ item.message }}
-                    @if (item.file) {
-                      · {{ item.file }}
-                      @if (item.line) {
-                        :{{ item.line }}
+            @if (fb.step === 'items') {
+              <app-attempt-item-recap [items]="feedbackItems()" [showHeading]="false" />
+              <div class="feedback-item-actions">
+                <generic-button variant="primary" size="sm" (click)="continueFeedback()">
+                  {{ 'challengeItemRecap.continueToSummary' | t }}
+                </generic-button>
+              </div>
+            } @else {
+              <p>{{ 'hexWorld.feedback.score' | t }}: {{ counted.countedScore ?? '—' }}</p>
+              @if (counted.verdict === 'PASSED' || counted.verdict === 'FAILED') {
+                <p>{{ feedbackVerdictKey(counted.verdict) | t }}</p>
+              }
+              @if (fb.summary?.feedbackState === 'AVAILABLE') {
+                <ul>
+                  @for (item of fb.summary.summaryItems.slice(0, 3); track findingTrackKey(item)) {
+                    <li>
+                      {{ item.severity }}: {{ item.message }}
+                      @if (item.file) {
+                        · {{ item.file }}
+                        @if (item.line) {
+                          :{{ item.line }}
+                        }
                       }
-                    }
-                  </li>
-                }
-              </ul>
-            } @else if (fb.summary) {
-              <p>{{ feedbackStateKey(fb.summary.feedbackState) | t }}</p>
+                    </li>
+                  }
+                </ul>
+              } @else if (fb.summary) {
+                <p>{{ feedbackStateKey(fb.summary.feedbackState) | t }}</p>
+              }
             }
           } @else {
             <p>{{ feedbackStateKey(counted.state) | t }}</p>
@@ -642,16 +652,31 @@
         <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
         @if (towerDisplayState(nearTower()!.moduleId) !== 'passed') {
           @if (!isStudentSession()) {
-            <generic-button
-              block
-              variant="primary"
-              size="sm"
-              class="hud-btn"
-              (click)="openChallenge(nearTower()!)"
-            >
-              {{ 'hexWorld.viewDetail' | t }}
-            </generic-button>
-            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+            @if (previewableChallengeOf(nearTower()!.moduleId); as preview) {
+              <!-- The teacher opens the challenge itself: the read-only detail panel only gets in
+                   the way of what they came to see. -->
+              <generic-button
+                block
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallengePreview(preview)"
+              >
+                {{ 'hexWorld.viewChallenge' | t }}
+              </generic-button>
+              <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+            } @else {
+              <generic-button
+                block
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallenge(nearTower()!)"
+              >
+                {{ 'hexWorld.viewDetail' | t }}
+              </generic-button>
+              <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+            }
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'pending') {
             <div role="status">
               <generic-callout tone="info">
@@ -708,6 +733,19 @@
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
           @if (activityOf(nearTower()!.moduleId); as activity) {
+            @if (activity.livesPolicy === 'RECOVERY' && isStudentSession()) {
+              <!-- La recuperación no se consume: cada vez que el alumno se queda sin vidas puede
+                   volver a jugarla, con otro desafío de los que ya trae el roadmap. -->
+              <generic-button
+                block
+                variant="gold"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallenge(nearTower()!)"
+              >
+                {{ 'hexWorld.recoverLife' | t }}
+              </generic-button>
+            }
             @if (
               activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
             ) {
@@ -720,18 +758,6 @@
               >
                 {{ 'hexWorld.feedback.title' | t }}
               </generic-button>
-              <generic-button
-                block
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.repeat' | t }}
-              </generic-button>
-              @if (nextAttemptRisksLife(nearTower()!)) {
-                <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
-              }
             } @else if (
               activity.type === 'theoretical-challenge' &&
               activity.challengeId &&
@@ -762,36 +788,30 @@
                   {{ 'hexWorld.viewAttempts' | t }}
                 </generic-button>
               }
-              <generic-button
-                block
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.repeat' | t }}
-              </generic-button>
-              @if (nextAttemptRisksLife(nearTower()!)) {
-                <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
-              }
-            } @else {
-              <generic-button
-                block
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.repeat' | t }}
-              </generic-button>
             }
           }
+        }
+        @if (
+          towerDisplayState(nearTower()!.moduleId) !== 'passed' && reservedLifeNotice();
+          as notice
+        ) {
+          <!-- El contador muestra las vidas; ésta ya está comprometida por un intento abierto. -->
+          <generic-callout density="compact" tone="warning">
+            {{ notice }}
+            <generic-button action variant="secondary" size="sm" (click)="openMyAttempts()">
+              {{ 'hexWorld.viewAttempts' | t }}
+            </generic-button>
+          </generic-callout>
         }
       </aside>
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.name | t"
+        [characterName]="
+          npc.role === 'professor' && npc.character.displayName
+            ? ('courses.harbor.hud.professorPrefix' | t: { name: npc.character.displayName })
+            : (npc.character.displayName ?? (npc.character.name | t))
+        "
         (talk)="openTalk()"
       />
     } @else if (nearMarket()) {
@@ -845,9 +865,7 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <div class="hex-loading" aria-busy="true">
-          <generic-spinner size="lg" [label]="'hexWorld.worldLoading' | t" />
-        </div>
+        <app-avatar-run-loader [biome]="currentBiome()" />
       </div>
     }
     @if (error()) {
@@ -878,6 +896,8 @@
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
+  [blocked]="entryBlocked()"
+  [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

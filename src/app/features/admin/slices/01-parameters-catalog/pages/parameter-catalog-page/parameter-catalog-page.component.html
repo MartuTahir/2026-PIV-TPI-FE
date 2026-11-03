@@ -26,18 +26,11 @@
 
     <div class="head-actions">
       @if (!isReadOnly()) {
-        <generic-button
-          variant="primary"
-          [disabled]="activeTab() === 'course'"
-          [attr.title]="
-            activeTab() === 'course'
-              ? ('admin.backoffice.parameters.create.courseDisabledHint' | t)
-              : null
-          "
-          (click)="openCreateDrawer()"
-        >
-          + {{ 'admin.backoffice.parameters.create.button' | t }}
-        </generic-button>
+        @if (activeTab() !== 'course') {
+          <generic-button variant="primary" (click)="openCreateDrawer()">
+            + {{ 'admin.backoffice.parameters.create.button' | t }}
+          </generic-button>
+        }
         <app-help-hint [topic]="help.catalog" />
       }
 

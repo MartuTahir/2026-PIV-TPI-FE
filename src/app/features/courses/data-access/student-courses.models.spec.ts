@@ -1,4 +1,12 @@
+import { formatIsoDay } from '../../../core/format';
+
 import { StudentCourse, filterStudentCourses, toStudentCourse } from './student-courses.models';
+
+const dateFormatter = (
+  locale = 'es-AR',
+): { date: (value: string, timeZone?: string) => string } => ({
+  date: (value: string, _timeZone?: string): string => formatIsoDay(value, locale) ?? value,
+});
 
 function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse {
   return {
@@ -11,7 +19,7 @@ function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse
 }
 
 describe('toStudentCourse', () => {
-  it('writes the period in the order of the locale it is given', () => {
+  it('writes the period with the formatter it is given', () => {
     const cohort = {
       id: 'c-1',
       courseBaseName: 'Programación IV',
@@ -19,20 +27,28 @@ describe('toStudentCourse', () => {
       startDate: '2026-03-01',
       endDate: '2026-06-30',
     };
-    expect(toStudentCourse(cohort, null, undefined, undefined, null, 'en').period).toBe(
-      '03/01/2026 – 06/30/2026',
-    );
+    expect(
+      toStudentCourse(cohort, null, undefined, undefined, null, 'en', dateFormatter('en')).period,
+    ).toBe('03/01/2026 – 06/30/2026');
   });
 
   it('maps the cohort id, name, period and active status', () => {
     expect(
-      toStudentCourse({
-        id: 'c-1',
-        courseBaseName: 'Programación IV',
-        status: 'ACTIVE',
-        startDate: '2026-03-01',
-        endDate: '2026-06-30',
-      }),
+      toStudentCourse(
+        {
+          id: 'c-1',
+          courseBaseName: 'Programación IV',
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-06-30',
+        },
+        null,
+        undefined,
+        undefined,
+        null,
+        'es-AR',
+        dateFormatter(),
+      ),
     ).toEqual({
       id: 'c-1',
       name: 'Programación IV',
@@ -53,13 +69,21 @@ describe('toStudentCourse', () => {
   });
 
   it('treats non-active cohorts as history', () => {
-    const archived = toStudentCourse({
-      id: 'c-2',
-      courseBaseName: 'Legislación',
-      status: 'ARCHIVED',
-      startDate: '2025-03-01',
-      endDate: '2025-06-30',
-    });
+    const archived = toStudentCourse(
+      {
+        id: 'c-2',
+        courseBaseName: 'Legislación',
+        status: 'ARCHIVED',
+        startDate: '2025-03-01',
+        endDate: '2025-06-30',
+      },
+      null,
+      undefined,
+      undefined,
+      null,
+      'es-AR',
+      dateFormatter(),
+    );
 
     expect(archived.active).toBe(false);
     expect(archived.status).toBe('ARCHIVED');
@@ -90,6 +114,11 @@ describe('toStudentCourse', () => {
         currentXp: 350,
         levelXp: 500,
       },
+      undefined,
+      undefined,
+      undefined,
+      'es-AR',
+      dateFormatter(),
     );
 
     expect(mapped.name).toBe('Custom Course Name');
@@ -110,13 +139,21 @@ describe('toStudentCourse', () => {
   });
 
   it('keeps an unparseable date as received', () => {
-    const mapped = toStudentCourse({
-      id: 'c-3',
-      courseBaseName: 'X',
-      status: 'ACTIVE',
-      startDate: 'sin fecha',
-      endDate: '2026-06-30',
-    });
+    const mapped = toStudentCourse(
+      {
+        id: 'c-3',
+        courseBaseName: 'X',
+        status: 'ACTIVE',
+        startDate: 'sin fecha',
+        endDate: '2026-06-30',
+      },
+      null,
+      undefined,
+      undefined,
+      null,
+      'es-AR',
+      dateFormatter(),
+    );
 
     expect(mapped.period).toBe('sin fecha – 30/06/2026');
   });

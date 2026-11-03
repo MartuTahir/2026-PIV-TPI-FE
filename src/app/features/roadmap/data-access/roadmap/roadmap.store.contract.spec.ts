@@ -374,21 +374,21 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
   });
 
   /**
-   * `addActivityAt(..., rule)` -> `POST /sections/{sectionId}/nodes` then
-   * `PATCH /nodes/{createdId}/rules` (HU-59). Called by «Guardar» of the node creation wizard with
-   * the prerequisites the teacher chose. The node has no id until the backend answers, so the rule
-   * must be saved after the create, with the id from the POST answer.
+   * `addActivityAt(..., rule)` -> `POST /sections/{sectionId}/nodes` with the rule in its body
+   * (HU-59). Called by «Guardar» of the node creation wizard with the prerequisites the teacher
+   * chose. The backend saves the node and its rule in one transaction, so a node is never left
+   * without its prerequisites (nor, when the create asks so, startable) between two requests.
    */
-  describe('addActivityAt with the wizard rule (create, then save its rule)', () => {
+  describe('addActivityAt with the wizard rule (one create with its rule)', () => {
     /*
-     * Contract: GET (the adapter reads the unit), POST the node with the next `sort_order`, PATCH
-     * the tree rule on the created id, then reload (store `addActivityAt`, DTO
-     * `BackendNodeRequest`). The wizard rule replaces the "requires the previous node" default.
+     * Contract: GET (the adapter reads the unit), POST the node with the next `sort_order` and the
+     * tree rule in the same body, then reload (store `addActivityAt`, DTO `BackendNodeRequest`).
+     * The wizard rule replaces the "requires the previous node" default.
      * Given the wizard adds a reading at the end of s-1 requiring n-1 AND (n-2 OR n-4)
      * When the backend creates it as n-9
-     * Then the rule PATCH goes to /nodes/n-9/rules with `{ rule }`, and the roadmap is read again.
+     * Then the POST carries `{ rule }`, no PATCH /rules follows, and the roadmap is read again.
      */
-    it('creates the node, then saves the tree rule on the id the backend gave it', () => {
+    it('creates the node with its tree rule in the same body', () => {
       const onOk = vi.fn();
       store.addActivityAt('s-1', NEW_READING, '__end', onOk, vi.fn(), COMBINED);
 
@@ -400,12 +400,11 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
         // After n-3 (sort_order 3): the backend inserts there and shifts the rest.
         sort_order: 4,
         mandatory: true,
+        rule: COMBINED_WIRE.rule,
       };
       expect(sentJson(create)).toEqual(expected);
       create.flush(envelope(CREATED_READING));
-      const rules = expectRequest('PATCH', '/nodes/n-9/rules');
-      expect(sentJson(rules)).toEqual(COMBINED_WIRE);
-      rules.flush(envelope({ mode: 'AND', prerequisite_node_ids: ['n-1', 'n-2', 'n-4'] }));
+      http.expectNone(`${API_ROADMAP}/nodes/n-9/rules`);
       flushRoadmapRead();
 
       expect(onOk).toHaveBeenCalledTimes(1);
@@ -413,75 +412,73 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     });
 
     /*
-     * Contract: a flat wizard rule keeps the flat body on the created id (store `addActivityAt`).
+     * Contract: a flat wizard rule travels in the create too, as a one-level tree (store
+     * `addActivityAt`).
      * Given the wizard adds a reading requiring n-1 OR n-2
      * When the backend creates it as n-9
-     * Then the rule PATCH is `{ mode: 'OR', prerequisite_node_ids: [n-1, n-2] }`.
+     * Then the POST carries `{ rule: { op: 'OR', operands: [n-1, n-2] } }` and no PATCH follows.
      */
-    it('saves a flat wizard rule with the flat body on the created id', () => {
+    it('sends a flat wizard rule in the create as a one-level tree', () => {
       store.addActivityAt('s-1', NEW_READING, '__end', vi.fn(), vi.fn(), {
         op: 'OR',
         operands: [{ elementId: 'n-1' }, { elementId: 'n-2' }],
       });
 
       flushRoadmapRead();
-      expectRequest('POST', '/sections/s-1/nodes').flush(envelope(CREATED_READING));
-      const rules = expectRequest('PATCH', '/nodes/n-9/rules');
-      const expected: Wire<BackendRulesRequest> = {
-        mode: 'OR',
-        prerequisite_node_ids: ['n-1', 'n-2'],
-      };
-      expect(sentJson(rules)).toEqual(expected);
-      rules.flush(envelope({ mode: 'OR', prerequisite_node_ids: ['n-1', 'n-2'] }));
+      const create = expectRequest('POST', '/sections/s-1/nodes');
+      expect(sentJson(create)).toMatchObject({
+        rule: { op: 'OR', operands: [{ element_id: 'n-1' }, { element_id: 'n-2' }] },
+      });
+      create.flush(envelope(CREATED_READING));
+      http.expectNone(`${API_ROADMAP}/nodes/n-9/rules`);
       flushRoadmapRead();
     });
 
     /*
-     * Contract: an empty wizard rule sends no rule request at all: a new node starts without rules,
-     * and the "requires the previous node" default is not applied either (store `addActivityAt`).
+     * Contract: an empty wizard rule sends no rule at all: a new node starts without rules, and the
+     * "requires the previous node" default is not applied either (store `addActivityAt`).
      * Given the wizard adds a reading with no prerequisites marked
      * When the backend creates it
-     * Then the POST is followed directly by the reload, with no PATCH /rules.
+     * Then the POST has no `rule` and is followed directly by the reload, with no PATCH /rules.
      */
-    it('sends no rule request for an empty wizard rule', () => {
+    it('sends no rule for an empty wizard rule', () => {
       store.addActivityAt('s-1', NEW_READING, '__end', vi.fn(), vi.fn(), {
         op: 'AND',
         operands: [],
       });
 
       flushRoadmapRead();
-      expectRequest('POST', '/sections/s-1/nodes').flush(envelope(CREATED_READING));
+      const create = expectRequest('POST', '/sections/s-1/nodes');
+      expect(sentJson(create)).not.toHaveProperty('rule');
+      create.flush(envelope(CREATED_READING));
 
       http.expectNone(`${API_ROADMAP}/nodes/n-9/rules`);
       flushRoadmapRead();
     });
 
     /*
-     * Contract: if the rule fails after the create, the node stays: the store reloads, closes the
-     * wizard (onOk, so saving again does not duplicate it) and tells the teacher the node was added
-     * without its rule (`roadmapStore.nodeAddedUnchained`).
-     * Given the rule PATCH on n-9 is refused with 400 `rule.empty-group`
-     * When the chain finishes
-     * Then the roadmap is read again, onOk runs and the partial-failure text is shown.
+     * Contract: a refused rule refuses the create: there is no node to keep, so the store does not
+     * reload, does not close the wizard (onError, so the teacher can fix the rule and save again)
+     * and shows the failure.
+     * Given the create of the reading with its rule is refused with 400 `rule.empty-group`
+     * When the backend answers
+     * Then onError runs, onOk does not, no success is shown and the error is.
      */
-    it('keeps the created node and says so when its rule is refused', () => {
+    it('creates nothing and says so when its rule is refused', () => {
       const onOk = vi.fn();
-      store.addActivityAt('s-1', NEW_READING, '__end', onOk, vi.fn(), COMBINED);
+      const onError = vi.fn();
+      store.addActivityAt('s-1', NEW_READING, '__end', onOk, onError, COMBINED);
 
       flushRoadmapRead();
-      expectRequest('POST', '/sections/s-1/nodes').flush(envelope(CREATED_READING));
-      expectRequest('PATCH', '/nodes/n-9/rules').flush(
+      expectRequest('POST', '/sections/s-1/nodes').flush(
         serviceProblem(400, 'ROADMAP_RULE_EMPTY_GROUP'),
         { status: 400, statusText: 'Bad Request' },
       );
-      flushRoadmapRead();
 
-      expect(onOk).toHaveBeenCalledTimes(1);
+      expect(onOk).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledTimes(1);
       expect(okSpy).not.toHaveBeenCalled();
-      const shown = errorSpy.mock.calls[0]?.[0] ?? '';
-      expect(
-        shown.startsWith(i18n.t('roadmapStore.nodeAddedUnchained').replace(/[.!?]$/, '')),
-      ).toBe(true);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
     });
   });
 

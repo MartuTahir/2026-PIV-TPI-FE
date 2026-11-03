@@ -2352,6 +2352,32 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(component.challengeProfile()).toBe('recovery');
   });
 
+  it('fixes the heart as the icon of the recovery node and never lets it be chosen', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setLivesPolicy('RECOVERY');
+    fixture.detectChanges();
+
+    expect(component.iconLocked()).toBe(true);
+    expect(component.effectiveIconKey()).toBe('recovery-heart');
+    expect(text()).toContain('siempre el corazón');
+
+    component.setIconKey('generic_skull');
+    expect(component.iconKey()).toBeUndefined();
+    expect(component.effectiveIconKey()).toBe('recovery-heart');
+
+    // The picker stays visible but disabled: a disabled control without a reason is a dead end.
+    const select = (fixture.nativeElement as HTMLElement).querySelector('.icon-select');
+    expect(select).not.toBeNull();
+  });
+
+  it('keeps the icon choosable on a node that does not give a life back', async () => {
+    await openChallenge({ aiEnabled: true });
+
+    expect(component.iconLocked()).toBe(false);
+    component.setIconKey('generic_skull');
+    expect(component.effectiveIconKey()).toBe('generic_skull');
+  });
+
   it('leaves the node ready to be taken when the exam profile is chosen', async () => {
     await openChallenge({ aiEnabled: true });
     component.setChallengeProfile('exam');
@@ -2688,6 +2714,8 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
     expect(actions()).not.toContain(es.teacherCatalog.quizEdit.action);
     expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
     expect(actions()).toContain(es.entityEditor.challengeSummary.change);
+    // La acción no desaparece sin motivo: el motivo se lee en su lugar.
+    expect(actions()).toContain(es.entityEditor.challengePicker.editQuestionsNotAuthor);
   });
 
   it('opens the questions again once the author replaces an archived challenge with a published one', async () => {
@@ -2933,6 +2961,67 @@ describe('EntityEditorDialogComponent — unsaved changes badge', () => {
     expect(component.dirty()).toBe(true);
 
     component.title.set('Nodo 1');
+    expect(component.dirty()).toBe(false);
+  });
+});
+
+describe('EntityEditorDialogComponent — a saved node opens as it was saved', () => {
+  async function openSaved(
+    inputs: Record<string, unknown>,
+  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const base: Record<string, unknown> = {
+      kind: 'node',
+      isNew: false,
+      initialTitle: 'Nodo 1',
+      initialNodeType: 'theoretical-challenge',
+      initialChallengeId: '11111111-1111-1111-1111-111111111111',
+      ...inputs,
+    };
+    for (const [key, value] of Object.entries(base)) fixture.componentRef.setInput(key, value);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('is clean with dates saved as the backend sends them, with seconds', async () => {
+    const fixture = await openSaved({
+      initialAvailableFrom: '2026-11-03T12:00:00Z',
+      initialAvailableUntil: '2026-11-10T12:00:00Z',
+    });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
+  it('is clean with the difficulty saved as the backend sends it, in capitals', async () => {
+    const fixture = await openSaved({ initialDifficulty: 'MEDIUM' });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
+  it('keeps a node that takes no life as it was saved, and offers it as a profile', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'LLM' });
+    const component = fixture.componentInstance;
+
+    expect(component.livesPolicy()).toBe('LLM');
+    expect(component.challengeProfile()).toBe('free');
+    expect(component.dirty()).toBe(false);
+    expect(component.challengeProfileOptions().map(option => option.value)).toEqual([
+      'consume',
+      'free',
+      'recovery',
+      'exam',
+    ]);
+
+    component.setChallengeProfile('consume');
+    expect(component.livesPolicy()).toBe('STANDARD');
+    expect(component.dirty()).toBe(true);
+
+    component.setChallengeProfile('free');
+    expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
 });
@@ -3328,20 +3417,15 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     return fixture;
   }
 
-  it('loads the log only when the tab opens and lists the edit', async () => {
+  it('hides the history tab and never loads the log, even for a saved node', async () => {
     getNodeEditLog.mockClear();
     const fixture = await open(false);
-    expect(getNodeEditLog).not.toHaveBeenCalled();
 
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
     fixture.componentInstance.activeTab.set('history');
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('u-1');
-    expect(text).toContain('name');
+    expect(getNodeEditLog).not.toHaveBeenCalled();
   });
 
   it('has no history tab on a new node', async () => {

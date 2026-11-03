@@ -11,18 +11,6 @@
   </div>
 }
 
-<div class="feedback-row">
-  <generic-textarea
-    [label]="'manualCorrection.feedback.label' | t"
-    [hint]="'manualCorrection.feedback.hint' | t"
-    [value]="feedback()"
-    (valueChange)="feedbackChange.emit($event)"
-    [maxLength]="maxFeedbackLength()"
-    [showCount]="true"
-    [rows]="2"
-  />
-</div>
-
 <div class="grade-row">
   <!-- A form with one field: Enter submits it natively, with no key handler. -->
   <span class="visually-hidden" [id]="hintId">{{ 'manualCorrection.gradeHint' | t }}</span>
@@ -57,16 +45,29 @@
       </div>
     }
   </div>
-  <div class="grade-actions">
-    @if (historyAvailable()) {
-      <generic-button variant="ghost" size="sm" (click)="historyRequested.emit()">
-        {{ 'manualCorrection.history' | t }}
-      </generic-button>
-    }
-    @if (canSettle()) {
-      <generic-button variant="success" [disabled]="busy()" (click)="settle.emit()">
-        {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.settle') | t }}
-      </generic-button>
-    }
-  </div>
+</div>
+
+<div class="feedback-row">
+  <generic-textarea
+    [label]="'manualCorrection.feedback.label' | t"
+    [hint]="'manualCorrection.feedback.hint' | t"
+    [value]="feedback()"
+    (valueChange)="feedbackChange.emit($event)"
+    [maxLength]="maxFeedbackLength()"
+    [showCount]="false"
+    [rows]="3"
+  />
+</div>
+
+<div class="grade-actions">
+  @if (historyAvailable()) {
+    <generic-button variant="ghost" size="sm" (click)="historyRequested.emit()">
+      {{ 'manualCorrection.history' | t }}
+    </generic-button>
+  }
+  @if (canSettle()) {
+    <generic-button variant="success" [disabled]="busy()" (click)="settle.emit()">
+      {{ (saving() ? 'manualCorrection.saving' : submitLabel()) | t }}
+    </generic-button>
+  }
 </div>
