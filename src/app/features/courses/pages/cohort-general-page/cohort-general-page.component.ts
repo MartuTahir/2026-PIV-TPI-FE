@@ -1036,6 +1036,13 @@ export class CohortGeneralPageComponent {
       this.clearIntentParams();
     }
 
+    // The student's primary roadmap is read as soon as the course is known, in parallel with the
+    // sections, instead of waiting for the cards to mount and ask for it one round trip later.
+    effect(() => {
+      const cohortId = this.cohortId();
+      if (!this.isStudent() || !cohortId || this.roadmapId()) return;
+      untracked(() => this.roadmapStore.ensureOpen(cohortId));
+    });
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.selectedRoadmapId();
