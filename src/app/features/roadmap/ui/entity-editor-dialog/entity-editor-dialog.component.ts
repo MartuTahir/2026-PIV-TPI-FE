@@ -139,6 +139,11 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import {
+  countPrerequisiteElements,
+  filterPrerequisiteSections,
+  type PrerequisiteKindFilter,
+} from '../../domain/prerequisite-filter';
 import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
@@ -238,7 +243,7 @@ export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | '
  * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
  */
 /** The profile a challenge node takes: consuming a life, recovering one, or an exam. */
-export type ChallengeProfile = 'consume' | 'recovery' | 'exam';
+export type ChallengeProfile = 'consume' | 'free' | 'recovery' | 'exam';
 
 /** Minutes and hours the exam profile preloads; the teacher can change both. */
 const EXAM_PROFILE_MINUTES = 90;
@@ -259,9 +264,6 @@ const ICON_EMOJI: Readonly<Record<string, string>> = {
 };
 
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
-
-/** One group of the prerequisites tree the panel can filter to. */
-export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
 
 export interface EditorResult {
   /** Roadmap node name; challenge nodes use the Motor challenge title. */
@@ -477,6 +479,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
+  /**
+   * The editor sits inside a page that draws its own title and steps (the node creation pages):
+   * the editor's header and tab strip are left out, and the page drives `activeTab` instead.
+   */
+  readonly hostedOnPage = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
   /** The graph picker fixes the modality before opening this editor. */
@@ -818,7 +825,8 @@ export class EntityEditorDialogComponent implements OnInit {
     return options.map(option => ({
       ...option,
       disabled: true,
-      ...(resourceAlreadyAssociated
+      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
+      ...(resourceAlreadyAssociated && !this.hostedOnPage()
         ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
         : {}),
     }));
@@ -1262,9 +1270,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.lastHandledChallengeId = this.initialChallengeId();
     this.userEditedTitle = !this.isNew();
     this.isMandatory.set(this.initialIsMandatory());
-    // The editor never shows nor saves the LLM policy: a node saved with it falls back to
-    // consuming a life, which is the explicit choice the teacher sees here.
-    this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+    // LLM is the policy of a node that takes no life (an optional challenge): it stays as it was
+    // saved, so opening and saving the node never turns it into one that consumes a life.
+    const savedPolicy = this.initialLivesPolicy();
+    this.livesPolicy.set(
+      savedPolicy === 'RECOVERY' || savedPolicy === 'LLM' ? savedPolicy : 'STANDARD',
+    );
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
     // The assistants have their own origin: a node can inherit the flag from its challenge and
@@ -2406,7 +2417,7 @@ export class EntityEditorDialogComponent implements OnInit {
       case 'lives':
         return this.i18n.t('entityEditor.overrides.livesSummary', {
           consume: this.i18n.t(
-            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.no' : 'entityEditor.lives.yes',
+            this.livesPolicy() === 'STANDARD' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
           ),
           recovery: this.i18n.t(
             this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
@@ -2937,30 +2948,14 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Groups of the tree the picker draws, narrowed by the search and the two filters. */
-  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() => {
-    const query = this.prerequisiteSearch().trim().toLowerCase();
-    const unit = this.prerequisiteUnit();
-    const kind = this.prerequisiteKind();
-    if (!query && unit === 'all' && kind === 'all') return this.rulePickerOptions().sections;
-    const keep = (section: PrerequisiteSection): PrerequisiteSection | null => {
-      const children = section.sections
-        .map(keep)
-        .filter((child): child is PrerequisiteSection => child !== null);
-      const nodes = section.nodes.filter(node => !query || node.name.toLowerCase().includes(query));
-      const matchesSelf = matchesPrerequisiteSection(section, query, kind);
-      if (!matchesSelf && children.length === 0 && nodes.length === 0) return null;
-      return {
-        element: section.element,
-        nodes: matchesSelf || children.length > 0 ? section.nodes : nodes,
-        sections: children,
-      };
-    };
-    const units =
-      unit === 'all'
-        ? this.rulePickerOptions().sections
-        : this.rulePickerOptions().sections.filter(section => section.element.id === unit);
-    return units.map(keep).filter((section): section is PrerequisiteSection => section !== null);
-  });
+  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() =>
+    filterPrerequisiteSections(
+      this.rulePickerOptions().sections,
+      this.prerequisiteSearch(),
+      this.prerequisiteUnit(),
+      this.prerequisiteKind(),
+    ),
+  );
 
   /** How many elements the current filters leave to pick, for the counter of the section. */
   readonly visiblePrerequisiteCount = computed(() =>
@@ -3009,11 +3004,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialIconKey() ?? '',
     this.initialContentId() ?? NO_MATERIAL,
     this.initialLivesPolicy(),
-    this.initialDifficulty() ?? '',
+    // The backend sends «MEDIUM»; the form holds «medium». Both sides are read the same way.
+    this.initialDifficulty() ? toNodeDifficulty(this.initialDifficulty()) : '',
     this.initialAllowedRetries() ?? null,
     this.initialTimeLimitMinutes() ?? null,
-    this.initialAvailableFrom() ?? '',
-    this.initialAvailableUntil() ?? '',
+    localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
+    localDateTimeToIso(isoToLocalDateTime(this.initialAvailableUntil())) ?? '',
     this.initialUsesAi(),
     this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
@@ -3046,7 +3042,13 @@ export class EntityEditorDialogComponent implements OnInit {
    * taken (its preset below).
    */
   readonly challengeProfile = computed<ChallengeProfile>(() =>
-    this.isExam() ? 'exam' : this.livesPolicy() === 'RECOVERY' ? 'recovery' : 'consume',
+    this.isExam()
+      ? 'exam'
+      : this.livesPolicy() === 'RECOVERY'
+        ? 'recovery'
+        : this.livesPolicy() === 'LLM'
+          ? 'free'
+          : 'consume',
   );
 
   readonly challengeProfileOptions = computed<GenericSegmentedOption[]>(() => {
@@ -3055,6 +3057,11 @@ export class EntityEditorDialogComponent implements OnInit {
       {
         value: 'consume',
         label: this.i18n.t('entityEditor.profiles.consume'),
+        disabled: this.recoveryOnly(),
+      },
+      {
+        value: 'free',
+        label: this.i18n.t('entityEditor.profiles.free'),
         disabled: this.recoveryOnly(),
       },
       { value: 'recovery', label: this.i18n.t('entityEditor.profiles.recovery') },
@@ -3074,7 +3081,7 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
     this.setExam(false);
-    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : 'STANDARD');
+    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : value === 'free' ? 'LLM' : 'STANDARD');
   }
 
   /**
@@ -3107,7 +3114,7 @@ export class EntityEditorDialogComponent implements OnInit {
     return keys[keys.length - 1] ?? 'hard';
   }
 
-  /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
+  /** Lives of a challenge node: consuming one per attempt, or recovering one. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -3148,8 +3155,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   setLivesPolicy(policy: string): void {
-    // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
-    if (policy !== 'STANDARD' && policy !== 'RECOVERY') return;
+    if (policy !== 'STANDARD' && policy !== 'RECOVERY' && policy !== 'LLM') return;
     this.livesPolicy.set(policy);
   }
 
@@ -3651,28 +3657,4 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.difficultyOrigin() === 'own') return this.difficulty();
     return this.initialDifficulty() !== undefined ? null : undefined;
   }
-}
-
-/** Whether a section of the tree survives the search and the kind filter, ignoring its children. */
-function matchesPrerequisiteSection(
-  section: PrerequisiteSection,
-  query: string,
-  kind: PrerequisiteKindFilter,
-): boolean {
-  const byKind =
-    kind === 'all' ||
-    (kind === 'unit' && section.element.path === '') ||
-    (kind === 'subsection' && section.element.path !== '') ||
-    kind === 'node';
-  if (!byKind) return false;
-  return !query || section.element.name.toLowerCase().includes(query);
-}
-
-/** Elements a filtered tree offers: its sections plus every node they list, nested ones included. */
-function countPrerequisiteElements(sections: readonly PrerequisiteSection[]): number {
-  return sections.reduce(
-    (total, section) =>
-      total + 1 + section.nodes.length + countPrerequisiteElements(section.sections),
-    0,
-  );
 }

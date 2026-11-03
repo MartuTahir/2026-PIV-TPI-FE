@@ -75,9 +75,17 @@ describe('CatalogOfferComponent', () => {
     });
 
     it('draws the art at the size the card stylesheet uses', () => {
-      const art = render().querySelector('generic-item-icon.art-icon svg');
+      // The 3D item on trial (MARKET_ART_3D) draws a canvas, or the kit sprite inside it when the
+      // kind has no model; without the trial the kit sprite is the art itself.
+      const art = render().querySelector('.art-icon');
+      const canvas = art?.querySelector('canvas');
+      const sprite = art?.matches('generic-item-icon')
+        ? art.querySelector('svg')
+        : art?.querySelector('generic-item-icon svg');
 
-      expect(art?.getAttribute('width')).toBe('60');
+      expect(canvas ? canvas.style.width : sprite?.getAttribute('width')).toBe(
+        canvas ? '60px' : '60',
+      );
     });
 
     it('puts the stock and the sold count on lines of their own', () => {

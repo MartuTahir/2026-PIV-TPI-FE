@@ -539,23 +539,29 @@ export class RoadmapStore {
     });
   }
 
-  markContentRead(nodeId: string, onOk: () => void = noop): void {
+  markContentRead(nodeId: string, onOk: () => void = noop, onError: () => void = noop): void {
     const studentId = this.studentId;
     if (!studentId) {
       this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
       void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      onError();
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.markContentRead(studentId, courseCohortId, nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
         this.feedback.ok(this.i18n.t('roadmapStore.readingOk'));
         onOk();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed')));
+        onError();
+      },
     });
   }
 

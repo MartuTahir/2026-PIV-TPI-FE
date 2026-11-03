@@ -53,6 +53,8 @@ const FULL_WEIGHT = 100;
 })
 export class TheoryChoiceEditorComponent {
   readonly options = input.required<readonly string[]>();
+  /** Client-only row ids of `options`, same order; they keep each input on its own row. */
+  readonly optionIds = input.required<readonly string[]>();
   readonly mode = input.required<MultipleChoiceScoringMode>();
   /** One correct, several correct, or weights: what the select shows. */
   readonly kind = input.required<string>();

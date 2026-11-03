@@ -1,6 +1,7 @@
 import type { Biome, AttachmentType, ChallengeKind, Section } from './world-types';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { LIBRARIAN, type NpcCharacter } from '../npc/npc-dialogue';
+import type { ProfessorCharacter } from '../npc/professor-character.model';
 export type { Biome } from './world-types';
 
 export const WORLD_BIOMES: readonly Biome[] = [
@@ -261,15 +262,20 @@ export interface AttachmentMarker extends Placed {
   /** Nodes the chest waits for; absent when it has no rule of its own. */
   prerequisites?: readonly string[];
 }
+
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
   patrolTo: TileRef;
   model: string;
   character: NpcCharacter;
-  /** A challenge's keeper (hands its annexes, opens it) or the librarian (keeps what was read). */
-  role: 'keeper' | 'librarian';
+  /** A challenge's keeper (hands its annexes, opens it), the librarian (keeps what was read), or a course professor. */
+  role: 'keeper' | 'librarian' | 'professor';
   /** Challenge (tower) it guards, also its fog stretch; `LIBRARY_ID` for the librarian. */
   moduleId: string;
+  /** Optional professor character data and dialogue state when role is 'professor'. */
+  professor?: ProfessorCharacter;
+  dialogues?: string[];
+  currentLine?: string;
 }
 
 /** Id of the librarian's stretch: starts with `__`, so it lives in the always-open start stretch. */
