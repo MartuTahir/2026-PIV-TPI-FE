@@ -12,6 +12,7 @@ import {
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import {
+  CloneCourseContentSelection,
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from './course-cohort-form-modal.component';
@@ -457,7 +458,13 @@ describe('CourseCohortFormModalComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(submit?.disabled).toBe(false);
+
+    // The warning lives in the first step, next to the question picker it replaces.
+    component.currentStep.set(0);
+    fixture.detectChanges();
     expect(host.textContent).toContain('Podés continuar sin copiar preguntas.');
+    component.currentStep.set(1);
+    fixture.detectChanges();
 
     let submittedSelection: CloneCourseContentSelection | undefined;
     component.cloneSubmitted.subscribe(event => (submittedSelection = event.selection));

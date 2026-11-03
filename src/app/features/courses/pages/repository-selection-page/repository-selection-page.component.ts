@@ -149,6 +149,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly finished = output<void>();
   /** The inline host can continue to the next tab after the repository selection is saved. */
   readonly saved = output<void>();
+  /** The inline host drops what it deferred until the repository was saved. */
+  readonly saveFailed = output<void>();
 
   /** Help button beside the page title: what the page does and that nothing changes until confirmed. */
   protected readonly helpTopic: HelpTopic = {
@@ -443,8 +445,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
         if (contentId) finish();
         else this.createReadingNode(published, finish);
       },
-      error: (error: unknown) =>
-        this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError')),
+      error: (error: unknown) => {
+        this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError'));
+        this.saveFailed.emit();
+      },
     });
   }
 

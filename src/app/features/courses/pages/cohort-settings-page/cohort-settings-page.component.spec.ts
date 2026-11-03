@@ -1676,6 +1676,7 @@ describe('CohortSettingsPageComponent', () => {
           criterion: { correctValue: true },
         },
         'cohort-2',
+        false,
       );
       expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
     });
