@@ -8199,6 +8199,7 @@
         "createTitle": "Create chest",
         "createSubtitle": "Configure a chest with prizes from the catalog and their probabilities.",
         "editTitle": "Edit chest",
+        "editSubtitle": "Modify the chest configuration.",
         "backToSection": "Back to chests",
         "loadFailedTitle": "Could not load chests",
         "readOnlyTitle": "Read-only mode",

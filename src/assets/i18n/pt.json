@@ -8199,6 +8199,7 @@
         "createTitle": "Criar baú",
         "createSubtitle": "Configure um baú com prêmios do catálogo e suas probabilidades.",
         "editTitle": "Editar baú",
+        "editSubtitle": "Modifique a configuração do baú.",
         "backToSection": "Voltar para baús",
         "loadFailedTitle": "Não foi possível carregar os baús",
         "readOnlyTitle": "Modo somente leitura",

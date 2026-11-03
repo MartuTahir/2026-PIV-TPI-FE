@@ -8199,6 +8199,7 @@
         "createTitle": "Crear cofre",
         "createSubtitle": "Configurá un cofre con premios del catálogo y sus probabilidades.",
         "editTitle": "Editar cofre",
+        "editSubtitle": "Modificá la configuración del cofre.",
         "backToSection": "Volver a cofres",
         "loadFailedTitle": "No se pudieron cargar los cofres",
         "readOnlyTitle": "Modo de solo lectura",
