@@ -61,6 +61,13 @@
   max-width: 18rem;
 }
 
+/* The fixed icon of a recovery node: the reason is a hint, never a disabled control without one. */
+.icon-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .field {
   display: block;
   margin-top: var(--space-3);

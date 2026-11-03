@@ -64,6 +64,7 @@ import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
 import { evidenceSignalSections } from '../../data-access/evidence-review-signals';
@@ -701,9 +702,7 @@ export class EvidencePanelPageComponent {
       .map(session => Date.parse(session.startedAt))
       .filter(Number.isFinite);
     if (!starts.length) return '';
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-      Math.min(...starts),
-    );
+    const date = this.regionalFormat.date(Math.min(...starts));
     return this.i18n.t('evidencePanel.process.trail.scope', { date });
   });
   readonly challengeInfoRequested = linkedSignal({
@@ -725,6 +724,7 @@ export class EvidencePanelPageComponent {
   private readonly service = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
   private readonly snapshot = inject(EvidenceTimelineSnapshot);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly grades = inject(CohortGradesService);
   private readonly breadcrumbs = inject(BreadcrumbService);
@@ -837,7 +837,7 @@ export class EvidencePanelPageComponent {
     const fact = this.markFact();
     if (!fact) return '';
     const name = fact.preview?.subject ?? evidenceEventText(this.i18n, fact.type);
-    return `${name} · ${formatEvidenceTime(fact.serverTs, this.i18n.locale())}`;
+    return `${name} · ${formatEvidenceTime(fact.serverTs, this.regionalFormat)}`;
   });
 
   /** The accumulated timeline items. */
@@ -1001,18 +1001,12 @@ export class EvidencePanelPageComponent {
             (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
             (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
     );
-    const clock = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
     return ordered.map((attempt, index) => {
       let title: string;
       if (repeated) {
         title = t('attempt', { number: index + 1 });
         const at = Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '');
-        if (!Number.isNaN(at)) title = `${title} · ${clock.format(at)}`;
+        if (!Number.isNaN(at)) title = `${title} · ${this.regionalFormat.dateTime(at)}`;
       } else {
         title =
           attempt.attemptNumber === null

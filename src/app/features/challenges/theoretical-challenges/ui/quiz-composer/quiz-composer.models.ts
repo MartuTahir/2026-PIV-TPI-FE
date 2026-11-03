@@ -100,6 +100,10 @@ export interface QuizQuestionRow {
   pointsInput: string;
   pointsError: string;
   locked: boolean;
+  /** Question pool: the points are not typed (every question is worth the same), so the field is left out. */
+  pointsHidden?: boolean;
+  /** Question pool: an open question, which the draw cannot hold. */
+  excludedFromDraw?: boolean;
   /** Created or edited here: saving it writes to the bank. */
   pendingBankWrite: boolean;
 }

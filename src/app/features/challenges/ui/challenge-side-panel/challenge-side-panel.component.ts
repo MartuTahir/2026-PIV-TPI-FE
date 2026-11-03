@@ -27,7 +27,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { LocalDateTimePipe } from '../../../../core/format';
+import { LocalDateTimePipe, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   Challenge,
@@ -90,6 +90,7 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 })
 export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly challenge = input.required<Challenge>();
   /** Pool rows of the challenge, base included; undefined when the list has no row for it. */
@@ -377,12 +378,12 @@ export class ChallengeSidePanelComponent {
     );
   }
 
-  formatDate(value: string | null | undefined): string {
+  dateTimeLabel(value: string | null | undefined): string {
     return formatChallengeDate(
       value,
       this.i18n.t('teacherCatalog.unavailableDate'),
       this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.lang(),
+      this.regionalFormat,
     );
   }
 }

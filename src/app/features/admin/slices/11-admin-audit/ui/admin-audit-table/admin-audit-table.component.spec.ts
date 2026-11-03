@@ -83,8 +83,8 @@ describe('AdminAuditTableComponent', () => {
         eventId: 'evt-1',
         // The cell holds the instant, so the table's own sort agrees with the backend's.
         occurredAt: '2026-09-26T15:00:00Z',
-        // SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
-        occurredAtText: '26/09/2026 12:00',
+        // Fixed audit format (24h, same as the exports) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
+        occurredAtText: '2026-09-26 12:00:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
         action: 'Actualización de parámetro',

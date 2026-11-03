@@ -16,6 +16,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -72,6 +73,7 @@ interface IntroFact {
 export class ChallengeIntroPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
 
@@ -321,9 +323,6 @@ export class ChallengeIntroPageComponent {
   private formatDate(value: string): string {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
+    return this.regionalFormat.dateTime(date);
   }
 }

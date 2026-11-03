@@ -97,11 +97,10 @@
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.component.css": {
     "color": 3,
-    "font-size": 4
+    "font-size": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-hud.component.css": {
-    "font-size": 2,
-    "color": 1
+    "font-size": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-prompt.component.css": {
     "font-size": 1
@@ -111,8 +110,8 @@
     "font-size": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.css": {
-    "color": 7,
-    "font-size": 3
+    "color": 6,
+    "font-size": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.css": {
     "color": 15,
@@ -140,9 +139,6 @@
   },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
-  },
-  "src/app/features/roadmap/pages/roadmap-shell/roadmap-shell.component.css": {
-    "font-size": 1
   },
   "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
     "color": 12,

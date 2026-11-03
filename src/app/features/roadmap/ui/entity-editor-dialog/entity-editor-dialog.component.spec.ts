@@ -2352,6 +2352,32 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(component.challengeProfile()).toBe('recovery');
   });
 
+  it('fixes the heart as the icon of the recovery node and never lets it be chosen', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setLivesPolicy('RECOVERY');
+    fixture.detectChanges();
+
+    expect(component.iconLocked()).toBe(true);
+    expect(component.effectiveIconKey()).toBe('recovery-heart');
+    expect(text()).toContain('siempre el corazón');
+
+    component.setIconKey('generic_skull');
+    expect(component.iconKey()).toBeUndefined();
+    expect(component.effectiveIconKey()).toBe('recovery-heart');
+
+    // The picker stays visible but disabled: a disabled control without a reason is a dead end.
+    const select = (fixture.nativeElement as HTMLElement).querySelector('.icon-select');
+    expect(select).not.toBeNull();
+  });
+
+  it('keeps the icon choosable on a node that does not give a life back', async () => {
+    await openChallenge({ aiEnabled: true });
+
+    expect(component.iconLocked()).toBe(false);
+    component.setIconKey('generic_skull');
+    expect(component.effectiveIconKey()).toBe('generic_skull');
+  });
+
   it('leaves the node ready to be taken when the exam profile is chosen', async () => {
     await openChallenge({ aiEnabled: true });
     component.setChallengeProfile('exam');
@@ -2688,6 +2714,8 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
     expect(actions()).not.toContain(es.teacherCatalog.quizEdit.action);
     expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
     expect(actions()).toContain(es.entityEditor.challengeSummary.change);
+    // La acción no desaparece sin motivo: el motivo se lee en su lugar.
+    expect(actions()).toContain(es.entityEditor.challengePicker.editQuestionsNotAuthor);
   });
 
   it('opens the questions again once the author replaces an archived challenge with a published one', async () => {

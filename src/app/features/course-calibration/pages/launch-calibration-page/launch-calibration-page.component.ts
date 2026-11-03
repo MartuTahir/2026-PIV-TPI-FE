@@ -30,6 +30,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -150,6 +151,7 @@ export class LaunchCalibrationPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -662,12 +664,7 @@ export class LaunchCalibrationPageComponent {
 
   private date(value: string | undefined): string {
     if (!value) return '—';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(value));
+    return this.regionalFormat.dateTime(value);
   }
 
   /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */

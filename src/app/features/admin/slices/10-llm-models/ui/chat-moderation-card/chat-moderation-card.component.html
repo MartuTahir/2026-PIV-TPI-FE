@@ -1,4 +1,4 @@
-<generic-card class="function" padding="none">
+<generic-card class="function" [class.is-row]="layout() === 'row'" padding="none">
   <section aria-labelledby="function-chat-moderation">
     <div class="head">
       <div class="title-row">
@@ -83,6 +83,26 @@
       <div class="foot">
         <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
       </div>
+    }
+
+    @if (sortable()) {
+      <!-- Six dots in the top right corner, shown on hover or focus; arrow keys move the card. -->
+      <button
+        genericButton
+        variant="quiet"
+        size="sm"
+        iconOnly
+        type="button"
+        class="card-handle"
+        cdkDragHandle
+        [attr.aria-label]="'admin.llm.functions.moveCard' | t: { name: name() }"
+        (keydown.arrowup)="onMoveKey($event, -1)"
+        (keydown.arrowleft)="onMoveKey($event, -1)"
+        (keydown.arrowdown)="onMoveKey($event, 1)"
+        (keydown.arrowright)="onMoveKey($event, 1)"
+      >
+        <span class="grip" aria-hidden="true"></span>
+      </button>
     }
   </section>
 </generic-card>

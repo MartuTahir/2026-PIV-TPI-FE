@@ -5,6 +5,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -62,6 +63,7 @@ describe('ADMIN course budget workflow', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideFakeI18n(),
+        provideSystemSettingsTesting(),
         provideRouter([]),
         {
           provide: PermissionsService,
@@ -185,7 +187,7 @@ describe('ADMIN course budget workflow', () => {
       page()
         .budgetAuditDetail()
         .map(item => item.value),
-    ).toEqual(['3', expect.stringContaining('UTC')]);
+    ).toEqual(['3', '26/10/2026 21:00']);
     const audit = [...host.querySelectorAll('generic-disclosure')].find(element =>
       element.textContent?.includes('admin.aiConsumption.credits.budget.pool.auditTitle'),
     )!;

@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -458,6 +459,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
 
@@ -823,7 +825,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(true);
-          const message = archiveErrorMessage(error, this.i18n.locale());
+          const message = archiveErrorMessage(error, this.regionalFormat);
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });

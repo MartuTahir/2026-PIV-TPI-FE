@@ -176,6 +176,15 @@ describe('activityText', () => {
     // THEN: the exact hour depends on the time zone of the machine running the test
     expect(text).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   });
+
+  it('activityText_usesTheRegionalFormatterSuppliedByThePage', () => {
+    const formatter = {
+      date: (): string => '03/10/2026',
+      dateTime: (): string => '03/10/2026 07:00',
+    };
+
+    expect(activityText('2026-10-03T10:00:00Z', undefined, formatter)).toBe('03/10/2026 07:00');
+  });
 });
 
 describe('toStudentRows', () => {
@@ -1577,6 +1586,17 @@ describe('course on screen', () => {
 
     // THEN
     expect(text).toBe('Finalizado · 03/08/2026 – 27/11/2026');
+  });
+
+  it('cohortStatusAndDates_usesTheRegionalFormatterForCalendarDays', () => {
+    const formatter = {
+      date: (value: string): string => (value === '2026-08-03' ? '03/08/2026' : '27/11/2026'),
+      dateTime: (): string => '03/10/2026 07:00',
+    };
+
+    expect(cohortStatusAndDates(cohort(), LOCALE, undefined, formatter)).toBe(
+      'En curso · 03/08/2026 – 27/11/2026',
+    );
   });
 
   it('toCourseHeading_aNamedCohort_showsTheNameAndItsStatusAndDates', () => {

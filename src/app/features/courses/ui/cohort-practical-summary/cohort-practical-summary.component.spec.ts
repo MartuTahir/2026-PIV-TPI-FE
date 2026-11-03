@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 import { CohortPracticalSummary } from '../../data-access/cohort-practical-summary.models';
@@ -36,7 +38,10 @@ describe('CohortPracticalSummaryComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortPracticalSummaryComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortPracticalSummaryComponent);
   });

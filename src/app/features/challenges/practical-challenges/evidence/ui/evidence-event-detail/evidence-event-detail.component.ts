@@ -12,6 +12,7 @@ import {
   type GenericDataItem,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState, toEventDetail } from '../../evidence-event-detail.state';
@@ -732,6 +733,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceEventDetailComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /** What a terminal command or its output says, without the control sequences of the shell. */
@@ -822,7 +824,7 @@ export class EvidenceEventDetailComponent {
    * @returns the formatted instant, or `?`
    */
   timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
 
   /** The detail subtitle: how well the fact is proven. */
