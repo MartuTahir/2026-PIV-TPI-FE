@@ -86,6 +86,7 @@ type AddActivity = (
   dto: NewActivity,
   onOk?: (created?: Activity) => void,
   onError?: () => void,
+  options?: { silent?: boolean },
 ) => void;
 type AddActivityAt = (
   sectionId: string,
@@ -94,6 +95,7 @@ type AddActivityAt = (
   onOk?: (created?: Activity) => void,
   onError?: () => void,
   rule?: RuleGroup,
+  options?: { silent?: boolean },
 ) => void;
 
 class RoadmapStoreStub {
@@ -477,8 +479,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
       retries: 0,
       settings: { xp: 250, xpSemantics: 'FLAT' },
     });
-    const [unitId, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    const [unitId, dto, , , options] = store.addActivityAfterPrevious.mock.calls[0];
     expect(unitId).toBe(UNIT_ID);
+    // The page toasts «added» itself when everything is saved: the store must not do it too.
+    expect(options).toEqual({ silent: true });
     expect(dto).toMatchObject({
       name: 'Recursión',
       type: 'theoretical-challenge',
@@ -571,6 +575,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const call = store.addActivityAt.mock.calls[0];
     expect(call[2]).toBe('__end');
     expect(call[5]?.op).toBe('OR');
+    expect(call[6]).toEqual({ silent: true });
   });
 
   it('offers an exam only whole units and subsections, without their challenges', () => {

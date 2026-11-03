@@ -1490,6 +1490,34 @@
       "gateFlag": "{{ name }} bajo el mínimo",
       "barTotal": "Total {{ value }} de 100",
       "xpBoostMarketLink": "Conseguir más en el mercado"
+    },
+    "inline": {
+      "title": "Respuesta del alumno",
+      "failed": "No pudimos cargar la respuesta del alumno",
+      "failedBody": "Probá de nuevo en unos segundos.",
+      "bugs": {
+        "hint": "Los renglones que marcó el alumno: subrayados en verde los que coinciden con un bug y en rojo los que no. Mantené presionado el ojo para ver las respuestas correctas.",
+        "revealHint": "Estás viendo los bugs que marcaste al crear el desafío. Soltá el botón para volver a la respuesta del alumno.",
+        "reveal": "Mantené presionado para ver las respuestas correctas",
+        "revealing": "Mostrando las respuestas correctas",
+        "summary": "Rangos marcados: {{ marked }}. Correctos: {{ right }}. Incorrectos: {{ wrong }}. Bugs del desafío: {{ bugs }}.",
+        "none": "El alumno no marcó ningún renglón.",
+        "keySummary": "Bugs del desafío: {{ bugs }}.",
+        "codeLabel": "Código con los renglones que marcó el alumno",
+        "keyCodeLabel": "Código con los bugs del desafío",
+        "rightTag": "Correcto",
+        "wrongTag": "Incorrecto",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Pasá el mouse sobre un hueco o enfocalo para ver si la respuesta es correcta.",
+        "summary": "Huecos correctos: {{ right }} de {{ total }}.",
+        "right": "La respuesta es correcta",
+        "wrong": "La respuesta correcta era {{ expected }}",
+        "empty": "Sin respuesta",
+        "blankRight": "Hueco {{ n }}: {{ answer }}. La respuesta es correcta.",
+        "blankWrong": "Hueco {{ n }}: {{ answer }}. La respuesta correcta era {{ expected }}."
+      }
     }
   },
   "challengeForm": {
@@ -15803,6 +15831,8 @@
     },
     "cinematic": {
       "title": "Presentación del podio",
+      "sound": "Activar música",
+      "mute": "Silenciar música",
       "skip": "Omitir presentación",
       "replay": "Ver presentación del podio",
       "level": "Nivel {{ level }}",
@@ -23199,6 +23229,16 @@
     "coinsBoostApplied": "El boost se aplicó a las monedas que ganaste."
   },
   "hexWorld": {
+    "emotes": {
+      "title": "Bailes",
+      "open": "Abrir los bailes",
+      "help": "Mantené B, elegí con el mouse y soltá para bailar",
+      "wheel": "Rueda de bailes",
+      "none": "Soltá para cancelar",
+      "page": "{{ page }} / {{ pages }}",
+      "chosen": "Baile elegido: {{ name }}",
+      "noneChosen": "Ningún baile elegido"
+    },
     "readingFailed": "No pudimos consultar tu progreso de lectura. Volvé a intentarlo para ver el estado actualizado.",
     "zoneLinks": "Zonas de esta isla",
     "zoneLinkBack": "Volver a {{ name }}",
@@ -27990,7 +28030,15 @@
       "blankRight": "Hueco {{ n }}: correcto",
       "blankWrong": "Hueco {{ n }}: incorrecto",
       "loading": "Cargando el resultado…",
-      "failed": "No se pudo cargar el resultado."
+      "failed": "No se pudo cargar el resultado.",
+      "rightCount": "Aciertos: {{ n }}",
+      "wrongCount": "No aciertos: {{ n }}",
+      "ruleAllOrNothingBugs": "Corrección a todo o nada: la nota es 100 solo si los rangos marcados coinciden exactamente con los bugs del desafío. Con un rango de más o de menos, la nota es 0.",
+      "ruleAllOrNothingBlanks": "Corrección a todo o nada: la nota es 100 solo si todos los huecos son correctos. Con un hueco incorrecto, la nota es 0.",
+      "ruleProportional": "Corrección proporcional: la nota es el porcentaje de huecos correctos.",
+      "answerOptions": "Respuesta con bloques: el alumno eligió cada hueco entre los bloques de código definidos por el docente.",
+      "answerWritten": "Respuesta escrita: el alumno escribió el código de cada hueco.",
+      "answerMixed": "Respuesta mixta: algunos huecos se completaron con bloques definidos por el docente y otros se escribieron."
     },
     "submit": {
       "title": "Entrega",

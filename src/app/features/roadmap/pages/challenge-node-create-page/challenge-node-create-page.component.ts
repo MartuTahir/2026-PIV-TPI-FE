@@ -1882,8 +1882,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const failed = (): void => this.fail(this.i18n.t('challengeNodeCreate.errors.nodeFailed'));
     // An exam waits only for whole units, even if a challenge was left chosen before.
     const ids = this.examOn() ? this.prerequisiteUnitIds() : this.prerequisiteIds();
+    // The page says «added» itself when everything is saved: the store stays silent.
+    const silent = { silent: true };
     if (ids.length === 0) {
-      this.store.addActivityAfterPrevious(unitId, dto, created, failed);
+      this.store.addActivityAfterPrevious(unitId, dto, created, failed, silent);
     } else {
       this.store.addActivityAt(
         unitId,
@@ -1900,6 +1902,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
               : ruleLeaf(id),
           ),
         ),
+        silent,
       );
     }
   }

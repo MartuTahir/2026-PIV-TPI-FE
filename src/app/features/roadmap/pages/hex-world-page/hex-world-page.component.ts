@@ -1,5 +1,8 @@
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import type { AnimationClip } from 'three';
+
+import { AvatarEmotesComponent } from '../../ui/avatar-emotes/avatar-emotes.component';
 import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -22,15 +25,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  type Observable,
-  Subscription,
-  catchError,
-  firstValueFrom,
-  from,
-  of,
-  throwError,
-} from 'rxjs';
+import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -286,6 +281,7 @@ function isLookupFailure(err: unknown): boolean {
     UnlockBannerComponent,
     ChallengeEntryConfirmComponent,
     OutOfLivesModalComponent,
+    AvatarEmotesComponent,
     AvatarRunLoaderComponent,
   ],
   providers: [World3dService, AssetCacheService],
@@ -588,14 +584,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
-  protected readonly chestStatusResource = rxResource({
-    params: () => (this.isStudentSession() && this.aid()) || undefined,
-    stream: ({ params }) =>
-      params ? from(this.chestGame.getStatus(params)).pipe(catchError(() => of(null))) : of(null),
-  });
-  protected readonly chestStatus = computed<StudentChestStatus | null>(
-    () => this.chestStatusResource.value() ?? null,
-  );
+  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+
+  private async refreshChestStatus(courseId: string): Promise<void> {
+    try {
+      const status = await this.chestGame.getStatus(courseId);
+      if (!this.worldPageDestroyed && this.aid() === courseId) {
+        this.chestStatus.set(status);
+      }
+    } catch {
+      if (!this.worldPageDestroyed && this.aid() === courseId) {
+        this.chestStatus.set(null);
+      }
+    }
+  }
 
   protected readonly formattedCooldownTime = computed(() => {
     const status = this.chestStatus();
@@ -629,7 +631,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected closeRewardChest(): void {
     this.chestCourseId.set(null);
-    this.chestStatusResource.reload();
+    const courseId = this.aid();
+    if (courseId && this.isStudentSession()) {
+      void this.refreshChestStatus(courseId);
+    }
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();
@@ -1208,6 +1213,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
+  /** Overlays and the emote wheel hold the character still. */
+  private readonly emoteWheelOpen = signal(false);
+  private readonly controlsLocked = computed(
+    () =>
+      this.settingsOpen() ||
+      this.contentsOpen() ||
+      this.nodeMenuDetail() !== null ||
+      this.emoteWheelOpen() ||
+      this.chestCourseId() !== null,
+  );
+
+  /** Where the wheel of emotes floats: above the character's head. */
+  protected readonly headPoint = (): { x: number; y: number } | null =>
+    this.world3d.headScreenPoint?.() ?? null;
+
+  protected holdEmoteWheel(open: boolean): void {
+    this.emoteWheelOpen.set(open);
+    // At once, not on the next effect run: the emote is played right after the wheel closes.
+    this.world3d.setControlsBlocked(this.controlsLocked());
+  }
+
+  protected playEmote(clip: AnimationClip): void {
+    this.world3d.playEmote(clip);
+  }
+
   protected openSettings(): void {
     this.settingsOpen.set(true);
   }
@@ -1280,17 +1310,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!courseId || !progress) return;
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
-    effect(() =>
-      this.world3d.setControlsBlocked(
-        this.settingsOpen() ||
-          this.contentsOpen() ||
-          this.nodeMenuDetail() !== null ||
-          this.chestCourseId() !== null,
-      ),
-    );
+    effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
+    });
+    effect(() => {
+      const courseId = this.isStudentSession() ? this.aid() : '';
+      if (!courseId) {
+        untracked(() => this.chestStatus.set(null));
+        return;
+      }
+      void this.refreshChestStatus(courseId);
     });
     effect(() => {
       const active = this.chestCourseId();

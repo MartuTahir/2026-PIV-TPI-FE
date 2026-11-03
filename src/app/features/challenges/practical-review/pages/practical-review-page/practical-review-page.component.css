@@ -21,6 +21,15 @@
   display: none;
 }
 
+/* The title on the left; an action of the tab, when it has one, on the same row at the right. */
+.tab-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .tab-intro h2 {
   margin: 0;
   font-family: var(--font-ui);
