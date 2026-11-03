@@ -21238,6 +21238,8 @@
       "saveError": "Tente de novo em alguns minutos.",
       "chooseSomething": "Escolha pelo menos um arquivo para publicar.",
       "noChanges": "Você ainda não alterou nada.",
+      "inlineChooseSomething": "Escolha pelo menos um arquivo para salvar a seleção.",
+      "inlineSaveHint": "A seleção é salva ao continuar para outra aba.",
       "readyNote": "{{ files }} arquivos serão publicados.",
       "saving": "Publicando...",
       "saveChanges": "Salvar alterações",

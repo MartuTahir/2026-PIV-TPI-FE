@@ -21238,6 +21238,8 @@
       "saveError": "Try again in a few minutes.",
       "chooseSomething": "Choose at least one file to publish.",
       "noChanges": "You have not changed anything yet.",
+      "inlineChooseSomething": "Choose at least one file to save the selection.",
+      "inlineSaveHint": "Your selection is saved when you continue to another tab.",
       "readyNote": "{{ files }} files will be published.",
       "saving": "Publishing...",
       "saveChanges": "Save changes",

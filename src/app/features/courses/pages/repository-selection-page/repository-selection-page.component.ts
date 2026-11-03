@@ -124,8 +124,12 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly returnUrl = input<string>();
   /** Shown inside a drawer of the course page: it closes itself instead of navigating away. */
   readonly embedded = input(false);
+  /** Shown inside a node editor tab: its host owns navigation and the save action. */
+  readonly inline = input(false);
   /** The panel is done (published, saved or discarded): the host closes the drawer. */
   readonly finished = output<void>();
+  /** The inline host can continue to the next tab after the repository selection is saved. */
+  readonly saved = output<void>();
 
   /** Help button beside the page title: what the page does and that nothing changes until confirmed. */
   protected readonly helpTopic: HelpTopic = {
@@ -390,6 +394,12 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
               : 'courses.repositorySelection.published',
           ),
         );
+        if (this.inline()) {
+          this.savedRules.set(rules);
+          this.initialSelected.set(new Set(this.selected()));
+          this.saved.emit();
+          return;
+        }
         this.leaveAllowed = true;
         this.exit();
       },

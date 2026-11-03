@@ -21238,6 +21238,8 @@
       "saveError": "Probá de nuevo en unos minutos.",
       "chooseSomething": "Elegí al menos un archivo para publicar.",
       "noChanges": "Todavía no cambiaste nada.",
+      "inlineChooseSomething": "Elegí al menos un archivo para guardar la selección.",
+      "inlineSaveHint": "La selección se guarda al continuar a otra pestaña.",
       "readyNote": "Se van a publicar {{ files }} archivos.",
       "saving": "Publicando...",
       "saveChanges": "Guardar cambios",
