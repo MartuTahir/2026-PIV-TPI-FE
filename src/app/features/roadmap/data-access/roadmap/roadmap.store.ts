@@ -1413,10 +1413,9 @@ export class RoadmapStore {
    * of other nodes that require it. A recovery node may have none of those.
    */
   private recoveryCleanupNeeded(activityId: string, before: Activity | undefined): boolean {
-    if (before?.livesPolicy !== 'RECOVERY') return true;
     // A flat rule lives only in the connections; the tree lives in the activity.
     if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
-    const ownTree = combinedRuleOf(before);
+    const ownTree = before ? combinedRuleOf(before) : undefined;
     if (ownTree && ruleLeaves(ownTree).length > 0) return true;
     return withSubsections(this.sections()).some(other => {
       if (other.id === activityId) return false;

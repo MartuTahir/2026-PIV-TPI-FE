@@ -2126,6 +2126,39 @@ describe('RoadmapStore', () => {
       expect(order.at(-1)).toBe('node');
       expect(onOk).toHaveBeenCalledOnce();
     });
+
+    it('writes no rules when the node has none and nothing requires it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      let addedId = '';
+      store.addActivity(
+        section.id,
+        {
+          name: 'Nodo suelto',
+          type: 'theoretical-challenge',
+          isMandatory: true,
+          challengeId: 'challenge-1',
+        },
+        () => undefined,
+        { onCreated: id => (addedId = id) },
+      );
+      const added = store.sectionById(section.id)?.activities.find(node => node.id === addedId);
+      if (!added) throw new Error('the node was not created');
+      const rules = vi.spyOn(port, 'updateRuleTree');
+
+      store.editActivity(section.id, addedId, {
+        name: added.name,
+        type: 'theoretical-challenge',
+        isMandatory: added.isMandatory,
+        challengeId: 'challenge-1',
+        livesPolicy: 'RECOVERY',
+      });
+
+      expect(rules).not.toHaveBeenCalled();
+      expect(
+        store.sectionById(section.id)?.activities.find(node => node.id === addedId)?.livesPolicy,
+      ).toBe('RECOVERY');
+    });
   });
 
   describe('moveActivityTo() preserves prerequisite rules', () => {
