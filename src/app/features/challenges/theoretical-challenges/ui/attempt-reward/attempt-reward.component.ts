@@ -25,6 +25,11 @@ interface RewardView {
   maxLives: number | null;
   /** The coins ledger could not be read: the line says so instead of an amount. */
   coinsUnavailable: boolean;
+  /**
+   * Accounting answered that the account does not exist (404): the coins will not arrive by
+   * waiting, so the line says they could not be confirmed instead of "not confirmed yet".
+   */
+  coinsUnconfirmed: boolean;
 }
 
 /** One consumed item, with the key of the sentence that says what it did. */
@@ -72,14 +77,7 @@ interface ItemRow {
             <p class="status">{{ 'attemptResult.reward.pendingManual' | t }}</p>
           }
           @case ('timeout') {
-            <p class="status">
-              {{
-                (current.reason === 'unconfirmed'
-                  ? 'attemptResult.reward.unconfirmed'
-                  : 'attemptResult.reward.timeout'
-                ) | t
-              }}
-            </p>
+            <p class="status">{{ timeoutStatus() | t }}</p>
           }
         }
         @if (view(); as v) {
@@ -123,7 +121,14 @@ interface ItemRow {
                   {{ 'attemptResult.reward.coinsLabel' | t }}
                 </dt>
                 @if (v.coins === null) {
-                  <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
+                  <dd class="hint">
+                    {{
+                      (v.coinsUnconfirmed
+                        ? 'attemptResult.reward.coins.unconfirmed'
+                        : 'attemptResult.reward.notConfirmed'
+                      ) | t
+                    }}
+                  </dd>
                 } @else if (v.coinsUnavailable) {
                   <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coins > 0) {
@@ -448,6 +453,7 @@ export class AttemptRewardComponent {
         livesNow: step.livesNow ?? null,
         maxLives: step.maxLives ?? null,
         coinsUnavailable: false,
+        coinsUnconfirmed: step.reason === 'unconfirmed',
       };
     }
     if (step?.kind !== 'settled' && step?.kind !== 'nothing') return null;
@@ -457,25 +463,41 @@ export class AttemptRewardComponent {
       step.verdict,
       this.items()?.consumed ?? [],
     );
+    // Experience Motor did not report (it hides it with the grade) is unconfirmed, never "no XP".
     return step.kind === 'settled'
       ? {
           coins: step.coins,
-          xp: step.xp ?? 0,
+          xp: step.xp ?? null,
           adjusted: step.adjusted,
           lifeOutcome,
           livesNow: step.livesNow,
           maxLives: step.maxLives,
           coinsUnavailable: step.coinsUnavailable === true,
+          coinsUnconfirmed: false,
         }
       : {
           coins: 0,
-          xp: 0,
+          xp: step.xp ?? null,
           adjusted: false,
           lifeOutcome,
           livesNow: step.livesNow,
           maxLives: step.maxLives,
           coinsUnavailable: step.coinsUnavailable === true,
+          coinsUnconfirmed: false,
         };
+  });
+
+  /**
+   * The status of a late answer, naming only what is missing: the coins are never confirmed then,
+   * and the lives only when their line cannot say what happened. A 404 (`unconfirmed`) will not
+   * heal by waiting, so it says they could not be confirmed instead of "not arrived yet".
+   */
+  readonly timeoutStatus = computed(() => {
+    const step = this.step();
+    const base =
+      step?.kind === 'timeout' && step.reason === 'unconfirmed' ? 'unconfirmed' : 'timeout';
+    const livesKnown = this.view()?.lifeOutcome !== 'unknown';
+    return `attemptResult.reward.${base}${livesKnown ? 'Coins' : ''}`;
   });
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */

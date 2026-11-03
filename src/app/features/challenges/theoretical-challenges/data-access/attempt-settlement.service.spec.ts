@@ -23,6 +23,7 @@ import {
   AttemptSettlementService,
   AttemptSettlementStep,
   LEDGER_MAX_PAGES,
+  LEDGER_READ_TIMEOUT_MS,
   LEDGER_PAGE_SIZE,
   REWARD_ANIMATION_MS,
   SettleOptions,
@@ -236,6 +237,90 @@ describe('AttemptSettlementService', () => {
 
     expect(steps.at(-1)).toMatchObject({ kind: 'nothing', verdict: 'passed' });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  describe('experience Motor does not report (it hides it with the grade)', () => {
+    /** The XP of the last step: absent means "not confirmed", never "no XP". */
+    const lastXp = (steps: AttemptSettlementStep[]): number | undefined =>
+      (steps.at(-1) as { xp?: number } | undefined)?.xp;
+
+    it('leaves the XP of a timeout unconfirmed when Motor hides the grade and the ledger is empty', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', null, { verdict: null }));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', verdict: 'unknown' });
+      expect(lastXp(steps)).toBeUndefined();
+    });
+
+    it('leaves the XP of a settled attempt unconfirmed', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', null));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
+      expect(lastXp(steps)).toBeUndefined();
+    });
+
+    it('leaves the XP of an attempt with no change unconfirmed, and keeps an explicit 0', async () => {
+      const netZero = (): Observable<unknown> =>
+        of(page([coin(ATTEMPT, 30), coin(ATTEMPT, -30, 'COINS_REVERSAL')]));
+      routes[COINS_PATH] = netZero;
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', null));
+      const hidden: AttemptSettlementStep[] = [];
+      run(hidden);
+      await vi.advanceTimersByTimeAsync(1);
+
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0));
+      const none: AttemptSettlementStep[] = [];
+      run(none);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(hidden.at(-1)).toMatchObject({ kind: 'nothing' });
+      expect(lastXp(hidden)).toBeUndefined();
+      expect(none.at(-1)).toMatchObject({ kind: 'nothing', xp: 0 });
+    });
+  });
+
+  describe('a ledger that does not answer', () => {
+    it('keeps the coins that answered when the lives ledger hangs', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      routes[LIVES_PATH] = (): Observable<unknown> => NEVER;
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      // The lives read gives up on its own, before the ask that reads both ledgers does.
+      expect(LEDGER_READ_TIMEOUT_MS).toBeLessThan(SETTLEMENT_READ_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(LEDGER_READ_TIMEOUT_MS + 1);
+
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50, xp: 12, verdict: 'passed' });
+    });
+
+    it('keeps the life that answered when the coins ledger hangs, and marks only the coins', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { verdict: 'FAILED' }));
+      routes[COINS_PATH] = (): Observable<unknown> => NEVER;
+      routes[LIVES_PATH] = (): Observable<unknown> => of(page([life(ATTEMPT, -1)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(
+        SETTLEMENT_WINDOW_MS + SETTLEMENT_READ_TIMEOUT_MS + SETTLEMENT_RETRY_MS,
+      );
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        lives: -1,
+        coinsUnavailable: true,
+        lifeOutcome: 'lost',
+        verdict: 'failed',
+      });
+    });
   });
 
   it('accepts a read slower than a retry interval when it answers within the read timeout', async () => {
@@ -648,11 +733,13 @@ describe('AttemptSettlementService', () => {
       expect(get.mock.calls.filter(([url]) => String(url).startsWith('/accounting'))).toHaveLength(
         0,
       );
+      // The XP comes from Motor, so it is known even when Accounting cannot be read.
       expect(steps.at(-1)).toMatchObject({
         kind: 'timeout',
         reason: 'unconfirmed',
         verdict: 'passed',
         facts: { courseId: null },
+        xp: 12,
       });
     });
   });

@@ -120,8 +120,10 @@ describe('AttemptRewardComponent', () => {
         itemsOf([consumed()]),
       );
 
-      // The status line first, then the same lines as a settled answer.
-      expect(text(el)).toContain(i18n.t('attemptResult.reward.timeout'));
+      // The status line first, naming only the coins (the life is known), then the same lines as a
+      // settled answer.
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.timeoutCoins'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.timeout'));
       expect(el.querySelector('.lives .res-num')?.textContent?.trim()).toBe('3/5');
       expect(el.querySelector('.lives-hint')?.textContent?.trim()).toBe(
         i18n.t('attemptResult.reward.lives.unchanged'),
@@ -166,11 +168,54 @@ describe('AttemptRewardComponent', () => {
       );
     });
 
+    it('says the XP is not confirmed, never "no XP", when Motor did not report it', () => {
+      const settled = show({
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+        ...details(),
+      });
+      expect(settled.querySelector('.xp .hint')?.textContent?.trim()).toBe(notConfirmed);
+      expect(settled.querySelector('.amount-xp')).toBeNull();
+
+      const unchanged = show({ kind: 'nothing', verdict: 'unknown', ...details() });
+      expect(unchanged.querySelector('.xp .hint')?.textContent?.trim()).toBe(notConfirmed);
+
+      const late = show({ kind: 'timeout', facts: details().facts, verdict: 'unknown' });
+      expect(late.querySelector('.xp .hint')?.textContent?.trim()).toBe(notConfirmed);
+    });
+
     it('keeps the breakdown when nothing can be confirmed either', () => {
       const el = show({ kind: 'timeout', reason: 'unconfirmed', verdict: 'passed', xp: 0 });
 
       expect(text(el)).toContain(i18n.t('attemptResult.reward.unconfirmed'));
-      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(notConfirmed);
+      // A 404 will not heal by waiting: the coins could not be confirmed, not "not yet".
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.coins.unconfirmed'),
+      );
+    });
+
+    it('names only the coins when the account is missing but the life is known', () => {
+      const el = show({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        facts: details().facts,
+        verdict: 'failed',
+        lifeOutcome: 'lost',
+        xp: 0,
+      });
+
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.unconfirmedCoins'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.unconfirmed'));
+      expect(el.querySelector('.lives-hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.lives.lost'),
+      );
+      expect(el.querySelector('.coins .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.coins.unconfirmed'),
+      );
     });
   });
 
@@ -261,9 +306,11 @@ describe('AttemptRewardComponent', () => {
   });
 
   describe('a failed attempt', () => {
+    // Motor reports 0 XP for a failed attempt: an explicit 0, so the line says no XP was earned.
     const failed = (overrides: Partial<AttemptSettlementDetails> = {}): AttemptSettlementStep => ({
       kind: 'nothing',
       verdict: 'failed',
+      xp: 0,
       ...details(overrides),
     });
 

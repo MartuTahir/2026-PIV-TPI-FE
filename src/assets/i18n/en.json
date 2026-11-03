@@ -26155,7 +26155,8 @@
       "adjusted": "Grade change adjustment",
       "coins": {
         "none": "You did not earn coins in this attempt.",
-        "unavailable": "We could not read your coins for this attempt."
+        "unavailable": "We could not read your coins for this attempt.",
+        "unconfirmed": "Could not be confirmed."
       },
       "xp": {
         "none": "You did not earn XP in this attempt."
@@ -26179,6 +26180,8 @@
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
       "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
+      "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
+      "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
       "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"

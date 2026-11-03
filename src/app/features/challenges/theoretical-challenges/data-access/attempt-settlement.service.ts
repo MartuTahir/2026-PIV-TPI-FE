@@ -45,6 +45,16 @@ import { LifeOutcome, inferLifeOutcome, shieldAbsorbedFailure } from './attempt-
 /** How long the reward animation plays before the account is read again. */
 export const REWARD_ANIMATION_MS = 2000;
 
+/** How much sooner one ledger read gives up than the ask that reads both ledgers. */
+const LEDGER_TIMEOUT_MARGIN_MS = 500;
+
+/**
+ * How long one ledger read may take. It runs out a little before the ask that reads both ledgers
+ * ({@link SETTLEMENT_READ_TIMEOUT_MS}), so a ledger that does not answer leaves only its own part
+ * unknown: the ask's timeout would drop the other ledger's answer too.
+ */
+export const LEDGER_READ_TIMEOUT_MS = SETTLEMENT_READ_TIMEOUT_MS - LEDGER_TIMEOUT_MARGIN_MS;
+
 /**
  * Motor status of an attempt whose correction is done (`GET .../intentos/{attemptId}`). Motor
  * keeps the attempt in another status while it corrects it.
@@ -158,6 +168,8 @@ export interface AttemptSettlementNothing extends AttemptSettlementDetails {
   kind: 'nothing';
   /** Motor's verdict: it does not depend on the ledger. */
   verdict: AttemptVerdict;
+  /** Experience Motor awarded (0 here); absent while Motor does not report it. */
+  xp?: number;
 }
 
 /** A professor corrects the attempt by hand: nothing to show yet. */
@@ -453,6 +465,15 @@ function isCut(page: BackendHistoryPage<unknown>): boolean {
   return page.content.length < page.totalElements;
 }
 
+/**
+ * The experience Motor reports for the attempt, as a field to spread: absent when Motor sends none
+ * (it hides it with the grade, or the correction is not done), so the summary says it is not
+ * confirmed instead of "no XP".
+ */
+function experienceOf(motor: MotorAttemptResult): { xp?: number } {
+  return typeof motor.experience === 'number' ? { xp: motor.experience } : {};
+}
+
 /** The answer when the account cannot be read at all, keeping what Motor said. */
 function unconfirmedOf(motor: MotorAttemptResult): AttemptSettlementTimeout {
   return {
@@ -460,13 +481,19 @@ function unconfirmedOf(motor: MotorAttemptResult): AttemptSettlementTimeout {
     facts: factsOf(motor),
     verdict: verdictOf(motor.verdict),
     reason: 'unconfirmed',
+    ...experienceOf(motor),
   };
 }
 
 /** The timeout answer, keeping what Motor said when it did answer. */
 function timeoutOf(motor: MotorAttemptResult | undefined): AttemptSettlementTimeout {
   return motor
-    ? { kind: 'timeout', facts: factsOf(motor), verdict: verdictOf(motor.verdict) }
+    ? {
+        kind: 'timeout',
+        facts: factsOf(motor),
+        verdict: verdictOf(motor.verdict),
+        ...experienceOf(motor),
+      }
     : { kind: 'timeout' };
 }
 
@@ -525,8 +552,8 @@ export class AttemptSettlementService {
           if (!cohort) return of(unconfirmedOf(result));
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
+            // Each ledger gives up on its own (`readLedger`), so a slow one never drops the other.
             this.readLedgers(cohort, attemptId, ledgerWindowOf(result)).pipe(
-              timeout(SETTLEMENT_READ_TIMEOUT_MS),
               catchError(() => of(undefined)),
               // Motor was just read, so its answer already names the shield if there was one.
               switchMap(movements =>
@@ -660,8 +687,8 @@ export class AttemptSettlementService {
     // could be stale. It is only the fallback.
     const livesNow = account?.livesNow ?? movements?.newestLivesAfter ?? null;
     const maxLives = account?.maxLives ?? null;
-    // A timeout still carries what is known, so the summary marks only the coins as unconfirmed.
-    // Motor's correction is done here, so its experience is known: none reported reads as none.
+    // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
+    // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
     const timedOut = (reason?: 'unconfirmed'): AttemptSettlementTimeout => ({
       kind: 'timeout',
       facts,
@@ -670,7 +697,7 @@ export class AttemptSettlementService {
       lifeOutcome,
       livesNow,
       maxLives,
-      xp: xp ?? 0,
+      ...experienceOf(motor),
     });
     if (!movements) return timedOut();
     // Neither the coins nor the lives could be read: a 404 will not change, a failure may be late.
@@ -710,7 +737,7 @@ export class AttemptSettlementService {
       livesNow,
       maxLives,
     };
-    if (!changed) return { kind: 'nothing', verdict, ...details };
+    if (!changed) return { kind: 'nothing', verdict, ...experienceOf(motor), ...details };
     return {
       kind: 'settled',
       coins: movements.coins,
@@ -738,9 +765,10 @@ export class AttemptSettlementService {
 
   /**
    * One read of the coins and lives movements of the attempt's window. Each request fails on its
-   * own: a failure only leaves its part unknown and never cancels the other (a plain `forkJoin`
-   * would drop the sibling on the first error). Motor and the account are not read here, so a slow
-   * one never fails a ledger ask.
+   * own, and gives up on its own when it does not answer: a failure or a hang only leaves its part
+   * unknown and never cancels the other (a plain `forkJoin` would drop the sibling on the first
+   * error, and the ask's timeout would drop both). Motor and the account are not read here, so a
+   * slow one never fails a ledger ask.
    * @param window bounds of the reads (see {@link ledgerFrom} and {@link ledgerTo})
    */
   private readLedgers(
@@ -801,7 +829,8 @@ export class AttemptSettlementService {
   /**
    * Every page of one ledger inside the window, at most {@link LEDGER_MAX_PAGES}, merged into one
    * page whose `totalElements` still tells when the cap cut it. A failure answers why instead of
-   * failing: `missing` for a 404 (the course has no such account), `failed` for anything else.
+   * failing: `missing` for a 404 (the course has no such account), `failed` for anything else,
+   * including no answer within {@link LEDGER_READ_TIMEOUT_MS}.
    */
   private readLedger<T extends { id: string }>(
     url: string,
@@ -819,6 +848,7 @@ export class AttemptSettlementService {
       (first, content) => ({ ...first, content }),
       LEDGER_MAX_PAGES,
     ).pipe(
+      timeout(LEDGER_READ_TIMEOUT_MS),
       catchError((error: unknown) =>
         of<LedgerFailure>(httpStatusOf(error) === 404 ? 'missing' : 'failed'),
       ),
