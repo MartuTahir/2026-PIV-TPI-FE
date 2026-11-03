@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import { I18nPort } from '../../../core/i18n';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** One entry of the list: the value the parent stores and the text the user reads and searches. */
 export interface SearchableSelectOption {
@@ -30,7 +31,7 @@ let nextInstanceId = 0;
  * filter a picker themselves (`filterLocally` off), so they match the same way.
  */
 export function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  return foldText(text);
 }
 
 /**

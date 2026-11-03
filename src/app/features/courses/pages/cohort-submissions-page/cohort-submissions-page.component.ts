@@ -9,6 +9,7 @@ import {
   GenericTableCell,
   type GenericTableAction,
   type GenericTableColumn,
+  type GenericTablePaginationLabels,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
@@ -74,6 +75,8 @@ const TABLE_PAGE_SIZE = 10;
               [rows]="tableRows()"
               rowKey="id"
               [pageSize]="tablePageSize"
+              [paginationLabels]="paginationLabels()"
+              [rangeLabel]="rangeLabel"
               [searchable]="true"
               [searchPlaceholder]="'courses.submissions.search' | t"
               [emptyMessage]="'courses.submissions.noMatch' | t"
@@ -127,6 +130,24 @@ export class CohortSubmissionsPageComponent {
   });
 
   readonly tablePageSize = TABLE_PAGE_SIZE;
+
+  /** The paginator texts in the current language: the kit defaults are Spanish. */
+  readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    return {
+      noun: this.i18n.t('courses.submissions.noun'),
+      showingLabel: this.i18n.t('common.pagination.showing'),
+      ofLabel: this.i18n.t('common.pagination.of'),
+      pageSizeLabel: this.i18n.t('common.pagination.pageSize'),
+      navLabel: this.i18n.t('common.pagination.nav'),
+      previousLabel: this.i18n.t('common.pagination.previous'),
+      nextLabel: this.i18n.t('common.pagination.next'),
+      pageLabel: this.i18n.t('common.pagination.page'),
+    };
+  });
+
+  readonly rangeLabel = (range: { from: number; to: number; total: number }): string =>
+    this.i18n.t('courses.submissions.range', range);
 
   /**
    * Back goes to the grades tab, where the submissions page is opened from: the parent crumb is the

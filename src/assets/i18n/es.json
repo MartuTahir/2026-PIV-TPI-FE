@@ -21742,6 +21742,8 @@
     },
     "submissions": {
       "title": "Entregas",
+      "noun": "desafíos",
+      "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
       "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
       "caption": "Entregas por desafío",
       "search": "Buscar desafío",
@@ -22815,6 +22817,7 @@
       "filterAll": "Todas",
       "searchLabel": "Buscar por alumno",
       "searchPlaceholder": "Buscar alumno",
+      "searchClear": "Borrar búsqueda",
       "searchEmpty": "Ninguna respuesta coincide con la búsqueda.",
       "legendDone": "Corregida",
       "legendPending": "Pendiente",
@@ -22825,7 +22828,6 @@
       "rowReviewLabel": "{{ name }}, pendiente, para revisar",
       "showStatement": "Ver enunciado completo",
       "hideStatement": "Ver menos",
-      "moreStatuses": "{{ count }} estados más",
       "teacherDueExplanation": "Si no la corregís antes, la corrige la IA ({{ when }}).",
       "closesBadge": "Cierra {{ timeLeft }}",
       "closesExplanation": "La corrección cierra el {{ when }}."
@@ -22908,9 +22910,7 @@
     },
     "historyErrorTitle": "No pudimos cargar el historial",
     "refreshState": "Actualizar estado de las respuestas",
-    "refreshingState": "Consultando el estado…",
-    "gradeTitle": "Nota",
-    "gradeRangeHint": "0 a {{ max }}"
+    "refreshingState": "Consultando el estado…"
   },
   "roscoCreator": {
     "title": "Diseñador de El Rosco",

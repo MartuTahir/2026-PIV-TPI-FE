@@ -65,11 +65,11 @@ describe('CorrectionGradeFormComponent', () => {
     expect(settled).toBe(0);
   });
 
-  it('titles the card "Nota" with its range, in a heading under the title of the page', () => {
-    const title = host().querySelector('h3')!;
+  it('labels the grade field visibly with its range', () => {
+    const label = host().querySelector('.grade-field label')!;
 
-    expect(title.textContent).toContain('Nota');
-    expect(title.textContent).toContain('0 a 40,00');
+    expect(label.textContent).toContain('Nota');
+    expect(label.textContent).toContain('40,00');
   });
 
   it('puts the grade first, then the shortcuts, the feedback, the reason and the save button', () => {

@@ -21742,6 +21742,8 @@
     },
     "submissions": {
       "title": "Entregas",
+      "noun": "desafios",
+      "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafios",
       "description": "Cada desafio do curso com quantos alunos entregaram, foram aprovados ou aguardam correção. Os que têm correções pendentes aparecem primeiro.",
       "caption": "Entregas por desafio",
       "search": "Buscar desafio",
@@ -22725,7 +22727,7 @@
     "saveChange": "Salvar alteração",
     "leave": {
       "title": "Sair sem salvar a correção?",
-      "message": "Há notas ou devolutivas sem salvar. Se você sair desta seção, essas alterações serão perdidas.",
+      "message": "Há notas ou devolutivas não salvas. Se você sair desta seção, essas alterações serão perdidas.",
       "confirm": "Sair sem salvar",
       "cancel": "Continuar corrigindo"
     },
@@ -22806,6 +22808,7 @@
       "filterAll": "Todas",
       "searchLabel": "Buscar por aluno",
       "searchPlaceholder": "Buscar aluno",
+      "searchClear": "Limpar busca",
       "searchEmpty": "Nenhuma resposta corresponde à busca.",
       "legendDone": "Corrigida",
       "legendPending": "Pendente",
@@ -22816,7 +22819,6 @@
       "rowReviewLabel": "{{ name }}, pendente, para revisar",
       "showStatement": "Ver enunciado completo",
       "hideStatement": "Ver menos",
-      "moreStatuses": "{{ count }} estados a mais",
       "teacherDueExplanation": "Se você não corrigir antes, a IA corrige ({{ when }}).",
       "closesBadge": "Fecha {{ timeLeft }}",
       "closesExplanation": "A correção fecha em {{ when }}.",
@@ -22908,18 +22910,7 @@
     },
     "historyErrorTitle": "Não foi possível carregar o histórico",
     "refreshState": "Atualizar o estado das respostas",
-    "refreshingState": "Consultando o estado…",
-    "gradeTitle": "Nota",
-    "gradeRangeHint": "0 a {{ max }}",
-    "saveAndContinue": "Salvar e continuar",
-    "saveAndFinish": "Salvar e finalizar",
-    "saveChange": "Salvar alteração",
-    "leave": {
-      "title": "Sair sem salvar a correção?",
-      "message": "Há notas ou devolutivas não salvas. Se você sair desta seção, essas alterações serão perdidas.",
-      "confirm": "Sair sem salvar",
-      "cancel": "Continuar corrigindo"
-    }
+    "refreshingState": "Consultando o estado…"
   },
   "roscoCreator": {
     "title": "Designer de El Rosco",

@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -29,13 +30,14 @@ import {
   GenericIcon,
   GenericDrawer,
   GenericDisclosure,
-  GenericInput,
+  GenericSearchField,
   GenericProgress,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
-import { normalize as foldText } from '../../../../../shared/ui/searchable-select/searchable-select.component';
+import { foldText } from '../../../../../core/utils/fold-text';
+import { parseStatementSegments } from '../../data-access/statement-segments';
 import {
   StatementTextPipe,
   StatementViewComponent,
@@ -189,7 +191,7 @@ interface GroupDeadline {
     GenericIcon,
     GenericDrawer,
     GenericDisclosure,
-    GenericInput,
+    GenericSearchField,
     GenericProgress,
     GenericSegmented,
     GenericSpinner,
@@ -246,7 +248,7 @@ interface GroupDeadline {
           [description]="'manualCorrection.emptyDescription' | t"
         />
       } @else if (selectedGroup(); as group) {
-        <section class="focus" aria-labelledby="focus-title">
+        <section class="focus" aria-labelledby="focus-title" [style.--bar-height.px]="barHeight()">
           <!-- Outside the bar: the way back on the left, the refresh on the right. -->
           <div class="focus-top">
             <div class="focus-back">
@@ -355,15 +357,17 @@ interface GroupDeadline {
                 size="sm"
                 [label]="'manualCorrection.focus.filterLabel' | t"
                 [options]="railFilterOptions()"
-                [(value)]="railFilter"
+                [value]="railFilter()"
+                (valueChange)="railFilter.set($event === 'pending' ? 'pending' : 'all')"
               />
-              <generic-input
+              <generic-search-field
                 class="rail-search"
-                type="search"
-                [ariaLabel]="'manualCorrection.focus.searchLabel' | t"
+                size="sm"
+                [showLabel]="true"
+                [label]="'manualCorrection.focus.searchLabel' | t"
                 [placeholder]="'manualCorrection.focus.searchPlaceholder' | t"
-                [value]="railQuery()"
-                (valueChange)="railQuery.set($event)"
+                [clearLabel]="'manualCorrection.focus.searchClear' | t"
+                [(value)]="railQuery"
               />
               @if (railQuery().trim() && railRows().length === 0) {
                 <p class="rail-empty">{{ 'manualCorrection.focus.searchEmpty' | t }}</p>
@@ -522,26 +526,33 @@ interface GroupDeadline {
                               {{ question.first.instructions }}
                             </p>
                           }
-                          <button
-                            genericButton
-                            type="button"
-                            variant="quiet"
-                            size="sm"
-                            class="statement-toggle"
-                            [class.is-open]="statementOpen()"
-                            data-statement-toggle
-                            [attr.aria-expanded]="statementOpen()"
-                            [attr.aria-controls]="'statement-' + answer.item.correctionId"
-                            (click)="statementOpen.set(!statementOpen())"
-                          >
-                            {{
-                              (statementOpen()
-                                ? 'manualCorrection.focus.hideStatement'
-                                : 'manualCorrection.focus.showStatement'
-                              ) | t
-                            }}
-                            <generic-icon name="chevron" [size]="14" label="" />
-                          </button>
+                          <!-- Only when there is more to see: lines past the third, or code to read. -->
+                          @if (
+                            statementOpen() ||
+                            statementOverflows() ||
+                            hasStatementBlocks(question.first.statement)
+                          ) {
+                            <button
+                              genericButton
+                              type="button"
+                              variant="quiet"
+                              size="sm"
+                              class="statement-toggle"
+                              [class.is-open]="statementOpen()"
+                              data-statement-toggle
+                              [attr.aria-expanded]="statementOpen()"
+                              [attr.aria-controls]="'statement-' + answer.item.correctionId"
+                              (click)="statementOpen.set(!statementOpen())"
+                            >
+                              {{
+                                (statementOpen()
+                                  ? 'manualCorrection.focus.hideStatement'
+                                  : 'manualCorrection.focus.showStatement'
+                                ) | t
+                              }}
+                              <generic-icon name="chevron" [size]="14" label="" />
+                            </button>
+                          }
                         </div>
 
                         <!-- What the student wrote: the hero of the page, with its own tinted frame. -->
@@ -557,34 +568,23 @@ interface GroupDeadline {
                                 </span>
                               }
                               @let statuses = statusesOf(answer);
-                              @if (statuses[0]; as main) {
+                              <!-- Every status in sight: they decide the grade, so none hides in a tooltip. -->
+                              @if (statuses.length) {
                                 <span class="answer-status">
-                                  @if (main.key === 'integrity') {
-                                    <app-integrity-flags-badge
-                                      [count]="answer.item.integrityFlags ?? 0"
-                                    />
-                                  } @else {
-                                    <generic-badge
-                                      [tone]="main.tone"
-                                      [appearance]="main.appearance"
-                                      size="sm"
-                                    >
-                                      {{ main.text }}
-                                    </generic-badge>
-                                  }
-                                  @if (statuses.length > 1) {
-                                    <generic-badge
-                                      tone="neutral"
-                                      appearance="outline"
-                                      size="sm"
-                                      [explanation]="moreStatusesOf(statuses)"
-                                      [ariaLabel]="
-                                        'manualCorrection.focus.moreStatuses'
-                                          | t: { count: statuses.length - 1 }
-                                      "
-                                    >
-                                      +{{ statuses.length - 1 }}
-                                    </generic-badge>
+                                  @for (status of statuses; track status.key) {
+                                    @if (status.key === 'integrity') {
+                                      <app-integrity-flags-badge
+                                        [count]="answer.item.integrityFlags ?? 0"
+                                      />
+                                    } @else {
+                                      <generic-badge
+                                        [tone]="status.tone"
+                                        [appearance]="status.appearance"
+                                        size="sm"
+                                      >
+                                        {{ status.text }}
+                                      </generic-badge>
+                                    }
                                   }
                                 </span>
                               }
@@ -609,73 +609,75 @@ interface GroupDeadline {
                             </span>
                           </p>
                         } @else if (hasAiBlock(answer)) {
-                          <section
-                            class="ai-block"
-                            [attr.aria-labelledby]="'ai-title-' + answer.item.correctionId"
-                          >
-                            <h3 class="ai-title" [id]="'ai-title-' + answer.item.correctionId">
-                              <generic-icon name="bot" [size]="16" label="" />
-                              {{ 'manualCorrection.suggestion.title' | t }}
-                            </h3>
-                            <app-correction-suggestion
-                              [view]="viewOf(answer.item)"
-                              [scale]="answer.item.gradeScale"
-                              [suspect]="isSuspect(answer.item)"
-                            />
-                            <!-- HU96: no date per answer (HU56); the bar has it. -->
-                            @if (answer.item.handedToAi && !answer.graded) {
-                              @if (answer.item.suggestionSettleable) {
-                                <generic-callout
-                                  tone="info"
-                                  density="compact"
-                                  [live]="false"
-                                  [title]="'manualCorrection.handoff.settleableTitle' | t"
-                                >
-                                  <p>{{ 'manualCorrection.handoff.settleableBody' | t }}</p>
-                                </generic-callout>
-                              } @else {
-                                <generic-callout
-                                  tone="warning"
-                                  density="compact"
-                                  [live]="false"
-                                  [title]="'manualCorrection.handoff.manualTitle' | t"
-                                >
-                                  <p>{{ handoffBodyOf(answer.item) | t }}</p>
-                                </generic-callout>
+                          <generic-card padding="md" outlineColor="secondary">
+                            <section
+                              class="ai-block"
+                              [attr.aria-labelledby]="'ai-title-' + answer.item.correctionId"
+                            >
+                              <h3 class="ai-title" [id]="'ai-title-' + answer.item.correctionId">
+                                <generic-icon name="bot" [size]="16" label="" />
+                                {{ 'manualCorrection.suggestion.title' | t }}
+                              </h3>
+                              <app-correction-suggestion
+                                [view]="viewOf(answer.item)"
+                                [scale]="answer.item.gradeScale"
+                                [suspect]="isSuspect(answer.item)"
+                              />
+                              <!-- HU96: no date per answer (HU56); the bar has it. -->
+                              @if (answer.item.handedToAi && !answer.graded) {
+                                @if (answer.item.suggestionSettleable) {
+                                  <generic-callout
+                                    tone="info"
+                                    density="compact"
+                                    [live]="false"
+                                    [title]="'manualCorrection.handoff.settleableTitle' | t"
+                                  >
+                                    <p>{{ 'manualCorrection.handoff.settleableBody' | t }}</p>
+                                  </generic-callout>
+                                } @else {
+                                  <generic-callout
+                                    tone="warning"
+                                    density="compact"
+                                    [live]="false"
+                                    [title]="'manualCorrection.handoff.manualTitle' | t"
+                                  >
+                                    <p>{{ handoffBodyOf(answer.item) | t }}</p>
+                                  </generic-callout>
+                                }
                               }
-                            }
-                            @if (!answer.graded) {
-                              @let points = acceptablePoints(answer.item);
-                              @if (points || justificationOf(answer.item)) {
-                                <div class="ai-actions">
-                                  @if (points && canCorrect()) {
-                                    <generic-button
-                                      variant="primary"
-                                      size="sm"
-                                      [disabled]="submitting() !== null"
-                                      (click)="accept(answer.item)"
-                                    >
-                                      {{
-                                        submitting() === answer.item.correctionId
-                                          ? ('manualCorrection.saving' | t)
-                                          : ('manualCorrection.feedback.acceptPoints'
-                                            | t: { points, scale: answer.item.gradeScale })
-                                      }}
-                                    </generic-button>
-                                  }
-                                  @if (justificationOf(answer.item)) {
-                                    <generic-button
-                                      variant="quiet"
-                                      size="sm"
-                                      (click)="useAsBase(answer.item)"
-                                    >
-                                      {{ 'manualCorrection.feedback.useAsBase' | t }}
-                                    </generic-button>
-                                  }
-                                </div>
+                              @if (!answer.graded) {
+                                @let points = acceptablePoints(answer.item);
+                                @if (points || justificationOf(answer.item)) {
+                                  <div class="ai-actions">
+                                    @if (points && canCorrect()) {
+                                      <generic-button
+                                        variant="primary"
+                                        size="sm"
+                                        [disabled]="submitting() !== null"
+                                        (click)="accept(answer.item)"
+                                      >
+                                        {{
+                                          submitting() === answer.item.correctionId
+                                            ? ('manualCorrection.saving' | t)
+                                            : ('manualCorrection.feedback.acceptPoints'
+                                              | t: { points, scale: answer.item.gradeScale })
+                                        }}
+                                      </generic-button>
+                                    }
+                                    @if (justificationOf(answer.item)) {
+                                      <generic-button
+                                        variant="quiet"
+                                        size="sm"
+                                        (click)="useAsBase(answer.item)"
+                                      >
+                                        {{ 'manualCorrection.feedback.useAsBase' | t }}
+                                      </generic-button>
+                                    }
+                                  </div>
+                                }
                               }
-                            }
-                          </section>
+                            </section>
+                          </generic-card>
                         }
                       </div>
 
@@ -914,8 +916,9 @@ interface GroupDeadline {
       }
 
       /*
-       * The bar, the rail and the grade card stay in view under the shell header; the bar is a
-       * rough height, so the rail and the card start below it. Under 70rem nothing sticks but the card.
+       * The bar, the rail and the grade card stay in view under the shell header; the bar height is
+       * measured (4.5rem until then), so the rail and the card start below it. Under 70rem nothing
+       * sticks but the card.
        */
       .focus {
         --bar-top: var(--page-sticky-top, var(--shell-header-height));
@@ -980,13 +983,12 @@ interface GroupDeadline {
         min-width: 0;
       }
 
+      /* A long title wraps instead of being cut, so it can be read at 320px or 200% zoom. */
       .bar-heading h2 {
         margin: 0;
-        overflow: hidden;
         font-size: var(--fs-h3);
         line-height: 1.2;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
       }
 
       /* Both deadlines and the question on one small line, apart from each other. */
@@ -1036,11 +1038,10 @@ interface GroupDeadline {
         display: grid;
         gap: var(--space-2);
         max-height: calc(100dvh - var(--rail-top) - var(--space-4));
-        padding: var(--space-3);
+        /* Not a card: a column with a divider, like the bar above it. */
+        padding-inline-end: var(--space-3);
         overflow-y: auto;
-        background: var(--tpi-surface);
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--radius-card);
+        border-inline-end: 1px solid var(--tpi-border);
       }
 
       .rail-head {
@@ -1084,8 +1085,8 @@ interface GroupDeadline {
 
       .rail-row[aria-current='true'] {
         font-weight: 600;
-        background: color-mix(in srgb, var(--tpi-primary) 14%, var(--tpi-surface));
-        border-color: color-mix(in srgb, var(--tpi-primary) 45%, var(--tpi-border));
+        background: var(--tpi-surface-subtle);
+        border-color: var(--tpi-primary);
       }
 
       .rail-name {
@@ -1271,6 +1272,8 @@ interface GroupDeadline {
 
       .answer-status {
         display: inline-flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         align-items: center;
         gap: var(--space-2);
         margin-inline-start: auto;
@@ -1306,15 +1309,11 @@ interface GroupDeadline {
         flex: none;
       }
 
-      /* HU96: the AI suggestion, then what can be done with it; dashed, since only the professor sees it. */
+      /* HU96: the AI suggestion, then what can be done with it, in a kit card with the secondary outline. */
       .ai-block {
         display: grid;
         gap: var(--space-3);
         min-width: 0;
-        padding: var(--space-3);
-        background: color-mix(in srgb, var(--tpi-secondary) 8%, var(--tpi-surface));
-        border: 1px dashed color-mix(in srgb, var(--tpi-secondary) 55%, var(--tpi-border));
-        border-radius: var(--radius-control);
       }
 
       .ai-title {
@@ -1383,7 +1382,9 @@ interface GroupDeadline {
         .answer-rail {
           position: static;
           max-height: none;
+          padding-inline-end: 0;
           overflow-y: visible;
+          border-inline-end: 0;
         }
 
         .rail-list {
@@ -1521,6 +1522,41 @@ export class ManualCorrectionPageComponent {
         void this.router.navigate(this.gradesCommands(), { replaceUrl: true });
       }
     });
+    // Measure the clamped statement after each render: the toggle only shows when there is more.
+    afterRenderEffect({
+      read: () => {
+        this.activeAnswer();
+        this.statementOpen();
+        const text = this.host.nativeElement.querySelector<HTMLElement>(
+          '.statement-text.is-clamped',
+        );
+        this.statementOverflows.set(!!text && text.scrollHeight > text.clientHeight + 1);
+      },
+    });
+    // The rail and the grade card stick below the bar: follow its real height when it wraps.
+    afterRenderEffect(onCleanup => {
+      this.selectedGroup();
+      const bar = this.host.nativeElement.querySelector<HTMLElement>('.focus-bar');
+      if (!bar || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.barHeight.set(bar.offsetHeight));
+      observer.observe(bar);
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
+  /** The measured height of the bar in px; null until measured, so the CSS estimate applies. */
+  protected readonly barHeight = signal<number | null>(null);
+
+  /** Whether the clamped statement hides lines: measured, since it depends on the width. */
+  protected readonly statementOverflows = signal(false);
+
+  /**
+   * Whether the statement holds code or a text to read, which only show with the whole statement.
+   * @param statement the statement as the backend stores it
+   * @returns true when it has a block beyond its prose
+   */
+  protected hasStatementBlocks(statement: string): boolean {
+    return parseStatementSegments(statement).some(segment => segment.kind !== 'text');
   }
 
   /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
@@ -1682,7 +1718,7 @@ export class ManualCorrectionPageComponent {
   protected readonly statementOpen = signal(false);
 
   /** The view of the rail: every answer (`all`) or only the ones still to grade (`pending`). */
-  protected readonly railFilter = signal('all');
+  protected readonly railFilter = signal<'all' | 'pending'>('all');
 
   /** Free text that narrows the rail to the answers whose student name (or fallback label) matches. */
   protected readonly railQuery = signal('');
@@ -2239,18 +2275,6 @@ export class ManualCorrectionPageComponent {
       });
     }
     return statuses;
-  }
-
-  /**
-   * The statuses behind the +N badge, as the text of its tooltip.
-   * @param statuses all the statuses of the answer
-   * @returns the ones the header does not show, joined
-   */
-  protected moreStatusesOf(statuses: readonly AnswerStatus[]): string {
-    return statuses
-      .slice(1)
-      .map(status => status.text)
-      .join(' · ');
   }
 
   /**

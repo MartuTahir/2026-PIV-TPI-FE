@@ -266,6 +266,13 @@ describe('ManualCorrectionPageComponent', () => {
       expect(backLink(fixture)?.classList.contains('tpi-btn-quiet')).toBe(true);
     });
 
+    it('offers the whole statement only when there is more of it to see', () => {
+      pendingValue.set([answer({ statement: 'Corto', instructions: '' })]);
+
+      // A short statement with no code: nothing hides behind the clamp (jsdom measures no overflow).
+      expect(host(render('content-1')).querySelector('[data-statement-toggle]')).toBeNull();
+    });
+
     it('narrows the rail with the search, ignoring case, and says when nothing matches', () => {
       pendingValue.set([
         answer({ correctionId: 'a' }),
@@ -1536,7 +1543,7 @@ describe('ManualCorrectionPageComponent', () => {
       });
     });
 
-    it('shows one status badge and folds the others into a +N badge', () => {
+    it('shows every status badge, none hidden behind a tooltip', () => {
       pendingValue.set([
         answer({
           dueSoon: true,
@@ -1547,9 +1554,10 @@ describe('ManualCorrectionPageComponent', () => {
 
       const head = host(render('content-1')).querySelector('.answer-head')!;
 
-      expect(head.querySelectorAll('generic-badge').length).toBe(2);
+      expect(head.querySelectorAll('generic-badge').length).toBe(3);
       expect(head.textContent).toContain('Sospechosa');
-      expect(head.textContent).toContain('+2');
+      expect(head.querySelector('app-integrity-flags-badge')).not.toBeNull();
+      expect(head.textContent).not.toContain('+2');
     });
   });
 

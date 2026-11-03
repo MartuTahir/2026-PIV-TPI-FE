@@ -21677,6 +21677,8 @@
     },
     "submissions": {
       "title": "Submissions",
+      "noun": "challenges",
+      "range": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
       "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
       "caption": "Submissions by challenge",
       "search": "Search challenge",
@@ -22815,6 +22817,7 @@
       "filterAll": "All",
       "searchLabel": "Search by student",
       "searchPlaceholder": "Search student",
+      "searchClear": "Clear search",
       "searchEmpty": "No answer matches the search.",
       "legendDone": "Graded",
       "legendPending": "Pending",
@@ -22825,7 +22828,6 @@
       "rowReviewLabel": "{{ name }}, pending, needs review",
       "showStatement": "Show full statement",
       "hideStatement": "Show less",
-      "moreStatuses": "{{ count }} more statuses",
       "teacherDueExplanation": "If you do not grade it before then, the AI does ({{ when }}).",
       "closesBadge": "Closes {{ timeLeft }}",
       "closesExplanation": "Grading closes on {{ when }}."
@@ -22908,9 +22910,7 @@
     },
     "historyErrorTitle": "We could not load the history",
     "refreshState": "Refresh answer status",
-    "refreshingState": "Checking status…",
-    "gradeTitle": "Grade",
-    "gradeRangeHint": "0 to {{ max }}"
+    "refreshingState": "Checking status…"
   },
   "roscoCreator": {
     "title": "El Rosco designer",
