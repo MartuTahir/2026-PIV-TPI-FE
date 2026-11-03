@@ -72,6 +72,19 @@ import {
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import {
+  TOWER_MARK_MODELS,
+  TOWER_MARK_MODELS_BY_STATE,
+  CONTENT_MARK_UNIT,
+  OUTLINE_MAX_SHARE,
+  TOWER_MARK_UNIT,
+  createTowerMark,
+  footprintOutline,
+  tintTower,
+  type TowerMark,
+  type TowerMarkModels,
+  type TowerMarkState,
+} from './tower-state-marks';
 import { fogNodeOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
@@ -724,6 +737,30 @@ export class World3dService {
   // marker, not decoration: it stays when effects are off, and only stops moving with reduced
   // motion.
   private recoveryRings: { ring: THREE.Mesh; phase: number }[] = [];
+  // Result of each node: ring, flag and a floating symbol over a challenge tower (attempt) or a
+  // content chest (read). The states come from the page; the spots are where the nodes stood when
+  // the layout was built.
+  private nodeSpots = new Map<
+    string,
+    {
+      x: number;
+      z: number;
+      rotY: number;
+      half: number;
+      /** Height of the floating symbol, clear of the node's own icon. */
+      signY: number;
+      /** Smallest mark unit: a content node gets smaller marks than a tower. */
+      unit: number;
+      /** A content node has a fixed small size and its props stand clear of the building. */
+      content: boolean;
+      model: THREE.Object3D;
+    }
+  >();
+  private nodeMarks = new Map<string, TowerMark>();
+  private nodeMarkStates = new Map<string, TowerMarkState>();
+  private nodeMarkGeneration = 0;
+  /** Results that arrive before this instant belong to the load, so they appear without playing. */
+  private nodeMarksSettleAt = 0;
   private clouds: THREE.Object3D[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
@@ -2591,6 +2628,8 @@ export class World3dService {
       tick();
     }
 
+    this.clearNodeMarks();
+    this.nodeSpots.clear();
     for (const m of layout.modules) {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
       if (this.isNpcChallenge(m)) continue;
@@ -2618,6 +2657,20 @@ export class World3dService {
           nodeId: m.moduleId,
           model: g,
           adornments: [],
+        });
+      }
+      if (!m.moduleId.startsWith('__')) {
+        const box = new THREE.Box3().setFromObject(g);
+        const size = box.getSize(new THREE.Vector3());
+        this.nodeSpots.set(m.moduleId, {
+          x,
+          z,
+          rotY: m.rotY,
+          half: Math.max(size.x, size.z) / 2,
+          signY: box.max.y + 1.5,
+          unit: TOWER_MARK_UNIT * this.sx,
+          content: false,
+          model: g,
         });
       }
       if (snow) snowStructures.push(g);
@@ -2655,6 +2708,9 @@ export class World3dService {
       }
       tick();
     }
+
+    this.nodeMarksSettleAt = performance.now() + 4000;
+    void this.syncNodeMarks();
 
     if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
 
@@ -2715,6 +2771,19 @@ export class World3dService {
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
       this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
+      const annexBox = new THREE.Box3().setFromObject(g);
+      const annexSize = annexBox.getSize(new THREE.Vector3());
+      this.nodeSpots.set(x.attachmentId, {
+        x: px,
+        z: pz,
+        rotY: g.rotation.y,
+        half: Math.max(annexSize.x, annexSize.z) / 2,
+        signY: Math.max(annexBox.max.y + 1.5, iconY + 1),
+        unit: CONTENT_MARK_UNIT * this.sx,
+        content: true,
+        model: g,
+      });
       this.barrierTargets.set(`attachment:${x.attachmentId}`, {
         id: `attachment:${x.attachmentId}`,
         nodeId: fogNodeOf(x, x.moduleId),
@@ -4260,6 +4329,8 @@ export class World3dService {
         fl.obj.rotation.y += dt * 0.7;
       }
 
+      for (const mark of this.nodeMarks.values()) mark.update(t);
+
       for (const r of this.recoveryRings) {
         const wave = Math.sin(t * 2.4 + r.phase);
         r.ring.scale.setScalar(1 + wave * 0.07);
@@ -4893,6 +4964,87 @@ export class World3dService {
       this.disposeGroup(portal.group);
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
     }
+  }
+
+  /**
+   * Marks the nodes with their result: a challenge tower with its attempt (passed or failed) and
+   * a content node (chest) once read (passed). A node that is not in the map has no mark. Marks
+   * are built once the layout is up and follow the map.
+   * @param states result of each node, by node id
+   */
+  setNodeStates(states: ReadonlyMap<string, TowerMarkState>): void {
+    this.nodeMarkStates = new Map(states);
+    void this.syncNodeMarks();
+  }
+
+  private async syncNodeMarks(): Promise<void> {
+    const generation = this.nodeMarkGeneration;
+    for (const [id, mark] of [...this.nodeMarks]) {
+      if (this.nodeMarkStates.get(id) === mark.state && this.nodeSpots.has(id)) continue;
+      this.removeNodeMark(id, mark);
+    }
+    for (const [id, state] of this.nodeMarkStates) {
+      const spot = this.nodeSpots.get(id);
+      if (!spot || this.nodeMarks.has(id)) continue;
+      const models = await this.loadNodeMarkModels(state);
+      const stale =
+        this.isDestroyed ||
+        generation !== this.nodeMarkGeneration ||
+        this.nodeMarkStates.get(id) !== state ||
+        this.nodeMarks.has(id);
+      if (!models || stale) continue;
+      const unit = spot.content ? spot.unit : Math.max(spot.unit, spot.half);
+      // The halo follows the base of the node and never reaches the next one
+      const outline = footprintOutline(
+        spot.model,
+        { x: spot.x, z: spot.z },
+        spot.rotY,
+        unit,
+        OUTLINE_MAX_SHARE * this.sx,
+      );
+      const mark = createTowerMark(state, models, {
+        unit,
+        signHeight: spot.signY / unit,
+        animate: performance.now() > this.nodeMarksSettleAt,
+        reducedMotion: this.reducedMotion,
+        outline: outline?.points ?? null,
+        clearance: spot.content ? (outline?.radius ?? spot.half / unit) + 0.5 : 0,
+      });
+      mark.group.position.set(spot.x, 0.05, spot.z);
+      mark.group.rotation.y = spot.rotY;
+      this.scene.add(mark.group);
+      this.nodeMarks.set(id, mark);
+      // The cyberpunk skyline animates the materials of its towers: those keep their own look
+      if (state === 'failed' && this.biome !== 'cyberpunk') tintTower(spot.model, true);
+    }
+  }
+
+  private async loadNodeMarkModels(state: TowerMarkState): Promise<TowerMarkModels | null> {
+    const models: TowerMarkModels = {};
+    try {
+      await Promise.all(
+        TOWER_MARK_MODELS_BY_STATE[state].map(async key => {
+          models[key] = await this.assets.load(TOWER_MARK_MODELS[key]);
+        }),
+      );
+    } catch (error: unknown) {
+      if (!isAssetLoadCancelled(error)) this.logger.warn('Could not load the tower marks', error);
+      return null;
+    }
+    return models;
+  }
+
+  private removeNodeMark(id: string, mark: TowerMark): void {
+    this.scene.remove(mark.group);
+    mark.dispose();
+    this.nodeMarks.delete(id);
+    const spot = this.nodeSpots.get(id);
+    if (spot && mark.state === 'failed') tintTower(spot.model, false);
+  }
+
+  private clearNodeMarks(): void {
+    this.nodeMarkGeneration++;
+    for (const [id, mark] of [...this.nodeMarks]) this.removeNodeMark(id, mark);
   }
 
   /** The portals of the layout, after dropping the ones of a previous island. */
@@ -6880,6 +7032,8 @@ export class World3dService {
       (r.ring.material as THREE.Material).dispose();
     }
     this.recoveryRings = [];
+    this.clearNodeMarks();
+    this.nodeSpots.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();
