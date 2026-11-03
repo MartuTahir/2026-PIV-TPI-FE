@@ -84,25 +84,39 @@ export class SurveyCommentsComponent {
   private readonly injector = inject(Injector);
 
   /** Comments there were when a page was asked for, or null: the first new one gets the focus. */
-  private focusFrom: number | null = null;
+  private readonly focusFrom = signal<number | null>(null);
 
   constructor() {
     effect(() => {
+      // All read up front: the effect must wake up when the retry ends, with comments or without.
       const total = this.comments().length;
-      const from = this.focusFrom;
-      if (from === null || total <= from) return;
-      this.focusFrom = null;
-      this.added.set(total - from);
-      // The button the person pressed goes away with the last page: without this the focus falls to the body.
+      const from = this.focusFrom();
+      const failed = this.hasError();
+      const loaded = this.loaded();
+      if (from === null) return;
+      if (failed) {
+        // The retry failed again: its button is back, and a pending focus must not fire on a later load.
+        this.focusFrom.set(null);
+        return;
+      }
+      if (!loaded) return;
+      this.focusFrom.set(null);
+      if (total > from) this.added.set(total - from);
+      // The button the person pressed goes away (with the last page, or while the retry loads): without
+      // this the focus falls to the body. With nothing new it goes to the block, so reading goes on there.
       afterNextRender(
-        () => this.host.nativeElement.querySelectorAll<HTMLElement>('li')[from]?.focus(),
+        () =>
+          (total > from
+            ? this.host.nativeElement.querySelectorAll<HTMLElement>('li')[from]
+            : this.host.nativeElement.querySelector<HTMLElement>('.survey-comments')
+          )?.focus(),
         { injector: this.injector },
       );
     });
   }
 
   protected ask(output: OutputEmitterRef<void>): void {
-    this.focusFrom = this.comments().length;
+    this.focusFrom.set(this.comments().length);
     output.emit();
   }
 }

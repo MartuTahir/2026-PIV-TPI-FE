@@ -96,6 +96,64 @@ describe('SurveyCommentsComponent', () => {
     expect(retried).toBe(1);
   });
 
+  describe('retry of the first page', () => {
+    /** The first page failed, and the person asks again: the button goes away while the retry loads. */
+    async function retryFromError(): Promise<void> {
+      document.body.appendChild(host());
+      setup({ hasError: true, loaded: false });
+      button('Reintentar')?.click();
+      fixture.componentRef.setInput('hasError', false);
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('moves the focus to the first comment and announces how many came when the retry succeeds', async () => {
+      await retryFromError();
+
+      fixture.componentRef.setInput('comments', COMMENTS);
+      fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('loaded', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(host().querySelectorAll('li')[0]);
+      expect(host().querySelector('.tpi-sr-only[role="status"]')?.textContent).toContain(
+        'Opiniones nuevas cargadas: 2',
+      );
+      host().remove();
+    });
+
+    it('moves the focus to the block when the retry succeeds with no comments', async () => {
+      await retryFromError();
+
+      fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('loaded', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(host().querySelector('.survey-comments'));
+      host().remove();
+    });
+
+    it('keeps no pending focus when the retry fails again, so a later load does not steal it', async () => {
+      await retryFromError();
+      fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('hasError', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      fixture.componentRef.setInput('hasError', false);
+      fixture.componentRef.setInput('comments', COMMENTS);
+      fixture.componentRef.setInput('loaded', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(document.body);
+      host().remove();
+    });
+  });
+
   it('keeps the comments already read when a later page failed, and offers the retry', () => {
     setup({ comments: COMMENTS, hasError: true, hasMore: true });
 

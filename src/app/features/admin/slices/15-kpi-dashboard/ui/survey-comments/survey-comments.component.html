@@ -1,4 +1,4 @@
-<section class="survey-comments" aria-labelledby="survey-comments-title">
+<section class="survey-comments" aria-labelledby="survey-comments-title" tabindex="-1">
   <generic-title id="survey-comments-title" [level]="2">
     {{ 'admin.kpiDashboard.comments.title' | t }}
   </generic-title>
@@ -17,7 +17,7 @@
       appearance="plain"
       [description]="'admin.kpiDashboard.comments.error' | t"
       [retryLabel]="'common.actions.retry' | t"
-      (retry)="retry.emit()"
+      (retry)="ask(retry)"
     />
   } @else if (comments().length === 0) {
     <generic-empty-state
