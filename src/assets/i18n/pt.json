@@ -35643,6 +35643,8 @@
       "examMode": "Modo prova",
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",
+      "examNoLives": "Uma prova é feita sem vidas.",
+      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",

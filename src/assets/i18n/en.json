@@ -35634,6 +35634,8 @@
       "examMode": "Exam mode",
       "examTimeMissing": "An exam needs a time per attempt.",
       "examGoToRules": "Set it in Rules",
+      "examNoLives": "An exam is taken without lives.",
+      "examUnitsMissing": "An exam needs at least one whole unit: choose it above.",
       "pickChallenges": "Choose the challenge that unlocks this one",
       "pickUnits": "Choose the unit to complete to enable it",
       "noNode": "No node",

@@ -106,6 +106,17 @@ export function buildArcadeStage(
   return stage;
 }
 
+/**
+ * Seconds the stage plays on its own, a turn and a half: under five, so the motion stops by itself
+ * and needs no pause control (WCAG 2.2.2). A pointer over the icon plays it again.
+ */
+export const ARCADE_PLAY_SECONDS = TURN_SECONDS * 1.5;
+
+/** The moment to draw `elapsed` seconds after the stage started playing, or null once it rests. */
+export function arcadeMoment(elapsed: number): number | null {
+  return elapsed < ARCADE_PLAY_SECONDS ? elapsed : null;
+}
+
 /** Moves the stage to the given moment of its animation, in seconds since it started. */
 export function animateArcadeStage(stage: ArcadeStage, seconds: number): void {
   const turn = (seconds / TURN_SECONDS) * Math.PI * 2;

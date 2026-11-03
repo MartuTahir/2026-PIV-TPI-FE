@@ -346,18 +346,23 @@
                             <generic-status-icon tone="warning" aria-hidden="true" />
                             {{ 'challengeNodeCreate.course.livesWarning' | t }}
                           </p>
+                        } @else if (examOn()) {
+                          <p class="cn-lives-warn" role="status">
+                            {{ 'challengeNodeCreate.course.examNoLives' | t }}
+                          </p>
                         }
                       </div>
                       <div class="cn-lives">
+                        <!-- An exam is taken without lives: the field shows «none» and waits. -->
                         <generic-select
                           [label]="'entityEditor.livesPolicy' | t"
                           [labelHidden]="true"
                           [options]="livesModeOptions()"
-                          [value]="livesMode()"
-                          [disabled]="saving()"
+                          [value]="livesShown()"
+                          [disabled]="saving() || examOn()"
                           (valueChange)="setLivesMode($event)"
                         />
-                        @if (livesMode() !== 'NONE') {
+                        @if (livesShown() !== 'NONE') {
                           <generic-select
                             [label]="
                               (livesMode() === 'RECOVERY'
@@ -423,7 +428,12 @@
                           </button>
                         </p>
                       }
-                      @if (prerequisiteSummary().length === 0) {
+                      <!-- An exam never falls back to «after the previous node»: it asks for a unit. -->
+                      @if (examUnitsMissing()) {
+                        <p class="cn-rule-error" role="alert">
+                          {{ 'challengeNodeCreate.course.examUnitsMissing' | t }}
+                        </p>
+                      } @else if (prerequisiteSummary().length === 0) {
                         <p class="cn-rule-empty">
                           {{ 'challengeNodeCreate.course.ruleAfterPrevious' | t }}
                         </p>

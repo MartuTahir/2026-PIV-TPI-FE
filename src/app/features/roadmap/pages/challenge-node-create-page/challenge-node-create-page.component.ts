@@ -733,13 +733,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ),
     }));
   });
+  /**
+   * What the lives field shows: an exam is taken without lives (the roadmap only accepts the
+   * standard policy on it), so it reads «none» while the choice made before is kept for later.
+   */
+  readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
   /** Taking more lives than a student starts with: some may not have them. */
   readonly livesWarning = computed(
-    () => this.livesMode() === 'STANDARD' && this.livesAmount() > STARTING_LIVES,
+    () => this.livesShown() === 'STANDARD' && this.livesAmount() > STARTING_LIVES,
   );
-  /** The policy the roadmap keeps today (see {@link LivesMode}). */
+  /** The policy the roadmap keeps today (see {@link LivesMode}); an exam takes only the standard. */
   readonly livesPolicy = computed<LivesPolicy>(() =>
-    this.livesMode() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD',
+    this.livesShown() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD',
   );
   readonly prerequisiteIds = signal<readonly string[]>([]);
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
@@ -755,6 +760,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** An exam without time per attempt: the roadmap refuses it. */
   readonly examTimeMissing = computed(
     () => this.examOn() && !this.form.settings().timeLimitMinutes,
+  );
+  /**
+   * An exam without units: it would fall back to «after the previous node», a node rule an exam
+   * does not take. It waits for at least one whole unit instead.
+   */
+  readonly examUnitsMissing = computed(
+    () => this.examOn() && this.prerequisiteUnitIds().length === 0,
   );
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -827,7 +839,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : '';
   });
   readonly courseStepValid = computed(
-    () => !this.windowError() && !this.fromError() && !this.examTimeMissing(),
+    () =>
+      !this.windowError() &&
+      !this.fromError() &&
+      !this.examTimeMissing() &&
+      !this.examUnitsMissing(),
   );
 
   // ---- 4. The content: the quiz of a theoretical challenge, here; a practical one, in its editor.
@@ -1253,7 +1269,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const unlock = this.reviewUnlock();
-    const lives = this.livesMode();
+    const lives = this.livesShown();
     return [
       ...(this.hasWindow()
         ? [

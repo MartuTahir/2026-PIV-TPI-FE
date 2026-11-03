@@ -668,6 +668,58 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.examMode()).toBe(false);
   });
 
+  /** A course with one unit to wait for, and a theoretical challenge ready to be saved as an exam. */
+  function readyExam(): void {
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [],
+      elements: [{ id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false }],
+    } as unknown as ReturnType<typeof page.prerequisiteOptions>);
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+  }
+
+  it('saves an exam with the standard lives, even with recovery chosen before (review of #2125)', async () => {
+    readyExam();
+    page.setLivesMode('RECOVERY');
+    reachReview();
+    page.prerequisiteIds.set(['unit-b']);
+
+    page.setExamMode(true);
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    page.submit();
+    await settle();
+
+    const [, dto] = store.addActivityAt.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', livesPolicy: 'STANDARD' });
+  });
+
+  it('keeps the standard lives when recovery is chosen with the exam already on', () => {
+    readyExam();
+    page.setExamMode(true);
+
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    // Off again, the choice made meanwhile comes back.
+    page.setExamMode(false);
+    expect(page.livesShown()).toBe('RECOVERY');
+    expect(page.livesPolicy()).toBe('RECOVERY');
+  });
+
+  it('asks an exam for at least one whole unit instead of the node before it', () => {
+    readyExam();
+    page.setExamMode(true);
+
+    expect(page.examUnitsMissing()).toBe(true);
+    expect(page.courseStepValid()).toBe(false);
+
+    page.prerequisiteIds.set(['unit-b']);
+    expect(page.examUnitsMissing()).toBe(false);
+    expect(page.courseStepValid()).toBe(true);
+  });
+
   it('adds an existing challenge to the course without creating one or opening its content', async () => {
     page.setSource('existing');
     page.existingId.set('existing-1');

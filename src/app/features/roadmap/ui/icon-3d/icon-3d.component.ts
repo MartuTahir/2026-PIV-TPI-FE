@@ -14,6 +14,7 @@ import {
   type ArcadeStage,
   type SparkShape,
   animateArcadeStage,
+  arcadeMoment,
   buildArcadeStage,
   disposeArcadeStage,
 } from './icon-3d-arcade';
@@ -69,12 +70,14 @@ function prefersReducedMotion(): boolean {
  * feature hands it (the market items). Still by default, drawn once and cached on a 2D canvas to
  * prevent browser WebGL context exhaustion when toggling panels; `animated` turns it on its
  * arcade stage (see icon-3d-arcade.ts) with a frame loop that pauses while the tab is hidden or
- * the icon is out of view, and stays still where the person prefers reduced motion. Disposed
- * cleanly on destroy with forced context loss.
+ * the icon is out of view, rests after a few seconds (a pointer over it plays it again), and stays
+ * still where the person prefers reduced motion. Disposed cleanly on destroy with forced context
+ * loss.
  * Degrades to a blank canvas (no throw) where WebGL isn't available, e.g. jsdom in tests.
  */
 @Component({
   selector: 'app-icon-3d',
+  host: { '(pointerenter)': 'replay()' },
   templateUrl: './icon-3d.component.html',
   styleUrl: './icon-3d.component.css',
 })
@@ -269,10 +272,19 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
     const stage = this.stage;
     const renderer = this.renderer;
     if (!stage || !renderer) return;
-    animateArcadeStage(stage.arcade, (now - this.startedAt) / 1000);
+    // Once it has played, the stage rests in its first pose and the loop ends.
+    const moment = arcadeMoment((now - this.startedAt) / 1000);
+    animateArcadeStage(stage.arcade, moment ?? 0);
     renderer.render(stage.scene, stage.camera);
-    this.frame = requestAnimationFrame(this.tick);
+    if (moment !== null) this.frame = requestAnimationFrame(this.tick);
   };
+
+  /** Plays a resting stage again from the start: a pointer over the icon brings it back. */
+  replay(): void {
+    if (!this.stage || this.frame || prefersReducedMotion()) return;
+    this.startedAt = performance.now();
+    this.syncLoop();
+  }
 
   private stopLoop(): void {
     if (this.frame) {

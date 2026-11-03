@@ -2,8 +2,19 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Icon3dComponent } from './icon-3d.component';
+import { ARCADE_PLAY_SECONDS, arcadeMoment } from './icon-3d-arcade';
 import { buildIconObject, buildPlaceIconObject } from './icon-3d-geometries';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
+
+describe('arcade stage timing (WCAG 2.2.2)', () => {
+  it('plays for less than five seconds and then rests', () => {
+    expect(ARCADE_PLAY_SECONDS).toBeLessThan(5);
+    expect(arcadeMoment(0)).toBe(0);
+    expect(arcadeMoment(1.5)).toBe(1.5);
+    expect(arcadeMoment(ARCADE_PLAY_SECONDS)).toBeNull();
+    expect(arcadeMoment(60)).toBeNull();
+  });
+});
 
 const ICON_KEYS: IconKey[] = [
   'generic_star',
