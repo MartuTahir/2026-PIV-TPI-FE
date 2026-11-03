@@ -137,7 +137,7 @@
   "src/app/features/onboarding/pages/github-link-page/github-link-page.component.css": {
     "font-size": 2
   },
-  "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
+  "src/app/shared/ui/accent-picker/accent-picker.component.css": {
     "color": 10
   },
   "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {

@@ -1,8 +1,8 @@
 @if (currentKind === 'attempts') {
   <generic-input
     type="number"
-    [min]="1"
-    [max]="99"
+    [min]="minimum"
+    [max]="maximum"
     [value]="displayValue !== null ? '' + displayValue : ''"
     [label]="label() || (labelKey | t)"
     [labelHidden]="true"
