@@ -2620,12 +2620,21 @@ describe('ChallengeCreatePageComponent', () => {
       queryParams: Record<string, string> = {},
       challengeId: string | null = null,
       extraProviders: Provider[] = [],
+      catalogType: Challenge['type'] | null = 'PRACTICAL',
     ): Promise<{
       setQuery: (params: Record<string, string>) => void;
       httpMock: HttpTestingController;
     }> {
       TestBed.resetTestingModule();
       serviceStub = new ChallengesServiceStub();
+      // The Engine catalog tells the type of an edited challenge; only a practical one is read from Practical.
+      if (challengeId && catalogType) {
+        serviceStub.catalog.value.set({
+          ...mockCreatedChallenge,
+          id: challengeId,
+          type: catalogType,
+        });
+      }
       teaching = new TeachingOptionsStub();
       teaching.options.set({
         courses: [{ value: 'course-base-1', label: 'Programming' }],
@@ -2896,9 +2905,12 @@ describe('ChallengeCreatePageComponent', () => {
     it('8c) Edición teórica: never asks Practical for the challenge or its grading plan', async () => {
       const id = 'challenge-theoretical-1';
       const theoretical: Challenge = { ...mockCreatedChallenge, id, type: 'THEORETICAL' };
-      const { httpMock } = await setupAiTest({}, id, [
-        { provide: GRADING_PLAN_ENABLED, useValue: true },
-      ]);
+      const { httpMock } = await setupAiTest(
+        {},
+        id,
+        [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+        null,
+      );
       serviceStub.opening.value.set({ opensAt: null });
       vi.spyOn(component, 'navigationChallenge').mockReturnValue(theoretical);
       serviceStub.catalog.value.set(theoretical);
