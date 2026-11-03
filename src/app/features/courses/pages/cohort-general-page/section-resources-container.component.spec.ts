@@ -113,6 +113,7 @@ describe('SectionResourcesContainerComponent', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening: attemptOpening,
+            checkingEntry: signal(false),
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
             canReattach: (): boolean => false,
@@ -1276,6 +1277,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       sectionId: 'unit-1',
       livesPolicy: undefined,
     });
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
     expect(navigate).toHaveBeenCalledTimes(1);
@@ -1328,6 +1331,7 @@ describe('SectionResourcesContainerComponent counted attempts', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening: signal(false),
+            checkingEntry: signal(false),
             isLocked: (): boolean => false,
             canReattach: (): boolean => false,
             entryConfirmation: signal(null),

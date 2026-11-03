@@ -572,6 +572,7 @@ describe('PlayComponent', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening,
+            checkingEntry: signal(false),
             open: vi.fn(),
             isLocked: (): boolean => opening(),
             entryConfirmation: signal(null),
@@ -723,6 +724,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
       expect(navigate).toHaveBeenCalledTimes(1);
@@ -758,6 +761,8 @@ describe('PlayComponent', () => {
       comp.nearTower.set(layout.modules.find(m => m.moduleId === 'u1-a3')!);
       fixture.detectChanges();
       towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
       http.expectOne(req => req.url.endsWith('/eligibility'));

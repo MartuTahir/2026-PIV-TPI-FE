@@ -158,8 +158,11 @@ export class SectionResourcesContainerComponent {
   private readonly challenges = inject(ChallengesService);
   private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
   private readonly visits = inject(VisitService, { optional: true });
-  /** True while the gate + attempt round-trip is in flight. */
-  readonly opening = this.attempts.opening;
+  /**
+   * Shown from the click on: while the gate and the items are read, before any question, and
+   * while the attempt is created, so the student is not left without an answer for seconds.
+   */
+  readonly opening = computed(() => this.attempts.opening() || this.attempts.checkingEntry());
   /**
    * Entry this card asked for. Every section card has this container and the question lives in a
    * shared service, so only the card that asked shows it, and only it drops it when it goes.
