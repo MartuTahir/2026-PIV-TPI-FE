@@ -553,24 +553,21 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-modal')).not.toBeNull();
   });
 
-  it('rejects a second resource upload after one is associated', async () => {
+  it('allows choosing a material type when editing an existing node with content', async () => {
     await open(READY);
     fixture.componentRef.setInput('canAddResource', true);
     fixture.componentRef.setInput('initialNodeType', 'theory');
     component.contentId.set('uploaded-content');
 
     component.title.set('Lectura de prueba');
-    expect(component.materialSourceOptions().every(option => option.disabled)).toBe(true);
-    expect(component.materialSourceOptions()[0]?.disabledReason).toBe(
-      es.entityEditor.singleResourceLimit,
-    );
+    expect(component.offerResourceChoice()).toBe(true);
+    expect(component.materialSourceOptions().every(option => !option.disabled)).toBe(true);
+
     component.setMaterialSource('new');
     fixture.detectChanges();
 
-    expect(component.uploadModalOpen()).toBe(false);
-    expect(component.materialSource()).toBeUndefined();
-    expect(component.resourceLimitError()).toBe(es.entityEditor.singleResourceLimit);
-    expect(text()).toContain(es.entityEditor.singleResourceLimit);
+    expect(component.uploadModalOpen()).toBe(true);
+    expect(component.materialSource()).toBe('new');
   });
 
   it('clears the upload-card selection when its modal closes so it can be opened again', async () => {

@@ -777,12 +777,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly discardConfirmationOpen = signal(false);
 
   /** Offers every resource source when the hosting Courses section can publish it. */
-  readonly offerResourceChoice = computed(
-    () =>
-      this.kind() === 'node' &&
-      this.canAddResource() &&
-      (this.isNew() || this.contentId() === NO_MATERIAL),
-  );
+  readonly offerResourceChoice = computed(() => this.kind() === 'node' && this.canAddResource());
 
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
@@ -819,16 +814,11 @@ export class EntityEditorDialogComponent implements OnInit {
     ];
 
     const titleMissing = !this.title().trim();
-    const resourceAlreadyAssociated = this.hasAssociatedResource();
-    if (!titleMissing && !resourceAlreadyAssociated) return options;
+    if (!titleMissing) return options;
 
     return options.map(option => ({
       ...option,
       disabled: true,
-      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
-      ...(resourceAlreadyAssociated && !this.hostedOnPage()
-        ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
-        : {}),
     }));
   });
 
@@ -1448,13 +1438,17 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Starts the selected inline resource flow without leaving the node drawer. */
   setMaterialSource(value: string | undefined): void {
     if (value !== 'new' && value !== 'link' && value !== 'video' && value !== 'html') return;
-    if (this.hasAssociatedResource()) {
-      this.materialSource.set(undefined);
-      this.resourceLimitError.set(this.i18n.t('entityEditor.singleResourceLimit'));
-      return;
-    }
     if (!this.title().trim()) return;
     this.resourceLimitError.set('');
+    // If a resource is already associated, selecting another material source prepares replacement.
+    if (this.hasAssociatedResource()) {
+      const current =
+        this.visibleResources()[0] ??
+        (this.contentId() !== NO_MATERIAL ? { id: this.contentId(), title: this.title() } : null);
+      if (current) {
+        this.replacingResource.set(current);
+      }
+    }
     // Keep the card selection in sync with the kit while its flow is open.
     // The close/cancel handlers clear it, which lets the same card emit again.
     this.autoSwitched = false;
@@ -1619,6 +1613,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
+    this.replacingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
@@ -1755,6 +1750,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.externalModalOpen.set(false);
     this.autoSwitched = false;
     this.editingResource.set(null);
+    this.replacingResource.set(null);
     this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
@@ -1826,11 +1822,24 @@ export class EntityEditorDialogComponent implements OnInit {
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
+          const replaced = this.replacingResource();
           this.contentId.set(content.id);
           // The published Courses resource is the node's single source of truth. Keeping the raw
           // URL here as well would make the roadmap save two representations of the same resource.
           this.url.set('');
           this.recordPublishedResource(content.id, content.title);
+          if (replaced && replaced.id !== content.id) {
+            service.deleteContent(replaced.id).subscribe({
+              next: () => {
+                this.publishedResources.update(list =>
+                  list.filter(item => item.id !== replaced.id),
+                );
+                this.resourceUploaded.emit(content.title);
+              },
+              error: () => undefined,
+            });
+          }
+          this.replacingResource.set(null);
           this.externalModalOpen.set(false);
           this.autoSwitched = false;
           this.clearMaterialSourceSelection();
