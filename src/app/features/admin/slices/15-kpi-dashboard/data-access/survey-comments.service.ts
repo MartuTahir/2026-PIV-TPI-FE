@@ -8,8 +8,14 @@ import { isCohortId } from '../../../data-access/course-lookup.service';
 
 import { SurveyComment } from './survey-comments.models';
 
-/** Comments asked for at once; T02 answers a plain list with no total, so a full page means "maybe more". */
+/** Comments asked for per request, and shown per step; T02 answers a plain list with no total, so a full page means "maybe more". */
 export const COMMENTS_PAGE_SIZE = 20;
+
+/**
+ * Most pages read for one cohort (1000 comments). shortcut: a cohort with more comments shows only the
+ * newest ones, mixed; upgrade when T02 sends a total or an order that does not tell when.
+ */
+export const MAX_COMMENT_PAGES = 50;
 
 /**
  * Endpoint of the open comments of the survey of a cohort (T02, Cursos). T02 itself answers an empty
@@ -30,7 +36,8 @@ interface CommentItemResponse {
 
 /**
  * The items in a random order. T02 sends the comments newest first, and that order tells which
- * student answered last, so a page is mixed before it is shown.
+ * student answered last, so the whole list is mixed before any of it is shown: mixing each page
+ * would still leave the first page as the newest ones.
  *
  * @param items items to mix
  * @returns a new array with the same items
@@ -45,9 +52,11 @@ function shuffled<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Open comments of the survey of one cohort, read page by page. Provide it where it is used, so the
- * comments live as long as that screen. It keeps what each comment says and the question, never
- * who or when (see {@link SurveyComment}).
+ * Open comments of the survey of one cohort. It reads every page from T02 before showing anything,
+ * mixes the whole list and then reveals it {@link COMMENTS_PAGE_SIZE} at a time without asking again,
+ * so the position of a comment says nothing about when it was written. Provide it where it is used,
+ * so the comments live as long as that screen. It keeps what each comment says and the question,
+ * never who or when (see {@link SurveyComment}).
  */
 @Injectable()
 export class SurveyCommentsService {
@@ -57,25 +66,28 @@ export class SurveyCommentsService {
   private nextPage = 0;
   private inFlight: Subscription | null = null;
 
+  /** Everything read: in arrival order until the last page comes, mixed after. */
+  private read: SurveyComment[] = [];
+
   private readonly commentsState = signal<SurveyComment[]>([]);
   private readonly loadingState = signal(false);
   private readonly errorState = signal(false);
   private readonly moreState = signal(false);
   private readonly loadedState = signal(false);
 
-  /** Comments read so far, each page mixed. */
+  /** Comments shown so far, out of a list that was mixed as a whole. */
   readonly comments = this.commentsState.asReadonly();
 
-  /** Whether a page is on its way. */
+  /** Whether pages are still being read from T02. */
   readonly isLoading = this.loadingState.asReadonly();
 
   /** Whether the last request failed. */
   readonly hasError = this.errorState.asReadonly();
 
-  /** Whether the last page came full, so there may be another one. */
+  /** Whether there are comments read that are not shown yet. */
   readonly hasMore = this.moreState.asReadonly();
 
-  /** Whether the first page of the cohort already arrived. */
+  /** Whether every page of the cohort was read. */
   readonly hasLoaded = this.loadedState.asReadonly();
 
   constructor() {
@@ -92,6 +104,7 @@ export class SurveyCommentsService {
     this.inFlight?.unsubscribe();
     this.cohortId = cohortId;
     this.nextPage = 0;
+    this.read = [];
     this.commentsState.set([]);
     this.errorState.set(false);
     this.moreState.set(false);
@@ -102,14 +115,14 @@ export class SurveyCommentsService {
     }
   }
 
-  /** Asks for the page after the last one read, if the last one came full. */
+  /** Shows the next {@link COMMENTS_PAGE_SIZE} comments of the ones already read. */
   loadMore(): void {
-    if (this.cohortId !== null && this.moreState() && !this.loadingState()) {
-      this.requestNextPage();
+    if (this.moreState()) {
+      this.reveal();
     }
   }
 
-  /** Asks again for the page that failed. */
+  /** Asks again for the page that failed, and goes on from there. */
   retry(): void {
     if (this.cohortId !== null && this.errorState() && !this.loadingState()) {
       this.requestNextPage();
@@ -138,13 +151,24 @@ export class SurveyCommentsService {
   }
 
   private accept(items: CommentItemResponse[]): void {
-    const read = items
+    const page = items
       .map(item => ({ questionText: item.questionText ?? '', text: (item.textValue ?? '').trim() }))
       .filter(comment => comment.text !== '');
-    this.commentsState.update(current => [...current, ...shuffled(read)]);
-    this.moreState.set(items.length >= COMMENTS_PAGE_SIZE);
+    this.read.push(...page);
     this.nextPage++;
+    if (items.length >= COMMENTS_PAGE_SIZE && this.nextPage < MAX_COMMENT_PAGES) {
+      this.requestNextPage();
+      return;
+    }
+    this.read = shuffled(this.read);
     this.loadedState.set(true);
     this.loadingState.set(false);
+    this.reveal();
+  }
+
+  private reveal(): void {
+    const total = Math.min(this.commentsState().length + COMMENTS_PAGE_SIZE, this.read.length);
+    this.commentsState.set(this.read.slice(0, total));
+    this.moreState.set(total < this.read.length);
   }
 }

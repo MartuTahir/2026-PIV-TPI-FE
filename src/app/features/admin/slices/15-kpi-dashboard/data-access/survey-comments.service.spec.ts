@@ -1,13 +1,14 @@
 import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import {
   COMMENTS_PAGE_SIZE,
+  MAX_COMMENT_PAGES,
   SurveyCommentsService,
   surveyCommentsEndpoint,
 } from './survey-comments.service';
@@ -22,6 +23,9 @@ const page = (count: number, from = 0): unknown[] =>
     textValue: `Comentario ${from + index}`,
   }));
 
+/** Number inside the text of a comment: the place it had in the T02 answer, newest first. */
+const arrivalOf = (text: string): number => Number(text.replace('Comentario ', ''));
+
 describe('SurveyCommentsService', () => {
   let get: ReturnType<typeof vi.fn>;
   let service: SurveyCommentsService;
@@ -34,6 +38,8 @@ describe('SurveyCommentsService', () => {
     service = TestBed.inject(SurveyCommentsService);
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   const answer = (...pages: unknown[][]): void => {
     for (const items of pages) get.mockReturnValueOnce(of(items));
   };
@@ -41,6 +47,9 @@ describe('SurveyCommentsService', () => {
   /** Query params of the n-th request made to T02. */
   const paramsOf = (call: number): unknown =>
     (get.mock.calls[call] as [string, { params: unknown }])[1].params;
+
+  /** Texts shown so far, in the order they are shown. */
+  const shown = (): string[] => service.comments().map(comment => comment.text);
 
   it('asks for the first page of the cohort comments without raising a global error toast', () => {
     answer(page(2));
@@ -70,49 +79,72 @@ describe('SurveyCommentsService', () => {
     expect(JSON.stringify(comments)).not.toContain('answer-');
   });
 
-  it('keeps every comment of a page, in whatever order it shows them', () => {
-    answer(page(COMMENTS_PAGE_SIZE));
+  it('reads every page before showing anything, and then shows one page at a time without asking again', () => {
+    answer(page(COMMENTS_PAGE_SIZE), page(COMMENTS_PAGE_SIZE, 20), page(5, 40));
 
     service.load(COHORT);
 
-    const texts = service
-      .comments()
-      .map(comment => comment.text)
-      .sort();
-    const expected = page(COMMENTS_PAGE_SIZE)
-      .map(item => (item as { textValue: string }).textValue)
-      .sort();
-    expect(texts).toEqual(expected);
-  });
-
-  it('offers more only while the last page came full, since the answer has no total', () => {
-    answer(page(COMMENTS_PAGE_SIZE));
-    service.load(COHORT);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect([0, 1, 2].map(paramsOf)).toEqual([
+      { page: 0, size: COMMENTS_PAGE_SIZE },
+      { page: 1, size: COMMENTS_PAGE_SIZE },
+      { page: 2, size: COMMENTS_PAGE_SIZE },
+    ]);
+    expect(service.comments()).toHaveLength(20);
     expect(service.hasMore()).toBe(true);
 
-    answer(page(3, COMMENTS_PAGE_SIZE));
     service.loadMore();
+    expect(service.comments()).toHaveLength(40);
+    expect(service.hasMore()).toBe(true);
+
+    service.loadMore();
+    expect(service.comments()).toHaveLength(45);
     expect(service.hasMore()).toBe(false);
+    expect(get).toHaveBeenCalledTimes(3);
   });
 
-  it('asks for the next page and adds it to the comments already there', () => {
-    answer(page(COMMENTS_PAGE_SIZE), page(3, COMMENTS_PAGE_SIZE));
+  it('mixes the whole list, so the first page shown also holds comments that came on later pages', () => {
+    // With 0 every step swaps with the first place: a mix that moves items across page borders.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    answer(page(COMMENTS_PAGE_SIZE), page(COMMENTS_PAGE_SIZE, 20), page(5, 40));
 
     service.load(COHORT);
-    service.loadMore();
 
-    expect(paramsOf(1)).toEqual({ page: 1, size: COMMENTS_PAGE_SIZE });
-    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE + 3);
+    expect(shown().some(text => arrivalOf(text) >= COMMENTS_PAGE_SIZE)).toBe(true);
+    service.loadMore();
+    service.loadMore();
+    expect(shown().sort()).toEqual(
+      Array.from({ length: 45 }, (_, index) => `Comentario ${index}`).sort(),
+    );
+  });
+
+  it('offers no more when every comment fits in the first page', () => {
+    answer(page(3));
+
+    service.load(COHORT);
+
+    expect(service.hasMore()).toBe(false);
+    service.loadMore();
+    expect(service.comments()).toHaveLength(3);
+  });
+
+  it('stops reading at the page limit, so a cohort cannot ask for pages without end', () => {
+    get.mockReturnValue(of(page(COMMENTS_PAGE_SIZE)));
+
+    service.load(COHORT);
+
+    expect(get).toHaveBeenCalledTimes(MAX_COMMENT_PAGES);
+    expect(service.hasLoaded()).toBe(true);
   });
 
   it('starts over when another cohort is loaded', () => {
-    answer(page(COMMENTS_PAGE_SIZE), page(1));
+    answer(page(COMMENTS_PAGE_SIZE), page(1), page(1));
 
     service.load(COHORT);
     service.load('9a1d4e2f-7b6c-4a8d-8e5f-2b3c4d5e6f7a');
 
     expect(service.comments()).toHaveLength(1);
-    expect(paramsOf(1)).toEqual({ page: 0, size: COMMENTS_PAGE_SIZE });
+    expect(paramsOf(2)).toEqual({ page: 0, size: COMMENTS_PAGE_SIZE });
   });
 
   it('asks for nothing when the id cannot be a cohort id, and shows no comments', () => {
@@ -123,22 +155,24 @@ describe('SurveyCommentsService', () => {
     expect(service.hasMore()).toBe(false);
   });
 
-  it('says it failed and keeps the comments already shown, and a retry asks for the same page again', () => {
+  it('shows nothing while a page failed, and a retry asks for the same page and goes on', () => {
     answer(page(COMMENTS_PAGE_SIZE));
-    service.load(COHORT);
     get.mockReturnValueOnce(throwError(() => new Error('boom')));
 
-    service.loadMore();
+    service.load(COHORT);
 
     expect(service.hasError()).toBe(true);
-    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE);
+    expect(service.hasLoaded()).toBe(false);
+    expect(service.comments()).toEqual([]);
 
     answer(page(2, COMMENTS_PAGE_SIZE));
     service.retry();
 
     expect(paramsOf(2)).toEqual({ page: 1, size: COMMENTS_PAGE_SIZE });
     expect(service.hasError()).toBe(false);
-    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE + 2);
+    expect(service.hasLoaded()).toBe(true);
+    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE);
+    expect(service.hasMore()).toBe(true);
   });
 
   it('is loading while the answer is on its way, and has loaded once it came', () => {
