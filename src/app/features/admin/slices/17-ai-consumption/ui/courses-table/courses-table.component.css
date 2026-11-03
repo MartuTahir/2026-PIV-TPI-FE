@@ -4,6 +4,16 @@
 
 .course-name {
   font-weight: 600;
+  text-decoration: none;
+}
+
+/* The whole row is the target: it lights up in the link color, the name keeps no underline. */
+:host ::ng-deep .courses-table tbody tr {
+  cursor: pointer;
+}
+
+:host ::ng-deep .courses-table tbody tr:hover td {
+  background: var(--tpi-primary-soft, color-mix(in srgb, var(--tpi-primary) 14%, transparent));
 }
 
 .course-name.unnamed {

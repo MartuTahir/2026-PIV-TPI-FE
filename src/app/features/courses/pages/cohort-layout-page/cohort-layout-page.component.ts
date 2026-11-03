@@ -212,6 +212,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 1.25rem;
     }
 
+    /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;

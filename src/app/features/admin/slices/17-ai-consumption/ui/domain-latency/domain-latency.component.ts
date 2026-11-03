@@ -1,15 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericChart,
-  GenericChartPoint,
-  GenericTable,
-  GenericTableColumn,
-  GenericTableRow,
-} from '@2026-p4-fe/ui';
-
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { DomainLatency } from '../../data-access/systems-aggregate';
@@ -18,49 +11,59 @@ const KEY = 'admin.aiConsumption.systems';
 
 /**
  * p50 and p95 latency of each domain with calls, as the service measures them per domain. It is
- * not a distribution: the contract only gives these two percentiles. Two bar charts on the same
- * scale (so p50 and p95 compare at a glance without telling them apart by color) and, as their
- * text alternative, a table with the calls and both percentiles of every domain.
+ * not a distribution: the contract only gives these two percentiles. One row per domain; the bars
+ * under p50 and p95 share one scale (the highest p95), so both compare at a glance, and each has
+ * its own color so they are not told apart by position alone.
  */
 @Component({
   selector: 'app-domain-latency',
   standalone: true,
-  imports: [GenericChart, GenericTable, TPipe],
+  imports: [HelpHintComponent, TPipe],
   template: `
     <section class="domain-latency" aria-labelledby="domain-latency-heading">
-      <h2 id="domain-latency-heading" class="section-title">
-        {{ 'admin.aiConsumption.systems.latencyTitle' | t }}
-      </h2>
-      <div class="charts">
-        <generic-chart
-          type="bar"
-          valueAxis
-          [caption]="'admin.aiConsumption.systems.latencyP50Chart' | t"
-          [data]="p50Points()"
-          [max]="scaleMax()"
-          [valueFormat]="formatNumber"
-          [summaryText]="summary"
-        />
-        <generic-chart
-          type="bar"
-          valueAxis
-          [caption]="'admin.aiConsumption.systems.latencyP95Chart' | t"
-          [data]="p95Points()"
-          [max]="scaleMax()"
-          [valueFormat]="formatNumber"
-          [summaryText]="summary"
-        />
+      <div class="section-head">
+        <h2 id="domain-latency-heading" class="section-title">
+          {{ 'admin.aiConsumption.systems.latencyTitle' | t }}
+        </h2>
+        <app-help-hint [title]="hintTitle()" [steps]="hintSteps()" />
       </div>
-      <generic-table
-        [columns]="columns()"
-        [rows]="rows()"
-        [searchable]="false"
-        [pageSize]="rows().length"
-        [caption]="'admin.aiConsumption.systems.latencyCaption' | t"
-      />
+      <div class="card">
+        <div
+          class="table"
+          role="table"
+          [attr.aria-label]="'admin.aiConsumption.systems.latencyCaption' | t"
+        >
+          <div class="row head" role="row">
+            <span role="columnheader">{{ 'admin.aiConsumption.systems.domain' | t }}</span>
+            <span class="num" role="columnheader">
+              {{ 'admin.aiConsumption.systems.calls' | t }}
+            </span>
+            <span class="num" role="columnheader">{{ 'admin.aiConsumption.systems.p50' | t }}</span>
+            <span class="num" role="columnheader">{{ 'admin.aiConsumption.systems.p95' | t }}</span>
+          </div>
+          @for (row of rows(); track row.domain) {
+            <div class="row" role="row">
+              <span class="name" role="cell">{{ row.domain }}</span>
+              <span class="num" role="cell">{{ row.calls }}</span>
+              <span class="meter" role="cell">
+                <span class="value">{{ row.p50 }}</span>
+                <span class="bar" aria-hidden="true">
+                  <span class="fill" [style.inline-size.%]="row.p50Share"></span>
+                </span>
+              </span>
+              <span class="meter" role="cell">
+                <span class="value">{{ row.p95 }}</span>
+                <span class="bar" aria-hidden="true">
+                  <span class="fill alt" [style.inline-size.%]="row.p95Share"></span>
+                </span>
+              </span>
+            </div>
+          }
+        </div>
+      </div>
     </section>
   `,
-  styleUrl: './domain-latency.component.css',
+  styleUrls: ['../systems-rows.css', './domain-latency.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainLatencyComponent {
@@ -70,45 +73,28 @@ export class DomainLatencyComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
 
-  /** Both charts share the highest p95, so the bars of p50 and p95 are comparable. */
-  protected readonly scaleMax = computed(() =>
-    Math.max(1, ...this.latency().map(item => item.p95)),
-  );
-
-  protected readonly p50Points = computed<GenericChartPoint[]>(() =>
-    this.latency().map(item => ({ label: this.labelOf(item), value: item.p50 })),
-  );
-
-  protected readonly p95Points = computed<GenericChartPoint[]>(() =>
-    this.latency().map(item => ({ label: this.labelOf(item), value: item.p95 })),
-  );
-
-  protected readonly columns = computed<GenericTableColumn[]>(() => {
+  protected readonly hintTitle = computed(() => {
     this.i18n.lang();
-    return [
-      { key: 'domain', header: this.i18n.t(`${KEY}.domain`) },
-      { key: 'calls', header: this.i18n.t(`${KEY}.calls`), align: 'right' },
-      { key: 'p50', header: this.i18n.t(`${KEY}.p50`), align: 'right' },
-      { key: 'p95', header: this.i18n.t(`${KEY}.p95`), align: 'right' },
-    ];
+    return this.i18n.t(`${KEY}.latencyTitle`);
   });
 
-  protected readonly rows = computed<GenericTableRow[]>(() =>
-    this.latency().map(item => ({
-      domain: this.labelOf(item),
-      calls: this.formatNumber(item.calls),
-      p50: this.formatNumber(item.p50),
-      p95: this.formatNumber(item.p95),
-    })),
-  );
-
-  protected readonly formatNumber = (value: number): string => this.regionalFormat.number(value);
-
-  protected readonly summary = (count: number, max: string): string =>
-    this.i18n.t(`${KEY}.chartSummary`, { count, max });
-
-  private labelOf(item: DomainLatency): string {
+  protected readonly hintSteps = computed(() => {
     this.i18n.lang();
-    return this.i18n.t(domainLabelKey(item.domain));
-  }
+    return [1, 2].map(step => this.i18n.t(`${KEY}.hints.latency.step${step}`));
+  });
+
+  protected readonly rows = computed(() => {
+    this.i18n.lang();
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
+    // Both bars share the highest p95, so p50 and p95 are comparable.
+    const top = Math.max(1, ...this.latency().map(item => item.p95));
+    return this.latency().map(item => ({
+      domain: this.i18n.t(domainLabelKey(item.domain)),
+      calls: format.format(item.calls),
+      p50: format.format(item.p50),
+      p95: format.format(item.p95),
+      p50Share: Math.round((item.p50 / top) * 100),
+      p95Share: Math.round((item.p95 / top) * 100),
+    }));
+  });
 }
