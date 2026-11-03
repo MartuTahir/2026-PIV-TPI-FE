@@ -94,13 +94,14 @@ export class NotificationPreferencesService {
   }
 
   /**
-   * Loads current preferences from the backend API.
+   * Loads current preferences from the backend API. Quiet: the channels screen says the failure
+   * itself (`webPreferencesFailed`), so the global toast would tell it twice.
    */
   loadPreferences(): Observable<NotificationPreferencesResponse> {
     this.isLoadingState.set(true);
     return this.http
       .get<NotificationPreferencesResponse>('/notifications/preferences', {
-        context: preferencesContext(),
+        context: preferencesContext(true),
       })
       .pipe(
         tap({
