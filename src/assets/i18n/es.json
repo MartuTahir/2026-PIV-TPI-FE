@@ -24448,7 +24448,8 @@
       "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     },
     "tabBadges": "Insignias",
-    "tabGraph": "Mapa de aprendizaje"
+    "tabGraph": "Mapa de aprendizaje",
+    "tabChest": "Cofre del tesoro"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -36408,5 +36409,66 @@
       "picker": "Abrir calendario",
       "today": "Hoy"
     }
+  },
+  "chestGame": {
+    "title": "El cofre de las parejas",
+    "subtitle": "14 símbolos · 28 cartas · una oportunidad",
+    "rule": "Encontrá una sola pareja para ganar.",
+    "prize": "+{{ coins }} monedas",
+    "loading": "Preparando las cartas…",
+    "preview": "Mirá los símbolos. Cuando quieras, comenzá: vamos a ocultar, barajar y repartir las cartas.",
+    "hiding": "Girando las cartas boca abajo…",
+    "gathering": "Reuniendo las cartas en el centro…",
+    "shuffling": "Barajando las cartas…",
+    "startRetry": "No pudimos barajar las cartas.",
+    "startRetryHint": "Tu intento sigue abierto. Reintentá para repartir sin perder tu oportunidad.",
+    "dealing": "Repartiendo las cartas…",
+    "playing": "Elegí tu primera carta.",
+    "chooseSecond": "Ahora elegí una segunda carta. Solo tenés esta oportunidad.",
+    "pickRetry": "No pudimos registrar tu carta. Volvé a intentar.",
+    "revealing": "Comprobando tu pareja…",
+    "won": "¡Encontraste una pareja!",
+    "lost": "Las cartas no coinciden.",
+    "error": "No pudimos completar la partida.",
+    "errorHint": "Volvé a la isla y abrí el cofre para intentarlo de nuevo.",
+    "board": "Tablero de 28 cartas",
+    "cardBack": "Carta {{ number }}, boca abajo",
+    "cardFace": "Carta {{ number }}: {{ name }}",
+    "begin": "Comenzar",
+    "backToIsland": "Volver a la isla",
+    "wonTitle": "¡Encontraste una pareja!",
+    "wonBody": "El tesoro es tuyo. Podés volver a interactuar con el cofre para jugar otra vez.",
+    "lostTitle": "Esta vez no salió",
+    "lostBody": "Tenías una sola oportunidad. Volvé a interactuar con el cofre para probar con una nueva mezcla.",
+    "prompt": "Cofre de las parejas",
+    "promptHint": "Un intento, una pareja, {{ coins }} monedas.",
+    "interact": "Jugar con el cofre",
+    "rewardConfirmed": "Se acreditaron {{ amount }} monedas a tu cuenta.",
+    "rewardConfirmedWithBalance": "Se acreditaron {{ amount }} monedas a tu cuenta. Saldo actual: {{ balance }}.",
+    "rewardPending": "Acreditando tus monedas en tu cuenta…",
+    "rewardPendingDelayed": "Tu premio quedó registrado y se acreditará en breve.",
+    "rewardFailed": "No se pudieron acreditar las monedas en este momento.",
+    "cooldownActive": "Cofre en recarga. Próximo intento en {{ time }}.",
+    "disabled": "Cofre inactivo en este curso."
+  },
+  "chestSettings": {
+    "title": "Configuración del cofre del tesoro",
+    "intro": "Configura las recompensas y el tiempo de recarga del desafío del cofre para este curso.",
+    "enabled": "Cofre habilitado",
+    "enabledHint": "Permite que los estudiantes encuentren y jueguen el minijuego del cofre en las islas del curso.",
+    "rewardCoins": "Monedas de recompensa al ganar",
+    "rewardCoinsHint": "Cantidad de monedas que gana el estudiante si encuentra la pareja correcta (mínimo 1).",
+    "cooldownHours": "Tiempo base de recarga (horas)",
+    "cooldownHoursHint": "Intervalo base entre intentos (mínimo 1 hora). Cada estudiante tendrá una variación automática del ±25% para no coincidir.",
+    "limitedDuration": "Duración limitada del cofre",
+    "limitedDurationHint": "Si está activo, el cofre expirará si el estudiante no lo abre dentro del plazo establecido.",
+    "expirationHours": "Ventana de disponibilidad (horas)",
+    "expirationHoursHint": "Horas que el cofre permanece disponible para ser abierto antes de expirar.",
+    "infoCalloutTitle": "Aparición y desincronización automática",
+    "infoCalloutBody": "El cofre estará disponible en el mercado de todas las islas del curso. Abrirlo en cualquier isla consume el intento del estudiante. Para que los estudiantes no compartan el mismo horario de desbloqueo, el sistema aplica un desfase determinista continuo (±25%) por estudiante.",
+    "savedToast": "Configuración del cofre guardada correctamente.",
+    "saveError": "No se pudo guardar la configuración del cofre. Revisa tu conexión e intenta nuevamente.",
+    "loadErrorTitle": "Error al cargar la configuración",
+    "loadErrorBody": "No se pudo obtener la configuración actual del cofre."
   }
 }

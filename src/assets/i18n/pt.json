@@ -24448,7 +24448,8 @@
       "emptyBody": "Este grupo ainda não pode ver nenhum roteiro. Atribua pelo menos um a partir da configuração de visibilidade dos roteiros."
     },
     "tabBadges": "Insígnias",
-    "tabGraph": "Mapa de aprendizagem"
+    "tabGraph": "Mapa de aprendizagem",
+    "tabChest": "Baú do tesouro"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -36408,5 +36409,66 @@
       "picker": "Abrir calendário",
       "today": "Hoje"
     }
+  },
+  "chestGame": {
+    "title": "O baú dos pares",
+    "subtitle": "14 símbolos · 28 cartas · uma chance",
+    "rule": "Encontre apenas um par para ganhar.",
+    "prize": "+{{ coins }} moedas",
+    "loading": "Preparando as cartas…",
+    "preview": "Observe os símbolos. Quando quiser, comece: vamos virar, embaralhar e distribuir as cartas.",
+    "hiding": "Virando as cartas para baixo…",
+    "gathering": "Reunindo as cartas no centro…",
+    "shuffling": "Embaralhando as cartas…",
+    "startRetry": "Não foi possível embaralhar as cartas.",
+    "startRetryHint": "Sua tentativa continua aberta. Tente novamente para distribuir as cartas sem perder sua chance.",
+    "dealing": "Distribuindo as cartas…",
+    "playing": "Escolha a primeira carta.",
+    "chooseSecond": "Agora escolha a segunda carta. Você tem apenas esta chance.",
+    "pickRetry": "Não foi possível registrar sua carta. Tente novamente.",
+    "revealing": "Conferindo seu par…",
+    "won": "Você encontrou um par!",
+    "lost": "As cartas não são iguais.",
+    "error": "Não foi possível concluir a rodada.",
+    "errorHint": "Volte à ilha e abra o baú para tentar novamente.",
+    "board": "Tabuleiro de 28 cartas",
+    "cardBack": "Carta {{ number }}, virada para baixo",
+    "cardFace": "Carta {{ number }}: {{ name }}",
+    "begin": "Começar",
+    "backToIsland": "Voltar à ilha",
+    "wonTitle": "Você encontrou um par!",
+    "wonBody": "O tesouro é seu. Interaja com o baú novamente para jogar outra rodada.",
+    "lostTitle": "Não foi desta vez",
+    "lostBody": "Você tinha uma chance. Interaja com o baú novamente para tentar com uma nova mistura.",
+    "prompt": "Baú dos pares",
+    "promptHint": "Uma chance, um par, {{ coins }} moedas.",
+    "interact": "Jogar com o baú",
+    "rewardConfirmed": "{{ amount }} moedas foram creditadas na sua conta.",
+    "rewardConfirmedWithBalance": "{{ amount }} moedas foram creditadas na sua conta. Saldo atual: {{ balance }}.",
+    "rewardPending": "Creditando suas moedas na sua conta…",
+    "rewardPendingDelayed": "Sua recompensa foi registrada e será creditada em breve.",
+    "rewardFailed": "Não foi possível creditar as moedas neste momento.",
+    "cooldownActive": "Baú recarregando. Próxima tentativa em {{ time }}.",
+    "disabled": "Baú inativo neste curso."
+  },
+  "chestSettings": {
+    "title": "Configuração do baú do tesouro",
+    "intro": "Configure as recompensas e o tempo de recarga do desafio do baú para este curso.",
+    "enabled": "Baú habilitado",
+    "enabledHint": "Permite que os alunos encontrem e joguem o minijogo do baú nas ilhas do curso.",
+    "rewardCoins": "Moedas de recompensa ao vencer",
+    "rewardCoinsHint": "Quantidade de moedas que o aluno ganha se encontrar o par correto (mínimo 1).",
+    "cooldownHours": "Tempo base de recarga (horas)",
+    "cooldownHoursHint": "Intervalo base entre tentativas (mínimo 1 hora). Cada aluno terá uma variação automática de ±25% para não coincidir.",
+    "limitedDuration": "Duração limitada do baú",
+    "limitedDurationHint": "Se ativo, o baú expirará se o aluno não abri-lo dentro do prazo definido.",
+    "expirationHours": "Janela de disponibilidade (horas)",
+    "expirationHoursHint": "Horas que o baú permanece disponível para ser aberto antes de expirar.",
+    "infoCalloutTitle": "Aparição e dessincronização automática",
+    "infoCalloutBody": "O baú estará disponível no mercado de todas as ilhas do curso. Abri-lo em qualquer ilha consome a tentativa do estudante. Para evitar que os alunos compartilhem o mesmo horário de desbloqueio, o sistema aplica um atraso determinístico contínuo (±25%) por aluno.",
+    "savedToast": "Configuração do baú salva com sucesso.",
+    "saveError": "Não foi possível salvar a configuração do baú. Verifique sua conexão e tente novamente.",
+    "loadErrorTitle": "Erro ao carregar configuração",
+    "loadErrorBody": "Não foi possível obter a configuração atual do baú."
   }
 }

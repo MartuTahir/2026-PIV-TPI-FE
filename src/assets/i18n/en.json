@@ -24448,7 +24448,8 @@
       "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     },
     "tabBadges": "Badges",
-    "tabGraph": "Learning map"
+    "tabGraph": "Learning map",
+    "tabChest": "Treasure chest"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -36408,5 +36409,66 @@
       "picker": "Open calendar",
       "today": "Today"
     }
+  },
+  "chestGame": {
+    "title": "The matching chest",
+    "subtitle": "14 symbols · 28 cards · one chance",
+    "rule": "Find just one matching pair to win.",
+    "prize": "+{{ coins }} coins",
+    "loading": "Preparing the cards…",
+    "preview": "Look at the symbols. Start when ready: the cards will turn over, shuffle and be dealt again.",
+    "hiding": "Turning the cards face down…",
+    "gathering": "Gathering the cards in the centre…",
+    "shuffling": "Shuffling the cards…",
+    "startRetry": "We couldn't shuffle the cards.",
+    "startRetryHint": "Your attempt is still open. Retry to deal the cards without losing your chance.",
+    "dealing": "Dealing the cards…",
+    "playing": "Choose your first card.",
+    "chooseSecond": "Now choose a second card. This is your only chance.",
+    "pickRetry": "We couldn't register your card. Try again.",
+    "revealing": "Checking your pair…",
+    "won": "You found a matching pair!",
+    "lost": "The cards do not match.",
+    "error": "We could not complete this round.",
+    "errorHint": "Return to the island and open the chest to try again.",
+    "board": "Board of 28 cards",
+    "cardBack": "Card {{ number }}, face down",
+    "cardFace": "Card {{ number }}: {{ name }}",
+    "begin": "Start",
+    "backToIsland": "Return to the island",
+    "wonTitle": "You found a match!",
+    "wonBody": "The treasure is yours. Interact with the chest again to play another round.",
+    "lostTitle": "Not this time",
+    "lostBody": "You had one chance. Interact with the chest again to try a new shuffle.",
+    "prompt": "Matching chest",
+    "promptHint": "One chance, one pair, {{ coins }} coins.",
+    "interact": "Play with the chest",
+    "rewardConfirmed": "{{ amount }} coins have been credited to your account.",
+    "rewardConfirmedWithBalance": "{{ amount }} coins have been credited to your account. Current balance: {{ balance }}.",
+    "rewardPending": "Crediting your coins to your account…",
+    "rewardPendingDelayed": "Your reward has been recorded and will be credited shortly.",
+    "rewardFailed": "Could not credit coins at this time.",
+    "cooldownActive": "Chest cooling down. Next attempt in {{ time }}.",
+    "disabled": "Chest is disabled in this course."
+  },
+  "chestSettings": {
+    "title": "Treasure chest settings",
+    "intro": "Configure rewards and cooldown times for this course's chest challenge.",
+    "enabled": "Chest enabled",
+    "enabledHint": "Allows students to find and play the chest minigame on course islands.",
+    "rewardCoins": "Reward coins on win",
+    "rewardCoinsHint": "Number of coins the student earns if they find the matching pair (minimum 1).",
+    "cooldownHours": "Base cooldown time (hours)",
+    "cooldownHoursHint": "Base interval between attempts (minimum 1 hour). Each student has an automatic ±25% variation to avoid syncing.",
+    "limitedDuration": "Limited chest duration",
+    "limitedDurationHint": "If active, the chest will expire if the student does not open it within the set window.",
+    "expirationHours": "Availability window (hours)",
+    "expirationHoursHint": "Hours the chest remains available to be opened before expiring.",
+    "infoCalloutTitle": "Spawn and automatic desynchronization",
+    "infoCalloutBody": "The chest will be available in the market of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
+    "savedToast": "Chest configuration saved successfully.",
+    "saveError": "Could not save chest configuration. Check your connection and try again.",
+    "loadErrorTitle": "Error loading configuration",
+    "loadErrorBody": "Could not retrieve current chest configuration."
   }
 }
