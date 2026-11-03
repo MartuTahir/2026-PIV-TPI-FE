@@ -144,6 +144,16 @@ describe('SurveyCommentsComponent', () => {
     host().remove();
   });
 
+  it('warns that older comments are left out when the list was cut, and says nothing otherwise', () => {
+    setup({ comments: COMMENTS });
+    expect(text()).not.toContain('1000 más recientes');
+
+    fixture.componentRef.setInput('truncated', true);
+    fixture.detectChanges();
+
+    expect(text()).toContain('1000 más recientes');
+  });
+
   it('leaves the focus alone when the comments change without the person asking for a page', async () => {
     document.body.appendChild(host());
     setup({ comments: COMMENTS, hasMore: true });

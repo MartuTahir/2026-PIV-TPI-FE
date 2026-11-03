@@ -135,6 +135,22 @@ describe('SurveyCommentsService', () => {
 
     expect(get).toHaveBeenCalledTimes(MAX_COMMENT_PAGES);
     expect(service.hasLoaded()).toBe(true);
+    expect(service.isTruncated()).toBe(true);
+  });
+
+  it('says it was cut only when the limit left comments out, and forgets it with another cohort', () => {
+    get.mockReturnValueOnce(of(page(3)));
+    service.load(COHORT);
+    expect(service.isTruncated()).toBe(false);
+
+    get.mockReturnValue(of(page(COMMENTS_PAGE_SIZE)));
+    service.load(COHORT);
+    expect(service.isTruncated()).toBe(true);
+
+    get.mockReset();
+    get.mockReturnValueOnce(of(page(3)));
+    service.load('9a1d4e2f-7b6c-4a8d-8e5f-2b3c4d5e6f7a');
+    expect(service.isTruncated()).toBe(false);
   });
 
   it('starts over when another cohort is loaded', () => {

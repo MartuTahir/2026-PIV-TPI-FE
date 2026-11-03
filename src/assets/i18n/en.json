@@ -11000,7 +11000,8 @@
         "error": "The comments could not be loaded. Check your connection.",
         "moreError": "More comments could not be loaded.",
         "loadMore": "Load more comments",
-        "loadedMore": "New comments loaded: {{ count }}."
+        "loadedMore": "New comments loaded: {{ count }}.",
+        "truncated": "There are more comments than can be read: only the 1000 most recent are shown."
       },
       "empty": {
         "title": "No KPIs",

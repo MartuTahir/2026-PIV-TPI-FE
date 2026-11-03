@@ -4,6 +4,7 @@
   [hasError]="comments.hasError()"
   [hasMore]="comments.hasMore()"
   [loaded]="comments.hasLoaded()"
+  [truncated]="comments.isTruncated()"
   (loadMore)="comments.loadMore()"
   (retry)="comments.retry()"
 />

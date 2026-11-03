@@ -25,6 +25,12 @@
       [description]="'admin.kpiDashboard.comments.empty.description' | t"
     />
   } @else {
+    @if (truncated()) {
+      <generic-callout tone="warning">
+        {{ 'admin.kpiDashboard.comments.truncated' | t }}
+      </generic-callout>
+    }
+
     @if (question()) {
       <p class="question">{{ question() }}</p>
     }

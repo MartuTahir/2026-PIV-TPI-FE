@@ -65,6 +65,9 @@ export class SurveyCommentsComponent {
   /** Whether the first page already arrived, empty or not. */
   readonly loaded = input(false);
 
+  /** Whether older comments were left out because there were more than could be read. */
+  readonly truncated = input(false);
+
   /** The person asks for the next page. */
   readonly loadMore = output<void>();
 

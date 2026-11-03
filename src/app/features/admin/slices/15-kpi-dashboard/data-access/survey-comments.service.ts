@@ -74,6 +74,7 @@ export class SurveyCommentsService {
   private readonly errorState = signal(false);
   private readonly moreState = signal(false);
   private readonly loadedState = signal(false);
+  private readonly truncatedState = signal(false);
 
   /** Comments shown so far, out of a list that was mixed as a whole. */
   readonly comments = this.commentsState.asReadonly();
@@ -89,6 +90,9 @@ export class SurveyCommentsService {
 
   /** Whether every page of the cohort was read. */
   readonly hasLoaded = this.loadedState.asReadonly();
+
+  /** Whether the page limit was reached with T02 still sending full pages, so older comments are left out. */
+  readonly isTruncated = this.truncatedState.asReadonly();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.inFlight?.unsubscribe());
@@ -109,6 +113,7 @@ export class SurveyCommentsService {
     this.errorState.set(false);
     this.moreState.set(false);
     this.loadedState.set(false);
+    this.truncatedState.set(false);
     this.loadingState.set(false);
     if (isCohortId(cohortId)) {
       this.requestNextPage();
@@ -156,10 +161,12 @@ export class SurveyCommentsService {
       .filter(comment => comment.text !== '');
     this.read.push(...page);
     this.nextPage++;
-    if (items.length >= COMMENTS_PAGE_SIZE && this.nextPage < MAX_COMMENT_PAGES) {
+    const full = items.length >= COMMENTS_PAGE_SIZE;
+    if (full && this.nextPage < MAX_COMMENT_PAGES) {
       this.requestNextPage();
       return;
     }
+    this.truncatedState.set(full);
     this.read = shuffled(this.read);
     this.loadedState.set(true);
     this.loadingState.set(false);

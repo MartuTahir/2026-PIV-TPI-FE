@@ -20,6 +20,7 @@ describe('SurveyCommentsBlockComponent', () => {
     hasError: ReturnType<typeof signal<boolean>>;
     hasMore: ReturnType<typeof signal<boolean>>;
     hasLoaded: ReturnType<typeof signal<boolean>>;
+    isTruncated: ReturnType<typeof signal<boolean>>;
     load: ReturnType<typeof vi.fn>;
     loadMore: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
@@ -36,6 +37,7 @@ describe('SurveyCommentsBlockComponent', () => {
       hasError: signal(false),
       hasMore: signal(false),
       hasLoaded: signal(false),
+      isTruncated: signal(false),
       load: vi.fn(),
       loadMore: vi.fn(),
       retry: vi.fn(),
@@ -71,6 +73,7 @@ describe('SurveyCommentsBlockComponent', () => {
     service.hasMore.set(true);
     service.hasLoaded.set(true);
     service.isLoading.set(true);
+    service.isTruncated.set(true);
     fixture.detectChanges();
 
     expect(block().comments()).toEqual([
@@ -79,6 +82,7 @@ describe('SurveyCommentsBlockComponent', () => {
     expect(block().hasMore()).toBe(true);
     expect(block().loaded()).toBe(true);
     expect(block().loading()).toBe(true);
+    expect(block().truncated()).toBe(true);
   });
 
   it('asks the service for more and for a retry when the block does', () => {
