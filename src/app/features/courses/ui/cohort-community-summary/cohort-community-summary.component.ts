@@ -11,6 +11,7 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import {
@@ -73,6 +74,7 @@ interface CommunityStatText {
 })
 export class CohortCommunitySummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly currentUrl = injectCurrentUrl();
 
   /** How the request of the community numbers is doing. */
@@ -111,8 +113,7 @@ export class CohortCommunitySummaryComponent {
     if (!data || data.status === 'NO_DATA') {
       return [];
     }
-    // Reading the locale makes every text below follow the language.
-    const whole = new Intl.NumberFormat(this.i18n.locale());
+
     const missing = (
       reason: 'insufficientSample' | 'noAnswers' | 'unavailable',
     ): Omit<CommunityStatText, 'key' | 'label'> => ({
@@ -122,7 +123,9 @@ export class CohortCommunitySummaryComponent {
     const count = (key: string, value: number | null): CommunityStatText => ({
       key,
       label: this.i18n.t(`${KEYS}.${key}`),
-      ...(value === null ? missing('unavailable') : { value: whole.format(value), hint: '' }),
+      ...(value === null
+        ? missing('unavailable')
+        : { value: this.regionalFormat.number(value), hint: '' }),
     });
     const duration = humanDuration(data.medianFirstResponseSeconds);
     const median: CommunityStatText = {
@@ -130,7 +133,9 @@ export class CohortCommunitySummaryComponent {
       label: this.i18n.t(`${KEYS}.medianFirstResponse`),
       ...(duration
         ? {
-            value: this.i18n.t(`${KEYS}.duration.${duration.unit}`, { count: duration.count }),
+            value: this.i18n.t(`${KEYS}.duration.${duration.unit}`, {
+              count: this.regionalFormat.number(duration.count),
+            }),
             hint: '',
           }
         : missing(medianReason(data.status))),
@@ -146,7 +151,7 @@ export class CohortCommunitySummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.stats()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.stats()?.generatedAt, this.regionalFormat),
   );
 
   /** The line under the title while the section is closed. */

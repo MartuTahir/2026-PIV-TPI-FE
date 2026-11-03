@@ -9,11 +9,11 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCheckbox,
   GenericIcon,
   GenericSpinner,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -37,7 +37,7 @@ export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 export interface ResourceNodeInfo {
   /** Name of the reading node: the teacher's title, which may differ from the file's. */
   readonly name: string;
-  readonly state: 'resolved' | 'available' | 'blocked';
+  readonly state: 'resolved' | 'available' | 'blocked' | 'loading';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
 }
@@ -57,11 +57,11 @@ export interface ResourceEntry {
   selector: 'app-section-resource-list',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCheckbox,
     GenericIcon,
     GenericSpinner,
+    GenericStatusLabel,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
     TPipe,
@@ -72,8 +72,13 @@ export interface ResourceEntry {
         <generic-spinner [label]="'courses.resourceList.loading' | t" />
       </div>
     } @else if (rows().length > 0 || showCompletion()) {
-      <section class="resources" [attr.aria-label]="'courses.resourceList.aria' | t">
-        <h4>{{ 'courses.resourceList.title' | t }}</h4>
+      <section
+        class="resources"
+        [attr.aria-label]="showHeading() ? ('courses.resourceList.aria' | t) : null"
+      >
+        @if (showHeading()) {
+          <h4>{{ 'courses.resourceList.title' | t }}</h4>
+        }
         <ul (mouseleave)="rowFocused.emit(null)">
           @for (row of rows(); track row.key; let isFirst = $first) {
             @let content = row.content;
@@ -95,16 +100,11 @@ export interface ResourceEntry {
                 <span class="resource-heading">
                   @if (info?.state === 'blocked') {
                     <generic-icon name="lock" [size]="16" aria-hidden="true" />
-                  } @else if (info?.state === 'resolved') {
-                    <generic-icon
-                      class="resource-read-icon"
-                      name="check"
-                      [size]="16"
-                      aria-hidden="true"
-                    />
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
+                  } @else if (info?.state === 'loading') {
+                    <span class="resource-title">{{ titleOf(row) }}</span>
                   } @else if (content.type === 'GITHUB_REPO') {
                     <!-- A repository opens its folders under its row, without leaving the page. -->
                     <generic-button
@@ -139,19 +139,6 @@ export interface ResourceEntry {
                   } @else {
                     <span class="resource-title">{{ titleOf(row) }}</span>
                   }
-                  @if (info?.state === 'blocked') {
-                    <generic-badge tone="gold" size="sm" class="resource-status-badge">
-                      {{ 'courses.resourceList.blocked' | t }}
-                    </generic-badge>
-                  } @else if (info?.state === 'resolved') {
-                    <generic-badge tone="success" size="sm" class="resource-status-badge">
-                      {{ 'studentNodeStatus.read' | t }}
-                    </generic-badge>
-                  } @else if (info?.state === 'available') {
-                    <generic-badge tone="neutral" size="sm" class="resource-status-badge">
-                      {{ 'studentNodeStatus.pendingReading' | t }}
-                    </generic-badge>
-                  }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
                 @if (info && info.chips.length) {
@@ -162,17 +149,54 @@ export interface ResourceEntry {
                   />
                 }
               </span>
-              @if (isFirst && showCompletion()) {
-                <generic-checkbox
-                  class="completion-control"
-                  [label]="completionLabel()"
-                  [description]="completionDescription()"
-                  [checked]="completionChecked()"
-                  [disabled]="completionDisabled()"
-                  (checkedChange)="completionRequested.emit()"
-                />
-              }
-              @if (content.type === 'GITHUB_REPO' && info?.state !== 'blocked' && isExpanded(row)) {
+              <span class="resource-side">
+                @if (info?.state === 'blocked') {
+                  <generic-status-label
+                    tone="warning"
+                    [label]="'courses.resourceList.blocked' | t"
+                  />
+                } @else if (info?.state === 'resolved') {
+                  <generic-status-label tone="success" [label]="'studentNodeStatus.read' | t" />
+                } @else if (info?.state === 'available') {
+                  <generic-status-label
+                    tone="neutral"
+                    [label]="'studentNodeStatus.pendingReading' | t"
+                  />
+                  @if (canMarkRead()) {
+                    <!-- Same reading the 3D world registers when the student finishes a chest. -->
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="markingKeys().has(row.key)"
+                      [ariaLabel]="'courses.resourceList.markReadAria' | t: { title: titleOf(row) }"
+                      (click)="markReadRequested.emit(row.key)"
+                    >
+                      {{ 'courses.resourceList.markRead' | t }}
+                    </generic-button>
+                  }
+                } @else if (info?.state === 'loading') {
+                  <generic-status-label
+                    tone="neutral"
+                    [label]="'roadmapNodes.studentStatus.loading' | t"
+                  />
+                }
+                @if (isFirst && showCompletion()) {
+                  <generic-checkbox
+                    class="completion-control"
+                    [label]="completionLabel()"
+                    [description]="completionDescription()"
+                    [checked]="completionChecked()"
+                    [disabled]="completionDisabled()"
+                    (checkedChange)="completionRequested.emit()"
+                  />
+                }
+              </span>
+              @if (
+                content.type === 'GITHUB_REPO' &&
+                info?.state !== 'blocked' &&
+                info?.state !== 'loading' &&
+                isExpanded(row)
+              ) {
                 <app-repository-folder-tree
                   class="repository-contents"
                   [contentId]="content.id"
@@ -205,13 +229,11 @@ export interface ResourceEntry {
       justify-content: flex-start;
       padding-block: 0.75rem;
     }
-    .resources {
-      margin-top: 1rem;
-    }
     h4 {
-      margin: 0 0 0.6rem;
+      margin: 0 0 var(--space-1);
       color: var(--tpi-text);
-      font-size: 0.9rem;
+      font-size: var(--fs-small);
+      font-weight: 600;
     }
     .completion-control {
       justify-self: end;
@@ -221,47 +243,59 @@ export interface ResourceEntry {
     }
     ul {
       display: grid;
-      gap: 0.5rem;
       margin: 0;
       padding: 0;
       list-style: none;
     }
     li.dep-focus,
     li[data-jump='true'] {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
+      border-radius: var(--radius-control);
+      background: var(--bg-surface-alt);
+      box-shadow:
+        var(--space-1) 0 0 var(--bg-surface-alt),
+        calc(-1 * var(--space-1)) 0 0 var(--bg-surface-alt);
     }
     li.dep-prerequisite {
-      border-color: var(--tpi-primary);
+      border-radius: var(--radius-control);
+      background: var(--bg-surface-alt);
     }
-    li.dep-dimmed {
+    /* The rest only fades when there is a dependency to point at. */
+    ul:has(.dep-prerequisite) li.dep-dimmed {
       opacity: 0.7;
     }
     li {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.65rem 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
+      gap: var(--space-3);
+      padding-block: var(--space-3);
+    }
+    li + li {
+      border-block-start: var(--border-width) solid var(--border-subtle);
     }
     .resource-icon {
       display: grid;
       place-items: center;
-      color: var(--tpi-primary);
+      color: var(--tpi-text-secondary);
+    }
+    .resource-side {
+      display: flex;
+      font-size: var(--fs-small);
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-3);
     }
     .resource-copy {
       display: grid;
       min-width: 0;
-      gap: 0.15rem;
+      gap: var(--space-1);
     }
     .resource-title,
     .resource-title-link {
       overflow: hidden;
-      color: var(--tpi-primary);
-      font-weight: 700;
+      color: var(--tpi-text);
+      font-weight: 600;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -273,6 +307,7 @@ export interface ResourceEntry {
     }
     .resource-title-link ::ng-deep .tpi-linkbtn {
       color: var(--tpi-primary);
+      font-weight: 600;
       text-decoration: none;
     }
     .resource-heading {
@@ -286,11 +321,6 @@ export interface ResourceEntry {
       flex: 1 1 auto;
       min-width: 0;
     }
-    .resource-status-badge {
-      margin-left: auto;
-      flex-shrink: 0;
-    }
-    .resource-read-icon,
     .resource-state-label.resource-state-read {
       color: var(--tpi-success);
     }
@@ -335,6 +365,8 @@ export interface ResourceEntry {
 export class SectionResourceListComponent {
   readonly contents = input.required<readonly CourseContent[]>();
   readonly isLoading = input(false);
+  /** Whether the list names itself «Recursos»; off when it is part of a longer list of nodes. */
+  readonly showHeading = input(true);
   /** The rows to show, one per reading node; without it, one row per content. */
   readonly entries = input<readonly ResourceEntry[] | null>(null);
   protected readonly rows = computed<readonly ResourceEntry[]>(
@@ -361,6 +393,11 @@ export class SectionResourceListComponent {
   /** A file, or a YouTube or Vimeo video, to show in the viewer page. */
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
+  /** Whether a pending reading node offers «Marcar como leído» (only a student registers readings). */
+  readonly canMarkRead = input(false);
+  readonly markingKeys = input<ReadonlySet<string>>(new Set());
+  /** Id of the reading node the student marked as read. */
+  readonly markReadRequested = output<string>();
 
   private readonly i18n = inject(I18nPort);
 

@@ -85,8 +85,18 @@ describe('positionGap (XP to the position above)', () => {
     expect(positionGap(rows[2], rows)).toEqual({ kind: 'tied', position: 2 });
   });
 
-  it('returns null when the row above is not in the list', () => {
-    expect(positionGap({ position: 5, xpTotal: 10 }, rows)).toBeNull();
+  it('measures against the closest place shown above in a trimmed list', () => {
+    // A student's list: 1, 2, 3 … 10 … 41.
+    const trimmed = [...rows, { position: 10, xpTotal: 500 }, { position: 41, xpTotal: 120 }];
+    expect(positionGap({ position: 41, xpTotal: 120 }, trimmed)).toEqual({
+      kind: 'behind',
+      position: 10,
+      xp: 380,
+    });
+  });
+
+  it('returns null when no row above is in the list', () => {
+    expect(positionGap({ position: 5, xpTotal: 10 }, [{ position: 7, xpTotal: 5 }])).toBeNull();
   });
 
   describe('in SCORE mode (T-45.11)', () => {

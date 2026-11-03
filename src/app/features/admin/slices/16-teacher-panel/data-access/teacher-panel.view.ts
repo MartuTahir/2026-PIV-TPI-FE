@@ -1,5 +1,9 @@
-import { formatDate } from '@angular/common';
-
+import {
+  FALLBACK_DATE_PATTERN,
+  FALLBACK_DATE_TIME_PATTERN,
+  formatInstant,
+  RegionalFormatService,
+} from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 
@@ -64,8 +68,11 @@ export const UNKNOWN_STUDENT_NAME = 'Alumno sin datos de cuenta';
 /** Students listed per page. */
 export const STUDENT_PAGE_SIZE = 10;
 
-/** Format of every instant on the panel; the numeric pattern does not depend on the locale. */
-const INSTANT_FORMAT = 'dd/MM/yyyy HH:mm';
+/** Default zone used only by pure view helpers when no Angular formatter is supplied by a caller. */
+const DEFAULT_TIME_ZONE = 'America/Argentina/Cordoba';
+
+/** Date formatter supplied by the page so the view stays a pure, testable transformation. */
+type RegionalFormatter = Pick<RegionalFormatService, 'date' | 'dateTime'>;
 
 /** Tone of the status badge of every risk level; no risk is neutral. */
 const RISK_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
@@ -96,19 +103,21 @@ export function riskWords(level: RiskLevel | null, i18n?: I18nPort): string {
 }
 
 /**
- * An instant as dd/MM/yyyy HH:mm in the browser time zone. Without an instant it says there is no
- * activity; one that cannot be read is shown as it arrived, because formatDate would throw and
- * take the whole table down with it.
+ * An instant in the configured regional format. Without an instant it says there is no activity;
+ * one that cannot be read is shown as it arrived.
  */
-export function activityText(instant: string | null, i18n?: I18nPort): string {
+export function activityText(
+  instant: string | null,
+  i18n?: I18nPort,
+  formatter?: RegionalFormatter,
+): string {
   if (!instant) {
     return translatedOr(i18n, 'admin.teacherPanel.noActivity', NO_ACTIVITY_LABEL);
   }
-  try {
-    return formatDate(instant, INSTANT_FORMAT, 'en-US');
-  } catch {
-    return instant;
-  }
+  return (
+    formatter?.dateTime(instant) ??
+    formatInstant(instant, FALLBACK_DATE_TIME_PATTERN, 'es-AR', DEFAULT_TIME_ZONE)
+  );
 }
 
 /** Symbol that goes before the words of every trend. It never travels alone: the words say it. */
@@ -290,6 +299,7 @@ export function buildStudentActions(
   student: StudentActivitySummary,
   studentName: string,
   i18n?: I18nPort,
+  formatter?: RegionalFormatter,
 ): StudentActionItem[] {
   const actions: StudentActionItem[] = [];
 
@@ -374,7 +384,7 @@ export function buildStudentActions(
       action: actionText,
       category: 'session',
       badgeTone: 'neutral',
-      timestamp: activityText(student.lastActivityAt, i18n),
+      timestamp: activityText(student.lastActivityAt, i18n, formatter),
       detail: detailText,
     });
   }
@@ -391,6 +401,7 @@ export function toStudentRows(
   identities: ReadonlyMap<string, StudentIdentity>,
   i18n?: I18nPort,
   livesConfig?: LivesConfig | null,
+  formatter?: RegionalFormatter,
 ): StudentRowView[] {
   const configMaxLives = asMaxLives(livesConfig?.maxLives);
   return students.map(student => {
@@ -418,7 +429,7 @@ export function toStudentRows(
     const levelXp: number | null = student.levelXp ?? null;
 
     const coins = student.coins ?? null;
-    const actions = buildStudentActions(student, name === '' ? unknownName : name, i18n);
+    const actions = buildStudentActions(student, name === '' ? unknownName : name, i18n, formatter);
     const passedText = i18n?.has('admin.teacherPanel.passedPlural')
       ? student.passed === 1
         ? i18n.t('admin.teacherPanel.passedSingle')
@@ -448,8 +459,8 @@ export function toStudentRows(
         : 'primary',
       factorList,
       evolution: evolutionOf(student, i18n),
-      computedAt: activityText(student.riskComputedAt, i18n),
-      lastActivity: activityText(student.lastActivityAt, i18n),
+      computedAt: activityText(student.riskComputedAt, i18n, formatter),
+      lastActivity: activityText(student.lastActivityAt, i18n, formatter),
       attempts: student.attempts,
       passed: student.passed,
       passedText,
@@ -556,32 +567,36 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
  * Returns localized student table columns when an i18n dictionary is active.
  *
  * @param withCourse adds the course of each row, for the panel of the whole platform
+ * @param withLegajo shows the student file id; the users directory keeps the file id from a
+ *   PROFESSOR, so the column is left out for them instead of a column full of dashes
  */
 export function buildStudentTableColumns(
   i18n?: I18nPort,
   withCourse = false,
+  withLegajo = true,
 ): GenericTableColumn[] {
-  if (!i18n?.has('admin.teacherPanel.columns.challenges')) {
-    return withCourse
-      ? [
-          ...STUDENT_TABLE_COLUMNS.slice(0, 2),
-          { key: 'course', header: 'Curso' },
-          ...STUDENT_TABLE_COLUMNS.slice(2),
-        ]
-      : STUDENT_TABLE_COLUMNS;
-  }
+  const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
+  const header = (column: GenericTableColumn): GenericTableColumn =>
+    localized
+      ? { key: column.key, header: i18n.t(`admin.teacherPanel.columns.${column.key}`) }
+      : column;
+  const course: GenericTableColumn = localized
+    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }
+    : { key: 'course', header: 'Curso' };
+  const base = STUDENT_TABLE_COLUMNS.map(header);
   return [
-    { key: 'legajo', header: i18n.t('admin.teacherPanel.columns.legajo') },
-    { key: 'student', header: i18n.t('admin.teacherPanel.columns.student') },
-    ...(withCourse ? [{ key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }] : []),
-    { key: 'challenges', header: i18n.t('admin.teacherPanel.columns.challenges') },
-    { key: 'status', header: i18n.t('admin.teacherPanel.columns.status') },
-    { key: 'gamification', header: i18n.t('admin.teacherPanel.columns.gamification') },
+    ...(withLegajo ? [base[0]] : []),
+    base[1],
+    ...(withCourse ? [course] : []),
+    ...base.slice(2),
   ];
 }
 
 /** Id of the row action that opens the detail of a student. */
 export const DETAIL_ACTION = 'detail';
+
+/** Id of the row action that sends a reminder to one student. */
+export const REMIND_ACTION = 'remind';
 
 /** Row actions of the student table. */
 export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
@@ -589,13 +604,20 @@ export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
 ];
 
 /** Row actions of the student table in the active language. */
-export function buildStudentTableActions(i18n?: I18nPort): GenericTableAction[] {
-  return [
+export function buildStudentTableActions(i18n?: I18nPort, canRemind = false): GenericTableAction[] {
+  const actions: GenericTableAction[] = [
     {
       id: DETAIL_ACTION,
       label: translatedOr(i18n, 'admin.teacherPanel.detailAction', STUDENT_TABLE_ACTIONS[0].label),
     },
   ];
+  if (canRemind) {
+    actions.push({
+      id: REMIND_ACTION,
+      label: translatedOr(i18n, 'admin.teacherPanel.remindAction', 'Enviar recordatorio'),
+    });
+  }
+  return actions;
 }
 
 /** Separator of the course and the student in the row id of the panel of the whole platform. */
@@ -673,15 +695,12 @@ export const COHORT_STATUS_LABELS: Readonly<Record<CohortStatus, string>> = {
   ARCHIVED: 'Finalizado',
 };
 
-const COURSE_DATE_FORMAT = 'dd/MM/yyyy';
-
-/** A date of a cohort as dd/MM/yyyy; one that cannot be read is shown as it arrived. */
-function courseDateText(date: string, locale: string): string {
-  try {
-    return formatDate(date, COURSE_DATE_FORMAT, locale);
-  } catch {
-    return date;
-  }
+/** A date of a cohort; the stored value is a calendar day and must be read in UTC. */
+function courseDateText(date: string, locale: string, formatter?: RegionalFormatter): string {
+  return (
+    formatter?.date(date, 'UTC') ??
+    formatInstant(date, FALLBACK_DATE_PATTERN, locale, 'UTC', FALLBACK_DATE_PATTERN)
+  );
 }
 
 /** What the course name and its status and dates are read from: a cohort of either T02 endpoint. */
@@ -709,12 +728,13 @@ export function cohortStatusAndDates(
   cohort: CohortNameSource,
   locale: string,
   i18n?: I18nPort,
+  formatter?: RegionalFormatter,
 ): string {
   const spanish: string = COHORT_STATUS_LABELS[cohort.status] ?? cohort.status;
   const status = translatedOr(i18n, `admin.teacherPanel.cohortStatus.${cohort.status}`, spanish);
   return (
     `${status} · ` +
-    `${courseDateText(cohort.startDate, locale)} – ${courseDateText(cohort.endDate, locale)}`
+    `${courseDateText(cohort.startDate, locale, formatter)} – ${courseDateText(cohort.endDate, locale, formatter)}`
   );
 }
 
@@ -747,10 +767,11 @@ export function toCourseHeading(
   cohort: CohortNameSource | undefined,
   locale: string,
   i18n?: I18nPort,
+  formatter?: RegionalFormatter,
 ): CourseHeadingView {
   const name = cohort ? cohortName(cohort) : '';
   if (cohort && name !== '') {
-    return { name, detail: cohortStatusAndDates(cohort, locale, i18n) };
+    return { name, detail: cohortStatusAndDates(cohort, locale, i18n, formatter) };
   }
   return {
     name: translatedOr(i18n, 'admin.courseCatalog.unnamed', UNNAMED_COURSE),
@@ -808,8 +829,9 @@ function panelFailureOf(error: unknown): PanelFailure {
       };
     case HTTP_NOT_FOUND:
       return {
-        title: 'Curso no encontrado',
-        message: 'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        title: 'No encontramos este curso en el panel',
+        message:
+          'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
         retryable: false,
       };
     case HTTP_BAD_REQUEST:

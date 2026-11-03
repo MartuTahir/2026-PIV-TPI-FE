@@ -20,8 +20,10 @@ import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-g
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { provideRoadmapEditor } from '../roadmap/embeds';
+import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
+import { courseAuthoringScope } from '../course-calibration/data-access/authoring-scope';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -59,11 +61,15 @@ const redirectLegacyCalibration: RedirectFunction = route =>
     { queryParams: route.queryParams, fragment: route.fragment ?? undefined },
   );
 
+/** Hands the course shell's `:cohortId` to the pages under a nested route. */
+const resolveCohortId = (route: ActivatedRouteSnapshot): string =>
+  route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string;
+
 /**
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent },
+  { path: '', component: CourseListPageComponent, providers: ROADMAP_DATA_PROVIDERS },
   {
     // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
     path: 'subjects',
@@ -173,6 +179,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],
+        // Its own roadmap store: a published repository gets its node, so it is never loose.
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
@@ -184,6 +192,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.repositorySelection.routeTitle'),
         canActivate: [cohortProfessorGuard],
         canDeactivate: [unsavedChangesGuard],
+        // Its own roadmap store: a published repository gets its node, so it is never loose.
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
@@ -215,6 +225,42 @@ export const COURSES_ROUTES: Routes = [
             m => m.ChallengeNodeCreatePageComponent,
           ),
       },
+      // «Añadir a la sección → Subsección»: the form of the side sheet as a page, like the challenge.
+      {
+        path: 'general/sections/:sectionId/subsection/new',
+        title: titleOf('courses.sectionForm.titles.newSubsection'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
+      // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
+      {
+        path: 'general/sections/:sectionId/content/new',
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/content/new',
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',
@@ -223,6 +269,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
             m => m.CourseHtmlPageViewPageComponent,
           ),
+        // «Marcar como leído» registers the reading through the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
@@ -256,6 +304,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
           ),
+        // «Marcar como leído» registers the reading through the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       {
         path: 'repositories/:contentId/file',
@@ -283,24 +333,77 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
-        path: 'my-attempts',
-        title: () => inject(I18nPort).t('courses.nav.myAttempts'),
-        canActivate: [cohortStudentGuard],
-        loadComponent: () =>
-          import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
-            m => m.CohortAttemptsPageComponent,
-          ),
-      },
-      {
+        // NAV-14: "Mi progreso" groups the summary, the attempts, the attendance and the wellbeing
+        // of the course as sections of one tab. The old tabs redirect below.
         path: 'progress',
         title: titleOf('dashboard.studentProgress.title'),
         canActivate: [cohortStudentGuard],
         providers: RANKING_PROVIDERS,
         loadComponent: () =>
-          import('./pages/student-progress-page/student-progress-page.component').then(
-            m => m.StudentProgressPageComponent,
+          import('./pages/student-progress-layout-page/student-progress-layout-page.component').then(
+            m => m.StudentProgressLayoutPageComponent,
           ),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/student-progress-page/student-progress-page.component').then(
+                m => m.StudentProgressPageComponent,
+              ),
+          },
+          {
+            path: 'attempts',
+            title: () => inject(I18nPort).t('courses.nav.myAttempts'),
+            loadComponent: () =>
+              import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
+                m => m.CohortAttemptsPageComponent,
+              ),
+          },
+          {
+            path: 'attendance',
+            title: titleOf('courses.routes.attendance.title'),
+            loadComponent: () =>
+              import('./pages/attendance/attendance-student-layout-page/attendance-student-layout-page.component').then(
+                m => m.AttendanceStudentLayoutPageComponent,
+              ),
+            data: {
+              title: 'courses.routes.attendance.title',
+              description: 'courses.routes.attendance.description',
+            },
+            children: [
+              {
+                path: '',
+                pathMatch: 'full',
+                loadComponent: () =>
+                  import('./pages/attendance/attendance-student-page/attendance-student-page.component').then(
+                    m => m.AttendanceStudentPageComponent,
+                  ),
+              },
+              {
+                path: 'ranking',
+                title: () => inject(I18nPort).t('courses.attendance.ranking.title'),
+                loadComponent: () =>
+                  import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
+                    m => m.AttendanceRankingPageComponent,
+                  ),
+              },
+            ],
+          },
+          {
+            path: 'wellbeing',
+            title: () => inject(I18nPort).t('wellbeing.title'),
+            resolve: { cohortId: resolveCohortId },
+            loadComponent: () =>
+              import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+                m => m.WellbeingPageComponent,
+              ),
+          },
+        ],
       },
+      { path: 'my-attempts', redirectTo: 'progress/attempts' },
+      { path: 'my-attendance', redirectTo: 'progress/attendance' },
+      { path: 'wellbeing', redirectTo: 'progress/wellbeing' },
       {
         // A professor, manager or admin of the course reads the progress of one student. The id is
         // the user id of the student, the one Roadmap, Accounting and Motor call `studentId`.
@@ -433,44 +536,33 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
-        path: 'my-attendance',
-        title: titleOf('courses.routes.attendance.title'),
+        // The student's wallet and inventory of this course.
+        path: 'inventory',
+        title: titleOf('courses.nav.inventory'),
         canActivate: [cohortStudentGuard],
-        loadComponent: () =>
-          import('./pages/attendance/attendance-student-layout-page/attendance-student-layout-page.component').then(
-            m => m.AttendanceStudentLayoutPageComponent,
-          ),
-        data: {
-          title: 'courses.routes.attendance.title',
-          description: 'courses.routes.attendance.description',
-        },
-        children: [
-          {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/attendance/attendance-student-page/attendance-student-page.component').then(
-                m => m.AttendanceStudentPageComponent,
-              ),
-          },
-          {
-            path: 'ranking',
-            title: () => inject(I18nPort).t('courses.attendance.ranking.title'),
-            loadComponent: () =>
-              import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
-                m => m.AttendanceRankingPageComponent,
-              ),
-          },
-        ],
+        resolve: { embeddedCourseId: resolveCohortId },
+        loadChildren: () =>
+          import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
       },
       {
-        path: 'wellbeing',
-        title: () => inject(I18nPort).t('wellbeing.title'),
-        canActivate: [cohortStudentGuard],
+        // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.
+        path: 'ranking',
+        title: titleOf('ranking.page.title'),
+        providers: ROADMAP_DATA_PROVIDERS,
         loadComponent: () =>
-          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
-            m => m.WellbeingPageComponent,
+          import('../ranking/pages/ranking-page/ranking-page.component').then(
+            m => m.RankingPageComponent,
           ),
+      },
+      {
+        path: 'my-ai-credits',
+        title: titleOf('myAiCredits.title'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/my-ai-credits-page/my-ai-credits-page.component').then(
+            m => m.MyAiCreditsPageComponent,
+          ),
+        data: { title: 'myAiCredits.title', description: 'myAiCredits.description' },
       },
       {
         path: 'grades',
@@ -485,18 +577,20 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.grades.description',
         },
       },
+      // The integrity tab became the submissions to review: a saved link keeps working.
+      { path: 'integrity', redirectTo: 'review-queue', pathMatch: 'full' },
       {
-        path: 'integrity',
-        title: titleOf('courses.routes.integrity.title'),
+        path: 'review-queue',
+        title: titleOf('courses.routes.reviewQueue.title'),
         canMatch: [permissionGuard('viewAttemptEvidence')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-integrity-page/cohort-integrity-page.component').then(
-            m => m.CohortIntegrityPageComponent,
+          import('./pages/cohort-review-queue-page/cohort-review-queue-page.component').then(
+            m => m.CohortReviewQueuePageComponent,
           ),
         data: {
-          title: 'courses.routes.integrity.title',
-          description: 'courses.routes.integrity.description',
+          title: 'courses.routes.reviewQueue.title',
+          description: 'courses.routes.reviewQueue.description',
         },
       },
       {
@@ -507,12 +601,12 @@ export const COURSES_ROUTES: Routes = [
         // The queue is the theoretical one: its backend asks for the theoretical correction code.
         canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
             m => m.ManualCorrectionPageComponent,
           ),
         data: {
-          showTheoryNav: false,
           title: 'courses.routes.gradesCorrections.title',
           description: 'courses.routes.gradesCorrections.description',
         },
@@ -734,6 +828,7 @@ export const COURSES_ROUTES: Routes = [
               {
                 // Creating a rubric with the platform AI or another AI (`?mode=ai|external`).
                 path: 'create',
+                providers: [courseAuthoringScope()],
                 title: titleOf('calibrationFlow.routes.create'),
                 canActivate: [
                   cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
@@ -763,6 +858,20 @@ export const COURSES_ROUTES: Routes = [
                   title: 'calibrationFlow.routes.launch',
                   description: 'calibrationFlow.routes.launchDescription',
                 },
+              },
+              {
+                // P3: new test cases written by hand for a published rubric.
+                path: 'cases',
+                providers: [courseAuthoringScope()],
+                title: titleOf('calibrationFlow.newCases.title'),
+                canActivate: [
+                  cohortCapabilityGuard('startCourseCalibration', 'ai-consumption/calibration'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+                    m => m.NewCasesPageComponent,
+                  ),
+                data: { title: 'calibrationFlow.newCases.title' },
               },
               {
                 path: 'history',
@@ -1019,6 +1128,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'settings',
         title: () => inject(I18nPort).t('courses.nav.settings'),
         canActivate: [cohortProfessorGuard],
+        // The settings page clones the cohort roadmap, so it needs the roadmap data port.
+        providers: provideRoadmapEditor(),
         children: [
           {
             path: '',

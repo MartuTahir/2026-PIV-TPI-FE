@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
@@ -337,6 +338,7 @@ export class GoalDetailStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly header = inject(MarketHeaderDataService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   readonly submission = inject(GoalContributionSubmissionService);
   private readonly injector = inject(Injector);
 
@@ -513,7 +515,7 @@ export class GoalDetailStudentPageComponent {
     this.i18n.lang();
     const g = this.goal();
     if (!g) return '';
-    const date = formatGoalDate(g.closesAt, this.i18n.locale());
+    const date = formatGoalDate(g.closesAt, this.format);
     if (g.status !== 'OPEN') {
       // A goal cancelled or funded before its date never closed on that day.
       const left = goalRemainingMs(g);
@@ -554,7 +556,7 @@ export class GoalDetailStudentPageComponent {
     }
     rules.push(this.i18n.t(`${key}.lastPaysRemainder`));
     rules.push(this.i18n.t(`${key}.noWithdraw`));
-    const date = formatGoalDate(g.closesAt, this.i18n.locale());
+    const date = formatGoalDate(g.closesAt, this.format);
     rules.push(
       this.i18n.t(
         g.onFailure === 'FORFEIT' ? `${key}.onFailureForfeit` : `${key}.onFailureRefund`,

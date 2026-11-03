@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,8 +28,9 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import {
@@ -56,6 +56,7 @@ import {
   withoutRetryOptions,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -64,7 +65,6 @@ import {
   refusedValues,
 } from '../../data-access/challenge-refusal';
 import {
-  CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
   dueDateToSend,
   isFutureOpening,
@@ -104,11 +104,19 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeDetailPageComponent implements LeaveConfirmable {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
   private readonly authoringParameters = inject(AuthoringParametersService);
+
+  /** The base XP could not be loaded, which leaves its field blocked. */
+  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
+
+  protected retryXpParameters(): void {
+    this.authoringParameters.reload();
+  }
   private readonly router = inject(Router);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
@@ -118,12 +126,19 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly tab = input<string>();
 
   /** Background resources */
-  readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
-  readonly versionsResource = this.service.getChallengeVersionsResource(() => this.challengeId());
+  // The page shows a failed read of the challenge and of its versions itself.
+  readonly catalogResource = this.service.getChallengeResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
+  readonly versionsResource = this.service.getChallengeVersionsResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
 
   /** Form field signals */
   readonly title = signal<string>('');
-  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal<string>('2');
@@ -164,7 +179,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Opening date shown in the publish choice. */
   readonly scheduledOpeningLabel = computed(() => {
     const opensAt = this.loadedOpensAt();
-    return opensAt ? new Date(opensAt).toLocaleString(this.i18n.lang()) : '';
+    return opensAt ? this.regionalFormat.dateTime(opensAt) : '';
   });
   readonly opensAtError = computed(() => {
     this.i18n.lang();
@@ -412,8 +427,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly descriptionError = computed<string>(() => {
     this.i18n.lang();
     const val = this.description().trim();
-    if (val.length > CHALLENGE_DESCRIPTION_MAX) {
-      return this.i18n.t('challengeForm.validation.descriptionTooLong');
+    if (val.length > DESCRIPTION_HTML_MAX_LENGTH) {
+      return this.i18n.t('challengeCreate.ui.validation.descriptionHtmlTooLong');
     }
     return this.refusal('description', this.description());
   });
@@ -737,7 +752,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     this.successMessage.set(null);
 
     // The callout above the form shows every failure, so the global toast would only repeat it.
-    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const options = { context: skipErrorToast() };
     this.service.updateChallenge(id, payload, options).subscribe({
       next: updated => {
         this.isSubmitting.set(false);

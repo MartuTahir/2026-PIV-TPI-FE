@@ -31,7 +31,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
-import { QuestionEditorPageComponent } from './question-editor-page.component';
+import { LAST_TYPE_KEY, QuestionEditorPageComponent } from './question-editor-page.component';
 
 describe('QuestionEditorPageComponent', () => {
   const getItem = vi.fn();
@@ -129,7 +129,10 @@ describe('QuestionEditorPageComponent', () => {
   const pageText = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
 
   const query = <T extends Element>(selector: string, scope: ParentNode = host()): T => {
-    const element = scope.querySelector<T>(selector);
+    // One form per type visited is kept, the preselected one first and maybe out of sight: look
+    // in the one being written before the rest of the page.
+    const inView = scope === host() ? host().querySelector('.editor-slot:not([hidden])') : null;
+    const element = inView?.querySelector<T>(selector) ?? scope.querySelector<T>(selector);
     if (!element) {
       throw new Error(`Element not found: ${selector}`);
     }
@@ -224,6 +227,7 @@ describe('QuestionEditorPageComponent', () => {
     reloadCategories.mockReset();
     toastSuccess.mockReset();
     toastError.mockReset();
+    localStorage.clear();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
     cohortContext.set(null);
     cohortLoading.set(false);
@@ -294,7 +298,8 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('TRUE_FALSE');
       typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
-      clickButton('Falso', query('.tf-choices'));
+      query<HTMLInputElement>('.tf-choices input[value="false"]').click();
+      fixture.detectChanges();
 
       submitForm();
 
@@ -458,8 +463,7 @@ describe('QuestionEditorPageComponent', () => {
         'No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero.',
       );
       expect(page.workspaceOpen()).toBe(true);
-      expect(page.selectedType()).toBeNull();
-      chooseType('MULTIPLE_CHOICE');
+      expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
       expect(form().statement()).toBe('');
     });
 
@@ -472,6 +476,269 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('save and create another', () => {
+    const footButtons = (): string[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.editor-foot button')).map(button =>
+        (button.textContent ?? '').trim(),
+      );
+
+    /** A true/false question needs only its statement. */
+    const writeClaim = (text = 'A claim'): void => {
+      chooseType('TRUE_FALSE');
+      typeInto(query('generic-textarea textarea'), text);
+    };
+
+    it('is offered before the save when creating', () => {
+      render();
+
+      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra', 'Crear pregunta']);
+    });
+
+    it('is not offered when editing a question', () => {
+      render('7');
+
+      expect(footButtons().some(label => label.includes('crear otra'))).toBe(false);
+    });
+
+    it('saves, says so, and stays on the page without going back to the bank', () => {
+      render();
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps the type and the categories and starts the rest blank', () => {
+      const page = render();
+      writeClaim();
+      page.selectedCategoryIds.set([8]);
+      fixture.detectChanges();
+
+      clickButton('Guardar y crear otra');
+
+      expect(page.selectedType()).toBe('TRUE_FALSE');
+      expect(page.selectedCategoryIds()).toEqual([8]);
+      expect(form().type()).toBe('TRUE_FALSE');
+      expect(form().statement()).toBe('');
+      expect(createItem).toHaveBeenCalledWith(
+        expect.objectContaining({ statement: 'A claim', categoryIds: [8] }),
+        'course-1',
+      );
+    });
+
+    it('keeps what the other types were holding, and clears only the type saved', () => {
+      const page = render();
+      form().statement.set('Left in multiple choice');
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+      fixture.detectChanges();
+
+      expect(page.visitedTypes()).toEqual(['MULTIPLE_CHOICE', 'TRUE_FALSE']);
+      expect(form().statement()).toBe('');
+      chooseType('MULTIPLE_CHOICE');
+      expect(form().statement()).toBe('Left in multiple choice');
+      expect(page.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('does not ask about unsaved changes right after saving, but does once the next one is edited', () => {
+      const page = render();
+      writeClaim();
+      page.selectedCategoryIds.set([7]);
+      fixture.detectChanges();
+
+      clickButton('Guardar y crear otra');
+      fixture.detectChanges();
+
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(page.canLeave('/elsewhere')).toBe(true);
+
+      form().statement.set('The next one');
+      fixture.detectChanges();
+      expect(page.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('moves the focus to the first field of the fresh form', async () => {
+      render();
+      writeClaim();
+      query<HTMLTextAreaElement>('generic-textarea textarea').focus();
+
+      clickButton('Guardar y crear otra');
+      await fixture.whenStable();
+
+      const textarea = query<HTMLTextAreaElement>('generic-textarea textarea');
+      expect(textarea.value).toBe('');
+      expect(document.activeElement).toBe(textarea);
+    });
+
+    it('starts the next one blank even when this one was a copy', () => {
+      const page = render(undefined, '7');
+      expect(page.sourceItem()).not.toBeNull();
+
+      clickButton('Guardar y crear otra');
+
+      expect(page.sourceItem()).toBeNull();
+      expect(form().statement()).toBe('');
+    });
+
+    it('keeps the form as it was, with the problem, when the save fails', () => {
+      createItem.mockReturnValue(throwError(() => badRequest('statement: required')));
+      const page = render();
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+
+      expect(form().statement()).toBe('A claim');
+      expect(page.generalError()).not.toBeNull();
+      expect(toastSuccess).not.toHaveBeenCalled();
+    });
+
+    it('remembers the type for the next new question', () => {
+      render();
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+
+      expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('TRUE_FALSE');
+    });
+
+    it('leaves the plain save going back to the bank', () => {
+      render();
+      writeClaim();
+
+      submitForm();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 99 },
+      });
+    });
+  });
+
+  describe('Ctrl/Cmd + Enter saves', () => {
+    const press = (init: KeyboardEventInit): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      document.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    const claim = (): void => {
+      chooseType('TRUE_FALSE');
+      typeInto(query('generic-textarea textarea'), 'A claim');
+    };
+
+    it('saves with Ctrl + Enter, as the plain save does', () => {
+      render();
+      claim();
+
+      const event = press({ ctrlKey: true });
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
+      expect(navigateSpy).toHaveBeenCalled();
+    });
+
+    it('saves with Cmd + Enter', () => {
+      render();
+      claim();
+
+      press({ metaKey: true });
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores Enter alone and other keys with Ctrl', () => {
+      render();
+      claim();
+
+      press({});
+      press({ ctrlKey: true, key: 's' });
+
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('ignores a key press another handler already took', () => {
+      render();
+      claim();
+      const early = (e: Event): void => e.preventDefault();
+      document.addEventListener('keydown', early, { capture: true });
+
+      press({ ctrlKey: true });
+
+      document.removeEventListener('keydown', early, { capture: true });
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('ignores a key press that confirms an IME composition', () => {
+      render();
+      claim();
+
+      press({ ctrlKey: true, isComposing: true });
+
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('ignores Enter pressed inside an open menu or listbox', () => {
+      render();
+      claim();
+      const menu = document.createElement('div');
+      menu.setAttribute('role', 'menu');
+      const item = document.createElement('button');
+      menu.appendChild(item);
+      document.body.appendChild(menu);
+
+      item.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      menu.remove();
+
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('does not save twice while a save is running', () => {
+      createItem.mockReturnValue(new Subject<TheoryItem>());
+      render();
+      claim();
+
+      press({ ctrlKey: true });
+      press({ ctrlKey: true });
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing while a dialog is open over the panel', () => {
+      const page = render('7');
+      form().statement.set('Edited');
+      page.isDeleteModalOpen.set(true);
+      fixture.detectChanges();
+
+      press({ ctrlKey: true });
+
+      expect(previewImpact).not.toHaveBeenCalled();
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('names the shortcut for the save button', () => {
+      const page = render();
+
+      expect(saveButton().getAttribute('aria-describedby')).toBeTruthy();
+      expect(page.shortcutKeys).toMatch(/Enter$/);
     });
   });
 
@@ -491,8 +758,9 @@ describe('QuestionEditorPageComponent', () => {
 
         expect(query('.editor-body', card).querySelector('app-theory-item-form')).not.toBeNull();
         expect(foot.querySelector('app-theory-item-form')).toBeNull();
-        // Cancel and, when editing, the retirement on the left; the save on the right.
-        expect(foot.querySelectorAll('button')).toHaveLength(itemId ? 3 : 2);
+        // Cancel and, when editing, the retirement on the left; on the right the save, which a new
+        // question has beside "save and create another".
+        expect(foot.querySelectorAll('button')).toHaveLength(3);
       });
 
       it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
@@ -512,15 +780,56 @@ describe('QuestionEditorPageComponent', () => {
       });
     }
 
-    it('starts a new question without a type: the professor picks it in the panel', () => {
+    it('starts a new question as multiple choice, with its form in sight, and the panel still offers every type', () => {
       const page = render();
 
-      expect(page.selectedType()).toBeNull();
-      expect(host().querySelector('app-theory-item-form')).toBeNull();
+      expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
+      expect(form().type()).toBe('MULTIPLE_CHOICE');
       expect(page.typeChoices()).toHaveLength(12);
-      // The first page holds the six most used; none is marked yet.
+      // The first page holds the six most used; the preselected one is marked.
       expect(rows()).toHaveLength(6);
-      expect(rows().every(row => row.getAttribute('aria-pressed') === 'false')).toBe(true);
+      expect(rows().filter(row => row.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    });
+
+    it('starts a new question as the last type the professor created', () => {
+      localStorage.setItem(LAST_TYPE_KEY, 'TRUE_FALSE');
+
+      const page = render();
+
+      expect(page.selectedType()).toBe('TRUE_FALSE');
+      expect(form().type()).toBe('TRUE_FALSE');
+    });
+
+    it('falls back to multiple choice when the remembered type is not one it can write', () => {
+      localStorage.setItem(LAST_TYPE_KEY, 'NOT_A_TYPE');
+
+      expect(render().selectedType()).toBe('MULTIPLE_CHOICE');
+    });
+
+    it('remembers the type of a question once it is created, not when it is only picked', () => {
+      render();
+      chooseType('TRUE_FALSE');
+      expect(localStorage.getItem(LAST_TYPE_KEY)).toBeNull();
+      typeInto(query('generic-textarea textarea'), 'A claim');
+
+      submitForm();
+
+      expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('TRUE_FALSE');
+    });
+
+    it('keeps the type of an existing question whatever was remembered', () => {
+      localStorage.setItem(LAST_TYPE_KEY, 'TRUE_FALSE');
+
+      expect(render('7').selectedType()).toBe('MULTIPLE_CHOICE');
+    });
+
+    it('keeps the type of the question a new one is copied from', () => {
+      localStorage.setItem(LAST_TYPE_KEY, 'TRUE_FALSE');
+
+      const page = render(undefined, '7');
+
+      expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
+      expect(form().statement()).toBe('What does HTTP stand for?');
     });
 
     it('shows the form of the picked type and marks it in the panel', () => {
@@ -692,7 +1001,8 @@ describe('QuestionEditorPageComponent', () => {
       );
       expect(pageText()).not.toContain('HU10');
       expect(pageText()).not.toContain('inmutable');
-      expect(buttonsWithText('Guardar como v2')).toHaveLength(1);
+      expect(buttonsWithText('Guardar cambios')).toHaveLength(1);
+      expect(pageText()).not.toContain('Guardar como v2');
     });
   });
 
@@ -1409,7 +1719,23 @@ describe('QuestionEditorPageComponent', () => {
       expect(buttonsWithText('Dar de baja')).toHaveLength(1);
       const trigger = fixture.debugElement.query(By.css('generic-button.delete-action'))
         .componentInstance as GenericButton;
-      expect(trigger.variant()).toBe('danger');
+      // Quiet, not a solid red button: 'Guardar cambios' stays the only primary action.
+      expect(trigger.variant()).toBe('ghost');
+      expect(trigger.destructive()).toBe(true);
+    });
+
+    it('keeps the categories row in the flow: heading, counter, chips and penalty, no magic offsets', () => {
+      render();
+      chooseType('TRUE_FALSE');
+
+      const trail = query<HTMLElement>('app-theory-item-form .editor-categories');
+      expect(trail.parentElement?.tagName.toLowerCase()).toBe('app-theory-item-form');
+      expect(trail.querySelector('.picker-head .picker-heading')).not.toBeNull();
+      expect(trail.querySelector('.picker-head .picker-count')).not.toBeNull();
+      expect(trail.querySelectorAll('generic-filter-chips button').length).toBeGreaterThan(0);
+      // The penalty is its own row in the answer column, not placed beside the categories.
+      const penalty = query<HTMLElement>('.item-form-answer .tf-penalty generic-checkbox');
+      expect(trail.contains(penalty)).toBe(false);
     });
 
     it('asks for confirmation before deleting, with the kit confirmation and no emoji', () => {
@@ -1954,7 +2280,9 @@ describe('QuestionEditorPageComponent', () => {
       Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
 
     it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
-      getItem.mockReturnValue(of(CRITERIA_ITEM));
+      // The criteria are shown only when the AI corrects the question: a course with AI, switch on.
+      cohortContext.set({ id: 'course-1', aiEnabled: true });
+      getItem.mockReturnValue(of({ ...CRITERIA_ITEM, aiCorrection: true }));
       previewImpact.mockReturnValue(of(RECALCULATION));
       updateItem.mockReturnValue(of(SAVED));
       render('7');

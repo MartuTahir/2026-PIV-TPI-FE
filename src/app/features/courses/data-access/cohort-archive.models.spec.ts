@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { formatInstantDay } from '../../../core/format';
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import {
@@ -9,10 +10,13 @@ import {
 } from './cohort-archive.models';
 
 const i18n = spanishI18n();
+const dateFormatter = (locale = 'es-AR'): { date: (value: string) => string } => ({
+  date: (value: string): string => formatInstantDay(value, locale) ?? value,
+});
 
 /** Spanish copy of the archive error, as the page shows it. */
 function archiveErrorMessage(error: unknown): string {
-  const message = toMessage(error);
+  const message = toMessage(error, dateFormatter());
   return i18n.t(message.key, message.params);
 }
 
@@ -79,8 +83,8 @@ describe('cohort archive models', () => {
       pendingCount: 3,
       oldestPendingAt: '2026-10-08T14:30:00Z',
     });
-    expect(toMessage(error, 'es-AR').params?.['date']).toBe('08/10/2026');
-    expect(toMessage(error, 'en').params?.['date']).toBe('10/08/2026');
+    expect(toMessage(error, dateFormatter('es-AR')).params?.['date']).toBe('08/10/2026');
+    expect(toMessage(error, dateFormatter('en')).params?.['date']).toBe('10/08/2026');
   });
 
   it('tells how many evaluations wait for a grade when the evaluator gives no date', () => {

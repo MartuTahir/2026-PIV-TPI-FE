@@ -100,8 +100,10 @@ export interface QuizQuestionRow {
   pointsInput: string;
   pointsError: string;
   locked: boolean;
+  /** Question pool: the points are not typed (every question is worth the same), so the field is left out. */
+  pointsHidden?: boolean;
+  /** Question pool: an open question, which the draw cannot hold. */
+  excludedFromDraw?: boolean;
   /** Created or edited here: saving it writes to the bank. */
   pendingBankWrite: boolean;
-  /** The arcade cannot show it whole (long text or a code block): the student gets the classic view (D-D, 6.3). */
-  classicOnly: boolean;
 }

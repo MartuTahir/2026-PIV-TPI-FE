@@ -1,4 +1,6 @@
+import { supportedLocale } from '../../../core/format';
 import { CohortSummary, DashboardDataStatus } from './cohort-dashboard.models';
+import type { RegionalFormatService } from '../../../core/format';
 
 /** What the enrollment card shows. Every number is a count the backend sent, never recalculated. */
 export interface CohortEnrollmentView {
@@ -78,19 +80,18 @@ function attendanceAverage(
 
 /**
  * @param instant moment a service read its numbers, as ISO-8601
- * @param locale BCP 47 tag of the active language
+ * @param format regional formatter backed by the active system settings
  * @returns the moment written for the language, or an empty text when it is missing or invalid
  */
-export function formatGeneratedAt(instant: string | undefined, locale: string): string {
+export function formatGeneratedAt(
+  instant: string | undefined,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = instant ? new Date(instant) : null;
   if (!date || Number.isNaN(date.getTime())) {
     return '';
   }
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    hourCycle: 'h23',
-  }).format(date);
+  return format.dateTime(instant);
 }
 
 /**
@@ -100,7 +101,8 @@ export function formatGeneratedAt(instant: string | undefined, locale: string): 
  * @returns the percent with at most one decimal, in the format of the language
  */
 export function formatPercent(percent: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-    percent / 100,
-  );
+  return new Intl.NumberFormat(supportedLocale(locale), {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(percent / 100);
 }

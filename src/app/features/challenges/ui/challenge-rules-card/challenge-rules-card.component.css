@@ -33,7 +33,8 @@
   border: 0;
 }
 
-.ai-retry {
+.ai-retry,
+.xp-retry {
   margin-left: var(--space-1);
 }
 
@@ -64,13 +65,9 @@
   opacity: 0.5;
 }
 
-/* The cap as a warning, or the error when the time adds up to zero. */
+/* The error when the time adds up to zero; empty, it takes no room. */
 .time-note {
   margin: 0;
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
-}
-
-.time-note.is-error {
   color: var(--tpi-danger);
+  font-size: var(--fs-small);
 }

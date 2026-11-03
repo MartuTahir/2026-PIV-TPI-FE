@@ -1,17 +1,24 @@
 <section class="page" aria-labelledby="course-ai-title">
-  <header class="header">
-    <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
-    <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
-  </header>
+  <app-course-ai-header [withSwitches]="scope()?.kind === 'course'" />
 
   @if (scope(); as courseScope) {
     @if (courseScope.kind === 'course') {
-      <app-course-ai-settings />
       <app-course-ai-section-nav [cohortId]="courseScope.courseId" [active]="section" />
     }
     @if (section === 'providers') {
-      <app-llm-providers-panel [scope]="mine" />
-      <app-my-keys-consumption />
+      @if (consumptionFailed()) {
+        <generic-callout tone="danger" density="compact">
+          <p>{{ 'courses.aiSettings.consumption.loadError' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="myKeys?.reload()">
+            {{ 'admin.llm.common.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      <app-llm-providers-panel
+        [scope]="mine"
+        [spentByKey]="spentByKey()"
+        (changed)="myKeys?.reload()"
+      />
     } @else if (isAdmin()) {
       <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
     } @else if (courseScope.kind === 'course') {

@@ -60,6 +60,8 @@ export class GitLinkService {
     return this.http.post<GitLinkResponse, GitLinkCallbackRequest>(
       API.gitLinkCallback(provider),
       body,
+      // Its only caller, the callback page, explains every failure: inline or in the list notice.
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

@@ -30,7 +30,7 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
- * the corrections action, searchable submissions dropdown, export button and the cards/list toggle on the first row.
+ * the searchable submissions dropdown, export button and the cards/list toggle on the first row.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
@@ -118,10 +118,29 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
         }
 
         <div class="actions">
-          @if (correctionsLink(); as link) {
-            <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
-              <generic-icon name="edit" [size]="14" label="" />
-              {{ 'courses.grades.toolbar.corrections' | t }}
+          @if (reviewQueueLink(); as link) {
+            <a
+              genericButton
+              variant="gold"
+              size="sm"
+              class="button-content"
+              [routerLink]="link"
+              [queryParams]="challengeId() ? { challengeId: challengeId() } : null"
+            >
+              <generic-icon name="alert" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.reviewQueue' | t }}
+            </a>
+          }
+          @if (recalculationLink(); as link) {
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              class="button-content"
+              [routerLink]="link"
+            >
+              <generic-icon name="calculator" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.recalculate' | t }}
             </a>
           }
           @if (submissionItems().length) {
@@ -233,8 +252,10 @@ export class CohortGradesToolbarComponent {
   readonly groupOptions = input.required<GenericSelectOption[]>();
   /** Challenge options, the first one meaning "every challenge"; hidden when there are no challenges. */
   readonly challengeOptions = input.required<GenericSelectOption[]>();
-  /** Link to the manual correction queue; null hides it (only professors may correct). */
-  readonly correctionsLink = input<string | null>(null);
+  /** Link to the submissions to review of the course; null hides it (only who may read attempt evidence). */
+  readonly reviewQueueLink = input<string | null>(null);
+  /** Link to recalculate the grades of the challenge the toolbar filters; null hides it. */
+  readonly recalculationLink = input<string | null>(null);
   /** One entry per challenge, to open its submission tracking; empty hides the menu. */
   readonly submissionItems = input<GenericMenuItem[]>([]);
   /** False when the filters leave no student, so there is nothing to export. */

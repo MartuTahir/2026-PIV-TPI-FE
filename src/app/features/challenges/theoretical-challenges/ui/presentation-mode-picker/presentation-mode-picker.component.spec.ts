@@ -86,7 +86,7 @@ describe('PresentationModePickerComponent', () => {
     expect(walkway.world()).toBe('SNOW');
   });
 
-  it('disables the arcade card and shows why when the quiz cannot be played there (D-D)', () => {
+  it('disables the arcade card and shows why when the caller gives a reason', () => {
     fixture = TestBed.createComponent(PresentationModePickerComponent);
     fixture.componentRef.setInput('blockedReason', 'Solo modo Clásico');
     fixture.detectChanges();
@@ -97,6 +97,19 @@ describe('PresentationModePickerComponent', () => {
     expect(host.querySelector('.mode-option.blocked .mode-description')?.textContent).toContain(
       'Solo modo Clásico',
     );
+  });
+
+  it('previews the student pet and updates its chosen color when it arrives', () => {
+    render();
+    const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+      .componentInstance as ArcadeWalkwayComponent;
+    fixture.componentRef.setInput('pet', { kind: 'DRONE' });
+    fixture.detectChanges();
+    expect(walkway.pet()).toEqual({ kind: 'DRONE' });
+
+    fixture.componentRef.setInput('pet', { kind: 'ROBOT', color: 'B' });
+    fixture.detectChanges();
+    expect(walkway.pet()).toEqual({ kind: 'ROBOT', color: 'B' });
   });
 
   it('keeps the arcade card enabled when no reason is given', () => {

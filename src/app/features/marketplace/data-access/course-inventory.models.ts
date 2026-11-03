@@ -1,4 +1,4 @@
-import { formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import {
   BackendInventoryItem,
@@ -48,6 +48,7 @@ const STATUS_ORDER: Record<BackendItemStatus, number> = {
  */
 export function toCourseInventoryView(
   i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'date'>,
   items: readonly BackendInventoryItem[],
 ): CourseInventoryItemView[] {
   return [...items]
@@ -69,7 +70,7 @@ export function toCourseInventoryView(
               tone: STATUS_TONES[item.status],
             }
           : { label: item.status ?? '', tone: 'neutral' },
-      acquiredOn: formatDay(item.createdDatetime, i18n.locale()),
+      acquiredOn: formatDay(item.createdDatetime, format),
     }));
 }
 
@@ -84,7 +85,10 @@ export function toCourseInventoryView(
  * sent a zoneless server time (UTC in a container), the zoneless branch would
  * show the server's day, not the user's.
  */
-export function formatDay(dateTime: string | null | undefined, locale = 'es-AR'): string {
+export function formatDay(
+  dateTime: string | null | undefined,
+  format: Pick<RegionalFormatService, 'date'>,
+): string {
   if (!dateTime) {
     return '';
   }
@@ -95,12 +99,8 @@ export function formatDay(dateTime: string | null | undefined, locale = 'es-AR')
   if (/(Z|[+-]\d{2}:?\d{2})$/i.test(dateTime)) {
     const time = Date.parse(dateTime);
     if (!Number.isNaN(time)) {
-      return new Intl.DateTimeFormat(locale, {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      }).format(new Date(time));
+      return format.date(new Date(time));
     }
   }
-  return formatIsoDay(dateTime, locale) ?? '';
+  return format.date(match[0], 'UTC');
 }

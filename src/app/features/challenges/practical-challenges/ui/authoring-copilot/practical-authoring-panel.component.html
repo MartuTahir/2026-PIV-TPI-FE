@@ -28,9 +28,11 @@
         <generic-title [level]="2" [id]="titleId">
           {{ 'practicalAuthoringCopilot.panelTitle' | t }}
         </generic-title>
-        <generic-badge size="sm" appearance="soft" [tone]="phaseTone()">
-          {{ phaseKey() | t }}
-        </generic-badge>
+        @if (phase() !== 'stale') {
+          <generic-badge size="sm" appearance="soft" [tone]="phaseTone()">
+            {{ phaseKey() | t }}
+          </generic-badge>
+        }
       </header>
 
       <p class="hint">{{ 'practicalAuthoringCopilot.panelHint' | t }}</p>
@@ -166,7 +168,7 @@
                   <div class="proposal-file-controls" role="group" [attr.aria-label]="file.path">
                     <generic-checkbox
                       data-testid="copilot-file-checkbox"
-                      [label]="'practicalAuthoringCopilot.includeFile' | t: { name: file.basename }"
+                      [label]="file.basename"
                       [description]="file.kindKey | t"
                       [checked]="selected().has(file.path)"
                       [disabled]="deciding() || readOnly()"
@@ -178,7 +180,7 @@
                       size="sm"
                       type="button"
                       [ariaLabel]="'practicalAuthoringCopilot.previewOf' | t: { path: file.path }"
-                      (click)="preview(file.path)"
+                      (click)="previewFile.emit(file.path)"
                     >
                       {{ file.basename }}
                     </generic-button>

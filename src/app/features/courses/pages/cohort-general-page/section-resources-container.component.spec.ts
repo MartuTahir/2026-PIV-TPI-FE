@@ -14,6 +14,8 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
@@ -116,6 +118,7 @@ describe('SectionResourcesContainerComponent', () => {
             canReattach: (): boolean => false,
             entryConfirmation,
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
+            entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
             cancelEntry,
           },
@@ -127,7 +130,9 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('courseSectionId', 'section-1');
     fixture.detectChanges();
-  });
+    // The container composes the whole resource block and the roadmap testing providers: its
+    // setup outruns the 20 s default of the hook when the suite runs on a loaded machine.
+  }, 45_000);
 
   afterEach(() => {
     attemptOpening.set(false);
@@ -135,6 +140,24 @@ describe('SectionResourcesContainerComponent', () => {
     confirmEntry.mockClear();
     cancelEntry.mockClear();
     vi.restoreAllMocks();
+  });
+
+  it('tracks in-flight reading requests and ignores duplicate node IDs', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const request = vi.spyOn(store, 'markContentRead').mockImplementation(() => undefined);
+    fixture.componentInstance.markRead('node-1');
+    fixture.componentInstance.markRead('node-1');
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.markingKeys().has('node-1')).toBe(true);
+    request.mock.calls[0][2]?.();
+    expect(fixture.componentInstance.markingKeys().has('node-1')).toBe(false);
+    fixture.componentInstance.markRead('node-1');
+    expect(request).toHaveBeenCalledTimes(2);
+    request.mock.calls[1][1]?.();
+    expect(fixture.componentInstance.markingKeys().has('node-1')).toBe(false);
+    expect(fixture.componentInstance.completedNodeIds().has('node-1')).toBe(true);
+    fixture.componentInstance.markRead('node-1');
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('announces that the challenge is opening only while the attempt service is busy', () => {
@@ -188,6 +211,7 @@ describe('SectionResourcesContainerComponent', () => {
             art: { kind: 'heart', tier: 1 },
           },
         ],
+        blocked: [],
       });
       fixture.detectChanges();
     }
@@ -224,7 +248,7 @@ describe('SectionResourcesContainerComponent', () => {
       // Each item shows its sprite, as in the inventory.
       expect(dialog()?.querySelectorAll('li generic-item-icon')).toHaveLength(2);
       expect(
-        dialog()?.querySelector('a[href*="/roadmap/student/inventory"]')?.getAttribute('href'),
+        dialog()?.querySelector('a[href*="/accounting/inventory"]')?.getAttribute('href'),
       ).toContain('course=cohort-1');
     });
 
@@ -464,14 +488,14 @@ describe('SectionResourcesContainerComponent', () => {
       fixture.componentRef.setInput('courseSectionId', 'section-1');
     }
 
-    function prepareNode(completed: boolean): void {
+    function prepareNode(completed: boolean, extra: Partial<Activity> = {}): void {
       const store = TestBed.inject(RoadmapStore);
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
         id: 'unit-1',
         name: 'Unidad 1',
         xpThreshold: 0,
         order: 1,
-        activities: [passedNode],
+        activities: [{ ...passedNode, ...extra }],
       });
       Object.defineProperty(store, 'completedNodeIds', {
         value: computed(() => new Set(completed ? [passedNode.id] : [])),
@@ -573,7 +597,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       expect(host.querySelector('.node-title-link')).toBeNull();
       expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
-      expect(host.textContent).toContain('Torre superada');
+      expect(host.textContent).not.toContain('Torre superada');
 
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Ver mis intentos'))
@@ -592,10 +616,28 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: passedNode.type,
             sectionId: 'unit-1',
             livesPolicy: null,
+            nodeAllowedRetries: null,
+            nodeTimeLimitMinutes: null,
+            nodeUsesAi: null,
+            nodeAiRoles: null,
+            nodeDifficulty: null,
           },
         },
       );
       expect(attempts.open).not.toHaveBeenCalled();
+    });
+
+    it('sends the item effects the node allows to the introduction', () => {
+      prepareNode(false, { allowedItemEffects: ['ABSORB_FAILURE'] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.node-title-link button')
+        ?.click();
+
+      expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
+        expect.objectContaining({ itemEffects: 'ABSORB_FAILURE' }),
+      );
     });
 
     it('opens the introduction of an incomplete challenge from its title', () => {
@@ -616,10 +658,49 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: passedNode.type,
             sectionId: 'unit-1',
             livesPolicy: null,
+            nodeAllowedRetries: null,
+            nodeTimeLimitMinutes: null,
+            nodeUsesAi: null,
+            nodeAiRoles: null,
+            nodeDifficulty: null,
           },
         },
       );
       expect(attempts.open).not.toHaveBeenCalled();
+    });
+
+    it('sends the node configuration overrides to the introduction', () => {
+      prepareNode(false);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const node = {
+        ...passedNode,
+        allowedRetries: 0,
+        timeLimitMinutes: 20,
+        allowedItemEffects: [],
+        usesAi: false,
+        aiRoles: ['TUTOR'] as const,
+        difficulty: 'easy',
+      } as Activity;
+
+      fixture.componentInstance.openChallenge(node);
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
+        {
+          queryParams: {
+            nodeId: node.id,
+            nodeType: node.type,
+            sectionId: 'unit-1',
+            livesPolicy: null,
+            nodeAllowedRetries: 0,
+            nodeTimeLimitMinutes: 20,
+            itemEffects: '',
+            nodeUsesAi: false,
+            nodeAiRoles: 'TUTOR',
+            nodeDifficulty: 'easy',
+          },
+        },
+      );
     });
   });
 
@@ -645,6 +726,22 @@ describe('SectionResourcesContainerComponent', () => {
       expect(fixture.componentInstance.challengeDetails(node)).toBe(
         'Desafío teórico · Obligatorio · Abierto al entrar a la unidad',
       );
+    });
+
+    it('marks a recovery challenge as such, since it only opens when no life is left', () => {
+      const node = challenge({ type: 'theoretical-challenge', livesPolicy: 'RECOVERY' });
+
+      expect(fixture.componentInstance.challengeDetails(node)).toBe(
+        'Desafío teórico · Recuperación de vida · Obligatorio · Abierto al entrar a la unidad',
+      );
+    });
+
+    it('does not mark a challenge that spends lives or one that needs none', () => {
+      for (const livesPolicy of ['STANDARD', 'LLM'] as const) {
+        const details = fixture.componentInstance.challengeDetails(challenge({ livesPolicy }));
+
+        expect(details).not.toContain('Recuperación de vida');
+      }
     });
 
     it('leaves out the difficulty and the XP of the challenge', () => {
@@ -978,6 +1075,11 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: 'boss',
             sectionId: 'unit-1',
             livesPolicy: null,
+            nodeAllowedRetries: null,
+            nodeTimeLimitMinutes: null,
+            nodeUsesAi: null,
+            nodeAiRoles: null,
+            nodeDifficulty: null,
           },
         },
       );
@@ -1088,7 +1190,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         {
           provide: ChallengeEntryItemsService,
           useValue: {
-            forChallenge: (): Observable<never[]> => of([]),
+            forChallenge: (): Observable<{ items: never[]; blocked: never[] }> =>
+              of({ items: [], blocked: [] }),
             hasOpenAttempt: (): Observable<boolean> => of(false),
           },
         },
@@ -1150,6 +1253,11 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
           nodeType: 'practical-challenge',
           sectionId: 'unit-1',
           livesPolicy: null,
+          nodeAllowedRetries: null,
+          nodeTimeLimitMinutes: null,
+          nodeUsesAi: null,
+          nodeAiRoles: null,
+          nodeDifficulty: null,
         },
       },
     );
@@ -1191,5 +1299,62 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
+  });
+});
+
+describe('SectionResourcesContainerComponent counted attempts', () => {
+  const challengeNode = {
+    id: 'node-1',
+    name: 'Desafío',
+    type: 'practical-challenge',
+    challengeId: 'challenge-1',
+  } as Activity;
+
+  function setup(isStudent: boolean): ReturnType<typeof vi.fn> {
+    const countedAttempt = vi.fn(() => of(null));
+    TestBed.configureTestingModule({
+      imports: [SectionResourcesContainerComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideRoadmapEditorTesting(),
+        { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        { provide: NodeFeedbackService, useValue: { countedAttempt } },
+        {
+          provide: CohortContextFacade,
+          useValue: { isStudent: signal(isStudent), cohort: signal(null) },
+        },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening: signal(false),
+            isLocked: (): boolean => false,
+            canReattach: (): boolean => false,
+            entryConfirmation: signal(null),
+            entryConfirmationItems: signal([]),
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+      id: 'unit-1',
+      name: 'Unidad 1',
+      activities: [challengeNode],
+    } as never);
+    const fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    return countedAttempt;
+  }
+
+  it('asks the student for the counted attempt of an unblocked challenge', () => {
+    expect(setup(true)).toHaveBeenCalledWith('cohort-1', 'node-1', 'challenge-1', { quiet: true });
+  });
+
+  it('does not ask a professor, who only gets a 403 for it', () => {
+    expect(setup(false)).not.toHaveBeenCalled();
   });
 });

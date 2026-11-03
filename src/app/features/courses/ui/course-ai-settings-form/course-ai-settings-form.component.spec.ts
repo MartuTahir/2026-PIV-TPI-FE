@@ -39,14 +39,31 @@ describe('CourseAiSettingsFormComponent', () => {
     expect(ai).toHaveBeenCalledWith(false);
   });
 
-  it('emits discard and save from its buttons', () => {
+  it('asks to save as soon as a switch is flipped, with no button in between', () => {
+    const save = vi.fn();
+    fixture.componentInstance.save.subscribe(save);
+
+    switches()[1].click();
+    switches()[0].click();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(host().querySelector('.actions')).toBeNull();
+  });
+
+  it('emits discard and save from its buttons, shown only after a failed save', () => {
     const discard = vi.fn();
     const save = vi.fn();
     fixture.componentInstance.discard.subscribe(discard);
     fixture.componentInstance.save.subscribe(save);
+    expect(buttons().filter(button => host().querySelector('.actions')?.contains(button))).toEqual(
+      [],
+    );
 
-    buttons()[0].click();
-    buttons()[1].click();
+    fixture.componentRef.setInput('error', 'No se pudo guardar');
+    fixture.detectChanges();
+    const actions = [...host().querySelectorAll<HTMLElement>('.actions generic-button')];
+    actions[0].click();
+    actions[1].click();
 
     expect(discard).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledTimes(1);

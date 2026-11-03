@@ -72,6 +72,21 @@ describe('World3dService zombie biome teardown', () => {
     setBlocked.mockRestore();
   });
 
+  it('releases the WebGL context of the map on destroy', () => {
+    const renderer = {
+      forceContextLoss: vi.fn(),
+      dispose: vi.fn(),
+    } as unknown as THREE.WebGLRenderer;
+    const target = world as unknown as { renderer: THREE.WebGLRenderer | null };
+    target.renderer = renderer;
+
+    world.destroy();
+
+    expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+    expect(renderer.dispose).toHaveBeenCalledOnce();
+    expect(target.renderer).toBeNull();
+  });
+
   it('focuses a node location without unlocking it or starting a challenge', () => {
     const point = new THREE.Vector3(3, 0, 8);
     const camera = { focusOn: vi.fn() };

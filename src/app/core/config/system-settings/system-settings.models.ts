@@ -1,5 +1,6 @@
 /**
- * Platform-wide system settings (HU19, SYS-01..05), owned by the Backoffice.
+ * System settings (HU19, SYS-01..08), owned by the Backoffice. Values are per organization: the
+ * gateway sends the organization of the token and the Backoffice answers that organization's values.
  *
  * Wire contract (snake_case, the case converter maps it to camelCase):
  * - `GET /api/backoffice/system-settings` → `SystemSetting[]`, any signed-in user.

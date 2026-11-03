@@ -11,7 +11,7 @@ screen does with them.
 | Sign-up (registration, cohort and staff invitations) | Everybody                                        | The words "Terms and Conditions" in the sentence next to the checkbox open a drawer with the current version for the chosen role. Its footer accepts (ticks the checkbox) or closes. |
 | `/accept-terms` (the gate)                           | Whoever never accepted, or whose deadline passed | One big card that opens the drawer; Accept and "No acepto". Declining asks for a confirmation, leaves a trace with `POST /me/terms/reject` and ends the session.                     |
 | Profile, security tab                                | Everybody                                        | "Versiones": the current version first, then the retired ones, each in a drawer. "Historial de aceptaciones": the person's own events. The banner of the upcoming version.           |
-| `/admin/legal/terms`                                 | Admin                                            | Drafts, versions and the audit.                                                                                                                                                      |
+| `/platform/legal/terms`                              | Platform administrator (`manageTerms`)           | Drafts, versions and the audit. Organization accounts, their ADMIN included, have no access; the old `/admin/legal/terms` link redirects here.                                       |
 
 ## Drawers of the terms
 

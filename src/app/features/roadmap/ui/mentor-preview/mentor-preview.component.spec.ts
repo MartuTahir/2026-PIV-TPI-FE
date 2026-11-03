@@ -8,12 +8,11 @@ import {
   sanitizeModularConfig,
   type AvatarModularConfig,
 } from '../../../harbor/data-access/avatar-config';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import * as THREE from 'three';
 
 import { findBone, MentorPreviewComponent, relaxedArmDirection } from './mentor-preview.component';
 
-describe('MentorPreviewComponent (T-69.2)', () => {
+describe('MentorPreviewComponent', () => {
   it('lets the player rotate the preview with keyboard and pointer drag', () => {
     TestBed.configureTestingModule({
       providers: [
@@ -22,7 +21,6 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Ana');
     fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
     fixture.detectChanges();
@@ -45,6 +43,32 @@ describe('MentorPreviewComponent (T-69.2)', () => {
     preview.dispatchEvent(move);
     expect(fixture.componentInstance.rotationY()).not.toBe(afterKeyboard);
     fixture.destroy();
+  });
+
+  it('releases the WebGL context of the preview when the component is destroyed', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AvatarModularService, useValue: { buildAvatar: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    fixture.componentRef.setInput('name', 'Ana');
+    fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
+    fixture.detectChanges();
+    const renderer = {
+      forceContextLoss: vi.fn(),
+      dispose: vi.fn(),
+    } as unknown as THREE.WebGLRenderer;
+    const component = fixture.componentInstance as unknown as {
+      renderer: THREE.WebGLRenderer | null;
+    };
+    component.renderer = renderer;
+
+    fixture.destroy();
+
+    expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+    expect(renderer.dispose).toHaveBeenCalledOnce();
   });
 
   it('evaluates Idle_A and initializes pet placement for a full player preview', async () => {
@@ -78,14 +102,13 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Ana');
     fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
     await (
       fixture.componentInstance as unknown as {
-        show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+        show(): Promise<void>;
       }
-    ).show(DEFAULT_MENTOR_LOOK);
+    ).show();
     expect(body.position.x).toBeCloseTo(0.25);
     expect(tick).toHaveBeenCalledWith(0, 0);
     const camera = (fixture.componentInstance as unknown as { camera: THREE.PerspectiveCamera })
@@ -130,21 +153,20 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       characterClass: 'Knight',
       rightHandItem: 'none',
     });
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('avatarConfig', initialConfig);
     const previewInstance = fixture.componentInstance as unknown as {
-      show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+      show(): Promise<void>;
     };
 
     // First render: full build
-    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+    await previewInstance.show();
     expect(buildAvatar).toHaveBeenCalledTimes(1);
     expect(updateInPlace).not.toHaveBeenCalled();
 
     // Second render: equip an axe (class remains Knight) -> fast path updateInPlace
     const updatedConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
     fixture.componentRef.setInput('avatarConfig', updatedConfig);
-    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+    await previewInstance.show();
 
     expect(updateInPlace).toHaveBeenCalledTimes(1);
     expect(buildAvatar).toHaveBeenCalledTimes(1);
@@ -232,25 +254,24 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       characterClass: 'Knight',
       rightHandItem: 'none',
     });
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('avatarConfig', initialConfig);
     const previewInstance = fixture.componentInstance as unknown as {
-      show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+      show(): Promise<void>;
     };
 
     // Initial build
-    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+    await previewInstance.show();
     expect(rHand.children).toHaveLength(0);
 
     // Rapid selection 1: select weapon (deferred load)
     const axeConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
     fixture.componentRef.setInput('avatarConfig', axeConfig);
-    const axePromise = previewInstance.show(DEFAULT_MENTOR_LOOK);
+    const axePromise = previewInstance.show();
 
     // Rapid selection 2: select none before weapon finishes loading
     const noneConfig = { ...initialConfig, rightHandItem: 'none' };
     fixture.componentRef.setInput('avatarConfig', noneConfig);
-    const nonePromise = previewInstance.show(DEFAULT_MENTOR_LOOK);
+    const nonePromise = previewInstance.show();
 
     // Call 2 completes quickly and clears hand
     await nonePromise;
@@ -348,25 +369,24 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       rightHandItem: 'none',
       pet: 'none',
     });
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('avatarConfig', initialConfig);
     const previewInstance = fixture.componentInstance as unknown as {
-      show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+      show(): Promise<void>;
     };
 
     // Initial build
-    await previewInstance.show(DEFAULT_MENTOR_LOOK);
+    await previewInstance.show();
     expect(rHand.children).toHaveLength(0);
 
     // Call 1: select weapon (deferred load)
     const axeConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
     fixture.componentRef.setInput('avatarConfig', axeConfig);
-    const axePromise = previewInstance.show(DEFAULT_MENTOR_LOOK);
+    const axePromise = previewInstance.show();
 
     // Call 2: user changes pet while weapon is still loading (keeping axe)
     const petConfig = { ...axeConfig, pet: 'robot' };
     fixture.componentRef.setInput('avatarConfig', petConfig);
-    const petPromise = previewInstance.show(DEFAULT_MENTOR_LOOK);
+    const petPromise = previewInstance.show();
 
     // Call 2 completes pet update
     await petPromise;
@@ -390,7 +410,6 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Marta');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -413,7 +432,6 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Hernán');
     fixture.detectChanges();
     const box = (): Element | null =>

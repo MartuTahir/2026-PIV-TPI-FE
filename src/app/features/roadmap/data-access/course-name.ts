@@ -22,7 +22,7 @@ export function injectCourseName(
       distinctUntilChanged(),
       switchMap(id =>
         id
-          ? courses.getCohortById(id).pipe(
+          ? courses.getCohortById(id, { quiet: true }).pipe(
               map(cohort => cohortDisplayName(cohort)),
               catchError(() => of(null)),
               startWith(undefined),

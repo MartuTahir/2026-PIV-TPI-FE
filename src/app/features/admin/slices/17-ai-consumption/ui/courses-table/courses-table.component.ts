@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericTable,
@@ -8,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { CourseConsumption } from '../../data-access/courses-consumption';
@@ -31,7 +33,7 @@ const UNREADABLE_AMOUNT = '—';
 @Component({
   selector: 'app-courses-table',
   standalone: true,
-  imports: [GenericTable, GenericTableCell, TPipe],
+  imports: [GenericTable, GenericTableCell, RouterLink, TPipe],
   template: `
     <generic-table
       class="courses-table"
@@ -44,7 +46,13 @@ const UNREADABLE_AMOUNT = '—';
       (sortChange)="onSortChange($event.key, $event.direction)"
     >
       <ng-template genericTableCell="course" let-row>
-        <span class="course-name" [class.unnamed]="row.unnamed">{{ row.course }}</span>
+        <a
+          class="course-name"
+          [class.unnamed]="row.unnamed"
+          [routerLink]="['/admin/ai-consumption/users/course', row.key]"
+        >
+          {{ row.course }}
+        </a>
       </ng-template>
 
       <ng-template genericTableCell="allocated" let-row>
@@ -67,12 +75,15 @@ const UNREADABLE_AMOUNT = '—';
         <span class="amount">{{ row.tokensLabel }}</span>
       </ng-template>
     </generic-table>
+    <!-- The remaining column subtracts physical cost from allocations: say it is not a balance. -->
+    <p class="note">{{ 'admin.aiConsumption.users.coursesNote' | t }}</p>
   `,
   styleUrl: './courses-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoursesTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Courses of the page, already in the order the page sorted them. */
   readonly courses = input.required<CourseConsumption[]>();
@@ -90,7 +101,7 @@ export class CoursesTableComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     const courseNames = this.courseNames();
     const unnamedCourse = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
     return this.courses().map(course => ({

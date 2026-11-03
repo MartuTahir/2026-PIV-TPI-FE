@@ -145,4 +145,16 @@ describe('SecondaryEmailPanelComponent', () => {
     expect(toast.error).toHaveBeenCalledWith('Ese correo ya está usado');
     expect(text()).not.toContain('Ese correo ya está usado');
   });
+
+  it('explains a backup e-mail equal to the main one', () => {
+    api.request.mockReturnValue(throwError(() => problem('same-as-main-email')));
+    fixture.componentInstance.request('ada@gmail.com');
+    expect(toast.error).toHaveBeenCalledWith('Tiene que ser distinto de tu correo principal');
+  });
+
+  it('keeps the old institutional slug for older backends', () => {
+    api.request.mockReturnValue(throwError(() => problem('institutional-email')));
+    fixture.componentInstance.request('ada@gmail.com');
+    expect(toast.error).toHaveBeenCalledWith('Tiene que ser un correo personal');
+  });
 });

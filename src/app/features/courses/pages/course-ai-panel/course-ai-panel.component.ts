@@ -12,12 +12,12 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
 import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -29,6 +29,7 @@ import {
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
   choicesOf,
+  holds,
   LlmFunction,
   ModelChoice,
   PersonalKeyActivation,
@@ -77,6 +78,7 @@ export class CourseAiPanelComponent {
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
@@ -164,6 +166,24 @@ export class CourseAiPanelComponent {
       : [],
   );
 
+  /** The model the platform runs for a use, or empty when the course does not know it. */
+  platformModelOf(use: PersonalKeyUse): string {
+    if (!this.courseModelsLoaded()) {
+      return '';
+    }
+    if (use === 'tutor') {
+      return this.tutorFallback()[0] ?? '';
+    }
+    const fn = FUNCTION_OF_USE[use];
+    const id = this.assignments
+      .value()
+      .find(item => item.function === fn)?.principalModelDeploymentId;
+    const deployment = id ? this.deployments.value().find(item => item.id === id) : undefined;
+    return deployment
+      ? `${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`
+      : '';
+  }
+
   /** The chain only matters while my key is the one answering: it is where the key falls back to. */
   fallbackOf(use: PersonalKeyUse): string[] {
     const row = this.rowFor(use);
@@ -223,9 +243,21 @@ export class CourseAiPanelComponent {
    */
   pickedOf(use: PersonalKeyUse): string {
     const offered = new Set(this.optionsByUse()[use].map(option => option.value));
-    const current = this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId;
-    const running = this.choices().find(choice => choice.deploymentId === current)?.ref;
-    return [this.picked()[use], running].find(ref => ref !== undefined && offered.has(ref)) ?? '';
+    return (
+      [this.picked()[use], this.runningOf(use)].find(
+        ref => ref !== undefined && offered.has(ref),
+      ) ?? ''
+    );
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns the selector value of the model its key runs with today, or empty
+   */
+  runningOf(use: PersonalKeyUse): string {
+    const current =
+      this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId ?? null;
+    return this.choices().find(choice => holds(choice, current))?.ref ?? '';
   }
 
   /**
@@ -410,7 +442,7 @@ export class CourseAiPanelComponent {
     if (!iso || Number.isNaN(Date.parse(iso))) {
       return '';
     }
-    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
+    return this.regionalFormat.dateTime(iso);
   }
 
   /** Deployment id of the picked model, registering it when it is only discovered. */

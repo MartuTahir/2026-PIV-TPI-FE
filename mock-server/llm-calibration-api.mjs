@@ -729,6 +729,250 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     }),
   );
 
+  // ---- Institutional calibration (ADMIN): the profile and the runs of the evaluator model ----
+  // The profile pairs a published template with a published institutional golden set; a run
+  // calibrates the selected candidate with that pair (no body), like llm-service.
+  const institutional = { profile: null, runs: [] };
+  const institutionalRun = run => {
+    const view = runView(run);
+    delete view.course_id;
+    return { ...view, stage: 'INSTITUTIONAL' };
+  };
+  app.get(
+    '/api/llm/admin/institutional-calibration/profile',
+    templateAdminRoute((req, res) =>
+      institutional.profile
+        ? send(res, 200, institutional.profile)
+        : problem(
+            res,
+            409,
+            'LLM_INSTITUTIONAL_PROFILE_NOT_CONFIGURED',
+            'Todavía no hay un perfil de calibración institucional',
+          ),
+    ),
+  );
+  app.post(
+    '/api/llm/admin/institutional-calibration/profile',
+    templateAdminRoute((req, res) => {
+      const goldenSetId = req.body?.golden_set_version_id;
+      const rubricId = req.body?.rubric_version_id;
+      if (
+        findPlatformSet(goldenSetId)?.state !== 'PUBLISHED' ||
+        findTemplate(rubricId)?.state !== 'PUBLISHED'
+      )
+        return problem(
+          res,
+          422,
+          'CALIBRATION_VERSIONS_NOT_PUBLISHED',
+          'La plantilla y los casos de prueba tienen que estar publicados',
+        );
+      institutional.profile = {
+        golden_set_version_id: goldenSetId,
+        rubric_version_id: rubricId,
+        configured_at: now(),
+      };
+      return res.status(204).end();
+    }),
+  );
+  app.get(
+    '/api/llm/admin/institutional-calibration/runs',
+    templateAdminRoute((req, res) =>
+      send(res, 200, { items: [...institutional.runs].reverse().map(institutionalRun) }),
+    ),
+  );
+  app.post(
+    '/api/llm/admin/institutional-calibration/runs',
+    templateAdminRoute((req, res) => {
+      if (replay(req, res)) return;
+      const profile = institutional.profile;
+      if (!profile)
+        return problem(res, 409, 'CALIBRATION_PROFILE_MISSING', 'Falta el perfil institucional');
+      const run = {
+        id: randomUUID(),
+        courseId: null,
+        rubricId: profile.rubric_version_id,
+        goldenSetId: profile.golden_set_version_id,
+        createdAt: now(),
+        startedAt: Date.now(),
+        seed: institutional.runs.length % 3,
+        outOfTolerance: false,
+      };
+      institutional.runs.push(run);
+      const body = institutionalRun(run);
+      remember(req, 202, body);
+      return send(res, 202, body);
+    }),
+  );
+  app.get(
+    '/api/llm/admin/institutional-calibration/runs/:runId',
+    templateAdminRoute((req, res) => {
+      const run = institutional.runs.find(item => item.id === req.params.runId);
+      if (!run) return problem(res, 404, 'not-found', 'La corrida no existe');
+      const view = institutionalRun(run);
+      const done = view.state === 'PASSED' || view.state === 'FAILED';
+      return send(res, 200, {
+        run: view,
+        dimension_errors: done
+          ? Object.fromEntries(
+              (findTemplate(run.rubricId)?.dimensions.map(item => item.key) ?? DIMENSIONS).map(
+                (key, index) => [key, 1.5 + index * 0.6 + run.seed * 0.2],
+              ),
+            )
+          : {},
+        evaluator_promotion:
+          view.state === 'PASSED'
+            ? { state: 'PROMOTED', reason_code: null, at: view.finished_at }
+            : null,
+      });
+    }),
+  );
+
+  // ---- Platform authoring (ADMIN, llm-service P8) -----------------------------------------
+  // The same confirmation as a course's, over the institutional pieces: it publishes the template
+  // and its golden set, points the profile at them and starts an institutional run. The steps
+  // before it (prompt, external AI, platform AI) answer as the course "platform".
+  const institutionalCases = cases =>
+    cases.map((item, order) => ({
+      id: randomUUID(),
+      order,
+      transcript: item.transcript.map((message, position) => ({ ...message, position })),
+      reference_scores: item.reference_scores,
+      score_justifications: item.score_justifications,
+      metadata: { level_hint: item.level_hint },
+      author: 'admin',
+      review_state: 'REVIEWED',
+    }));
+  const startInstitutional = (rubricId, goldenSetId) => {
+    institutional.profile = {
+      golden_set_version_id: goldenSetId,
+      rubric_version_id: rubricId,
+      configured_at: now(),
+    };
+    const run = {
+      id: randomUUID(),
+      courseId: null,
+      rubricId,
+      goldenSetId,
+      createdAt: now(),
+      startedAt: Date.now(),
+      seed: institutional.runs.length % 3,
+      outOfTolerance: false,
+    };
+    institutional.runs.push(run);
+    return run;
+  };
+  const publishGoldenSet = (name, rubric, cases) => {
+    const set = {
+      id: randomUUID(),
+      family_id: randomUUID(),
+      name,
+      version: 1,
+      state: 'PUBLISHED',
+      based_on_version_id: null,
+      prepared_for_rubric_version_id: rubric.id,
+      prepared_dimension_keys: rubric.dimensions.map(item => item.key),
+      cases: institutionalCases(cases),
+      created_at: now(),
+    };
+    platform.goldenSets.push(set);
+    return set;
+  };
+  app.post(
+    '/api/llm/admin/rubric-authoring/confirmations',
+    templateAdminRoute((req, res) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const {
+        origin,
+        rubric_name: asked,
+        user_prompt: prompt,
+        bundle,
+        base_rubric_version_id: baseId,
+      } = req.body ?? {};
+      if (!['AI_ASSISTED', 'EXTERNAL_AI', 'MANUAL'].includes(origin))
+        return problem(res, 422, 'validation_error', 'origin');
+      const base = baseId ? findTemplate(baseId) : null;
+      if (baseId && !base) return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'No existe.');
+      const name = base ? base.name : String(asked ?? '').trim();
+      if (!name) return problem(res, 422, 'validation_error', 'rubric_name');
+      if (origin !== 'MANUAL' && !String(prompt ?? '').trim())
+        return problem(res, 422, 'validation_error', 'user_prompt');
+      if (!base && templates.some(item => item.name.toLowerCase() === name.toLowerCase()))
+        return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una plantilla con ese nombre.');
+      const dimensions = bundle?.dimensions ?? [];
+      const cases = bundle?.golden_cases ?? [];
+      if (!dimensions.length || cases.length < 3)
+        return problem(res, 422, 'RUBRIC_BUNDLE_INVALID', 'El bundle no es válido.', {
+          errors: [{ path: 'golden_cases', code: 'CASE_COUNT', message: 'Entre 3 y 5 casos.' }],
+        });
+      const family = base?.family_id ?? randomUUID();
+      const template = {
+        id: randomUUID(),
+        family_id: family,
+        version: base
+          ? Math.max(...templates.filter(item => item.family_id === family).map(i => i.version)) + 1
+          : 1,
+        name,
+        state: 'PUBLISHED',
+        revision: 1,
+        dimensions: dimensions.map(item => ({
+          key: item.key,
+          label: item.name,
+          criterion: item.description,
+          weight: item.weight,
+          anchors: Object.fromEntries(
+            ['low', 'medium', 'high'].map(level => [
+              level,
+              {
+                behavior: item.levels?.[level]?.behavior ?? '',
+                example: item.levels?.[level]?.example ?? '',
+                reference_score: item.levels?.[level]?.reference_score ?? 0,
+              },
+            ]),
+          ),
+        })),
+      };
+      templates.push(template);
+      const set = publishGoldenSet(`${name} · v${template.version}`, template, cases);
+      const run = startInstitutional(template.id, set.id);
+      const body = {
+        rubric_version_id: template.id,
+        golden_set_version_id: set.id,
+        calibration_run_id: run.id,
+        state: 'QUEUED',
+      };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates/:versionId/golden-set-confirmations',
+    templateAdminRoute((req, res) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 422, 'validation_error', 'Falta Idempotency-Key.');
+      const template = findTemplate(req.params.versionId);
+      if (!template) return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'No existe.');
+      if (template.state !== 'PUBLISHED')
+        return problem(res, 409, 'LLM_VERSION_SOURCE_NOT_PUBLISHED', 'No está publicada.');
+      const { origin, name, golden_cases: cases } = req.body ?? {};
+      if (origin !== 'MANUAL') return problem(res, 422, 'validation_error', 'origin');
+      if (!String(name ?? '').trim()) return problem(res, 422, 'validation_error', 'name');
+      if (!Array.isArray(cases) || cases.length < 3 || cases.length > 5)
+        return problem(res, 422, 'RUBRIC_BUNDLE_INVALID', 'Entre 3 y 5 casos.', {
+          errors: [{ path: 'golden_cases', code: 'CASE_COUNT', message: 'Entre 3 y 5 casos.' }],
+        });
+      if (platform.goldenSets.some(item => item.name === String(name).trim()))
+        return problem(res, 409, 'LLM_GOLDEN_SET_NAME_TAKEN', 'Ya hay casos con ese nombre.');
+      const set = publishGoldenSet(String(name).trim(), template, cases);
+      const run = startInstitutional(template.id, set.id);
+      const body = { golden_set_version_id: set.id, calibration_run_id: run.id, state: 'QUEUED' };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+
   app.get(
     '/api/llm/courses/:courseId/golden-sets',
     route((req, res, state) => send(res, 200, { items: state.goldenSets.map(summary) })),

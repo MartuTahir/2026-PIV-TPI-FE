@@ -34,14 +34,22 @@ export const CYBERPUNK_SCENE: SceneArt = {
     ink: '#e8f6ff',
     // The neon border would glow around the light ink: the outline is the dark board.
     outline: '#160c33',
-    accent: '#2ff3ff',
+    // Violet, not the neon cyan: the buttons and the title bar of the signs stay in the scene's magenta and violet.
+    accent: '#b377ff',
     accentInk: '#160c33',
-    // The steel board with neon edges and the magenta ribbon, drawn for this world (see its CREDITS.md).
+    // The supplied holographic frame is split into fixed corners and independent title plates.
     art: {
-      board: `${ART}/cyberpunk/props/sign-board.png`,
-      boardSlice: 12,
-      ribbon: `${ART}/cyberpunk/props/sign-ribbon.png`,
-      ribbonSlice: 20,
+      board: `${ART}/cyberpunk/panels/results-frame-9slice.png`,
+      question: `${ART}/cyberpunk/panels/question-frame-9slice.png`,
+      questionRibbon: `${ART}/cyberpunk/panels/question-header.png`,
+      resultsBoard: `${ART}/cyberpunk/panels/results-frame-9slice.png`,
+      resultsRibbon: `${ART}/cyberpunk/panels/results-header.png`,
+      boardSlice: 48,
+      ribbon: `${ART}/cyberpunk/panels/results-header.png`,
+      ribbonSlice: 60,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#ffffff',
+      ribbonOutline: '#10141c',
     },
   },
   props: {
@@ -78,14 +86,17 @@ export const CYBERPUNK_SCENE: SceneArt = {
   },
   finale: {
     image: `${ART}/cyberpunk/props/finale.png`,
-    // The 96 px elevator at one background pixel per 0.446 cqh: 96 × 100 / 224.
+    imageLit: `${ART}/cyberpunk/props/finale-lit.png`,
+    // The 96 px terminal at one background pixel per 0.446 cqh: 96 × 100 / 224.
     size: 42.9,
-    // The elevator stands on the ground, so it does not sink.
+    // The terminal stands on the ground, so it does not sink.
     sink: 0,
-    // Ground level: the player walks onto the elevator's base, like the door.
+    // Ground level: the player stands in front of the terminal.
     deckLevel: 0,
-    // The deck starts at the left edge of the base; the player submits at the doors' seam (48 of 96 px).
     deckFrom: 0.05,
-    helmAt: 0.5,
+    helmAt: 0.15,
+    // The data packet is 14 art pixels wide, as many background pixels: 14 × 100 / 224. The data slot
+    // is in the middle of the box, a little under a quarter of the way up.
+    envelope: { image: `${ART}/cyberpunk/props/packet.png`, width: 6.2, slotX: 0.5, slotY: 0.23 },
   },
 };
