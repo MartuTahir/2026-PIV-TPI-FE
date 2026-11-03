@@ -576,6 +576,7 @@ describe('PlayComponent', () => {
             isLocked: (): boolean => opening(),
             entryConfirmation: signal(null),
             entryConfirmationItems: signal([]),
+            entryConfirmationBlocked: signal([]),
             confirmEntry: vi.fn(),
             cancelEntry: vi.fn(),
           },
@@ -645,7 +646,8 @@ describe('PlayComponent', () => {
           {
             provide: ChallengeEntryItemsService,
             useValue: {
-              forChallenge: (): Observable<never[]> => of([]),
+              forChallenge: (): Observable<{ items: never[]; blocked: never[] }> =>
+                of({ items: [], blocked: [] }),
               hasOpenAttempt: (): Observable<boolean> => of(false),
             },
           },
