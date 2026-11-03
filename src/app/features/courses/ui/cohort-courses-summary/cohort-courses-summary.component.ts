@@ -93,9 +93,8 @@ export class CohortCoursesSummaryComponent {
    */
   protected readonly attendanceScope = computed<string>(() => {
     const period = this.summary()?.period;
-    const locale = this.i18n.locale();
     return period
-      ? this.i18n.t(`${KEYS}.attendance.periodNote`, formatPeriodDays(period, locale))
+      ? this.i18n.t(`${KEYS}.attendance.periodNote`, formatPeriodDays(period, this.regionalFormat))
       : this.i18n.t(`${KEYS}.attendance.cumulativeNote`);
   });
 

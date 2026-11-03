@@ -1,9 +1,5 @@
 import { CohortSummary, DashboardDataStatus, SummaryPeriod } from './cohort-dashboard.models';
 import type { RegionalFormatService } from '../../../core/format';
-import { formatDayText } from './cohort-xp-weeks';
-
-/** How the days of a period are written in the notes of the summary: the same as the toolbar. */
-const PERIOD_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
 
 /** What the enrollment card shows. Every number is a count the backend sent, never recalculated. */
 export interface CohortEnrollmentView {
@@ -105,17 +101,15 @@ export function formatGeneratedAt(
 
 /**
  * @param period days a service says it applied, `YYYY-MM-DD`
- * @param locale BCP 47 tag of the active language
- * @returns both days written for the language, ready to interpolate as `from` and `to`
+ * @param format system date format, the same the toolbar uses for the applied period
+ * @returns both days, read as UTC so they never move by a day, ready to interpolate as `from`
+ *   and `to`
  */
 export function formatPeriodDays(
   period: SummaryPeriod,
-  locale: string,
+  format: RegionalFormatService,
 ): { from: string; to: string } {
-  return {
-    from: formatDayText(period.from, locale, PERIOD_DAY),
-    to: formatDayText(period.to, locale, PERIOD_DAY),
-  };
+  return { from: format.date(period.from, 'UTC'), to: format.date(period.to, 'UTC') };
 }
 
 /**

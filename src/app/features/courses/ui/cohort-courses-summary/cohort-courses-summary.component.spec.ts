@@ -242,9 +242,7 @@ describe('CohortCoursesSummaryComponent', () => {
 
     // THEN
     const [, attendance] = sectionTexts();
-    expect(attendance).toContain(
-      'Cuenta solo las clases del 3 de agosto de 2026 al 25 de octubre de 2026.',
-    );
+    expect(attendance).toContain('Cuenta solo las clases del 03/08/2026 al 25/10/2026.');
     expect(attendance).not.toContain('Cuenta todas las clases');
   });
 

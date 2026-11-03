@@ -112,7 +112,7 @@ export class CohortProgressSummaryComponent {
       note: view.blockReason ? this.i18n.t(`${KEYS}.reason.${view.blockReason}`) : '',
       // What Roadmap said it applied, not what was asked: only the XP follows the period.
       scope: period
-        ? this.i18n.t(`${KEYS}.periodNote`, formatPeriodDays(period, locale))
+        ? this.i18n.t(`${KEYS}.periodNote`, formatPeriodDays(period, this.regionalFormat))
         : this.i18n.t(`${KEYS}.cumulativeNote`),
     };
   });

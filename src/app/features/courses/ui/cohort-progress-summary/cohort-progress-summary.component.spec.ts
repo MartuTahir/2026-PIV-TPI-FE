@@ -194,7 +194,7 @@ describe('CohortProgressSummaryComponent', () => {
 
     // THEN
     expect(text()).toContain(
-      'XP promedio del 3 de agosto de 2026 al 25 de octubre de 2026. ' +
+      'XP promedio del 03/08/2026 al 25/10/2026. ' +
         'Avance promedio y activos en 7 días son del momento.',
     );
     expect(statNamed('XP promedio')).toContain('XP neta ganada en el período');
