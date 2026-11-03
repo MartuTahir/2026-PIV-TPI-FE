@@ -22,7 +22,7 @@ Identity and tenant context are derived entirely from the authentication token o
   The chosen card's `symbol` is revealed upon pick.
 - **Poll attempt details:**
   `GET /courses/{courseId}/chest-game/attempts/{attemptId}`
-  Returns `{ state: 'IN_PROGRESS' | 'WON' | 'LOST', reward: ChestReward }`.
+  Returns `{ state: 'READY' | 'DEALT' | 'FIRST' | 'WON' | 'LOST', reward: ChestReward }`.
   Allows following up on `PENDING` rewards asynchronously until `CONFIRMED` or `FAILED`.
 
 ### Reward Statuses
@@ -39,11 +39,11 @@ Identity and tenant context are derived entirely from the authentication token o
 
 ## Authoritative HTTP Integration
 
-`CHEST_GAME` in `data-access/chest-game/chest-game.port.ts` supplies the `ChestGame` interface and defaults to `HttpChestGame`, which interacts with the `tpi-roadmap` endpoints via API Gateway. `MockChestGame` remains available in domain for isolated unit and component testing.
+`CHEST_GAME` in `data-access/chest-game/chest-game.port.ts` supplies the `ChestGame` interface and binds directly to `HttpChestGame`, which interacts with the `tpi-roadmap` endpoints via API Gateway.
 
 ## Checks
 
-- Domain tests: 28 preview cards, authoritative card count on start, symbol revelation on pick, attempt tracking, win/loss resolution, and idempotent repeated picks.
-- Component tests: preview cards visible before Start, hidden deal, pick revelation, reward states (`CONFIRMED`, `PENDING` polling, `FAILED`), and accessibility labels.
+- Domain tests: 14-symbol deck catalogue (`CHEST_SYMBOLS`) and asset integrity.
+- Adapter & component tests: real `caseConverterInterceptor` wire conversion, preview cards visible before Start, hidden deal, pick revelation, defeat (`LOST`), `begin`/`pick` error states, reward states (`CONFIRMED`, `PENDING` polling and delayed notice, `FAILED`), and accessibility labels.
 - Modal uses `@2026-p4-fe/ui` (`GenericModal`) and `OverlayFocusDirective`; controls blocked during game and opener refocused on close.
 - Full localization in Spanish (`es`), English (`en`), and Portuguese (`pt`).

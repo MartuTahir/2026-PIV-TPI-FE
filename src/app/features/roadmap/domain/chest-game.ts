@@ -5,6 +5,8 @@ export interface ChestCard {
 
 export type ChestAttemptState = 'FIRST' | 'WON' | 'LOST';
 
+export type ChestAttemptStatus = 'READY' | 'DEALT' | ChestAttemptState;
+
 export type ChestRewardStatus = 'NONE' | 'PENDING' | 'CONFIRMED' | 'FAILED';
 
 export interface ChestReward {
@@ -29,7 +31,7 @@ export interface ChestPickResult {
 }
 
 export interface ChestAttemptDetails {
-  state: ChestAttemptState;
+  state: ChestAttemptStatus;
   reward: ChestReward;
 }
 
@@ -50,7 +52,7 @@ export interface StudentChestStatus {
   expiresAt: string | null;
 }
 
-/** Port for the roadmap matching chest game, backed by `HttpChestGame` in production. */
+/** Port for the roadmap matching chest game, backed by `HttpChestGame`. */
 export interface ChestGame {
   open(courseId: string): Promise<ChestAttempt>;
   begin(courseId: string, attemptId: string): Promise<ChestStartResult>;
@@ -77,145 +79,3 @@ export const CHEST_SYMBOLS = [
   { id: 'css', name: 'CSS', image: IMAGE_ROOT + 'css.webp' },
   { id: 'html', name: 'HTML', image: IMAGE_ROOT + 'html.webp' },
 ] as const;
-
-/** Fisher–Yates; accepts a random source for deterministic checks. */
-export function shuffleChestCards<T>(cards: readonly T[], random = Math.random): T[] {
-  const shuffled = [...cards];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
-
-interface StoredAttempt {
-  courseId: string;
-  cards: readonly ChestCard[];
-  started: boolean;
-  first?: number;
-  result?: ChestPickResult;
-  reward: ChestReward;
-}
-
-/** In-memory simulation matching the tpi-roadmap chest contract.
- * Guards model the backend contract; student and organization are extracted from the token on the server. */
-export class MockChestGame implements ChestGame {
-  private readonly attempts = new Map<string, StoredAttempt>();
-  private readonly balances = new Map<string, number>();
-
-  async open(courseId: string): Promise<ChestAttempt> {
-    await Promise.resolve();
-    if (!courseId) throw new Error('Missing courseId');
-    const attemptId = crypto.randomUUID();
-    const cards = CHEST_SYMBOLS.flatMap(symbol =>
-      [0, 1].map(copy => ({ id: `${symbol.id}-${copy}`, symbol: symbol.id })),
-    );
-    this.attempts.set(attemptId, {
-      courseId,
-      cards,
-      started: false,
-      reward: { status: 'NONE', amount: null },
-    });
-    return { attemptId, cards: cards.map(card => ({ ...card })) };
-  }
-
-  async begin(courseId: string, attemptId: string): Promise<ChestStartResult> {
-    await Promise.resolve();
-    const attempt = this.attempt(courseId, attemptId);
-    if (!attempt.started) {
-      attempt.cards = shuffleChestCards(attempt.cards);
-      attempt.started = true;
-    }
-    return { cardCount: attempt.cards.length };
-  }
-
-  async pick(courseId: string, attemptId: string, index: number): Promise<ChestPickResult> {
-    await Promise.resolve();
-    const attempt = this.attempt(courseId, attemptId);
-    if (!Number.isInteger(index) || index < 0 || index >= attempt.cards.length || !attempt.started)
-      throw new Error('Invalid chest selection');
-    if (attempt.result) return { ...attempt.result };
-
-    const symbol = attempt.cards[index].symbol;
-    if (attempt.first === undefined || attempt.first === index) {
-      attempt.first = index;
-      return { state: 'FIRST', symbol, reward: { status: 'NONE', amount: null } };
-    }
-
-    const won = attempt.cards[attempt.first].symbol === symbol;
-    if (won) {
-      const amount = 2;
-      const current = this.balances.get(courseId) ?? 0;
-      const balanceAfter = current + amount;
-      this.balances.set(courseId, balanceAfter);
-      attempt.reward = { status: 'CONFIRMED', amount, balanceAfter };
-      attempt.result = { state: 'WON', symbol, reward: attempt.reward };
-    } else {
-      attempt.reward = { status: 'NONE', amount: null };
-      attempt.result = { state: 'LOST', symbol, reward: attempt.reward };
-    }
-    return { ...attempt.result };
-  }
-
-  async getAttempt(courseId: string, attemptId: string): Promise<ChestAttemptDetails> {
-    await Promise.resolve();
-    const attempt = this.attempt(courseId, attemptId);
-    return {
-      state: attempt.result ? attempt.result.state : 'FIRST',
-      reward: attempt.reward,
-    };
-  }
-
-  close(courseId: string, attemptId: string): void {
-    const attempt = this.attempts.get(attemptId);
-    if (attempt?.courseId === courseId) {
-      this.attempts.delete(attemptId);
-    }
-  }
-
-  async getStatus(_courseId: string): Promise<StudentChestStatus> {
-    await Promise.resolve();
-    return {
-      enabled: true,
-      rewardCoins: 2,
-      available: true,
-      cooldownRemainingSeconds: 0,
-      nextAvailableAt: null,
-      expiresAt: null,
-    };
-  }
-
-  /** Testing helper to simulate a pending reward state. */
-  simulatePendingReward(attemptId: string): void {
-    const attempt = this.attempts.get(attemptId);
-    if (attempt) {
-      attempt.reward = { status: 'PENDING', amount: 2 };
-      if (attempt.result) attempt.result.reward = attempt.reward;
-    }
-  }
-
-  /** Testing helper to simulate a confirmed reward state after pending. */
-  simulateConfirmedReward(attemptId: string, balance?: number): void {
-    const attempt = this.attempts.get(attemptId);
-    if (attempt) {
-      const balanceAfter = balance ?? this.balances.get(attempt.courseId) ?? 0;
-      attempt.reward = { status: 'CONFIRMED', amount: 2, balanceAfter };
-      if (attempt.result) attempt.result.reward = attempt.reward;
-    }
-  }
-
-  /** Testing helper to simulate a failed reward state. */
-  simulateFailedReward(attemptId: string): void {
-    const attempt = this.attempts.get(attemptId);
-    if (attempt) {
-      attempt.reward = { status: 'FAILED', amount: null };
-      if (attempt.result) attempt.result.reward = attempt.reward;
-    }
-  }
-
-  private attempt(courseId: string, id: string): StoredAttempt {
-    const attempt = this.attempts.get(id);
-    if (attempt?.courseId !== courseId) throw new Error('Unknown chest attempt');
-    return attempt;
-  }
-}

@@ -2,9 +2,27 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
-import { MockChestGame, type ChestGame } from '../../domain/chest-game';
+import { CHEST_SYMBOLS, type ChestGame } from '../../domain/chest-game';
 import { AssetCacheService } from '../../engine/asset-cache.service';
 import { ChestGameComponent } from './chest-game.component';
+
+function createDefaultStub(): ChestGame {
+  const previewCards = CHEST_SYMBOLS.flatMap(symbol =>
+    [0, 1].map(copy => ({ id: `${symbol.id}-${copy}`, symbol: symbol.id })),
+  );
+  return {
+    open: vi.fn().mockResolvedValue({ attemptId: 'att-default', cards: previewCards }),
+    begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
+    pick: vi.fn().mockResolvedValue({
+      state: 'FIRST',
+      symbol: 'kotlin',
+      reward: { status: 'NONE', amount: null },
+    }),
+    getAttempt: vi.fn(),
+    getStatus: vi.fn(),
+    close: vi.fn(),
+  };
+}
 
 async function mountWithStub(stubGame: ChestGame): Promise<ComponentFixture<ChestGameComponent>> {
   TestBed.resetTestingModule();
@@ -30,7 +48,7 @@ describe('ChestGameComponent', () => {
       providers: [
         provideSpanishI18n(),
         { provide: AssetCacheService, useValue: { load: vi.fn() } },
-        { provide: CHEST_GAME, useClass: MockChestGame },
+        { provide: CHEST_GAME, useValue: createDefaultStub() },
       ],
     });
     fixture = TestBed.createComponent(ChestGameComponent);

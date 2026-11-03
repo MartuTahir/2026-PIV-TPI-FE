@@ -6,6 +6,7 @@ import type {
   ChestAttempt,
   ChestAttemptDetails,
   ChestAttemptState,
+  ChestAttemptStatus,
   ChestGame,
   ChestPickResult,
   ChestReward,
@@ -46,7 +47,7 @@ interface BackendCardPicked {
 }
 
 interface BackendAttemptStatus {
-  state: ChestAttemptState;
+  state: ChestAttemptStatus;
   reward: BackendRewardView;
 }
 
