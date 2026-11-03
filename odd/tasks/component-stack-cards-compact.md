@@ -39,7 +39,7 @@ S6. **Every existing spec keeps passing** (`npm run test`), including
 | ID  | Specs    | Route  | Status |
 | --- | -------- | ------ | ------ |
 | T1  | S1, S3, S4 | inline | done   |
-| T2  | S2, S5   | inline | open   |
+| T2  | S2, S5   | inline | done   |
 | T3  | S6       | inline | open   |
 
 ## Log

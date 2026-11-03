@@ -132,15 +132,102 @@ describe('ComponentAddDialogComponent', () => {
     });
   });
 
-  it('offers the web stacks of the chosen technology, each naming the persistence it already carries', () => {
+  it('offers the web stacks of the platform, each naming the persistence it already carries', () => {
     store.stackOptions.set([SPRING, ASPNET]);
     fixture.detectChanges();
 
     const cards = stackRadios().map(radio => radio.closest('label'));
+    // C# cannot be created right now, so its framework is not offered yet.
     expect(stackRadios().map(radio => radio.value)).toEqual([NO_STACK_VALUE, SPRING.id]);
     expect(cards[1]?.textContent).toContain('Spring Boot');
-    expect(cards[1]?.textContent).toContain('Java · JPA + H2 en memoria');
+    // The dialog draws the compact row: the framework already names the language.
+    expect(cards[1]?.textContent).toContain('JPA + H2 en memoria');
+    expect(cards[1]?.textContent).not.toContain('Java ·');
     expect(text()).toContain('Quiero endpoints de ejemplo');
+  });
+
+  it('asks for the framework before the technology, at the compact size, and hides it for a frontend', () => {
+    store.stackOptions.set([SPRING, ASPNET]);
+    fixture.detectChanges();
+
+    const functions = root().querySelector('generic-option-cards');
+    const framework = root().querySelector('app-web-stack-selector');
+    const technology = root().querySelector('generic-select');
+    if (!functions || !framework || !technology) throw new Error('missing block');
+
+    // Function → framework → technology: the framework is chosen first and the technology
+    // follows it, still visible, reflecting the choice.
+    expect(
+      functions.compareDocumentPosition(framework) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      framework.compareDocumentPosition(technology) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(framework.querySelector('section')?.classList.contains('sm')).toBe(true);
+
+    const frontend = [...root().querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+      radio => radio.value === 'FRONTEND',
+    );
+    frontend?.click();
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-web-stack-selector')).toBeNull();
+    expect(root().querySelector('generic-select')).not.toBeNull();
+  });
+
+  it('selects the technology a chosen framework is written in', () => {
+    set('technologies', [
+      { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
+      { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: true, reason: null },
+    ]);
+    store.stackOptions.set([SPRING, ASPNET]);
+    fixture.detectChanges();
+
+    stackOf(ASPNET.id).click();
+    fixture.detectChanges();
+
+    const select = root().querySelector<HTMLSelectElement>('generic-select select');
+    if (!select) throw new Error('no technology select');
+    expect(select.value).toBe('csharp');
+    expect(text()).toContain('ASP.NET Core');
+
+    button('Agregar').click();
+    expect(intents).toEqual([
+      {
+        technologyId: 'csharp',
+        function: 'BACKEND',
+        name: 'csharp-backend',
+        rootPath: 'api',
+        stackId: ASPNET.id,
+      },
+    ]);
+  });
+
+  it('leaves the technology free when no specific stack is chosen', () => {
+    set('technologies', [
+      { id: 'java', name: 'Java', functions: ['BACKEND'], available: true, reason: null },
+      { id: 'csharp', name: 'C#', functions: ['BACKEND'], available: true, reason: null },
+    ]);
+    store.stackOptions.set([SPRING, ASPNET]);
+    fixture.detectChanges();
+    stackOf(ASPNET.id).click();
+    fixture.detectChanges();
+
+    stackOf(NO_STACK_VALUE).click();
+    fixture.detectChanges();
+
+    const select = root().querySelector<HTMLSelectElement>('generic-select select');
+    if (!select) throw new Error('no technology select');
+    expect(select.value).toBe('csharp');
+
+    button('Agregar').click();
+    expect(intents[0]).toEqual({
+      technologyId: 'csharp',
+      function: 'BACKEND',
+      name: 'csharp-backend',
+      rootPath: 'api',
+    });
+    expect('stackId' in (intents[0] ?? {})).toBe(false);
   });
 
   it('sends the chosen stack and the example endpoints flag with the intent', () => {
@@ -193,7 +280,13 @@ describe('ComponentAddDialogComponent', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(stackRadios().map(radio => radio.value)).toEqual([NO_STACK_VALUE, ASPNET.id]);
+    // Every framework the platform can create right now stays offered; the one that no longer
+    // backs the chosen technology is simply no longer selected.
+    expect(stackRadios().map(radio => radio.value)).toEqual([
+      NO_STACK_VALUE,
+      SPRING.id,
+      ASPNET.id,
+    ]);
     button('Agregar').click();
     expect(intents[0]).toEqual({
       technologyId: 'csharp',
