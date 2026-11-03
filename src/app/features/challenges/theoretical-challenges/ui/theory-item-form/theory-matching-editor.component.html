@@ -20,7 +20,8 @@
   }
   <!-- One row per pair: what the student reads on the left, its answer on the right. -->
   <ol class="pairs-list">
-    @for (concept of left(); track $index) {
+    @for (pairId of pairIds(); track pairId) {
+      @let concept = left()[$index];
       <li class="pair-row">
         <generic-input
           [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
@@ -69,7 +70,8 @@
   <div class="distractors">
     @if (distractors().length > 0) {
       <ul class="pairs-list">
-        @for (distractor of distractors(); track $index) {
+        @for (distractorId of distractorIds(); track distractorId) {
+          @let distractor = distractors()[$index];
           <li class="distractor-row">
             <generic-input
               [placeholder]="'theoryForm.distractorN' | t: { n: $index + 1 }"

@@ -7,9 +7,6 @@ import {
 } from '../types/challenge-settings';
 import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
 
-/** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
-export const CHALLENGE_DESCRIPTION_MAX = 500;
-
 /**
  * Determines whether the user can manage (edit, publish, content, remove) a challenge.
  * An administrator can manage all challenges; authors can manage their own challenges.

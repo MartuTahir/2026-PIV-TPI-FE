@@ -55,6 +55,7 @@
     @case ('MULTIPLE_CHOICE') {
       <app-theory-choice-editor
         [options]="mcOptions()"
+        [optionIds]="mcOptionIds()"
         [mode]="mcMode()"
         [kind]="mcKind()"
         [modeOptions]="mcModeOptions()"
@@ -149,6 +150,8 @@
     @case ('MATCHING') {
       <app-theory-matching-editor
         [left]="matchingLeft()"
+        [pairIds]="matchingPairIds()"
+        [distractorIds]="matchingDistractorIds()"
         [right]="matchingRight()"
         [errors]="fieldErrors()"
         (pairAdded)="addMatchingPair()"
@@ -165,6 +168,7 @@
     @case ('ORDERING') {
       <app-theory-ordering-editor
         [items]="orderingItems()"
+        [itemIds]="orderingIds()"
         [errors]="fieldErrors()"
         (addItem)="addOrderingItem()"
         (removeItem)="removeOrderingItem($event)"
@@ -191,7 +195,8 @@
           </generic-callout>
         }
         <ol class="row-list">
-          @for (answer of saAnswers(); track $index) {
+          @for (id of saAnswerIds(); track id) {
+            @let answer = saAnswers()[$index];
             <li class="row">
               <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
               <generic-input
@@ -328,7 +333,7 @@
         </button>
         <!-- One card per marker of the text, in its order: removing the marker removes the gap. -->
         <ol class="row-list">
-          @for (gap of mwGaps(); track $index; let gapIdx = $index) {
+          @for (gap of mwGaps(); track gap.id; let gapIdx = $index) {
             <li class="sub-card">
               <div class="sub-card-head">
                 <span class="row">
@@ -336,7 +341,8 @@
                   {{ 'theoryForm.gapN' | t: { n: gapIdx + 1 } }}
                 </span>
               </div>
-              @for (opt of gap.options; track $index; let optIdx = $index) {
+              @for (optId of gap.optionIds; track optId; let optIdx = $index) {
+                @let opt = gap.options[optIdx];
                 <div class="row">
                   <button
                     type="button"
@@ -519,7 +525,7 @@
 
       <!-- One row per variable; only the first one shows the names of the columns. -->
       <ol class="row-list">
-        @for (variable of calcVariables(); track $index; let v = $index) {
+        @for (variable of calcVariables(); track variable.id; let v = $index) {
           <li class="row calc-variable-row">
             @if (!isCalculatedSimple()) {
               <span class="row-rank" aria-hidden="true">{{ v + 1 }}</span>

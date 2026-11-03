@@ -2965,6 +2965,67 @@ describe('EntityEditorDialogComponent — unsaved changes badge', () => {
   });
 });
 
+describe('EntityEditorDialogComponent — a saved node opens as it was saved', () => {
+  async function openSaved(
+    inputs: Record<string, unknown>,
+  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const base: Record<string, unknown> = {
+      kind: 'node',
+      isNew: false,
+      initialTitle: 'Nodo 1',
+      initialNodeType: 'theoretical-challenge',
+      initialChallengeId: '11111111-1111-1111-1111-111111111111',
+      ...inputs,
+    };
+    for (const [key, value] of Object.entries(base)) fixture.componentRef.setInput(key, value);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  it('is clean with dates saved as the backend sends them, with seconds', async () => {
+    const fixture = await openSaved({
+      initialAvailableFrom: '2026-11-03T12:00:00Z',
+      initialAvailableUntil: '2026-11-10T12:00:00Z',
+    });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
+  it('is clean with the difficulty saved as the backend sends it, in capitals', async () => {
+    const fixture = await openSaved({ initialDifficulty: 'MEDIUM' });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
+  it('keeps a node that takes no life as it was saved, and offers it as a profile', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'LLM' });
+    const component = fixture.componentInstance;
+
+    expect(component.livesPolicy()).toBe('LLM');
+    expect(component.challengeProfile()).toBe('free');
+    expect(component.dirty()).toBe(false);
+    expect(component.challengeProfileOptions().map(option => option.value)).toEqual([
+      'consume',
+      'free',
+      'recovery',
+      'exam',
+    ]);
+
+    component.setChallengeProfile('consume');
+    expect(component.livesPolicy()).toBe('STANDARD');
+    expect(component.dirty()).toBe(true);
+
+    component.setChallengeProfile('free');
+    expect(component.livesPolicy()).toBe('LLM');
+    expect(component.dirty()).toBe(false);
+  });
+});
+
 describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;

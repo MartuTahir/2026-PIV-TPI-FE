@@ -318,6 +318,13 @@ export function refactoringDraftPreviewProblem(
   if (unsafe) {
     return { key: `${KEY}.previewUnsafePath`, params: { path: unsafe.path } };
   }
+  const nestedProductionTest = files.find(file => {
+    const normalized = normalizePath(file.path).toLowerCase();
+    return normalized.startsWith('src/main/') && normalized.includes('/tests/');
+  });
+  if (nestedProductionTest) {
+    return { key: `${KEY}.previewTestPath`, params: { path: nestedProductionTest.path } };
+  }
   return files.some(file => isLanguageSource(file.path, language))
     ? null
     : { key: `${KEY}.previewLimits.source`, params: {} };

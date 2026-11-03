@@ -156,6 +156,12 @@ const RULES = {
    */
   viewAlerts: ['ADMIN', 'GESTOR'],
   /**
+   * Sending a manual notice to students (`POST /reports/alerts/manual`, `backoffice.alerts.write`).
+   * The backend lets ADMIN and PROFESSOR through (`legacyRoles`) and checks that the teacher
+   * teaches the course, so the button only shows to the accounts that can use it.
+   */
+  sendStudentNotices: ['ADMIN', 'PROFESSOR'],
+  /**
    * The administrative audit history (Backoffice `GET /backoffice/audit`, `backoffice.audit.read`,
    * organization scope, ADMIN pack). It used to ride on the platform access capability, which never
    * holds inside an organization.
@@ -337,6 +343,8 @@ const RULES = {
   viewOwnWallet: ['STUDENT'],
   /** The surveys a student answers after a course closes (`course.surveys.respond`). */
   respondSurveys: ['STUDENT'],
+  /** Roadmap POST /nodes/{nodeId}/read requires roadmap.student-progress.write; ADMIN has no own progress. */
+  markContentRead: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
   viewOwnAttempts: ['STUDENT'],
   /**
@@ -570,6 +578,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
   respondSurveys: ['course.surveys.respond'],
+  markContentRead: ['roadmap.student-progress.write'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
@@ -592,6 +601,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  sendStudentNotices: ['backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],

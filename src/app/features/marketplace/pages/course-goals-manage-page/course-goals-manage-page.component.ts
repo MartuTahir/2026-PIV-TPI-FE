@@ -593,6 +593,7 @@ export class CourseGoalsManagePageComponent {
   confirmPublish(): void {
     const goalId = this.publishTargetId();
     this.publishTargetId.set(null);
+    this.publishModalOpen.set(false);
     if (goalId !== null) this.onPublishDraft(goalId);
   }
 
