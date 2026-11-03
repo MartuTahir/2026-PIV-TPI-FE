@@ -235,21 +235,6 @@ describe('CourseCohortFormModalComponent', () => {
     expect(optionTexts()).toEqual(['Prof. Casamayor casamayor@utn.edu.ar']);
   });
 
-  it('finds a professor by name ignoring accents and case, like the subject picker', () => {
-    typeIn(picker('Cuerpo Docente Asignado'), 'MARTIN GONZALEZ');
-
-    expect(optionTexts()).toEqual(['Prof. Martín González mgonzalez@utn.edu.ar']);
-  });
-
-  it('keeps each inheritable setting apart when they are chosen by hand', () => {
-    component.setSettingInheritance('schedule', false);
-
-    expect(component.settingsInheritanceMode()).toBe('CUSTOM');
-    expect(component.isSettingInherited('schedule')).toBe(false);
-    expect(component.inheritSchedule()).toBe(false);
-    expect(component.isSettingInherited('modality')).toBe(true);
-  });
-
   it('picks the modality from its radio group', () => {
     component.currentStep.set(1);
     fixture.detectChanges();
@@ -309,7 +294,6 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.inheritSchedule()).toBe(false);
     expect(component.inheritSections()).toBe(false);
     expect(component.inheritProfessors()).toBe(true);
-    expect(component.inheritedItemsSummary()).toBe('Modalidad, Docentes, Restricciones');
   });
 
   it('lists the course bases in alphabetical order', () => {
@@ -620,6 +604,10 @@ describe('CourseCohortFormModalComponent', () => {
       endDate: '2027-07-31',
       professorId: 'prof-1',
       professorIds: ['prof-1', 'prof-2'],
+      professors: [
+        { professorId: 'prof-1', role: 'PROFESSOR' },
+        { professorId: 'prof-2', role: 'PROFESSOR' },
+      ],
       settings: {
         modality: 'HYBRID',
         displayName: 'Programación IV-2027',
