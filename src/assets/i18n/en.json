@@ -506,7 +506,8 @@
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "A group with this name already exists. Choose another name.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
       "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed.",
-      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Another teacher created that challenge: you can only assign your own."
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Another teacher created that challenge: you can only assign your own.",
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",

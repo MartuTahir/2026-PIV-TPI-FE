@@ -506,7 +506,8 @@
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "Ya existe un grupo con ese nombre. Elegí otro nombre.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "No se puede aumentar el permiso de una credencial ya emitida. Creá una nueva desde el desafío.",
       "GIT_CREDENTIAL_INACTIVE": "La credencial está vencida o revocada y no se puede modificar su permiso.",
-      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Ese desafío lo creó otro docente: solo podés asignar los tuyos."
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Ese desafío lo creó otro docente: solo podés asignar los tuyos.",
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",

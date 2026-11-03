@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n/i18n.port';
+import { errorCodeMessage, errorStatus } from '../../../core/http/user-error-message';
 import { ApiError } from '../../../core/models/problem-details.model';
 import {
   FeedItem,
@@ -33,24 +34,26 @@ export function parseTags(tagsStr: string): string[] {
  *   backend answers the same generic 409 for locked and hidden content, so this tells them apart.
  */
 export function resolveEditError(error: unknown, i18n: I18nPort, contentHidden = false): string {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = error.slug ?? type.split('/').pop() ?? '';
-    if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
+    if (slug === 'validation' || slug === 'validation-failed' || errorStatus(error) === 422) {
       return i18n.t('community.thread.edit.errors.validationFailed');
     }
     if (slug === 'community-read-only') {
       return i18n.t('community.thread.errors.readOnly');
     }
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return i18n.t(
         contentHidden ? 'community.thread.errors.hidden' : 'community.thread.errors.locked',
       );
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return i18n.t('community.thread.errors.accessDenied');
     }
-    if (error.problem.status === 404) {
+    if (errorStatus(error) === 404) {
       return i18n.t('community.thread.errors.unavailable');
     }
   }
@@ -59,16 +62,18 @@ export function resolveEditError(error: unknown, i18n: I18nPort, contentHidden =
 
 /** Resolves a user-facing error message for failed delete operations. */
 export function resolveDeleteError(error: unknown, i18n: I18nPort): string {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = type.split('/').pop() ?? '';
     if (slug === 'community-read-only') {
       return i18n.t('community.thread.errors.readOnly');
     }
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return i18n.t('community.thread.errors.locked');
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return i18n.t('community.thread.errors.accessDenied');
     }
   }

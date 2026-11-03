@@ -1,3 +1,4 @@
+import { errorStatus } from '../../../core/http/user-error-message';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /**
@@ -7,14 +8,14 @@ import { ApiError } from '../../../core/models/problem-details.model';
 export function postEditErrorKey(error: unknown): string {
   if (error instanceof ApiError) {
     const slug = error.slug ?? (error.problem.type ?? '').split('/').pop() ?? '';
-    if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
+    if (slug === 'validation' || slug === 'validation-failed' || errorStatus(error) === 422) {
       return 'community.thread.edit.errors.validationFailed';
     }
     if (slug === 'community-read-only') return 'community.thread.errors.readOnly';
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return 'community.thread.errors.locked';
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return 'community.thread.errors.accessDenied';
     }
   }

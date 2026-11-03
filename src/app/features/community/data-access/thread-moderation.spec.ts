@@ -184,6 +184,25 @@ describe('ThreadModerationCoordinator', () => {
       ).toBe('community.thread.errors.unavailable');
     });
 
+    it('shows the text of the backend code before the 409 of a lock', () => {
+      const problem = {
+        ...makeApiError(409, 'edit-window-expired').problem,
+        code: 'COMMUNITY_EDIT_WINDOW_EXPIRED',
+        params: { minutes: 15 },
+      };
+      const i18n = {
+        has: (key: string) => key === 'errors.byCode.COMMUNITY_EDIT_WINDOW_EXPIRED',
+        t: (key: string, params?: Record<string, unknown>) =>
+          `${key}:${String(params?.['minutes'])}`,
+      } as unknown as I18nPort;
+      const error = new ApiError(problem, 'edit-window-expired' as never);
+
+      expect(resolveEditError(error, i18n)).toBe('errors.byCode.COMMUNITY_EDIT_WINDOW_EXPIRED:15');
+      expect(resolveDeleteError(error, i18n)).toBe(
+        'errors.byCode.COMMUNITY_EDIT_WINDOW_EXPIRED:15',
+      );
+    });
+
     it('passes the hidden state of the answer to the edit error', () => {
       mockCommunityService.updateAnswer.mockReturnValue(
         throwError(() => makeApiError(409, 'conflict')),

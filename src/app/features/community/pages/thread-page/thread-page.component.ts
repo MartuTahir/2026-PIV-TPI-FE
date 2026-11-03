@@ -82,6 +82,7 @@ import {
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
+import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
@@ -787,7 +788,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
-            message: this.i18n.t(postDeleteErrorKey(err)),
+            message: errorCodeMessage(err, this.i18n) ?? this.i18n.t(postDeleteErrorKey(err)),
           });
         },
       });
