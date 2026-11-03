@@ -12849,7 +12849,7 @@
       "sections": {
         "users": "Usuários",
         "whitelist": "Solicitações de acesso",
-        "parameters": "Parâmetros do curso",
+        "parameters": "Parâmetros",
         "legalTerms": "Termos e Condições",
         "providers": "Fornecedores LLM",
         "models": "Modelos LLM",

@@ -12855,7 +12855,7 @@
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
-        "parameters": "Parámetros de cursos",
+        "parameters": "Parámetros",
         "legalTerms": "Términos y Condiciones",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
