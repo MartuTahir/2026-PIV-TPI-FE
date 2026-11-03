@@ -4,6 +4,7 @@ import {
   asksVerifyQuery,
   emptySqlAnswerKey,
   fromSqlAnswerKeyFile,
+  sqlSourceProblem,
   toSqlAnswerKeyFile,
 } from './sql-answer-key';
 
@@ -86,5 +87,36 @@ describe('SQL answer key', () => {
     expect(asksDatasetRows('QUERY')).toBe(true);
     expect(asksDatasetRows('DML')).toBe(false);
     expect(asksDatasetRows('DDL')).toBe(false);
+  });
+
+  it('writes the answer path only when the exercise is solved in the desktop app', () => {
+    const desktop = JSON.parse(
+      toSqlAnswerKeyFile({ ...validQuery, source: 'sql/solution.sql' }),
+    ) as { source?: string };
+    expect(desktop.source).toBe('sql/solution.sql');
+    const browser = JSON.parse(toSqlAnswerKeyFile(validQuery)) as { source?: string };
+    expect(browser.source).toBeUndefined();
+  });
+
+  it('reads the answer path back', () => {
+    expect(
+      fromSqlAnswerKeyFile(toSqlAnswerKeyFile({ ...validQuery, source: 'sql/answer.sql' }))?.source,
+    ).toBe('sql/answer.sql');
+  });
+
+  it('reads the answer path the way Practical does before it accepts the challenge', () => {
+    expect(sqlSourceProblem('')).toBeNull();
+    expect(sqlSourceProblem('solution.sql')).toBeNull();
+    expect(sqlSourceProblem('sql/solution.sql')).toBeNull();
+    // starter.sql is the text of the browser editor: naming it keeps the exercise inline.
+    expect(sqlSourceProblem('starter.sql')).toBe('reserved');
+    expect(sqlSourceProblem('solution.txt')).toBe('invalid');
+    expect(sqlSourceProblem('sql/')).toBe('invalid');
+    expect(sqlSourceProblem('a//b.sql')).toBe('invalid');
+    expect(sqlSourceProblem('a/b/c/d/e/f.sql')).toBe('invalid');
+    expect(sqlSourceProblem('tests/solution.sql')).toBe('invalid');
+    expect(sqlSourceProblem('sql/tests/solution.sql')).toBe('invalid');
+    expect(sqlSourceProblem('con/solution.sql')).toBe('invalid');
+    expect(sqlSourceProblem(`${'a'.repeat(121)}.sql`)).toBe('invalid');
   });
 });

@@ -22,7 +22,6 @@ import {
   type AvatarModularConfig,
 } from '../../../harbor/data-access/avatar-config';
 import { HarborAvatarHudComponent } from '../../../harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
 import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.component';
 
@@ -84,6 +83,15 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
             }}
           </strong>
         </span>
+        @if (account.hasValue() && account.value().reservedLives > 0) {
+          <!-- La vida es suya pero está retenida: el candado lo dice, no el color. -->
+          <span class="world-menu-profile-stat">
+            <span>
+              <generic-icon name="lock" [size]="16" />
+              {{ 'worldMenu.livesReserved' | t: { count: account.value().reservedLives } }}
+            </span>
+          </span>
+        }
         <span class="world-menu-profile-stat">
           <span>
             <generic-icon name="coin" [size]="16" />
@@ -132,7 +140,6 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         <app-mentor-preview
           avatarPreview
           class="world-menu-avatar-preview"
-          [look]="previewLook"
           [avatarConfig]="draft()"
           [name]="name()"
           [transparent]="true"
@@ -177,7 +184,6 @@ export class MenuProfileComponent {
     const user = this.auth.currentUser();
     return user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '';
   });
-  protected readonly previewLook = DEFAULT_MENTOR_LOOK;
   protected readonly levelView = computed(() => {
     const level = this.level();
     if (!level) return null;

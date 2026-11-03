@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -86,6 +89,8 @@ export class CourseCreditAdministrationComponent {
   readonly i18n = inject(I18nPort);
   private readonly commands = inject(CourseCreditCommandsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly reviewed = signal<CourseCreditCommand | null>(null);
   readonly mode = signal<CourseCreditCommand['mode']>('topUp');
   readonly credits = signal('');
@@ -169,6 +174,16 @@ export class CourseCreditAdministrationComponent {
   readonly hiddenChips = computed(() =>
     this.allSelected() ? 0 : this.recipients().length - this.chips().length,
   );
+  /** Student chosen alone from outside when others were already chosen. */
+  private readonly replacedFor = signal<string | null>(null);
+  /** Said only while that student is still the only one chosen. */
+  readonly replacedNote = computed(() => {
+    const id = this.replacedFor();
+    const recipients = this.recipients();
+    return id && recipients.length === 1 && recipients[0] === id
+      ? this.t('replacedSelection', { name: this.names().get(id) ?? id })
+      : '';
+  });
   readonly valid = computed(
     () =>
       isValidCreditAllocation(this.credits()) &&
@@ -282,6 +297,31 @@ export class CourseCreditAdministrationComponent {
   clearSelection(): void {
     if (!this.editable()) return;
     this.selected.set([]);
+  }
+  /**
+   * Chooses one student alone, from their row or their detail, and brings the form into view with
+   * the amount ready, so the professor does not search again for the student they were looking at.
+   *
+   * @param id student to choose; only an active student of the roster can receive credits.
+   * @returns whether the student was chosen.
+   */
+  choose(id: string): boolean {
+    if (!this.editable() || !this.students().some(student => student.id === id)) return false;
+    // Other chosen students are let go, and the status says so instead of dropping them silently.
+    this.replacedFor.set(this.selected().some(selected => selected !== id) ? id : null);
+    this.selected.set([id]);
+    this.query.set('');
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        host.scrollIntoView?.({ block: 'start' });
+        host.querySelector<HTMLInputElement>('[data-credit-amount] input')?.focus({
+          preventScroll: true,
+        });
+      },
+      { injector: this.injector },
+    );
+    return true;
   }
   review(): void {
     this.submitted.set(true);

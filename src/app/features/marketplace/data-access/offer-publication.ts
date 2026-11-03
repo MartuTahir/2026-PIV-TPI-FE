@@ -1,4 +1,5 @@
 import { I18nPort } from '../../../core/i18n';
+import type { RegionalFormatService } from '../../../core/format';
 
 /**
  * Publication state of a managed offer as the professor sees it.
@@ -114,18 +115,9 @@ export function publicationStatusView(
  * @returns the formatted deadline, or "" when there is none
  */
 export function formatPublicationExpiry(
-  locale: string,
+  format: Pick<RegionalFormatService, 'dateTime'>,
   publicationExpiresAt: string | null | undefined,
 ): string {
   const expiresAt = parseMarketDateTime(publicationExpiresAt);
-  return expiresAt
-    ? new Intl.DateTimeFormat(locale, {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(expiresAt)
-    : '';
+  return expiresAt ? format.dateTime(expiresAt) : '';
 }

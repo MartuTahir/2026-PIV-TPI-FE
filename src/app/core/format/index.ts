@@ -3,13 +3,16 @@ export {
   FALLBACK_DATE_TIME_PATTERN,
   FALLBACK_TIME_PATTERN,
   datePartOf,
+  dayKeyOf,
   formatAmount,
   formatInstant,
   formatPlatformNumber,
   numberSeparators,
   offsetAt,
+  previousDayKey,
   supportedLocale,
   timePartOf,
+  withSeconds,
 } from './regional-format';
 export type { DateInput, NumberInput, NumberSeparators } from './regional-format';
 export { formatRelativeParts, formatRelativeTime, relativeTimeParts } from './relative-time';

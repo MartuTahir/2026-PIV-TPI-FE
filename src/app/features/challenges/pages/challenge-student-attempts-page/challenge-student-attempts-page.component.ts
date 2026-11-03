@@ -30,6 +30,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
@@ -86,6 +87,7 @@ export const ATTEMPTS_PAGE_SIZE = 5;
 export class ChallengeStudentAttemptsPageComponent {
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly attemptsService = inject(StudentAttemptsService);
@@ -655,17 +657,11 @@ export class ChallengeStudentAttemptsPageComponent {
     return this.i18n.t('studentAttempts.durationMinutes', { count: durationMinutes });
   }
 
-  formatDate(isoDate: string | null): string {
+  dateTimeLabel(isoDate: string | null): string {
     if (!isoDate) return '—';
     const parsed = new Date(isoDate);
     if (Number.isNaN(parsed.getTime())) return '—';
 
-    return new Intl.DateTimeFormat(
-      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
-      {
-        dateStyle: 'short',
-        timeStyle: 'short',
-      },
-    ).format(parsed);
+    return this.regionalFormat.dateTime(isoDate);
   }
 }

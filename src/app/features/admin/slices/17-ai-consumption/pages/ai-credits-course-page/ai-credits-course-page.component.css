@@ -69,6 +69,13 @@
   gap: var(--space-4);
 }
 
+/* One column on phones and at 200 % zoom, as the standard breakpoint asks. */
+@media (width <= 40rem) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+}
+
 .quality {
   margin: 0;
   padding-inline-start: var(--space-5);

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericTable,
@@ -32,7 +33,7 @@ const UNREADABLE_AMOUNT = '—';
 @Component({
   selector: 'app-courses-table',
   standalone: true,
-  imports: [GenericTable, GenericTableCell, TPipe],
+  imports: [GenericTable, GenericTableCell, RouterLink, TPipe],
   template: `
     <generic-table
       class="courses-table"
@@ -45,7 +46,13 @@ const UNREADABLE_AMOUNT = '—';
       (sortChange)="onSortChange($event.key, $event.direction)"
     >
       <ng-template genericTableCell="course" let-row>
-        <span class="course-name" [class.unnamed]="row.unnamed">{{ row.course }}</span>
+        <a
+          class="course-name"
+          [class.unnamed]="row.unnamed"
+          [routerLink]="['/admin/ai-consumption/users/course', row.key]"
+        >
+          {{ row.course }}
+        </a>
       </ng-template>
 
       <ng-template genericTableCell="allocated" let-row>
@@ -68,6 +75,8 @@ const UNREADABLE_AMOUNT = '—';
         <span class="amount">{{ row.tokensLabel }}</span>
       </ng-template>
     </generic-table>
+    <!-- The remaining column subtracts physical cost from allocations: say it is not a balance. -->
+    <p class="note">{{ 'admin.aiConsumption.users.coursesNote' | t }}</p>
   `,
   styleUrl: './courses-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

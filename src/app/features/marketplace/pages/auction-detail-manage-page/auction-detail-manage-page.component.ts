@@ -18,6 +18,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -336,7 +337,7 @@ function isPendingBidsConflict(error: unknown): boolean {
 })
 export class AuctionDetailManagePageComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -369,7 +370,7 @@ export class AuctionDetailManagePageComponent {
   readonly view = computed(() => {
     this.i18n.lang();
     const auction = this.auction();
-    return auction ? toAuctionCardView(this.i18n, auction) : undefined;
+    return auction ? toAuctionCardView(this.i18n, this.format, auction) : undefined;
   });
 
   protected readonly status = computed(() => statusView(this.view()?.family ?? 'idle'));
@@ -398,18 +399,18 @@ export class AuctionDetailManagePageComponent {
   protected readonly bidValue = computed(() => {
     const view = this.view();
     if (!view) return '—';
-    if (view.bidAmount !== null) return this.regionalFormat.number(view.bidAmount);
+    if (view.bidAmount !== null) return this.format.number(view.bidAmount);
     return view.bidHidden ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort') : '—';
   });
 
   protected readonly baseValue = computed(() => {
     const base = this.auction()?.baseAmount;
-    return base != null ? this.regionalFormat.number(base) : '—';
+    return base != null ? this.format.number(base) : '—';
   });
 
   protected readonly incrementValue = computed(() => {
     const increment = this.auction()?.minIncrement;
-    return increment ? `+${this.regionalFormat.number(increment)}` : '—';
+    return increment ? `+${this.format.number(increment)}` : '—';
   });
 
   protected readonly finalPhaseValue = computed(() => {
@@ -431,7 +432,7 @@ export class AuctionDetailManagePageComponent {
       {
         label: label('opens'),
         value: opens
-          ? formatAuctionDateTime(opens)
+          ? formatAuctionDateTime(opens, this.format)
           : this.i18n.t('marketplace.professor.auctions.notScheduled'),
       },
       {
@@ -442,10 +443,16 @@ export class AuctionDetailManagePageComponent {
     if (auction.finalPhaseMinutes && auction.endsAt) {
       rows.push({
         label: label('finalFrom'),
-        value: formatAuctionDateTime(minutesBefore(auction.endsAt, auction.finalPhaseMinutes)),
+        value: formatAuctionDateTime(
+          minutesBefore(auction.endsAt, auction.finalPhaseMinutes),
+          this.format,
+        ),
       });
     }
-    rows.push({ label: label('closes'), value: formatAuctionDateTime(auction.endsAt) || '—' });
+    rows.push({
+      label: label('closes'),
+      value: formatAuctionDateTime(auction.endsAt, this.format) || '—',
+    });
     return rows;
   });
 

@@ -133,7 +133,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
             genericButton
             variant="secondary"
             size="sm"
-            [routerLink]="['/ranking', course().id]"
+            [routerLink]="['/courses', course().id, 'ranking']"
             [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
           >
             <generic-icon name="trophy" [size]="16" />

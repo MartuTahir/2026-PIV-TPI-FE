@@ -157,7 +157,7 @@ import { ShopReach } from '../../data-access/shop-reach';
 })
 export class ShopCourseCardComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly format = inject(RegionalFormatService);
 
   readonly cohort = input.required<CourseCohortItem>();
 
@@ -187,7 +187,7 @@ export class ShopCourseCardComponent {
     const coins = this.balance();
     return typeof coins === 'number'
       ? {
-          amount: this.regionalFormat.number(coins),
+          amount: this.format.number(coins),
           unit: this.i18n.t(
             `marketplace.misc.vitrina.shop.${coins === 1 ? 'coinOne' : 'coinMany'}`,
           ),
@@ -201,7 +201,7 @@ export class ShopCourseCardComponent {
     const coins = this.reserved();
     return typeof coins === 'number' && coins > 0
       ? {
-          amount: this.regionalFormat.number(coins),
+          amount: this.format.number(coins),
           unit: this.i18n.t('marketplace.misc.vitrina.shop.reserved'),
         }
       : null;

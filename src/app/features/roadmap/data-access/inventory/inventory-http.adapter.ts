@@ -3,6 +3,7 @@ import { inject, Injectable, type ResourceRef } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -41,13 +42,18 @@ function isApiResponse(value: unknown): value is ApiResponse<unknown> {
 export class HttpInventoryAdapter extends InventoryDataPort {
   private readonly http = inject(HttpGenericService);
 
+  /** Quiet on failure: the inventory page shows a failed read as its own error callout. */
   override inventoryResource(
     courseId: () => string | undefined,
   ): ResourceRef<InventoryView | undefined> {
     return this.http.resource<InventoryView>(
       () => {
         const id = courseId();
-        return id ? `/api/roadmap/courses/${encodeURIComponent(id)}/inventory` : undefined;
+        if (!id) return undefined;
+        return {
+          url: `/api/roadmap/courses/${encodeURIComponent(id)}/inventory`,
+          context: skipErrorToast(),
+        };
       },
       { parse: body => mapToInventoryView(body, courseId() ?? '') },
     );
@@ -55,7 +61,8 @@ export class HttpInventoryAdapter extends InventoryDataPort {
 
   getInventory(courseId: string): Observable<InventoryView> {
     const url = `/api/roadmap/courses/${encodeURIComponent(courseId)}/inventory`;
-    return this.http.get<unknown>(url).pipe(
+    // Like the resource above: the inventory page shows a failed read in its own callout.
+    return this.http.get<unknown>(url, { context: skipErrorToast() }).pipe(
       map(body => mapToInventoryView(body, courseId)),
       catchError((error: unknown) => toInventoryApiError(error)),
     );

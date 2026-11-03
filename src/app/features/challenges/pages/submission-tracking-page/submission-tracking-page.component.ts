@@ -9,12 +9,13 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -33,6 +34,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -56,6 +58,11 @@ import {
   trackingSummary,
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import {
+  CourseIntegrityRow,
+  similarityPercent,
+} from '../../practical-challenges/evidence/data-access/evidence-integrity';
+import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
 import { variantLabel } from '../../practical-challenges/data-access/challenge-variants.rules';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
@@ -94,6 +101,8 @@ export class SubmissionTrackingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
+  private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly integrityBoard = inject(IntegrityBoardService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -201,15 +210,22 @@ export class SubmissionTrackingPageComponent {
     const keys = this.showsVariants()
       ? ['student', 'variant', 'state', 'started', 'score']
       : ['student', 'state', 'started', 'score'];
+    // The signals sit next to the attempts for who may read the evidence of a practical challenge.
+    const withSignals = this.showsEvidence() ? [...keys, 'signals', 'similarity'] : keys;
     // Capability-only reviewers need the action column for the evidence hand-off.
     const hasActions = this.canWrite() || this.showsEvidence() || this.showsTeacherReview();
-    return (hasActions ? [...keys, 'action'] : keys).map(key => ({
+    return (hasActions ? [...withSignals, 'action'] : withSignals).map(key => ({
       key,
       header: this.i18n.t(
         key === 'variant' ? 'challengeVariants.columns.label' : 'submissionTracking.columns.' + key,
       ),
     }));
   });
+  /** The signals of each attempt of the challenge, by attempt id; empty until they are read. */
+  private readonly board = signal<ReadonlyMap<string, CourseIntegrityRow>>(new Map());
+  /** Whether the signals are being read, were read, or could not be read. */
+  readonly boardState = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  private boardRead?: Subscription;
   readonly tableRows = computed<GenericTableRow[]>(() => this.rows().map(row => ({ id: row.id })));
   readonly rowMap = computed(() => new Map(this.rows().map(row => [row.id, row])));
 
@@ -220,7 +236,52 @@ export class SubmissionTrackingPageComponent {
       this.selected.set(null);
       this.mutationError.set('');
     });
+    effect(() => {
+      const tracked = this.context();
+      const wanted = this.showsEvidence();
+      untracked(() => this.readBoard(wanted ? tracked : undefined));
+    });
+    this.destroyRef.onDestroy(() => this.boardRead?.unsubscribe());
     afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
+
+  /** Reads the signals of the challenge in the background, so a slow read never holds the table. */
+  private readBoard(tracked: TrackingContext | undefined): void {
+    this.boardRead?.unsubscribe();
+    this.board.set(new Map());
+    if (!tracked) {
+      this.boardState.set('idle');
+      return;
+    }
+    this.boardState.set('loading');
+    this.boardRead = this.integrityBoard.board(tracked.cohortId, tracked.challengeId).subscribe({
+      next: board => {
+        this.board.set(board);
+        this.boardState.set('ready');
+      },
+      error: () => this.boardState.set('failed'),
+    });
+  }
+
+  /** Signals to review of an attempt, a dash while unknown. */
+  signalsLabel(row: TrackingRow): string {
+    const signals = this.signalsOf(row);
+    return signals ? String(signals.priorityCount) : this.pendingLabel(row);
+  }
+
+  /** Highest similarity of an attempt with another submission of the course, a dash when it has none. */
+  similarityLabel(row: TrackingRow): string {
+    const signals = this.signalsOf(row);
+    if (!signals) return this.pendingLabel(row);
+    return signals.maxSimilarity === null ? '—' : `${similarityPercent(signals.maxSimilarity)} %`;
+  }
+
+  private signalsOf(row: TrackingRow): CourseIntegrityRow | undefined {
+    return row.attempt ? this.board().get(row.attempt.attemptId) : undefined;
+  }
+
+  private pendingLabel(row: TrackingRow): string {
+    return row.attempt && this.boardState() === 'loading' ? '…' : '—';
   }
 
   rowFor(row: GenericTableRow): TrackingRow {
@@ -282,15 +343,7 @@ export class SubmissionTrackingPageComponent {
     const date = row.attempt?.startedAt;
     if (!date) return '—';
     const parsed = new Date(date);
-    return Number.isNaN(parsed.getTime())
-      ? '—'
-      : new Intl.DateTimeFormat(
-          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
-          {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          },
-        ).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? '—' : this.regionalFormat.dateTime(date);
   }
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */

@@ -48,10 +48,14 @@ export interface ReviewQuestion {
  * from `student-view` and `result`; `manually_adjusted` comes from `result`).
  */
 export interface AttemptReviewFeedback {
+  /** The key travels only once the attempt is graded in full; false while a professor owes a grade. */
+  answersRevealed?: boolean;
   questions: readonly {
     itemVersionId: number;
     teacherFeedback?: string | null;
     aiAssisted?: boolean;
+    /** The key of the question (its criterion); null while it is not revealed and for an open one. */
+    correctAnswer?: unknown;
   }[];
 }
 

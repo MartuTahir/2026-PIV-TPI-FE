@@ -7,6 +7,7 @@ import {
   functionName,
   hasBaseUrl,
   keyDateText,
+  keyFundsMeter,
   modelKindLabel,
   needsKey,
   providerStateBadge,
@@ -200,6 +201,35 @@ describe('llm-provider.models', () => {
 
     it('isEmptyWithoutAnyDate', () => {
       expect(keyDateText({ createdAt: '', rotatedAt: null }, i18n, day)).toBe('');
+    });
+  });
+  describe('keyFundsMeter', () => {
+    const funds = (patch: Record<string, unknown>) =>
+      ({
+        fundedUsd: '20.0000',
+        consumedUsd: '7.5000',
+        remainingUsd: '12.5000',
+        since: null,
+        lastMovement: { kind: 'SET', amountUsd: '20.0000', by: 'u-1', at: '2026-10-01T10:00:00Z' },
+        ...patch,
+      }) as never;
+
+    it('isBrandColouredBeforeEightyPercent_amberFromThere_andRedOnceSpent', () => {
+      expect(keyFundsMeter(funds({}))).toEqual({ percent: 38, depleted: false, tone: 'primary' });
+      expect(keyFundsMeter(funds({ remainingUsd: '4.0000' }))?.tone).toBe('gold');
+      expect(keyFundsMeter(funds({ remainingUsd: '0.0000' }))).toEqual({
+        percent: 100,
+        depleted: true,
+        tone: 'danger',
+      });
+    });
+
+    it('hasNoBarWithoutABalanceOrWithValuesItCannotRead', () => {
+      expect(keyFundsMeter(null)).toBeNull();
+      expect(keyFundsMeter(funds({ lastMovement: null }))).toBeNull();
+      expect(keyFundsMeter(funds({ remainingUsd: null }))).toBeNull();
+      expect(keyFundsMeter(funds({ remainingUsd: 'abc' }))).toBeNull();
+      expect(keyFundsMeter(funds({ fundedUsd: 'abc' }))).toBeNull();
     });
   });
 });

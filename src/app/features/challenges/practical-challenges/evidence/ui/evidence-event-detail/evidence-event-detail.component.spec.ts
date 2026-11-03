@@ -1,12 +1,11 @@
-import { formatDate } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { EvidenceDetailState } from '../../evidence-event-detail.state';
 import { ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
-import { EVIDENCE_TIMESTAMP_FORMAT } from '../../evidence-timestamps';
 import { EvidenceEventDetailComponent } from './evidence-event-detail.component';
 
 /** One timeline item, minimal but complete. */
@@ -91,7 +90,7 @@ describe('EvidenceEventDetailComponent', () => {
     const accessibleName = panel?.getAttribute('aria-label') ?? '';
     expect(accessibleName).toContain('Cambio de archivo capturado');
     expect(accessibleName).toContain(
-      formatDate('2026-01-01T00:00:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR'),
+      TestBed.inject(RegionalFormatService).dateTime('2026-01-01T00:00:00Z'),
     );
     expect(text()).toContain('Comprobado por el servidor');
   });
@@ -444,5 +443,43 @@ describe('EvidenceEventDetailComponent', () => {
     close!.click();
 
     expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists the console messages of the preview with their level and says what is not recorded', () => {
+    render(
+      'ready',
+      {
+        entries: [
+          {
+            level: 'error',
+            message: 'TypeError: x is undefined',
+            count: 3,
+            sourcePath: '/main.js',
+            line: 42,
+          },
+          { level: 'info', message: 'game started', count: 1 },
+        ],
+        dropped: 5,
+      },
+      null,
+      { type: 'BROWSER_CONSOLE_LOG' },
+    );
+
+    expect(text()).toContain('TypeError: x is undefined');
+    expect(text()).toContain('/main.js:42');
+    expect(text()).toContain('game started');
+    expect(text()).toContain('Error');
+    expect(text()).toContain('Info');
+    expect(text()).toContain('5 mensajes más');
+    expect(text()).toContain('no se registra si no hace que la página imprima algo');
+  });
+
+  it('does not mention dropped messages when none were dropped', () => {
+    render('ready', { entries: [{ level: 'warn', message: 'careful', count: 2 }] }, null, {
+      type: 'BROWSER_CONSOLE_LOG',
+    });
+
+    expect(text()).toContain('careful');
+    expect(text()).not.toContain('que no entraron');
   });
 });

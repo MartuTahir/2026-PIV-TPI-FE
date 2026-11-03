@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isDynamicParameterKey } from './global-parameter.model';
+import { isDynamicParameterKey, isSystemParameter } from './global-parameter.model';
 
 describe('isDynamicParameterKey', () => {
   it('isDynamicParameterKey_reservedParOrSysPrefix_returnsFalse', () => {
@@ -52,5 +52,27 @@ describe('isDynamicParameterKey', () => {
     expect(isDynamicParameterKey(nullKey)).toBe(false);
     expect(isDynamicParameterKey(undefinedKey)).toBe(false);
     expect(isDynamicParameterKey(emptyKey)).toBe(false);
+  });
+});
+
+describe('isSystemParameter', () => {
+  it('isSystemParameter_whenExplicitTypeProvided_returnsMatchesType', () => {
+    // GIVEN
+    const courseParam = { key: 'PAR-99', parameterType: 'COURSE' as const };
+    const systemParam = { key: 'PAR-99', parameterType: 'SYSTEM' as const };
+
+    // WHEN & THEN
+    expect(isSystemParameter(courseParam)).toBe(false);
+    expect(isSystemParameter(systemParam)).toBe(true);
+  });
+
+  it('isSystemParameter_whenNoExplicitType_fallsBackToSeededKeys', () => {
+    // GIVEN
+    const seededSystem = { key: 'PAR-06' };
+    const seededCourse = { key: 'PAR-01' };
+
+    // WHEN & THEN
+    expect(isSystemParameter(seededSystem)).toBe(true);
+    expect(isSystemParameter(seededCourse)).toBe(false);
   });
 });

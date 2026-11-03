@@ -31,7 +31,7 @@ import {
   ResultBreakdown,
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
-import { breakdownRowName } from '../../data-access/breakdown-row-name';
+import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
 import { findingLocation, findingText } from '../../data-access/finding-text';
 import { breakdownColor } from './breakdown-colors';
 
@@ -114,6 +114,7 @@ interface RowView {
 })
 export class ResultBreakdownComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly namers = rowNamers(this.i18n);
   private readonly regional = inject(RegionalFormatService);
 
   readonly breakdown = input.required<ResultBreakdown>();
@@ -240,9 +241,7 @@ export class ResultBreakdownComponent {
   }
 
   private viewOf(row: BreakdownRow, index: number): RowView {
-    const name = breakdownRowName(row, dimension =>
-      this.i18n.t(`practicalReview.dimension.${dimension}`),
-    );
+    const name = breakdownRowName(row, this.namers);
     const graded = row.state === 'graded' && row.score !== null;
     const number = (value: number | null): string | null =>
       value === null ? null : this.regional.number(value, '1.0-1');

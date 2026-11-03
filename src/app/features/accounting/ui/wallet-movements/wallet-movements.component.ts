@@ -129,7 +129,7 @@ export class WalletMovementsComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly formatService = inject(RegionalFormatService);
 
   protected readonly query = signal('');
   protected readonly pageSize = signal(MOVEMENTS_PER_PAGE);
@@ -152,27 +152,6 @@ export class WalletMovementsComponent {
   /** Only items were asked for and they failed: the notice says so, not "no movements". */
   protected readonly itemsUnavailable = computed(
     () => this.itemsError() && this.resource() === 'items',
-  );
-  // A 24-hour clock in every language: no AM/PM anywhere in the app.
-  private readonly clock = computed(
-    () =>
-      new Intl.DateTimeFormat(this.i18n.locale(), {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }),
-  );
-  private readonly fullDate = computed(
-    () =>
-      new Intl.DateTimeFormat(this.i18n.locale(), {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }),
   );
 
   protected readonly filtered = computed(() =>
@@ -215,11 +194,14 @@ export class WalletMovementsComponent {
     ),
   );
   protected readonly groups = computed<DayView[]>(() =>
-    groupMovementsByDay(this.pageMovements(), {
-      locale: this.i18n.locale(),
-      today: this.text('accounting.movements.today'),
-      yesterday: this.text('accounting.movements.yesterday'),
-    }).map(group => ({ ...group, net: this.dayNet(group.movements) })),
+    groupMovementsByDay(
+      this.pageMovements(),
+      {
+        today: this.text('accounting.movements.today'),
+        yesterday: this.text('accounting.movements.yesterday'),
+      },
+      this.formatService,
+    ).map(group => ({ ...group, net: this.dayNet(group.movements) })),
   );
 
   protected onResourceChange(value: string): void {
@@ -246,24 +228,22 @@ export class WalletMovementsComponent {
   }
 
   protected format(value: number): string {
-    return this.regionalFormat.number(value);
+    return this.formatService.number(value);
   }
 
   protected signed(value: number): string {
     if (value === 0) {
       return '0';
     }
-    return `${value > 0 ? '+' : '−'}${this.regionalFormat.number(Math.abs(value))}`;
+    return `${value > 0 ? '+' : '−'}${this.formatService.number(Math.abs(value))}`;
   }
 
   protected time(movement: WalletMovement): string {
-    return this.clock().format(movement.occurredAt);
+    return this.formatService.time(movement.occurredAt);
   }
 
   protected when(movement: WalletMovement): string {
-    const text = this.fullDate().format(movement.occurredAt);
-    // ui-review: capitalizes the formatted date (weekday first), these are not initials.
-    return text.charAt(0).toUpperCase() + text.slice(1);
+    return this.formatService.dateTime(movement.occurredAt);
   }
 
   protected unit(movement: WalletMovement): string {

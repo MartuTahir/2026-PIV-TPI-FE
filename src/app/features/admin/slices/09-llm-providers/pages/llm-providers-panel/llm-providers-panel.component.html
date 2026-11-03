@@ -2,12 +2,14 @@
   <div class="head">
     <div class="intro">
       <div class="title-row">
-        <h2 class="title" [id]="'providers-title-' + scope().kind">
+        <generic-title [id]="'providers-title-' + scope().kind" [level]="headingLevel()">
           {{ copy().title | t }}
-        </h2>
+        </generic-title>
         <app-help-hint [topic]="introHelp()" />
       </div>
-      <p class="note">{{ copy().note | t }}</p>
+      @if (copy().note; as note) {
+        <p class="note">{{ note | t }}</p>
+      }
     </div>
     @if (canEdit()) {
       <generic-button
@@ -53,11 +55,31 @@
           <span class="dot ok" aria-hidden="true"></span>
           <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
         </span>
-        <app-help-hint [topic]="vaultHelp" />
       }
       <span class="muted count">
         {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}
       </span>
+      <!-- How the keys are kept: a lock right after the counts, which opens the explanation. -->
+      <generic-popover
+        [triggerLabel]="'admin.llm.providers.secure.label' | t"
+        [panelLabel]="vaultHelp.titleKey | t"
+        placement="bottom"
+        alignment="start"
+        [width]="380"
+        [(open)]="secureHelpOpen"
+      >
+        <span popoverTrigger class="secure-trigger">
+          <generic-icon name="lock" [size]="14" />
+        </span>
+        <div class="secure-help">
+          <generic-title [level]="3">{{ vaultHelp.titleKey | t }}</generic-title>
+          <ol class="secure-steps">
+            @for (step of vaultHelp.stepKeys; track step) {
+              <li>{{ step | t }}</li>
+            }
+          </ol>
+        </div>
+      </generic-popover>
     </div>
     <generic-view-toggle
       [mode]="mode()"
@@ -88,13 +110,22 @@
   } @else if (total() === 0) {
     <generic-empty-state [title]="copy().emptyTitle | t" [description]="copy().empty | t" />
   } @else {
-    <ul class="list" [class.cards]="mode() === 'cards'" role="list">
-      @for (card of visible(); track card.id) {
-        <li>
+    <ul
+      class="list"
+      [class.cards]="mode() === 'cards'"
+      role="list"
+      cdkDropList
+      [cdkDropListOrientation]="mode() === 'cards' ? 'mixed' : 'vertical'"
+      (cdkDropListDropped)="drop($event)"
+    >
+      @for (card of visible(); track card.id; let index = $index) {
+        <li cdkDrag cdkDragPreviewContainer="parent" [attr.data-item]="card.id">
           <app-llm-provider-card
+            [sortable]="true"
+            (moveRequested)="moveCard(index, $event)"
             [card]="card"
             [protocolName]="protocolName(card)"
-            [destination]="destination(card)"
+            [destination]="destination(card, 'card')"
             [needsKey]="needsKeyFor(card)"
             [builtin]="!needsKeyFor(card)"
             [vaultDown]="vaultDown()"
@@ -103,6 +134,7 @@
             [detailOpen]="detailId() === card.id"
             [editable]="canEdit()"
             [fundsEditable]="canEditFunds()"
+            [spent]="spentByKey()[card.id] ?? null"
             (action)="onAction(card, $event)"
           />
         </li>
@@ -136,9 +168,10 @@
       <app-llm-provider-detail-drawer
         [card]="detail"
         [protocolName]="protocolName(detail)"
-        [destination]="destination(detail)"
+        [destination]="destination(detail, 'detail')"
         [needsKey]="needsKeyFor(detail)"
         [test]="tests()[detail.id] ?? null"
+        [spent]="spentByKey()[detail.id] ?? null"
         (closed)="closeOverlay()"
       />
     }

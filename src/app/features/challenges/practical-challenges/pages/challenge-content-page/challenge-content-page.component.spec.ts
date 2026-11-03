@@ -203,6 +203,7 @@ describe('ChallengeContentPageComponent', () => {
   };
 
   beforeEach(async () => {
+    TestBed.resetTestingModule();
     vi.clearAllMocks();
     params.next(convertToParamMap({}));
     teachingStub.enabled.set(false);
@@ -384,8 +385,8 @@ describe('ChallengeContentPageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -393,7 +394,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Framework: spring-boot');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Spring Boot');
   });
 
   it('asks for a single language when the type shows one file, and says what it dropped', () => {
@@ -2288,6 +2289,19 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
+  it('names the roadmap node as the way back when a node opened the flow', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', nodeUnitId: 'unit-7', returnUrl: RETURN_URL }),
+    );
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.backLabelKey()).toBe('challengeForm.backToNode');
+    expect(fixture.componentInstance.saveAndReturnLabelKey()).toBe(
+      'contentPage.saveAndReturnToNode',
+    );
+  });
+
   it('returns to the authoring return URL only after the content save succeeds', () => {
     useContext();
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
@@ -3039,7 +3053,7 @@ describe('ChallengeContentPageComponent', () => {
 
       const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

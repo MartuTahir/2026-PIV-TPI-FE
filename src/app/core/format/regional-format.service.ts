@@ -8,10 +8,13 @@ import {
   NumberInput,
   NumberSeparators,
   datePartOf,
+  dayKeyOf,
   formatAmount,
   formatInstant,
   numberSeparators,
+  previousDayKey,
   timePartOf,
+  withSeconds,
 } from './regional-format';
 
 /**
@@ -38,14 +41,19 @@ export class RegionalFormatService {
     return formatInstant(value, dateTimeFormat, numberLocale, timeZone);
   }
 
-  /** Day of an instant with the date part of SYS-03, e.g. `20/10/2026`. */
-  date(value: DateInput): string {
-    const { dateTimeFormat, numberLocale, timeZone } = this.systemSettings.settings();
+  /**
+   * Day of an instant with the date part of SYS-03, e.g. `20/10/2026`.
+   *
+   * @param timeZone IANA zone to read the day in instead of SYS-02 (`'UTC'` for a date stored
+   *   as midnight UTC)
+   */
+  date(value: DateInput, timeZone?: string): string {
+    const { dateTimeFormat, numberLocale, timeZone: systemZone } = this.systemSettings.settings();
     return formatInstant(
       value,
       datePartOf(dateTimeFormat),
       numberLocale,
-      timeZone,
+      timeZone ?? systemZone,
       FALLBACK_DATE_PATTERN,
     );
   }
@@ -60,6 +68,38 @@ export class RegionalFormatService {
       timeZone,
       FALLBACK_TIME_PATTERN,
     );
+  }
+
+  /** Time of an instant with seconds, e.g. `14:30:05` (or `02:30:05 PM` if SYS-03 is 12h). */
+  timeWithSeconds(value: DateInput): string {
+    const { dateTimeFormat, numberLocale, timeZone } = this.systemSettings.settings();
+    return formatInstant(
+      value,
+      withSeconds(timePartOf(dateTimeFormat)),
+      numberLocale,
+      timeZone,
+      withSeconds(FALLBACK_TIME_PATTERN),
+    );
+  }
+
+  /**
+   * Calendar day of an instant in the SYS-02 zone as `yyyy-MM-dd`: a stable key to group or
+   * compare days, not text for the screen. `''` for an empty or unreadable value.
+   */
+  dayKey(value: DateInput): string {
+    return dayKeyOf(value, this.systemSettings.settings().timeZone);
+  }
+
+  /**
+   * Keys of today and of the day before it in the SYS-02 zone. Yesterday is the previous civil day
+   * of today's date there, never `now` minus 24 hours, so a daylight saving change cannot skip or
+   * repeat a day.
+   *
+   * @param now instant that counts as "now"
+   */
+  todayAndYesterdayKeys(now: Date = new Date()): { today: string; yesterday: string } {
+    const today = this.dayKey(now);
+    return { today, yesterday: previousDayKey(today) };
   }
 
   /**

@@ -103,7 +103,7 @@ export class CohortProgressSummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.progress()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.progress()?.generatedAt, this.regionalFormat),
   );
 
   /** Whether the section is open: it starts closed and opens on its own. */

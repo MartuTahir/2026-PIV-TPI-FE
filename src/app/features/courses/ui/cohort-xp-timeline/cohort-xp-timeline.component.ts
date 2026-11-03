@@ -180,7 +180,7 @@ export class CohortXpTimelineComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.timeline()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.timeline()?.generatedAt, this.regionalFormat),
   );
 
   /** Key of the line above the chart: the cohort one says it does not filter the rest of the tab. */

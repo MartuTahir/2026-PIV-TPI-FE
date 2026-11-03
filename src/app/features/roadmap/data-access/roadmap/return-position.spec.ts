@@ -48,6 +48,21 @@ describe('return-position', () => {
     expect(secondRead).toBeNull();
   });
 
+  it('keeps the challenge node and the attempt opened there for the item recap', () => {
+    const storage = createMockStorage();
+    const pose: ReturnPosition = {
+      x: 1,
+      z: 2,
+      rotY: 0,
+      challengeNodeId: 'node-1',
+      challengeAttemptId: 'attempt-1',
+    };
+
+    saveReturnPosition('course-a', 'section-b', pose, storage);
+
+    expect(consumeReturnPosition('course-a', 'section-b', storage)).toEqual(pose);
+  });
+
   it('ignores calls with empty courseId or sectionId', () => {
     const storage = createMockStorage();
     const pose: ReturnPosition = { x: 1, z: 2, rotY: 0 };

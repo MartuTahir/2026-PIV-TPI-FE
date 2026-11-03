@@ -30,7 +30,8 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   `narrow` 64rem and `form` 32rem widths are gone; plan lines that still say "ancho `narrow`"
   (CC-06, PR-08) predate this decision. A standalone form may cap the form element (not the page)
   at 32rem.
-- One page root: `<app-page>` from `core/layout/page` (T-06) with
+- Page root: `<app-page>` from `core/layout/page` (T-06) on detail and inner screens, optional on a
+  section's main screens (see `docs/design/navigation.md`), with
   `display: grid; gap: var(--page-gap)` (1.25rem, declared by the shell). Maps, the IDE and 3D views
   go edge to edge with `data-shell-mode="fullbleed"`.
 - Header: handled by `<app-page>`: automatic back link to parent crumb (or explicit `[backLink]`),

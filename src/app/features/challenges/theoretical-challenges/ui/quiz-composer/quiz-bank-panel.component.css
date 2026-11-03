@@ -99,10 +99,24 @@
   font-weight: 700;
 }
 
-/* Already in the quiz: the card steps back. */
+/*
+ * A closed card has a fixed height: a long statement is cut at three lines with an ellipsis instead
+ * of spilling over the next card. "Ver" opens the whole question.
+ */
 .bank-row:not(.has-preview) {
   max-height: 8.5rem;
+  overflow: hidden;
 }
+
+.bank-row:not(.has-preview) .statement {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* Already in the quiz: the card steps back. */
 
 .bank-row.is-added .row-head,
 .bank-row.is-added .row-type {

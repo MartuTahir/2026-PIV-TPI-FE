@@ -88,7 +88,7 @@ export class CohortCoursesSummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.summary()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.summary()?.generatedAt, this.regionalFormat),
   );
 
   protected readonly unfinishedHint = computed<string>(() => {

@@ -41,7 +41,9 @@ import {
   sameIds,
   studentIdOfRowKey,
   DETAIL_ACTION,
+  REMIND_ACTION,
   STUDENT_TABLE_ACTIONS,
+  buildStudentTableActions,
   STUDENT_TABLE_COLUMNS,
   toRiskFilter,
   toStudentRows,
@@ -175,6 +177,15 @@ describe('activityText', () => {
 
     // THEN: the exact hour depends on the time zone of the machine running the test
     expect(text).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+  });
+
+  it('activityText_usesTheRegionalFormatterSuppliedByThePage', () => {
+    const formatter = {
+      date: (): string => '03/10/2026',
+      dateTime: (): string => '03/10/2026 07:00',
+    };
+
+    expect(activityText('2026-10-03T10:00:00Z', undefined, formatter)).toBe('03/10/2026 07:00');
   });
 });
 
@@ -400,7 +411,7 @@ describe('toStudentRows', () => {
     // GIVEN
     const [row] = toStudentRows([student({ passed: 4, livesExhausted: 2 })], identities());
 
-    // THEN: never fabricate XP, level, lives or coins when omitted by backend (Luciano review)
+    // THEN: never fabricate XP, level, lives or coins the backend omitted
     expect(row.level).toBeNull();
     expect(row.currentXp).toBeNull();
     expect(row.levelXp).toBeNull();
@@ -1031,6 +1042,56 @@ describe('toTableRows', () => {
     ]);
   });
 
+  it('buildStudentTableColumns_withoutLegajo_leavesOutTheFileIdColumn', () => {
+    // GIVEN: the users directory keeps the file id from a PROFESSOR
+    const fakeEn = new FakeI18nPort({
+      'admin.teacherPanel.columns.legajo': 'File ID',
+      'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.status': 'Academic status',
+      'admin.teacherPanel.columns.gamification': 'Gamification',
+    });
+
+    // WHEN
+    const columns = buildStudentTableColumns(fakeEn, false, false);
+
+    // THEN
+    expect(columns.map(column => column.header)).toEqual([
+      'Student',
+      'Attempts',
+      'Academic status',
+      'Gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withoutLegajoAndWithCourse_keepsTheCourseAfterTheStudent', () => {
+    // GIVEN / WHEN
+    const columns = buildStudentTableColumns(undefined, true, false);
+
+    // THEN
+    expect(columns.map(column => column.key)).toEqual([
+      'student',
+      'course',
+      'challenges',
+      'status',
+      'gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withLegajo_keepsTheFileIdColumnFirst', () => {
+    // GIVEN / WHEN
+    const columns = buildStudentTableColumns(undefined, false, true);
+
+    // THEN
+    expect(columns.map(column => column.key)).toEqual([
+      'legajo',
+      'student',
+      'challenges',
+      'status',
+      'gamification',
+    ]);
+  });
+
   it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(rowOf());
@@ -1047,6 +1108,20 @@ describe('toTableRows', () => {
   it('studentTableActions_oneDetailAction_withTheIdThePageListensFor', () => {
     // GIVEN / WHEN / THEN
     expect(STUDENT_TABLE_ACTIONS).toEqual([{ id: DETAIL_ACTION, label: 'Detalle' }]);
+  });
+
+  it('buildStudentTableActions_withoutPermissionToNotify_offersOnlyTheDetail', () => {
+    // GIVEN / WHEN / THEN
+    expect(buildStudentTableActions().map(action => action.id)).toEqual([DETAIL_ACTION]);
+  });
+
+  it('buildStudentTableActions_withPermissionToNotify_addsTheReminderAfterTheDetail', () => {
+    // GIVEN / WHEN
+    const actions = buildStudentTableActions(undefined, true);
+
+    // THEN
+    expect(actions.map(action => action.id)).toEqual([DETAIL_ACTION, REMIND_ACTION]);
+    expect(actions[1].label).toBe('Enviar recordatorio');
   });
 
   it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {
@@ -1275,12 +1350,22 @@ describe('describePanelFailure', () => {
     expect(result.retryable).toBe(false);
   });
 
-  it('describePanelFailure_notFound_saysTheCourseDoesNotExist', () => {
+  it('describePanelFailure_notFoundForUserWithoutMembership_doesNotPromiseFutureData', () => {
+    // GIVEN: the 404 of a course the user does not teach looks the same as an unknown course
+    const result = describePanelFailure(failure(404));
+
+    // THEN: it names no single cause and does not tell the user to wait for data
+    expect(result.message).toContain('no tengas acceso');
+    expect(result.message).not.toContain('Cuando la reciba');
+    expect(result.title).not.toContain('todavía');
+  });
+
+  it('describePanelFailure_notFound_isNeutralAboutTheCause', () => {
     // GIVEN / WHEN
     const result = describePanelFailure(failure(404));
 
     // THEN
-    expect(result.title).toBe('Curso no encontrado');
+    expect(result.title).toBe('No encontramos este curso en el panel');
     expect(result.retryable).toBe(false);
   });
 
@@ -1351,7 +1436,7 @@ describe('describePanelFailure', () => {
     // WHEN / THEN
     expect(describePanelFailure(apiError(403)).title).toBe('Sin acceso a este curso');
     expect(describePanelFailure(apiError(403)).retryable).toBe(false);
-    expect(describePanelFailure(apiError(404)).title).toBe('Curso no encontrado');
+    expect(describePanelFailure(apiError(404)).title).toBe('No encontramos este curso en el panel');
     expect(describePanelFailure(apiError(400)).retryable).toBe(false);
     expect(isAccessDenied(apiError(403))).toBe(true);
     expect(isAccessDenied(apiError(500))).toBe(false);
@@ -1398,7 +1483,7 @@ describe('describePanelFailure', () => {
       return [status, result.title, result.message];
     });
 
-    // THEN: the teacher can tell "not yours" from "does not exist" from "badly typed"
+    // THEN: the teacher can tell "not yours" from "no data yet" from "badly typed"
     expect(texts).toEqual([
       [
         400,
@@ -1408,8 +1493,8 @@ describe('describePanelFailure', () => {
       [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
       [
         404,
-        'Curso no encontrado',
-        'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        'No encontramos este curso en el panel',
+        'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
       ],
       [
         500,
@@ -1517,6 +1602,17 @@ describe('course on screen', () => {
 
     // THEN
     expect(text).toBe('Finalizado · 03/08/2026 – 27/11/2026');
+  });
+
+  it('cohortStatusAndDates_usesTheRegionalFormatterForCalendarDays', () => {
+    const formatter = {
+      date: (value: string): string => (value === '2026-08-03' ? '03/08/2026' : '27/11/2026'),
+      dateTime: (): string => '03/10/2026 07:00',
+    };
+
+    expect(cohortStatusAndDates(cohort(), LOCALE, undefined, formatter)).toBe(
+      'En curso · 03/08/2026 – 27/11/2026',
+    );
   });
 
   it('toCourseHeading_aNamedCohort_showsTheNameAndItsStatusAndDates', () => {
@@ -1710,6 +1806,21 @@ describe('teacher panel in English', () => {
       message: 'You are not allowed to see the panel of this course.',
       retryable: false,
     });
+  });
+
+  it('describePanelFailure_englishNotFound_isNeutralAndComesFromTheDictionary', () => {
+    // GIVEN
+    const i18n = englishI18n();
+    const error = new HttpErrorResponse({ status: 404 });
+
+    // WHEN
+    const failure = describePanelFailure(error, i18n);
+
+    // THEN: the English dictionary answers, not the Spanish fallback, and it promises no data
+    expect(failure.title).toBe('We could not find this course in the panel');
+    expect(failure.message).toContain('may not have data yet, or you may not have access');
+    expect(failure.message).not.toContain('Once it does');
+    expect(failure.retryable).toBe(false);
   });
 
   it('toCourseHeading_englishWithoutCohort_namesTheCourseAsUnnamed', () => {

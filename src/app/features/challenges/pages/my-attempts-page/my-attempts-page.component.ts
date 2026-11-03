@@ -30,6 +30,8 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
@@ -93,6 +95,7 @@ export class MyAttemptsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly params = toSignal(this.route.queryParamMap, {
@@ -127,7 +130,8 @@ export class MyAttemptsPageComponent {
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
     };
   });
-  readonly resource = this.service.resource(this.query);
+  // The page shows a failed read in its own error state.
+  readonly resource = this.service.resource(this.query, () => skipErrorToast());
   readonly cohorts = inject(CoursesService).getMyCohortsResource(undefined, undefined, () => 100);
   readonly filtered = computed(
     () => !!(this.query().search || this.query().status || this.query().type),
@@ -170,7 +174,6 @@ export class MyAttemptsPageComponent {
     }));
   });
   readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = this.i18n.locale();
     const courses = new Map(
       (this.cohorts.hasValue() ? this.cohorts.value().content : []).map(cohort => [
         cohort.id,
@@ -190,9 +193,7 @@ export class MyAttemptsPageComponent {
         number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
         date:
           date && !Number.isNaN(date.getTime())
-            ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                date,
-              )
+            ? this.regionalFormat.dateTime(date)
             : this.i18n.t('myAttempts.notAvailable'),
         status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
         score:
@@ -206,6 +207,7 @@ export class MyAttemptsPageComponent {
         late: detail.late,
         actionUrl: action?.url ?? null,
         actionChallengeId: action?.queryParams?.['challengeId'] ?? null,
+        actionCourseId: action?.queryParams?.['courseId'] ?? null,
         action: action ? this.i18n.t(action.key) : null,
         actionLabel: action
           ? this.i18n.t('myAttempts.actionNamed', {

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -19,12 +20,18 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericSkeleton,
+  GenericTable,
   GenericTimeChart,
+  type GenericTableColumn,
+  type GenericTableRow,
+  type GenericTimeChartSelection,
 } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
+import { EvidenceInfoHintComponent } from '../evidence-info-hint/evidence-info-hint.component';
 import { workProfileOptions } from '../../data-access/evidence-work-profile-options';
 import {
   WORK_PROFILE_TYPES,
@@ -38,7 +45,7 @@ import {
 } from '../../data-access/evidence-work-profile';
 import { EVIDENCE_MAX_LIMIT, evidenceTimelineEndpoint } from '../../evidence-panel.service';
 import { TimelineItem, TimelinePage } from '../../evidence-panel.models';
-import { formatEvidenceTimestamp } from '../../evidence-timestamps';
+import { formatEvidenceTick, formatEvidenceTimestamp } from '../../evidence-timestamps';
 
 /** Pages read at most: a guard against a cursor that never ends, far above a real session. */
 const MAX_PAGES = 40;
@@ -52,10 +59,12 @@ const MAX_PAGES = 40;
 @Component({
   selector: 'app-evidence-work-profile',
   imports: [
+    EvidenceInfoHintComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
+    GenericTable,
     GenericTimeChart,
     TPipe,
   ],
@@ -63,8 +72,8 @@ const MAX_PAGES = 40;
   template: `
     <header class="work__head">
       <h3>{{ 'evidencePanel.integrity.work.title' | t }}</h3>
+      <app-evidence-info-hint [text]="'evidencePanel.integrity.work.note' | t" />
     </header>
-    <p class="work__note" role="note">{{ 'evidencePanel.integrity.work.note' | t }}</p>
     @if (failed()) {
       <generic-empty-state
         [title]="'evidencePanel.integrity.loadError.title' | t"
@@ -82,33 +91,49 @@ const MAX_PAGES = 40;
         [description]="'evidencePanel.integrity.work.empty.description' | t"
       />
     } @else {
+      <p class="work__summary" role="status">
+        {{ 'evidencePanel.integrity.work.summary' | t: summaryParams() }}
+      </p>
       @if (points().length > 0) {
         <generic-time-chart
           caption=""
           [description]="'evidencePanel.integrity.work.chartDescription' | t"
           [options]="options()"
+          (pointSelected)="onPoint($event)"
         />
         <p class="work__legend">{{ 'evidencePanel.integrity.work.legend' | t }}</p>
       }
-      <p class="work__summary" role="status">
-        {{ 'evidencePanel.integrity.work.summary' | t: summaryParams() }}
-      </p>
-      @if (absences().length > 0) {
-        <h4>{{ 'evidencePanel.integrity.work.absencesTitle' | t }}</h4>
-        <ul class="work__list">
-          @for (absence of absences(); track absence.fromMs) {
-            <li>{{ absenceText(absence) }}</li>
-          }
-        </ul>
-      }
-      @if (insertions().length > 0) {
-        <h4>{{ 'evidencePanel.integrity.work.insertionsTitle' | t }}</h4>
-        <ul class="work__list">
-          @for (mark of insertions(); track mark.atMs + mark.type) {
-            <li>{{ insertionText(mark) }}</li>
-          }
-        </ul>
-      }
+      <div class="work__lists">
+        @if (absences().length > 0) {
+          <section>
+            <h4>{{ 'evidencePanel.integrity.work.absencesTitle' | t }}</h4>
+            <generic-table
+              [caption]="'evidencePanel.integrity.work.absencesTitle' | t"
+              [columns]="absenceColumns()"
+              [rows]="absenceRows()"
+              rowKey="id"
+              [compact]="true"
+              [searchable]="false"
+              [pageSize]="6"
+            />
+          </section>
+        }
+        @if (insertions().length > 0) {
+          <section>
+            <h4>{{ 'evidencePanel.integrity.work.insertionsTitle' | t }}</h4>
+            <generic-table
+              [caption]="'evidencePanel.integrity.work.insertionsTitle' | t"
+              [columns]="insertionColumns()"
+              [rows]="insertionRows()"
+              rowKey="id"
+              [compact]="true"
+              [searchable]="false"
+              [pageSize]="6"
+              (rowClick)="onInsertionRow($event)"
+            />
+          </section>
+        }
+      </div>
       @if (truncated()) {
         <generic-callout tone="warning">
           {{ 'evidencePanel.integrity.work.truncated' | t }}
@@ -122,11 +147,16 @@ const MAX_PAGES = 40;
       gap: var(--space-3);
       min-width: 0;
     }
+    .work__head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      align-items: center;
+    }
     .work__head h3,
     h4 {
       margin: 0;
     }
-    .work__note,
     .work__legend {
       margin: 0;
       color: var(--tpi-text-secondary);
@@ -135,21 +165,39 @@ const MAX_PAGES = 40;
       margin: 0;
       font-weight: 600;
     }
+    .work__lists {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      gap: var(--space-3);
+    }
+    .work__lists section {
+      display: grid;
+      gap: var(--space-1);
+      align-content: start;
+      min-width: 0;
+    }
     .work__list {
       display: grid;
       gap: var(--space-1);
       margin: 0;
       padding-left: var(--space-5);
+      max-height: 12rem;
+      overflow-y: auto;
+      font-size: var(--fs-small);
     }
   `,
 })
 export class EvidenceWorkProfileComponent {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** The attempt whose work is profiled. */
   readonly attemptId = input.required<string>();
+
+  /** The event the professor chose on the chart or in a list, to go to it in the process. */
+  readonly eventSelected = output<string>();
 
   private readonly items = signal<readonly TimelineItem[]>([]);
   readonly loading = signal(false);
@@ -166,6 +214,7 @@ export class EvidenceWorkProfileComponent {
       paste: this.i18n.t('evidencePanel.integrity.work.paste'),
       insertion: this.i18n.t('evidencePanel.integrity.work.insertion'),
       absence: this.i18n.t('evidencePanel.integrity.work.absence'),
+      time: atMs => formatEvidenceTick(new Date(atMs).toISOString(), this.regionalFormat),
     });
   });
   readonly summaryParams = computed(() => ({
@@ -223,9 +272,77 @@ export class EvidenceWorkProfileComponent {
       });
   }
 
+  /** A click on a point of the line goes to the change that moved it. */
+  onPoint(selection: GenericTimeChartSelection): void {
+    const data = selection.data as { eventId?: string | null } | null;
+    if (data?.eventId) this.eventSelected.emit(data.eventId);
+  }
+
   durationText(durationMs: number): string {
     const { minutes, seconds } = formatDuration(durationMs);
     return this.i18n.t('evidencePanel.integrity.work.duration', { minutes, seconds });
+  }
+
+  /** The columns of the two tables, with their translated headers. */
+  readonly absenceColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`evidencePanel.integrity.work.columns.${key}`);
+    return [
+      { key: 'when', header: header('when') },
+      { key: 'duration', header: header('duration'), align: 'right' },
+    ];
+  });
+
+  readonly insertionColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`evidencePanel.integrity.work.columns.${key}`);
+    return [
+      { key: 'when', header: header('when') },
+      { key: 'kind', header: header('kind') },
+      { key: 'file', header: header('file') },
+      { key: 'lines', header: header('lines'), align: 'right' },
+    ];
+  });
+
+  readonly absenceRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.absences().map(absence => ({
+      id: String(absence.fromMs),
+      when: this.timeText(absence.fromMs),
+      duration:
+        absence.toMs === null
+          ? this.i18n.t('evidencePanel.integrity.work.stillAway', {
+              duration: this.durationText(absence.durationMs),
+            })
+          : this.durationText(absence.durationMs),
+    }));
+  });
+
+  readonly insertionRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.insertions().map(mark => ({
+      id: `${mark.atMs}-${mark.type}`,
+      when: this.timeText(mark.atMs),
+      kind: this.i18n.t(
+        mark.type === 'EDITOR_PASTE'
+          ? 'evidencePanel.integrity.work.kindPaste'
+          : 'evidencePanel.integrity.work.kindInsertion',
+      ),
+      file: mark.file ?? this.i18n.t('evidencePanel.integrity.work.unknownFile'),
+      lines: mark.lines ?? '—',
+    }));
+  });
+
+  /** A click on a paste of the table goes to its event. */
+  onInsertionRow(row: GenericTableRow): void {
+    const mark = this.insertions().find(entry => `${entry.atMs}-${entry.type}` === row['id']);
+    if (mark?.eventId) this.eventSelected.emit(mark.eventId);
+  }
+
+  private timeText(atMs: number): string {
+    return formatEvidenceTimestamp(new Date(atMs).toISOString(), this.regionalFormat);
   }
 
   absenceText(absence: FocusAbsence): string {
@@ -234,7 +351,7 @@ export class EvidenceWorkProfileComponent {
         ? 'evidencePanel.integrity.work.absenceOpen'
         : 'evidencePanel.integrity.work.absenceLine',
       {
-        time: formatEvidenceTimestamp(new Date(absence.fromMs).toISOString(), this.i18n.locale()),
+        time: formatEvidenceTimestamp(new Date(absence.fromMs).toISOString(), this.regionalFormat),
         duration: this.durationText(absence.durationMs),
       },
     );
@@ -246,7 +363,7 @@ export class EvidenceWorkProfileComponent {
         ? 'evidencePanel.integrity.work.pasteLine'
         : 'evidencePanel.integrity.work.insertionLine',
       {
-        time: formatEvidenceTimestamp(new Date(mark.atMs).toISOString(), this.i18n.locale()),
+        time: formatEvidenceTimestamp(new Date(mark.atMs).toISOString(), this.regionalFormat),
         file: mark.file ?? this.i18n.t('evidencePanel.integrity.work.unknownFile'),
       },
     );
