@@ -34066,11 +34066,6 @@
       "body": "El alumno comienza con este texto. Podés incluir una pista o la estructura de la consulta.",
       "file": "editor-inicial.sql"
     },
-    "source": {
-      "label": "Archivo de la respuesta en el repositorio",
-      "hint": "Opcional. Con un archivo acá, el alumno resuelve el ejercicio en la app de escritorio (cuando la plataforma lo habilita) y entrega ese archivo del repositorio. Vacío, se resuelve en el navegador.",
-      "placeholder": "solution.sql"
-    },
     "datasets": {
       "title": "Conjuntos de datos",
       "hint": "Cargá los registros que se usarán para ejecutar la consulta del alumno y la solución del profesor.",
