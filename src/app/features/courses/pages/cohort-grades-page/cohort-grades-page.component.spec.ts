@@ -13,6 +13,7 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { SubmissionTrackingService } from '../../../challenges/data-access/submission-tracking.service';
 import {
   CourseGradeBreakdown,
   GradeBreakdownContext,
@@ -71,6 +72,7 @@ describe('CohortGradesPageComponent', () => {
   let breakdownRequests: GradeBreakdownContext[];
   const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
   const showToast = vi.fn();
+  const annulAttempt = vi.fn(() => of(void 0));
   let isProfessor = true;
   let mayCorrectTheory = true;
   const breakdown: CourseGradeBreakdown = {
@@ -120,6 +122,7 @@ describe('CohortGradesPageComponent', () => {
               }),
           },
         },
+        { provide: SubmissionTrackingService, useValue: { annul: annulAttempt } },
         { provide: ExportService, useValue: { saveBlob: saveBlob } },
         { provide: ToastService, useValue: { show: showToast, toasts: signal([]) } },
         {
@@ -155,6 +158,7 @@ describe('CohortGradesPageComponent', () => {
     breakdownRequests = [];
     saveBlob.mockClear();
     showToast.mockClear();
+    annulAttempt.mockClear();
     load = () => of(snapshot());
     try {
       localStorage.removeItem('tpi.view.courses.grades');
@@ -534,6 +538,48 @@ describe('CohortGradesPageComponent', () => {
     await render();
 
     expect(fixture.componentInstance.submissionsLink()).toBeNull();
+  });
+
+  it('cancels an open attempt with its reason and closes the dialog', async () => {
+    const host = await render();
+    const page = fixture.componentInstance;
+    const target = {
+      challengeId: 'c1',
+      challengeTitle: 'Loops TP',
+      attemptId: 'a1',
+      attemptTitle: 'Intento 1',
+    };
+
+    page.openAnnulAttempt(target);
+    fixture.detectChanges();
+    expect(host.querySelector('app-attempt-annulment-modal')).not.toBeNull();
+
+    page.confirmAnnulAttempt('El intento quedó trabado');
+
+    expect(annulAttempt).toHaveBeenCalledWith(
+      { challengeId: 'c1', cohortId: 'cohort-1' },
+      'a1',
+      'El intento quedó trabado',
+    );
+    expect(page.annulTarget()).toBeNull();
+  });
+
+  it('keeps the annulment dialog open with the reason when the request fails', async () => {
+    await render();
+    const page = fixture.componentInstance;
+    annulAttempt.mockReturnValueOnce(throwError(() => new Error('Motor down')));
+    page.openAnnulAttempt({
+      challengeId: 'c1',
+      challengeTitle: 'Loops TP',
+      attemptId: 'a1',
+      attemptTitle: 'Intento 1',
+    });
+
+    page.confirmAnnulAttempt('El intento quedó trabado');
+
+    expect(page.annulTarget()).not.toBeNull();
+    expect(page.annulError()).not.toBe('');
+    expect(page.annulSaving()).toBe(false);
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {

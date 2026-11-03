@@ -14,6 +14,8 @@ import {
 
 import * as THREE from 'three';
 
+import { releaseRenderer } from '../../../../core/three/release-renderer';
+
 import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
@@ -172,8 +174,7 @@ export class NpcPortraitComponent {
       this.guide = null;
     }
     if (this.renderer) {
-      this.renderer.forceContextLoss();
-      this.renderer.dispose();
+      releaseRenderer(this.renderer);
       this.renderer = null;
     }
   }

@@ -158,10 +158,22 @@
           [columns]="columns()"
           [cohortId]="cohortId()"
           [canCorrectTheory]="canCorrectTheory()"
+          [canAnnulAttempts]="canAnnulAttempts()"
           [expandedChallengeId]="challengeFilter() || null"
           (retry)="retryBreakdown()"
+          (annulAttempt)="openAnnulAttempt($event)"
         />
       </generic-drawer>
     }
+  }
+
+  @if (annulTarget(); as target) {
+    <app-attempt-annulment-modal
+      [target]="target"
+      [submitting]="annulSaving()"
+      [requestError]="annulError()"
+      (confirmed)="confirmAnnulAttempt($event)"
+      (cancelled)="closeAnnulAttempt()"
+    />
   }
 </section>

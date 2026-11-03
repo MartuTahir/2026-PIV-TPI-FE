@@ -145,10 +145,11 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
   protected readonly invitationGuideOpen = signal(false);
   protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
-  protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
+  /** Invitaciones a grupos externos desactivadas para priorizar notificaciones 1:1. */
+  protected readonly hasInvitations = computed(() => false);
 
   /** Pending invitations of a student, for the list and the count on the tab. */
-  readonly invitations = this.invitationsApi.pending(this.isStudent);
+  readonly invitations = this.invitationsApi.pending(this.hasInvitations);
   /** Invitations answered in this visit, hidden at once while the list reloads. */
   private readonly answered = signal<ReadonlySet<string>>(new Set());
   protected readonly pendingInvitations = computed(() =>

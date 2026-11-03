@@ -1522,16 +1522,19 @@ export class ManualCorrectionPageComponent {
         void this.router.navigate(this.gradesCommands(), { replaceUrl: true });
       }
     });
-    // Measure the clamped statement after each render: the toggle only shows when there is more.
-    afterRenderEffect({
-      read: () => {
-        this.activeAnswer();
-        this.statementOpen();
-        const text = this.host.nativeElement.querySelector<HTMLElement>(
-          '.statement-text.is-clamped',
-        );
+    // Measure the clamped statement when it renders and whenever its width changes (a resize can
+    // make it fit or overflow): the toggle only shows when there is more. ui-kit#363
+    afterRenderEffect(onCleanup => {
+      this.activeAnswer();
+      this.statementOpen();
+      const text = this.host.nativeElement.querySelector<HTMLElement>('.statement-text.is-clamped');
+      const measure = (): void =>
         this.statementOverflows.set(!!text && text.scrollHeight > text.clientHeight + 1);
-      },
+      measure();
+      if (!text || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(measure);
+      observer.observe(text);
+      onCleanup(() => observer.disconnect());
     });
     // The rail and the grade card stick below the bar: follow its real height when it wraps.
     afterRenderEffect(onCleanup => {
