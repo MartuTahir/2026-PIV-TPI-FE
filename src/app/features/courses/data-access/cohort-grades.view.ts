@@ -14,6 +14,7 @@ import {
   GradebookRow,
   GradebookStudent,
 } from './cohort-grades.models';
+import { foldForSearch } from '../../../core/utils/fold-for-search';
 
 /** Trimmed text, or null when it is missing or blank. */
 const nonBlank = (value: string | null | undefined): string | null => {
@@ -183,25 +184,18 @@ export function gradebookRows(
   });
 }
 
-/** Lower-cased text without accents, so "Pérez" matches "perez". */
-const searchable = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 /** Narrows the visible rows; filters never change a grade. */
 export function filterGradebookRows(
   rows: GradebookRow[],
   filters: GradebookFilters,
 ): GradebookRow[] {
-  const query = searchable(filters.search.trim());
+  const query = foldForSearch(filters.search.trim());
   const challengeId = filters.challengeId ?? '';
   return rows.filter(
     row =>
       (!query ||
-        searchable(row.student.fullName).includes(query) ||
-        searchable(row.student.studentNumber ?? '').includes(query)) &&
+        foldForSearch(row.student.fullName).includes(query) ||
+        foldForSearch(row.student.studentNumber ?? '').includes(query)) &&
       (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
       (!challengeId || row.cells.some(cell => cell.challengeId === challengeId)),
   );

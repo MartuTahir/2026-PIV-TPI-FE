@@ -86,6 +86,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { foldForSearch } from '../../../../core/utils/fold-for-search';
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
@@ -952,9 +953,9 @@ export class ChallengeListPageComponent {
     if (this.itemsResource.error()) return [];
     const response = this.itemsResource.value() ?? this.snapshot();
     const challenges = response?.content ?? [];
-    const search = normalizeChallengeTitle(this.appliedSearch());
+    const search = foldForSearch(this.appliedSearch());
     return search
-      ? challenges.filter(challenge => normalizeChallengeTitle(challenge.title).includes(search))
+      ? challenges.filter(challenge => foldForSearch(challenge.title).includes(search))
       : challenges;
   });
 
@@ -1121,14 +1122,6 @@ export interface SharingFeedback {
   tone: 'success' | 'danger';
   key: string;
   title: string;
-}
-
-/** Normalizes title text so searches ignore letter case and accents. */
-function normalizeChallengeTitle(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 }
 
 /** A 409 names why the engine refused the publication; an unknown cause keeps the general text. */

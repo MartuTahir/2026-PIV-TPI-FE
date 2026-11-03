@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import { I18nPort } from '../../../core/i18n';
+import { foldForSearch } from '../../../core/utils/fold-for-search';
 
 /** One entry of the list: the value the parent stores and the text the user reads and searches. */
 export interface SearchableSelectOption {
@@ -24,14 +25,6 @@ export interface SearchableSelectOption {
 
 /** Unique ids per instance, so two pickers on one page never share their list or label. */
 let nextInstanceId = 0;
-
-/**
- * Lower case without accents, so "programacion" finds "Programación". Exported for the forms that
- * filter a picker themselves (`filterLocally` off), so they match the same way.
- */
-export function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
 
 /**
  * Single-choice picker with a search box (WAI-ARIA combobox with a listbox popup). It reads as a
@@ -383,10 +376,10 @@ export class SearchableSelectComponent {
   readonly text = computed(() => (this.isOpen() ? this.query() : this.selectedLabel()));
 
   readonly filtered = computed(() => {
-    const query = normalize(this.query().trim());
+    const query = foldForSearch(this.query().trim());
     return query === '' || !this.filterLocally()
       ? this.options()
-      : this.options().filter(option => normalize(option.label).includes(query));
+      : this.options().filter(option => foldForSearch(option.label).includes(query));
   });
 
   readonly activeOptionId = computed(() =>

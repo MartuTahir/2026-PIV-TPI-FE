@@ -44,6 +44,7 @@ import {
   AlertStatus,
 } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
+import { foldForSearch } from '../../../../../../core/utils/fold-for-search';
 
 /** i18n prefix of the list texts. */
 const LIST_KEYS = 'admin.alerts.list';
@@ -71,14 +72,6 @@ function savedView(): ViewMode {
   } catch {
     return 'cards';
   }
-}
-
-/** Lower case and without accents, so "reprobacion" finds "reprobación". */
-function searchable(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 }
 
 /** What the toolbar narrows the list by; a change of any of them goes back to the first page. */
@@ -181,7 +174,7 @@ export class ActiveAlertsListComponent {
   });
 
   private readonly filters = computed<AlertFilters>(() => ({
-    query: searchable(this.searchName().trim()),
+    query: foldForSearch(this.searchName().trim()),
     course: this.courseFilter(),
     status: this.statusFilter(),
   }));
@@ -214,15 +207,16 @@ export class ActiveAlertsListComponent {
         q: query,
         indicators: query
           ? ALERT_INDICATORS.filter(value =>
-              searchable(indicatorName(this.i18n, value)).includes(query),
+              foldForSearch(indicatorName(this.i18n, value)).includes(query),
             )
           : [],
         courses: query
           ? [...this.courseNames()]
-              .filter(([, name]) => searchable(name).includes(query))
+              .filter(([, name]) => foldForSearch(name).includes(query))
               .map(([id]) => id)
           : [],
-        globalMatch: !!query && searchable(this.i18n.t('admin.alerts.list.global')).includes(query),
+        globalMatch:
+          !!query && foldForSearch(this.i18n.t('admin.alerts.list.global')).includes(query),
       });
     });
     effect(() => {

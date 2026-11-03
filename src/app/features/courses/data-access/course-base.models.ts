@@ -1,4 +1,5 @@
 import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
+import { foldForSearch } from '../../../core/utils/fold-for-search';
 
 /** Maximum character length allowed for a course base short name / sigla. */
 export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
@@ -66,14 +67,14 @@ export function filterCourseBases(
   status: CourseBaseStatusFilter,
   query: string,
 ): CourseBaseResponse[] {
-  const needle = searchKey(query);
+  const needle = foldForSearch(query);
   return courseBases.filter(courseBase => {
     const active = isCourseBaseActive(courseBase);
     if (status === 'ACTIVE' && !active) return false;
     if (status === 'INACTIVE' && active) return false;
     if (!needle) return true;
     return [courseBase.name, courseBase.shortName, courseBase.shortDescription].some(text =>
-      searchKey(text ?? '').includes(needle),
+      foldForSearch(text ?? '').includes(needle),
     );
   });
 }
@@ -85,15 +86,6 @@ export function sortCourseBases(courseBases: readonly CourseBaseResponse[]): Cou
       Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a)) ||
       a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
   );
-}
-
-/** Lower case without accents, so "Programación" matches "programacion". */
-function searchKey(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 }
 
 /** Institution returned by the name lookup endpoint. */

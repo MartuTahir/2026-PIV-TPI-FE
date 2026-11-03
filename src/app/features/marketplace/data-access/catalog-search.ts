@@ -1,10 +1,8 @@
+import { foldForSearch } from '../../../core/utils/fold-for-search';
+
 /** Lower-cased, trimmed and without accents, so "runico" finds "Rúnico". */
 export function searchable(text: string | null | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
+  return foldForSearch(text ?? '');
 }
 
 /** Normalizes catalog text for case- and accent-insensitive matching. */

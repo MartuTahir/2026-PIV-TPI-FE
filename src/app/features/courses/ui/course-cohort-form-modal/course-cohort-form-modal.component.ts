@@ -66,7 +66,6 @@ import {
 } from '../../data-access/course-cohort.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
-  normalize as normalizeSearch,
   SearchableSelectComponent,
   SearchableSelectOption,
 } from '../../../../shared/ui/searchable-select/searchable-select.component';
@@ -77,6 +76,7 @@ import {
   type Roadmap,
   type Section,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { foldForSearch } from '../../../../core/utils/fold-for-search';
 
 export interface CloneCourseContentSelection {
   readonly sectionIds: readonly string[];
@@ -1638,15 +1638,15 @@ export class CourseCohortFormModalComponent {
   readonly filteredOriginCohorts = computed(() => {
     const selected = this.selectedOriginCohort();
     const enteredText = this.originCohortSearch().trim();
-    const normalizedEnteredText = normalizeSearch(enteredText);
+    const normalizedEnteredText = foldForSearch(enteredText);
     const normalizedSelectedName = selected
-      ? normalizeSearch(this.getCohortDisplayName(selected))
+      ? foldForSearch(this.getCohortDisplayName(selected))
       : '';
     const query =
       selected && normalizedEnteredText === normalizedSelectedName ? '' : normalizedEnteredText;
     return this.existingCohorts().filter(cohort => {
-      const dispName = normalizeSearch(this.getCohortDisplayName(cohort));
-      const baseName = normalizeSearch(cohort.courseBaseName || '');
+      const dispName = foldForSearch(this.getCohortDisplayName(cohort));
+      const baseName = foldForSearch(cohort.courseBaseName || '');
       return !query || dispName.includes(query) || baseName.includes(query);
     });
   });
@@ -1683,7 +1683,7 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly filteredProfessors = computed(() => {
-    const query = normalizeSearch(this.professorSearch().trim());
+    const query = foldForSearch(this.professorSearch().trim());
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
     const currentUser = this.authService?.currentUser();
     const currentUserId = currentUser?.id;
@@ -1694,8 +1694,8 @@ export class CourseCohortFormModalComponent {
         (!currentUserId || prof.id !== currentUserId) &&
         (!currentUserEmail || prof.email?.toLowerCase() !== currentUserEmail) &&
         (!query ||
-          normalizeSearch(prof.name).includes(query) ||
-          Boolean(prof.email && normalizeSearch(prof.email).includes(query))),
+          foldForSearch(prof.name).includes(query) ||
+          Boolean(prof.email && foldForSearch(prof.email).includes(query))),
     );
   });
 

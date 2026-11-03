@@ -6,6 +6,7 @@ import {
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
+import { foldForSearch } from '../../../core/utils/fold-for-search';
 
 /**
  * Resource a wallet movement affects. The XP is not Accounting's: Roadmap owns it and this
@@ -614,6 +615,5 @@ export function localDay(text: string): Date | undefined {
     : undefined;
 }
 
-export function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
+/** The search fold, under the name the economy screens import. */
+export const normalize = foldForSearch;

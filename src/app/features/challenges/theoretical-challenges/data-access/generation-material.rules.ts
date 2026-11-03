@@ -1,5 +1,6 @@
 import { GenerationMaterialDocument } from './question-generator.models';
 import { GenerationFormDocument, MAX_DOCUMENTS } from './question-generator.rules';
+import { foldForSearch } from '../../../../core/utils/fold-for-search';
 
 /** Longest material list shown without a search field: a short one is read at a glance. */
 export const MATERIAL_SEARCH_THRESHOLD = 8;
@@ -9,14 +10,6 @@ export interface ChosenMaterial {
   document: GenerationMaterialDocument;
   choice: GenerationFormDocument;
 }
-
-/** Lower case without accents, so "arbol" finds "Árboles". */
-const folded = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
 
 /**
  * The documents whose name contains the typed text, ignoring case and accents.
@@ -28,8 +21,10 @@ export const filterMaterial = (
   material: readonly GenerationMaterialDocument[],
   query: string,
 ): GenerationMaterialDocument[] => {
-  const text = folded(query);
-  return text ? material.filter(document => folded(document.name).includes(text)) : [...material];
+  const text = foldForSearch(query);
+  return text
+    ? material.filter(document => foldForSearch(document.name).includes(text))
+    : [...material];
 };
 
 /**

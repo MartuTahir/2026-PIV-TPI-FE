@@ -10,6 +10,7 @@ import {
   IngestionSourceOverview,
   NO_SEARCH,
 } from './ingestion-monitor.model';
+import { foldForSearch } from '../../../../../core/utils/fold-for-search';
 
 /** Every failure reason, for the search by its visible name. */
 const REASONS: readonly IngestionFailureReason[] = [
@@ -42,13 +43,6 @@ export function debouncedText(source: () => string, ms = SEARCH_DEBOUNCE_MS): Si
   return value.asReadonly();
 }
 
-/** Lowercase and without accents, so "Desafíos" and "desafios" are the same thing to a search. */
-const forSearch = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 /**
  * Turns what the admin typed into a search of the lists: the backend looks for the text in the
  * event type, and the sources, events and failure reasons whose name on screen contains it are
@@ -64,8 +58,8 @@ export function resolveIngestionSearch(
   if (text === '') {
     return NO_SEARCH;
   }
-  const needle = forSearch(text);
-  const matches = (label: string): boolean => forSearch(label).includes(needle);
+  const needle = foldForSearch(text);
+  const matches = (label: string): boolean => foldForSearch(label).includes(needle);
   const types = new Set(sources.flatMap(source => source.eventTypes.map(count => count.eventType)));
   return {
     text,

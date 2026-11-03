@@ -33,6 +33,7 @@ import type {
   CourseCreditCosts,
   ProfessorCreditStudent,
 } from './course-ai-credit.models';
+import { foldForSearch } from '../../../core/utils/fold-for-search';
 
 /** How often the credit pages read their summaries again while visible. */
 const REFRESH_MS = 30_000;
@@ -274,11 +275,7 @@ export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: 
 
 /** Accent-insensitive name matching shared by professor student lists. */
 export function searchableCreditName(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
+  return foldForSearch(value);
 }
 /** Keep a list on a valid page after search changes or refresh removes rows. */
 export function maintainCourseCreditPage(

@@ -115,6 +115,7 @@ import { injectInsigniaThemeKey } from '../../ui/badge-icons/insignia-theme-key'
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
+import { foldForSearch } from '../../../../core/utils/fold-for-search';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 const DUPLICATE_RULE_KEY = 'badges.catalog.errors.duplicateRule';
@@ -180,15 +181,6 @@ const VIEW_KEY = 'tpi.view.roadmap.badges';
 const MINE_VIEW_KEY = 'tpi.view.roadmap.mybadges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
-
-/** Lower case and no accents, so «insignia» finds «Insignía» and «constancia» finds «Constancía». */
-function normalizeSearch(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 /** True when the badge is already gone: another tab or another teacher removed it (404). */
 function isNotFound(err: unknown): boolean {
@@ -451,7 +443,7 @@ export class BadgesCatalogPageComponent {
    */
   protected readonly visibleBadges = computed(() => {
     const lang = this.i18n.lang();
-    const wanted = normalizeSearch(this.query());
+    const wanted = foldForSearch(this.query());
     const category = this.categoryFilter();
     const origin = this.originFilter();
     const direction = this.sort() === 'name-desc' ? -1 : 1;
@@ -462,7 +454,7 @@ export class BadgesCatalogPageComponent {
           (!category || badgeCategory(b) === category) &&
           (!origin || b.origin === origin) &&
           (!wanted ||
-            normalizeSearch(
+            foldForSearch(
               [
                 badgeName(this.i18n, b),
                 badgeDescription(this.i18n, this.withNode(b)),

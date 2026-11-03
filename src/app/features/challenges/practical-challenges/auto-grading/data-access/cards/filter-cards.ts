@@ -1,4 +1,5 @@
 import { TestCard } from './test-card.model';
+import { foldForSearch } from '../../../../../../core/utils/fold-for-search';
 
 /**
  * Normalizes text for case- and accent-insensitive search.
@@ -6,11 +7,7 @@ import { TestCard } from './test-card.model';
  * @returns lowercased trimmed text with diacritics stripped
  */
 export function normalizeText(text: string): string {
-  return String(text ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+  return foldForSearch(String(text ?? ''));
 }
 
 /**

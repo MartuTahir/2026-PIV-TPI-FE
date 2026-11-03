@@ -9,6 +9,7 @@ import type {
 } from './chat.models';
 import { chatRole, courseChatPeople } from './course-people.logic';
 import type { CourseChatPerson, RosterPerson } from './course-people.logic';
+import { foldForSearch } from '../../../core/utils/fold-for-search';
 
 /** One course row of the floating chat panel, with its total unread count. */
 export interface PanelCourse {
@@ -327,7 +328,7 @@ export interface SearchPeopleArgs {
  * order. A blank query returns nothing.
  */
 export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult[] {
-  const needle = normaliseSearch(args.query);
+  const needle = foldForSearch(args.query);
   if (!needle) {
     return [];
   }
@@ -411,7 +412,7 @@ function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
 
 /** Whether the name or the legajo contains the already normalised needle. */
 function queryMatches(name: string, legajo: string | null, needle: string): boolean {
-  return normaliseSearch(name).includes(needle) || normaliseSearch(legajo ?? '').includes(needle);
+  return foldForSearch(name).includes(needle) || foldForSearch(legajo ?? '').includes(needle);
 }
 
 /**
@@ -473,17 +474,4 @@ function roomsOutsideRoster(
     });
   }
   return extras;
-}
-
-/**
- * Lower-cased, accent-insensitive form of a text, for the panel search comparisons.
- * Decomposes the ligatures (NFD) and drops the combining marks, so `Pérez` and
- * `perez` match the same query. It lives here, not in `course-people.logic`, because
- * only the floating panel matches accents this way.
- */
-function normaliseSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 }

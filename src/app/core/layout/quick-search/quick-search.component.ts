@@ -34,6 +34,7 @@ import {
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { injectCurrentUrl, NavItem, primaryRole } from '../navigation/navigation';
+import { foldForSearch } from '../../utils/fold-for-search';
 
 interface QuickSearchEntry {
   readonly path: string;
@@ -53,11 +54,6 @@ function readRecents(key: string): QuickSearchEntry[] {
   } catch {
     return [];
   }
-}
-
-/** Case and accents do not count: "programacion" finds "Programación". */
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 /**
@@ -165,9 +161,11 @@ export class QuickSearchComponent {
   }
 
   protected readonly results = computed(() => {
-    const query = fold(this.query().trim());
+    const query = foldForSearch(this.query().trim());
     return this.entries()
-      .filter(({ label, description }) => fold(`${label} ${description ?? ''}`).includes(query))
+      .filter(({ label, description }) =>
+        foldForSearch(`${label} ${description ?? ''}`).includes(query),
+      )
       .slice(0, MAX_RESULTS);
   });
 

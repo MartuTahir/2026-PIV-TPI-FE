@@ -87,6 +87,7 @@ import {
 } from '../../domain/requirement-picker';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
+import { foldForSearch } from '../../../../core/utils/fold-for-search';
 
 /**
  * Id of the root group: it is the rule itself, not one of its groups. The domain helpers read 0 as
@@ -132,18 +133,6 @@ function isOpenDraft(draft: RequirementDraft): boolean {
 function validMinXp(text: string): number {
   const xp = parseMinXp(text);
   return xp !== undefined && Number.isFinite(xp) ? xp : 0;
-}
-
-/**
- * Case- and accent-insensitive text for the search. The query and each card's name and meta both
- * pass through it, so «logica» finds «Lógica».
- */
-function searchable(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
 }
 
 /**
@@ -501,13 +490,13 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * picked yet.
    */
   readonly candidates = computed(() => {
-    const query = searchable(this.search());
+    const query = foldForSearch(this.search());
     const filter = this.listFilter();
     return this.allCandidates().flatMap(candidate => {
       const unitMatches =
-        !query || searchable(`${candidate.name} ${candidate.meta}`).includes(query);
+        !query || foldForSearch(`${candidate.name} ${candidate.meta}`).includes(query);
       const nodeMatches = query
-        ? candidate.contents.filter(node => searchable(node.name).includes(query))
+        ? candidate.contents.filter(node => foldForSearch(node.name).includes(query))
         : [];
       if (!unitMatches && nodeMatches.length === 0) return [];
       if (filter === 'picked' && !candidate.picked && !candidate.contents.some(node => node.picked))
@@ -524,7 +513,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
       const contents = candidate.contents.filter(
         node =>
           (filter !== 'picked' || !autoOpen || node.picked) &&
-          (!query || nodeMatches.length === 0 || searchable(node.name).includes(query)),
+          (!query || nodeMatches.length === 0 || foldForSearch(node.name).includes(query)),
       );
       return [
         {
