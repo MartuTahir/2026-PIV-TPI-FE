@@ -286,6 +286,23 @@ export interface ConsoleSummaryEventDetail {
   readonly errors: readonly ConsoleErrorEntry[];
 }
 
+/** One distinct message of the console of the preview, as the agent shortened it. */
+export interface ConsoleLogEntryDetail {
+  readonly level?: string;
+  readonly message?: string;
+  readonly count?: number;
+  readonly sourcePath?: string;
+  readonly line?: number;
+}
+
+/** `BROWSER_CONSOLE_LOG` — the messages the page of the preview wrote to its console (consent version 5). */
+export interface ConsoleLogEventDetail {
+  readonly kind: 'console-log';
+  readonly entries: readonly ConsoleLogEntryDetail[];
+  /** Messages that did not fit the batch; 0 when none. */
+  readonly dropped: number;
+}
+
 /** Any other type: the generic field list, with an unknown type never breaking the drawer. */
 export interface FieldsEventDetail {
   readonly kind: 'fields';
@@ -314,6 +331,7 @@ export type EventDetail =
   | PreviewWindowEventDetail
   | DevtoolsEventDetail
   | ConsoleSummaryEventDetail
+  | ConsoleLogEventDetail
   | FieldsEventDetail;
 
 /** Reads a string field, or undefined when it is missing or wrongly typed. */
@@ -554,6 +572,21 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
             count: asNumber(error['count']),
           };
         }),
+      };
+    case 'BROWSER_CONSOLE_LOG':
+      return {
+        kind: 'console-log',
+        entries: (Array.isArray(record['entries']) ? record['entries'] : []).map(entry => {
+          const item = asRecord(entry) ?? {};
+          return {
+            level: asString(item['level']),
+            message: asString(item['message']),
+            count: asNumber(item['count']),
+            sourcePath: asString(item['sourcePath']),
+            line: asNumber(item['line']),
+          };
+        }),
+        dropped: asNumber(record['dropped']) ?? 0,
       };
     default:
       return { kind: 'fields', fields: genericFields(payload) };

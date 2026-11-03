@@ -460,4 +460,37 @@ describe('Event detail view model', () => {
     expect(closed.kind === 'preview-window' && closed.opened).toBe(false);
     expect(closed.kind === 'preview-window' && closed.durationMs).toBe(9000);
   });
+
+  it('reads the console log batch, tolerating a wrong entry and an absent dropped counter', () => {
+    const detail = toEventDetail('BROWSER_CONSOLE_LOG', {
+      entries: [
+        { level: 'error', message: 'boom', count: 3, sourcePath: '/main.js', line: 42 },
+        'junk',
+      ],
+    });
+    expect(detail).toEqual({
+      kind: 'console-log',
+      entries: [
+        { level: 'error', message: 'boom', count: 3, sourcePath: '/main.js', line: 42 },
+        {
+          level: undefined,
+          message: undefined,
+          count: undefined,
+          sourcePath: undefined,
+          line: undefined,
+        },
+      ],
+      dropped: 0,
+    });
+    expect(toEventDetail('BROWSER_CONSOLE_LOG', { entries: [], dropped: 4 })).toEqual({
+      kind: 'console-log',
+      entries: [],
+      dropped: 4,
+    });
+    expect(toEventDetail('BROWSER_CONSOLE_LOG', null)).toEqual({
+      kind: 'console-log',
+      entries: [],
+      dropped: 0,
+    });
+  });
 });

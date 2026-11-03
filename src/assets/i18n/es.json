@@ -2560,6 +2560,10 @@
         "gitFetch": {
           "name": "Descarga de Git",
           "help": "El proxy de Git registró que el entorno descargó cambios del repositorio. Es actividad técnica habitual y por sí sola no indica ayuda externa."
+        },
+        "browserConsoleLog": {
+          "name": "Mensajes de la consola de la vista previa",
+          "help": "La aplicación informó los mensajes que la página del alumno escribió en la consola (por ejemplo con console.log), acortados y sin secretos, agrupados por repetición. Muestra lo que la página imprimió; no muestra lo que el alumno escribió en las herramientas de desarrollo ni demuestra por sí solo un uso indebido."
         }
       },
       "values": {
@@ -3032,7 +3036,23 @@
           "windowOpen": "Se abrió",
           "windowClosed": "Se cerró",
           "port": "Puerto del servidor",
-          "windowNote": "Solo se registra que la vista previa estuvo abierta y por cuánto. Lo que el alumno escribe o ejecuta en las herramientas de desarrollo no se registra: el registro de DevTools y de la consola muestra únicamente si estuvieron abiertas y cuántos errores se vieron."
+          "windowNote": "Solo se registra que la vista previa estuvo abierta y por cuánto. Lo que el alumno escribe o ejecuta en las herramientas de desarrollo no se registra; los mensajes que la página escribe en la consola se ven en su propio evento cuando el alumno aceptó el consentimiento 5 o posterior.",
+          "logTitle": "Mensajes de la consola",
+          "logNote": "Solo aparecen los mensajes que la página escribió. Lo que el alumno tipea en la consola de las herramientas de desarrollo no se registra si no hace que la página imprima algo, así que una lista vacía no significa que no haya ejecutado nada.",
+          "logDropped": "Hubo {{ count }} mensajes más que no entraron en este registro.",
+          "logColumns": {
+            "level": "Nivel",
+            "message": "Mensaje",
+            "count": "Veces",
+            "origin": "Origen"
+          },
+          "logLevels": {
+            "log": "Registro",
+            "info": "Info",
+            "warn": "Aviso",
+            "error": "Error",
+            "debug": "Depuración"
+          }
         }
       },
       "values": {

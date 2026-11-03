@@ -8,14 +8,21 @@ import {
   GenericDataList,
   GenericEmptyState,
   GenericSpinner,
+  GenericTable,
   GenericText,
   type GenericDataItem,
+  type GenericTableColumn,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { EvidenceDetailState, toEventDetail } from '../../evidence-event-detail.state';
+import {
+  EvidenceDetailState,
+  toEventDetail,
+  type ConsoleLogEntryDetail,
+} from '../../evidence-event-detail.state';
 import {
   evidenceEventText,
   evidenceEventSummary,
@@ -148,6 +155,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericDataList,
     GenericEmptyState,
     GenericSpinner,
+    GenericTable,
     GenericText,
     TPipe,
     EvidenceEventHelpComponent,
@@ -616,6 +624,28 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   </ul>
                 }
               }
+              @case ('console-log') {
+                <generic-table
+                  [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
+                  [columns]="logColumns()"
+                  [rows]="logRows(d.entries)"
+                  rowKey="id"
+                  [compact]="true"
+                  [searchable]="false"
+                  [pageSize]="10"
+                  [rowTone]="logRowTone"
+                />
+                @if (d.dropped > 0) {
+                  <p class="detail__note" role="note">
+                    {{
+                      'evidencePanel.detail.families.preview.logDropped' | t: { count: d.dropped }
+                    }}
+                  </p>
+                }
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.logNote' | t }}
+                </p>
+              }
               @case ('fields') {
                 <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
               }
@@ -902,6 +932,44 @@ export class EvidenceEventDetailComponent {
 
   /** The payload read, or undefined while it is loading or failed. */
   readonly payload = input<unknown>(undefined);
+
+  /** The columns of the table of console messages, with their translated headers. */
+  protected readonly logColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`evidencePanel.detail.families.preview.logColumns.${key}`);
+    return [
+      { key: 'level', header: header('level') },
+      { key: 'message', header: header('message') },
+      { key: 'count', header: header('count'), align: 'right' },
+      { key: 'origin', header: header('origin') },
+    ];
+  });
+
+  /** One row per distinct message; the level is shown in words, never by color alone. */
+  protected logRows(entries: readonly ConsoleLogEntryDetail[]): GenericTableRow[] {
+    return entries.map((entry, index) => ({
+      id: String(index),
+      level: this.logLevelText(entry.level),
+      message: entry.message ?? '',
+      count: entry.count ?? 1,
+      origin: [entry.sourcePath, entry.line === undefined ? undefined : String(entry.line)]
+        .filter(Boolean)
+        .join(':'),
+      tone: entry.level ?? '',
+    }));
+  }
+
+  /** Errors are tinted danger and warnings gold; the level column says it in words too. */
+  protected readonly logRowTone = (row: GenericTableRow): 'danger' | 'gold' | null =>
+    row['tone'] === 'error' ? 'danger' : row['tone'] === 'warn' ? 'gold' : null;
+
+  private logLevelText(level: string | undefined): string {
+    const known = ['log', 'info', 'warn', 'error', 'debug'];
+    return level !== undefined && known.includes(level)
+      ? this.i18n.t(`evidencePanel.detail.families.preview.logLevels.${level}`)
+      : (level ?? '');
+  }
 
   /** The signals of the attempt: the ones that point at this event explain why it was flagged. */
   readonly flags = input<readonly EvidenceFlag[]>([]);

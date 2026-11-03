@@ -2560,6 +2560,10 @@
         "gitFetch": {
           "name": "Download do Git",
           "help": "O proxy do Git registrou que o ambiente baixou alterações do repositório. É atividade técnica habitual e, por si só, não indica ajuda externa."
+        },
+        "browserConsoleLog": {
+          "name": "Mensagens do console da pré-visualização",
+          "help": "O aplicativo informou as mensagens que a página do aluno escreveu no console (por exemplo com console.log), encurtadas, sem segredos e agrupadas por repetição. Mostra o que a página imprimiu; não mostra o que o aluno digitou nas ferramentas de desenvolvimento nem prova uso indevido por si só."
         }
       },
       "values": {
@@ -3032,7 +3036,23 @@
           "windowOpen": "Aberta",
           "windowClosed": "Fechada",
           "port": "Porta do servidor",
-          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. O que o aluno digita ou executa nas ferramentas de desenvolvimento não é registrado: o registro de DevTools e do console mostra apenas se estiveram abertos e quantos erros foram vistos."
+          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. O que o aluno digita ou executa nas ferramentas de desenvolvimento não é registrado; as mensagens que a página escreve no console aparecem no seu próprio evento quando o aluno aceitou o consentimento 5 ou posterior.",
+          "logTitle": "Mensagens do console",
+          "logNote": "Só aparecem as mensagens que a página escreveu. O que o aluno digita no console das ferramentas de desenvolvimento não é registrado se não fizer a página imprimir algo, então uma lista vazia não significa que não executou nada.",
+          "logDropped": "{{ count }} mensagens a mais não couberam neste registro.",
+          "logColumns": {
+            "level": "Nível",
+            "message": "Mensagem",
+            "count": "Vezes",
+            "origin": "Origem"
+          },
+          "logLevels": {
+            "log": "Registro",
+            "info": "Info",
+            "warn": "Aviso",
+            "error": "Erro",
+            "debug": "Depuração"
+          }
         }
       },
       "values": {
@@ -22672,15 +22692,6 @@
     "gradeLabel": "Nota (0 a {{ max }})",
     "saving": "Salvando...",
     "settle": "Registrar nota",
-    "saveAndContinue": "Salvar e continuar",
-    "saveAndFinish": "Salvar e finalizar",
-    "saveChange": "Salvar alteração",
-    "leave": {
-      "title": "Sair sem salvar a correção?",
-      "message": "Há notas ou devolutivas sem salvar. Se você sair desta seção, essas alterações serão perdidas.",
-      "confirm": "Sair sem salvar",
-      "cancel": "Continuar corrigindo"
-    },
     "historyTitle": "Histórico de correção auditado",
     "historyLoading": "Carregando histórico...",
     "errorTitle": "Não foi possível concluir a correção",

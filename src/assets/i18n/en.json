@@ -2560,6 +2560,10 @@
         "gitFetch": {
           "name": "Git fetch",
           "help": "The Git proxy recorded that the environment fetched changes from the repository. It is ordinary technical activity and on its own does not indicate outside help."
+        },
+        "browserConsoleLog": {
+          "name": "Preview console messages",
+          "help": "The app reported the messages the student's page wrote to its console (for example with console.log), shortened, without secrets and grouped by repetition. It shows what the page printed; it does not show what the student typed in the developer tools and does not prove misuse by itself."
         }
       },
       "values": {
@@ -3032,7 +3036,23 @@
           "windowOpen": "Opened",
           "windowClosed": "Closed",
           "port": "Server port",
-          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. What the student types or runs in the developer tools is not recorded: the DevTools and console records show only whether they were open and how many errors were seen."
+          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. What the student types or runs in the developer tools is not recorded; the messages the page writes to its console show in their own event when the student accepted consent version 5 or later.",
+          "logTitle": "Console messages",
+          "logNote": "Only the messages the page wrote appear. What the student types in the console of the developer tools is not recorded unless it makes the page print something, so an empty list does not mean nothing was run.",
+          "logDropped": "{{ count }} more messages did not fit in this record.",
+          "logColumns": {
+            "level": "Level",
+            "message": "Message",
+            "count": "Times",
+            "origin": "Origin"
+          },
+          "logLevels": {
+            "log": "Log",
+            "info": "Info",
+            "warn": "Warning",
+            "error": "Error",
+            "debug": "Debug"
+          }
         }
       },
       "values": {
