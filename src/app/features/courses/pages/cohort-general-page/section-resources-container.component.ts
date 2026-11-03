@@ -173,6 +173,9 @@ export class SectionResourcesContainerComponent {
   readonly entryItems = computed(() =>
     this.entryConfirmation() ? this.attempts.entryConfirmationItems() : [],
   );
+  readonly entryBlocked = computed(() =>
+    this.entryConfirmation() ? this.attempts.entryConfirmationBlocked() : [],
+  );
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     if (this.entryConfirmation()) this.attempts.confirmEntry();
@@ -571,6 +574,8 @@ export class SectionResourcesContainerComponent {
           nodeType: node.type,
           sectionId: unit.id,
           livesPolicy: node.livesPolicy ?? null,
+          // The node's item rules, so the intro's entry question marks what it leaves out.
+          ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
         },
       },
     );
@@ -595,6 +600,7 @@ export class SectionResourcesContainerComponent {
         sectionId,
         livesPolicy: node.livesPolicy,
         ...(node.type === 'boss' ? { isExam: true } : {}),
+        ...(node.allowedItemEffects ? { allowedItemEffects: node.allowedItemEffects } : {}),
         // Recorded only once the student really enters, not when they decline the question.
         entering: () => {
           // If this attempt spends the last life, the world explains it when the student comes back.

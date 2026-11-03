@@ -116,6 +116,7 @@ describe('SectionResourcesContainerComponent', () => {
             canReattach: (): boolean => false,
             entryConfirmation,
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
+            entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
             cancelEntry,
           },
@@ -208,6 +209,7 @@ describe('SectionResourcesContainerComponent', () => {
             art: { kind: 'heart', tier: 1 },
           },
         ],
+        blocked: [],
       });
       fixture.detectChanges();
     }
@@ -484,14 +486,14 @@ describe('SectionResourcesContainerComponent', () => {
       fixture.componentRef.setInput('courseSectionId', 'section-1');
     }
 
-    function prepareNode(completed: boolean): void {
+    function prepareNode(completed: boolean, extra: Partial<Activity> = {}): void {
       const store = TestBed.inject(RoadmapStore);
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
         id: 'unit-1',
         name: 'Unidad 1',
         xpThreshold: 0,
         order: 1,
-        activities: [passedNode],
+        activities: [{ ...passedNode, ...extra }],
       });
       Object.defineProperty(store, 'completedNodeIds', {
         value: computed(() => new Set(completed ? [passedNode.id] : [])),
@@ -616,6 +618,19 @@ describe('SectionResourcesContainerComponent', () => {
         },
       );
       expect(attempts.open).not.toHaveBeenCalled();
+    });
+
+    it('sends the item effects the node allows to the introduction', () => {
+      prepareNode(false, { allowedItemEffects: ['ABSORB_FAILURE'] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.node-title-link button')
+        ?.click();
+
+      expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
+        expect.objectContaining({ itemEffects: 'ABSORB_FAILURE' }),
+      );
     });
 
     it('opens the introduction of an incomplete challenge from its title', () => {
@@ -1124,7 +1139,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         {
           provide: ChallengeEntryItemsService,
           useValue: {
-            forChallenge: (): Observable<never[]> => of([]),
+            forChallenge: (): Observable<{ items: never[]; blocked: never[] }> =>
+              of({ items: [], blocked: [] }),
             hasOpenAttempt: (): Observable<boolean> => of(false),
           },
         },
