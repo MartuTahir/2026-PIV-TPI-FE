@@ -77,19 +77,7 @@
                 "
                 (click)="toggleGroupOpen(group)"
               >
-                <svg
-                  class="chevron-icon"
-                  [class.open]="isGroupOpen(group)"
-                  viewBox="0 0 24 24"
-                  width="14"
-                  height="14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
+                <generic-icon name="chevron" [size]="14" />
               </button>
             </div>
           } @else if (isGrouped() && group.name) {

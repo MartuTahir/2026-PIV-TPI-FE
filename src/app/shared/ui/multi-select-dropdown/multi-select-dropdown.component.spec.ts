@@ -259,6 +259,9 @@ describe('MultiSelectDropdownComponent', () => {
       expect(toggles[0]?.getAttribute('aria-expanded')).toBe('true');
       expect(toggles[1]?.getAttribute('aria-expanded')).toBe('false');
       expect(toggles[1]?.getAttribute('aria-label')).toBe('Mostrar Unidad 2');
+      // The kit's chevron, not one drawn by hand.
+      expect(toggles[1]?.querySelector('generic-icon')).not.toBeNull();
+      expect(toggles[1]?.querySelector('svg.chevron-icon')).toBeNull();
 
       toggles[1]?.click();
       fixture.detectChanges();

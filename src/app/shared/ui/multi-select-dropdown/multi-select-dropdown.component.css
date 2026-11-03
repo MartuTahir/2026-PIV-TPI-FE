@@ -141,6 +141,21 @@
   flex: none;
 }
 
+/* The kit chevron points right: closed keeps it, open turns it down. */
+.group-toggle generic-icon {
+  transition: transform 0.2s ease;
+}
+
+.group-toggle[aria-expanded='true'] generic-icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-toggle generic-icon {
+    transition: none;
+  }
+}
+
 /* The options of a group sit under its name, indented. */
 .group-options {
   padding-left: var(--space-5);

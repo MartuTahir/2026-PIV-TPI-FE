@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericCheckbox } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCheckbox, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../core/i18n';
 import type { MultiSelectGroup, MultiSelectOption } from './multi-select-dropdown.models';
@@ -37,7 +37,7 @@ let nextInstanceId = 0;
  */
 @Component({
   selector: 'app-multi-select-dropdown',
-  imports: [GenericButtonStyle, GenericCheckbox, TPipe],
+  imports: [GenericButtonStyle, GenericCheckbox, GenericIcon, TPipe],
   templateUrl: './multi-select-dropdown.component.html',
   styleUrl: './multi-select-dropdown.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

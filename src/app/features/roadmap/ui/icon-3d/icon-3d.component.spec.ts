@@ -30,7 +30,8 @@ describe('buildIconObject (HU-43, T-43.3)', () => {
       if (node instanceof THREE.Mesh) meshes++;
     });
 
-    expect(meshes).toBe(1);
+    // A ruby slab and its shine, cut like the star of the arcade set.
+    expect(meshes).toBe(2);
     expect(ICON_KEYS as readonly string[]).not.toContain('recovery-heart');
   });
 });

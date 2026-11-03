@@ -34,12 +34,7 @@ export const MARKET_ART_3D = true;
       <generic-item-icon [kind]="kind()" [tier]="tier()" [variant]="variant()" [size]="size()" />
     }
   `,
-  styles: `
-    :host {
-      display: inline-block;
-      line-height: 0;
-    }
-  `,
+  styleUrl: './item-icon-3d.component.css',
   host: { 'aria-hidden': 'true' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
