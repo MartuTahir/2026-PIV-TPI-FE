@@ -21425,6 +21425,7 @@
       "saveChanges": "Guardar cambios",
       "publish": "Publicar",
       "published": "Listo: el repositorio quedó publicado con lo que elegiste.",
+      "nodeNotCreated": "El repositorio se publicó, pero no se pudo crear su nodo. Podés crearlo desde la lista de la sección.",
       "updated": "Listo: los alumnos ya ven lo que elegiste.",
       "titleRequired": "Escribí un título para el repositorio.",
       "collapseFolder": "Cerrar la carpeta {{ name }}",
@@ -23816,14 +23817,14 @@
       "heading": "Prerrequisitos para desbloquear",
       "selectedCount": "{{ count }} seleccionados",
       "chooseHeading": "Elegir prerrequisitos",
-      "search": "Buscar nodo, unidad o subsección",
-      "searchPlaceholder": "Nombre del nodo, unidad o subsección…",
-      "unitFilter": "Unidad de origen",
+      "search": "Buscar nodo, sección o subsección",
+      "searchPlaceholder": "Nombre del nodo, sección o subsección…",
+      "unitFilter": "Sección de origen",
       "kindFilter": "Tipo de elemento",
-      "allUnits": "Todas las unidades",
+      "allUnits": "Todas las secciones",
       "allKinds": "Todos los tipos",
       "kinds": {
-        "unit": "Unidad",
+        "unit": "Sección",
         "subsection": "Subsección",
         "node": "Nodo"
       },
@@ -23833,7 +23834,7 @@
       "summaryNone": "Sin prerrequisitos · 0 seleccionados",
       "summaryOne": "{{ count }} elemento seleccionado",
       "summaryMany": "{{ count }} elementos seleccionados",
-      "appliesNotice": "El prerrequisito desbloquea este nodo; no cambia el resto de la unidad."
+      "appliesNotice": "El prerrequisito desbloquea este nodo; no cambia el resto de la sección."
     },
     "challengePicker": {
       "confirmed": "Desafío confirmado en este nodo",
@@ -24439,7 +24440,8 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
-    "noNodeYet": "Lectura sin configurar",
+    "noNodeYet": "Los alumnos lo ven en la lista, pero no en el mapa hasta que lo conviertas en nodo",
+    "resourceOnlyBadge": "Recurso sin nodo",
     "newChallengeHeading": "Nuevo desafío",
     "newContentHeading": "Nuevo contenido",
     "biome": "Bioma de la unidad",
@@ -24852,11 +24854,11 @@
     "groupMembersLabel": "Elementos del grupo {{ n }}",
     "previewLabel": "La regla queda:",
     "tree": {
-      "unitTag": "Unidad",
+      "unitTag": "Sección",
       "subsectionTag": "Subsección",
       "nodeTag": "Nodo",
       "pickHint": "Clic o Espacio para elegir o quitar",
-      "selectingHint": "Modo selección: un clic en cualquier elemento lo suma o lo quita de la regla; la flecha de una unidad o subsección solo la abre o cierra. Esc sale del modo.",
+      "selectingHint": "Modo selección: un clic en cualquier elemento lo suma o lo quita de la regla; la flecha de una sección o subsección solo la abre o cierra. Esc sale del modo.",
       "unitPicked": "{{ n }} en la regla",
       "leafOrder": "prerrequisito {{ n }} de la regla",
       "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos.",
@@ -35570,6 +35572,16 @@
         "step1": "Es la diferencia más grande que se acepta en una sola nota: un caso en un criterio.",
         "step2": "Aunque el promedio esté bien, si alguna nota se aleja más de 10 puntos, la corrida no aprueba."
       }
+    }
+  },
+  "contentNodeCreate": {
+    "leaveWithResources": {
+      "title": "Subiste recursos que todavía no están en un nodo",
+      "message": "Los recursos que subiste todavía no pertenecen a ningún nodo: {{ names }}. Para que no queden sueltos, guardá el nodo o eliminá los recursos.",
+      "remove": "Eliminarlos y salir",
+      "removing": "Eliminando…",
+      "stay": "Seguir editando",
+      "error": "No se pudieron eliminar los recursos. Probá de nuevo o conservalos."
     }
   },
   "challengeNodeCreate": {

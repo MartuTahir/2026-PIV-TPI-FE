@@ -21425,6 +21425,7 @@
       "saveChanges": "Save changes",
       "publish": "Publish",
       "published": "Done: the repository is published with what you chose.",
+      "nodeNotCreated": "The repository was published, but its node could not be created. You can create it from the section list.",
       "updated": "Done: students now see what you chose.",
       "titleRequired": "Write a title for the repository.",
       "collapseFolder": "Close the folder {{ name }}",
@@ -23816,14 +23817,14 @@
       "heading": "Prerequisites to unlock",
       "selectedCount": "{{ count }} selected",
       "chooseHeading": "Choose prerequisites",
-      "search": "Search a node, unit or subsection",
-      "searchPlaceholder": "Node, unit or subsection name…",
-      "unitFilter": "Source unit",
+      "search": "Search a node, section or subsection",
+      "searchPlaceholder": "Node, section or subsection name…",
+      "unitFilter": "Source section",
       "kindFilter": "Element type",
-      "allUnits": "Every unit",
+      "allUnits": "Every section",
       "allKinds": "Every type",
       "kinds": {
-        "unit": "Unit",
+        "unit": "Section",
         "subsection": "Subsection",
         "node": "Node"
       },
@@ -23833,7 +23834,7 @@
       "summaryNone": "No prerequisites · 0 selected",
       "summaryOne": "{{ count }} element selected",
       "summaryMany": "{{ count }} elements selected",
-      "appliesNotice": "The prerequisite unlocks this node; the rest of the unit does not change."
+      "appliesNotice": "The prerequisite unlocks this node; the rest of the section does not change."
     },
     "challengePicker": {
       "confirmed": "Challenge confirmed on this node",
@@ -24439,7 +24440,8 @@
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "noNodeYet": "Reading not set up",
+    "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
+    "resourceOnlyBadge": "Resource without node",
     "newChallengeHeading": "New challenge",
     "newContentHeading": "New content",
     "biome": "Unit biome",
@@ -24852,11 +24854,11 @@
     "groupMembersLabel": "Elements of group {{ n }}",
     "previewLabel": "The rule reads:",
     "tree": {
-      "unitTag": "Unit",
+      "unitTag": "Section",
       "subsectionTag": "Subsection",
       "nodeTag": "Node",
       "pickHint": "Click or Space to choose or remove",
-      "selectingHint": "Selection mode: a click on any element adds it to the rule or takes it out; the arrow of a unit or subsection only opens or closes it. Esc leaves the mode.",
+      "selectingHint": "Selection mode: a click on any element adds it to the rule or takes it out; the arrow of a section or subsection only opens or closes it. Esc leaves the mode.",
       "unitPicked": "{{ n }} in the rule",
       "leafOrder": "prerequisite {{ n }} of the rule",
       "blocked": "It cannot be chosen: it would close a prerequisite cycle.",
@@ -35570,6 +35572,16 @@
         "step1": "The largest gap accepted in a single score: one case in one criterion.",
         "step2": "Even with a good average, if any score is more than 10 points away, the run does not pass."
       }
+    }
+  },
+  "contentNodeCreate": {
+    "leaveWithResources": {
+      "title": "You uploaded resources that are not in a node yet",
+      "message": "The resources you uploaded do not belong to any node yet: {{ names }}. So that none is left loose, save the node or delete the resources.",
+      "remove": "Delete them and leave",
+      "removing": "Deleting…",
+      "stay": "Keep editing",
+      "error": "The resources could not be deleted. Try again or keep them."
     }
   },
   "challengeNodeCreate": {
