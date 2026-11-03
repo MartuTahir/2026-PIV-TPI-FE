@@ -3,25 +3,29 @@ import { G } from '../domain/world-gen/auto-tiler';
 
 /**
  * Marks a challenge tower with the result of the student's attempt, with the project's own models:
- * - passed: a halo on the ground, a planted flag and a floating 3D check, all green;
- * - failed: a red halo, a fallen flag, a red cross, some rocks and a floating 3D retry arrow, and the
- *   tower itself darkened (see {@link tintTower}).
- * The halo follows the silhouette of the node's base (see {@link footprintOutline}) and is capped
- * so that two nodes standing next to each other never overlap.
+ * - passed: a dashed line on the ground, a planted flag and a floating 3D check, all leaf green;
+ * - failed: a red dashed line, a fallen flag, a red cross, some rocks and a floating 3D retry arrow, and the
+ *   tower itself darkened (see {@link tintTower});
+ * - pending (the attempt waits for its correction): an amber dashed line, a planted yellow flag and a
+ *   floating 3D hourglass.
+ * The dashed line (called halo in the code) runs around the silhouette of the node seen from
+ * above, always outside of it, so it is visible and never hides under the building.
  * Everything is drawn in "mark units" (one unit is about the half width of a tower) and the group
  * is scaled by the caller, so the layout below does not depend on the tile size.
  */
-export type TowerMarkState = 'passed' | 'failed';
+export type TowerMarkState = 'passed' | 'failed' | 'pending';
 
 export const TOWER_MARK_COLORS: Record<TowerMarkState, number> = {
-  passed: 0x3fa968,
+  passed: 0x4ea93b,
   failed: 0xc0392b,
+  pending: 0xe3a72f,
 };
 
 /** Models of the marks, all of them already part of the Hexagon kit. */
 export const TOWER_MARK_MODELS = {
   flagPassed: `${G}/decoration/props/flag_green.gltf`,
   flagFailed: `${G}/decoration/props/flag_red.gltf`,
+  flagPending: `${G}/decoration/props/flag_yellow.gltf`,
   cross: `${G}/decoration/pirate/red_x.glb`,
   rockA: `${G}/decoration/nature/rock_single_A.gltf`,
   rockB: `${G}/decoration/nature/rock_single_B.gltf`,
@@ -34,6 +38,7 @@ export type TowerMarkModels = Partial<Record<TowerMarkModelKey, THREE.Object3D>>
 export const TOWER_MARK_MODELS_BY_STATE: Record<TowerMarkState, TowerMarkModelKey[]> = {
   passed: ['flagPassed'],
   failed: ['flagFailed', 'cross', 'rockA', 'rockB'],
+  pending: ['flagPending'],
 };
 
 /** One mark unit as a share of the tile width: about the half width of a tower. */
@@ -41,12 +46,15 @@ export const TOWER_MARK_UNIT = 0.42;
 /** Same, for a content node (a chest or annex): smaller. */
 export const CONTENT_MARK_UNIT = 0.18;
 
-/** Largest radius of a halo as a share of the tile width: half a tile leaves a gap to the next node. */
-export const OUTLINE_MAX_SHARE = 0.46;
-/** Distance the halo keeps from the base, its width and the smallest gap it may shrink to (mark units). */
-const OUTLINE_MARGIN = 0.22;
-const OUTLINE_MIN_MARGIN = 0.06;
-const OUTLINE_WIDTH = 0.14;
+/**
+ * Size of the halo as a share of the tile width, so it looks the same on a tower and on a chest:
+ * the distance it keeps from the silhouette, the width of the line and the length of a dash and of
+ * the gap after it.
+ */
+export const HALO_SHARE = { margin: 0.07, width: 0.06, dash: 0.3, gap: 0.2 } as const;
+/** Distance between the samples of a dash and its height over the ground (mark units). */
+const DASH_STEP = 0.1;
+const DASH_LIFT = 0.1;
 const OUTLINE_CORNER_STEPS = 6;
 
 /** Farthest a prop may stand from the center of a tower (mark units). */
@@ -74,6 +82,7 @@ interface PropSpec {
  */
 export const TOWER_MARK_PROPS: Record<TowerMarkState, readonly PropSpec[]> = {
   passed: [{ model: 'flagPassed', fit: { h: 1.9 }, x: 1.45, z: 0, kind: 'drop' }],
+  pending: [{ model: 'flagPending', fit: { h: 1.9 }, x: 1.45, z: 0, kind: 'drop' }],
   failed: [
     { model: 'flagFailed', fit: { h: 1.0 }, x: -0.5, z: -1.66, kind: 'topple' },
     { model: 'cross', fit: { w: 1.0, h: 0.25 }, x: -1.5, z: 0.2, kind: 'flat', delay: 0.5 },
@@ -102,6 +111,14 @@ export interface FootprintOutline {
   readonly radius: number;
 }
 
+/** Dashed line around a node: the loop it follows and its measures, in mark units. */
+export interface HaloSpec {
+  readonly points: readonly MarkPoint[];
+  readonly width: number;
+  readonly dash: number;
+  readonly gap: number;
+}
+
 export interface TowerMarkOptions {
   /** World size of one mark unit. */
   readonly unit: number;
@@ -112,7 +129,7 @@ export interface TowerMarkOptions {
   /** `prefers-reduced-motion`: no entrance, spin or bobbing. */
   readonly reducedMotion: boolean;
   /** Loop the halo follows on the ground, or `null` for no halo. */
-  readonly outline: readonly MarkPoint[] | null;
+  readonly halo: HaloSpec | null;
   /** Smallest distance of a prop from the center, in mark units: keeps them clear of a wide node.
    *  0 keeps the tower layout, where props are also pulled in to {@link PROP_LIMIT}. */
   readonly clearance: number;
@@ -193,6 +210,17 @@ function buildSign(state: TowerMarkState, owned: { dispose(): void }[]): THREE.G
     };
     capsule([-0.55, -0.02], [-0.2, -0.4], 0.14);
     capsule([-0.2, -0.4], [0.62, 0.5], 0.14);
+  } else if (state === 'pending') {
+    // hourglass: two cones tip to tip between two plates
+    const top = add(new THREE.ConeGeometry(0.4, 0.5, 20));
+    top.position.y = 0.27;
+    top.rotation.x = Math.PI;
+    const bottom = add(new THREE.ConeGeometry(0.4, 0.5, 20));
+    bottom.position.y = -0.27;
+    for (const y of [0.57, -0.57]) {
+      const plate = add(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 20));
+      plate.position.y = y;
+    }
   } else {
     const radius = 0.5;
     const arc = 4.9;
@@ -231,8 +259,8 @@ export function createTowerMark(
 
   // Halo on the ground that hugs the base of the node
   let halo: THREE.Group | null = null;
-  if (options.outline && options.outline.length >= 3) {
-    halo = buildHalo(options.outline, color, owned);
+  if (options.halo && options.halo.points.length >= 3) {
+    halo = buildHalo(options.halo, color, owned);
     group.add(halo);
   }
 
@@ -409,13 +437,15 @@ function roundedOffset(hull: MarkPoint[], margin: number): MarkPoint[] {
 }
 
 /**
- * Loop that follows the silhouette of a node's base, so the halo of a round tower is round and the
- * one of a wide chest is wide. It is the convex hull of the lowest third of the model seen from
- * above, pushed outward a little and shrunk if it would go past `maxRadius`.
+ * Loop that follows the silhouette of a node seen from above, so the halo of a round tower is round
+ * and the one of a wide chest is wide: the convex hull of the lower part of the model, pushed
+ * outward by `margin`. It is never shrunk: it always stays outside of the base.
  * @param model placed model of the node (its world matrix must be up to date)
  * @param origin world x/z of the mark, and `rotY` its rotation, so the loop is in the mark's frame
  * @param unit world size of one mark unit
- * @param maxRadius largest world radius the halo may reach
+ * @param margin distance kept from the silhouette, in mark units
+ * @param heightShare share of the model's height whose vertices count: 1 follows the roof
+ *   overhangs too, a lower value only the base
  * @returns the loop, or `null` when the model has no geometry to measure
  */
 export function footprintOutline(
@@ -423,12 +453,13 @@ export function footprintOutline(
   origin: MarkPoint,
   rotY: number,
   unit: number,
-  maxRadius: number,
+  margin: number,
+  heightShare = 0.35,
 ): FootprintOutline | null {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model);
   if (box.isEmpty()) return null;
-  const ceiling = box.min.y + (box.max.y - box.min.y) * 0.35;
+  const ceiling = box.min.y + (box.max.y - box.min.y) * heightShare;
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
   const seen = new Set<string>();
@@ -454,70 +485,90 @@ export function footprintOutline(
   });
   const hull = convexHull(points);
   if (hull.length < 3) return null;
-  const cap = maxRadius / unit;
-  const reach = Math.max(...hull.map(p => Math.hypot(p.x, p.z)));
-  const margin = Math.min(OUTLINE_MARGIN, Math.max(OUTLINE_MIN_MARGIN, cap - reach));
   const loop = roundedOffset(hull, margin);
-  const farthest = Math.max(...loop.map(p => Math.hypot(p.x, p.z)));
-  const shrink = farthest > cap ? cap / farthest : 1;
+  return { points: loop, radius: Math.max(...loop.map(p => Math.hypot(p.x, p.z))) };
+}
+
+interface LoopPath {
+  readonly cumulative: number[];
+  readonly total: number;
+}
+
+function pathOf(loop: readonly MarkPoint[]): LoopPath {
+  const cumulative = [0];
+  for (let i = 0; i < loop.length; i++) {
+    const from = loop[i];
+    const to = loop[(i + 1) % loop.length];
+    cumulative.push(cumulative[i] + Math.hypot(to.x - from.x, to.z - from.z));
+  }
+  return { cumulative, total: cumulative[loop.length] };
+}
+
+/** Point at `distance` along the loop, with the outward normal (the loop is counter-clockwise). */
+function pointOn(
+  loop: readonly MarkPoint[],
+  path: LoopPath,
+  distance: number,
+): { x: number; z: number; nx: number; nz: number } {
+  const d = ((distance % path.total) + path.total) % path.total;
+  let i = 1;
+  while (i < path.cumulative.length - 1 && path.cumulative[i] < d) i++;
+  const from = loop[i - 1];
+  const to = loop[i % loop.length];
+  const length = path.cumulative[i] - path.cumulative[i - 1] || 1;
+  const t = (d - path.cumulative[i - 1]) / length;
   return {
-    points: shrink < 1 ? loop.map(p => ({ x: p.x * shrink, z: p.z * shrink })) : loop,
-    radius: farthest * shrink,
+    x: from.x + (to.x - from.x) * t,
+    z: from.z + (to.z - from.z) * t,
+    nx: (to.z - from.z) / length,
+    nz: -(to.x - from.x) / length,
   };
 }
 
-/** Matte band along the loop plus a very faint fill, lying on the ground. */
-function buildHalo(
-  loop: readonly MarkPoint[],
-  color: number,
-  owned: { dispose(): void }[],
-): THREE.Group {
-  const halo = new THREE.Group();
-  const count = loop.length;
-  const positions = new Float32Array(count * 2 * 3);
+/**
+ * Dashed line along the loop, flat on the ground. The gaps tell it apart from the continuous
+ * sky-blue ring that marks the selected node.
+ */
+function buildHalo(spec: HaloSpec, color: number, owned: { dispose(): void }[]): THREE.Group {
+  const loop = spec.points;
+  const path = pathOf(loop);
+  const count = Math.max(4, Math.round(path.total / (spec.dash + spec.gap)));
+  const pitch = path.total / count;
+  const length = (pitch * spec.dash) / (spec.dash + spec.gap);
+  const steps = Math.max(2, Math.ceil(length / DASH_STEP));
+  const half = spec.width / 2;
+  const positions: number[] = [];
   const indices: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const before = loop[(i + count - 1) % count];
-    const after = loop[(i + 1) % count];
-    const tx = after.x - before.x;
-    const tz = after.z - before.z;
-    const length = Math.hypot(tx, tz) || 1;
-    const nx = tz / length; // outward for a counter-clockwise loop
-    const nz = -tx / length;
-    positions.set([loop[i].x, 0.07, loop[i].z], i * 6);
-    positions.set(
-      [loop[i].x - nx * OUTLINE_WIDTH, 0.07, loop[i].z - nz * OUTLINE_WIDTH],
-      i * 6 + 3,
-    );
-    const next = (i + 1) % count;
-    indices.push(i * 2, i * 2 + 1, next * 2, i * 2 + 1, next * 2 + 1, next * 2);
+  for (let dash = 0; dash < count; dash++) {
+    const first = positions.length / 3;
+    for (let s = 0; s <= steps; s++) {
+      const p = pointOn(loop, path, dash * pitch + (length * s) / steps);
+      positions.push(p.x + p.nx * half, DASH_LIFT, p.z + p.nz * half);
+      positions.push(p.x - p.nx * half, DASH_LIFT, p.z - p.nz * half);
+      if (s < steps) {
+        const a = first + s * 2;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
   }
-  const bandGeometry = new THREE.BufferGeometry();
-  bandGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  bandGeometry.setIndex(indices);
-  bandGeometry.computeVertexNormals();
-  const bandMaterial = new THREE.MeshStandardMaterial({
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.6,
+    roughness: 0.7,
     side: THREE.DoubleSide,
+    // drawn over the ground and its small bumps, never swallowed by them
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
-  const band = new THREE.Mesh(bandGeometry, bandMaterial);
-  band.receiveShadow = true;
-
-  const shape = new THREE.Shape(loop.map(p => new THREE.Vector2(p.x, -p.z)));
-  const fillGeometry = new THREE.ShapeGeometry(shape);
-  fillGeometry.rotateX(-Math.PI / 2);
-  const fillMaterial = new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.16,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const fill = new THREE.Mesh(fillGeometry, fillMaterial);
-  fill.position.y = 0.05;
-  halo.add(band, fill);
-  owned.push(bandGeometry, bandMaterial, fillGeometry, fillMaterial);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  const halo = new THREE.Group();
+  halo.add(mesh);
+  owned.push(geometry, material);
   return halo;
 }
 

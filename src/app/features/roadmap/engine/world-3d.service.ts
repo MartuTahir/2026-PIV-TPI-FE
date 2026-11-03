@@ -76,7 +76,7 @@ import {
   TOWER_MARK_MODELS,
   TOWER_MARK_MODELS_BY_STATE,
   CONTENT_MARK_UNIT,
-  OUTLINE_MAX_SHARE,
+  HALO_SHARE,
   TOWER_MARK_UNIT,
   createTowerMark,
   footprintOutline,
@@ -4994,20 +4994,28 @@ export class World3dService {
         this.nodeMarks.has(id);
       if (!models || stale) continue;
       const unit = spot.content ? spot.unit : Math.max(spot.unit, spot.half);
-      // The halo follows the base of the node and never reaches the next one
+      // The halo follows the silhouette of the node, always outside of it. Sizes come from the tile
+      // width, so a chest (small mark unit) gets the same line as a tower.
+      const perUnit = this.sx / unit;
       const outline = footprintOutline(
         spot.model,
         { x: spot.x, z: spot.z },
         spot.rotY,
         unit,
-        OUTLINE_MAX_SHARE * this.sx,
+        HALO_SHARE.margin * perUnit,
+        spot.content ? 0.5 : 1,
       );
       const mark = createTowerMark(state, models, {
         unit,
         signHeight: spot.signY / unit,
         animate: performance.now() > this.nodeMarksSettleAt,
         reducedMotion: this.reducedMotion,
-        outline: outline?.points ?? null,
+        halo: outline && {
+          points: outline.points,
+          width: HALO_SHARE.width * perUnit,
+          dash: HALO_SHARE.dash * perUnit,
+          gap: HALO_SHARE.gap * perUnit,
+        },
         clearance: spot.content ? (outline?.radius ?? spot.half / unit) + 0.5 : 0,
       });
       mark.group.position.set(spot.x, 0.05, spot.z);

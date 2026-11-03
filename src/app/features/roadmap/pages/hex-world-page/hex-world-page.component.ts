@@ -1277,16 +1277,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (this.loading()) return;
       untracked(() => this.world3d.setPortalStates?.(states));
     });
-    // The result of each node shows on it: a ring, a flag and a symbol that tell passed from failed
-    // (towers) and read from unread (content) without walking up to it. Pending and untouched
-    // nodes have no mark.
+    // The result of each node shows on it: a dashed line, a flag and a symbol that tell passed from failed
+    // (towers), tell an attempt waiting for its correction apart, and read from unread (content),
+    // without walking up to it. Untouched nodes have no mark.
     effect(() => {
       const states = new Map<string, TowerMarkState>();
       for (const id of this.visitedIds()) states.set(id, 'passed');
       for (const id of this.towerIds()) {
         const state = this.towerDisplayState(id);
-        if (state === 'passed') states.set(id, 'passed');
-        else if (state === 'failed') states.set(id, 'failed');
+        if (state === 'passed' || state === 'failed' || state === 'pending') states.set(id, state);
       }
       if (this.loading()) return;
       untracked(() => this.world3d.setNodeStates?.(states));

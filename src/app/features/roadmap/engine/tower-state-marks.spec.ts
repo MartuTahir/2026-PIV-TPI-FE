@@ -32,7 +32,7 @@ const STILL = {
   animate: false,
   reducedMotion: true,
   clearance: 0,
-  outline: null,
+  halo: null,
 } as const;
 
 /** The floating symbol is the last child: props go first. */
@@ -72,6 +72,33 @@ describe('tower state marks', () => {
     mark.dispose();
   });
 
+  it('draws the pending mark with a yellow flag and an amber hourglass', () => {
+    const mark = createTowerMark('pending', modelsFor('pending'), STILL);
+    expect(mark.state).toBe('pending');
+    // flag and the floating symbol, nothing fallen or broken
+    expect(mark.group.children).toHaveLength(2);
+    expect(mark.group.children[0].rotation.z).toBe(0);
+    const sign = signOf(mark);
+    // an hourglass: two cones and two plates
+    expect(sign.children).toHaveLength(4);
+    const part = sign.children[0] as THREE.Mesh;
+    expect((part.material as THREE.MeshStandardMaterial).color.getHex()).toBe(
+      TOWER_MARK_COLORS.pending,
+    );
+    mark.dispose();
+  });
+
+  it('tells the three results apart by color, none of them close to the sky blue of the selection', () => {
+    const hues = Object.values(TOWER_MARK_COLORS).map(hex => {
+      const hsl = { h: 0, s: 0, l: 0 };
+      new THREE.Color(hex).getHSL(hsl);
+      return hsl.h;
+    });
+    expect(new Set(hues.map(h => h.toFixed(2))).size).toBe(3);
+    // sky blue (0x38bdf8) is around 0.55
+    for (const hue of hues) expect(Math.abs(hue - 0.55)).toBeGreaterThan(0.15);
+  });
+
   it('keeps every prop of a tower close to it', () => {
     const mark = createTowerMark('failed', modelsFor('failed'), STILL);
     mark.group.updateMatrixWorld(true);
@@ -99,7 +126,7 @@ describe('tower state marks', () => {
       animate: true,
       reducedMotion: false,
       clearance: 0,
-      outline: null,
+      halo: null,
     });
     const flag = mark.group.children[0];
     mark.update(10);
@@ -117,7 +144,7 @@ describe('tower state marks', () => {
       animate: true,
       reducedMotion: true,
       clearance: 0,
-      outline: null,
+      halo: null,
     });
     const sign = signOf(mark);
     mark.update(1);
@@ -137,14 +164,14 @@ describe('tower state marks', () => {
   it('follows the silhouette of the base, in the frame of the mark', () => {
     const wall = box(4, 2, 1);
     wall.updateMatrixWorld(true);
-    const flat = footprintOutline(wall, { x: 0, z: 0 }, 0, 1, 99);
+    const flat = footprintOutline(wall, { x: 0, z: 0 }, 0, 1, 0.2);
     expect(flat).not.toBeNull();
     const xs = flat!.points.map(p => p.x);
     const zs = flat!.points.map(p => p.z);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(Math.max(...zs) - Math.min(...zs));
 
     // the same wall seen from a mark rotated a quarter turn lies along the other axis
-    const turned = footprintOutline(wall, { x: 0, z: 0 }, Math.PI / 2, 1, 99);
+    const turned = footprintOutline(wall, { x: 0, z: 0 }, Math.PI / 2, 1, 0.2);
     const txs = turned!.points.map(p => p.x);
     const tzs = turned!.points.map(p => p.z);
     expect(Math.max(...tzs) - Math.min(...tzs)).toBeGreaterThan(
@@ -152,27 +179,53 @@ describe('tower state marks', () => {
     );
   });
 
-  it('never lets a halo go past the radius it was given', () => {
+  it('keeps the halo outside of the base instead of shrinking it', () => {
     const wide = box(6, 2, 6);
     wide.updateMatrixWorld(true);
-    const outline = footprintOutline(wide, { x: 0, z: 0 }, 0, 1, 2);
-    expect(outline!.radius).toBeLessThanOrEqual(2 + 1e-6);
-    for (const p of outline!.points) expect(Math.hypot(p.x, p.z)).toBeLessThanOrEqual(2 + 1e-6);
+    const outline = footprintOutline(wide, { x: 0, z: 0 }, 0, 1, 0.2);
+    // the corner of the base is at 3 * sqrt(2); every point of the loop is farther than that edge
+    expect(outline!.radius).toBeGreaterThan(Math.hypot(3, 3));
+    for (const p of outline!.points)
+      expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeGreaterThan(3);
+  });
+
+  it('follows the roof overhang only when asked to', () => {
+    const tower = new THREE.Group();
+    const base = box(2, 1, 2);
+    base.position.y = 0.5;
+    const roof = box(6, 1, 6);
+    roof.position.y = 3.5;
+    tower.add(base, roof);
+    const lower = footprintOutline(tower, { x: 0, z: 0 }, 0, 1, 0.2, 0.35);
+    const whole = footprintOutline(tower, { x: 0, z: 0 }, 0, 1, 0.2, 1);
+    expect(lower!.radius).toBeLessThan(2);
+    expect(whole!.radius).toBeGreaterThan(4);
+  });
+
+  it('keeps the passed color away from the sky blue of the selection ring', () => {
+    const hsl = { h: 0, s: 0, l: 0 };
+    new THREE.Color(TOWER_MARK_COLORS.passed).getHSL(hsl);
+    expect(hsl.h).toBeGreaterThan(0.22); // greener than teal
+    expect(hsl.h).toBeLessThan(0.38);
   });
 
   it('has nothing to follow in a model without geometry', () => {
-    expect(footprintOutline(new THREE.Group(), { x: 0, z: 0 }, 0, 1, 2)).toBeNull();
+    expect(footprintOutline(new THREE.Group(), { x: 0, z: 0 }, 0, 1, 0.2)).toBeNull();
   });
 
   it('draws the halo in the color of the result when given a loop', () => {
     const tower = box(2, 4, 2);
     tower.updateMatrixWorld(true);
-    const outline = footprintOutline(tower, { x: 0, z: 0 }, 0, 1, 5);
-    const mark = createTowerMark('failed', {}, { ...STILL, outline: outline!.points });
+    const outline = footprintOutline(tower, { x: 0, z: 0 }, 0, 1, 0.2);
+    const mark = createTowerMark(
+      'failed',
+      {},
+      { ...STILL, halo: { points: outline!.points, width: 0.2, dash: 0.5, gap: 0.4 } },
+    );
     const halo = mark.group.children[0];
-    expect(halo.children).toHaveLength(2); // band and fill
-    const band = halo.children[0] as THREE.Mesh;
-    expect((band.material as THREE.MeshStandardMaterial).color.getHex()).toBe(
+    expect(halo.children).toHaveLength(1); // every dash in a single mesh
+    const curb = halo.children[0] as THREE.Mesh;
+    expect((curb.material as THREE.MeshStandardMaterial).color.getHex()).toBe(
       TOWER_MARK_COLORS.failed,
     );
     mark.dispose();
