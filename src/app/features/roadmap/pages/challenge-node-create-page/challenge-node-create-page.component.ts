@@ -447,7 +447,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
-  /** The way back as an address with its query and its fragment, so the course opens where it was. */
+  /**
+   * The way back as an address with its query (`?roadmap=`) and its fragment, so it lands on the same
+   * unit and the course opens on the section the teacher was working in.
+   */
   readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
 
   // ---- Steps.

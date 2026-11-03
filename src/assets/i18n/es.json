@@ -1529,6 +1529,8 @@
     "basicInformation": "Datos básicos",
     "optionalDetails": "Descripción y fecha límite",
     "backToCourse": "Volver al curso",
+    "backToNode": "Volver al nodo",
+    "cancelToNode": "Cancelar y volver al nodo",
     "courseCrumb": "Curso",
     "backToList": "Volver a la lista",
     "close": "Cerrar",
@@ -22319,6 +22321,7 @@
     "saveContent": "Guardar contenido",
     "saveAndReturn": "Guardar contenido y volver al catálogo",
     "saveAndReturnToCourse": "Guardar y volver al curso",
+    "saveAndReturnToNode": "Guardar y volver al nodo",
     "saveAndReturnToCatalog": "Guardar y volver al catálogo",
     "addFileTitle": "Agregar archivo",
     "addProjectFileTitle": "Agregar archivo al proyecto",
@@ -25146,7 +25149,7 @@
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
       "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
       "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar.",
-      "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
+      "preparing": "Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique."
     }
   },
   "workspaceStatus": {
@@ -27496,8 +27499,10 @@
     },
     "resizeCopilot": "Redimensionar el copiloto de autoría",
     "exitCourse": "Volver al curso",
+    "exitNode": "Volver al nodo",
     "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
+    "exitNodeHint": "Cierra la edición y vuelve al nodo del roadmap. Si hay cambios sin guardar, te pregunta antes.",
     "exitChallenges": "Volver a la edición",
     "exitChallengesHint": "Cierra el editor y vuelve a los datos básicos del desafío. Si hay cambios sin guardar, te pregunta antes.",
     "exitContent": "Volver a «Contenido»",

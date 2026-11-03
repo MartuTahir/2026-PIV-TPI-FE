@@ -1529,6 +1529,8 @@
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
     "backToCourse": "Back to course",
+    "backToNode": "Back to node",
+    "cancelToNode": "Cancel and return to node",
     "courseCrumb": "Course",
     "backToList": "Back to list",
     "close": "Close",
@@ -22319,6 +22321,7 @@
     "saveContent": "Save content",
     "saveAndReturn": "Save content and return to the catalog",
     "saveAndReturnToCourse": "Save and return to the course",
+    "saveAndReturnToNode": "Save and return to the node",
     "saveAndReturnToCatalog": "Save and return to the catalog",
     "addFileTitle": "Add file",
     "addProjectFileTitle": "Add file to the project",
@@ -25146,7 +25149,7 @@
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
-      "preparing": "This challenge is still being prepared. Try again in a minute or two."
+      "preparing": "This challenge is not available to start an attempt yet. If it stays that way, ask your teacher to publish it."
     }
   },
   "workspaceStatus": {
@@ -27496,8 +27499,10 @@
     },
     "resizeCopilot": "Resize the authoring copilot panel",
     "exitCourse": "Back to course",
+    "exitNode": "Back to node",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
+    "exitNodeHint": "Closes the editor and returns to the roadmap node. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to editing",
     "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first.",
     "exitContent": "Back to «Content»",

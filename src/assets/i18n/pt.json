@@ -1529,6 +1529,8 @@
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
     "backToCourse": "Voltar ao curso",
+    "backToNode": "Voltar ao nó",
+    "cancelToNode": "Cancelar e voltar ao nó",
     "courseCrumb": "Curso",
     "backToList": "Voltar à lista",
     "close": "Fechar",
@@ -22320,6 +22322,7 @@
     "saveContent": "Salvar conteúdo",
     "saveAndReturn": "Salvar conteúdo e voltar ao catálogo",
     "saveAndReturnToCourse": "Salvar e voltar ao curso",
+    "saveAndReturnToNode": "Salvar e voltar ao nó",
     "saveAndReturnToCatalog": "Salvar e voltar ao catálogo",
     "addFileTitle": "Adicionar arquivo",
     "addProjectFileTitle": "Adicionar arquivo ao projeto",
@@ -25120,7 +25123,7 @@
       "unavailable": "O serviço de desafios não está respondendo no momento. Tente de novo em alguns segundos.",
       "generic": "Ocorreu um problema ao preparar sua tentativa. Tente novamente em alguns instantes.",
       "gitNotConfigured": "Você deve configurar sua conta {{ provider }} primeiro.",
-      "preparing": "Este desafio ainda está sendo preparado. Tente novamente em um ou dois minutos."
+      "preparing": "Este desafio ainda não está disponível para iniciar uma tentativa. Se continuar assim, peça ao seu professor para publicá-lo."
     },
     "linkGitAccount": "Vincular minha conta"
   },
@@ -27601,8 +27604,10 @@
     "statementPreviewTab": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",
+    "exitNode": "Voltar ao nó",
     "exitBlockedPrompt": "Há um prompt de IA aguardando sua aprovação. Revise e aprove para sair.",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
+    "exitNodeHint": "Fecha a edição e volta ao nó do roadmap. Se houver alterações não salvas, pergunta antes.",
     "exitChallenges": "Voltar à edição",
     "exitChallengesHint": "Fecha o editor e volta aos dados básicos do desafio. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",

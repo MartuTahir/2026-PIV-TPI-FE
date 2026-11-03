@@ -19,6 +19,7 @@ describe('PracticalLaunchHandoff', () => {
       phase: 'failed',
       failure: 'No se pudo',
       gitLinkRequired: false,
+      retryIsSecondary: false,
     });
 
     handoff.resume();
