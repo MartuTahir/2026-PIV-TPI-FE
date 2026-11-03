@@ -65,6 +65,13 @@ describe('ChestGameComponent', () => {
     expect(root.querySelector('[data-action="begin"]')).not.toBeNull();
   });
 
+  it('renders the configured rewardCoins value in the modal summary', () => {
+    fixture.componentRef.setInput('rewardCoins', 5);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('+5 monedas');
+  });
+
   it('covers every symbol after shuffling and dealing, without announcing hidden cards', async () => {
     vi.useFakeTimers();
     try {

@@ -822,8 +822,6 @@
         "
         (talk)="openTalk()"
       />
-    } @else if (nearMarket()) {
-      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearRewardChest() && isStudentSession()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (chestStatus() && chestStatus()!.enabled === false) {
@@ -836,13 +834,17 @@
           </p>
         } @else {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
-          <p class="hud-hint">{{ 'chestGame.promptHint' | t }}</p>
+          <p class="hud-hint">
+            {{ 'chestGame.promptHint' | t: { coins: chestStatus()?.rewardCoins ?? 2 } }}
+          </p>
           <generic-button variant="primary" size="sm" (click)="openRewardChest()">
             {{ 'chestGame.interact' | t }}
             <kbd>E</kbd>
           </generic-button>
         }
       </aside>
+    } @else if (nearMarket()) {
+      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearPortal(); as portal) {
       <!-- The portal to a zone of the unit (HU-58): its small island, or what it still waits for -->
       <aside class="hud-panel hud-panel-center" aria-live="polite">
@@ -885,6 +887,7 @@
     @if (chestCourseId(); as courseId) {
       <app-chest-game
         [courseId]="courseId"
+        [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
         (closed)="closeRewardChest()"
         (won)="celebrateChest()"
       />

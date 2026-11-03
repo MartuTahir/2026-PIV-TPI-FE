@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { HttpChestGame } from './http-chest-game.adapter';
@@ -32,6 +33,7 @@ describe('HttpChestGame', () => {
     const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/attempts');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({});
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     const wireResponse: ApiResponse<{
       attempt_id: string;
@@ -240,6 +242,7 @@ describe('HttpChestGame', () => {
 
     const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/status');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     const wireResponse: ApiResponse<{
       enabled: boolean;

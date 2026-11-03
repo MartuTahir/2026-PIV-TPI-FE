@@ -47,6 +47,7 @@ type Phase =
 })
 export class ChestGameComponent implements OnInit {
   readonly courseId = input.required<string>();
+  readonly rewardCoins = input<number>(2);
   readonly closed = output<void>();
   readonly won = output<void>();
 

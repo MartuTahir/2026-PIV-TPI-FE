@@ -4397,16 +4397,6 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onNearTower(bestTower));
       }
 
-      const nearRewardChest =
-        !!this.rewardChest &&
-        Math.hypot(
-          char.position.x - this.rewardChest.model.position.x,
-          char.position.z - this.rewardChest.model.position.z,
-        ) < 1.8;
-      if (nearRewardChest !== this.lastNearRewardChest) {
-        this.lastNearRewardChest = nearRewardChest;
-        this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
-      }
       // Proximity to the market
       let bestMarket: ModulePlaced | null = null;
       let md = 3.5;
@@ -4418,6 +4408,19 @@ export class World3dService {
           md = d;
           bestMarket = m;
         }
+      }
+      // The chest sits inside the market's 3.5 radius (~2.5 away), so it claims proximity only when
+      // the character stands within 1.8 of the chest AND closer to the chest than to the market.
+      const chestDist = this.rewardChest
+        ? Math.hypot(
+            char.position.x - this.rewardChest.model.position.x,
+            char.position.z - this.rewardChest.model.position.z,
+          )
+        : Infinity;
+      const nearRewardChest = chestDist < 1.8 && (bestMarket === null || chestDist < md);
+      if (nearRewardChest !== this.lastNearRewardChest) {
+        this.lastNearRewardChest = nearRewardChest;
+        this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
       }
       const marketId = bestMarket?.moduleId ?? null;
       if (marketId !== this.lastNearMarketId) {

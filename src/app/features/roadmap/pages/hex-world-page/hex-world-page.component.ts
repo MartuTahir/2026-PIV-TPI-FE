@@ -605,13 +605,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly chestFetchedAt = signal(Date.now());
   private readonly chestNow = signal(Date.now());
 
-  /** Refetches the status when the cooldown ends and ticks the countdown while it runs. */
+  /** Refetches the status when the cooldown or active window ends, and ticks the countdown while cooling down. */
   private scheduleChestRefresh(courseId: string, status: StudentChestStatus): void {
     clearTimeout(this.chestRefreshTimer);
     clearInterval(this.chestTickTimer);
-    this.chestFetchedAt.set(Date.now());
-    this.chestNow.set(Date.now());
-    if (status.available || status.cooldownRemainingSeconds <= 0) return;
+    const now = Date.now();
+    this.chestFetchedAt.set(now);
+    this.chestNow.set(now);
+    if (!status.enabled) return;
+    if (status.available) {
+      if (!status.expiresAt) return;
+      const expiresMs = Date.parse(status.expiresAt);
+      if (Number.isNaN(expiresMs) || expiresMs <= now) return;
+      this.chestRefreshTimer = setTimeout(
+        () => {
+          if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+        },
+        expiresMs - now + 500,
+      );
+      return;
+    }
+    if (status.cooldownRemainingSeconds <= 0) return;
     this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
     this.chestRefreshTimer = setTimeout(
       () => {
@@ -628,7 +642,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return (
       this.nearRewardChest() &&
       this.isStudentSession() &&
-      !this.nearMarket() &&
       !(status && (!status.enabled || !status.available))
     );
   });

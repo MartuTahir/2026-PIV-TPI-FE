@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { skipErrorToast } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type {
   ChestAttempt,
@@ -89,7 +90,11 @@ export class HttpChestGame implements ChestGame {
 
   async open(courseId: string): Promise<ChestAttempt> {
     const res = await firstValueFrom(
-      this.http.post<ApiResponse<BackendAttemptOpened>>(this.basePath(courseId), {}),
+      this.http.post<ApiResponse<BackendAttemptOpened>>(
+        this.basePath(courseId),
+        {},
+        { context: skipErrorToast() },
+      ),
     );
     return {
       attemptId: res.data.attemptId,
@@ -102,6 +107,7 @@ export class HttpChestGame implements ChestGame {
       this.http.post<ApiResponse<BackendCardsDealt>>(
         `${this.basePath(courseId)}/${encodeURIComponent(attemptId)}/start`,
         {},
+        { context: skipErrorToast() },
       ),
     );
     return {
@@ -114,6 +120,7 @@ export class HttpChestGame implements ChestGame {
       this.http.post<ApiResponse<BackendCardPicked>>(
         `${this.basePath(courseId)}/${encodeURIComponent(attemptId)}/picks`,
         { index },
+        { context: skipErrorToast() },
       ),
     );
     return {
@@ -127,6 +134,7 @@ export class HttpChestGame implements ChestGame {
     const res = await firstValueFrom(
       this.http.get<ApiResponse<BackendAttemptStatus>>(
         `${this.basePath(courseId)}/${encodeURIComponent(attemptId)}`,
+        { context: skipErrorToast() },
       ),
     );
     return {
@@ -139,6 +147,7 @@ export class HttpChestGame implements ChestGame {
     const res = await firstValueFrom(
       this.http.get<ApiResponse<BackendStudentChestStatus>>(
         `/api/roadmap/courses/${encodeURIComponent(courseId)}/chest-game/status`,
+        { context: skipErrorToast() },
       ),
     );
     return {

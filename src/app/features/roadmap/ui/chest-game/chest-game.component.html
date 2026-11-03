@@ -9,7 +9,7 @@
   <div class="chest-game">
     <div class="chest-summary">
       <p class="chest-rule">{{ 'chestGame.rule' | t }}</p>
-      <p class="chest-reward">{{ 'chestGame.prize' | t }}</p>
+      <p class="chest-reward">{{ 'chestGame.prize' | t: { coins: rewardCoins() } }}</p>
     </div>
     <p class="chest-status" role="status" aria-live="polite">{{ statusKey() | t }}</p>
     @if (phase() === 'error') {
