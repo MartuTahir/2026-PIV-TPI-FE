@@ -3140,7 +3140,17 @@
           "thisAttempt": "Este intento",
           "otherAttempt": "El otro intento",
           "noText": "El texto de este fragmento no está disponible.",
-          "lines": "{{ file }}, líneas {{ from }} a {{ to }}"
+          "lines": "{{ file }}, líneas {{ from }} a {{ to }}",
+          "otherStudent": "Otro alumno del curso",
+          "matched": "Lo que coincide para el comparador (nombres, textos y números cuentan igual):"
+        },
+        "how": {
+          "title": "Qué compara realmente",
+          "normalized": "Antes de comparar, el código se normaliza: los nombres de variables, los textos y los números cuentan como iguales, y se ignoran los comentarios y el formato.",
+          "structure": "Lo que queda es la estructura: palabras clave y símbolos, como llaves, dos puntos y punto y coma. Por eso dos bloques pueden marcarse parecidos aunque el texto sea distinto, por ejemplo dos listas de variables CSS.",
+          "starter": "Se descarta lo que ya venía en el código inicial del desafío, porque todos lo recibieron.",
+          "score": "El porcentaje es la proporción de huellas de esa estructura que las dos entregas comparten (coeficiente de Dice). Cada fragmento es una zona donde coinciden.",
+          "limit": "Las zonas de HTML y CSS suelen coincidir por su forma y no por copia: lee el fragmento antes de darle peso. No prueba quién copió de quién."
         }
       },
       "provenance": {
@@ -3177,7 +3187,17 @@
           "chars": "Caracteres",
           "percent": "Porcentaje"
         },
-        "caption": "Cómo apareció el código del intento, por origen estimado"
+        "caption": "Cómo apareció el código del intento, por origen estimado",
+        "level": {
+          "warning": {
+            "title": "Buena parte del código no apareció tipeada",
+            "description": "El {{ percent }} % del código apareció por pegado, parecido a una respuesta del tutor o sin explicación. Conviene mirar la línea de tiempo para entender de dónde salió."
+          },
+          "danger": {
+            "title": "Casi todo el código no apareció tipeado",
+            "description": "El {{ percent }} % del código apareció por pegado, parecido a una respuesta del tutor o sin explicación. Es una señal para revisar, no una prueba de uso indebido."
+          }
+        }
       },
       "work": {
         "title": "Cómo se fue armando el código",

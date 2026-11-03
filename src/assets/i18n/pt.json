@@ -3140,7 +3140,17 @@
           "thisAttempt": "Esta tentativa",
           "otherAttempt": "A outra tentativa",
           "noText": "O texto deste trecho não está disponível.",
-          "lines": "{{ file }}, linhas {{ from }} a {{ to }}"
+          "lines": "{{ file }}, linhas {{ from }} a {{ to }}",
+          "otherStudent": "Outro aluno do curso",
+          "matched": "O que coincide para o comparador (nomes, textos e números contam igual):"
+        },
+        "how": {
+          "title": "O que realmente compara",
+          "normalized": "Antes de comparar, o código é normalizado: nomes de variáveis, textos e números contam como iguais, e comentários e formatação são ignorados.",
+          "structure": "O que sobra é a estrutura: palavras-chave e símbolos, como chaves, dois-pontos e ponto e vírgula. Por isso dois blocos podem parecer semelhantes mesmo com texto diferente, por exemplo duas listas de variáveis CSS.",
+          "starter": "O que veio no código inicial do desafio é descartado, porque todos o receberam.",
+          "score": "A porcentagem é a proporção de impressões dessa estrutura que as duas entregas têm em comum (coeficiente de Dice). Cada fragmento é uma zona onde coincidem.",
+          "limit": "Áreas de HTML e CSS costumam coincidir pela forma e não por cópia: leia o fragmento antes de dar peso. Não prova quem copiou de quem."
         }
       },
       "provenance": {
@@ -3177,7 +3187,17 @@
           "chars": "Caracteres",
           "percent": "Percentual"
         },
-        "caption": "Como o código da tentativa apareceu, por origem estimada"
+        "caption": "Como o código da tentativa apareceu, por origem estimada",
+        "level": {
+          "warning": {
+            "title": "Boa parte do código não apareceu digitada",
+            "description": "{{ percent }} % do código apareceu por colagem, parecido com uma resposta do tutor ou sem explicação. Vale ver a linha do tempo para entender de onde veio."
+          },
+          "danger": {
+            "title": "Quase todo o código não apareceu digitado",
+            "description": "{{ percent }} % do código apareceu por colagem, parecido com uma resposta do tutor ou sem explicação. É um sinal para revisar, não uma prova de uso indevido."
+          }
+        }
       },
       "work": {
         "title": "Como o código foi sendo montado",
