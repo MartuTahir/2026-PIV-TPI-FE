@@ -106,6 +106,8 @@
                   [modeKey]="dependencies.modeKey"
                   (chosen)="goToPrerequisite($event)"
                 />
+              } @else if (connections.ruleText) {
+                <generic-badge tone="neutral" size="sm">{{ connections.ruleText }}</generic-badge>
               } @else if (connections.requirements.length) {
                 <generic-badge tone="neutral" size="sm">
                   {{ 'roadmap.sectionNodes.requirements.label' | t }}:

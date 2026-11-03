@@ -243,7 +243,7 @@ export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | '
  * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
  */
 /** The profile a challenge node takes: consuming a life, recovering one, or an exam. */
-export type ChallengeProfile = 'consume' | 'recovery' | 'exam';
+export type ChallengeProfile = 'consume' | 'free' | 'recovery' | 'exam';
 
 /** Minutes and hours the exam profile preloads; the teacher can change both. */
 const EXAM_PROFILE_MINUTES = 90;
@@ -1270,9 +1270,12 @@ export class EntityEditorDialogComponent implements OnInit {
     this.lastHandledChallengeId = this.initialChallengeId();
     this.userEditedTitle = !this.isNew();
     this.isMandatory.set(this.initialIsMandatory());
-    // The editor never shows nor saves the LLM policy: a node saved with it falls back to
-    // consuming a life, which is the explicit choice the teacher sees here.
-    this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+    // LLM is the policy of a node that takes no life (an optional challenge): it stays as it was
+    // saved, so opening and saving the node never turns it into one that consumes a life.
+    const savedPolicy = this.initialLivesPolicy();
+    this.livesPolicy.set(
+      savedPolicy === 'RECOVERY' || savedPolicy === 'LLM' ? savedPolicy : 'STANDARD',
+    );
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
     // The assistants have their own origin: a node can inherit the flag from its challenge and
@@ -2407,7 +2410,7 @@ export class EntityEditorDialogComponent implements OnInit {
       case 'lives':
         return this.i18n.t('entityEditor.overrides.livesSummary', {
           consume: this.i18n.t(
-            this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.no' : 'entityEditor.lives.yes',
+            this.livesPolicy() === 'STANDARD' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
           ),
           recovery: this.i18n.t(
             this.livesPolicy() === 'RECOVERY' ? 'entityEditor.lives.yes' : 'entityEditor.lives.no',
@@ -2997,8 +3000,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialDifficulty() ?? '',
     this.initialAllowedRetries() ?? null,
     this.initialTimeLimitMinutes() ?? null,
-    this.initialAvailableFrom() ?? '',
-    this.initialAvailableUntil() ?? '',
+    localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
+    localDateTimeToIso(isoToLocalDateTime(this.initialAvailableUntil())) ?? '',
     this.initialUsesAi(),
     this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
@@ -3031,7 +3034,13 @@ export class EntityEditorDialogComponent implements OnInit {
    * taken (its preset below).
    */
   readonly challengeProfile = computed<ChallengeProfile>(() =>
-    this.isExam() ? 'exam' : this.livesPolicy() === 'RECOVERY' ? 'recovery' : 'consume',
+    this.isExam()
+      ? 'exam'
+      : this.livesPolicy() === 'RECOVERY'
+        ? 'recovery'
+        : this.livesPolicy() === 'LLM'
+          ? 'free'
+          : 'consume',
   );
 
   readonly challengeProfileOptions = computed<GenericSegmentedOption[]>(() => {
@@ -3040,6 +3049,11 @@ export class EntityEditorDialogComponent implements OnInit {
       {
         value: 'consume',
         label: this.i18n.t('entityEditor.profiles.consume'),
+        disabled: this.recoveryOnly(),
+      },
+      {
+        value: 'free',
+        label: this.i18n.t('entityEditor.profiles.free'),
         disabled: this.recoveryOnly(),
       },
       { value: 'recovery', label: this.i18n.t('entityEditor.profiles.recovery') },
@@ -3059,7 +3073,7 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
     this.setExam(false);
-    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : 'STANDARD');
+    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : value === 'free' ? 'LLM' : 'STANDARD');
   }
 
   /**
@@ -3092,7 +3106,7 @@ export class EntityEditorDialogComponent implements OnInit {
     return keys[keys.length - 1] ?? 'hard';
   }
 
-  /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
+  /** Lives of a challenge node: consuming one per attempt, or recovering one. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -3133,8 +3147,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   setLivesPolicy(policy: string): void {
-    // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
-    if (policy !== 'STANDARD' && policy !== 'RECOVERY') return;
+    if (policy !== 'STANDARD' && policy !== 'RECOVERY' && policy !== 'LLM') return;
     this.livesPolicy.set(policy);
   }
 
