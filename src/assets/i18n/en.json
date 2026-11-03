@@ -21523,6 +21523,7 @@
     "helpLead": "Open the help that matches your case.",
     "nextStep": "Your next step",
     "liveBody": "Copy the command in your terminal and run it to open this attempt.",
+    "livePendingBody": "Copy the command and run it in your terminal. The attempt and its timer start when the repository is ready and the assessment app connects.",
     "pairPending": "Generate a code above and it will show up here.",
     "pairSteps": {
       "open": "In the app, open the option to link an attempt.",
@@ -24837,8 +24838,8 @@
     "emptyAction": "Go to my courses"
   },
   "attemptPreparing": {
-    "statusTitle": "We're preparing your attempt",
-    "statusBody": "This takes a few seconds. Stay on this page: as soon as it is ready we show you the command that opens the app.",
+    "statusTitle": "Generating your code",
+    "statusBody": "Stay on this page: the code will appear automatically in a few seconds.",
     "commandTitle": "Your command to open the app",
     "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
     "commandLoading": "Waiting for the command",

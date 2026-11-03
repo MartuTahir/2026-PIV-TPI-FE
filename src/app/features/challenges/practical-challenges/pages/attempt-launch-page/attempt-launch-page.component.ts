@@ -134,7 +134,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
 
       @if (!isDesktop()) {
         <app-desktop-only-notice />
-      } @else if (!validAttempt()) {
+      } @else if (!validAttempt() && !starting()) {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
@@ -164,7 +164,25 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           callout instead of inviting a code that cannot work. The session status stays visible
           next to it.
         -->
-        @if (terminal()) {
+        @if (starting() && launchProgress()?.phase === 'failed') {
+          <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
+            <p data-testid="preparing-failure">{{ launchProgress()?.failure }}</p>
+            @if (launchProgress()?.gitLinkRequired) {
+              <generic-button action variant="primary" size="sm" (click)="linkGitAccount()">
+                {{ 'attemptPreparing.linkGitAccount' | t }}
+              </generic-button>
+            }
+            <generic-button
+              #openingRetryButton
+              action
+              variant="secondary"
+              size="sm"
+              (click)="retryOpening()"
+            >
+              {{ 'attemptPreparing.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (terminal()) {
           <generic-callout
             tone="danger"
             [title]="
@@ -206,25 +224,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
                 ) | t
               }}
             </generic-button>
-            @if (!technicalTerminal() || lifecycle().cleanupPending || motorTerminal()) {
-              <generic-button
-                action
-                variant="secondary"
-                size="sm"
-                [disabled]="checkingWorkspace()"
-                (click)="recheckWorkspace()"
-                data-testid="workspace-recheck"
-              >
-                {{
-                  (checkingWorkspace()
-                    ? 'workspaceStatus.failedChecking'
-                    : technicalTerminal()
-                      ? 'attemptLaunch.aborted.recheck'
-                      : 'workspaceStatus.failedRecheck'
-                  ) | t
-                }}
-              </generic-button>
-            }
           </generic-callout>
           <ng-container [ngTemplateOutlet]="sessionStatus" />
         } @else if (attemptUnknown()) {
@@ -240,28 +239,10 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               {{ 'attemptLaunch.aborted.startAgain' | t }}
             </generic-button>
           </generic-callout>
-        } @else if (motorUnsettled()) {
-          <!-- Practical has no row and Motor has not answered: no claim and no launch. -->
-          <generic-callout
-            tone="info"
-            [title]="'attemptLaunch.motorPending.checkingTitle' | t"
-            data-testid="motor-checking"
-          >
-            <p aria-live="polite">{{ motorCheckNote() }}</p>
-          </generic-callout>
-        } @else if (awaitingMotor()) {
-          <!-- Practical has no row yet; Motor proved the identity. No code can be requested until
-               Practical exposes the attempt, so the page only says what is happening. -->
-          <generic-callout
-            tone="info"
-            [title]="'attemptLaunch.motorPending.title' | t"
-            data-testid="motor-preparing"
-          >
-            <p aria-live="polite">{{ preparingNote() }}</p>
-          </generic-callout>
         } @else {
           <app-launch-flow
             [state]="launchState()"
+            [waitingForActivation]="waitingForActivation()"
             [shell]="shell()"
             [shells]="shells()"
             [pullCommand]="pullCommand()"
@@ -273,6 +254,9 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             (codeExpired)="timerExpired.set(true)"
           >
             <div launchStatus>
+              @if (motorUnavailable()) {
+                <p role="status">{{ motorCheckNote() }}</p>
+              }
               <ng-container [ngTemplateOutlet]="sessionStatus" />
             </div>
           </app-launch-flow>
@@ -293,26 +277,28 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             Only the status sentence goes in this live region: the last signal time and the
             deadline change on their own and must never be announced.
           -->
-          <div
-            class="status-pill"
-            [attr.aria-live]="technicalTerminal() ? 'off' : 'polite'"
-            [attr.data-tone]="statusTone()"
-          >
-            <generic-status-label
-              [label]="statusView().label"
-              [tone]="statusTone()"
-              data-testid="session-status"
-            />
+          <div class="status-badges">
+            <div
+              class="status-pill"
+              [attr.aria-live]="technicalTerminal() ? 'off' : 'polite'"
+              [attr.data-tone]="statusTone()"
+            >
+              <generic-status-label
+                [label]="statusView().label"
+                [tone]="statusTone()"
+                data-testid="session-status"
+              />
+            </div>
+            @if (!technicalTerminal() && workspaceStatus(); as workspace) {
+              <app-workspace-chip [status]="workspace" />
+            }
           </div>
-          @if (!technicalTerminal() && workspaceStatus(); as workspace) {
-            <app-workspace-chip [status]="workspace" />
-          }
           <!--
             Only the phase sentence goes in its own live region: it changes when the attempt moves
             from preparing to waiting for the app to active (or aborts), never with the clock.
           -->
           @if (lifecycleNote(); as note) {
-            <p class="launch-note" data-testid="academic-timer-note" aria-live="polite">
+            <p class="tpi-sr-only" data-testid="academic-timer-note" aria-live="polite">
               {{ note }}
             </p>
           }
@@ -352,11 +338,19 @@ export class AttemptLaunchPageComponent {
     'startAgainButton',
     { read: ElementRef },
   );
+  private readonly openingRetryButton = viewChild<GenericButton, ElementRef<HTMLElement>>(
+    'openingRetryButton',
+    { read: ElementRef },
+  );
+  private openingPhase: 'preparing' | 'failed' | null = null;
   /** True while the page was showing a non-terminal state, so only that transition moves focus. */
   private terminalWatched = false;
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
+  readonly starting = input(false);
+  readonly automaticStart = input(false);
+  readonly launchProgress = this.handoff.progress;
 
   /**
    * Unit the attempt was opened from, when the entry point provided it: the page then offers a
@@ -383,16 +377,6 @@ export class AttemptLaunchPageComponent {
    */
   startAgain(): void {
     void this.router.navigate(this.roadmapLink ?? ['/courses']);
-  }
-
-  /**
-   * Reads the session status again by the student's request. The contract has no attempt-level
-   * retry for students (C3: retry is professor-only, at the challenge), so a failed repository is
-   * final: this only confirms what the backend says and lets the page catch a state change it no
-   * longer polls for. The way to really retry is `startAgain()`.
-   */
-  recheckWorkspace(): void {
-    this.statusResource.reload();
   }
 
   readonly shells = computed((): readonly LaunchShellOption[] => {
@@ -427,6 +411,10 @@ export class AttemptLaunchPageComponent {
     computation: () => null,
   });
   readonly requesting = linkedSignal<string | undefined, boolean>({
+    source: () => this.attemptId(),
+    computation: () => false,
+  });
+  private readonly automaticRequestAttempted = linkedSignal<string | undefined, boolean>({
     source: () => this.attemptId(),
     computation: () => false,
   });
@@ -514,10 +502,17 @@ export class AttemptLaunchPageComponent {
   );
   /** The attempt detail is on its way and nothing is known yet. */
   readonly detailLoading = computed(
-    () => this.attemptResource.isLoading() && this.attemptDetail() === undefined,
+    () =>
+      this.starting() ||
+      (this.attemptResource.isLoading() && this.attemptDetail() === undefined) ||
+      (httpStatusOf(this.attemptResource.error()) === 404 &&
+        !this.terminal() &&
+        !this.attemptUnknown()),
   );
-  /** The attempt detail could not be read. */
-  readonly detailFailed = computed(() => this.attemptResource.error() !== undefined);
+  /** A missing Practical row is retried while the attempt is being registered. */
+  readonly detailFailed = computed(
+    () => this.attemptResource.error() !== undefined && !this.detailLoading(),
+  );
   /** The challenge facts are on their way (the attempt names the challenge first). */
   readonly chipsLoading = computed(
     () =>
@@ -573,6 +568,9 @@ export class AttemptLaunchPageComponent {
   readonly aborted = computed(() => this.lifecycle().aborted);
   /** Sentence about the academic timer before/after activation, or null when there is none. */
   readonly lifecycleNote = computed(() => this.lifecycle().note);
+  readonly waitingForActivation = computed(
+    () => this.lifecycle().phase === 'preparing' || this.lifecycle().phase === 'waitingDesktop',
+  );
   readonly abortReason = computed(() => this.lifecycle().abortReason ?? '');
   readonly cleanupNote = computed(() => this.lifecycle().cleanup);
   /**
@@ -675,21 +673,6 @@ export class AttemptLaunchPageComponent {
       this.practicalMissing() &&
       (!this.motorKnown() || this.motorMissing() || this.motorClosedWithoutPhase()),
   );
-  /**
-   * What the page says while Practical has no row and Motor still prepares the attempt. The
-   * academic timer is explicitly not running in every one of these sentences.
-   */
-  readonly preparingNote = computed(() => {
-    this.i18n.lang();
-    switch (this.motorPhase()) {
-      case 'WAITING_FOR_DESKTOP':
-        return this.i18n.t('attemptLaunch.activation.waitingDesktop');
-      case 'ACTIVATING':
-        return this.i18n.t('attemptLaunch.activation.activating');
-      default:
-        return this.i18n.t('attemptLaunch.activation.preparing');
-    }
-  });
   /** Technical compensation text from Motor; null when there is nothing proved to say. */
   readonly compensation = computed(() => {
     this.i18n.lang();
@@ -730,8 +713,6 @@ export class AttemptLaunchPageComponent {
     if (this.workspaceFailed()) return this.i18n.t('workspaceStatus.failedBody');
     return this.i18n.t('attemptLaunch.aborted.reasons.generic');
   });
-  /** True while the page is reading the status again because the student asked for it. */
-  readonly checkingWorkspace = computed(() => this.statusResource.isLoading());
   /** Time between status reads: fast while Practical catches up, slow once final. */
   private readonly pollMs = computed(() => {
     if (this.technicalTerminal() || this.workspaceFailed()) return SESSION_STATUS_POLL_MS;
@@ -819,14 +800,25 @@ export class AttemptLaunchPageComponent {
     this.terminal() || this.practicalMissing() || this.statusView().closed ? null : this.code(),
   );
   /** The moment of the student, which decides what the flow shows. */
-  readonly launchState = computed(() =>
-    deriveLaunchState({
+  readonly launchState = computed(() => {
+    const state = deriveLaunchState({
       closed: this.statusView().closed,
       connected: isAppConnected(this.status()) && !this.connectionDismissed(),
       hasCode: this.visibleCode() !== null,
       codeExpired: this.codeExpired(),
-    }),
-  );
+    });
+    if (state === 'closed' || state === 'connected' || state === 'live' || state === 'expired') {
+      return state;
+    }
+    const waitingForCode =
+      this.automaticStart() &&
+      !this.failure() &&
+      (!this.statusResource.error() || this.practicalMissing()) &&
+      (!this.automaticRequestAttempted() || this.requesting());
+    return this.starting() || this.motorUnsettled() || this.awaitingMotor() || waitingForCode
+      ? 'preparing'
+      : state;
+  });
   /** Linking an app that is already open only helps while a code is, or can be, requested. */
   readonly pairingApplies = computed(() =>
     (['empty', 'live', 'expired'] as const).some(state => state === this.launchState()),
@@ -861,6 +853,7 @@ export class AttemptLaunchPageComponent {
   });
   readonly canRequest = computed(
     () =>
+      !this.starting() &&
       !this.requesting() &&
       !this.terminal() &&
       !this.practicalMissing() &&
@@ -881,6 +874,7 @@ export class AttemptLaunchPageComponent {
       const timer = setInterval(() => {
         this.nowMs.set(Date.now());
         this.statusResource.reload();
+        if (httpStatusOf(this.attemptResource.error()) === 404) this.attemptResource.reload();
         if (this.aborted() || (this.practicalMissing() && !this.motorUnavailable())) {
           this.lifecycleResource.reload();
         }
@@ -905,28 +899,47 @@ export class AttemptLaunchPageComponent {
       this.attemptId();
       onCleanup(() => this.clearWait());
     });
-    // Coming from the preparing screen the student has already asked to start: the code is
-    // requested once, without another click. A reload or a direct visit never does it. A late
-    // attempt is armed only once the router confirms its navigation, which may happen after this
-    // page is created: watching the armed attempt keeps that lifecycle without spending a request
-    // for a navigation that is still pending or that ends up failing.
+    // An async attempt awaiting activation needs a code even when its in-memory handoff was lost.
+    // Ask once per visit, only after Practical confirms the attempt and no desktop is active.
     effect(() => {
       const attemptId = this.attemptId();
       const armedAttemptId = this.handoff.codeRequestAttemptId();
+      const status = this.status();
+      const awaitingPairing =
+        status?.activationRequired === true &&
+        status.activationState === 'PENDING' &&
+        status.session !== 'ACTIVE';
       if (
         !this.validAttempt() ||
         attemptId === undefined ||
         !this.isDesktop() ||
-        // Practical cannot issue a code until it exposes the row: wait, then request it once.
-        this.practicalMissing() ||
+        !this.statusResource.hasValue() ||
+        !this.canRequest() ||
         this.terminal() ||
-        armedAttemptId !== attemptId
+        this.automaticRequestAttempted() ||
+        (armedAttemptId !== attemptId && !awaitingPairing)
       ) {
         return;
       }
       untracked(() => {
-        if (this.handoff.consumeCodeRequest(attemptId)) {
-          this.requestCode();
+        this.handoff.consumeCodeRequest(attemptId);
+        this.automaticRequestAttempted.set(true);
+        this.requestCode();
+      });
+    });
+    effect(() => {
+      const phase = this.starting() ? (this.launchProgress()?.phase ?? null) : null;
+      untracked(() => {
+        const failed = this.openingPhase === 'preparing' && phase === 'failed';
+        this.openingPhase = phase;
+        if (failed) {
+          afterNextRender(
+            () =>
+              this.openingRetryButton()
+                ?.nativeElement.querySelector<HTMLButtonElement>('button')
+                ?.focus(),
+            { injector: this.injector },
+          );
         }
       });
     });
@@ -957,6 +970,14 @@ export class AttemptLaunchPageComponent {
         this.connectionDismissed.set(false);
       }
     });
+  }
+
+  retryOpening(): void {
+    this.handoff.retry();
+  }
+
+  linkGitAccount(): void {
+    void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
   }
 
   /** Requests a new code for the attempt; the previous one stops working. */

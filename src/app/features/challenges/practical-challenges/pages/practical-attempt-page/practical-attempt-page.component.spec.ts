@@ -34,6 +34,8 @@ const BASE = `/api/practical-challenge/attempts/${ATTEMPT}`;
 
 @Component({ selector: 'app-attempt-entry', template: 'launch page' })
 class EntryStub {
+  readonly starting = input(false);
+  readonly keepLaunch = input(false);
   readonly attemptId = input<string>();
 }
 
@@ -148,6 +150,33 @@ describe('PracticalAttemptPageComponent', () => {
     if (!button) throw new Error(`No button with text ${text}`);
     return button;
   };
+
+  it('keeps the same launch view while the provisional route receives its real attempt', async () => {
+    fixture.componentRef.setInput('attemptId', 'pending');
+    fixture.detectChanges();
+    const launch = elementOf(fixture).querySelector('app-attempt-entry');
+    expect(launch).not.toBeNull();
+    http.expectNone('/api/practical-challenge/attempts/pending');
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-attempt-entry')).toBe(launch);
+    http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Workspace));
+    await settle();
+    expect(elementOf(fixture).querySelector('app-attempt-entry')).toBe(launch);
+  });
+
+  it('still opens an inline attempt after the provisional route receives its identity', async () => {
+    fixture.componentRef.setInput('attemptId', 'pending');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Inline));
+    await settle();
+    http.expectOne(`${BASE}/inline`).flush(bugHunting());
+    await settle();
+    expect(elementOf(fixture).querySelector('app-attempt-entry')).toBeNull();
+    expect(textOf(fixture)).toContain('Encontrá el error');
+  });
 
   it('opens the attempt entry for a workspace attempt, without probing the inline endpoint', async () => {
     fixture.detectChanges();

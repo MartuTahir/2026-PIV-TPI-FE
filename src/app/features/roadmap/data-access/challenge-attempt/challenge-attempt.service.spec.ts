@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Location } from '@angular/common';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { NavigationStart, Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +29,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let service: ChallengeAttemptService;
   let httpTesting: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  let navigationEvents: Subject<NavigationStart>;
   let locationBack: ReturnType<typeof vi.fn>;
   let toastInfo: ReturnType<typeof vi.fn>;
   let toastError: ReturnType<typeof vi.fn>;
@@ -48,6 +49,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
   beforeEach(() => {
     navigate = vi.fn().mockResolvedValue(true);
+    navigationEvents = new Subject<NavigationStart>();
     locationBack = vi.fn();
     toastInfo = vi.fn();
     toastError = vi.fn();
@@ -67,7 +69,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           useValue: { currentUser: currentUserSignal, clearLocalSession },
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { navigate, events: navigationEvents } },
         { provide: Location, useValue: { back: locationBack } },
         {
           provide: ChallengeEntryItemsService,
@@ -962,33 +964,30 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       handoff = TestBed.inject(PracticalLaunchHandoff);
     });
 
-    it('moves to the preparing screen on the click, before the gate or the Motor answer', () => {
+    it('keeps the current screen until the attempt exists, then navigates once', async () => {
       openConfirmed(command);
-
-      // Nothing has been answered yet: the screen is the answer to the click.
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/launch', 'chal-1'], {
-        queryParams: { courseId: 'c-1', sectionId: 's-1' },
-      });
-      expect(handoff.progress()).toEqual({
-        challengeId: 'chal-1',
-        phase: 'preparing',
-        failure: null,
-      });
-      httpTesting.expectNone(intentos);
-
+      expect(navigate).not.toHaveBeenCalled();
       httpTesting.expectOne(gateUrl).flush(eligible);
-
+      expect(navigate).not.toHaveBeenCalled();
+      httpTesting.expectOne(intentos).flush({
+        attempt_id: 'att-one',
+        challenge_id: 'chal-1',
+        status: 'PROVISIONING',
+      });
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(service.opening()).toBe(true);
-      httpTesting.expectOne(intentos);
+      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-one'], {
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      await Promise.resolve();
+      expect(handoff.consumeCodeRequest('att-one')).toBe(true);
     });
 
     it('does not wait for a gate that never answers: it times out and asks the Motor anyway', () => {
       vi.useFakeTimers();
       try {
         openConfirmed(command);
-        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).not.toHaveBeenCalled();
         const gate = httpTesting.expectOne(gateUrl);
 
         vi.advanceTimersByTime(GATE_PRECHECK_TIMEOUT_MS - 1);
@@ -1019,9 +1018,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
       expect(handoff.progress()).toBeNull();
-      expect(navigate).toHaveBeenLastCalledWith(['/roadmap/play', 'c-1', 's-1'], {
-        replaceUrl: true,
-      });
+      expect(navigate).not.toHaveBeenCalled();
       httpTesting.expectNone(intentos);
       expect(service.opening()).toBe(false);
     });
@@ -1033,7 +1030,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         data: { ...eligible.data, eligible: false, reason: 'no_lives' },
       });
 
-      expect(locationBack).toHaveBeenCalledTimes(1);
+      expect(locationBack).not.toHaveBeenCalled();
       expect(handoff.progress()).toBeNull();
     });
 
@@ -1045,10 +1042,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       });
 
       expect(handoff.progress()?.challengeId).toBe('chal-2');
-      expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/launch', 'chal-2'], {
-        queryParams: { courseId: 'c-1', sectionId: 's-1' },
-        replaceUrl: true,
-      });
+      expect(navigate).not.toHaveBeenCalled();
       httpTesting.expectOne('/api/engine-challenge/challenges/chal-2/intentos');
     });
 
@@ -1079,7 +1073,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       httpTesting.expectNone(gateUrl);
       httpTesting.expectOne(intentos);
-      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('shows a refusal on the preparing screen, with no toast, and retries only the Motor call', () => {
@@ -1606,10 +1600,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       openConfirmed(command);
 
       // The click is not dropped: it returns to the preparing screen of the same request.
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/launch', 'chal-1'], {
-        queryParams: { courseId: 'c-1', sectionId: 's-1' },
-      });
+      expect(navigate).not.toHaveBeenCalled();
       expect(handoff.progress()).toEqual({
         challengeId: 'chal-1',
         phase: 'preparing',
@@ -1677,7 +1668,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()).toBeNull();
 
       openConfirmed(command);
-      expect(navigate).toHaveBeenCalledTimes(2);
+      expect(navigate).not.toHaveBeenCalled();
       expect(handoff.progress()?.phase).toBe('preparing');
 
       httpTesting.expectOne(gateUrl).flush(eligible);
@@ -1765,6 +1756,35 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     async function flushMicrotasks(): Promise<void> {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
+
+    it('keeps a late attempt recoverable when the student navigates away', () => {
+      openConfirmed(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+      navigationEvents.next(new NavigationStart(1, '/another-page'));
+      request.flush({ attempt_id: 'att-late', challenge_id: 'chal-1', status: 'PROVISIONING' });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(handoff.lateAttempt()?.attemptId).toBe('att-late');
+      expect(handoff.consumeCodeRequest('att-late')).toBe(false);
+    });
+
+    it('reattaches without a second request or intermediate navigation', async () => {
+      openConfirmed(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+      navigationEvents.next(new NavigationStart(1, '/another-page'));
+      openConfirmed(command);
+      openConfirmed(command);
+      expect(navigate).not.toHaveBeenCalled();
+      httpTesting.expectNone(intentos);
+      request.flush({ attempt_id: 'att-back', challenge_id: 'chal-1', status: 'PROVISIONING' });
+      await flushMicrotasks();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
+        ['/challenges/practical/attempts', 'att-back'],
+        expect.anything(),
+      );
+    });
 
     it.each([
       ['resolves false', (navigation: DeferredNavigation): void => navigation.settle(false)],

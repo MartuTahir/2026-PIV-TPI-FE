@@ -63,6 +63,7 @@ import {
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
@@ -146,13 +147,14 @@ interface CodeSegment {
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
       [loading]="
-        (!attemptDetail() && !attemptMissing()) ||
-        (!notInline() && viewResource.isLoading() && !view())
+        !launchJourney() &&
+        ((!attemptDetail() && !attemptMissing()) ||
+          (!notInline() && viewResource.isLoading() && !view()))
       "
     />
-    <tpi-grade-review-notice [attemptId]="attemptId()" />
+    <tpi-grade-review-notice [attemptId]="realAttemptId()" />
     <!-- With which equipped items the student entered, and once graded which were spent. -->
-    @if (attemptId(); as id) {
+    @if (realAttemptId(); as id) {
       <app-attempt-items
         class="entry-items"
         [courseId]="entryCourseId"
@@ -169,9 +171,16 @@ interface CodeSegment {
         </generic-button>
       </generic-callout>
     } @else if (
-      attemptMissing() || notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())
+      launchJourney() ||
+      attemptMissing() ||
+      notInline() ||
+      (attemptDetail() && !inlineMode() && !modeUnknown())
     ) {
-      <app-attempt-entry [attemptId]="attemptId()" />
+      <app-attempt-entry
+        [attemptId]="realAttemptId()"
+        [starting]="starting()"
+        [keepLaunch]="launchJourney()"
+      />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
@@ -560,6 +569,18 @@ interface CodeSegment {
 export class PracticalAttemptPageComponent {
   /** Attempt id from the route. */
   readonly attemptId = input<string>();
+  private readonly handoff = inject(PracticalLaunchHandoff);
+  readonly placeholder = computed(() => this.attemptId() === 'pending');
+  readonly starting = computed(() => this.placeholder() && this.handoff.progress() !== null);
+  readonly realAttemptId = computed(() => (this.placeholder() ? undefined : this.attemptId()));
+  private readonly beganPending = signal(false);
+  readonly launchJourney = computed(
+    () =>
+      (this.placeholder() || this.beganPending()) &&
+      !this.inlineMode() &&
+      !this.view() &&
+      !this.sqlUnsupported(),
+  );
 
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
@@ -603,7 +624,7 @@ export class PracticalAttemptPageComponent {
    * 409 not-inline-attempt, an expected conflict that still showed up as a
    * failed request in the browser.
    */
-  readonly attemptResource = this.challenges.attemptContextResource(() => this.attemptId());
+  readonly attemptResource = this.challenges.attemptContextResource(() => this.realAttemptId());
 
   /**
    * Practical does not expose the attempt yet (or at all). The Motor already returned the
@@ -803,6 +824,9 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    effect(() => {
+      if (this.placeholder()) this.beganPending.set(true);
+    });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);

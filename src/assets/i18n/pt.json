@@ -21520,6 +21520,7 @@
     "helpLead": "Abra a ajuda que corresponde ao seu caso.",
     "nextStep": "Seu próximo passo",
     "liveBody": "Copie o comando para o seu terminal e execute-o para abrir esta tentativa.",
+    "livePendingBody": "Copie o comando e execute-o no terminal. A tentativa e seu cronômetro começam quando o repositório estiver pronto e o aplicativo de avaliação se conectar.",
     "pairPending": "Gere um código acima e ele aparecerá aqui.",
     "pairSteps": {
       "open": "No aplicativo, abra a opção de vincular uma tentativa.",
@@ -24834,7 +24835,7 @@
     "emptyAction": "Ir para meus cursos"
   },
   "attemptPreparing": {
-    "statusTitle": "Estamos preparando sua tentativa",
+    "statusTitle": "Gerando seu código",
     "statusBody": "Isso leva alguns segundos. Fique nesta página: assim que estiver pronto, mostramos o comando para abrir o app.",
     "commandTitle": "Seu comando para abrir o aplicativo",
     "commandBody": "Quando sua tentativa estiver pronta, aqui aparece o comando para abrir o app de avaliação no seu computador.",

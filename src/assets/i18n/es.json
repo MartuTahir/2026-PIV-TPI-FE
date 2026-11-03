@@ -21523,6 +21523,7 @@
     "helpLead": "Abrí la ayuda que corresponda a tu caso.",
     "nextStep": "Tu próximo paso",
     "liveBody": "Copiá el comando en tu terminal y ejecutalo para abrir este intento.",
+    "livePendingBody": "Copiá el comando y ejecutalo en tu terminal. El intento y su reloj comienzan cuando el repositorio esté listo y la app de evaluación se conecte.",
     "pairPending": "Generá un código arriba y va a aparecer acá.",
     "pairSteps": {
       "open": "En la app, abrí la opción para vincular un intento.",
@@ -24837,8 +24838,8 @@
     "emptyAction": "Ir a mis cursos"
   },
   "attemptPreparing": {
-    "statusTitle": "Estamos preparando tu intento",
-    "statusBody": "Esto tarda unos segundos. Quedate en esta página: apenas esté listo, te mostramos el comando para abrir la app.",
+    "statusTitle": "Generando tu código",
+    "statusBody": "Quedate en esta página: el código aparece automáticamente en unos segundos.",
     "commandTitle": "Tu comando para abrir la app",
     "commandBody": "Cuando tu intento esté listo, acá aparece el comando para abrir la app de evaluación en tu computadora.",
     "commandLoading": "Esperando el comando",
