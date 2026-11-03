@@ -93,6 +93,16 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'rubric/:challengeId',
+    title: () => inject(I18nPort).t('challengeRubricPage.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/challenge-rubric-page/challenge-rubric-page.component').then(
+        m => m.ChallengeRubricPageComponent,
+      ),
+  },
+  {
     // Recalculates the grades of a row (the base or a variant) after its grading plan changed. Lazy, like the editor.
     path: 'recalculation/:challengeId',
     title: () => inject(I18nPort).t('challengeVariants.recalculation.routeTitle'),

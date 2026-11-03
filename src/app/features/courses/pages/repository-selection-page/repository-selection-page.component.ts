@@ -11,6 +11,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -33,6 +34,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -60,6 +62,8 @@ import {
 } from '../../data-access/repository-selection.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryTreePickerComponent } from '../../ui/repository-tree-picker/repository-tree-picker.component';
+import { withSubsections } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 
 /** Backend codes that mean the repository is private (or its token is missing or wrong). */
 const PRIVATE_REPOSITORY_CODES: readonly string[] = [
@@ -103,6 +107,9 @@ const EMBEDDED_EXIT = '#embedded';
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
     '[class.embedded]': 'embedded()',
+    // As a page it takes the whole window, like the challenge and content pages.
+    '[attr.data-hide-course-header]': 'embedded() ? null : ""',
+    '[attr.data-hide-course-nav]': 'embedded() ? null : ""',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -114,6 +121,18 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
+  /**
+   * The roadmap of the course, when the host provides one: a repository published here always gets
+   * its reading node, so it never stays in the section as a loose resource. The store is
+   * app-wide but needs the roadmap providers of the route, so it is looked up and may be absent.
+   */
+  private roadmapStore(): RoadmapStore | null {
+    try {
+      return this.injector.get(RoadmapStore);
+    } catch {
+      return null;
+    }
+  }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly sectionId = input<string>();
@@ -180,7 +199,8 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly context = computed(() =>
     [this.courseName(), this.section()?.title ?? ''].filter(part => !!part.trim()).join(' · '),
   );
-  readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
+  /** The way back as an address with its query and its fragment, so the course opens where it was. */
+  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
   /** The `h1`: publishing a repository, or changing what a published one shows. */
   readonly pageTitle = computed(() => {
     this.i18n.lang();
@@ -287,6 +307,22 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    // As a page it has its own roadmap store: open the course so the node can be created.
+    effect(() => {
+      const cohortId = this.courseCohortId();
+      if (cohortId && !this.embedded()) untracked(() => this.roadmapStore()?.ensureOpen(cohortId));
+    });
+    // The shell scrolls inside, so a page opened from a long one would keep its scroll: the page
+    // starts at its top, and again once it has loaded and grown.
+    effect(() => {
+      this.resource.isLoading();
+      if (this.embedded()) return;
+      untracked(() =>
+        afterNextRender(() => scrollPageToTop(this.host.nativeElement), {
+          injector: this.injector,
+        }),
+      );
+    });
     // A published public repository shows its tree as soon as it is found.
     effect(() => {
       const edited = this.edited();
@@ -381,7 +417,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
           this.sectionId(),
         );
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: () => {
+      next: published => {
         this.token.set('');
         this.toast.success(
           this.i18n.t(
@@ -390,8 +426,12 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
               : 'courses.repositorySelection.published',
           ),
         );
-        this.leaveAllowed = true;
-        this.exit();
+        const finish = (): void => {
+          this.leaveAllowed = true;
+          this.exit();
+        };
+        if (contentId) finish();
+        else this.createReadingNode(published, finish);
       },
       error: (error: unknown) =>
         this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError')),
@@ -400,6 +440,48 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
 
   cancel(): void {
     this.requestClose();
+  }
+
+  /**
+   * A repository of a section is a reading of its unit: the node is created right after it is
+   * published, linked to it. Without a roadmap open (or a unit for the section) there is nothing to
+   * link, and the repository is only published, as before.
+   */
+  private createReadingNode(content: CourseContent, done: () => void): void {
+    const store = this.roadmapStore();
+    const sectionId = this.sectionId();
+    if (!store || !sectionId) {
+      done();
+      return;
+    }
+    // A unit or a zone: the roadmap keeps a subsection inside its unit.
+    const unitOfSection = (): string | undefined =>
+      withSubsections(store.sections()).find(section => section.courseSectionId === sectionId)?.id;
+    const create = (unitId: string): void =>
+      store.addActivityAfterPrevious(
+        unitId,
+        { name: content.title, type: 'theory', isMandatory: true, contentId: content.id },
+        () => done(),
+        () => {
+          this.toast.error(this.i18n.t('courses.repositorySelection.nodeNotCreated'));
+          done();
+        },
+      );
+    const unitId = unitOfSection();
+    if (unitId) {
+      create(unitId);
+      return;
+    }
+    // A section created a moment ago has no unit yet: Courses is synced once to bring it in.
+    store.syncSections({
+      quiet: true,
+      onOk: () => {
+        const synced = unitOfSection();
+        if (synced) create(synced);
+        else done();
+      },
+      onError: () => done(),
+    });
   }
 
   /** Looks the repository being changed up again after a failed read. */

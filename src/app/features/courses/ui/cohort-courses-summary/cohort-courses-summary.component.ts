@@ -74,9 +74,11 @@ export class CohortCoursesSummaryComponent {
   /** The attendance average as text: the percent, or "not available" with the reason below it. */
   protected readonly attendanceAverage = computed<{ value: string; hint: string }>(() => {
     const average = this.attendance()?.average;
-    const locale = this.i18n.locale();
     if (average?.kind === 'value') {
-      return { value: formatPercent(average.percent, locale), hint: '' };
+      return {
+        value: formatPercent(average.percent, this.regionalFormat.numberLocale()),
+        hint: '',
+      };
     }
     const reason = average?.kind ?? 'unavailable';
     return {
@@ -98,10 +100,8 @@ export class CohortCoursesSummaryComponent {
       : this.i18n.t(`${KEYS}.enrollment.unfinishedHintDays`, { days });
   });
 
-  private readonly numbers = computed(() => new Intl.NumberFormat(this.i18n.locale()));
-
   protected count(value: number): string {
-    return this.numbers().format(value);
+    return this.regionalFormat.number(value);
   }
 
   /** Whether each section is open: both start closed and open on their own. */

@@ -49,6 +49,22 @@ describe('ChallengeEntryItemsService', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  const INTRO_URL = '/api/engine-challenge/courses/c-1/challenges/chal-1/intro';
+
+  /** Answers the intro read the entry check makes next to the inventory. */
+  function answerIntro(itemsAllowed: boolean | null): void {
+    TestBed.inject(HttpTestingController)
+      .expectOne(req => req.url.endsWith(INTRO_URL) || req.url.endsWith(INTRO_URL.slice(4)))
+      .flush({ itemsAllowed });
+  }
+
+  const entryOf = (id: string, effect = `EFFECT_${id}`): object => ({
+    itemInstanceId: id,
+    itemName: `Item ${id}`,
+    itemEffect: effect,
+    art: { kind: 'shield', tier: 1 },
+  });
+
   it('names the units the challenge type would reserve, by the backpack row they are in', async () => {
     getMyItems.mockReturnValue(
       of({
@@ -56,17 +72,11 @@ describe('ChallengeEntryItemsService', () => {
       }),
     );
 
-    const items = await firstValueFrom(service.forChallenge('c-1', 'theoretical-challenge'));
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    answerIntro(true);
 
     expect(getMyItems).toHaveBeenCalledWith('c-1');
-    expect(items).toEqual([
-      {
-        itemInstanceId: 't',
-        itemName: 'Item t',
-        itemEffect: 'EFFECT_t',
-        art: { kind: 'shield', tier: 1 },
-      },
-    ]);
+    expect(await entry).toEqual({ items: [entryOf('t')], blocked: [], acceptsItems: true });
   });
 
   it('draws each unit with the icon the professor chose in Mercado', async () => {
@@ -74,16 +84,132 @@ describe('ChallengeEntryItemsService', () => {
       of({ items: [{ ...unit('t', 'THEORETICAL'), iconShape: 3, iconVariant: 'amber' }] }),
     );
 
-    const items = await firstValueFrom(service.forChallenge('c-1', 'theoretical-challenge'));
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    answerIntro(true);
 
-    expect(items?.[0]?.art).toEqual({ kind: 'shield', tier: 3, variant: 'amber' });
+    expect((await entry)?.items[0]?.art).toEqual({ kind: 'shield', tier: 3, variant: 'amber' });
+  });
+
+  it('marks every equipped unit as blocked when the challenge takes no items', async () => {
+    getMyItems.mockReturnValue(
+      of({ items: [unit('t', 'THEORETICAL'), unit('x', 'EXERCISES_ONLY')] }),
+    );
+
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    answerIntro(false);
+
+    expect(await entry).toEqual({
+      items: [],
+      blocked: [entryOf('t'), entryOf('x')],
+      acceptsItems: false,
+    });
+  });
+
+  it('blocks the units whose effect the node does not allow, with the Motor names of the effects', async () => {
+    getMyItems.mockReturnValue(
+      of({
+        items: [
+          { ...unit('s', 'THEORETICAL'), itemEffect: 'ABSORB_FAILURE' },
+          { ...unit('x', 'THEORETICAL'), itemEffect: 'BOOST_XP' },
+          { ...unit('c', 'EXERCISES_ONLY'), itemEffect: 'BOOST_COINS' },
+        ],
+      }),
+    );
+
+    // The node names the shield effect as the Motor does; the inventory calls it ABSORB_FAILURE.
+    const entry = firstValueFrom(
+      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { nodeEffects: ['SHIELD'] }),
+    );
+    answerIntro(true);
+
+    expect(await entry).toEqual({
+      items: [entryOf('s', 'ABSORB_FAILURE')],
+      blocked: [entryOf('x', 'BOOST_XP'), entryOf('c', 'BOOST_COINS')],
+      acceptsItems: true,
+    });
+  });
+
+  it('lists both units of one effect named by two aliases, as Accounting reserves both', async () => {
+    getMyItems.mockReturnValue(
+      of({
+        items: [
+          { ...unit('a', 'THEORETICAL'), itemEffect: 'XP_MULTIPLIER' },
+          { ...unit('b', 'THEORETICAL'), itemEffect: 'BOOST_XP' },
+        ],
+      }),
+    );
+
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    answerIntro(true);
+
+    // Accounting's ChallengeItemSelector keeps one unit per exact effect code.
+    expect((await entry)?.items).toHaveLength(2);
+  });
+
+  it('does not read the intro again when the screen already knows whether it takes items', async () => {
+    getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
+
+    const entry = await firstValueFrom(
+      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { itemsAllowed: false }),
+    );
+
+    TestBed.inject(HttpTestingController).expectNone(req => req.url.endsWith(INTRO_URL.slice(4)));
+    expect(entry).toEqual({ items: [], blocked: [entryOf('t')], acceptsItems: false });
+  });
+
+  it('does not block a unit only because its row leaves it out, nor read the intro for it', async () => {
+    getMyItems.mockReturnValue(of({ items: [unit('p', 'PRACTICAL')] }));
+
+    const entry = await firstValueFrom(
+      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'),
+    );
+
+    // No equipped unit would go in, so whether the challenge takes items does not matter.
+    TestBed.inject(HttpTestingController).expectNone(req => req.url.includes('/intro'));
+    expect(entry).toEqual({ items: [], blocked: [], acceptsItems: true });
+  });
+
+  it('tells that the challenge takes no item when its node allows none', async () => {
+    getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
+
+    const entry = firstValueFrom(
+      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { nodeEffects: [] }),
+    );
+    answerIntro(true);
+
+    expect((await entry)?.acceptsItems).toBe(false);
+  });
+
+  it('keeps the items when the intro cannot be read, without blocking any', async () => {
+    getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
+
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    TestBed.inject(HttpTestingController)
+      .expectOne(req => req.url.includes('/intro'))
+      .flush('down', { status: 503, statusText: 'Unavailable' });
+
+    expect(await entry).toEqual({ items: [entryOf('t')], blocked: [], acceptsItems: true });
+  });
+
+  it('keeps the items when the intro is slow, so the inventory is not lost', async () => {
+    vi.useFakeTimers();
+    getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
+
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    vi.advanceTimersByTime(ENTRY_ITEMS_TIMEOUT_MS - 1);
+
+    await expect(entry).resolves.toEqual({
+      items: [entryOf('t')],
+      blocked: [],
+      acceptsItems: true,
+    });
   });
 
   it('says it could not read the items when Accounting fails, without holding the attempt', async () => {
     getMyItems.mockReturnValue(throwError(() => new Error('down')));
 
     await expect(
-      firstValueFrom(service.forChallenge('c-1', 'practical-challenge')),
+      firstValueFrom(service.forChallenge('c-1', 'chal-1', 'practical-challenge')),
     ).resolves.toBeNull();
   });
 
@@ -91,7 +217,7 @@ describe('ChallengeEntryItemsService', () => {
     vi.useFakeTimers();
     getMyItems.mockReturnValue(NEVER);
 
-    const items = firstValueFrom(service.forChallenge('c-1', 'practical-challenge'));
+    const items = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'practical-challenge'));
     vi.advanceTimersByTime(ENTRY_ITEMS_TIMEOUT_MS);
 
     await expect(items).resolves.toBeNull();

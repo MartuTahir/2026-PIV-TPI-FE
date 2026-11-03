@@ -72,10 +72,6 @@ export class CohortProgressSummaryComponent {
       return null;
     }
     const view = toProgressView(data);
-    // Reading the locale makes every text below follow the language.
-    const locale = this.i18n.locale();
-    const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-    const whole = new Intl.NumberFormat(locale);
     const text = (
       metric: ProgressMetric,
       format: (value: number) => string,
@@ -91,12 +87,16 @@ export class CohortProgressSummaryComponent {
       };
     };
     return {
-      progress: text(view.averageProgressPercent, value => formatPercent(value, locale)),
-      xp: text(view.averageXp, value => oneDecimal.format(value)),
+      progress: text(view.averageProgressPercent, value =>
+        formatPercent(value, this.regionalFormat.numberLocale()),
+      ),
+      xp: text(view.averageXp, value => this.regionalFormat.number(value, '1.0-1')),
       active: text(
         view.activeLast7Days,
-        value => whole.format(value),
-        this.i18n.t(`${KEYS}.activeHint`, { total: whole.format(view.totalEnrolled) }),
+        value => this.regionalFormat.number(value),
+        this.i18n.t(`${KEYS}.activeHint`, {
+          total: this.regionalFormat.number(view.totalEnrolled),
+        }),
       ),
       note: view.blockReason ? this.i18n.t(`${KEYS}.reason.${view.blockReason}`) : '',
     };

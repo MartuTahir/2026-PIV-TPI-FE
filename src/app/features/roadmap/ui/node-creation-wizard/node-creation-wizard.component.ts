@@ -1394,12 +1394,16 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
   });
 
-  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  /** Label of a PAR-01 key: base keys share the challenge labels, custom ones read as saved. */
   difficultyLabel(key: string): string {
     const normalized =
       key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
     const base: readonly string[] = BASE_DIFFICULTIES;
-    if (base.includes(normalized)) return this.i18n.t(`nodeWizard.difficulty.${normalized}`);
+    if (base.includes(normalized)) {
+      const challengeKey =
+        normalized === 'easy' ? 'BASIC' : normalized === 'hard' ? 'ADVANCED' : 'MEDIUM';
+      return this.i18n.t(`teacherCatalog.difficulties.${challengeKey}`);
+    }
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
@@ -1800,8 +1804,11 @@ export class NodeCreationWizardComponent implements OnInit {
           ? 'STANDARD'
           : this.livesPolicy(),
       // The AI flag is saved on its own endpoint by the store; a course with the AI off leaves the
-      // decision to the challenge (`null`) instead of pinning the node off for good.
-      usesAi: this.aiAllowed() ? this.usesAi() : null,
+      // decision to the challenge (`null`) instead of pinning the node off for good. A theoretical
+      // challenge sends no AI field: its correction is configured per open-answer question.
+      ...(type === 'practical-challenge' || type === 'boss'
+        ? { usesAi: this.aiAllowed() ? this.usesAi() : null }
+        : {}),
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,

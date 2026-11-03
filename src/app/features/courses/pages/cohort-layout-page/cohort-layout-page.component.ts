@@ -6,8 +6,10 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
@@ -330,12 +332,28 @@ export class CohortLayoutPageComponent {
       .map(professor => professor.professorId),
   );
 
-  readonly candidates = signal<ProfessorCandidate[]>([]);
+  /** The staff directory is only read while the assignment modal is open; each opening re-reads it. */
+  private readonly professorsResource = rxResource({
+    params: () => (this.isAssignModalOpen() ? true : undefined),
+    stream: () => this.coursesService.getProfessors(),
+  });
+
+  readonly candidates = linkedSignal<ProfessorCandidate[]>(() => {
+    const directory =
+      this.professorsResource.status() === 'resolved' ? this.professorsResource.value() : [];
+    return (directory ?? []).map(p => ({
+      id: p.id,
+      fullName: p.name,
+      role: p.role === 'student' ? 'student' : 'teacher',
+    }));
+  });
   readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
-  readonly professorsLoadError = signal('');
+  readonly professorsLoadError = computed(() =>
+    this.professorsResource.error() ? this.i18n.t('courses.layout.professorsLoadError') : '',
+  );
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -406,23 +424,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
-    this.professorsLoadError.set('');
     this.selectedCandidateIds.set([]);
-    this.coursesService.getProfessors().subscribe({
-      next: profs => {
-        this.candidates.set(
-          profs.map(p => ({
-            id: p.id,
-            fullName: p.name,
-            role: p.role === 'student' ? 'student' : 'teacher',
-          })),
-        );
-      },
-      error: () => {
-        this.candidates.set([]);
-        this.professorsLoadError.set(this.i18n.t('courses.layout.professorsLoadError'));
-      },
-    });
     this.isAssignModalOpen.set(true);
   }
 

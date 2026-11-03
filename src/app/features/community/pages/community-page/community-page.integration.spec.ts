@@ -137,6 +137,8 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toEqual({ title: 'Nuevo', description: '', display_order: 1 });
     create.flush(wireForum('f-new', 'Nuevo', 1), { status: 201, statusText: 'Created' });
+    // The list is re-read by a resource, which starts on the next change detection pass.
+    fixture.detectChanges();
 
     // The server decides the order: display_order 1 ties with f-2, title breaks the tie.
     http

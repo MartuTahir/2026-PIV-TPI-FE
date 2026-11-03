@@ -3,7 +3,7 @@ import type {
   VersionedRoadmapLayout,
 } from '../../domain/roadmap-layout.models';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
 import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
@@ -314,17 +314,37 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const index = section.activities.findIndex((a, i) => sortOrderOf(a, i) >= order);
     const at = index < 0 ? section.activities.length : index;
     const activity: Activity = {
-      id: `${sectionId}-a${Date.now().toString(36)}`,
+      // The random suffix keeps two nodes created in the same millisecond apart: the mock must not
+      // reuse ids the way a real backend never would.
+      id: `${sectionId}-a${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       ...this.normalize(dto),
       ...positionDefault(at),
       sortOrder: order,
-      ...(rule ? { rule, prerequisiteMode: rule.op } : {}),
+      ...(rule ? { prerequisiteMode: rule.op } : {}),
     };
     section.activities.splice(at, 0, activity);
     // Keep the mock's order contiguous, like a renumbered backend.
     section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
-    return of({ ...structuredClone(activity), sectionId });
+    if (!rule || (rule.operands.length === 0 && rule.minXp === undefined)) {
+      return of({ ...structuredClone(activity), sectionId });
+    }
+    // Like the backend, the rule of the create is saved with the node: refused, no node either.
+    return this.updateRuleTree(courseCohortId, activity.id, rule).pipe(
+      map(() => {
+        const saved = this.node(this.roadmapOf(courseCohortId) ?? roadmap, activity.id) ?? activity;
+        return { ...structuredClone(saved), sectionId };
+      }),
+      catchError((error: unknown) => {
+        const current = this.roadmapOf(courseCohortId);
+        const unit = current && this.section(current, sectionId);
+        if (current && unit) {
+          unit.activities = unit.activities.filter(a => a.id !== activity.id);
+          this.save(current);
+        }
+        return throwError(() => error);
+      }),
+    );
   }
 
   updateActivity(
@@ -1218,21 +1238,68 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   ): Omit<Activity, 'id' | 'positionX' | 'positionY'> {
     const isTheory = dto.type === 'theory';
     const isChallenge = dto.type !== 'milestone' && !isTheory;
+    // The full PUT replaces the node: a side the edit does not carry is cleared. A PATCH keeps
+    // whatever the edit does not mention, like the HTTP adapter.
+    const replace = dto.replaceBoundaries === true;
+    const creating = previous === undefined;
+    const kept = <T>(next: T | undefined, current: T | undefined): T | undefined =>
+      next ?? (replace ? undefined : current);
     return {
       name: dto.name.trim(),
       type: dto.type,
       isMandatory: dto.isMandatory,
-      allowedRetries: isChallenge ? (dto.allowedRetries ?? undefined) : undefined,
-      challengeId: isChallenge
-        ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
+      allowedRetries: isChallenge
+        ? kept(dto.allowedRetries ?? undefined, previous?.allowedRetries)
         : undefined,
-      description: dto.description?.trim() ? dto.description.trim() : undefined,
-      difficulty: isChallenge ? (dto.difficulty ?? 'easy') : undefined,
-      resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
-      resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
+      challengeId: isChallenge
+        ? (dto.challengeId ??
+          (creating
+            ? `desafio-ext-${Date.now().toString(36)}`
+            : replace
+              ? undefined
+              : previous?.challengeId))
+        : undefined,
+      description:
+        dto.description !== undefined
+          ? dto.description.trim() || undefined
+          : replace
+            ? undefined
+            : previous?.description,
+      difficulty: isChallenge
+        ? (dto.difficulty ?? (replace ? undefined : creating ? 'easy' : previous?.difficulty))
+        : undefined,
+      resourceUrl: isTheory
+        ? dto.resourceUrl !== undefined
+          ? dto.resourceUrl.trim()
+            ? dto.resourceUrl.trim()
+            : undefined
+          : kept(undefined, previous?.resourceUrl)
+        : undefined,
+      resourceType: isTheory
+        ? (dto.resourceType ?? (replace ? undefined : creating ? 'pdf' : previous?.resourceType))
+        : undefined,
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
       available: dto.available ?? previous?.available ?? true,
-      iconKey: dto.iconKey ?? previous?.iconKey,
+      iconKey: kept(dto.iconKey, previous?.iconKey),
+      biome: dto.biome ?? previous?.biome,
+      availableFrom: kept(dto.availableFrom, previous?.availableFrom),
+      availableUntil: kept(dto.availableUntil, previous?.availableUntil),
+      timeLimitMinutes: isChallenge
+        ? kept(dto.timeLimitMinutes ?? undefined, previous?.timeLimitMinutes ?? undefined)
+        : undefined,
+      // These three travel on their own endpoints or are kept when absent, never cleared by the
+      // full PUT: only their own update clears the override.
+      usesAi: dto.usesAi !== undefined ? (dto.usesAi ?? undefined) : previous?.usesAi,
+      aiRoles:
+        dto.aiRoles !== undefined
+          ? (dto.aiRoles ?? undefined)
+          : replace
+            ? undefined
+            : previous?.aiRoles,
+      allowedItemEffects:
+        dto.allowedItemEffects !== undefined
+          ? [...dto.allowedItemEffects]
+          : previous?.allowedItemEffects,
       contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };
   }
