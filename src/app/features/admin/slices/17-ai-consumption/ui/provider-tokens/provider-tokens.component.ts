@@ -9,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { ProviderTokens } from '../../data-access/systems-aggregate';
 
@@ -54,6 +55,7 @@ export class ProviderTokensComponent {
   readonly providers = input.required<readonly ProviderTokens[]>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly points = computed<GenericChartPoint[]>(() =>
     this.providers().map(provider => ({ label: provider.providerKey, value: provider.tokens })),
@@ -80,8 +82,7 @@ export class ProviderTokensComponent {
     })),
   );
 
-  protected readonly formatNumber = (value: number): string =>
-    new Intl.NumberFormat(this.i18n.locale()).format(value);
+  protected readonly formatNumber = (value: number): string => this.regionalFormat.number(value);
 
   protected readonly summary = (count: number, max: string): string =>
     this.i18n.t(`${KEY}.chartSummary`, { count, max });
