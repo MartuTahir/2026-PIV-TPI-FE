@@ -1096,8 +1096,9 @@
             </div>
           </generic-disclosure>
 
-          <!-- §5 Inteligencia artificial -->
-          @if (nodeType() !== 'theory') {
+          <!-- §5 Inteligencia artificial: only a practical challenge configures it. A theoretical
+               challenge corrects its open answers per question in its own editor. -->
+          @if (supportsAiConfig()) {
             <generic-disclosure
               [title]="groupLabel('ai')"
               [summary]="summaryOf('ai')"

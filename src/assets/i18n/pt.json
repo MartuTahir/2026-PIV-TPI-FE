@@ -21474,10 +21474,10 @@
         "attempts": "Tentativas",
         "attemptsOf": "{{ used }} de {{ total }} usadas",
         "attemptsTotal": "{{ total }} no total",
-        "attemptsFreeOf": "{{ used }} de {{ total }} grátis",
-        "attemptsFreeTotal": "{{ total }} grátis",
-        "attemptsFreeUsed": "Sem tentativas grátis: a próxima consome uma vida",
-        "attemptsFreeNone": "Sem tentativas grátis: cada tentativa consome uma vida",
+        "attemptsFreeOf": "Não gasta vidas: {{ used }} de {{ total }} vezes",
+        "attemptsFreeTotal": "Não gasta vidas: {{ total }} vezes",
+        "attemptsFreeUsed": "Não gasta vidas: 0; a próxima tentativa consome uma vida",
+        "attemptsFreeNone": "Não gasta vidas: 0; cada tentativa consome uma vida",
         "recoveryAttempts": "Abre sem vidas; ao aprovar recupera uma vida",
         "lives": "Vidas",
         "unlimited": "Sem limite",
@@ -23303,9 +23303,9 @@
       "milestone": "Marco"
     },
     "difficulty": {
-      "easy": "Básica",
-      "medium": "Média",
-      "hard": "Avançada"
+      "easy": "Fácil",
+      "medium": "Médio",
+      "hard": "Difícil"
     },
     "livesPolicy": {
       "STANDARD": "Comum (requer vidas)",
@@ -23774,9 +23774,9 @@
       "noTimeLimit": "Sem limite de tempo",
       "inheritedMinutes": "{{ minutes }} min · definido pelo desafio",
       "ownMinutes": "{{ minutes }} min · somente este nó",
-      "unlimitedRetries": "Tentativas grátis ilimitadas",
-      "inheritedRetries": "Tentativas grátis: {{ retries }} · definidas pelo desafio",
-      "ownRetries": "Tentativas grátis: {{ retries }} · somente este nó",
+      "unlimitedRetries": "Tentativas sem gastar vida ilimitadas",
+      "inheritedRetries": "Não gasta vidas: {{ retries }} · definidas pelo desafio",
+      "ownRetries": "Não gasta vidas: {{ retries }} · somente este nó",
       "inheritedDifficulty": "{{ value }} · {{ xp }} XP · definido pelo desafio",
       "ownDifficulty": "{{ value }} · {{ xp }} XP · somente este nó",
       "livesSummary": "Consome vida: {{ consume }} · Recuperação: {{ recovery }}",
@@ -24065,8 +24065,8 @@
     "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“Desde” deve ser anterior a “até”.",
     "allowedRetries": "Novas tentativas permitidas",
-    "allowedRetriesHint": "Vazio = usa as do desafio escolhido. 0 = sem tentativas grátis: cada tentativa consome uma vida.",
-    "challengeLimitsHint": "Vazio = usa as do desafio escolhido. 0 tentativas = sem tentativas grátis: cada tentativa consome uma vida; tempo vazio = sem limite.",
+    "allowedRetriesHint": "Vazio = usa as do desafio escolhido. 0 = nenhuma tentativa sem gastar vida: cada tentativa consome uma vida.",
+    "challengeLimitsHint": "Vazio = usa as do desafio escolhido. 0 tentativas = nenhuma tentativa sem gastar vida: cada tentativa consome uma vida; tempo vazio = sem limite.",
     "timeLimit": "Limite de tempo (minutos)",
     "timeLimitHint": "Vazio = sem limite de tempo.",
     "countInvalid": "Digite um número inteiro de 0 ou mais.",
@@ -26191,9 +26191,9 @@
       "SQL_QUERY": "Consulta SQL"
     },
     "difficulty": {
-      "BASIC": "Básico",
+      "BASIC": "Fácil",
       "MEDIUM": "Médio",
-      "ADVANCED": "Avançado"
+      "ADVANCED": "Difícil"
     },
     "contextTitle": "Enunciado",
     "modalityTerm": "Modalidade",
@@ -31299,6 +31299,16 @@
   "practicalAttempt": {
     "routeTitle": "Desafio prático"
   },
+  "challengeRubricPage": {
+    "title": "Rúbrica do corretor",
+    "subtitle": "Critérios com que a IA corrige as entregas deste desafio.",
+    "leave": {
+      "title": "Alterações não salvas",
+      "message": "Sair agora descarta as alterações da rúbrica. Sair mesmo assim?",
+      "confirm": "Sair sem salvar",
+      "stay": "Continuar editando"
+    }
+  },
   "llmGradingRubric": {
     "title": "Rubrica do Avaliador LLM",
     "intro": "Defina os critérios públicos com seu peso e as instruções particulares que orientam o avaliador. Os pesos somam exatamente 100 e os critérios são definidos para cada tentativa quando ela começa.",
@@ -33093,9 +33103,9 @@
       "PRACTICAL": "Prático"
     },
     "difficulty": {
-      "BASIC": "Básica",
-      "MEDIUM": "Média",
-      "ADVANCED": "Avançada"
+      "BASIC": "Fácil",
+      "MEDIUM": "Médio",
+      "ADVANCED": "Difícil"
     },
     "status": {
       "DRAFT": "Rascunho",

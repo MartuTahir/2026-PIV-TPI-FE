@@ -1170,7 +1170,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     fixture.detectChanges();
 
     expect(component.typeColumnLabel()).toBe('Práctico');
-    expect(component.difficultyColumnLabel()).toBe('Básica');
+    expect(component.difficultyColumnLabel()).toBe('Fácil');
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.picker-panel generic-select')
         .length,
@@ -1369,7 +1369,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       await openCreated();
 
       expect(text()).toContain('Práctico');
-      expect(text()).toContain('Dificultad: Media');
+      expect(text()).toContain('Dificultad: Medio');
       expect(text()).toContain('250 XP');
     });
 
@@ -2289,6 +2289,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
       initialUsesAi?: boolean | null;
       initialAiRoles?: readonly ('TUTOR' | 'CORRECTOR')[];
       retriesFromMotor?: number | null;
+      nodeType?: 'practical-challenge' | 'theoretical-challenge';
+      challengeId?: string;
     } = {},
   ): Promise<void> {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
@@ -2296,8 +2298,11 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('kind', 'node');
     fixture.componentRef.setInput('isNew', true);
     fixture.componentRef.setInput('initialTitle', 'Parcial');
-    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
-    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('initialNodeType', options.nodeType ?? 'practical-challenge');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      options.challengeId ?? '11111111-1111-1111-1111-111111111111',
+    );
     fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
@@ -2334,6 +2339,11 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     expect(text()).toContain(es.entityEditor.difficulty);
     expect(text()).not.toContain('entityEditor.difficulty');
+    expect(component.difficultyOptions().map(option => option.label)).toEqual([
+      'Fácil',
+      'Medio',
+      'Difícil',
+    ]);
   });
 
   it('names a custom PAR-01 difficulty everywhere, never with its raw key', async () => {
@@ -2591,12 +2601,32 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.openCorrectorRubric();
 
     expect(open).toHaveBeenCalledWith(
-      expect.stringContaining('/challenges/practical/edit/11111111-1111-1111-1111-111111111111'),
+      expect.stringContaining('/challenges/practical/rubric/11111111-1111-1111-1111-111111111111'),
       '_blank',
       'noopener',
     );
-    expect(open.mock.calls[0][0]).toContain('tab=rubric');
+    expect(open.mock.calls[0][0]).not.toContain('/setup/');
+    expect(open.mock.calls[0][0]).not.toContain('tab=rubric');
     open.mockRestore();
+  });
+
+  it('hides the AI configuration and omits it from the payload on a theoretical challenge', async () => {
+    await openChallenge({
+      nodeType: 'theoretical-challenge',
+      challengeId: '22222222-2222-2222-2222-222222222222',
+      initialUsesAi: true,
+      initialAiRoles: ['TUTOR', 'CORRECTOR'],
+    });
+
+    expect(text()).not.toContain(es.entityEditor.overrides.groups.ai);
+    expect(text()).not.toContain(es.entityEditor.ai.rolesLabel);
+    expect(component.supportsAiConfig()).toBe(false);
+    expect(component.ownGroups()).not.toContain('ai');
+    expect(component.inheritedGroups()).not.toContain('ai');
+
+    const result = saved();
+    expect(result.usesAi).toBeUndefined();
+    expect(result.aiRoles).toBeUndefined();
   });
 
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
