@@ -28,6 +28,23 @@ const TIME_LETTERS = /[Hhmsa]/;
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
+ * A calendar day a backend stored as the instant 00:00 UTC (`2026-10-20T00:00:00Z`, with or without
+ * milliseconds, `+00:00` for `Z`).
+ */
+const MIDNIGHT_UTC_DAY = /^(\d{4}-\d{2}-\d{2})T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)$/;
+
+/**
+ * The `yyyy-MM-dd` day behind a value that is a stored day: a plain calendar day, or a midnight-UTC
+ * instant (which is how some endpoints send one). `null` for anything else, a real moment included.
+ * Read as an instant in a zone west of UTC, a stored day would show the day before.
+ */
+export function storedDayOf(value: DateInput): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  return CALENDAR_DAY.test(text) ? text : (MIDNIGHT_UTC_DAY.exec(text)?.[1] ?? null);
+}
+
+/**
  * Locale the formatters can use: Angular only has data for the `SUPPORTED_NUMBER_LOCALES`
  * (any other one throws NG0701), so anything else falls back to the platform default.
  */

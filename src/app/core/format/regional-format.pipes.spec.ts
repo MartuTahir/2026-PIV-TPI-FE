@@ -25,7 +25,7 @@ import { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regi
 })
 class HostComponent {
   readonly instant = '2026-10-20T17:30:00Z';
-  readonly midnightUtc = '2026-10-20T00:00:00Z';
+  readonly midnightUtc = '2026-10-20T01:00:00Z';
   readonly amount = 1234.5;
   readonly missing = null;
 }
@@ -47,7 +47,7 @@ describe('regional format pipes', () => {
     expect(text('.date')).toBe('20/10/2026');
     expect(text('.time')).toBe('14:30');
     expect(text('.number')).toBe('1.234,50');
-    // a date stored as midnight UTC keeps its day only when the pipe reads it in UTC
+    // 01:00 UTC is the 19th in Córdoba: the day is the 20th only when the pipe reads it in UTC
     expect(text('.civil')).toBe('20/10/2026');
     expect(text('.civil-system')).toBe('19/10/2026');
     expect(text('.empty')).toBe('');

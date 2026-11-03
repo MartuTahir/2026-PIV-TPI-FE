@@ -8,6 +8,7 @@ export {
   formatInstant,
   offsetAt,
   previousDayKey,
+  storedDayOf,
   supportedLocale,
   timePartOf,
   withSeconds,
