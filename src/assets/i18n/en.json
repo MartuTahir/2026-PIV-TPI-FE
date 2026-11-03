@@ -36224,6 +36224,7 @@
       "unitMissingTitle": "Section not found",
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
+      "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
     },

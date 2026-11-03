@@ -2139,18 +2139,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.leaveConfirmed = false;
     this.saving.set(true);
     this.errorMessage.set('');
-    this.challenges.updateChallengeStatus(challengeId, 'PUBLISHED').subscribe({
-      next: published => {
-        this.progress.update(progress => ({
-          ...progress,
-          challenge: progress.challenge ?? published,
-          published: true,
-        }));
-        this.writeDraft();
-        this.enableNodeAndLeave(challengeId);
-      },
-      error: (err: unknown) => this.publishFailure(challengeId, err),
-    });
+    this.challenges
+      .updateChallengeStatus(challengeId, 'PUBLISHED')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: published => {
+          this.progress.update(progress => ({
+            ...progress,
+            challenge: progress.challenge ?? published,
+            published: true,
+          }));
+          this.writeDraft();
+          this.enableNodeAndLeave(challengeId);
+        },
+        error: (err: unknown) => this.publishFailure(challengeId, err),
+      });
   }
 
   /**
@@ -2162,6 +2165,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .getChallenge(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: current => {
           if (current.status === 'PUBLISHED') {
@@ -2192,12 +2196,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       nodeId,
       true,
       () => this.leaveWithChallenge(challengeId),
-      () => this.leaveWithChallenge(challengeId),
+      () => this.fail(this.i18n.t('challengeNodeCreate.errors.enableFailed')),
       { silent: true },
     );
   }
 
   private leaveWithChallenge(challengeId: string): void {
+    if (this.destroyRef.destroyed) return;
     const nodeId = this.progress().nodeId;
     if (!nodeId) return;
     this.leaveConfirmed = true;
@@ -2224,6 +2229,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private fail(message: string): void {
+    if (this.destroyRef.destroyed) return;
     this.leaveConfirmed = false;
     this.saving.set(false);
     this.errorMessage.set(message);

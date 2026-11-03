@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -375,6 +375,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController)
       .match(() => true)
+      // A destroyed page cancels whatever it still had in flight; those cannot be flushed.
+      .filter(request => !request.cancelled)
       .forEach(request => request.flush({}));
   });
 
@@ -1259,6 +1261,74 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(getChallenge).toHaveBeenCalledWith(CREATED.id, expect.anything());
       expect(page.errorMessage()).toBe('');
       expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the page and the draft when the node could not be enabled', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      store.updateAvailability.mockImplementationOnce(
+        (_nodeId: string, _available: boolean, _onOk?: () => void, onError?: () => void) =>
+          onError?.(),
+      );
+
+      page.submit();
+      await settle();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(page.errorMessage()).not.toBe('');
+      expect(page.saving()).toBe(false);
+      expect(sessionStorage.getItem(DRAFT_KEY)).not.toBeNull();
+
+      page.submit();
+      await settle();
+
+      expect(createChallenge).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+      expect(store.updateAvailability).toHaveBeenCalledTimes(2);
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a publication that answers after the page is gone', async () => {
+      const pending = new Subject<Challenge>();
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      publishChallenge.mockReturnValueOnce(pending.asObservable());
+
+      page.submit();
+      await settle();
+      fixture.destroy();
+      pending.next({ ...CREATED, status: 'PUBLISHED' });
+      pending.complete();
+      await settle();
+
+      expect(store.updateAvailability).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('ignores the enable answer after the page is gone', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      let pendingOk: (() => void) | undefined;
+      store.updateAvailability.mockImplementationOnce(
+        (_nodeId: string, _available: boolean, onOk?: () => void) => {
+          pendingOk = onOk;
+        },
+      );
+
+      page.submit();
+      await settle();
+      fixture.destroy();
+      pendingOk?.();
+      await settle();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
     });
   });
 
