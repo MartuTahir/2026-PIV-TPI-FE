@@ -23967,33 +23967,7 @@
     "openGraphEditor": "Editar en el mapa de aprendizaje",
     "openGraphEditorAria": "Editar la regla de «{{ name }}» en el mapa de aprendizaje",
     "cannotConnectReason": "No se puede crear el prerrequisito: el nodo de origen {{ reason }}.",
-    "moveRejected": "No se puede mover el nodo: {{ reason }}.",
-    "help": {
-      "dragHint": {
-        "title": "Organización del mapa",
-        "step1": "Arrastrá nodos y unidades en el lienzo para ordenar el mapa según tu preferencia.",
-        "step2": "Si soltás un nodo sobre otro hermano se intercambian; si lo soltás sobre otra unidad, se mueve a ella.",
-        "step3": "Las posiciones libres que acomodés se conservan únicamente en esta vista del mapa."
-      },
-      "mapView": {
-        "title": "Vista de Mapa",
-        "step1": "En esta vista podés hacer clic sobre cualquier nodo o unidad para ver sus detalles en el panel.",
-        "step2": "Desde acá podés editar el contenido de cada desafío, reordenarlo o configurar sus reglas de desbloqueo.",
-        "step3": "También podés consultar los atajos de teclado para moverte rápido por el árbol."
-      },
-      "nodeDetail": {
-        "title": "Detalle del nodo",
-        "step1": "Muestra el desafío o actividad teórica/práctica asignada a este nodo.",
-        "step2": "Podés consultar su tipo, reglas de correlatividad y si es obligatorio para la cursada.",
-        "step3": "Al pulsar «Editar» podés cambiar sus consignas, fechas de disponibilidad y objetos permitidos."
-      },
-      "unitDetail": {
-        "title": "Gestión de la unidad",
-        "step1": "Las unidades agrupan los nodos y temas del árbol de aprendizaje.",
-        "step2": "La creación y nombre de las unidades se administran en Materias; en esta vista gestionás sus nodos y subsecciones.",
-        "step3": "Podés asignar prerrequisitos para que la unidad completa se abra solo cuando el alumno supere ciertas condiciones."
-      }
-    }
+    "moveRejected": "No se puede mover el nodo: {{ reason }}."
   },
   "entityEditor": {
     "challengeCreatedTitle": "Desafío creado correctamente",
@@ -34793,8 +34767,6 @@
       "noRequirements": "Todavía no hay requisitos. Usá «+ Agregar».",
       "leafKind": "Nodo requerido",
       "addSelected": "Agregar ({{ n }})",
-      "countOne": "{{ n }} requisito",
-      "countMany": "{{ n }} requisitos",
       "info": "Más información",
       "pickerTitle": "Agregar requisito",
       "searchLabel": "Buscar nodo",

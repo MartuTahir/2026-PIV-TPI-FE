@@ -23967,33 +23967,7 @@
     "openGraphEditor": "Edit in the learning map",
     "openGraphEditorAria": "Edit the rule of “{{ name }}” in the learning map",
     "cannotConnectReason": "The prerequisite cannot be created: the source node {{ reason }}.",
-    "moveRejected": "The node cannot be moved: {{ reason }}.",
-    "help": {
-      "dragHint": {
-        "title": "Map arrangement",
-        "step1": "Drag nodes and units on the canvas to arrange the map to your liking.",
-        "step2": "Dropping a node on a sibling swaps them; dropping it on another unit moves it there.",
-        "step3": "Custom positions are saved only in this map view."
-      },
-      "mapView": {
-        "title": "Map view",
-        "step1": "In this view, you can click any node or unit to view its details in the side panel.",
-        "step2": "From here you can edit challenge content, reorder it, or configure unlock rules.",
-        "step3": "You can also use keyboard shortcuts to quickly navigate the learning tree."
-      },
-      "nodeDetail": {
-        "title": "Node details",
-        "step1": "Shows the theoretical or practical challenge assigned to this node.",
-        "step2": "Review its type, prerequisite rules, and whether it is mandatory for completion.",
-        "step3": "Clicking «Edit» lets you change requirements, dates, and allowed inventory items."
-      },
-      "unitDetail": {
-        "title": "Unit management",
-        "step1": "Units group together nodes and themes in the learning roadmap.",
-        "step2": "Creating and naming units is managed in Courses; here you manage nodes and subsections.",
-        "step3": "You can set prerequisites so the entire unit unlocks only after meeting criteria."
-      }
-    }
+    "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
     "challengeCreatedTitle": "Challenge created successfully",
@@ -34793,8 +34767,6 @@
       "noRequirements": "No requirements yet. Use «+ Add».",
       "leafKind": "Required node",
       "addSelected": "Add ({{ n }})",
-      "countOne": "{{ n }} requirement",
-      "countMany": "{{ n }} requirements",
       "info": "More information",
       "pickerTitle": "Add requirement",
       "searchLabel": "Search node",

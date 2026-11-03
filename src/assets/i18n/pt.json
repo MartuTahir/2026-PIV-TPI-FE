@@ -23967,33 +23967,7 @@
     "openGraphEditor": "Editar no mapa de aprendizagem",
     "openGraphEditorAria": "Editar a regra de «{{ name }}» no mapa de aprendizagem",
     "cannotConnectReason": "Não é possível criar o pré-requisito: o nó de origem {{ reason }}.",
-    "moveRejected": "Não é possível mover o nó: {{ reason }}.",
-    "help": {
-      "dragHint": {
-        "title": "Organização do mapa",
-        "step1": "Arraste nós e unidades na tela para organizar o mapa conforme preferir.",
-        "step2": "Soltar um nó sobre um irmão troca suas posições; sobre outra unidade, move-o para ela.",
-        "step3": "As posições livres são salvas apenas nesta visualização de mapa."
-      },
-      "mapView": {
-        "title": "Vista do mapa",
-        "step1": "Nesta visualização você pode clicar em qualquer nó ou unidade para ver detalhes no painel.",
-        "step2": "Aqui você pode editar conteúdos, alterar a ordem ou definir regras de desbloqueio.",
-        "step3": "Você também pode consultar atalhos de teclado para navegar rapidamente pela árvore."
-      },
-      "nodeDetail": {
-        "title": "Detalhes do nó",
-        "step1": "Exibe o desafio teórico ou prático atribuído a este nó.",
-        "step2": "Você pode consultar seu tipo, regras de pré-requisito e obrigatoriedade.",
-        "step3": "Ao clicar em «Editar», você altera instruções, datas e itens permitidos."
-      },
-      "unitDetail": {
-        "title": "Gestão da unidade",
-        "step1": "As unidades agrupam nós e tópicos na árvore de aprendizagem.",
-        "step2": "A criação e o nome das unidades são gerenciados em Matérias; aqui você organiza nós e subseções.",
-        "step3": "Você pode definir pré-requisitos para liberar a unidade mediante critérios."
-      }
-    }
+    "moveRejected": "Não é possível mover o nó: {{ reason }}."
   },
   "entityEditor": {
     "challengeCreatedTitle": "Desafio criado com sucesso",
@@ -34057,8 +34031,6 @@
       "noRequirements": "Ainda não há requisitos. Use «+ Adicionar».",
       "leafKind": "Nó exigido",
       "addSelected": "Adicionar ({{ n }})",
-      "countOne": "{{ n }} requisito",
-      "countMany": "{{ n }} requisitos",
       "info": "Mais informações",
       "pickerTitle": "Adicionar requisito",
       "searchLabel": "Pesquisar nó",
