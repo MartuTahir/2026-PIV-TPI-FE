@@ -18024,6 +18024,7 @@
       "newSection": "Nova seção",
       "actionErrorTitle": "A ação não pôde ser concluída",
       "loading": "Carregando seções do curso...",
+      "loadingSlow": "Ainda carregando… o curso está demorando um pouco mais para abrir.",
       "loadErrorTitle": "Não foi possível carregar as seções",
       "loadErrorBody": "Pode ser uma queda de conexão ou um problema momentâneo do servidor. Tente novamente em alguns segundos.",
       "reorderHint": "Reordene com os botões ou arrastando. Cada movimento é salvo no backend.",
