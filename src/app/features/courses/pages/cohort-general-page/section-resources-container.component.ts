@@ -51,10 +51,7 @@ import {
   type ResourceTarget,
   type SectionResource,
 } from '../../../roadmap/embeds';
-import {
-  ANY_ITEM_EFFECT,
-  OpenAttemptCommand,
-} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
+import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -528,9 +525,8 @@ export class SectionResourcesContainerComponent {
           nodeType: node.type,
           sectionId: unit.id,
           livesPolicy: node.livesPolicy ?? null,
-          // The node's item rules, so the intro's entry question marks what it leaves out. Always
-          // sent: a link without them reads them from the roadmap.
-          itemEffects: node.allowedItemEffects?.join(',') ?? ANY_ITEM_EFFECT,
+          // The node's item rules, so the intro's entry question marks what it leaves out.
+          ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
         },
       },
     );

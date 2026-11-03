@@ -8,12 +8,6 @@ import { LivesPolicy } from '../roadmap/roadmap.models';
 export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 /**
- * Value of the intro's `itemEffects` query parameter for a node that does not restrict the item
- * effects, so a link without the parameter can be told apart and its rules read.
- */
-export const ANY_ITEM_EFFECT = '*';
-
-/**
  * Attempt kind of a node (same rule as the backend's `GateDtos.AttemptType.of`): an exam is `EXAM`
  * because it is taken without putting a life at stake; the rest follow their lives policy —
  * RECOVERY -> LIVES, LLM -> LLM, anything else (absent included) -> NORMAL.
@@ -102,12 +96,6 @@ export interface OpenAttemptCommand {
    * it leaves out.
    */
   allowedItemEffects?: readonly string[];
-  /**
-   * Whether the screen does not know the node's effects (an intro opened from a link without
-   * them): the entry question reads them from the roadmap. Without it, an absent
-   * `allowedItemEffects` means the node does not restrict them.
-   */
-  nodeEffectsUnknown?: boolean;
   /**
    * Whether the challenge takes items, when the screen already read its intro; absent when it
    * did not, and the entry question reads it.

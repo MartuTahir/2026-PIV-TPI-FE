@@ -596,7 +596,6 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: passedNode.type,
             sectionId: 'unit-1',
             livesPolicy: null,
-            itemEffects: '*',
           },
         },
       );
@@ -634,7 +633,6 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: passedNode.type,
             sectionId: 'unit-1',
             livesPolicy: null,
-            itemEffects: '*',
           },
         },
       );
@@ -1013,7 +1011,6 @@ describe('SectionResourcesContainerComponent', () => {
             nodeType: 'boss',
             sectionId: 'unit-1',
             livesPolicy: null,
-            itemEffects: '*',
           },
         },
       );
@@ -1187,7 +1184,6 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
           nodeType: 'practical-challenge',
           sectionId: 'unit-1',
           livesPolicy: null,
-          itemEffects: '*',
         },
       },
     );

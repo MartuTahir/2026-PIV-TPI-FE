@@ -234,8 +234,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
 
       expect(hasOpenAttempt).toHaveBeenCalledWith('c-1', 'chal-1');
-      // The inventory and the rules are not read only to be dropped.
-      expect(entryItems).not.toHaveBeenCalled();
       expect(service.entryConfirmation()).toBeNull();
       httpTesting.expectOne(gateUrl).flush({
         data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
@@ -275,18 +273,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         exam: true,
         nodeEffects: undefined,
         itemsAllowed: undefined,
-      });
-    });
-
-    it('asks the entry question to read the node effects when the screen does not know them', () => {
-      entryItems.mockReturnValue(of({ items: [], blocked: [], acceptsItems: true }));
-      service.open({ ...command, nodeEffectsUnknown: true });
-
-      expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
-        exam: false,
-        nodeEffects: undefined,
-        itemsAllowed: undefined,
-        lookupNodeId: 'n-1',
       });
     });
 
