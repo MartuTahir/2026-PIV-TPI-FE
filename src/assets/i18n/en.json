@@ -15680,6 +15680,8 @@
     },
     "cinematic": {
       "title": "Podium presentation",
+      "sound": "Enable music",
+      "mute": "Mute music",
       "skip": "Skip presentation",
       "replay": "Watch podium presentation",
       "level": "Level {{ level }}",
