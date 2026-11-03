@@ -18208,8 +18208,7 @@
       "repositoryPrivate": "Private GitHub repository · {{ name }}",
       "openRepositoryAria": "View the repository {{ title }}",
       "read": "Read",
-      "blocked": "Blocked",
-      "markDone": "Mark as done"
+      "blocked": "Blocked"
     },
     "content": {
       "types": {

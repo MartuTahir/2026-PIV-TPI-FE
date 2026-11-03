@@ -477,14 +477,6 @@ export class SectionResourcesContainerComponent {
     if (!row.contains(event.relatedTarget as Node | null)) this.clearFocus();
   }
 
-  /** Marks a reading node as done in the student's roadmap. */
-
-  onMarkDone(nodeId: string): void {
-    this.store?.markContentRead(nodeId, () => {
-      this.contentsResource.reload();
-    });
-  }
-
   /** Moves to the prerequisite's challenge, or to its course section when it is reading content. */
   goToPrerequisite(nodeId: string): void {
     const sections = withSubsections(this.store?.sections() ?? []);

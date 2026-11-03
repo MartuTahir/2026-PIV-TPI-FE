@@ -375,13 +375,6 @@ generic-tabs .tpi-tabs {
   justify-content: safe center;
 }
 
-/* Ensure the active/selected tab has clear, prominent visual indicators */
-generic-tabs .tpi-tab[aria-selected='true'] {
-  color: var(--tpi-primary);
-  border-bottom: 3px solid var(--tpi-primary);
-  font-weight: 700;
-}
-
 /* A tab list that asks for `align="start"` keeps its tabs on the left, as its mock draws them. */
 generic-tabs[align='start'] .tpi-tabs {
   justify-content: flex-start;
