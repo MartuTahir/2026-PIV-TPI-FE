@@ -121,13 +121,12 @@ describe('ShopCourseCardComponent', () => {
     expect(flat(render({ kind: 'empty' }, 1).querySelector('.wallet-line'))).toBe('1 moneda');
   });
 
-  it('hides the balance while loading and says it is unavailable, in text anyone can read', () => {
+  it('hides the balance while loading and dashes it when unavailable', () => {
     expect(render({ kind: 'empty' }, undefined).querySelector('.wallet-line')).toBeNull();
 
     const line = render({ kind: 'empty' }, null).querySelector('.wallet-line');
-    expect(flat(line)).toBe('Saldo no disponible');
-    expect(line?.querySelector('.balance-unavailable')).not.toBeNull();
-    expect(line?.querySelector('.visually-hidden')).toBeNull();
+    expect(line?.querySelector('span[aria-hidden="true"]')?.textContent).toBe('—');
+    expect(line?.querySelector('.visually-hidden')?.textContent).toContain('Saldo no disponible');
   });
 
   it('enters the market with a primary action when it has offers', () => {
