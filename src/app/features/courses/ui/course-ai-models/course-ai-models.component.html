@@ -1,12 +1,23 @@
 <section class="models" aria-labelledby="course-ai-models-title">
-  <div class="title-row">
-    <h3 class="title" id="course-ai-models-title">
-      {{ 'courses.aiSettings.functions.title' | t }}
-    </h3>
-    <app-help-hint
-      [title]="'courses.aiSettings.functions.title' | t"
-      [steps]="['courses.aiSettings.functions.lede' | t]"
-      placement="bottom"
+  <div class="intro">
+    <div class="title-row">
+      <h3 class="title" id="course-ai-models-title">
+        {{ 'courses.aiSettings.functions.title' | t }}
+      </h3>
+      <app-help-hint
+        [title]="'courses.aiSettings.functions.title' | t"
+        [steps]="['courses.aiSettings.functions.lede' | t]"
+        placement="bottom"
+      />
+    </div>
+    <generic-view-toggle
+      [mode]="view()"
+      (modeChange)="setView($event)"
+      [groupLabel]="'admin.llm.functions.view.label' | t"
+      [cardsLabel]="'admin.llm.functions.view.cards' | t"
+      [cardsTitle]="'admin.llm.functions.view.cards' | t"
+      [listLabel]="'admin.llm.functions.view.list' | t"
+      [listTitle]="'admin.llm.functions.view.list' | t"
     />
   </div>
 
@@ -31,18 +42,28 @@
         </generic-button>
       </generic-callout>
     }
-    <ul class="grid" role="list">
-      @for (card of cards(); track card.spec.key) {
-        <li>
-          <app-llm-function-card
-            scopeKind="course"
-            [spec]="card.spec"
-            [course]="card.state"
-            [readOnly]="true"
-            [drawerExtra]="drawerExtras()[card.spec.key] ?? null"
-          />
-        </li>
+    <div
+      class="grid"
+      [class.is-list]="view() === 'list'"
+      cdkDropList
+      [cdkDropListOrientation]="view() === 'list' ? 'vertical' : 'mixed'"
+      (cdkDropListDropped)="drop($event)"
+    >
+      @for (card of cards(); track card.spec.key; let index = $index) {
+        <app-llm-function-card
+          cdkDrag
+          cdkDragPreviewContainer="parent"
+          [attr.data-item]="card.spec.key"
+          [layout]="view() === 'list' ? 'row' : 'card'"
+          [sortable]="true"
+          scopeKind="course"
+          [spec]="card.spec"
+          [course]="card.state"
+          [readOnly]="true"
+          [drawerExtra]="drawerExtras()[card.spec.key] ?? null"
+          (moveRequested)="moveCard(index, $event)"
+        />
       }
-    </ul>
+    </div>
   }
 </section>

@@ -1,3 +1,4 @@
+import type { RegionalFormatService } from '../../../core/format';
 import {
   GRADE_CORRECTION_TYPES,
   type BackendCoinsMovement,
@@ -556,33 +557,28 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
 
 /** How the day groups are named: today and yesterday by name, older days by `locale`. */
 export interface DayLabels {
-  locale: string;
   today: string;
   yesterday: string;
 }
 
 /**
- * Groups already-sorted movements by calendar day. Today and yesterday are named;
- * older days use the long date of `labels.locale`.
+ * Groups already-sorted movements by calendar day. The day is the one of the SYS-02 zone, the same
+ * the visible date uses, so a group never mixes two displayed days. Today and yesterday are named;
+ * older days use the date format of SYS-03.
  */
 export function groupMovementsByDay(
   movements: readonly WalletMovement[],
   labels: DayLabels,
+  format: Pick<RegionalFormatService, 'date' | 'dayKey' | 'todayAndYesterdayKeys'>,
   now: Date = new Date(),
 ): MovementDayGroup[] {
-  const longDate = new Intl.DateTimeFormat(labels.locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  const today = dayKey(now);
-  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const { today, yesterday } = format.todayAndYesterdayKeys(now);
   const groups: MovementDayGroup[] = [];
   for (const movement of movements) {
-    const key = dayKey(movement.occurredAt);
+    const key = format.dayKey(movement.occurredAt);
     let group = groups.at(-1);
     if (group?.key !== key) {
-      let label = longDate.format(movement.occurredAt);
+      let label = format.date(movement.occurredAt);
       if (key === today) {
         label = labels.today;
       } else if (key === yesterday) {
@@ -616,10 +612,6 @@ export function localDay(text: string): Date | undefined {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
     ? date
     : undefined;
-}
-
-function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
 export function normalize(text: string): string {

@@ -59,6 +59,7 @@ class ExternalGroupsServiceStub {
 
 class CoursesServiceStub {
   getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
+  getCohortByIdProgressively = this.getCohortById;
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
   archiveCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();

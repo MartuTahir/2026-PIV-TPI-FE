@@ -1883,6 +1883,48 @@ describe('ChallengeCreatePageComponent', () => {
       expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
+    it('opened from a roadmap node, its Cancel names the node and goes back to it', async () => {
+      await openWithContext({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-cancel',
+      )!;
+
+      expect(cancel.textContent?.trim()).toBe('Cancelar y volver al nodo');
+      cancel.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+    });
+
+    it('opened from a roadmap node in read-only, its button names the node', async () => {
+      await openWithContext(
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          nodeUnitId: 'unit-7',
+          returnUrl: COURSE_RETURN_URL,
+        },
+        'challenge-existing-1',
+      );
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToNode');
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancel?.textContent?.trim()).toBe('Volver al nodo');
+    });
+
+    it('opened from the course alone, keeps «Cancelar»', async () => {
+      await openWithContext({ origin: 'course', returnUrl: COURSE_RETURN_URL });
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.cancel');
+    });
+
     it('keeps the standalone selection when the query update carries no modality', async () => {
       const route = await openWithContext({});
       component.type.set('THEORETICAL');
@@ -2514,21 +2556,15 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
+  it('turns the modality into the SQL query as soon as SQL resolves, without asking', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
-    fillRequired();
-    component.onSubmit();
-    expect(ensureFromMotor).not.toHaveBeenCalled();
-
-    component.confirmTypeReplacement();
-    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
+    fillRequired();
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
       mockCreatedChallenge.id,
@@ -2552,8 +2588,8 @@ describe('ChallengeCreatePageComponent', () => {
 
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
-    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
-    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBeNull();
   });
 
   describe('course AI permission on challenge creation (F7)', () => {

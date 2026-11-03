@@ -398,21 +398,11 @@
                   stack
                 >
                   <div class="cn-stack cn-fill">
-                    <app-multi-select-dropdown
-                      [label]="'challengeNodeCreate.course.pickChallenges' | t"
-                      [options]="prerequisiteNodeOptions()"
-                      [selected]="prerequisiteNodeSelection()"
-                      [emptyLabel]="'challengeNodeCreate.course.noNode' | t"
-                      [showNames]="true"
-                      (selectionChange)="pickPrerequisites('node', $event)"
-                    />
-                    <app-multi-select-dropdown
-                      [label]="'challengeNodeCreate.course.pickUnits' | t"
-                      [options]="prerequisiteUnitOptions()"
-                      [selected]="prerequisiteUnitSelection()"
-                      [emptyLabel]="'challengeNodeCreate.course.noUnit' | t"
-                      [showNames]="true"
-                      (selectionChange)="pickPrerequisites('section', $event)"
+                    <!-- The same picker as the «Prerrequisitos» step of a content node. -->
+                    <app-prerequisite-finder
+                      [sections]="prerequisiteOptions().sections"
+                      [selected]="prerequisiteIds()"
+                      (toggled)="togglePrerequisite($event)"
                     />
                     <!-- What the student finishes first: the rule as it will be saved. -->
                     <div
@@ -558,7 +548,7 @@
                         <div
                           class="field cn-tech-field"
                           role="group"
-                          [attr.aria-label]="'challengeNodeCreate.content.practical.queryTitle' | t"
+                          [attr.aria-label]="'technologySelector.group.query' | t"
                         >
                           <div class="cn-tech-rows">
                             @for (row of queryRows(); track row.value) {
@@ -569,6 +559,14 @@
                             }
                           </div>
                         </div>
+                      }
+
+                      <!-- The SQL row also stands for the project's H2 database: unticking Java
+                           takes it out, and the row says so instead of disappearing silently. -->
+                      @if (form.selection.h2RemovedWithJava()) {
+                        <generic-callout tone="info" density="compact" [live]="true">
+                          <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
+                        </generic-callout>
                       }
 
                       <!-- What the backend still needs that a pick answers, on one line. -->
@@ -606,6 +604,7 @@
                           <app-web-stack-selector
                             [stacks]="form.selection.stackOptions()"
                             [value]="form.selection.chosenStackId()"
+                            [reasons]="form.selection.stackBlocks()"
                             [disabled]="saving() || challengeLocked()"
                             (chosen)="form.selection.chooseStack($event)"
                           />
@@ -624,6 +623,7 @@
                     <ng-template #technologyRow let-row>
                       <div class="cn-tech-row" [class.is-picked]="row.picked">
                         <div class="cn-tech-pick">
+                          <app-technology-icon [technologyId]="row.iconId" />
                           @if (form.selection.singleTechnology()) {
                             <generic-radio-group
                               name="cnTechnology"
@@ -636,7 +636,7 @@
                               [label]="row.label"
                               [checked]="row.picked"
                               [disabled]="row.disabled || saving() || challengeLocked()"
-                              (checkedChange)="form.selection.toggle(row.value, $event)"
+                              (checkedChange)="form.selection.toggle(row.toggleId, $event)"
                             />
                           }
                         </div>
@@ -655,7 +655,12 @@
                             </generic-badge>
                           }
                         </div>
-                        <p class="cn-tech-description">{{ row.description }}</p>
+                        <div class="cn-tech-copy">
+                          <p class="cn-tech-description">{{ row.description }}</p>
+                          @if (row.reason) {
+                            <p class="cn-tech-reason">{{ row.reason }}</p>
+                          }
+                        </div>
                       </div>
                     </ng-template>
                     @if (form.pendingType(); as replacement) {

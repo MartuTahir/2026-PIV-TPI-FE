@@ -22,7 +22,8 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
@@ -74,7 +75,7 @@ export const ACADEMIC_SUMMARY_POLL_INTERVAL_MS = 30_000;
 export class AcademicSummaryPageComponent implements OnInit {
   protected readonly help = ACADEMIC_SUMMARY_HELP_TOPICS;
   protected readonly service = inject(AcademicSummaryService);
-  private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -99,7 +100,7 @@ export class AcademicSummaryPageComponent implements OnInit {
   readonly generatedAt = computed(() => {
     const raw = this.service.overview()?.generatedAt;
     if (!raw) return null;
-    return new Date(raw).toLocaleString(this.i18n.lang());
+    return this.regionalFormat.dateTime(raw);
   });
 
   readonly periodError = computed(() => {

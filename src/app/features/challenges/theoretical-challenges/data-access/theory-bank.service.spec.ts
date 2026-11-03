@@ -4,10 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { EditImpactPreview, isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ITEMS_PATH,
   THEORETICAL_CHALLENGE_API_PATH,
@@ -251,7 +250,10 @@ describe('TheoryBankService', () => {
     expect(previewOptions.context).not.toBe(putOptions.context);
 
     service.deleteItem(42).subscribe();
-    expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+    // The editor and the bank say a failed discard themselves: no toast.
+    const [url, options] = httpStub.delete.mock.calls.at(-1) as [string, { context: HttpContext }];
+    expect(url).toBe('/theoretical-challenge/items/42');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('resets filters and page to default values', () => {

@@ -37,6 +37,7 @@ class GeneralPageStub {}
 
 class CoursesServiceStub {
   getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
+  getCohortByIdProgressively = this.getCohortById;
   updateCohortConfiguration =
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
@@ -449,11 +450,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
   function saveStatus(): string {
     return root().querySelector('p[aria-live]')?.textContent?.trim() ?? '';
   }
-  function saveBarButton(label: string): HTMLButtonElement {
-    return [...root().querySelectorAll<HTMLButtonElement>('generic-button button')].find(button =>
-      button.textContent?.includes(label),
-    )!;
-  }
   function switches(): HTMLInputElement[] {
     return [...root().querySelectorAll<HTMLInputElement>('generic-switch input')];
   }
@@ -541,9 +537,9 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     const authoring = switches()[1];
     expect(authoring.checked).toBe(false);
 
+    // The switches save on their own: there is no save bar to press.
     authoring.click();
     harness.detectChanges();
-    saveBarButton('Guardar cambios').click();
 
     const request = controller.expectOne('/api/course/course-cohorts/cohort-1');
     expect(request.request.method).toBe('PATCH');
@@ -576,7 +572,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
 
     ai.click();
     harness.detectChanges();
-    saveBarButton('Guardar cambios').click();
 
     const request = controller.expectOne('/api/course/course-cohorts/cohort-1');
     expect(request.request.method).toBe('PATCH');

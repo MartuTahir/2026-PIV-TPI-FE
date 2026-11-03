@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,6 +35,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -143,6 +143,7 @@ export class CalibrationRunsTabComponent {
   private readonly rubricsApi = inject(CourseRubricsService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -605,9 +606,9 @@ export class CalibrationRunsTabComponent {
     this.goldenSets.reload();
   }
 
-  /** @param iso instant @returns the date in the active language */
+  /** @param iso instant @returns the instant with the configured regional format */
   date(iso: string): string {
-    return formatDate(iso, 'short', this.i18n.locale());
+    return this.regionalFormat.dateTime(iso);
   }
 
   /**

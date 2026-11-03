@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -52,6 +52,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -140,6 +141,11 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import {
+  countPrerequisiteElements,
+  filterPrerequisiteSections,
+  type PrerequisiteKindFilter,
+} from '../../domain/prerequisite-filter';
 import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite-picker.component';
 import {
@@ -150,6 +156,7 @@ import {
 } from '../requirements-rule-panel/requirements-rule-panel.component';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
+import type { RoadmapIconKey } from '../icon-3d/icon-3d-geometries';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -260,9 +267,6 @@ const ICON_EMOJI: Readonly<Record<string, string>> = {
 
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
-/** One group of the prerequisites tree the panel can filter to. */
-export type PrerequisiteKindFilter = 'all' | 'unit' | 'subsection' | 'node';
-
 export interface EditorResult {
   /** Roadmap node name; challenge nodes use the Motor challenge title. */
   title: string;
@@ -358,7 +362,7 @@ interface PublishedResource {
   standalone: true,
   imports: [
     NgTemplateOutlet,
-    DatePipe,
+    AppDateTimePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -480,6 +484,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
+  /**
+   * The editor sits inside a page that draws its own title and steps (the node creation pages):
+   * the editor's header and tab strip are left out, and the page drives `activeTab` instead.
+   */
+  readonly hostedOnPage = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
   /** The graph picker fixes the modality before opening this editor. */
@@ -825,7 +834,8 @@ export class EntityEditorDialogComponent implements OnInit {
     return options.map(option => ({
       ...option,
       disabled: true,
-      ...(resourceAlreadyAssociated
+      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
+      ...(resourceAlreadyAssociated && !this.hostedOnPage()
         ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
         : {}),
     }));
@@ -2258,9 +2268,17 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Whether the node is an exam right now (backend `EXAM`, the `boss` type in the front). */
   readonly isExamChosen = computed(() => this.isExam());
 
-  /** Icon the header tile and the picker show: the chosen one, or the type's own. */
-  readonly effectiveIconKey = computed<IconKey>(
-    () => this.iconKey() ?? defaultIconKeyOf(this.nodeType()),
+  /**
+   * Whether the icon is decided by the node itself. A recovery node always wears the heart: it
+   * gives a life back, so the teacher cannot dress the one node with a fixed meaning.
+   */
+  readonly iconLocked = computed(
+    () => this.kind() === 'node' && (this.recoveryOnly() || this.livesPolicy() === 'RECOVERY'),
+  );
+
+  /** Icon the header tile and the picker show: the chosen one, the type's own, or the heart. */
+  readonly effectiveIconKey = computed<RoadmapIconKey>(() =>
+    this.iconLocked() ? 'recovery-heart' : (this.iconKey() ?? defaultIconKeyOf(this.nodeType())),
   );
 
   /** Whether the node options section is open; closed by default, its summary says the state. */
@@ -2338,6 +2356,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Stores the icon the picker reports, ignoring a value the catalogue does not know. */
   setIconKey(value: string): void {
+    // A recovery node keeps the heart whatever the control says.
+    if (this.iconLocked()) return;
     if ((ICON_KEYS as readonly string[]).includes(value)) this.iconKey.set(value as IconKey);
   }
 
@@ -2372,7 +2392,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Configuration groups the teacher opened; more than one can stay open at a time. */
-  readonly openConfigGroups = signal<readonly OverrideGroup[]>(['timeLimit']);
+  readonly openConfigGroups = signal<readonly OverrideGroup[]>([]);
 
   isGroupOpen(group: OverrideGroup): boolean {
     return this.openConfigGroups().includes(group);
@@ -2387,6 +2407,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** One line the closed group shows, so its state is read without opening it. */
   summaryOf(group: OverrideGroup): string {
     this.i18n.lang();
+    // A closed group still has to say why it blocks saving: its field error lives inside.
+    const error = this.groupError(group);
+    if (error) return error;
     const inherited = this.inherited();
     switch (group) {
       case 'timeLimit':
@@ -2447,6 +2470,21 @@ export class EntityEditorDialogComponent implements OnInit {
               count: this.itemEffects().length,
               total: ITEM_EFFECTS.length,
             });
+    }
+  }
+
+  /**
+   * Validation error of a closed configuration group, so its summary says why saving is blocked
+   * instead of leaving a disabled save with the message hidden inside the disclosure.
+   */
+  private groupError(group: OverrideGroup): string {
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitError();
+      case 'retries':
+        return this.retriesError();
+      default:
+        return '';
     }
   }
 
@@ -2937,30 +2975,14 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Groups of the tree the picker draws, narrowed by the search and the two filters. */
-  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() => {
-    const query = this.prerequisiteSearch().trim().toLowerCase();
-    const unit = this.prerequisiteUnit();
-    const kind = this.prerequisiteKind();
-    if (!query && unit === 'all' && kind === 'all') return this.rulePickerOptions().sections;
-    const keep = (section: PrerequisiteSection): PrerequisiteSection | null => {
-      const children = section.sections
-        .map(keep)
-        .filter((child): child is PrerequisiteSection => child !== null);
-      const nodes = section.nodes.filter(node => !query || node.name.toLowerCase().includes(query));
-      const matchesSelf = matchesPrerequisiteSection(section, query, kind);
-      if (!matchesSelf && children.length === 0 && nodes.length === 0) return null;
-      return {
-        element: section.element,
-        nodes: matchesSelf || children.length > 0 ? section.nodes : nodes,
-        sections: children,
-      };
-    };
-    const units =
-      unit === 'all'
-        ? this.rulePickerOptions().sections
-        : this.rulePickerOptions().sections.filter(section => section.element.id === unit);
-    return units.map(keep).filter((section): section is PrerequisiteSection => section !== null);
-  });
+  readonly filteredPrerequisiteSections = computed<readonly PrerequisiteSection[]>(() =>
+    filterPrerequisiteSections(
+      this.rulePickerOptions().sections,
+      this.prerequisiteSearch(),
+      this.prerequisiteUnit(),
+      this.prerequisiteKind(),
+    ),
+  );
 
   /** How many elements the current filters leave to pick, for the counter of the section. */
   readonly visiblePrerequisiteCount = computed(() =>
@@ -3647,28 +3669,4 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.difficultyOrigin() === 'own') return this.difficulty();
     return this.initialDifficulty() !== undefined ? null : undefined;
   }
-}
-
-/** Whether a section of the tree survives the search and the kind filter, ignoring its children. */
-function matchesPrerequisiteSection(
-  section: PrerequisiteSection,
-  query: string,
-  kind: PrerequisiteKindFilter,
-): boolean {
-  const byKind =
-    kind === 'all' ||
-    (kind === 'unit' && section.element.path === '') ||
-    (kind === 'subsection' && section.element.path !== '') ||
-    kind === 'node';
-  if (!byKind) return false;
-  return !query || section.element.name.toLowerCase().includes(query);
-}
-
-/** Elements a filtered tree offers: its sections plus every node they list, nested ones included. */
-function countPrerequisiteElements(sections: readonly PrerequisiteSection[]): number {
-  return sections.reduce(
-    (total, section) =>
-      total + 1 + section.nodes.length + countPrerequisiteElements(section.sections),
-    0,
-  );
 }

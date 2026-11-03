@@ -16,6 +16,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -72,6 +73,7 @@ interface IntroFact {
 export class ChallengeIntroPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
 
@@ -88,6 +90,9 @@ export class ChallengeIntroPageComponent {
   readonly entryItems = computed(() =>
     this.entryConfirmation() ? this.attempts.entryConfirmationItems() : [],
   );
+  readonly entryBlocked = computed(() =>
+    this.entryConfirmation() ? this.attempts.entryConfirmationBlocked() : [],
+  );
   /** A question left open when the page goes would keep every challenge locked. */
   private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
 
@@ -98,6 +103,8 @@ export class ChallengeIntroPageComponent {
   readonly nodeType = input<string>();
   readonly sectionId = input<string>();
   readonly livesPolicy = input<string>();
+  /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
+  readonly itemEffects = input<string>();
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
@@ -265,6 +272,7 @@ export class ChallengeIntroPageComponent {
     if (this.entryLocked()) return;
     const policy = this.livesPolicy();
     const sectionId = this.sectionId();
+    const itemsAllowed = this.data()?.itemsAllowed;
     const command: OpenAttemptCommand = {
       courseId: cohortId,
       nodeId,
@@ -275,6 +283,9 @@ export class ChallengeIntroPageComponent {
         ? (policy as LivesPolicy)
         : undefined,
       ...(this.isExam() ? { isExam: true } : {}),
+      ...nodeItemEffects(this.itemEffects()),
+      // The intro is on screen: the entry question does not read it again.
+      ...(typeof itemsAllowed === 'boolean' ? { itemsAllowed } : {}),
       // Recorded only once the student really enters, not when they decline the items question.
       entering: () => {
         // If this attempt spends the last life, the world explains it when the student comes back.
@@ -321,9 +332,20 @@ export class ChallengeIntroPageComponent {
   private formatDate(value: string): string {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
+    return this.regionalFormat.dateTime(date);
   }
+}
+
+/**
+ * The node's allowed item effects from the `itemEffects` query parameter: absent when the node
+ * does not restrict them, and an empty value when it allows none.
+ */
+function nodeItemEffects(value: string | undefined): { allowedItemEffects?: readonly string[] } {
+  if (value === undefined) return {};
+  return {
+    allowedItemEffects: value
+      .split(',')
+      .map(effect => effect.trim())
+      .filter(effect => effect !== ''),
+  };
 }

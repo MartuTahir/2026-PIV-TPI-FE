@@ -63,8 +63,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
-import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
-import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
 import {
@@ -81,6 +79,10 @@ import { TeachingOptionsService } from '../../../challenges/data-access/teaching
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import {
+  TechnologyPickRow,
+  technologyPickRows,
+} from '../../../challenges/practical-challenges/data-access/technology-pick';
 import { TechnologySelectionStore } from '../../../challenges/practical-challenges/data-access/technology-selection.store';
 import {
   WriteHttpError,
@@ -104,7 +106,9 @@ import {
   type ExecutionFunction,
   type TechnologyKind,
 } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
+import type { TechnologyBlockCode } from '../../../challenges/practical-challenges/data-access/selection-compatibility';
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
+import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
@@ -146,10 +150,8 @@ import {
   type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import {
-  prerequisiteOptionsForNewNode,
-  type PrerequisiteSection,
-} from '../../domain/prerequisite-options';
+import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
+import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options';
 import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
 import {
   AllowedItemsPickerComponent,
@@ -242,11 +244,17 @@ const TECHNOLOGY_KIND_ORDER: readonly TechnologyKind[] = [
 /** One technology as «Contenido» lists it: the pick, what it runs as and what it is for. */
 interface TechnologyRow {
   readonly value: string;
+  /** Catalog id a click toggles: next to Java, the SQL row toggles the H2 persistence. */
+  readonly toggleId: string;
+  /** Catalog id whose icon the row shows. */
+  readonly iconId: string;
   readonly label: string;
   readonly kind: TechnologyKind;
   /** Backend, frontend…; JavaScript shows its backend or frontend choice instead. */
   readonly kindLabel: string;
   readonly description: string;
+  /** Why the row cannot be picked right now; empty when it can. */
+  readonly reason: string;
   readonly picked: boolean;
   readonly disabled: boolean;
   /** The option alone, as the kit radio group takes it (a mutable list). */
@@ -280,8 +288,6 @@ const MAX_RECOVERED_LIVES = 3;
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 /** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
 const MAX_XP = 1000;
-/** Value of «No challenge» / «No unit» in the prerequisite selects: it empties the select. */
-const NO_PREREQUISITE = 'none';
 
 /** A large figure of the review: a value with its label. */
 interface ReviewStat {
@@ -361,10 +367,11 @@ const NOTHING_SAVED: Progress = {
     Icon3dComponent,
     LanguageCatalogNoticeComponent,
     PageComponent,
-    MultiSelectDropdownComponent,
+    PrerequisiteFinderComponent,
     NgTemplateOutlet,
     SearchableSelectComponent,
     TPipe,
+    TechnologyIconComponent,
     WebStackCatalogNoticeComponent,
     WebStackSelectorComponent,
   ],
@@ -441,7 +448,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
-  readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
+  /**
+   * The way back as an address with its query (`?roadmap=`) and its fragment, so it lands on the same
+   * unit and the course opens on the section the teacher was working in.
+   */
+  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
 
   // ---- Steps.
   readonly step = signal<ChallengeNodeStep>('challenge');
@@ -747,51 +758,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly prerequisiteById = computed(
     () => new Map(this.prerequisiteOptions().elements.map(element => [element.id, element])),
   );
-  /** The chosen challenges (nodes) and units, each in its own select; one rule holds both. */
+  /** The chosen challenges (nodes) and units, told apart for the review; one rule holds both. */
   readonly prerequisiteNodeIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'node'),
   );
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
-  );
-  /** «No challenge» first, then every node the rule can require, with the unit it lives in. */
-  readonly prerequisiteNodeOptions = computed<MultiSelectOption[]>(() => {
-    this.i18n.lang();
-    const options: MultiSelectOption[] = [
-      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noNode') },
-    ];
-    const walk = (sections: readonly PrerequisiteSection[]): void => {
-      for (const section of sections) {
-        for (const node of section.nodes) {
-          if (!node.blocked) {
-            options.push({ value: node.id, label: `${node.name} · ${section.element.name}` });
-          }
-        }
-        walk(section.sections);
-      }
-    };
-    walk(this.prerequisiteOptions().sections);
-    return options;
-  });
-  /** «No unit» first, then every unit or subsection the node can wait for. */
-  readonly prerequisiteUnitOptions = computed<MultiSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noUnit') },
-      ...this.prerequisiteOptions()
-        .elements.filter(element => element.kind === 'section' && !element.blocked)
-        .map(element => ({
-          value: element.id,
-          label: element.path ? `${element.path} › ${element.name}` : element.name,
-        })),
-    ];
-  });
-  /** What each select shows as chosen: «No challenge» / «No unit» while it holds nothing. */
-  readonly prerequisiteNodeSelection = computed(() =>
-    this.prerequisiteNodeIds().length ? this.prerequisiteNodeIds() : [NO_PREREQUISITE],
-  );
-  readonly prerequisiteUnitSelection = computed(() =>
-    this.prerequisiteUnitIds().length ? this.prerequisiteUnitIds() : [NO_PREREQUISITE],
   );
   /** What the student has to finish first, in the order it was chosen. */
   readonly prerequisiteSummary = computed(() => {
@@ -891,49 +863,111 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.practicalTypeOptions(),
   );
   /**
-   * The technologies the catalog offers today: one it cannot offer yet is left out (unless already
-   * picked, so it can be removed), so the teacher never reads why a technology is missing.
+   * The backend's reason for every catalog entry, so a row can say why it cannot be picked now.
+   * `null` means the technology can be picked.
    */
-  readonly practicalTechnologies = computed(() => {
-    const selection = this.form.selection;
-    const picked = selection.selection();
-    return selection
-      .options()
-      .filter(option => picked.includes(option.id) || selection.disabledReason(option) === null);
-  });
+  private readonly technologyReasons = computed<Readonly<Record<string, string | null>>>(() =>
+    Object.fromEntries(
+      this.form.selection
+        .options()
+        .map(option => [option.id, this.form.selection.disabledReason(option)]),
+    ),
+  );
+  /**
+   * The pick as rows, always derived from the current selection: SQL is one row that is a query
+   * exercise on its own and the H2 database of the project once Java is picked.
+   */
+  private readonly technologyPick = computed(() =>
+    technologyPickRows({
+      options: this.form.selection.options(),
+      selection: this.form.selection.selection(),
+      single: this.form.selection.singleTechnology(),
+      reasons: this.technologyReasons(),
+    }),
+  );
   /**
    * The technologies, one row each: the pick, what it runs as and what it is for. One the modality
-   * cannot take (a framework when it takes a single language) stays, disabled.
+   * cannot take (a framework when it takes a single language) stays, disabled, and one the catalog
+   * cannot offer today is left out (unless already picked, so it can be removed).
    */
-  private readonly technologyRowsAll = computed<TechnologyRow[]>(() => {
-    this.i18n.lang();
-    const picked = this.form.selection.selection();
-    const blocked = this.form.selection.notStandaloneIds();
-    return [...this.practicalTechnologies()]
+  readonly technologyRows = computed<TechnologyRow[]>(() =>
+    this.technologyPick()
+      .filter(row => row.group === 'application')
+      .filter(row => row.checked || this.technologyReasons()[row.id] == null)
       .sort((a, b) => TECHNOLOGY_KIND_ORDER.indexOf(a.kind) - TECHNOLOGY_KIND_ORDER.indexOf(b.kind))
-      .map(option => {
-        const disabled = blocked.includes(option.id) && !picked.includes(option.id);
-        const description = 'challengeNodeCreate.content.practical.technologies.' + option.id;
-        return {
-          value: option.id,
-          label: option.name,
-          kind: option.kind,
-          kindLabel: this.i18n.t('technologySelector.kind.' + option.kind),
-          description: this.i18n.has(description) ? this.i18n.t(description) : '',
-          picked: picked.includes(option.id),
-          disabled,
-          radio: [{ value: option.id, label: option.name, disabled }],
-        };
-      });
-  });
-  /** The languages and frameworks the challenge is written in. */
-  readonly technologyRows = computed(() =>
-    this.technologyRowsAll().filter(row => row.kind !== 'neutral'),
+      .map(row => this.technologyRowView(row)),
   );
-  /** A query (SQL): a challenge of its own, apart from the languages. */
-  readonly queryRows = computed(() =>
-    this.technologyRowsAll().filter(row => row.kind === 'neutral'),
+  /** The database of the pick: SQL, which next to Java is the H2 persistence of the project. */
+  readonly queryRows = computed<TechnologyRow[]>(() =>
+    this.technologyPick()
+      .filter(row => row.group === 'database')
+      .map(row => this.technologyRowView(row)),
   );
+  /**
+   * How one row reads: the name, what it runs as and what it is for. The SQL row next to Java is
+   * named and described as the H2 database, so the change is never silent.
+   */
+  private technologyRowView(row: TechnologyPickRow): TechnologyRow {
+    this.i18n.lang();
+    const option = this.form.selection.options().find(entry => entry.id === row.id);
+    const label = row.persistence
+      ? this.i18n.t('technologySelector.h2Name')
+      : row.kind === 'neutral'
+        ? this.i18n.t('technologySelector.sqlName')
+        : (option?.name ?? row.id);
+    const descriptionKey = row.persistence
+      ? 'technologySelector.h2Description'
+      : 'challengeNodeCreate.content.practical.technologies.' + row.id;
+    const blockedByModality =
+      this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
+    const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
+    const disabled = blockedByModality || blocked != null || row.state !== 'available';
+    return {
+      value: row.id,
+      toggleId: row.toggleId,
+      iconId: row.iconId,
+      label,
+      kind: row.kind,
+      kindLabel: this.i18n.t('technologySelector.kind.' + row.kind),
+      description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
+      reason: blockedByModality
+        ? ''
+        : row.state !== 'available'
+          ? this.technologyRowReason(row)
+          : blocked != null
+            ? this.blockReason(blocked)
+            : '',
+      picked: row.checked,
+      disabled,
+      radio: [{ value: row.id, label, disabled }],
+    };
+  }
+  /** Why the current pick leaves no room for the row, in words; empty when it does not. */
+  private blockReason(code: TechnologyBlockCode): string {
+    const key = `technologySelector.blocks.${code}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : '';
+  }
+  /** Why a row cannot be picked, in words; empty when it can or when the modality already said it. */
+  private technologyRowReason(row: TechnologyPickRow): string {
+    switch (row.state) {
+      case 'exclusive':
+        return this.i18n.t('technologySelector.sqlExclusive');
+      case 'needs-java':
+        return this.i18n.t(
+          row.kind === 'persistence'
+            ? 'technologySelector.h2NeedsJava'
+            : 'technologySelector.sqlNeedsJava',
+        );
+      case 'not-offered':
+        return this.i18n.t('technologySelector.notOffered');
+      case 'unavailable':
+        return row.reason
+          ? this.i18n.t('technologySelector.unavailableWithReason', { reason: row.reason })
+          : this.i18n.t('technologySelector.unavailable');
+      default:
+        return '';
+    }
+  }
   /** What the chosen modality asks of the teacher, under its select; empty when nothing to add. */
   readonly modalityHint = computed(() => {
     this.i18n.lang();
@@ -1568,21 +1602,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.prerequisiteIds.update(ids =>
       ids.includes(id) ? ids.filter(existing => existing !== id) : [...ids, id],
     );
-  }
-
-  /**
-   * A select of prerequisites changed. Ticking «No challenge» / «No unit» on its own empties that
-   * select; anything else keeps the real choices. The other select is left as it was.
-   */
-  pickPrerequisites(kind: 'node' | 'section', values: string[]): void {
-    const current = kind === 'node' ? this.prerequisiteNodeIds() : this.prerequisiteUnitIds();
-    const chosen = values.filter(value => value !== NO_PREREQUISITE);
-    const onlyNoneTicked =
-      values.includes(NO_PREREQUISITE) && current.length > 0 && chosen.length === current.length;
-    const kept = this.prerequisiteIds().filter(
-      id => this.prerequisiteById().get(id)?.kind !== kind,
-    );
-    this.prerequisiteIds.set([...kept, ...(onlyNoneTicked ? [] : chosen)]);
   }
 
   setSource(value: string): void {

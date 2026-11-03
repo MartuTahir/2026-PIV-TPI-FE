@@ -413,11 +413,24 @@ app-challenge-node-create-page .cn-tech-rows {
 
 app-challenge-node-create-page .cn-tech-row {
   display: grid;
-  grid-template-columns: 8.5rem 10.5rem minmax(0, 1fr);
+  grid-template-columns: 12rem 10.5rem minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
   min-height: 44px;
   padding: var(--space-1) var(--space-4);
+}
+
+/* The brand icon sits with the pick, so the row reads technology → what it runs as → what it is. */
+app-challenge-node-create-page .cn-tech-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-tech-pick generic-checkbox,
+app-challenge-node-create-page .cn-tech-pick generic-radio-group {
+  min-width: 0;
 }
 
 app-challenge-node-create-page .cn-tech-row + .cn-tech-row {
@@ -429,11 +442,25 @@ app-challenge-node-create-page .cn-tech-kind {
   align-items: center;
 }
 
+app-challenge-node-create-page .cn-tech-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 app-challenge-node-create-page .cn-tech-description {
   margin: 0;
   font-size: var(--fs-small);
   line-height: 1.45;
   color: var(--tpi-text-secondary);
+}
+
+/* Why the row cannot be picked right now, never only by colour or by a disabled control. */
+app-challenge-node-create-page .cn-tech-reason {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--tpi-warning);
 }
 
 @media (width <= 40rem) {
@@ -442,7 +469,7 @@ app-challenge-node-create-page .cn-tech-description {
     gap: var(--space-2);
   }
 
-  app-challenge-node-create-page .cn-tech-description {
+  app-challenge-node-create-page .cn-tech-copy {
     grid-column: 1 / -1;
   }
 }
@@ -952,5 +979,20 @@ app-challenge-node-create-page .cn-actions .cn-back {
     .grid2
     > .practical-only {
     grid-column: 1 / -1;
+  }
+}
+
+/* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
+@media (width >= 64rem) {
+  app-challenge-node-create-page .title-row {
+    position: relative;
+  }
+
+  app-challenge-node-create-page .title-row > .actions {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    justify-content: center;
   }
 }

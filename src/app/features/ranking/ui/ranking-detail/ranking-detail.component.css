@@ -157,3 +157,202 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* Character inspection sign: ink on the parchment of the host, ruled like the rows of the board.
+   The live avatar carries identity, no replacement initials. */
+.champion-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.champion-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The medal of the place, the one of the plates of the podium. */
+.champion-rank {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border: 3px solid var(--scene-wood-dark);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    var(--scene-gold-pale),
+    var(--scene-gold-mid) 50%,
+    var(--scene-gold-deep)
+  );
+  box-shadow: inset 0 -3px 4px var(--scene-shadow-soft);
+  color: var(--scene-wood-deep);
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.champion-identity ::ng-deep .tpi-t-title[data-level] {
+  font-family: var(--font-display);
+  font-size: var(--fs-title-1);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.champion-eyebrow,
+.champion-level small,
+.champion-section-head h3,
+.champion-resources dt {
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.champion-eyebrow {
+  margin: 0 0 var(--space-1);
+}
+
+/* The points on the gold of the own row of the board. */
+.champion-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 5px solid var(--scene-gold);
+  background: var(--scene-gold-light);
+  color: var(--scene-gold-ink);
+  font-weight: 700;
+}
+
+.champion-score > strong {
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.champion-score > :last-child {
+  margin-inline-start: auto;
+}
+
+.champion-level {
+  display: grid;
+  justify-items: center;
+}
+
+.champion-level small {
+  color: inherit;
+}
+
+.champion-level strong {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.champion-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block-end: var(--space-2);
+  margin-bottom: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.champion-section-head h3 {
+  margin: 0;
+}
+
+.champion-count {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.champion-private {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.champion-resources {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.champion-resources > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.champion-resources dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Many badges must not push the rest out: a compact grid, name under the art.
+   The description opens below on selecting one. */
+.champion-achievements ::ng-deep .grid {
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: var(--space-1);
+}
+
+.champion-achievements ::ng-deep .tpi-badge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  text-align: center;
+}
+
+.champion-achievements ::ng-deep .name {
+  font-size: var(--fs-micro);
+  line-height: 1.2;
+}
+
+.champion-achievements ::ng-deep .desc,
+.champion-achievements ::ng-deep .tpi-chips {
+  display: none;
+}
+
+.champion-badge-description {
+  padding: var(--space-3);
+  margin-top: var(--space-3);
+  border-inline-start: 3px solid var(--scene-gold);
+  background: var(--bg-surface);
+}
+
+.champion-badge-description p {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.champion-sheet:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}

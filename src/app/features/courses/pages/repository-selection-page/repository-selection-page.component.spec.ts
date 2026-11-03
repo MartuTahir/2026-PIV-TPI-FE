@@ -17,6 +17,7 @@ import {
   RepositorySelectionRules,
 } from '../../data-access/repository-selection.models';
 import { SectionsService } from '../../data-access/sections.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RepositorySelectionPageComponent } from './repository-selection-page.component';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -78,15 +79,24 @@ class ContentServiceStub {
   readonly publish = vi.fn(() => of(published('PUBLIC')));
 }
 
+const unitOf = { id: 'u1', courseSectionId: 's1' };
+
 describe('RepositorySelectionPageComponent', () => {
   let fixture: ComponentFixture<RepositorySelectionPageComponent>;
   let page: RepositorySelectionPageComponent;
   let service: ContentServiceStub;
   const toast = vi.fn();
+  const ensureOpen = vi.fn();
+  const addActivityAfterPrevious = vi.fn();
 
   beforeEach(async () => {
     service = new ContentServiceStub();
     toast.mockClear();
+    ensureOpen.mockClear();
+    addActivityAfterPrevious.mockReset();
+    addActivityAfterPrevious.mockImplementation(
+      (_unit: string, _node: unknown, onOk: () => void): void => onOk(),
+    );
     await TestBed.configureTestingModule({
       imports: [RepositorySelectionPageComponent],
       providers: [
@@ -110,6 +120,10 @@ describe('RepositorySelectionPageComponent', () => {
           useValue: { cohort: signal(null), canWrite: signal(true) },
         },
         { provide: ToastService, useValue: { show: toast, toasts: signal([]) } },
+        {
+          provide: RoadmapStore,
+          useValue: { sections: signal([unitOf]), ensureOpen, addActivityAfterPrevious },
+        },
       ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -173,6 +187,43 @@ describe('RepositorySelectionPageComponent', () => {
         's1',
       );
       expect(toast).toHaveBeenCalled();
+      expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
+    });
+
+    it('creates the reading node of the repository it publishes, so it is never loose', () => {
+      host();
+      page.title.set('TP final');
+      page.url.set('https://github.com/utn/tp');
+      page.loadPreview();
+
+      page.save();
+
+      expect(addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(addActivityAfterPrevious.mock.calls[0]?.[0]).toBe('u1');
+      expect(addActivityAfterPrevious.mock.calls[0]?.[1]).toEqual({
+        name: 'TP',
+        type: 'theory',
+        isMandatory: true,
+        contentId: 'k1',
+      });
+      expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
+    });
+
+    it('says so when the node could not be created, and still leaves', () => {
+      host();
+      page.title.set('TP final');
+      page.url.set('https://github.com/utn/tp');
+      page.loadPreview();
+      addActivityAfterPrevious.mockImplementation(
+        (_unit: string, _node: unknown, _ok: () => void, onError: () => void): void => onError(),
+      );
+
+      page.save();
+
+      expect(toast).toHaveBeenCalledWith(
+        expect.stringContaining('no se pudo crear su nodo'),
+        expect.objectContaining({ tone: 'danger' }),
+      );
       expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
     });
 

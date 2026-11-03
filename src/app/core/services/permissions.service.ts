@@ -147,12 +147,20 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The maximum of trusted devices of the signed-in organization. */
+  manageOrganizationTrustedDevices: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
    */
   viewAlerts: ['ADMIN', 'GESTOR'],
+  /**
+   * Sending a manual notice to students (`POST /reports/alerts/manual`, `backoffice.alerts.write`).
+   * The backend lets ADMIN and PROFESSOR through (`legacyRoles`) and checks that the teacher
+   * teaches the course, so the button only shows to the accounts that can use it.
+   */
+  sendStudentNotices: ['ADMIN', 'PROFESSOR'],
   /**
    * The administrative audit history (Backoffice `GET /backoffice/audit`, `backoffice.audit.read`,
    * organization scope, ADMIN pack). It used to ride on the platform access capability, which never
@@ -232,8 +240,10 @@ const RULES = {
   startInstitutionalCalibration: ['ADMIN'],
   /**
    * Publishing/scheduling terms-of-service versions (Users `/admin/legal/terms-versions`:
-   * `users.legal-terms.read` to list, `users.legal-terms.write` to change); GESTOR has no access
-   * at all (DEC-T07), so the ADMIN role stays on top of the codes.
+   * `users.legal-terms.read` to list, `users.legal-terms.write` to change). The terms are
+   * platform-wide, so this is a platform capability (in `PLATFORM_CAPABILITIES`): a platform
+   * account holding the codes gets it and an organization session never does. The role table
+   * entry only completes the record; a platform account has no usable role.
    */
   manageTerms: ['ADMIN'],
   /**
@@ -333,6 +343,8 @@ const RULES = {
   viewOwnWallet: ['STUDENT'],
   /** The surveys a student answers after a course closes (`course.surveys.respond`). */
   respondSurveys: ['STUDENT'],
+  /** Roadmap POST /nodes/{nodeId}/read requires roadmap.student-progress.write; ADMIN has no own progress. */
+  markContentRead: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
   viewOwnAttempts: ['STUDENT'],
   /**
@@ -430,6 +442,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'manageBasePacks',
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
+  'manageTerms',
 ];
 
 /**
@@ -446,7 +459,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAiRubricTemplates',
   'authorInstitutionalRubric',
   'editGlobalConfig',
-  'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
@@ -566,6 +578,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
   respondSurveys: ['course.surveys.respond'],
+  markContentRead: ['roadmap.student-progress.write'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
@@ -583,10 +596,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  sendStudentNotices: ['backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],

@@ -479,8 +479,21 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       });
       const results = emitted(component);
 
-      expect(text()).toContain('Esta regla tiene grupos');
+      expect(text()).toContain('Esta regla incluye grupos o nodos');
       expect(text()).toContain('Unidad 1 y (Unidad 2 o Unidad 3)');
+      expect(xpInput()).toBeNull();
+      component.save();
+      expect(results).toEqual([]);
+    });
+
+    it('shows typed node leaves but never rewrites the saved unit rule', () => {
+      const component = openUnit({
+        rule: { op: 'AND', operands: [{ elementId: 'u1', elementType: 'NODE' }] },
+      });
+      const results = emitted(component);
+
+      expect(text()).toContain('Esta regla incluye grupos o nodos');
+      expect(text()).toContain('Unidad 1');
       expect(xpInput()).toBeNull();
       component.save();
       expect(results).toEqual([]);

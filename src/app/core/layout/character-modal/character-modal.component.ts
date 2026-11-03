@@ -10,10 +10,13 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../a11y/overlay-focus.directive';
 import { AuthService } from '../../auth/auth.service';
-import { TPipe } from '../../i18n';
+import { I18nPort, TPipe } from '../../i18n';
+import { ToastService } from '../../services/toast.service';
+import { UserCapabilitiesService } from '../../services/user-capabilities.service';
 import {
   type AvatarModularConfig,
   sanitizeModularConfig,
@@ -21,10 +24,11 @@ import {
 import { AvatarModularService } from '../../../features/harbor/data-access/avatar-modular.service';
 import { HarborAvatarHudComponent } from '../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-preview/mentor-preview.component';
+import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
 
 /**
  * Rapid-access character editor modal allowing teachers (and authorized users)
- * to customize their avatar look, class, equipment and pets from anywhere.
+ * to customize their avatar look, class, equipment, pets and wandering dialogue from anywhere.
  */
 @Component({
   selector: 'app-character-modal',
@@ -54,6 +58,9 @@ import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-prev
           class="character-modal-hud"
           [embedded]="true"
           [config]="draft()"
+          [showDialogues]="canEditDialogues()"
+          [dialogues]="draftDialogues()"
+          (dialoguesChange)="updateDialogues($event)"
           (configChange)="updateDraft($event)"
         >
           @if (open()) {
@@ -67,31 +74,25 @@ import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-prev
             />
           }
         </app-harbor-avatar-hud>
-      </div>
-
-      <div footer class="character-modal-footer">
-        <div class="character-modal-feedback" role="status">
+        <div class="character-modal-footer">
           @if (applied()) {
-            <svg
-              class="tpi-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-            <span>{{ 'worldMenu.avatarApplied' | t }}</span>
+            <span class="character-modal-applied" role="status" aria-live="polite">
+              {{ 'worldMenu.avatarApplied' | t }}
+            </span>
           }
-        </div>
-        <div class="character-modal-actions">
-          <generic-button size="sm" variant="secondary" (click)="close()">
-            {{ 'common.actions.close' | t }}
+          <generic-button
+            [variant]="'secondary'"
+            (click)="close()"
+            [attr.aria-label]="'common.actions.cancel' | t"
+          >
+            {{ 'common.actions.cancel' | t }}
           </generic-button>
-          <generic-button size="sm" variant="primary" [disabled]="!dirty()" (click)="save()">
+          <generic-button
+            [variant]="'primary'"
+            [disabled]="!dirty()"
+            (click)="save()"
+            [attr.aria-label]="'worldMenu.saveAvatar' | t"
+          >
             {{ 'worldMenu.saveAvatar' | t }}
           </generic-button>
         </div>
@@ -104,8 +105,18 @@ export class CharacterModalComponent {
   readonly avatarChanged = output<void>();
 
   protected readonly avatars = inject(AvatarModularService);
+  protected readonly professorCharacter = inject(ProfessorCharacterService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly capabilities = inject(UserCapabilitiesService, { optional: true });
+
+  protected readonly canEditDialogues = computed(() => {
+    if (this.capabilities?.has('roadmap.mentor.write')) return true;
+    const role = (this.auth.currentUser()?.role ?? '').replace(/^ROLE_/, '').toUpperCase();
+    return ['PROFESSOR', 'GESTOR', 'ADMIN'].includes(role);
+  });
 
   protected readonly name = computed(() => {
     const user = this.auth.currentUser();
@@ -116,34 +127,93 @@ export class CharacterModalComponent {
     sanitizeModularConfig(this.avatars.read()),
   );
   protected readonly saved = signal<AvatarModularConfig>(this.draft());
+  protected readonly draftDialogues = signal<string[]>([]);
+  protected readonly savedDialogues = signal<string[]>([]);
   protected readonly loaded = signal(false);
   protected readonly applied = signal(false);
 
-  readonly dirty = computed(() => JSON.stringify(this.saved()) !== JSON.stringify(this.draft()));
+  readonly dirty = computed(() => {
+    const avatarChanged = JSON.stringify(this.saved()) !== JSON.stringify(this.draft());
+    const dialoguesChanged =
+      this.canEditDialogues() &&
+      JSON.stringify(this.savedDialogues()) !== JSON.stringify(this.draftDialogues());
+    return avatarChanged || dialoguesChanged;
+  });
 
   constructor() {
     effect(() => {
       if (this.open()) {
         this.applied.set(false);
-        void this.avatars
-          .load()
-          .then(() => {
-            if (this.destroyRef.destroyed) return;
-            const config = sanitizeModularConfig(this.avatars.read());
-            this.saved.set(config);
-            if (!this.dirty()) this.draft.set(config);
-            this.loaded.set(true);
-          })
-          .catch(() => {
-            if (!this.destroyRef.destroyed) this.loaded.set(true);
-          });
+        void this.loadCharacter();
       }
     });
+  }
+
+  private async loadCharacter(): Promise<void> {
+    try {
+      await this.avatars.load();
+      if (this.destroyRef.destroyed) return;
+      const localConfig = sanitizeModularConfig(this.avatars.read());
+      this.saved.set(localConfig);
+      if (!this.dirty()) {
+        this.draft.set(localConfig);
+      }
+
+      if (this.canEditDialogues()) {
+        const defaultFirstLine = this.getDefaultGreeting();
+        const profData = await firstValueFrom(this.professorCharacter.getMyCharacter()).catch(
+          () => null,
+        );
+        if (this.destroyRef.destroyed) return;
+
+        if (profData) {
+          if (profData.avatar) {
+            const remoteConfig = sanitizeModularConfig(profData.avatar);
+            this.saved.set(remoteConfig);
+            if (!this.dirty()) {
+              this.draft.set(remoteConfig);
+            }
+          }
+          const dialogues =
+            profData.dialogues && profData.dialogues.length > 0
+              ? profData.dialogues
+              : [defaultFirstLine];
+          this.savedDialogues.set([...dialogues]);
+          if (!this.dirty()) {
+            this.draftDialogues.set([...dialogues]);
+          }
+        } else {
+          this.savedDialogues.set([defaultFirstLine]);
+          if (!this.dirty()) {
+            this.draftDialogues.set([defaultFirstLine]);
+          }
+        }
+      } else {
+        this.savedDialogues.set([]);
+        this.draftDialogues.set([]);
+      }
+      this.loaded.set(true);
+    } catch {
+      if (!this.destroyRef.destroyed) this.loaded.set(true);
+    }
   }
 
   protected updateDraft(config: AvatarModularConfig): void {
     this.draft.set(sanitizeModularConfig(config));
     this.applied.set(false);
+  }
+
+  protected updateDialogues(dialogues: string[]): void {
+    this.draftDialogues.set(dialogues);
+    this.applied.set(false);
+  }
+
+  private getDefaultGreeting(): string {
+    const profName = this.name();
+    if (profName) {
+      return this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: profName }) ?? '';
+    }
+    return this.i18n.t('courses.harbor.hud.defaultGreeting') ?? '';
   }
 
   save(): void {
@@ -152,8 +222,34 @@ export class CharacterModalComponent {
     this.draft.set(config);
     this.saved.set(config);
     this.avatars.flush();
-    this.applied.set(true);
     this.avatarChanged.emit();
+
+    if (!this.canEditDialogues()) {
+      this.applied.set(true);
+      return;
+    }
+
+    const dialoguesToSave = this.draftDialogues()
+      .map(d => d.trim())
+      .filter(Boolean);
+    const fallbackDialogues =
+      dialoguesToSave.length > 0 ? dialoguesToSave : [this.getDefaultGreeting()];
+    this.draftDialogues.set(fallbackDialogues);
+
+    this.professorCharacter.saveMyCharacter(config, fallbackDialogues).subscribe({
+      next: () => {
+        this.savedDialogues.set([...fallbackDialogues]);
+        this.applied.set(true);
+      },
+      error: () => {
+        this.toast.error(
+          this.i18n.t('courses.harbor.hud.saveFailed') ??
+            this.i18n.t('common.errors.generic') ??
+            // i18n-exempt: fallback toast error
+            'Error al guardar',
+        );
+      },
+    });
   }
 
   handleOpenChange(isOpen: boolean): void {
@@ -167,6 +263,7 @@ export class CharacterModalComponent {
   close(): void {
     this.open.set(false);
     this.draft.set(this.saved());
+    this.draftDialogues.set([...this.savedDialogues()]);
     this.applied.set(false);
   }
 }

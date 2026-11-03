@@ -16,6 +16,7 @@ export type NpcKind = 'alien' | 'astronaut' | 'mech' | 'adventurer';
 export interface NpcCharacter {
   /** Dictionary key of its name. */
   name: string;
+  displayName?: string;
   kind: NpcKind;
   /** File in the space decoration folder (gltf/decoration/space/); empty for an adventurer. */
   file: string;

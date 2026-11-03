@@ -1,5 +1,4 @@
 import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ApplicationRef,
@@ -46,13 +45,14 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../../core/http';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { withFragment } from '../../../../core/utils/with-fragment';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
 import type {
@@ -119,6 +119,7 @@ import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
   prerequisitesOf,
+  ruleElementNames,
   type RuleCandidate,
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
@@ -1113,7 +1114,7 @@ export class RoadmapSectionNodesComponent {
     }
     let rule: string;
     if (combined) {
-      const names = new Map(prerequisites.map(p => [p.id, p.name]));
+      const names = ruleElementNames(this.store.sections());
       rule = describeRuleTree(
         combined,
         id => names.get(id) ?? id,
@@ -1248,9 +1249,7 @@ export class RoadmapSectionNodesComponent {
     }
     const combined = combinedRuleOf(node);
     if (combined) {
-      const names = new Map(
-        activitiesOf(this.store.sections()).map(activity => [activity.id, activity.name]),
-      );
+      const names = ruleElementNames(this.store.sections());
       parts.push(
         describeRuleTree(
           combined,
@@ -1506,22 +1505,34 @@ export class RoadmapSectionNodesComponent {
    * and leaves the content for last. It comes back here with the node already created.
    */
   addChallenge(): void {
-    this.ensureUnit(unit => {
-      const cohortId = this.store.courseCohortId();
-      if (!cohortId) return;
-      const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
-      void this.router.navigate(
-        [
-          '/courses',
-          cohortId,
-          'general',
-          ...(courseSectionId ? ['sections', courseSectionId] : []),
-          'challenge',
-          'new',
-        ],
-        { queryParams: { nodeUnitId: unit.id, returnUrl: this.router.url } },
-      );
-    });
+    this.ensureUnit(unit => this.openCreationPage('challenge', unit.id));
+  }
+
+  /**
+   * Leaves for the creation page of a node (challenge or content): the same page shell for both,
+   * with the unit and the way back in the query. It comes back here with the node created.
+   */
+  private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) return;
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unitId,
+          // Back to the section the teacher was in, not to the top of the course.
+          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
+        },
+      },
+    );
   }
 
   /**
@@ -1716,12 +1727,13 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» opens the node dialog in this section or subsection.
+   * «Añadir contenido → Actividad o recurso» opens the content creation page for this section or
+   * subsection.
    * A missing roadmap zone is created or synchronized first, so the page never falls back to the
    * separate resources screen.
    */
   addContent(): boolean {
-    this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
+    this.ensureUnit(unit => this.openCreationPage('content', unit.id));
     return true;
   }
 
@@ -1902,7 +1914,7 @@ export class RoadmapSectionNodesComponent {
     // so that refusal is not worth a toast.
     return this.challenges
       .getChallengeVersions(challengeId, {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         map(versions => challengeDefaultsOf(versions[0])),
@@ -1918,7 +1930,7 @@ export class RoadmapSectionNodesComponent {
     return this.challenges
       .getOwnChallenges(
         { status: 'PUBLISHED', size: CATALOG_PAGE_SIZE },
-        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
@@ -1976,7 +1988,7 @@ export class RoadmapSectionNodesComponent {
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
     // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
-    const quiet = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const quiet = { context: skipErrorToast() };
     this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }, quiet).subscribe({
       next: page => {
         const challenge = page.content.find(c => c.id === created.challengeId);

@@ -21,6 +21,12 @@
   margin-inline: auto;
 }
 
+/* As a page it uses the whole width: the tree and what is chosen sit side by side. */
+:host(:not(.embedded)) .page {
+  max-width: none;
+  margin-inline: 0;
+}
+
 .callout-actions {
   display: flex;
   gap: var(--space-2);

@@ -176,7 +176,7 @@
 
 .prize-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: var(--space-2);
   min-height: 2rem;
@@ -223,4 +223,37 @@
 .preview-prizes-summary:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
+}
+
+.prize-probability {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Average value of a draw, once the rarities step has weights that can be drawn. */
+.preview-average {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.average-label {
+  color: var(--tpi-text-secondary);
+}
+
+.average-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.average-detail {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
 }

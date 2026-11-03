@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { TrustedDevice, TrustedDevicesApi } from '../../data-access/trusted-devices.api';
+import {
+  TrustedDevice,
+  TrustedDevicesApi,
+  TrustedDevicesList,
+} from '../../data-access/trusted-devices.api';
 import { TrustedDevicesPanelComponent } from './trusted-devices-panel.component';
 
 function problem(slug: string, status = 404): ApiError {
@@ -46,10 +51,25 @@ interface PanelInternals {
   revokeAll(): void;
 }
 
+const LIST: TrustedDevicesList = { maxDevices: 5, trimmed: 0, items: [DEVICE] };
+
 describe('TrustedDevicesPanelComponent', () => {
+  /** Stand-in for the `HttpResourceRef` of the list: a failed read drops the value, like the real one. */
+  const value = signal<TrustedDevicesList | undefined>(undefined);
+  const error = signal<unknown>(undefined);
+  const isLoading = signal(false);
+  const reload = vi.fn<() => void>();
+  const resource = {
+    value,
+    error,
+    isLoading,
+    hasValue: (): boolean => value() !== undefined && !error(),
+    reload,
+  };
+
   let fixture: ComponentFixture<TrustedDevicesPanelComponent>;
   let api: {
-    list: ReturnType<typeof vi.fn>;
+    listResource: ReturnType<typeof vi.fn>;
     revoke: ReturnType<typeof vi.fn>;
     revokeAll: ReturnType<typeof vi.fn>;
     rename: ReturnType<typeof vi.fn>;
@@ -72,8 +92,12 @@ describe('TrustedDevicesPanelComponent', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    value.set(LIST);
+    error.set(undefined);
+    isLoading.set(false);
+    reload.mockReset();
     api = {
-      list: vi.fn(() => of({ maxDevices: 5, trimmed: 0, items: [DEVICE] })),
+      listResource: vi.fn(() => resource),
       revoke: vi.fn(() => of(undefined)),
       revokeAll: vi.fn(() => of(undefined)),
       rename: vi.fn((id: string, name: string | null) => of({ ...DEVICE, id, name })),
@@ -89,39 +113,66 @@ describe('TrustedDevicesPanelComponent', () => {
   });
 
   it('hides the whole section when the administrator sets the limit to zero', () => {
-    api.list.mockReturnValue(of({ maxDevices: 0, trimmed: 0, items: [] }));
+    value.set({ maxDevices: 0, trimmed: 0, items: [] });
     create();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-trusted-devices-card'),
     ).toBeNull();
   });
 
-  it('loads the list on start', () => {
+  it('shows the list the resource answered', () => {
     create();
 
     expect(panel().list()?.items).toHaveLength(1);
+    expect(panel().loadFailed()).toBe(false);
+    expect(api.listResource).toHaveBeenCalledOnce();
+  });
+
+  it('has nothing to show and no failure while the first read is loading', () => {
+    value.set(undefined);
+    isLoading.set(true);
+    create();
+
+    expect(panel().list()).toBeNull();
     expect(panel().loadFailed()).toBe(false);
   });
 
   it('marks the first read as failed and retries on request', () => {
-    api.list.mockReturnValueOnce(throwError(() => problem('service-unavailable', 503)));
+    value.set(undefined);
+    error.set(problem('service-unavailable', 503));
     create();
     expect(panel().loadFailed()).toBe(true);
+    expect(toast.warning).not.toHaveBeenCalled();
+    reload.mockImplementation(() => {
+      error.set(undefined);
+      value.set(LIST);
+    });
 
     panel().reload();
 
+    expect(reload).toHaveBeenCalledOnce();
     expect(panel().loadFailed()).toBe(false);
     expect(panel().list()).not.toBeNull();
   });
 
-  it('keeps the list when a later refresh fails', () => {
+  it('keeps the list and warns when a later refresh fails', () => {
     create();
-    api.list.mockReturnValueOnce(throwError(() => problem('service-unavailable', 503)));
 
-    panel().reload();
+    value.set(undefined);
+    error.set(problem('service-unavailable', 503));
+    fixture.detectChanges();
 
     expect(panel().loadFailed()).toBe(false);
     expect(panel().list()?.items).toHaveLength(1);
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('actualiz'));
+  });
+
+  it('shows the new list when a refresh answers with other data', () => {
+    create();
+
+    value.set({ ...LIST, items: [DEVICE, { ...DEVICE, id: 'd2', current: false }] });
+
+    expect(panel().list()?.items).toHaveLength(2);
   });
 
   it('revokes one device, confirms with a toast and reloads', () => {
@@ -131,7 +182,7 @@ describe('TrustedDevicesPanelComponent', () => {
 
     expect(api.revoke).toHaveBeenCalledWith('d1');
     expect(toast.success).toHaveBeenCalledWith('Dispositivo revocado');
-    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledOnce();
     expect(panel().busy()).toBe(false);
   });
 
@@ -142,7 +193,7 @@ describe('TrustedDevicesPanelComponent', () => {
 
     expect(api.revokeAll).toHaveBeenCalledOnce();
     expect(toast.success).toHaveBeenCalledWith('Dispositivos revocados');
-    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('tells the person the device was already gone and reloads on a 404', () => {
@@ -153,7 +204,7 @@ describe('TrustedDevicesPanelComponent', () => {
 
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('ya no estaba'));
     expect(toast.error).not.toHaveBeenCalled();
-    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('shows an error toast and leaves the list intact on any other failure', () => {
@@ -164,7 +215,7 @@ describe('TrustedDevicesPanelComponent', () => {
 
     expect(toast.error).toHaveBeenCalledOnce();
     expect(toast.success).not.toHaveBeenCalled();
-    expect(api.list).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
     expect(panel().list()?.items).toHaveLength(1);
     expect(panel().busy()).toBe(false);
   });
@@ -180,7 +231,7 @@ describe('TrustedDevicesPanelComponent', () => {
     expect(panel().editingId()).toBeNull();
     expect(panel().renameBusy()).toBe(false);
     expect(toast.success).toHaveBeenCalledWith('Nombre guardado');
-    expect(api.list).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('clears the name by sending null', () => {
@@ -213,7 +264,7 @@ describe('TrustedDevicesPanelComponent', () => {
 
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('ya no estaba'));
     expect(panel().editingId()).toBeNull();
-    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('shows an error toast and leaves the row as it was on any other failure', () => {

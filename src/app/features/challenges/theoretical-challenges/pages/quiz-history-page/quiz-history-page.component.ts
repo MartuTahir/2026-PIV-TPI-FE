@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { AppDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -63,7 +63,7 @@ function personName(person: CohortParticipant): string {
 @Component({
   selector: 'app-quiz-history-page',
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     GenericButton,
     GenericButtonStyle,
@@ -99,7 +99,7 @@ function personName(person: CohortParticipant): string {
                 [summary]="operation(entry.operation)"
               >
                 <p>{{ actorLine(entry) }}</p>
-                <p>{{ entry.occurredAt | date: 'medium' }}</p>
+                <p>{{ entry.occurredAt | appDateTime }}</p>
                 <p>{{ detail(entry) }}</p>
                 @for (line of pointLines(entry); track $index) {
                   <p class="point-change">{{ line }}</p>

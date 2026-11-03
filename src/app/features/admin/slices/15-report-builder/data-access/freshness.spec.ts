@@ -99,15 +99,14 @@ describe('formatCutoff', () => {
     expect(formatCutoff('not-a-date')).toBeNull();
   });
 
-  it('formats the instant as dd/MM/yyyy HH:mm in the local timezone', () => {
-    const instance = new Date('2026-10-01T12:00:00Z');
-    const pad = (value: number): string => String(value).padStart(2, '0');
-    const expected = `${pad(instance.getDate())}/${pad(instance.getMonth() + 1)}/${instance.getFullYear()} ${pad(
-      instance.getHours(),
-    )}:${pad(instance.getMinutes())}`;
+  it('usesTheRegionalFormatterForAValidInstant', () => {
+    const formatter = { dateTime: (): string => '01/10/2026 09:00' };
 
-    expect(formatCutoff('2026-10-01T12:00:00Z')).toBe(expected);
-    expect(formatCutoff('2025-01-05T23:05:00')).toMatch(/^05\/01\/\d{4} \d{2}:05$/);
+    expect(formatCutoff('2026-10-01T12:00:00Z', formatter)).toBe('01/10/2026 09:00');
+  });
+
+  it('usesTheCentralDefaultWhenNoFormatterIsSupplied', () => {
+    expect(formatCutoff('2026-10-01T12:00:00Z')).toBe('01/10/2026 09:00');
   });
 });
 

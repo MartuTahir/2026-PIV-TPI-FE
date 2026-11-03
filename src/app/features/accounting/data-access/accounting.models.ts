@@ -192,6 +192,8 @@ export interface CourseBalance {
   coins: number;
   lives: number;
   maxLives: number;
+  /** Lives held by open attempts: they are the student's, but they cannot be played. */
+  reservedLives?: number;
 }
 
 /**
