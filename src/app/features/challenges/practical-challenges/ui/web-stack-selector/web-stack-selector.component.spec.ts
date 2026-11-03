@@ -75,6 +75,35 @@ describe('WebStackSelectorComponent', () => {
     return Array.from((target.nativeElement as HTMLElement).querySelectorAll('img'));
   }
 
+  /** The block that carries the size of the cards. */
+  function section(): HTMLElement {
+    const found = root().querySelector<HTMLElement>('section');
+    if (!found) throw new Error('no selector block');
+    return found;
+  }
+
+  /** The one grid the whole group shares. */
+  function grid(): HTMLElement {
+    const found = root().querySelector<HTMLElement>('fieldset.cards');
+    if (!found) throw new Error('no cards grid');
+    return found;
+  }
+
+  /** Style the browser resolved for an element of the group. */
+  function styleOf(element: HTMLElement): CSSStyleDeclaration {
+    return getComputedStyle(element);
+  }
+
+  /** A media query cannot narrow a track list: only a declared rule lays the cards out. */
+  function tracksOf(element: HTMLElement): string {
+    return styleOf(element).gridTemplateColumns.replaceAll(' ', '');
+  }
+
+  function setSize(size: 'md' | 'sm'): void {
+    fixture.componentRef.setInput('size', size);
+    fixture.detectChanges();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WebStackSelectorComponent],
@@ -333,6 +362,71 @@ describe('WebStackSelectorComponent', () => {
     expect(group).not.toBeNull();
     expect(group?.querySelector('legend')?.textContent?.trim()).toBe('Stack del backend');
     expect(root().querySelector('h3')?.textContent?.trim()).toBe('Stack del backend');
+  });
+
+  describe('compact size', () => {
+    it('keeps the wizard card as it is at the default size', () => {
+      expect(section().classList.contains('sm')).toBe(false);
+      expect(imagesOf()[0]?.getAttribute('width')).toBe('32');
+      expect(imagesOf()[0]?.getAttribute('height')).toBe('32');
+      expect(cardOf(radios()[1]).textContent).toContain('Java · JPA + H2 en memoria');
+    });
+
+    it('draws one compact row per card when the dialog asks for the small size', () => {
+      setSize('sm');
+
+      expect(section().classList.contains('sm')).toBe(true);
+      for (const image of imagesOf()) {
+        expect(image.getAttribute('width')).toBe('24');
+        expect(image.getAttribute('height')).toBe('24');
+      }
+      // The framework names the card and already implies the language, so the row keeps
+      // the persistence only.
+      const card = cardOf(radios()[1]);
+      expect(card.querySelector('.name')?.textContent?.trim()).toBe('Spring Boot');
+      expect(card.querySelector('.blurb')?.textContent?.trim()).toBe('JPA + H2 en memoria');
+      expect(card.textContent).not.toContain('Java ·');
+    });
+
+    it('leaves the second line out when the stack has no database', () => {
+      fixture.componentRef.setInput('stacks', [{ ...SPRING, persistence: 'none' }]);
+      setSize('sm');
+
+      const card = cardOf(radios()[1]);
+      expect(card.textContent).toContain('Spring Boot');
+      expect(card.querySelector('.blurb')).toBeNull();
+      // With nothing to describe, the radio is not pointed at an empty node.
+      expect(radios()[1]?.getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('lays the whole group out in two columns of rows, whatever the width', () => {
+      // jsdom applies only the rules that are not behind a media query, so a size that
+      // still relied on a viewport breakpoint could not resolve these values.
+      setSize('sm');
+
+      expect(styleOf(grid()).gridAutoFlow).toBe('row');
+      expect(tracksOf(grid())).toBe('repeat(2,minmax(0,1fr))');
+      expect(styleOf(cardOf(radios()[0])).minHeight).toBe('40px');
+    });
+
+    it('keeps the labelled group, the single tab stop and the arrow keys in the compact size', () => {
+      const chosen: (string | null)[] = [];
+      component.chosen.subscribe(id => chosen.push(id));
+      setSize('sm');
+      fixture.componentRef.setInput('value', 'java-spring-boot-h2');
+      fixture.detectChanges();
+
+      expect(grid().querySelector('legend')?.textContent?.trim()).toBe('Stack del backend');
+      expect(radios().map(radio => radio.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
+      expect(describedTextOf(radios()[2])).toContain('Al stack le falta la plantilla verificada.');
+
+      radios()[1]?.focus();
+      radios()[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(chosen).toEqual([null]);
+      expect(document.activeElement).toBe(radios()[0]);
+    });
   });
 
   it('keeps a stack that contradicts the pick visible, disabled and with its reason', () => {

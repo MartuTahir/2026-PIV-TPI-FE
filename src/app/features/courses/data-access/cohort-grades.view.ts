@@ -1,3 +1,4 @@
+import { formatPlatformNumber, numberSeparators } from '../../../core/format';
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
 import {
   CourseGradeBreakdown,
@@ -208,10 +209,8 @@ export function filterGradebookRows(
 }
 
 /** Score as shown to people: Motor's 0-100 scale, at most one decimal, in the active locale. */
-export function formatGradeScore(score: number | null, locale: string): string | null {
-  return score === null
-    ? null
-    : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score);
+export function formatGradeScore(score: number | null, locale?: string): string | null {
+  return score === null ? null : formatPlatformNumber(score, '1.0-1', locale);
 }
 
 /** Challenge ids and the mandatory subset Motor needs to grade exactly the cohort's columns. */
@@ -248,11 +247,12 @@ export interface GradebookCsvLabels {
   courseStatus: Record<CourseGradeStatus, string>;
 }
 
-/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
-const CSV_SEPARATOR = ';';
-
-const csvField = (value: string): string =>
-  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/**
+ * One CSV field, quoted when it holds the active delimiter (`;` in es-AR, `,` in en-US), a quote
+ * or a line break, so a name such as "Doe, Jane" stays in a single cell.
+ */
+const csvField = (value: string, delimiter: string): string =>
+  value.includes(delimiter) || /["\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
@@ -279,9 +279,12 @@ export function gradebookCsv(
     formatGradeScore(row.finalScore, locale) ?? '',
     labels.courseStatus[row.status],
   ]);
+  const delimiter: string = numberSeparators(locale).csvDelimiter;
   return (
     '﻿' +
-    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
+    [header, ...lines]
+      .map(line => line.map(value => csvField(value, delimiter)).join(delimiter))
+      .join('\r\n') +
     '\r\n'
   );
 }

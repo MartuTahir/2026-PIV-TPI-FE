@@ -21,6 +21,13 @@ export type DateInput = string | number | Date | null | undefined;
 /** A value a number formatter accepts; a numeric text is read as a number. */
 export type NumberInput = number | string | null | undefined;
 
+/** Separator characters of a number format and its matching CSV delimiter. */
+export interface NumberSeparators {
+  readonly thousand: string;
+  readonly decimal: string;
+  readonly csvDelimiter: string;
+}
+
 /** Letters of the time part of a SYS-03 pattern. */
 const TIME_LETTERS = /[Hhmsa]/;
 
@@ -47,33 +54,25 @@ export function storedDayOf(value: DateInput): string | null {
 /**
  * Locale the formatters can use: Angular only has data for the `SUPPORTED_NUMBER_LOCALES`
  * (any other one throws NG0701), so anything else falls back to the platform default.
+ * Languages 'es' and 'en' normalize to 'es-AR' and 'en-US'.
  */
 export function supportedLocale(locale: string | null | undefined): SystemNumberLocale {
+  if (locale === 'es' || locale === 'es-AR') return 'es-AR';
+  if (locale === 'en' || locale === 'en-US') return 'en-US';
   return (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(locale)
     ? (locale as SystemNumberLocale)
     : DEFAULT_SYSTEM_SETTINGS.numberLocale;
 }
 
 /**
- * Splits a SYS-03 pattern into its time and its date, wherever the time sits. The time runs from
- * the first to the last time letter (`H`, `h`, `m`, `s`, `a`), so `HH:mm:ss` and `hh:mm a` stay
- * whole; what is left around it is the date, without the separators that joined the two.
+ * Separators of thousands, decimals, and CSV delimiter for the given or active locale.
  */
-function splitPattern(pattern: string): { date: string; time: string } {
-  const first = pattern.search(TIME_LETTERS);
-  if (first < 0) return { date: pattern.trim(), time: '' };
-  let last = first;
-  for (let index = pattern.length - 1; index > first; index--) {
-    if (TIME_LETTERS.test(pattern.charAt(index))) {
-      last = index;
-      break;
-    }
+export function numberSeparators(locale?: string | null): NumberSeparators {
+  const active = supportedLocale(locale);
+  if (active === 'es-AR') {
+    return { thousand: '.', decimal: ',', csvDelimiter: ';' };
   }
-  const joiners = /^[\s,:.\-/]+|[\s,:.\-/]+$/g;
-  return {
-    time: pattern.slice(first, last + 1).trim(),
-    date: (pattern.slice(0, first) + ' ' + pattern.slice(last + 1)).replace(joiners, ''),
-  };
+  return { thousand: ',', decimal: '.', csvDelimiter: ',' };
 }
 
 /**
@@ -272,7 +271,22 @@ export function formatAmount(value: NumberInput, locale: string, digitsInfo?: st
   try {
     return formatNumber(amount, supportedLocale(locale), digitsInfo);
   } catch {
-    // A malformed digits info throws: the number still shows, with the default digits.
-    return formatNumber(amount, supportedLocale(locale));
+    try {
+      return formatNumber(amount, supportedLocale(locale));
+    } catch {
+      return new Intl.NumberFormat(supportedLocale(locale)).format(amount);
+    }
   }
+}
+
+/**
+ * Formats a number with the platform number locale separators (SYS-04).
+ * If locale is omitted, defaults to the default system setting numberLocale.
+ */
+export function formatPlatformNumber(
+  value: NumberInput,
+  digitsInfo?: string,
+  locale?: string | null,
+): string {
+  return formatAmount(value, supportedLocale(locale), digitsInfo);
 }

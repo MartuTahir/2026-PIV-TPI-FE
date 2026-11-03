@@ -9,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { DomainLatency } from '../../data-access/systems-aggregate';
@@ -67,6 +68,7 @@ export class DomainLatencyComponent {
   readonly latency = input.required<readonly DomainLatency[]>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Both charts share the highest p95, so the bars of p50 and p95 are comparable. */
   protected readonly scaleMax = computed(() =>
@@ -100,8 +102,7 @@ export class DomainLatencyComponent {
     })),
   );
 
-  protected readonly formatNumber = (value: number): string =>
-    new Intl.NumberFormat(this.i18n.locale()).format(value);
+  protected readonly formatNumber = (value: number): string => this.regionalFormat.number(value);
 
   protected readonly summary = (count: number, max: string): string =>
     this.i18n.t(`${KEY}.chartSummary`, { count, max });

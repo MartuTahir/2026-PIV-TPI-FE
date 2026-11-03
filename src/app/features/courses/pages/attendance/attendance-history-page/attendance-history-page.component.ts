@@ -985,7 +985,7 @@ export class AttendanceHistoryPageComponent {
   }
 
   protected formatNumber(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+    return this.regionalFormat.number(value, '1.0-2');
   }
 
   /**

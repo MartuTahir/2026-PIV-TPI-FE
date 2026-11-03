@@ -1,6 +1,7 @@
+import '@angular/compiler';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
-import { TestBed } from '@angular/core/testing';
+import { Injector } from '@angular/core';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -28,10 +29,10 @@ describe('RegionalFormatService', () => {
 
   beforeEach(() => {
     settings = createSystemSettingsStub();
-    TestBed.configureTestingModule({
-      providers: [{ provide: SystemSettingsService, useValue: settings }],
+    const injector = Injector.create({
+      providers: [{ provide: SystemSettingsService, useValue: settings }, RegionalFormatService],
     });
-    service = TestBed.inject(RegionalFormatService);
+    service = injector.get(RegionalFormatService);
   });
 
   it('formats with the defaults while the settings have not arrived', () => {
@@ -39,6 +40,12 @@ describe('RegionalFormatService', () => {
     expect(service.date(INSTANT)).toBe('20/10/2026');
     expect(service.time(INSTANT)).toBe('14:30');
     expect(service.number(1234.5)).toBe('1.234,5');
+    expect(service.numberLocale()).toBe('es-AR');
+    expect(service.numberSeparators()).toEqual({
+      thousand: '.',
+      decimal: ',',
+      csvDelimiter: ';',
+    });
   });
 
   describe('a day stored as midnight UTC', () => {
@@ -154,6 +161,12 @@ describe('RegionalFormatService', () => {
     useSettings({ numberLocale: 'en-US' });
 
     expect(service.number(1234.5, '1.2-2')).toBe('1,234.50');
+    expect(service.numberLocale()).toBe('en-US');
+    expect(service.numberSeparators()).toEqual({
+      thousand: ',',
+      decimal: '.',
+      csvDelimiter: ',',
+    });
   });
 
   it('falls back to dd/MM/yyyy for the date when SYS-03 has no date part (HU19 CA3)', () => {

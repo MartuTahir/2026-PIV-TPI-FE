@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,8 @@ import {
   dayKeyOf,
   formatAmount,
   formatInstant,
+  formatPlatformNumber,
+  numberSeparators,
   offsetAt,
   previousDayKey,
   supportedLocale,
@@ -29,10 +32,61 @@ describe('regional-format', () => {
       expect(supportedLocale('es-AR')).toBe('es-AR');
     });
 
+    it('normalizes language codes to supported number locales', () => {
+      expect(supportedLocale('es')).toBe('es-AR');
+      expect(supportedLocale('en')).toBe('en-US');
+    });
+
     it('falls back to es-AR for a locale without registered data, so nothing throws NG0701', () => {
       expect(supportedLocale('pt-BR')).toBe('es-AR');
       expect(supportedLocale('')).toBe('es-AR');
       expect(supportedLocale(null)).toBe('es-AR');
+    });
+  });
+
+  describe('numberSeparators', () => {
+    it('returns thousands, decimal separators and csv delimiter for es-AR', () => {
+      expect(numberSeparators('es-AR')).toEqual({
+        thousand: '.',
+        decimal: ',',
+        csvDelimiter: ';',
+      });
+      expect(numberSeparators('es')).toEqual({
+        thousand: '.',
+        decimal: ',',
+        csvDelimiter: ';',
+      });
+    });
+
+    it('returns thousands, decimal separators and csv delimiter for en-US', () => {
+      expect(numberSeparators('en-US')).toEqual({
+        thousand: ',',
+        decimal: '.',
+        csvDelimiter: ',',
+      });
+      expect(numberSeparators('en')).toEqual({
+        thousand: ',',
+        decimal: '.',
+        csvDelimiter: ',',
+      });
+    });
+
+    it('defaults to es-AR when locale is null or empty', () => {
+      expect(numberSeparators(null)).toEqual({
+        thousand: '.',
+        decimal: ',',
+        csvDelimiter: ';',
+      });
+    });
+  });
+
+  describe('formatPlatformNumber', () => {
+    it('formats with default locale when none is given', () => {
+      expect(formatPlatformNumber(1234.5)).toBe('1.234,5');
+    });
+
+    it('formats with the given locale and digits info', () => {
+      expect(formatPlatformNumber(1234.5, '1.2-2', 'en-US')).toBe('1,234.50');
     });
   });
 
