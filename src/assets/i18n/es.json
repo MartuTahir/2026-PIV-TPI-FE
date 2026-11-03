@@ -3183,7 +3183,7 @@
         "title": "Cómo se fue armando el código",
         "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
         "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
-        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en un punto de la línea o en un pegado de la lista para ir a ese evento.",
+        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
         "lines": "Líneas agregadas",
         "paste": "Pegado",
         "insertion": "Bloque insertado",
@@ -3201,7 +3201,17 @@
         "empty": {
           "title": "No hay cambios de código ni salidas de la app",
           "description": "Este intento no registró cambios de archivos, pegados ni cambios de foco."
-        }
+        },
+        "columns": {
+          "when": "Cuándo",
+          "duration": "Fuera de la app",
+          "kind": "Tipo",
+          "file": "Archivo",
+          "lines": "Líneas"
+        },
+        "stillAway": "{{ duration }}, hasta el último evento leído",
+        "kindPaste": "Pegado",
+        "kindInsertion": "Bloque insertado"
       },
       "hint": "Más información"
     }

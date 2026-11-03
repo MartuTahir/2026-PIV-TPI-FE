@@ -3183,7 +3183,7 @@
         "title": "Como o código foi sendo montado",
         "note": "Mostra quanto código o aluno adicionou ao longo do tempo, sem contar o código inicial do desafio, e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
         "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
-        "legend": "Linha tracejada: colagem ou bloco inserido de uma vez. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em um ponto da linha ou em uma colagem da lista para ir a esse evento.",
+        "legend": "Bolha rosa: colagem ou bloco inserido de uma vez; quanto maior, mais linhas trouxe. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em uma bolha ou em uma colagem da lista para ir a esse evento. O eixo horizontal segue a ordem das mudanças e não o relógio: uma pausa longa não ocupa espaço e um bloco que chega de uma vez é uma subida íngreme.",
         "lines": "Linhas adicionadas",
         "paste": "Colagem",
         "insertion": "Bloco inserido",
@@ -3201,7 +3201,17 @@
         "empty": {
           "title": "Sem mudanças de código nem saídas do app",
           "description": "Esta tentativa não registrou mudanças de arquivos, colagens nem mudanças de foco."
-        }
+        },
+        "columns": {
+          "when": "Quando",
+          "duration": "Fora do app",
+          "kind": "Tipo",
+          "file": "Arquivo",
+          "lines": "Linhas"
+        },
+        "stillAway": "{{ duration }}, até o último evento lido",
+        "kindPaste": "Colagem",
+        "kindInsertion": "Bloco inserido"
       },
       "hint": "Mais informações"
     }
@@ -15727,7 +15737,6 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
-      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
