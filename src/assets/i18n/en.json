@@ -10868,6 +10868,12 @@
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results",
+      "download": {
+        "label": "Download the report",
+        "action": "Download report",
+        "hint": "The file holds every row of the report, not only the page you see.",
+        "generatingStatus": "We are generating the file. It downloads by itself when it is ready."
+      },
       "page": {
         "titleBuilder": "Dynamic reports",
         "titleExport": "Export reports",

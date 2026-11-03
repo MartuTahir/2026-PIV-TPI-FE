@@ -10868,6 +10868,12 @@
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte",
+      "download": {
+        "label": "Descargar el reporte",
+        "action": "Descargar reporte",
+        "hint": "El archivo trae todas las filas del reporte, no solo la página que ves.",
+        "generatingStatus": "Estamos generando el archivo. Se descarga solo cuando esté listo."
+      },
       "page": {
         "titleBuilder": "Reportes dinámicos",
         "titleExport": "Exportar reportes",

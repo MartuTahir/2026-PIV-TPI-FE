@@ -37,6 +37,7 @@ import {
 import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
+import { ReportDownloadSectionComponent } from '../report-download-section/report-download-section.component';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -388,6 +389,77 @@ describe('ReportBuilderPageComponent', () => {
       // THEN
       expect(component.displayedConfig()).toBeNull();
       expect(exportedReport()).toBeNull();
+    });
+  });
+
+  describe('download of the report on screen', () => {
+    const downloadSection = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-download-section');
+
+    it('beforeAnyRun_isNotOffered', async () => {
+      await render(true);
+
+      expect(downloadSection()).toBeNull();
+    });
+
+    it('reportWithRows_admin_isOfferedAboveTheResultsWithTheReportOnDisplay', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+
+      // THEN
+      expect(downloadSection()).not.toBeNull();
+      expect(
+        (
+          fixture.debugElement.query(By.directive(ReportDownloadSectionComponent))
+            .componentInstance as ReportDownloadSectionComponent
+        ).definition(),
+      ).toEqual(CONFIG);
+      const host = fixture.nativeElement as HTMLElement;
+      const section = downloadSection()!;
+      // inside the results, under their heading and above the table
+      expect(host.querySelector('app-report-results')?.contains(section)).toBe(true);
+      expect(host.querySelector('#report-results-title')?.compareDocumentPosition(section)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(section.compareDocumentPosition(host.querySelector('generic-table')!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('reportWithoutRows_isNotOffered', async () => {
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      service.run.value.set({ ...RESPONSE, rows: [], totalElements: 0 });
+      fixture.detectChanges();
+
+      expect(downloadSection()).toBeNull();
+    });
+
+    it('nonAdmin_isNotOffered', async () => {
+      await render(false);
+      component.onConfigSubmitted(CONFIG);
+
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+
+      expect(downloadSection()).toBeNull();
+    });
+
+    it('runInFlight_isNotOffered', async () => {
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+
+      service.run.isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(downloadSection()).toBeNull();
     });
   });
 
