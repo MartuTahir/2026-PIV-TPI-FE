@@ -206,6 +206,11 @@ export interface BackendNodeRequest {
   timeLimitMinutes?: number | null;
   /** Assistants of the node; null gives the challenge's own back, [] allows none. */
   aiRoles?: string[] | null;
+  /**
+   * Only read by the create: false makes the node visible but not startable from the start;
+   * absent means available. The full `PUT` ignores it (availability has its own endpoint).
+   */
+  available?: boolean;
 }
 
 /**

@@ -1,5 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // already initialized
+}
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
@@ -166,6 +173,39 @@ describe('HarborAvatarHudComponent', () => {
     expect(arrows[0].getAttribute('aria-label')).toContain('anteriores');
     expect(arrows[1].getAttribute('aria-label')).toContain('siguientes');
   });
+
+  it('renders the dialogue tab and inputs when showDialogues is enabled', async () => {
+    fixture.componentRef.setInput('showDialogues', true);
+    fixture.componentRef.setInput('dialogues', ['Hola a todos', 'Bienvenidos']);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(railTabs()).toHaveLength(7);
+    const dialogueTab = railTabs().find(tab => tab.textContent?.includes('Diálogo'));
+    expect(dialogueTab).toBeDefined();
+
+    dialogueTab!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = root().querySelector('.hud-dialogue-panel');
+    expect(panel).not.toBeNull();
+
+    const textareas = [
+      ...root().querySelectorAll<HTMLTextAreaElement>('.hud-dialogue-input textarea'),
+    ];
+    expect(textareas).toHaveLength(3);
+    expect(textareas[0].value).toBe('Hola a todos');
+    expect(textareas[1].value).toBe('Bienvenidos');
+    expect(textareas[2].value).toBe('');
+
+    textareas[0].value = 'Nuevo mensaje';
+    textareas[0].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.dialogues()[0]).toBe('Nuevo mensaje');
+  });
+
   it('equips a personal dance and requests its preview without changing appearance', () => {
     const changed: AvatarModularConfig[] = [];
     const previews: (string | null)[] = [];
