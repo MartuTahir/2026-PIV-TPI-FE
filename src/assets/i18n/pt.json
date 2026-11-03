@@ -10999,7 +10999,8 @@
         },
         "error": "Não foi possível carregar as opiniões. Verifique sua conexão.",
         "moreError": "Não foi possível carregar mais opiniões.",
-        "loadMore": "Carregar mais opiniões"
+        "loadMore": "Carregar mais opiniões",
+        "loadedMore": "Novas opiniões carregadas: {{ count }}."
       },
       "empty": {
         "title": "Sem KPIs",

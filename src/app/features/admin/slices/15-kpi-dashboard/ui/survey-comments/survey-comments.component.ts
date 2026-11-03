@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  OutputEmitterRef,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -60,4 +73,33 @@ export class SurveyCommentsComponent {
 
   /** The question of the comments, named once above them: every comment of a page answers the same one. */
   protected readonly question = computed(() => this.comments()[0]?.questionText ?? '');
+
+  /** How many comments the last page added, for the screen reader; 0 until a page is asked for. */
+  protected readonly added = signal(0);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Comments there were when a page was asked for, or null: the first new one gets the focus. */
+  private focusFrom: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const total = this.comments().length;
+      const from = this.focusFrom;
+      if (from === null || total <= from) return;
+      this.focusFrom = null;
+      this.added.set(total - from);
+      // The button the person pressed goes away with the last page: without this the focus falls to the body.
+      afterNextRender(
+        () => this.host.nativeElement.querySelectorAll<HTMLElement>('li')[from]?.focus(),
+        { injector: this.injector },
+      );
+    });
+  }
+
+  protected ask(output: OutputEmitterRef<void>): void {
+    this.focusFrom = this.comments().length;
+    output.emit();
+  }
 }

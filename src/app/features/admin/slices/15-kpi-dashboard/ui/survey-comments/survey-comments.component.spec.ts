@@ -122,4 +122,40 @@ describe('SurveyCommentsComponent', () => {
 
     expect(button('Cargar más')?.disabled).toBe(true);
   });
+
+  it('moves the focus to the first new comment and announces how many came, when the last page removes the button', async () => {
+    document.body.appendChild(host());
+    setup({ comments: COMMENTS, hasMore: true });
+    button('Cargar más')?.click();
+
+    fixture.componentRef.setInput('comments', [
+      ...COMMENTS,
+      { questionText: QUESTION, text: 'Más tiempo para el trabajo final.' },
+    ]);
+    fixture.componentRef.setInput('hasMore', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(button('Cargar más')).toBeUndefined();
+    expect(document.activeElement).toBe(host().querySelectorAll('li')[2]);
+    expect(host().querySelector('.tpi-sr-only[role="status"]')?.textContent).toContain(
+      'Opiniones nuevas cargadas: 1',
+    );
+    host().remove();
+  });
+
+  it('leaves the focus alone when the comments change without the person asking for a page', async () => {
+    document.body.appendChild(host());
+    setup({ comments: COMMENTS, hasMore: true });
+
+    fixture.componentRef.setInput('comments', [
+      ...COMMENTS,
+      { questionText: QUESTION, text: 'Más tiempo para el trabajo final.' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(document.body);
+    host().remove();
+  });
 });

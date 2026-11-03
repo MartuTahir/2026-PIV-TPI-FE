@@ -10999,7 +10999,8 @@
         },
         "error": "The comments could not be loaded. Check your connection.",
         "moreError": "More comments could not be loaded.",
-        "loadMore": "Load more comments"
+        "loadMore": "Load more comments",
+        "loadedMore": "New comments loaded: {{ count }}."
       },
       "empty": {
         "title": "No KPIs",

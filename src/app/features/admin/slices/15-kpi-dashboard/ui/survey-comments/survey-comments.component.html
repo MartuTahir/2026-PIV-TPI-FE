@@ -31,24 +31,29 @@
 
     <ul class="comment-list">
       @for (comment of comments(); track $index) {
-        <li>
+        <li tabindex="-1">
           <generic-card>{{ comment.text }}</generic-card>
         </li>
       }
     </ul>
+    <span class="tpi-sr-only" role="status">
+      @if (added() > 0) {
+        {{ 'admin.kpiDashboard.comments.loadedMore' | t: { count: added() } }}
+      }
+    </span>
 
     @if (hasError()) {
       <generic-callout tone="danger" [live]="true">
         {{ 'admin.kpiDashboard.comments.moreError' | t }}
       </generic-callout>
       <div class="more">
-        <generic-button variant="secondary" (click)="retry.emit()">
+        <generic-button variant="secondary" (click)="ask(retry)">
           {{ 'common.actions.retry' | t }}
         </generic-button>
       </div>
     } @else if (hasMore()) {
       <div class="more">
-        <generic-button variant="secondary" [disabled]="loading()" (click)="loadMore.emit()">
+        <generic-button variant="secondary" [disabled]="loading()" (click)="ask(loadMore)">
           {{ 'admin.kpiDashboard.comments.loadMore' | t }}
         </generic-button>
       </div>
