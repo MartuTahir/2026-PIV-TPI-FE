@@ -8022,25 +8022,13 @@
         "hearts": "Baú de Vidas"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Podem ser escolhidas",
-          "blocked": "Não podem ser escolhidas"
-        },
         "state": {
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "soldOut": "esgotada",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — indisponível: {{ reason }}",
-        "keptOption": "{{ name }} — a cópia salva é mantida",
         "blocked": {
           "TTL_BOOST": "boost por tempo",
           "INCOMPLETE": "configuração incompleta"
-        },
-        "rowError": {
-          "blocked": "Esta oferta não pode ser prêmio ({{ reason }}). Escolha outra.",
-          "rejected": "O mercado não aceitou esta oferta como prêmio. Escolha outra."
         },
         "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
         "createOffer": "Criar uma oferta",
@@ -8076,8 +8064,6 @@
         "editTitle": "Editar baú",
         "editSubtitle": "Modifique a configuração do baú.",
         "backToSection": "Voltar para baús",
-        "createFailedTitle": "Não foi possível criar o baú",
-        "editFailedTitle": "Não foi possível atualizar o baú",
         "loadFailedTitle": "Não foi possível carregar os baús",
         "readOnlyTitle": "Modo somente leitura",
         "readOnlyCreate": "Você não tem permissão para criar baús neste curso.",
@@ -8144,54 +8130,18 @@
         },
         "form": {
           "nameLabel": "Nome do baú",
-          "namePlaceholder": "Ex. Baú da Fortuna",
-          "descriptionLabel": "Descrição",
-          "descriptionPlaceholder": "Explique brevemente o que este baú oferece...",
           "priceLabel": "Preço em moedas",
           "pricePlaceholder": "Ex. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades aos estudantes",
-          "showProbabilitiesHint": "Os estudantes poderão ver as probabilidades de cada prêmio antes de abrir o baú.",
-          "weightsSectionTitle": "Pesos de raridade",
-          "weightsSectionDescription": "Distribua os pesos para cada categoria de raridade (padrão 60/25/12/3).",
-          "weightCommon": "Comum",
-          "weightRare": "Rara",
-          "weightEpic": "Épica",
-          "weightLegendary": "Lendária",
-          "limitSectionTitle": "Limite de compra",
-          "limitEnable": "Definir limite de compra por estudante",
-          "limitMaxLabel": "Quantidade máxima",
           "limitMaxError": "Digite um número inteiro de 1 a 999.",
-          "limitPeriodLabel": "Período",
-          "prizesSectionTitle": "Prêmios disponíveis",
-          "prizesSectionDescription": "Selecione ofertas do curso do tipo equipamento ou vida para incluir como prêmios.",
-          "addPrize": "Adicionar prêmio",
-          "selectOfferPlaceholder": "Selecionar oferta...",
-          "noOffersAvailable": "Não há ofertas de equipamento ou vida disponíveis neste curso.",
-          "prizeOffer": "Oferta",
-          "offerOption": "{{ name }} ({{ price }} moedas)",
-          "prizeRarity": "Raridade",
           "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
-          "prizeProbability": "Probabilidade",
-          "removePrize": "Remover prêmio",
-          "saveDraft": "Salvar rascunho",
-          "saveChanges": "Salvar alterações",
           "publishNow": "Salvar e publicar",
           "warningsTitle": "Avisos de configuração",
-          "conflictTitle": "Conflito de versão",
-          "conflictMessage": "O baú foi modificado por outro usuário.",
-          "reload": "Recarregar",
-          "cancel": "Cancelar",
-          "saveSuccess": "Baú salvo com sucesso.",
-          "noPrizesError": "O baú precisa de pelo menos um prêmio.",
-          "weightRangeError": "Digite um número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 moedas.",
           "limitMaxHint": "De 1 a 999.",
-          "addCoinsPrize": "Adicionar prêmio de moedas",
-          "prizeColumn": "Prêmio",
           "coinAmountLabel": "Quantidade de moedas",
           "coinAmountHint": "De 1 a 999.999 moedas.",
-          "coinAmountError": "Digite um número inteiro de 1 a 999.999.",
-          "coinsUnavailable": "Os prêmios de moedas ainda não estão habilitados. Remova este prêmio ou escolha uma oferta."
+          "coinAmountError": "Digite um número inteiro de 1 a 999.999."
         },
         "list": {
           "countOne": "1 baú",
@@ -8339,9 +8289,6 @@
           "rarities": "Raridades",
           "review": "Revisar"
         },
-        "pending": {
-          "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
-        },
         "frozenNotice": "Os prêmios e pesos de raridade ficam fixos porque este baú já foi publicado.",
         "data": {
           "title": "Dados do baú",
@@ -8454,6 +8401,55 @@
           "prizesRequired": "Escolha pelo menos um prêmio para o baú.",
           "prizesTooMany": "Um baú pode ter até {{ max }} prêmios.",
           "prizesBlocked": "Remova {{ names }}: boosts por tempo não podem ser prêmio."
+        },
+        "review": {
+          "hint": "Revise o baú antes de salvá-lo ou publicá-lo. Para mudar algo, volte à sua etapa com as etapas acima.",
+          "hintFrozen": "Revise o baú antes de salvar as alterações. Para mudar algo, volte à sua etapa com as etapas acima.",
+          "statusNew": "Não salvo",
+          "probabilitiesLabel": "Probabilidades",
+          "probabilitiesShown": "Visíveis para os estudantes",
+          "probabilitiesHidden": "Ocultas para os estudantes",
+          "warningsTitle": "Avisos",
+          "warningsHint": "Não impedem salvar nem publicar o baú.",
+          "noWarnings": "Sem avisos",
+          "publishConfirmMessage": "O baú vai aparecer na loja do curso. A partir desse momento seus prêmios e pesos ficam fixos.",
+          "actions": {
+            "saveDraft": "Salvar rascunho",
+            "saveChanges": "Salvar alterações",
+            "publish": "Publicar baú",
+            "deactivate": "Desativar",
+            "reactivate": "Reativar",
+            "saving": "Salvando…",
+            "publishing": "Publicando…",
+            "deactivating": "Desativando…",
+            "reactivating": "Reativando…",
+            "reloading": "Recarregando…"
+          },
+          "reload": "Recarregar baú",
+          "failedTitle": {
+            "saveDraft": "Não conseguimos salvar o rascunho",
+            "saveChanges": "Não conseguimos salvar as alterações",
+            "publish": "Não conseguimos publicar o baú",
+            "deactivate": "Não conseguimos desativar o baú",
+            "reactivate": "Não conseguimos reativar o baú",
+            "reload": "Não conseguimos recarregar o baú"
+          },
+          "failed": {
+            "saveDraft": "O rascunho não foi salvo. Tente de novo em alguns segundos.",
+            "saveChanges": "As alterações não foram salvas. Tente de novo em alguns segundos."
+          },
+          "versionConflict": "Alguém salvou alterações neste baú enquanto você o editava. Recarregue-o para ver a versão atual: o que você mudou aqui não foi salvo.",
+          "stateConflict": "Alguém publicou, desativou ou reativou o baú enquanto você o tinha aberto. Recarregue-o para ver como ficou: se você tinha mudado algo aqui, não foi salvo.",
+          "savedNote": "As alterações, sim, foram salvas.",
+          "fieldsRejected": "O Mercado não aceitou alguns dados. Marcamos na sua etapa: corrija-os e tente de novo.",
+          "fieldRejected": "O Mercado não aceitou este valor. Revise-o e tente de novo.",
+          "refusedPrizes": "Prêmios que não podem ser dados: {{ names }}.",
+          "reloadedTitle": "Carregamos a versão salva do baú",
+          "reloadedMessage": "O que você tinha mudado não foi salvo. Revise o baú e salve-o de novo.",
+          "saved": {
+            "saveDraft": "Você salvou “{{ name }}” como rascunho.",
+            "saveChanges": "Você salvou as alterações de “{{ name }}”."
+          }
         }
       }
     }

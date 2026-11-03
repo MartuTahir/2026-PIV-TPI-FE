@@ -8022,25 +8022,13 @@
         "hearts": "Cofre de Vidas"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Se pueden elegir",
-          "blocked": "No se pueden elegir"
-        },
         "state": {
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "soldOut": "agotada",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — no disponible: {{ reason }}",
-        "keptOption": "{{ name }} — se mantiene la copia guardada",
         "blocked": {
           "TTL_BOOST": "boost por tiempo",
           "INCOMPLETE": "configuración incompleta"
-        },
-        "rowError": {
-          "blocked": "Esta oferta no se puede dar como premio ({{ reason }}). Elegí otra.",
-          "rejected": "El mercado no aceptó esta oferta como premio. Elegí otra."
         },
         "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por examen, no boosts por tiempo.",
         "createOffer": "Crear una oferta",
@@ -8076,8 +8064,6 @@
         "editTitle": "Editar cofre",
         "editSubtitle": "Modificá la configuración del cofre.",
         "backToSection": "Volver a cofres",
-        "createFailedTitle": "No se pudo crear el cofre",
-        "editFailedTitle": "No se pudo actualizar el cofre",
         "loadFailedTitle": "No se pudieron cargar los cofres",
         "readOnlyTitle": "Modo de solo lectura",
         "readOnlyCreate": "No tenés permisos para crear cofres en este curso.",
@@ -8144,54 +8130,18 @@
         },
         "form": {
           "nameLabel": "Nombre del cofre",
-          "namePlaceholder": "Ej. Cofre de la Fortuna",
-          "descriptionLabel": "Descripción",
-          "descriptionPlaceholder": "Explicá brevemente qué ofrece este cofre...",
           "priceLabel": "Precio en monedas",
           "pricePlaceholder": "Ej. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
-          "showProbabilitiesHint": "Los estudiantes podrán ver las probabilidades de cada premio antes de abrir el cofre.",
-          "weightsSectionTitle": "Pesos de rareza",
-          "weightsSectionDescription": "Distribuí los pesos para cada categoría de rareza (predeterminado 60/25/12/3).",
-          "weightCommon": "Común",
-          "weightRare": "Rara",
-          "weightEpic": "Épica",
-          "weightLegendary": "Legendaria",
-          "limitSectionTitle": "Límite de compra",
-          "limitEnable": "Establecer límite de compra por estudiante",
-          "limitMaxLabel": "Cantidad máxima",
           "limitMaxError": "Ingresá un número entero de 1 a 999.",
-          "limitPeriodLabel": "Período",
-          "prizesSectionTitle": "Premios disponibles",
-          "prizesSectionDescription": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios.",
-          "addPrize": "Agregar premio",
-          "selectOfferPlaceholder": "Seleccionar oferta...",
-          "noOffersAvailable": "No hay ofertas de equipamiento o vida disponibles en este curso.",
-          "prizeOffer": "Oferta",
-          "offerOption": "{{ name }} ({{ price }} monedas)",
-          "prizeRarity": "Rareza",
           "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
-          "prizeProbability": "Probabilidad",
-          "removePrize": "Quitar premio",
-          "saveDraft": "Guardar borrador",
-          "saveChanges": "Guardar cambios",
           "publishNow": "Guardar y publicar",
           "warningsTitle": "Advertencias de configuración",
-          "conflictTitle": "Conflicto de versión",
-          "conflictMessage": "El cofre fue modificado por otro usuario.",
-          "reload": "Recargar",
-          "cancel": "Cancelar",
-          "saveSuccess": "El cofre se guardó correctamente.",
-          "noPrizesError": "El cofre necesita al menos un premio.",
-          "weightRangeError": "Ingresá un número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 monedas.",
           "limitMaxHint": "De 1 a 999.",
-          "addCoinsPrize": "Agregar premio de monedas",
-          "prizeColumn": "Premio",
           "coinAmountLabel": "Cantidad de monedas",
           "coinAmountHint": "De 1 a 999.999 monedas.",
-          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
-          "coinsUnavailable": "Los premios de monedas todavía no están habilitados. Quitá este premio o elegí una oferta."
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999."
         },
         "list": {
           "countOne": "1 cofre",
@@ -8339,9 +8289,6 @@
           "rarities": "Rarezas",
           "review": "Revisar"
         },
-        "pending": {
-          "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
-        },
         "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
         "data": {
           "title": "Datos del cofre",
@@ -8454,6 +8401,55 @@
           "prizesRequired": "Elegí al menos un premio para el cofre.",
           "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios.",
           "prizesBlocked": "Quitá {{ names }}: los boosts por tiempo no pueden ser premio."
+        },
+        "review": {
+          "hint": "Revisá el cofre antes de guardarlo o publicarlo. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "hintFrozen": "Revisá el cofre antes de guardar los cambios. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "statusNew": "Sin guardar",
+          "probabilitiesLabel": "Probabilidades",
+          "probabilitiesShown": "Visibles para los estudiantes",
+          "probabilitiesHidden": "Ocultas para los estudiantes",
+          "warningsTitle": "Avisos",
+          "warningsHint": "No impiden guardar ni publicar el cofre.",
+          "noWarnings": "Sin avisos",
+          "publishConfirmMessage": "El cofre va a aparecer en la tienda del curso. Desde ese momento sus premios y pesos quedan fijos.",
+          "actions": {
+            "saveDraft": "Guardar borrador",
+            "saveChanges": "Guardar cambios",
+            "publish": "Publicar cofre",
+            "deactivate": "Desactivar",
+            "reactivate": "Reactivar",
+            "saving": "Guardando…",
+            "publishing": "Publicando…",
+            "deactivating": "Desactivando…",
+            "reactivating": "Reactivando…",
+            "reloading": "Recargando…"
+          },
+          "reload": "Recargar cofre",
+          "failedTitle": {
+            "saveDraft": "No pudimos guardar el borrador",
+            "saveChanges": "No pudimos guardar los cambios",
+            "publish": "No pudimos publicar el cofre",
+            "deactivate": "No pudimos desactivar el cofre",
+            "reactivate": "No pudimos reactivar el cofre",
+            "reload": "No pudimos recargar el cofre"
+          },
+          "failed": {
+            "saveDraft": "El borrador no se guardó. Probá de nuevo en unos segundos.",
+            "saveChanges": "Los cambios no se guardaron. Probá de nuevo en unos segundos."
+          },
+          "versionConflict": "Alguien guardó cambios en este cofre mientras lo editabas. Recargalo para ver la versión actual: lo que cambiaste acá no se guardó.",
+          "stateConflict": "Alguien publicó, desactivó o reactivó el cofre mientras lo tenías abierto. Recargalo para ver cómo quedó: si habías cambiado algo acá, no se guardó.",
+          "savedNote": "Los cambios sí quedaron guardados.",
+          "fieldsRejected": "El Mercado no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
+          "fieldRejected": "El Mercado no aceptó este valor. Revisalo y probá de nuevo.",
+          "refusedPrizes": "Premios que no se pueden dar: {{ names }}.",
+          "reloadedTitle": "Cargamos la versión guardada del cofre",
+          "reloadedMessage": "Lo que habías cambiado no se guardó. Revisá el cofre y volvé a guardarlo.",
+          "saved": {
+            "saveDraft": "Guardaste «{{ name }}» como borrador.",
+            "saveChanges": "Guardaste los cambios de «{{ name }}»."
+          }
         }
       }
     }

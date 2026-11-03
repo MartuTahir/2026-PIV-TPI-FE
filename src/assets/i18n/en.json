@@ -8022,25 +8022,13 @@
         "hearts": "Life Chest"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Can be picked",
-          "blocked": "Cannot be picked"
-        },
         "state": {
           "INACTIVE": "paused",
           "EXPIRED": "expired"
         },
-        "soldOut": "sold out",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — unavailable: {{ reason }}",
-        "keptOption": "{{ name }} — the saved copy is kept",
         "blocked": {
           "TTL_BOOST": "boost by duration",
           "INCOMPLETE": "incomplete configuration"
-        },
-        "rowError": {
-          "blocked": "This offer cannot be a prize ({{ reason }}). Pick another one.",
-          "rejected": "The market did not accept this offer as a prize. Pick another one."
         },
         "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
         "createOffer": "Create an offer",
@@ -8076,8 +8064,6 @@
         "editTitle": "Edit chest",
         "editSubtitle": "Modify the chest configuration.",
         "backToSection": "Back to chests",
-        "createFailedTitle": "Could not create chest",
-        "editFailedTitle": "Could not update chest",
         "loadFailedTitle": "Could not load chests",
         "readOnlyTitle": "Read-only mode",
         "readOnlyCreate": "You do not have permission to create chests in this course.",
@@ -8144,54 +8130,18 @@
         },
         "form": {
           "nameLabel": "Chest name",
-          "namePlaceholder": "e.g. Fortune Chest",
-          "descriptionLabel": "Description",
-          "descriptionPlaceholder": "Briefly explain what this chest offers...",
           "priceLabel": "Price in coins",
           "pricePlaceholder": "e.g. 150",
           "showProbabilitiesLabel": "Show probabilities to students",
-          "showProbabilitiesHint": "Students will be able to see the probability of each prize before opening the chest.",
-          "weightsSectionTitle": "Rarity weights",
-          "weightsSectionDescription": "Distribute weights for each rarity category (default 60/25/12/3).",
-          "weightCommon": "Common",
-          "weightRare": "Rare",
-          "weightEpic": "Epic",
-          "weightLegendary": "Legendary",
-          "limitSectionTitle": "Purchase limit",
-          "limitEnable": "Set purchase limit per student",
-          "limitMaxLabel": "Maximum amount",
           "limitMaxError": "Enter a whole number from 1 to 999.",
-          "limitPeriodLabel": "Period",
-          "prizesSectionTitle": "Available prizes",
-          "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",
-          "addPrize": "Add prize",
-          "selectOfferPlaceholder": "Select offer...",
-          "noOffersAvailable": "No equipment or life offers available in this course.",
-          "prizeOffer": "Offer",
-          "offerOption": "{{ name }} ({{ price }} coins)",
-          "prizeRarity": "Rarity",
           "prizeSuggestedRarity": "Suggested: {{ rarity }}",
-          "prizeProbability": "Probability",
-          "removePrize": "Remove prize",
-          "saveDraft": "Save draft",
-          "saveChanges": "Save changes",
           "publishNow": "Save and publish",
           "warningsTitle": "Configuration warnings",
-          "conflictTitle": "Version conflict",
-          "conflictMessage": "The chest was modified by another user.",
-          "reload": "Reload",
-          "cancel": "Cancel",
-          "saveSuccess": "Chest saved successfully.",
-          "noPrizesError": "The chest needs at least one prize.",
-          "weightRangeError": "Enter a number from 0 to 1000.",
           "priceHint": "From 1 to 999,999 coins.",
           "limitMaxHint": "From 1 to 999.",
-          "addCoinsPrize": "Add coins prize",
-          "prizeColumn": "Prize",
           "coinAmountLabel": "Coin amount",
           "coinAmountHint": "From 1 to 999,999 coins.",
-          "coinAmountError": "Enter a whole number from 1 to 999,999.",
-          "coinsUnavailable": "Coins prizes are not enabled yet. Remove this prize or pick an offer."
+          "coinAmountError": "Enter a whole number from 1 to 999,999."
         },
         "list": {
           "countOne": "1 chest",
@@ -8339,9 +8289,6 @@
           "rarities": "Rarities",
           "review": "Review"
         },
-        "pending": {
-          "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
-        },
         "frozenNotice": "Prizes and rarity weights are locked because this chest was already published.",
         "data": {
           "title": "Chest details",
@@ -8454,6 +8401,55 @@
           "prizesRequired": "Pick at least one prize for the chest.",
           "prizesTooMany": "A chest can have up to {{ max }} prizes.",
           "prizesBlocked": "Remove {{ names }}: boosts by duration cannot be prizes."
+        },
+        "review": {
+          "hint": "Check the chest before you save or publish it. To change something, go back to its step with the steps above.",
+          "hintFrozen": "Check the chest before you save the changes. To change something, go back to its step with the steps above.",
+          "statusNew": "Not saved",
+          "probabilitiesLabel": "Probabilities",
+          "probabilitiesShown": "Shown to students",
+          "probabilitiesHidden": "Hidden from students",
+          "warningsTitle": "Warnings",
+          "warningsHint": "They do not stop you from saving or publishing the chest.",
+          "noWarnings": "No warnings",
+          "publishConfirmMessage": "The chest will show up in the course store. From then on its prizes and weights are fixed.",
+          "actions": {
+            "saveDraft": "Save draft",
+            "saveChanges": "Save changes",
+            "publish": "Publish chest",
+            "deactivate": "Deactivate",
+            "reactivate": "Reactivate",
+            "saving": "Saving…",
+            "publishing": "Publishing…",
+            "deactivating": "Deactivating…",
+            "reactivating": "Reactivating…",
+            "reloading": "Reloading…"
+          },
+          "reload": "Reload chest",
+          "failedTitle": {
+            "saveDraft": "We could not save the draft",
+            "saveChanges": "We could not save the changes",
+            "publish": "We could not publish the chest",
+            "deactivate": "We could not deactivate the chest",
+            "reactivate": "We could not reactivate the chest",
+            "reload": "We could not reload the chest"
+          },
+          "failed": {
+            "saveDraft": "The draft was not saved. Try again in a few seconds.",
+            "saveChanges": "The changes were not saved. Try again in a few seconds."
+          },
+          "versionConflict": "Someone saved changes to this chest while you were editing it. Reload it to see the current version: what you changed here was not saved.",
+          "stateConflict": "Someone published, deactivated or reactivated the chest while you had it open. Reload it to see how it is now: if you had changed something here, it was not saved.",
+          "savedNote": "The changes were saved, though.",
+          "fieldsRejected": "The Market did not accept some of the data. We marked it on its step: fix it and try again.",
+          "fieldRejected": "The Market did not accept this value. Check it and try again.",
+          "refusedPrizes": "Prizes that cannot be given: {{ names }}.",
+          "reloadedTitle": "We loaded the saved version of the chest",
+          "reloadedMessage": "What you had changed was not saved. Check the chest and save it again.",
+          "saved": {
+            "saveDraft": "You saved “{{ name }}” as a draft.",
+            "saveChanges": "You saved the changes to “{{ name }}”."
+          }
         }
       }
     }
