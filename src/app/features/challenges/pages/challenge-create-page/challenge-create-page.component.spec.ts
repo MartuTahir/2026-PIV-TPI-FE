@@ -1901,6 +1901,24 @@ describe('ChallengeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
     });
 
+    it('opened from a roadmap node in read-only, its button names the node', async () => {
+      await openWithContext(
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          nodeUnitId: 'unit-7',
+          returnUrl: COURSE_RETURN_URL,
+        },
+        'challenge-existing-1',
+      );
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToNode');
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancel?.textContent?.trim()).toBe('Volver al nodo');
+    });
+
     it('opened from the course alone, keeps «Cancelar»', async () => {
       await openWithContext({ origin: 'course', returnUrl: COURSE_RETURN_URL });
 
