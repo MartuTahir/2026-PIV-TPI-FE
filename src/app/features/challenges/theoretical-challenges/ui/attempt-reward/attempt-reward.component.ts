@@ -17,7 +17,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   ExperienceLine,
   experienceBreakdownLines,
-} from '../../../practical-review/data-access/experience-breakdown-lines';
+} from '../../../data-access/experience-breakdown-lines';
 
 let nextBreakdownId = 0;
 
@@ -39,9 +39,9 @@ interface RewardView {
   /** Null when Motor did not say yet: the line says so. */
   xp: number | null;
   adjusted: boolean;
-  /** Where the XP comes from; empty unless something besides the grade moved it. */
+  /** Where the XP comes from: the base row always, then each boost and bonus that moved it. */
   xpLines: ExperienceLine[];
-  /** The parts of the XP bar, each with its share of the total (all in one colour). */
+  /** The parts of the XP bar, each with its share of the total and the kind that sets its colour. */
   xpBar: XpBarPart[];
   lifeOutcome: LifeOutcome;
   livesNow: number | null;
@@ -176,7 +176,7 @@ interface ItemRow {
                       <p class="hint breakdown-title" [id]="breakdownId">
                         {{ 'attemptResult.reward.xpBreakdown' | t }}
                       </p>
-                      <!-- One colour, filled in order: each part of the XP takes its share of the total. -->
+                      <!-- Filled in order: each part of the XP takes its share of the total, in the colour of what it is. -->
                       <div class="xp-bar" aria-hidden="true">
                         @for (part of v.xpBar; track $index) {
                           <span
@@ -437,8 +437,9 @@ interface ItemRow {
         gap: var(--space-1);
       }
 
-      /* The bar of the practical summary in one colour: a dark groove the parts fill from left to
-         right, one after the other, each taking its share of the total. */
+      /* The bar of the practical summary: a dark groove the parts fill from left to right, one
+         after the other, each taking its share of the total. Each part wears the colour of its
+         kind (see below). */
       .xp-bar {
         display: flex;
         height: 0.75rem;
@@ -661,19 +662,15 @@ export class AttemptRewardComponent {
     total: number,
   ): { xpLines: ExperienceLine[]; xpBar: XpBarPart[] } {
     this.i18n.lang();
-    let lines = experienceBreakdownLines(
-      breakdown,
-      this.i18n,
-      this.regional,
-      'attemptResult.reward.xpBase',
-    );
+    let lines = experienceBreakdownLines(breakdown, this.i18n, this.regional, {
+      baseLabelKey: 'attemptResult.reward.xpBase',
+    });
     if (lines.length === 0 && total > 0) {
       lines = [
         {
+          id: 'base',
           kind: 'base',
-          label: this.i18n.t('attemptResult.reward.xpBase', {
-            value: String(total),
-          }),
+          label: this.i18n.t('attemptResult.reward.xpBase'),
           xp: total,
         },
       ];

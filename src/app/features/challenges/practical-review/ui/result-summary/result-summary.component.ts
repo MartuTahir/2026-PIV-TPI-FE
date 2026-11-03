@@ -26,6 +26,7 @@ import {
   streakBoostsOf,
 } from '../../data-access/experience-modifiers.rules';
 import { breakdownRowName, criterionIdName, rowNamers } from '../../data-access/breakdown-row-name';
+import { experienceBreakdownLines } from '../../../data-access/experience-breakdown-lines';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
@@ -244,53 +245,55 @@ export class ResultSummaryComponent {
       : this.experience();
     return value === null ? null : this.regional.number(value, '1.0-0');
   });
-  readonly bonusLabels = computed(() => {
+  /**
+   * The lines of the shared breakdown (the same one the theoretical result draws): the rubric rows
+   * by the name of their criterion, the AI usage adjustment, the cap and the streak bonuses.
+   */
+  private readonly experienceLines = computed(() => {
     this.i18n.lang();
-    return (this.experienceBreakdown()?.modifiers ?? []).flatMap(modifier => {
-      const delta = this.signedXp(modifier.bonusXp);
-      switch (modifier.type) {
-        case 'AI_ADJUSTMENT':
-          return modifier.bonusXp === 0
-            ? []
-            : [
-                this.t('aiAdjustment', {
-                  score: this.regional.number(modifier.aiUsageScore, '1.0-0'),
-                  delta,
-                }),
-              ];
-        case 'CAP':
-          return modifier.bonusXp === 0 ? [] : [this.t('capAdjustment', { delta })];
-        case 'DAILY_GOAL':
-        case 'DAILY_STREAK':
-        case 'CHALLENGE_STREAK': {
-          const key =
-            modifier.type === 'DAILY_GOAL'
-              ? 'dailyGoalBonus'
-              : modifier.type === 'DAILY_STREAK'
-                ? 'dailyStreakBonus'
-                : 'challengeStreakBonus';
-          return [
-            this.t(key, {
-              count: this.regional.number(modifier.streakLength, '1.0-0'),
-              delta,
-              coins: this.regional.number(modifier.bonusCoins, '1.0-0'),
-            }),
-          ];
-        }
-        default:
-          return [];
-      }
+    return experienceBreakdownLines(this.experienceBreakdown(), this.i18n, this.regional, {
+      rowLabel: rowId => this.rowName(rowId),
     });
   });
-  readonly baseExperienceLabel = computed(() => {
-    this.i18n.lang();
-    const baseRow = this.experienceBreakdown()?.rows.find(row => row.rowId === 'base');
-    return baseRow
-      ? this.t('baseExperience', {
-          value: this.regional.number(baseRow.xpAwarded, '1.0-0'),
-        })
-      : null;
-  });
+  /** What the XP of the attempt was adjusted by besides the boosts the summary draws on their own. */
+  readonly bonusLabels = computed(() =>
+    this.experienceLines()
+      .filter(line => line.kind === 'adjustment' || line.kind === 'streak-bonus')
+      .map(line => line.label),
+  );
+  readonly baseExperienceLabel = computed(
+    () => this.experienceLines().find(line => line.kind === 'base')?.label ?? null,
+  );
+  /** The criterion (or dimension) of the rubric an XP row of the breakdown belongs to, if any. */
+  private criterionOfRow(rowId: string): BreakdownRow | null {
+    const rubricRows = this.breakdown()?.rows ?? [];
+    if (rowId.startsWith('dimension-')) {
+      const dimension = rowId.slice('dimension-'.length);
+      return rubricRows.find(item => item.dimension === dimension) ?? null;
+    }
+    const rawId = rowId.startsWith('criterion-') ? rowId.slice('criterion-'.length) : rowId;
+    return (
+      rubricRows.find(item => item.dimension === null && item.id === rawId) ??
+      rubricRows.find(item => item.dimension === null && item.id === rowId) ??
+      null
+    );
+  }
+
+  /** The name an XP row goes by: "base" for the base row, else its criterion or dimension. */
+  private rowName(rowId: string): string {
+    if (rowId === 'base') return this.t('baseCriterion');
+    const criterion = this.criterionOfRow(rowId);
+    if (criterion) return this.nameOf(criterion);
+    return criterionIdName(
+      rowId.startsWith('criterion-')
+        ? rowId.slice('criterion-'.length)
+        : rowId.startsWith('dimension-')
+          ? rowId.slice('dimension-'.length)
+          : rowId,
+      this.namers,
+    );
+  }
+
   readonly experienceSegments = computed<ExperienceSegmentView[]>(() => {
     this.i18n.lang();
     const breakdown = this.experienceBreakdown();
@@ -310,21 +313,9 @@ export class ResultSummaryComponent {
       total + (boost?.bonusXp ?? 0) + streakBoosts.reduce((sum, item) => sum + item.bonusXp, 0),
     );
     const rubricRows = this.breakdown()?.rows ?? [];
-    const matchedCriteria = rows.map(row => {
-      if (row.rowId === 'base') return null;
-      if (row.rowId.startsWith('dimension-')) {
-        const dimension = row.rowId.slice('dimension-'.length);
-        return rubricRows.find(item => item.dimension === dimension) ?? null;
-      }
-      const rawId = row.rowId.startsWith('criterion-')
-        ? row.rowId.slice('criterion-'.length)
-        : row.rowId;
-      return (
-        rubricRows.find(item => item.dimension === null && item.id === rawId) ??
-        rubricRows.find(item => item.dimension === null && item.id === row.rowId) ??
-        null
-      );
-    });
+    const matchedCriteria = rows.map(row =>
+      row.rowId === 'base' ? null : this.criterionOfRow(row.rowId),
+    );
     let offset = 0;
     const segments = rows.map((row, index) => {
       const criterion = matchedCriteria[index] ?? undefined;
@@ -332,19 +323,7 @@ export class ResultSummaryComponent {
       const criterionIndex = criterion
         ? rubricRows.findIndex(item => item.id === criterion.id)
         : -1;
-      const label =
-        row.rowId === 'base'
-          ? this.t('baseCriterion')
-          : criterion
-            ? this.nameOf(criterion)
-            : criterionIdName(
-                row.rowId.startsWith('criterion-')
-                  ? row.rowId.slice('criterion-'.length)
-                  : row.rowId.startsWith('dimension-')
-                    ? row.rowId.slice('dimension-'.length)
-                    : row.rowId,
-                this.namers,
-              );
+      const label = this.rowName(row.rowId);
       const width = Math.max(0, Math.min(100 - offset, (row.xpAwarded / scale) * 100));
       const segment: ExperienceSegmentView = {
         id: row.rowId,

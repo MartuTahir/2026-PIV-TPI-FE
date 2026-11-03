@@ -30,6 +30,7 @@ import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
+import { AttemptReviewPageComponent } from '../attempt-review-page/attempt-review-page.component';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import {
   BreadcrumbService,
@@ -2753,6 +2754,52 @@ describe('AttemptPageComponent', () => {
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
         expect(pageText()).toContain('Tu nota');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
+      });
+
+      describe('the tabs of a graded result', () => {
+        const delivered = (result: AttemptResult): HTMLElement => {
+          service.submit.mockReturnValue(of(result));
+          render().submit();
+          vi.advanceTimersByTime(ANIMATION_MS);
+          fixture.detectChanges();
+          return host();
+        };
+
+        it('splits a graded attempt in reward and review, with the reward first', () => {
+          const root = delivered(graded(100));
+
+          const tabs = root.querySelector('generic-tabs');
+          expect(tabs?.textContent).toContain('theoretical.attempt.resultTabs.reward');
+          expect(tabs?.textContent).toContain('theoretical.attempt.resultTabs.review');
+          expect(
+            root.querySelector('#theory-result-panel-reward app-attempt-summary'),
+          ).not.toBeNull();
+          expect(root.querySelector('#theory-result-panel-review')).toBeNull();
+        });
+
+        it('"Ver mis respuestas" moves to the review tab instead of leaving the page', () => {
+          TestBed.overrideComponent(AttemptReviewPageComponent, {
+            set: { template: '<p class="review-stub">review</p>', imports: [] },
+          });
+          const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+          const root = delivered(graded(100));
+
+          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          fixture.detectChanges();
+
+          expect(navigate).not.toHaveBeenCalled();
+          expect(root.querySelector('#theory-result-panel-reward')).toBeNull();
+          expect(
+            root.querySelector('#theory-result-panel-review app-attempt-review-page'),
+          ).not.toBeNull();
+        });
+
+        it('keeps the summary of before, with no tabs, while the attempt waits for its correction', () => {
+          const root = delivered({ ...graded(0), status: 'UNDER_REVIEW', grade: null });
+
+          expect(root.querySelector('generic-tabs')).toBeNull();
+          expect(root.querySelector('#theory-result-panel-review')).toBeNull();
+        });
       });
 
       it('shows the error and lets the student try again when the delivery fails', () => {

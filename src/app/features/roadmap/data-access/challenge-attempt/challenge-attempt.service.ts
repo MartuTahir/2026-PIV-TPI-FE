@@ -823,9 +823,13 @@ export class ChallengeAttemptService {
         ?.courses.find(course => course.courseId === courseId);
       const reserved = balance?.reservedLives ?? 0;
       if (reserved > 0) {
+        // Singular when one is left and when one is held: "1 vida", "1 está reservada".
+        const lives = balance?.lives ?? 0;
+        const key = (part: string, count: number): string =>
+          `attemptGate.no_lives_reserved_${part}_${count === 1 ? 'one' : 'other'}`;
         return this.i18n.t('attemptGate.no_lives_reserved', {
-          lives: balance?.lives ?? 0,
-          reserved,
+          lives: this.i18n.t(key('lives', lives), { count: lives }),
+          reserved: this.i18n.t(key('held', reserved), { count: reserved }),
         });
       }
     }

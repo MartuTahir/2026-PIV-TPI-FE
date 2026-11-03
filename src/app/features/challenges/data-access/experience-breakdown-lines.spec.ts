@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort } from '../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { MotorExperienceBreakdown } from './attempt-feedback.models';
+import { RegionalFormatService } from '../../../core/format';
+import { I18nPort } from '../../../core/i18n';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { MotorExperienceBreakdown } from '../practical-review/data-access/attempt-feedback.models';
 import { ExperienceLine, experienceBreakdownLines } from './experience-breakdown-lines';
 
 const breakdown = (
@@ -27,7 +27,7 @@ describe('experienceBreakdownLines', () => {
       value,
       TestBed.inject(I18nPort),
       TestBed.inject(RegionalFormatService),
-      'attemptResult.reward.xpBase',
+      { baseLabelKey: 'attemptResult.reward.xpBase' },
     );
   };
 
@@ -56,6 +56,71 @@ describe('experienceBreakdownLines', () => {
       'streak-bonus',
     ]);
     expect(result.map(line => line.xp)).toEqual([85, -3, 10, 4, 50, 5]);
+  });
+
+  describe('of a practical challenge', () => {
+    const rubric: MotorExperienceBreakdown = {
+      totalAwarded: 112,
+      rows: [
+        { rowId: 'criterion-tests', xpAwarded: 60 },
+        { rowId: 'dimension-quality', xpAwarded: 40 },
+        { rowId: 'criterion-docs', xpAwarded: 0 },
+      ],
+      modifiers: [
+        { type: 'AI_ADJUSTMENT', aiUsageScore: 35, bonusXp: -8 },
+        { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 1.2, bonusXp: 20 },
+      ],
+    };
+    const names: Record<string, string> = {
+      'criterion-tests': 'Pruebas',
+      'dimension-quality': 'Calidad',
+    };
+    const practical = (value: MotorExperienceBreakdown): ExperienceLine[] =>
+      experienceBreakdownLines(
+        value,
+        TestBed.inject(I18nPort),
+        TestBed.inject(RegionalFormatService),
+        { rowLabel: rowId => names[rowId] ?? rowId },
+      );
+
+    it('has a line for each rubric row that earned XP, named by the criterion', () => {
+      const result = practical(rubric);
+
+      expect(
+        result.filter(line => line.kind === 'criterion').map(line => [line.label, line.xp]),
+      ).toEqual([
+        ['Pruebas', 60],
+        ['Calidad', 40],
+      ]);
+    });
+
+    it('adds the adjustment for the use of AI after the rubric rows', () => {
+      const result = practical(rubric);
+
+      expect(result.map(line => line.kind)).toEqual([
+        'criterion',
+        'criterion',
+        'adjustment',
+        'item',
+      ]);
+      expect(result.map(line => line.id)).toEqual([
+        'criterion-tests',
+        'dimension-quality',
+        'AI_ADJUSTMENT',
+        'ITEM_XP_BOOST',
+      ]);
+      expect(result[2].xp).toBe(-8);
+    });
+
+    it('falls back to the row id when nobody names the row', () => {
+      const result = experienceBreakdownLines(
+        rubric,
+        TestBed.inject(I18nPort),
+        TestBed.inject(RegionalFormatService),
+      );
+
+      expect(result[0].label).toBe('criterion-tests');
+    });
   });
 
   it('leaves out the modifiers that moved no XP but keeps the bonuses that gave coins', () => {
