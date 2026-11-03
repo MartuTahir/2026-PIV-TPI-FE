@@ -1329,6 +1329,13 @@ export class EntityEditorDialogComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
+    // A tab can disappear while the dialog stays open (a recovery node has no prerequisites):
+    // fall back to the first step so the body is never left empty.
+    effect(() => {
+      const tabs = this.tabs();
+      if (tabs.length === 0 || tabs.some(tab => tab.id === this.activeTab())) return;
+      untracked(() => this.activeTab.set(tabs[0].id as NodeEditorTab));
+    });
     effect(() => {
       const nodeId = this.nodeId();
       if (this.activeTab() !== 'history' || !this.showHistory() || !nodeId) return;
@@ -3197,23 +3204,38 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /**
+   * Whether a recovery node carries a saved rule that has to be cleared: it has no prerequisites,
+   * it only opens when the student has no lives left.
+   */
+  private readonly clearsRules = computed(
+    () =>
+      this.kind() === 'node' &&
+      this.livesPolicy() === 'RECOVERY' &&
+      (this.initialRule() !== undefined ||
+        this.initialRuleIds().length > 0 ||
+        this.ruleIds().length > 0),
+  );
+
+  /**
    * Whether the rule section applies: a node with something it can require. A node that does not
    * exist yet has no id to take candidates from, so the host offers it the full picker options.
    */
   readonly showRules = computed(() => {
-    if (this.kind() !== 'node') return false;
+    if (this.kind() !== 'node' || this.livesPolicy() === 'RECOVERY') return false;
     return this.isNew() ? this.ruleOptions().elements.length > 0 : this.ruleCandidates().length > 0;
   });
 
   /**
    * Whether the rule travels in the result. A saved node always sends it; a new one only once the
    * teacher touched the rules tab (or came back from the Motor with rules already chosen), so an
-   * untouched tab leaves the default (unlock after the previous node of the unit) as it was.
+   * untouched tab leaves the default (unlock after the previous node of the unit) as it was. A
+   * recovery node always sends an empty rule: the host clears any saved one and skips the default.
    */
   private readonly sendsRule = computed(
     () =>
-      this.showsRulePicker() &&
-      (!this.isNew() || this.ruleDraft() !== null || this.initialRuleIds().length > 0),
+      this.clearsRules() ||
+      (this.showsRulePicker() &&
+        (!this.isNew() || this.ruleDraft() !== null || this.initialRuleIds().length > 0)),
   );
 
   /** The full picker options, or a flat list built from the host's candidates. */
@@ -3584,9 +3606,9 @@ export class EntityEditorDialogComponent implements OnInit {
           : this.materials().status === 'ready'
             ? null
             : undefined,
-      ruleIds: this.sendsRule() ? this.ruleLeafIds() : undefined,
-      ruleMode: this.sendsRule() ? this.ruleModeOfSave() : undefined,
-      rule: this.sendsRule() ? this.ruleTree() : undefined,
+      ruleIds: this.sendsRule() ? (this.clearsRules() ? [] : this.ruleLeafIds()) : undefined,
+      ruleMode: this.sendsRule() ? (this.clearsRules() ? 'AND' : this.ruleModeOfSave()) : undefined,
+      rule: this.sendsRule() && !this.clearsRules() ? this.ruleTree() : undefined,
       // An inherited difficulty travels as «no value», which is what the backend reads as
       // «the Motor decides»; a full replace clears the saved one with `null`.
       difficulty: this.supportsChallengeConfig() ? this.sentDifficulty() : undefined,

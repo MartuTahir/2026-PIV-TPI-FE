@@ -554,6 +554,96 @@ describe('RoadmapStore', () => {
       ).toEqual([last.id]);
     });
 
+    it('creates a recovery node in the middle without chaining any rule to it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+      const update = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+      const recovery: NewActivity = {
+        name: 'Recuperación',
+        type: 'practical-challenge',
+        isMandatory: true,
+        challengeId: 'challenge-1',
+        livesPolicy: 'RECOVERY',
+      };
+
+      store.addActivityAt(section.id, recovery, target.id);
+
+      const created = store.sectionById(section.id)?.activities[1];
+      expect(created?.livesPolicy).toBe('RECOVERY');
+      // Neither the node nor the one after it can carry a recovery prerequisite.
+      expect(update).not.toHaveBeenCalled();
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('re-chains the node after a recovery one, never the recovery node itself', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const [first, second] = section.activities;
+      store.addActivityAt(
+        section.id,
+        {
+          name: 'Recuperación',
+          type: 'practical-challenge',
+          isMandatory: true,
+          challengeId: 'challenge-1',
+          livesPolicy: 'RECOVERY',
+        },
+        first.id,
+      );
+      const recovery = store.sectionById(section.id)?.activities[1];
+      expect(recovery?.livesPolicy).toBe('RECOVERY');
+
+      store.addActivityAt(section.id, reading, first.id);
+
+      const created = store.sectionById(section.id)?.activities[1];
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([first.id]);
+      // The recovery node takes no prerequisites; the node that follows it keeps the order.
+      expect(store.connections().some(c => c.nodeDestinationId === recovery?.id)).toBe(false);
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === second.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created?.id]);
+    });
+
+    it('appends after a recovery node using the last node that can block', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const blocker = section.activities.at(-1);
+      if (!blocker) throw new Error('The seed unit has no nodes');
+      store.addActivityAt(
+        section.id,
+        {
+          name: 'Recuperación',
+          type: 'practical-challenge',
+          isMandatory: true,
+          challengeId: 'challenge-1',
+          livesPolicy: 'RECOVERY',
+        },
+        '__end',
+      );
+      const recovery = store.sectionById(section.id)?.activities.at(-1);
+
+      store.addActivityAt(section.id, reading, '__end');
+
+      const created = store.sectionById(section.id)?.activities.at(-1);
+      expect(recovery?.livesPolicy).toBe('RECOVERY');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([blocker.id]);
+    });
+
     it('saves the wizard rule as a tree right after the create, never flattened', () => {
       store.open(COURSE_SEED_ID);
       const [first, second] = store.sections();
@@ -608,6 +698,36 @@ describe('RoadmapStore', () => {
       expect(tree).not.toHaveBeenCalled();
       expect(store.connections()).toEqual(connectionsBeforeEmpty);
     });
+  });
+
+  it('addActivity() drops the wizard rule of a recovery node and keeps it for a normal one', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [{ elementId: section.activities[0].id }],
+    };
+    const add = vi.spyOn(port, 'addActivity');
+    const recovery: NewActivity = {
+      name: 'Recuperación',
+      type: 'practical-challenge',
+      isMandatory: true,
+      challengeId: 'challenge-1',
+      livesPolicy: 'RECOVERY',
+    };
+
+    store.addActivity(section.id, recovery, () => undefined, { rule });
+
+    expect(add.mock.calls.at(-1)?.[4]).toBeUndefined();
+
+    store.addActivity(
+      section.id,
+      { name: 'Lectura', type: 'theory', isMandatory: true },
+      () => undefined,
+      { rule },
+    );
+
+    expect(add.mock.calls.at(-1)?.[4]).toEqual(rule);
   });
 
   describe('updateSectionRules() (unit rules)', () => {

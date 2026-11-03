@@ -1253,16 +1253,28 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       ],
     };
 
-    async function openNew(withOptions: boolean): Promise<void> {
+    async function openNew(
+      withOptions: boolean,
+      livesPolicy: 'STANDARD' | 'RECOVERY' = 'STANDARD',
+      savedRuleIds: string[] = [],
+    ): Promise<void> {
       fixture = TestBed.createComponent(EntityEditorDialogComponent);
       component = fixture.componentInstance;
       fixture.componentRef.setInput('kind', 'node');
-      fixture.componentRef.setInput('isNew', true);
+      fixture.componentRef.setInput('isNew', savedRuleIds.length === 0);
       fixture.componentRef.setInput('initialTitle', 'Desafío nuevo');
       fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
       fixture.componentRef.setInput('initialChallengeId', '22222222-2222-2222-2222-222222222222');
+      fixture.componentRef.setInput('initialLivesPolicy', livesPolicy);
       fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
       if (withOptions) fixture.componentRef.setInput('ruleOptions', OPTIONS);
+      if (savedRuleIds.length > 0) {
+        fixture.componentRef.setInput('initialRuleIds', savedRuleIds);
+        fixture.componentRef.setInput('initialRule', {
+          op: 'AND',
+          operands: savedRuleIds.map(elementId => ({ elementId })),
+        });
+      }
       await fixture.whenStable();
       fixture.detectChanges();
     }
@@ -1279,6 +1291,41 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
       expect(component.showRules()).toBe(false);
       expect(component.tabs().map(tab => tab.id)).toEqual(['identity', 'availability']);
+    });
+
+    it('never shows the rules tab on a recovery node, even with something to require', async () => {
+      await openNew(true, 'RECOVERY');
+      component.ruleIds.set(['n-1']);
+
+      expect(component.showRules()).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['identity', 'availability']);
+      // The host clears any saved rule and skips the unit-order default.
+      const result = saved();
+      expect(result.ruleIds).toEqual([]);
+      expect(result.ruleMode).toBe('AND');
+      expect(result.rule).toBeUndefined();
+    });
+
+    it('clears the saved rule when an existing node is a recovery one', async () => {
+      await openNew(true, 'RECOVERY', ['n-1']);
+
+      expect(component.showRules()).toBe(false);
+      const result = saved();
+      expect(result.ruleIds).toEqual([]);
+      expect(result.rule).toBeUndefined();
+    });
+
+    it('hides the rules tab when the node becomes a recovery one and leaves that step', async () => {
+      await openNew(true);
+      component.activeTab.set('rules');
+
+      component.setLivesPolicy('RECOVERY');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.showRules()).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['identity', 'availability']);
+      expect(component.activeTab()).toBe('identity');
     });
 
     it('sends no rule while the teacher leaves the tab alone, so the default stays', async () => {
