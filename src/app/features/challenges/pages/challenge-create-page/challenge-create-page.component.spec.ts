@@ -1866,6 +1866,48 @@ describe('ChallengeCreatePageComponent', () => {
       expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
+    it('opened from a roadmap node, its Cancel names the node and goes back to it', async () => {
+      await openWithContext({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-cancel',
+      )!;
+
+      expect(cancel.textContent?.trim()).toBe('Cancelar y volver al nodo');
+      cancel.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+    });
+
+    it('opened from a roadmap node in read-only, its button names the node', async () => {
+      await openWithContext(
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          nodeUnitId: 'unit-7',
+          returnUrl: COURSE_RETURN_URL,
+        },
+        'challenge-existing-1',
+      );
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.backToNode');
+      const cancel = (fixture.nativeElement as HTMLElement).querySelector('.btn-cancel');
+      expect(cancel?.textContent?.trim()).toBe('Volver al nodo');
+    });
+
+    it('opened from the course alone, keeps «Cancelar»', async () => {
+      await openWithContext({ origin: 'course', returnUrl: COURSE_RETURN_URL });
+
+      expect(component.cancelButtonKey()).toBe('challengeForm.cancel');
+    });
+
     it('keeps the standalone selection when the query update carries no modality', async () => {
       const route = await openWithContext({});
       component.type.set('THEORETICAL');

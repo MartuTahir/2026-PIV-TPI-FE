@@ -91,6 +91,7 @@ import {
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
+  returnsToNode,
   type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../utils/challenge-authoring-destination.util';
@@ -284,12 +285,17 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     () => this.submitting() || this.isReadOnly() || !!this.createdChallenge(),
   );
   readonly cancelButtonKey = computed(() => {
+    if (this.fromNode()) {
+      return this.isReadOnly() ? 'challengeForm.backToNode' : 'challengeForm.cancelToNode';
+    }
     return this.isReadOnly() ? 'challengeForm.backToCourse' : 'challengeForm.cancel';
   });
   /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
+  /** Opened from a roadmap node: the form's way out names the node it goes back to. */
+  readonly fromNode = computed(() => returnsToNode(this.authoringContext()));
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
   /**
    * Course of a challenge being edited when the URL carries none: the practical-challenge service

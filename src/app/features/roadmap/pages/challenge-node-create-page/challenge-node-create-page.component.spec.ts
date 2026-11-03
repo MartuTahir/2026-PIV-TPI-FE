@@ -328,6 +328,14 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(parameters.reloads).toBe(1);
   });
 
+  it('goes back to the unit it was opened from, keeping the roadmap the course page showed', () => {
+    fixture.componentRef.setInput('returnUrl', `${RETURN_URL}?roadmap=roadmap-2`);
+
+    const back = new DefaultUrlSerializer().serialize(page.backLink());
+
+    expect(back).toBe(`${RETURN_URL}?roadmap=roadmap-2`);
+  });
+
   it('keeps the teacher on the first step until the challenge has a title', () => {
     page.next();
 
