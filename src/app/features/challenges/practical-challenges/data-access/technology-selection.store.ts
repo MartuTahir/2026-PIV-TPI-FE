@@ -13,6 +13,16 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { ChallengeType } from './practical-challenges.models';
+import {
+  CompatibilityInput,
+  StackBlockCode,
+  TechnologyBlockCode,
+  persistenceOption,
+  stackBlockCode,
+  stackImpliedIds,
+  technologyBlockCode,
+} from './selection-compatibility';
 import {
   EXECUTION_FUNCTION_QUESTION,
   ExecutionFunction,
@@ -51,7 +61,6 @@ export class TechnologySelectionStore {
 
   private readonly picked = signal<ReadonlySet<string>>(new Set());
   private readonly answer = signal<ExecutionFunction | null>(null);
-  private previousSqlChallengeType: string | undefined | null = null;
   readonly h2RemovedWithJava = signal(false);
 
   /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
@@ -114,6 +123,41 @@ export class TechnologySelectionStore {
     const stack = this.stackOptions().find(option => option.id === chosen);
     if (!stack || !this.selection().includes(stack.technologyId)) return null;
     return chosen;
+  });
+
+  /** The stack the selection carries, or null when none was chosen or it no longer applies. */
+  private readonly chosenStack = computed<WebStackOption | null>(() => {
+    const id = this.chosenStackId();
+    return id == null ? null : (this.stackOptions().find(option => option.id === id) ?? null);
+  });
+
+  /** What the compatibility rules read: the catalog, the pick and the stack it carries. */
+  private readonly compatibility = computed<CompatibilityInput>(() => ({
+    options: this.options(),
+    selection: this.selection(),
+    chosenStack: this.chosenStack(),
+  }));
+
+  /**
+   * Why each web stack cannot be picked with the current selection, or null when it can. The pick
+   * made first wins: the cards that contradict it stay visible, disabled, with their reason.
+   */
+  readonly stackBlocks = computed<Readonly<Record<string, StackBlockCode | null>>>(() => {
+    const input = this.compatibility();
+    return Object.fromEntries(
+      this.stackOptions().map(stack => [stack.id, stackBlockCode(stack, input)]),
+    );
+  });
+
+  /**
+   * Why each technology cannot be added to the current selection, or null when it can. The pick
+   * made first wins: a row that contradicts it stays, disabled, with its reason.
+   */
+  readonly technologyBlocks = computed<Readonly<Record<string, TechnologyBlockCode | null>>>(() => {
+    const input = this.compatibility();
+    return Object.fromEntries(
+      this.options().map(option => [option.id, technologyBlockCode(option, input)]),
+    );
   });
 
   /**
@@ -278,9 +322,6 @@ export class TechnologySelectionStore {
       id = h2.id;
     }
     if (checked && option?.kind === 'persistence' && !hasJava) return;
-    if (checked && option?.kind === 'neutral' && next.size === 0 && !this.singleTechnology()) {
-      this.previousSqlChallengeType = this.challengeType();
-    }
     this.h2RemovedWithJava.set(false);
     if (checked) {
       next.add(id);
@@ -296,14 +337,14 @@ export class TechnologySelectionStore {
       }
     } else {
       next.delete(id);
-      // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both,
-      // and the modality it moved to when SQL was picked alone comes back.
+      // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both.
+      // Leaving a SQL-alone pick also leaves its modality, which only fits a query: the default
+      // one comes back so the other languages are never narrowed by a type nobody asked for.
       if (sql?.id === id) {
         if (h2) next.delete(h2.id);
-        if (this.previousSqlChallengeType !== null) {
-          this.challengeType.set(this.previousSqlChallengeType);
+        if (this.challengeType() === ChallengeType.SqlQuery) {
+          this.challengeType.set(ChallengeType.AlgorithmsWithAutomaticTests);
         }
-        this.previousSqlChallengeType = null;
       }
       if (option?.language === 'JAVA' && h2 && next.delete(h2.id)) {
         this.h2RemovedWithJava.set(true);
@@ -330,7 +371,6 @@ export class TechnologySelectionStore {
   /** Replaces the pick, for a challenge that was already saved with technologies. */
   replace(ids: readonly string[]): void {
     this.picked.set(new Set(ids));
-    this.previousSqlChallengeType = null;
     this.h2RemovedWithJava.set(false);
     this.droppedIds.set([]);
     this.answer.set(null);
@@ -362,10 +402,26 @@ export class TechnologySelectionStore {
   }
 
   /**
-   * Remembers the web stack chosen for the backend, or forgets it with null.
-   * @param id stack id as the platform publishes it
+   * Remembers the web stack chosen for the backend, or forgets it with null. A stack names the
+   * technology and the persistence it runs, so choosing one is a single decision: its technology is
+   * ticked and, when it carries the in-process database, so is the persistence. Switching to a
+   * stack without a database drops the one the previous stack had added.
+   * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
+    const previous = this.chosenStack();
     this.stackChoice.set(id);
+    if (id == null) return;
+    const stack = this.stackOptions().find(option => option.id === id);
+    if (!stack) return;
+    const implied = stackImpliedIds(stack, this.options());
+    for (const impliedId of implied) {
+      if (!this.selection().includes(impliedId)) this.toggle(impliedId, true);
+    }
+    const persistence = persistenceOption(this.options());
+    const carried = persistence != null && implied.includes(persistence.id);
+    if (persistence && !carried && previous != null && this.selection().includes(persistence.id)) {
+      this.toggle(persistence.id, false);
+    }
   }
 }

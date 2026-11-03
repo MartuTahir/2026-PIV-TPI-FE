@@ -614,6 +614,7 @@
                           <app-web-stack-selector
                             [stacks]="form.selection.stackOptions()"
                             [value]="form.selection.chosenStackId()"
+                            [reasons]="form.selection.stackBlocks()"
                             [disabled]="saving() || challengeLocked()"
                             (chosen)="form.selection.chooseStack($event)"
                           />

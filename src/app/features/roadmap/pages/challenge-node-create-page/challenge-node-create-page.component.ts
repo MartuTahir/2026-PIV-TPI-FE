@@ -108,6 +108,7 @@ import {
   type ExecutionFunction,
   type TechnologyKind,
 } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
+import type { TechnologyBlockCode } from '../../../challenges/practical-challenges/data-access/selection-compatibility';
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
@@ -960,7 +961,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
-    const disabled = blockedByModality || row.state !== 'available';
+    const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
+    const disabled = blockedByModality || blocked != null || row.state !== 'available';
     return {
       value: row.id,
       toggleId: row.toggleId,
@@ -969,11 +971,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       kind: row.kind,
       kindLabel: this.i18n.t('technologySelector.kind.' + row.kind),
       description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
-      reason: blockedByModality ? '' : this.technologyRowReason(row),
+      reason: blockedByModality
+        ? ''
+        : row.state !== 'available'
+          ? this.technologyRowReason(row)
+          : blocked != null
+            ? this.blockReason(blocked)
+            : '',
       picked: row.checked,
       disabled,
       radio: [{ value: row.id, label, disabled }],
     };
+  }
+  /** Why the current pick leaves no room for the row, in words; empty when it does not. */
+  private blockReason(code: TechnologyBlockCode): string {
+    const key = `technologySelector.blocks.${code}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : '';
   }
   /** Why a row cannot be picked, in words; empty when it can or when the modality already said it. */
   private technologyRowReason(row: TechnologyPickRow): string {

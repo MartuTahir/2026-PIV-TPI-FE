@@ -10070,7 +10070,11 @@
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
-    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
+    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
+    "blocks": {
+      "STANDS_ALONE": "É usado sozinho: não se combina com outra tecnologia.",
+      "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
+    }
   },
   "webStackSelector": {
     "legend": "Stack do backend",
@@ -10100,6 +10104,10 @@
       "STACK_NOT_ENABLED": "A plataforma ainda não habilitou este stack.",
       "TEMPLATE_PIN_MISSING": "Falta ao stack o template verificado.",
       "GRADING_PROFILE_MISMATCH": "O perfil de correção do stack não corresponde ao do desafio."
+    },
+    "compatibility": {
+      "TECHNOLOGY_REQUIRED": "Requer {{ technology }}: o desafio já está montado com outra tecnologia.",
+      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu."
     }
   },
   "teachingDestination": {

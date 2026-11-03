@@ -10070,6 +10070,10 @@
       "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
       "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
       "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
+    },
+    "blocks": {
+      "STANDS_ALONE": "Se usa solo: no se combina con otra tecnología.",
+      "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto."
     }
   },
   "webStackSelector": {
@@ -10100,6 +10104,10 @@
       "STACK_NOT_ENABLED": "La plataforma todavía no habilitó este stack.",
       "TEMPLATE_PIN_MISSING": "Al stack le falta la plantilla verificada.",
       "GRADING_PROFILE_MISMATCH": "El perfil de corrección del stack no coincide con el del desafío."
+    },
+    "compatibility": {
+      "TECHNOLOGY_REQUIRED": "Requiere {{ technology }}: el desafío ya está armado con otra tecnología.",
+      "PERSISTENCE_CONFLICT": "Este stack no incluye la base de datos que ya elegiste."
     }
   },
   "teachingDestination": {

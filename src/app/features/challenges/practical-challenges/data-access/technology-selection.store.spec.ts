@@ -787,4 +787,160 @@ describe('TechnologySelectionStore', () => {
     catalog.options.set([option('java', { available: false, reason: 'No verified template' })]);
     expect(store.resolved()).toBe(false);
   });
+
+  describe('technologies and stacks that cannot go together', () => {
+    const JAVA = option('java', {
+      language: 'JAVA',
+      name: 'Java',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const CSHARP = option('csharp', {
+      language: 'CSHARP',
+      name: 'C#',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const H2 = option('h2', {
+      language: 'JAVA',
+      kind: 'persistence',
+      name: 'H2',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const ANGULAR = option('angular', {
+      language: 'TYPESCRIPT',
+      framework: 'angular',
+      kind: 'frontend',
+      name: 'Angular',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const STACKS = {
+      max_components: 3,
+      capabilities: [],
+      web_stacks: [
+        {
+          stack_id: 'spring-boot',
+          technology_id: 'java',
+          framework: 'spring_boot',
+          persistence: 'none',
+          mode: 'HTTP_SERVICE',
+          available: true,
+        },
+        {
+          stack_id: 'spring-boot-jpa-h2',
+          technology_id: 'java',
+          framework: 'spring_boot',
+          persistence: 'jpa_h2',
+          mode: 'HTTP_SERVICE',
+          available: true,
+        },
+        {
+          stack_id: 'aspnet-core',
+          technology_id: 'csharp',
+          framework: 'aspnet_core',
+          persistence: 'none',
+          mode: 'HTTP_SERVICE',
+          available: true,
+        },
+      ],
+    };
+
+    async function readStacks(): Promise<void> {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush(STACKS);
+      await settle();
+    }
+
+    /** Lets the resolver ask again and consumes the request, so the spec does not leave one open. */
+    async function settlePick(): Promise<void> {
+      await settle();
+      http.match(URL);
+    }
+
+    beforeEach(() => {
+      fakeLanguageCatalog().options.set([JAVA, CSHARP, H2, ANGULAR]);
+    });
+
+    it('offers a stack of another technology disabled with its reason, without replacing the pick', async () => {
+      await readStacks();
+      store.toggle('csharp', true);
+      await settlePick();
+
+      expect(store.stackBlocks()['spring-boot']).toBe('TECHNOLOGY_REQUIRED');
+      expect(store.stackBlocks()['aspnet-core']).toBeNull();
+      expect(store.selection()).toEqual(['csharp']);
+    });
+
+    it('keeps a stack selectable next to the frontend of its own language', async () => {
+      await readStacks();
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settlePick();
+
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
+    });
+
+    it('chooses a stack as one decision: it ticks its technology and its database', async () => {
+      await readStacks();
+
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+      expect(store.selection()).toEqual(['java', 'h2']);
+    });
+
+    it('ticks only the technology of a stack that carries no database', async () => {
+      await readStacks();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.selection()).toEqual(['java']);
+    });
+
+    it('drops the database of the previous stack when switching to one without it', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
+      expect(store.selection()).toEqual(['java', 'h2']);
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.chosenStackId()).toBe('spring-boot');
+    });
+
+    it('blocks the database row while the chosen stack brings none', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+    });
+
+    it('blocks a technology that stands alone once another one is picked', async () => {
+      store.toggle('java', true);
+      expect(store.technologyBlocks()['csharp']).toBe('STANDS_ALONE');
+      await settlePick();
+    });
+
+    it('blocks every other technology once the technology that stands alone is picked', async () => {
+      store.toggle('csharp', true);
+
+      expect(store.technologyBlocks()['java']).toBe('STANDS_ALONE');
+      expect(store.technologyBlocks()['angular']).toBe('STANDS_ALONE');
+      await settlePick();
+    });
+
+    it('blocks a stack without a database when the project already picked one', async () => {
+      await readStacks();
+      store.toggle('java', true);
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+    });
+  });
 });
