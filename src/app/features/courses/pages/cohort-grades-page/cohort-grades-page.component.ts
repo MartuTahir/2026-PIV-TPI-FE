@@ -19,7 +19,6 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
-  GenericMenuItem,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
@@ -271,25 +270,16 @@ export class CohortGradesPageComponent {
     ];
   });
 
-  /**
-   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
-   * The submissions of each challenge follow the authoring capability; the queue, the one its route asks for.
-   */
-  private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
-
   readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
 
-  readonly submissionItems = computed<GenericMenuItem[]>(() =>
-    this.canCorrect()
-      ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
-      : [],
-  );
-
-  /** The submissions to review of the course, for who may read the evidence of the attempts. */
-  readonly reviewQueueLink = computed(() => {
+  /**
+   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here. The submissions
+   * page lists every challenge with its counts and follows the authoring capability, like its route.
+   */
+  readonly submissionsLink = computed(() => {
     const cohortId = this.cohortId();
-    return cohortId && this.permissions.can('viewAttemptEvidence')
-      ? '/courses/' + encodeURIComponent(cohortId) + '/review-queue'
+    return cohortId && this.permissions.can('authorChallenges')
+      ? '/courses/' + encodeURIComponent(cohortId) + '/grades/submissions'
       : null;
   });
 
@@ -488,16 +478,6 @@ export class CohortGradesPageComponent {
       this.i18n.t('courses.grades.export.fileName', { id }),
     );
     this.toast.success(this.i18n.t('courses.grades.export.done', { count: rows.length }));
-  }
-
-  /** Opens the submission tracking of a challenge for this cohort. */
-  openSubmissions(challengeId: string): void {
-    const cohortId = this.cohortId();
-    if (cohortId) {
-      void this.router.navigate(['/challenges', challengeId, 'tracking'], {
-        queryParams: { cohortId },
-      });
-    }
   }
 
   retry(): void {

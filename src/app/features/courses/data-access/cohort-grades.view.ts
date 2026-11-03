@@ -1,5 +1,6 @@
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
 import {
+  ChallengeSubmissions,
   CourseGradeBreakdown,
   CourseGradeChallenge,
   CourseGradeMatrix,
@@ -12,6 +13,7 @@ import {
   GradebookFilters,
   GradebookRoadmapDto,
   GradebookRow,
+  GradebookSnapshot,
   GradebookStudent,
 } from './cohort-grades.models';
 
@@ -181,6 +183,27 @@ export function gradebookRows(
       pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection').length,
     };
   });
+}
+
+/**
+ * One entry per challenge with how many roster students submitted, passed and wait for a correction.
+ * The ones with the most pending corrections come first; ties keep the roadmap order.
+ */
+export function challengeSubmissions(snapshot: GradebookSnapshot): ChallengeSubmissions[] {
+  const rows = gradebookRows(snapshot.students, snapshot.columns, snapshot.matrix);
+  const count = (index: number, states: readonly GradeCellState[]): number =>
+    rows.filter(row => states.includes(row.cells[index].state)).length;
+  return snapshot.columns
+    .map((column, index) => ({
+      challengeId: column.challengeId,
+      title: column.title,
+      contentType: column.contentType ?? null,
+      students: rows.length,
+      submitted: count(index, ['passed', 'failed', 'pendingCorrection']),
+      passed: count(index, ['passed']),
+      pendingCorrection: count(index, ['pendingCorrection']),
+    }))
+    .sort((a, b) => b.pendingCorrection - a.pendingCorrection);
 }
 
 /** Lower-cased text without accents, so "Pérez" matches "perez". */

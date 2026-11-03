@@ -17619,6 +17619,10 @@
         "title": "Apelaciones",
         "description": "Notas de preguntas abiertas que los alumnos pidieron revisar."
       },
+      "gradesSubmissions": {
+        "title": "Entregas",
+        "description": "Los desafíos del curso con cuántos alumnos entregaron, aprobaron o esperan corrección."
+      },
       "groups": {
         "title": "Grupos",
         "description": "Creación de grupos y administración de sus estudiantes."
@@ -19847,14 +19851,9 @@
         "activeFilters": "Filtros activos",
         "removeFilter": "Quitar filtro {{ filter }}",
         "clearAll": "Limpiar todo",
-        "submissionsOf": "Ver entregas: {{ challenge }}",
         "challenge": "Desafío",
         "allChallenges": "Todos los desafíos",
-        "searchChallenge": "Buscar desafío",
-        "searchChallengePlaceholder": "Buscar por nombre...",
-        "noChallengesFound": "No se encontraron desafíos",
         "submissions": "Ver entregas",
-        "reviewQueue": "Entregas a revisar",
         "recalculate": "Recalcular notas"
       },
       "table": {
@@ -21565,6 +21564,35 @@
       "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
       "action": "Revisar y recalcular",
       "dismiss": "Ahora no"
+    },
+    "submissions": {
+      "title": "Entregas",
+      "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
+      "caption": "Entregas por desafío",
+      "search": "Buscar desafío",
+      "noMatch": "Ningún desafío coincide con la búsqueda",
+      "actions": "Acciones",
+      "tracking": "Ver seguimiento",
+      "columns": {
+        "challenge": "Desafío",
+        "type": "Tipo",
+        "submitted": "Entregaron",
+        "passed": "Aprobados",
+        "pending": "Pendientes de corregir"
+      },
+      "types": {
+        "PRACTICAL": "Práctico",
+        "THEORETICAL": "Teórico",
+        "unknown": "Sin tipo"
+      },
+      "empty": {
+        "title": "Este curso todavía no tiene desafíos",
+        "description": "Cuando el recorrido tenga desafíos, vas a ver sus entregas acá."
+      },
+      "error": {
+        "title": "No se pudieron cargar las entregas",
+        "description": "Probá de nuevo en unos instantes."
+      }
     }
   },
   "attemptLaunch": {
@@ -22578,8 +22606,6 @@
     },
     "group": {
       "untitled": "Desafío sin nombre ({{ position }})",
-      "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
-      "closes": "La corrección cierra {{ timeLeft }}",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
@@ -22592,24 +22618,41 @@
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
-      "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
       "nextChallenge": "Seguir con {{ title }}",
-      "status": "Respuesta {{ position }} de {{ total }} · {{ done }} corregidas · {{ left }} pendientes",
       "stripLabel": "Respuestas de este desafío",
       "previous": "Anterior",
       "previousLabel": "Respuesta anterior",
       "next": "Siguiente",
       "nextLabel": "Respuesta siguiente",
-      "stripHint": "Tocá una respuesta para verla o corregirla de nuevo.",
       "chipScore": "{{ points }}/{{ scale }}",
-      "chipPending": "Pendiente",
-      "chipGradedLabel": "Respuesta {{ position }}, corregida: {{ points }} de {{ scale }}",
-      "chipPendingLabel": "Respuesta {{ position }}, pendiente",
       "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
       "savedLast": "Guardada: {{ points }} de {{ max }}. No quedan respuestas pendientes.",
-      "savedChange": "Cambio guardado: {{ points }} de {{ max }}."
+      "savedChange": "Cambio guardado: {{ points }} de {{ max }}.",
+      "barTitle": "{{ title }} · Corregir pendientes",
+      "teacherDueBadge": "Tu plazo vence {{ timeLeft }} · después corrige la IA",
+      "flaggedCount": "{{ count }} para revisar",
+      "railTitle": "Respuestas",
+      "filterLabel": "Filtrar respuestas",
+      "filterPending": "Pendientes",
+      "filterAll": "Todas",
+      "searchLabel": "Buscar por alumno",
+      "searchPlaceholder": "Buscar alumno",
+      "searchEmpty": "Ninguna respuesta coincide con la búsqueda.",
+      "legendDone": "Corregida",
+      "legendPending": "Pendiente",
+      "legendReview": "Revisar",
+      "rowFallback": "Respuesta {{ position }}",
+      "rowGradedLabel": "{{ name }}, corregida: {{ points }} de {{ scale }}",
+      "rowPendingLabel": "{{ name }}, pendiente",
+      "rowReviewLabel": "{{ name }}, pendiente, para revisar",
+      "showStatement": "Ver enunciado completo",
+      "hideStatement": "Ver menos",
+      "moreStatuses": "{{ count }} estados más",
+      "teacherDueExplanation": "Si no la corregís antes, la corrige la IA ({{ when }}).",
+      "closesBadge": "Cierra {{ timeLeft }}",
+      "closesExplanation": "La corrección cierra el {{ when }}."
     },
     "row": {
       "suspect": "Sospechosa",
@@ -22651,19 +22694,18 @@
     "feedback": {
       "sent": "Lo que le escribiste al alumno",
       "none": "Sin devolución: el alumno solo ve la nota.",
-      "label": "Devolución para el alumno (opcional)",
-      "hint": "El estudiante verá la nota y esta devolución.",
+      "label": "Devolución · la ve el alumno",
       "useAsBase": "Usar la justificación de la IA como base",
       "replaceTitle": "¿Reemplazar la devolución?",
       "replaceMessage": "Se borra lo que escribiste y se pone la justificación de la IA para que la edites.",
       "replaceConfirm": "Reemplazar",
       "replaceCancel": "Cancelar",
-      "accept": "Aceptar sugerencia",
-      "acceptLabel": "Aceptar la sugerencia de la IA: {{ points }}",
       "acceptConfirmTitle": "¿Asentar la nota que sugiere la IA?",
       "acceptConfirmMessage": "Se asienta {{ points }} / {{ scale }} como nota de esta respuesta, con la devolución que escribiste. Para cambiarla después vas a tener que indicar un motivo.",
       "acceptConfirm": "Asentar nota sugerida",
-      "acceptCancel": "Cancelar"
+      "acceptCancel": "Cancelar",
+      "placeholder": "Opcional",
+      "acceptPoints": "Aceptar {{ points }} / {{ scale }}"
     },
     "validation": {
       "reasonRequired": "Escribí el motivo de la modificación.",
@@ -22690,7 +22732,9 @@
     },
     "historyErrorTitle": "No pudimos cargar el historial",
     "refreshState": "Actualizar estado de las respuestas",
-    "refreshingState": "Consultando el estado…"
+    "refreshingState": "Consultando el estado…",
+    "gradeTitle": "Nota",
+    "gradeRangeHint": "0 a {{ max }}"
   },
   "roscoCreator": {
     "title": "Diseñador de El Rosco",
