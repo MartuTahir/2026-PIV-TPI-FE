@@ -822,6 +822,8 @@
         "
         (talk)="openTalk()"
       />
+    } @else if (nearMarket()) {
+      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearRewardChest() && isStudentSession()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (chestStatus() && chestStatus()!.enabled === false) {
@@ -841,8 +843,6 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearMarket()) {
-      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearPortal(); as portal) {
       <!-- The portal to a zone of the unit (HU-58): its small island, or what it still waits for -->
       <aside class="hud-panel hud-panel-center" aria-live="polite">

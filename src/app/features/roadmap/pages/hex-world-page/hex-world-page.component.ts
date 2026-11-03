@@ -591,6 +591,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const status = await this.chestGame.getStatus(courseId);
       if (!this.worldPageDestroyed && this.aid() === courseId) {
         this.chestStatus.set(status);
+        this.scheduleChestRefresh(courseId, status);
       }
     } catch {
       if (!this.worldPageDestroyed && this.aid() === courseId) {
@@ -599,10 +600,44 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private chestRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private chestTickTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly chestFetchedAt = signal(Date.now());
+  private readonly chestNow = signal(Date.now());
+
+  /** Refetches the status when the cooldown ends and ticks the countdown while it runs. */
+  private scheduleChestRefresh(courseId: string, status: StudentChestStatus): void {
+    clearTimeout(this.chestRefreshTimer);
+    clearInterval(this.chestTickTimer);
+    this.chestFetchedAt.set(Date.now());
+    this.chestNow.set(Date.now());
+    if (status.available || status.cooldownRemainingSeconds <= 0) return;
+    this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
+    this.chestRefreshTimer = setTimeout(
+      () => {
+        clearInterval(this.chestTickTimer);
+        if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+      },
+      status.cooldownRemainingSeconds * 1000 + 500,
+    );
+  }
+
+  /** True when the E key / the panel button can actually open the chest right now. */
+  protected readonly chestOpenable = computed(() => {
+    const status = this.chestStatus();
+    return (
+      this.nearRewardChest() &&
+      this.isStudentSession() &&
+      !this.nearMarket() &&
+      !(status && (!status.enabled || !status.available))
+    );
+  });
+
   protected readonly formattedCooldownTime = computed(() => {
     const status = this.chestStatus();
     if (!status || status.cooldownRemainingSeconds <= 0) return '';
-    const totalSec = status.cooldownRemainingSeconds;
+    const elapsed = Math.floor((this.chestNow() - this.chestFetchedAt()) / 1000);
+    const totalSec = Math.max(0, status.cooldownRemainingSeconds - elapsed);
     const hours = Math.floor(totalSec / 3600);
     const minutes = Math.floor((totalSec % 3600) / 60);
     if (hours > 0) {
@@ -1688,11 +1723,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       !e.ctrlKey &&
       !e.metaKey &&
       (e.key.toLowerCase() === 'e' || e.key === 'Enter') &&
-      this.nearRewardChest() &&
+      this.chestOpenable() &&
       !this.inShop() &&
       !this.reading() &&
       !this.challenge() &&
-      !this.talk()
+      !this.talk() &&
+      !this.chestCourseId()
     ) {
       e.preventDefault();
       this.openRewardChest();
@@ -2996,6 +3032,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.stageMusic.stop();
     this.worldPageDestroyed = true;
+    clearTimeout(this.chestRefreshTimer);
+    clearInterval(this.chestTickTimer);
     this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);
