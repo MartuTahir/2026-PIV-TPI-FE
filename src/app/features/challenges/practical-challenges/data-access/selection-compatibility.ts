@@ -1,4 +1,4 @@
-import { TechnologyOption, WebStackOption } from './technology-selection.models';
+import { ExecutionFunction, TechnologyOption, WebStackOption } from './technology-selection.models';
 
 /**
  * Why a technology cannot be added to the current pick, or null when it can. The rules are the
@@ -110,4 +110,29 @@ export function technologyBlockCode(
     return 'STANDS_ALONE';
   }
   return null;
+}
+/**
+ * The functions a standalone language cannot take right now, because that half of the composition
+ * is already filled by another technology: a backend language already picked leaves only the
+ * frontend, and a frontend already picked leaves only the backend. The language the function is
+ * being chosen for is left out, so its own halves never block it.
+ * @param selection the current pick, the standalone language included
+ * @param options the catalog entries
+ * @param dualId catalog id of the language the function is being chosen for
+ * @returns the functions that would fight the pick, in a stable order
+ */
+export function blockedFunctions(
+  selection: readonly string[],
+  options: readonly TechnologyOption[],
+  dualId: string,
+): readonly ExecutionFunction[] {
+  const others = selection.flatMap(id => {
+    if (id === dualId) return [];
+    const entry = options.find(candidate => candidate.id === id);
+    return entry ? [entry] : [];
+  });
+  const blocked: ExecutionFunction[] = [];
+  if (others.some(entry => entry.kind === 'backend')) blocked.push('BACKEND');
+  if (others.some(entry => entry.kind === 'frontend')) blocked.push('FRONTEND');
+  return blocked;
 }

@@ -258,6 +258,8 @@ interface TechnologyRow {
   readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
+  /** Whether the reason is a half of the composition already taken, which is not painted. */
+  readonly reasonIsBlocker: boolean;
   readonly picked: boolean;
   readonly disabled: boolean;
   /** The option alone, as the kit radio group takes it (a mutable list). */
@@ -951,6 +953,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           : blocked != null
             ? this.blockReason(blocked)
             : '',
+      reasonIsBlocker: !blockedByModality && blocked != null,
       picked: row.checked,
       disabled,
       radio: [{ value: row.id, label, disabled }],
@@ -1055,14 +1058,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const offered = this.form.selection
       .questions()
       .find(question => question.id === EXECUTION_FUNCTION_QUESTION)?.options;
-    // Always on screen; it only answers once JavaScript is picked.
+    // Always on screen; it only answers once a standalone language is picked, and a half already
+    // taken by another technology cannot be chosen.
     const javascript = this.technologyRows().some(row => row.kind === 'dual' && row.picked);
+    const blocked = this.form.selection.functionBlocks();
     return (offered?.length ? offered : ['BACKEND', 'FRONTEND'])
       .filter(isExecutionFunction)
       .map(value => ({
         value,
         label: this.i18n.t(`technologySelector.kind.${value.toLowerCase()}`),
-        disabled: !javascript || this.saving() || this.challengeLocked(),
+        disabled:
+          !javascript || blocked.includes(value) || this.saving() || this.challengeLocked(),
       }));
   });
   /** The function chosen, or the backend's own answer while there is none. */
