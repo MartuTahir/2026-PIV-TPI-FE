@@ -70,6 +70,10 @@ describe('COURSES_ROUTES', () => {
       cohortParametersMembershipGuard,
       pendingSurveyGuard,
     ]);
+    expect(routeAt(':cohortId').canActivateChild).toEqual([
+      cohortParametersMembershipGuard,
+      pendingSurveyGuard,
+    ]);
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of [
       'participants',

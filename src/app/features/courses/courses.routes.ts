@@ -130,7 +130,7 @@ export const COURSES_ROUTES: Routes = [
     path: ':cohortId',
     component: CohortLayoutPageComponent,
     canActivate: [cohortParametersMembershipGuard, pendingSurveyGuard],
-    canActivateChild: [pendingSurveyGuard],
+    canActivateChild: [cohortParametersMembershipGuard, pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       // A tab of the course: the layout owns the header, the tabs and the guards.

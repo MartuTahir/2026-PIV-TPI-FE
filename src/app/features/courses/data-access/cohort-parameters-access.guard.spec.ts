@@ -1,7 +1,15 @@
-import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, RouterStateSnapshot, provideRouter } from '@angular/router';
-import { firstValueFrom, isObservable, of } from 'rxjs';
+import {
+  ActivatedRouteSnapshot,
+  Router,
+  RouterOutlet,
+  RouterStateSnapshot,
+  provideRouter,
+} from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { firstValueFrom, isObservable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -11,6 +19,22 @@ import {
   cohortParametersMembershipGuard,
   cohortParametersProfessorGuard,
 } from './cohort-parameters-access.guard';
+
+@Component({
+  selector: 'app-cohort-guard-shell-stub',
+  imports: [RouterOutlet],
+  template: '<router-outlet />',
+})
+class CohortGuardShellStub {}
+
+@Component({ selector: 'app-cohort-parameters-stub', template: 'Parameters' })
+class CohortParametersStub {}
+
+@Component({ selector: 'app-cohort-participants-stub', template: 'Participants' })
+class CohortParticipantsStub {}
+
+@Component({ selector: 'app-cohort-access-denied-stub', template: 'Access denied' })
+class CohortAccessDeniedStub {}
 
 describe('cohort parameters access guards', () => {
   const isAdmin = signal(false);
@@ -34,7 +58,19 @@ describe('cohort parameters access guards', () => {
     loadCohort.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter([
+          { path: 'courses/access-denied', component: CohortAccessDeniedStub },
+          {
+            path: 'courses/:cohortId',
+            component: CohortGuardShellStub,
+            canActivate: [cohortParametersMembershipGuard],
+            canActivateChild: [cohortParametersMembershipGuard],
+            children: [
+              { path: 'parameters', component: CohortParametersStub },
+              { path: 'participants', component: CohortParticipantsStub },
+            ],
+          },
+        ]),
         { provide: TokenStoreService, useValue: { isAdmin } },
         { provide: CohortMembershipService, useValue: { getMembership } },
         {
@@ -121,6 +157,23 @@ describe('cohort parameters access guards', () => {
     );
 
     expect(result).toBe(true);
+    expect(getMembership).toHaveBeenCalledWith('cohort-1');
+  });
+
+  it('rechecks membership when an admin leaves parameters for another cohort tab', async () => {
+    isAdmin.set(true);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/cohort-1/parameters');
+    expect(harness.routeNativeElement?.textContent).toContain('Parameters');
+    expect(getMembership).not.toHaveBeenCalled();
+
+    getMembership.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })),
+    );
+    await harness.navigateByUrl('/courses/cohort-1/participants');
+
+    expect(TestBed.inject(Router).url).toBe('/courses/access-denied');
+    expect(harness.routeNativeElement?.textContent).toContain('Access denied');
     expect(getMembership).toHaveBeenCalledWith('cohort-1');
   });
 });
