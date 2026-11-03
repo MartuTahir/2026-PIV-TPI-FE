@@ -31020,6 +31020,7 @@
       "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
     },
     "professor": {
+      "retry": "Reintentar",
       "welcome": {
         "title": "Todavía no tenés cursos",
         "body": "Creá el primero o esperá a que te asignen uno; acá vas a ver cómo viene y qué necesita tu atención.",

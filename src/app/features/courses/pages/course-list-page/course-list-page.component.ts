@@ -830,6 +830,8 @@ export class CourseListPageComponent {
   /** A plain click opens the course in the app; a click with a modifier key opens a new tab. */
   protected openCohortCard(event: MouseEvent, cohort: CourseCohortItem): void {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      // A new tab still counts as a visit, so the "recent" order sees it.
+      recordCourseAccess(cohort.id);
       return;
     }
     event.preventDefault();

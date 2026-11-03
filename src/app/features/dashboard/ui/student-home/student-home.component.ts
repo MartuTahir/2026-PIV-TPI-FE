@@ -67,9 +67,10 @@ function xpLeft(course: StudentCourse): number | null {
   return stats && hasXpMetrics(stats) ? (stats.levelXp ?? 0) - (stats.currentXp ?? 0) : null;
 }
 
-/** Student home: the robot says what comes next, and the page grows with what the student does. */
 /** Longest the home waits for its data before it shows what it has. */
 const MAX_WAIT_MS = 4000;
+
+/** Student home: the robot says what comes next, and the page grows with what the student does. */
 
 @Component({
   selector: 'app-student-home',
@@ -155,7 +156,8 @@ export class StudentHomeComponent {
     if (this.courseCards().length === 0) return 'noCourses';
     if (this.levelUp()) return 'levelUp';
     if (this.openAttempt()) return 'attempt';
-    if (this.attempts.isLoading() || this.hasAttempts()) return 'upToDate';
+    // A failed read is not an empty history: it never sends a student back to the first challenge.
+    if (this.attempts.isLoading() || this.attempts.error() || this.hasAttempts()) return 'upToDate';
     return 'firstCourse';
   });
 
@@ -260,9 +262,10 @@ export class StudentHomeComponent {
 
   /**
    * The home shows at once when what it reads has arrived, instead of block by block. A slow
-   * service does not hold it forever: after MAX_WAIT_MS it shows what it has.
+   * service does not hold it forever: after MAX_WAIT_MS it shows what it has. Once shown it stays:
+   * a later reload (another focus course) never swaps the page back to skeletons.
    */
-  private readonly waitedEnough = signal(false);
+  private readonly released = signal(false);
   private readonly settled = computed(
     () =>
       !this.statsService.isLoading() &&
@@ -278,10 +281,13 @@ export class StudentHomeComponent {
         this.badges,
       ].some(source => source.isLoading()),
   );
-  protected readonly ready = computed(() => this.settled() || this.waitedEnough());
+  protected readonly ready = this.released.asReadonly();
 
   constructor() {
-    const wait = setTimeout(() => this.waitedEnough.set(true), MAX_WAIT_MS);
+    const wait = setTimeout(() => this.released.set(true), MAX_WAIT_MS);
+    effect(() => {
+      if (this.settled()) this.released.set(true);
+    });
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(wait);
       cancelAnimationFrame(this.fillFrame);

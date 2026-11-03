@@ -16,8 +16,8 @@ const SAFE_TONES = {
 const GRAY_SATURATION = 0.15;
 
 /**
- * The ui-kit categorical palette (`--category-1..8`, the same in every theme) with the values the
- * kit gives them, to find the closest one. Keep in step with the kit's theme.css.
+ * The ui-kit categorical palette (`--category-1..8`, the same in every theme). The values are a
+ * fallback for when the kit stylesheet is not on the page; `liveCategories` reads the real ones.
  */
 export const KIT_CATEGORIES: readonly { readonly hex: string; readonly token: string }[] = [
   { hex: '#38bdf8', token: 'var(--category-1)' },
@@ -29,6 +29,21 @@ export const KIT_CATEGORIES: readonly { readonly hex: string; readonly token: st
   { hex: '#2dd4bf', token: 'var(--category-7)' },
   { hex: '#c084fc', token: 'var(--category-8)' },
 ];
+
+/**
+ * The categories as the kit declares them on the page, so a kit update that changes a value is
+ * followed. A token that does not resolve is skipped, so a renamed one never leaves a course with
+ * no colour. Without the kit stylesheet (tests, server) the copy above is used as it is.
+ */
+function liveCategories(): readonly { readonly hex: string; readonly token: string }[] {
+  if (typeof document === 'undefined') return KIT_CATEGORIES;
+  const styles = getComputedStyle(document.documentElement);
+  const live = KIT_CATEGORIES.map((category, index) => ({
+    token: category.token,
+    hex: normalizeHex(styles.getPropertyValue(`--category-${index + 1}`)) ?? '',
+  })).filter(category => category.hex);
+  return live.length > 0 ? live : KIT_CATEGORIES;
+}
 
 function rgbOf(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -49,7 +64,7 @@ export function kitCategory(color: string | null | undefined): string | null {
   const [r, g, b] = rgbOf(hex);
   let best = KIT_CATEGORIES[0];
   let bestDistance = Number.POSITIVE_INFINITY;
-  for (const category of KIT_CATEGORIES) {
+  for (const category of liveCategories()) {
     const [cr, cg, cb] = rgbOf(category.hex);
     const distance = (r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2;
     if (distance < bestDistance) {

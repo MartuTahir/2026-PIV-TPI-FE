@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   GenericButtonStyle,
-  GenericCallout,
   GenericProgress,
   GenericSkeleton,
   GenericStat,
@@ -63,8 +63,8 @@ interface CourseRow {
   standalone: true,
   imports: [
     RouterLink,
+    ErrorStateComponent,
     GenericButtonStyle,
-    GenericCallout,
     GenericProgress,
     GenericSkeleton,
     GenericStat,
@@ -93,7 +93,27 @@ export class ProfessorHomeComponent {
   protected readonly tasks = computed(() => professorTasks(this.courses()));
   protected readonly firstCourse = computed(() => {
     const [only] = this.courses();
-    return this.courses().length === 1 && !only.enrolled ? only : null;
+    // Only a confirmed empty course: a count that could not be read (`null`) is unknown, not zero.
+    return this.courses().length === 1 && only.enrolled === 0 ? only : null;
+  });
+
+  /**
+   * Nothing could be read: every value of every course came back empty. The service turns each
+   * failed read into `null`, so this is how a gateway or session failure shows up.
+   */
+  protected readonly failed = computed(() => {
+    const list = this.courses();
+    return (
+      list.length > 0 &&
+      list.every(
+        course =>
+          course.active === null &&
+          course.enrolled === null &&
+          course.pendingChallenges === null &&
+          course.appeals === null &&
+          course.requests === null,
+      )
+    );
   });
 
   protected readonly shownTasks = computed(() => this.tasks().slice(0, VISIBLE_ROWS));

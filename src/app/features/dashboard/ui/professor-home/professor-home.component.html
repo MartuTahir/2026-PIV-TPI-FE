@@ -61,11 +61,13 @@
       </li>
     </ol>
   </section>
+} @else if (failed() || overview.error()) {
+  <app-error-state
+    [description]="'homeSummary.loadError' | t"
+    [retryLabel]="'homeSummary.professor.retry' | t"
+    (retry)="overview.reload()"
+  />
 } @else {
-  @if (overview.error()) {
-    <generic-callout tone="danger" [title]="'homeSummary.loadError' | t" />
-  }
-
   <section class="summary" [attr.aria-label]="'homeSummary.professor.summary.title' | t">
     <p class="lead">
       @if (totals().challenges) {
@@ -81,10 +83,10 @@
       } @else {
         {{ 'homeSummary.professor.summary.clear' | t: { count: totalCourses() } }}
       }
-      @if (totals().active !== null && totals().enrolled) {
+      @if (totals().enrolled; as enrolled) {
         {{
           'homeSummary.professor.summary.active'
-            | t: { active: totals().active, enrolled: totals().enrolled }
+            | t: { active: totals().active ?? 0, enrolled: enrolled }
         }}
       }
     </p>

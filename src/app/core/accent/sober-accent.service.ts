@@ -1,9 +1,9 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { Injectable, computed, effect, inject } from '@angular/core';
 
 import { AccentService, AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 
 import { VisionService } from '../a11y/vision.service';
-import { contrastOn } from './accent-color';
+import { contrastOn, moderateAccent } from './accent-color';
 
 /**
  * What the accent tints in the sober appearance: fills, the highlight border and the focus, never
@@ -35,18 +35,25 @@ export class SoberAccentService {
     const appearance = inject(AppearanceService);
     const vision = inject(VisionService);
     const theme = inject(ThemeService);
+
+    // An accent saved before the moderation existed is moderated once, so it calms down too.
+    const saved = accent.accent();
+    if (saved && moderateAccent(saved) !== saved) accent.set(moderateAccent(saved));
+
+    /** The accent to paint, or `null` when there is none or color blind mode keeps its palette. */
+    const custom = computed(() => (vision.mode() === 'colorblind' ? null : accent.active()));
     effect(() => {
       if (typeof document === 'undefined') return;
-      const hex = accent.active();
+      const hex = custom();
       const style = document.body.style;
-      if (hex && appearance.appearance() === 'sober' && vision.mode() !== 'colorblind') {
+      if (hex && appearance.appearance() === 'sober') {
         style.setProperty('--accent-primary-fill', hex);
         style.setProperty('--on-accent-primary', contrastOn(hex));
         style.setProperty('--border-highlight', hex);
         style.setProperty('--focus-ring-color', hex);
         style.setProperty('--focus-glow', `color-mix(in srgb, ${hex} 35%, transparent)`);
         style.setProperty('--sidebar-active', hex);
-      } else if (hex && appearance.appearance() !== 'sober' && vision.mode() !== 'colorblind') {
+      } else if (hex) {
         // Arcade: the kit tints the whole rail with the accent, which reads heavy; the rail keeps
         // its own dark base and only the active item carries the colour.
         PROPERTIES.forEach(name => style.removeProperty(name));

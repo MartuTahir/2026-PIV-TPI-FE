@@ -31020,6 +31020,7 @@
       "scoreNote": "These are attempt scores, not your final course grade."
     },
     "professor": {
+      "retry": "Try again",
       "welcome": {
         "title": "You have no courses yet",
         "body": "Create the first one or wait to be assigned; here you will see how it goes and what needs your attention.",

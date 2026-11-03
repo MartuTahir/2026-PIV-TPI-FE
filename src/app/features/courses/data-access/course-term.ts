@@ -53,5 +53,10 @@ export function courseTermLabel(startDate: string, endDate: string, i18n: Course
     year: 'numeric',
     timeZone: 'UTC',
   });
-  return `${month.format(new Date(term.start))} – ${month.format(new Date(term.end))}`;
+  // Built from the year and month of the text, so a date with no zone cannot move a month.
+  const at = (value: string): string => {
+    const date = yearMonth(value);
+    return date ? month.format(new Date(Date.UTC(date.year, date.month - 1, 1))) : '';
+  };
+  return `${at(term.start)} – ${at(term.end)}`;
 }

@@ -26,6 +26,18 @@ describe('colorBlindSafe', () => {
 });
 
 describe('kitCategory', () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--category-1');
+    document.documentElement.style.removeProperty('--category-2');
+  });
+
+  it('measures against the values the kit declares on the page, not only its own copy', () => {
+    // The kit moved sky to a pink-like value: a pink pick now lands on category 1.
+    document.documentElement.style.setProperty('--category-1', '#f15bb5');
+    document.documentElement.style.setProperty('--category-2', '#38bdf8');
+    expect(kitCategory('#F15BB5')).toContain('var(--category-1)');
+  });
+
   it('keeps every kit category as itself', () => {
     for (const category of KIT_CATEGORIES) {
       expect(kitCategory(category.hex)).toContain(category.token);

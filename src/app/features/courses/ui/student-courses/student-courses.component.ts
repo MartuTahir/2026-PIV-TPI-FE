@@ -29,7 +29,10 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { courseTermLabel } from '../../data-access/course-term';
-import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
+import {
+  getCourseAccessTimestamps,
+  recordCourseAccess,
+} from '../../data-access/course-access.util';
 import {
   StudentCourse,
   StudentCourseSort,
@@ -270,7 +273,11 @@ export class StudentCoursesComponent {
   }
 
   protected openCard(event: MouseEvent, courseId: string): void {
-    if (!this.isPlainClick(event)) return;
+    if (!this.isPlainClick(event)) {
+      // A new tab still counts as a visit, so the "recent" order sees it.
+      recordCourseAccess(courseId);
+      return;
+    }
     event.preventDefault();
     this.opened.emit(courseId);
   }
