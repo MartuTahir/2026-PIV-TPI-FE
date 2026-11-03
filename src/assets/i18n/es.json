@@ -9307,6 +9307,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Recompensa",
+        "review": "Revisión"
+      },
       "monitoring": {
         "title": "Monitoreo activo",
         "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
@@ -25363,6 +25367,7 @@
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",
+    "no_lives_reserved": "Tenés {{lives}} vidas, pero {{reserved}} están reservadas por intentos que esperan corrección",
     "course_archived": "El curso está archivado",
     "not_enrolled": "No estás inscripto en este curso",
     "group_restricted": "Tu comisión todavía no puede entrar a este desafío",

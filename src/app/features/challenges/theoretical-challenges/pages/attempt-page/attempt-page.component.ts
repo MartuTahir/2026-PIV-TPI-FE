@@ -46,6 +46,8 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
+  GenericTabs,
+  type GenericTabItem,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -111,6 +113,7 @@ import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { AttemptSummaryComponent } from '../../ui/attempt-summary/attempt-summary.component';
+import { AttemptReviewPageComponent } from '../attempt-review-page/attempt-review-page.component';
 import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
@@ -227,7 +230,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericSegmented,
     GenericPageLoading,
     GenericSpinner,
+    GenericTabs,
     GenericTooltip,
+    AttemptReviewPageComponent,
     OverlayFocusDirective,
     PresentationModePickerComponent,
     SentCheckComponent,
@@ -363,7 +368,49 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <app-attempt-reward [step]="step" [standalone]="true" />
           }
           <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
-          @if (attempt.submitted) {
+          @if (attempt.submitted && attempt.status === 'GRADED') {
+            <!-- Same shape as the practical result: the reward on one tab, the review (with the
+                 answers to each question) on the other. -->
+            <generic-tabs
+              idPrefix="theory-result"
+              [tabs]="outcomeTabs()"
+              [activeId]="outcomeTab()"
+              (activeIdChange)="outcomeTab.set($event)"
+            />
+            @if (outcomeTab() === 'reward') {
+              <section
+                class="outcome-panel"
+                role="tabpanel"
+                id="theory-result-panel-reward"
+                aria-labelledby="theory-result-tab-reward"
+                tabindex="0"
+              >
+                <app-attempt-summary
+                  [result]="attempt"
+                  [reward]="reward()"
+                  [items]="attemptItems()"
+                  [itemsLoading]="attemptItemsLoading()"
+                  (viewAnswers)="outcomeTab.set('review')"
+                >
+                  @if (dev()) {
+                    <generic-button variant="ghost" (click)="restart()">
+                      {{ 'theoretical.attempt.dev.restart' | t }}
+                    </generic-button>
+                  }
+                </app-attempt-summary>
+              </section>
+            } @else {
+              <section
+                class="outcome-panel"
+                role="tabpanel"
+                id="theory-result-panel-review"
+                aria-labelledby="theory-result-tab-review"
+                tabindex="0"
+              >
+                <app-attempt-review-page [attemptId]="attemptId()" [embedded]="true" />
+              </section>
+            }
+          } @else if (attempt.submitted) {
             <app-attempt-summary
               [result]="attempt"
               [reward]="reward()"
@@ -1264,6 +1311,18 @@ export class AttemptPageComponent {
   readonly savedAt = signal<string | null>(null);
   /** Where the delivery stands (confirmation, animation, result); the arcade shares it. */
   readonly delivery = signal<DeliveryStep>('idle');
+
+  /** The tab of a graded attempt's result: what it earned ("reward") or its answers ("review"). */
+  readonly outcomeTab = signal<string>('reward');
+
+  /** The two tabs of the result, in the language of the interface. */
+  readonly outcomeTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'reward', label: this.i18n.t('theoretical.attempt.resultTabs.reward') },
+      { id: 'review', label: this.i18n.t('theoretical.attempt.resultTabs.review') },
+    ];
+  });
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
@@ -1495,10 +1554,12 @@ export class AttemptPageComponent {
       this.chosenMode() === null,
   );
 
-  /** Whether the student can switch views while answering: after the first pick (HU97). */
-  readonly canSwitchMode = computed(
-    () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
-  );
+  /**
+   * Whether the student can switch views: while answering, after the first pick (HU97), and also
+   * once the attempt is delivered, to review it in the arcade or in the list whichever view it
+   * was played in.
+   */
+  readonly canSwitchMode = computed(() => this.arcadeEnabled && this.chosenMode() !== null);
 
   /** The two views of the mode control, in the language of the page (HU97). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -2037,6 +2098,11 @@ export class AttemptPageComponent {
    * @param mode the presentation to show
    */
   switchMode(mode: 'ARCADE' | 'CLASSIC'): void {
+    if (this.submitted()) {
+      // Reviewing a delivered attempt: nothing to save, the view just changes.
+      this.setMode(mode);
+      return;
+    }
     if (!this.canAnswer()) return;
     // The classic view opens on the question the player reached (the free navigation can go there).
     if (mode === 'CLASSIC' && this.arcade()) {

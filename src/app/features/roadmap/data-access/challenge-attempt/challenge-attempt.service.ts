@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   EMPTY,
@@ -47,6 +47,7 @@ import {
   OpenAttemptCommand,
 } from './challenge-attempt.models';
 import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
@@ -220,6 +221,7 @@ export class ChallengeAttemptService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
   private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly location = inject(Location);
   private readonly entryItems = inject(ChallengeEntryItemsService);
@@ -414,7 +416,7 @@ export class ChallengeAttemptService {
       this.evaluateGate(command.courseId, command.nodeId).pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
-            this.showBlocked(eligibility.reason);
+            this.showBlocked(eligibility.reason, command.courseId);
             if (practical && !gateFirst) {
               const reattaching = this.reattaching;
               if (reattaching) void reattaching.then(() => this.leavePreparing(command));
@@ -748,13 +750,13 @@ export class ChallengeAttemptService {
   private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
     if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
       this.handoff.fail(
-        this.describeOpenFailure(error),
+        this.describeOpenFailure(error, command.courseId),
         error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
         error instanceof ApiError && failureKey(error) === 'preparing',
       );
       return;
     }
-    this.showOpenFailure(error);
+    this.showOpenFailure(error, command.courseId);
   }
 
   /**
@@ -802,12 +804,32 @@ export class ChallengeAttemptService {
   }
 
   /** Tells the student why the node cannot be opened, in words (HU-15 CA5, HU-48). */
-  private showBlocked(reason: GateReason | null): void {
+  private showBlocked(reason: GateReason | null, courseId?: string): void {
     this.toast.info(
-      this.i18n.t('attemptGate.blocked', {
-        reason: this.i18n.t(`attemptGate.${reason ?? 'unknown'}`),
-      }),
+      this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) }),
     );
+  }
+
+  /**
+   * The words of a gate reason. `no_lives` while lives are held by attempts waiting for their
+   * correction says so: the student does have lives, but they are reserved, and the plain
+   * sentence hides that.
+   */
+  private reasonText(reason: GateReason | null, courseId?: string): string {
+    if (reason === 'no_lives' && courseId) {
+      const balance = this.injector
+        .get(AccountingService)
+        .userAccounting.value()
+        ?.courses.find(course => course.courseId === courseId);
+      const reserved = balance?.reservedLives ?? 0;
+      if (reserved > 0) {
+        return this.i18n.t('attemptGate.no_lives_reserved', {
+          lives: balance?.lives ?? 0,
+          reserved,
+        });
+      }
+    }
+    return this.i18n.t(`attemptGate.${reason ?? 'unknown'}`);
   }
 
   /**
@@ -816,9 +838,9 @@ export class ChallengeAttemptService {
    * Motor error shows the message the silenced global toast would have; a network error, the
    * generic one.
    */
-  private showOpenFailure(error: unknown): void {
+  private showOpenFailure(error: unknown, courseId?: string): void {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
-      this.showBlocked(toGateReason(error.problem.reason) ?? 'unknown');
+      this.showBlocked(toGateReason(error.problem.reason) ?? 'unknown', courseId);
       return;
     }
     if (error instanceof ApiError) {
@@ -829,12 +851,10 @@ export class ChallengeAttemptService {
   }
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
-  private describeOpenFailure(error: unknown): string {
+  private describeOpenFailure(error: unknown, courseId?: string): string {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
-      return this.i18n.t('attemptGate.blocked', {
-        reason: this.i18n.t(`attemptGate.${reason}`),
-      });
+      return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
     }
     if (error instanceof ApiError) {
       return this.describeApiError(error);

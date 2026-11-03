@@ -9307,6 +9307,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Reward",
+        "review": "Review"
+      },
       "monitoring": {
         "title": "Monitoring is active",
         "body": "While you answer, the system records tab and answer events for review. It does not store text pasted from your clipboard."
@@ -25363,6 +25367,7 @@
     "prerequisite_pending": "You still need to complete a previous node",
     "content_not_read": "You still need to read the mandatory material of the unit",
     "no_lives": "You have no lives left",
+    "no_lives_reserved": "You have {{lives}} lives, but {{reserved}} are reserved by attempts waiting to be graded",
     "course_archived": "The course is archived",
     "not_enrolled": "You are not enrolled in this course",
     "group_restricted": "Your group cannot enter this challenge yet",

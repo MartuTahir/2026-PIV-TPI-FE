@@ -3269,7 +3269,7 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(true);
     });
 
-    it('offers no switch before the student picks, nor once the attempt was submitted', () => {
+    it('offers no switch before the student picks, but does once it was submitted', () => {
       service.view.mockReturnValue(of(view));
       render(false);
       expect(modeSwitch()).toBeNull();
@@ -3279,7 +3279,7 @@ describe('AttemptPageComponent', () => {
         of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
       );
       render();
-      expect(modeSwitch()).toBeNull();
+      expect(modeSwitch()).not.toBeNull();
     });
 
     it('in FREE sends every answer at once, with no fixed questions', () => {

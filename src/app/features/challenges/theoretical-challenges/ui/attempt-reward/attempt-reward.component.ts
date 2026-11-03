@@ -21,6 +21,17 @@ import {
 
 let nextBreakdownId = 0;
 
+/** How long the XP bar takes to fill from end to end. */
+const XP_BAR_FILL_MS = 1200;
+
+/** One part of the XP bar: its share of the total, when it fills and what it stands for. */
+interface XpBarPart {
+  width: number;
+  delay: number;
+  duration: number;
+  kind: ExperienceLine['kind'];
+}
+
 /** What the breakdown shows once the settlement has answered. */
 interface RewardView {
   /** Null when the wait ended before the coins were confirmed: the line says so. */
@@ -30,6 +41,8 @@ interface RewardView {
   adjusted: boolean;
   /** Where the XP comes from; empty unless something besides the grade moved it. */
   xpLines: ExperienceLine[];
+  /** The parts of the XP bar, each with its share of the total (all in one colour). */
+  xpBar: XpBarPart[];
   lifeOutcome: LifeOutcome;
   livesNow: number | null;
   maxLives: number | null;
@@ -163,9 +176,22 @@ interface ItemRow {
                       <p class="hint breakdown-title" [id]="breakdownId">
                         {{ 'attemptResult.reward.xpBreakdown' | t }}
                       </p>
+                      <!-- One colour, filled in order: each part of the XP takes its share of the total. -->
+                      <div class="xp-bar" aria-hidden="true">
+                        @for (part of v.xpBar; track $index) {
+                          <span
+                            class="xp-bar-part"
+                            [attr.data-kind]="part.kind"
+                            [style.--xp-width.%]="part.width"
+                            [style.--part-delay.ms]="part.delay"
+                            [style.--part-duration.ms]="part.duration"
+                          ></span>
+                        }
+                      </div>
                       <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
                         @for (line of v.xpLines; track $index) {
-                          <li class="xp-line">
+                          <li class="xp-line" [attr.data-kind]="line.kind">
+                            <span class="xp-line-swatch" aria-hidden="true"></span>
                             <span class="xp-line-label">{{ line.label }}</span>
                             <span class="xp-line-value">{{ signed(line.xp) }}</span>
                           </li>
@@ -411,6 +437,59 @@ interface ItemRow {
         gap: var(--space-1);
       }
 
+      /* The bar of the practical summary in one colour: a dark groove the parts fill from left to
+         right, one after the other, each taking its share of the total. */
+      .xp-bar {
+        display: flex;
+        height: 0.75rem;
+        overflow: hidden;
+        border-radius: var(--radius-pill, 999px);
+        background: var(--tpi-bg);
+        box-shadow: inset 0 0 0 1px var(--tpi-border);
+      }
+
+      .xp-bar-part {
+        flex: 0 0 var(--xp-width);
+        min-width: 0;
+        height: 100%;
+        background: var(--xp-part-color, var(--c, var(--tpi-primary)));
+        border-inline-start: 1px solid var(--tpi-surface);
+      }
+
+      /* What the part stands for: the base keeps the XP colour, a market boost is purple and a
+         streak boost or bonus is gold. The list below wears the same colours. */
+      .xp-bar-part[data-kind='item'],
+      .xp-line[data-kind='item'] {
+        --xp-part-color: var(--accent-secondary-fill);
+      }
+
+      .xp-bar-part[data-kind='streak-boost'],
+      .xp-bar-part[data-kind='streak-bonus'],
+      .xp-line[data-kind='streak-boost'],
+      .xp-line[data-kind='streak-bonus'] {
+        --xp-part-color: var(--accent-gold-fill);
+      }
+
+      .xp-bar-part:first-child {
+        border-inline-start: 0;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .xp-bar-part {
+          animation: xp-bar-fill var(--part-duration, 900ms) ease-out both;
+          animation-delay: var(--part-delay, 0ms);
+        }
+
+        @keyframes xp-bar-fill {
+          from {
+            flex-basis: 0;
+          }
+          to {
+            flex-basis: var(--xp-width);
+          }
+        }
+      }
+
       .xp-line {
         display: flex;
         justify-content: space-between;
@@ -419,7 +498,21 @@ interface ItemRow {
         font-size: var(--fs-micro);
       }
 
+      .xp-line-swatch {
+        flex: none;
+        align-self: center;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: var(--radius-pill, 999px);
+        background: var(--xp-part-color, var(--c, var(--tpi-primary)));
+      }
+
+      .xp-line-label {
+        flex: 1;
+      }
+
       .xp-line-value {
+        color: var(--xp-part-color, inherit);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
@@ -499,6 +592,7 @@ export class AttemptRewardComponent {
         coins: null,
         xp: step.xp ?? null,
         xpLines: [],
+        xpBar: [],
         adjusted: false,
         lifeOutcome: lifeOutcomeWithItems(
           step.lifeOutcome ?? 'unknown',
@@ -523,7 +617,7 @@ export class AttemptRewardComponent {
       ? {
           coins: step.coins,
           xp: step.xp ?? null,
-          xpLines: this.xpLines(step.experienceBreakdown),
+          ...this.xpParts(step.experienceBreakdown, step.xp ?? 0),
           adjusted: step.adjusted,
           lifeOutcome,
           livesNow: step.livesNow,
@@ -535,6 +629,7 @@ export class AttemptRewardComponent {
           coins: 0,
           xp: step.xp ?? null,
           xpLines: [],
+          xpBar: [],
           adjusted: false,
           lifeOutcome,
           livesNow: step.livesNow,
@@ -558,18 +653,51 @@ export class AttemptRewardComponent {
   });
 
   /**
-   * The lines that tell where the XP comes from, only when something besides the grade moved it:
-   * with the base row alone the total already says it all.
+   * The lines that tell where the XP comes from, always (the base row alone included), and the
+   * bar that fills with them. Without a breakdown from Motor, the XP is one "by the grade" part.
    */
-  private xpLines(breakdown: MotorExperienceBreakdown | null | undefined): ExperienceLine[] {
+  private xpParts(
+    breakdown: MotorExperienceBreakdown | null | undefined,
+    total: number,
+  ): { xpLines: ExperienceLine[]; xpBar: XpBarPart[] } {
     this.i18n.lang();
-    const lines = experienceBreakdownLines(
+    let lines = experienceBreakdownLines(
       breakdown,
       this.i18n,
       this.regional,
       'attemptResult.reward.xpBase',
     );
-    return lines.some(line => line.kind !== 'base') ? lines : [];
+    if (lines.length === 0 && total > 0) {
+      lines = [
+        {
+          kind: 'base',
+          label: this.i18n.t('attemptResult.reward.xpBase', {
+            value: String(total),
+          }),
+          xp: total,
+        },
+      ];
+    }
+    // Only the parts that add XP take room in the bar; a part that takes some away does not.
+    const added = lines.filter(line => line.xp > 0);
+    const sum = added.reduce((acc, line) => acc + line.xp, 0);
+    // One continuous fill from left to right: each part starts where the one before ended.
+    let before = 0;
+    const xpBar =
+      sum > 0
+        ? added.map(line => {
+            const width = (line.xp / sum) * 100;
+            const part = {
+              width,
+              delay: Math.round((before / 100) * XP_BAR_FILL_MS),
+              duration: Math.max(Math.round((width / 100) * XP_BAR_FILL_MS), 150),
+              kind: line.kind,
+            };
+            before += width;
+            return part;
+          })
+        : [];
+    return { xpLines: lines, xpBar };
   }
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */

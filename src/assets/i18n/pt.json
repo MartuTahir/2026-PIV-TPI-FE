@@ -9307,6 +9307,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Recompensa",
+        "review": "Revisão"
+      },
       "monitoring": {
         "title": "Monitoramento ativo",
         "body": "Durante o desafio, são registrados eventos da aba e das respostas para revisão. O texto que você cola da área de transferência não é salvo."
@@ -25363,6 +25367,7 @@
     "prerequisite_pending": "Falta completar um nó anterior",
     "content_not_read": "Falta ler o material obrigatório da unidade",
     "no_lives": "Você não tem vidas disponíveis",
+    "no_lives_reserved": "Você tem {{lives}} vidas, mas {{reserved}} estão reservadas por tentativas aguardando correção",
     "course_archived": "O curso está arquivado",
     "not_enrolled": "Você não está matriculado neste curso",
     "group_restricted": "Sua comissão ainda não pode entrar neste desafio",
