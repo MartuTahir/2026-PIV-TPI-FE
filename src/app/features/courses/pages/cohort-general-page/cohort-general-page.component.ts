@@ -79,6 +79,7 @@ import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../../roadmap/data-access/course-parameters/course-parameters.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { SectionLoadTracker } from './section-load-tracker';
 import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
 import {
   prerequisiteOptionsForNewNode,
@@ -156,6 +157,7 @@ function errorCode(error: unknown): string | undefined {
     HelpHintComponent,
     TPipe,
   ],
+  providers: [SectionLoadTracker],
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <div class="course-columns" [class.student-view]="isStudent()">
@@ -310,7 +312,7 @@ function errorCode(error: unknown): string | undefined {
         } @else {
           <div
             class="section-list"
-            [hidden]="studentWaiting()"
+            [class.waiting]="studentWaiting()"
             cdkDropList
             [cdkDropListDisabled]="!canWrite() || isReordering()"
             (cdkDropListDropped)="onSectionDrop($event)"
@@ -502,6 +504,10 @@ function errorCode(error: unknown): string | undefined {
       display: flex;
       flex-direction: column;
     }
+    /* The cards load out of sight while the student's loading screen is up. */
+    .section-list.waiting {
+      display: none;
+    }
     .section-item {
       border-radius: 9px;
       width: 100%;
@@ -586,6 +592,7 @@ export class CohortGeneralPageComponent {
   private readonly recoveryNodes = inject(RecoveryNodeService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
+  private readonly sectionLoads = inject(SectionLoadTracker);
 
   /** Non-primary roadmap opened in the cohort (`?roadmap=<id>`); `null` is the primary one. */
   readonly roadmapId = toSignal(
@@ -862,7 +869,8 @@ export class CohortGeneralPageComponent {
     const store = this.roadmapStore;
     const status = store.roadmapStatus();
     if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
-    return !store.progress() && store.progressLoading();
+    if (!store.progress() && store.progressLoading()) return true;
+    return this.sectionLoads.busy();
   });
 
   readonly contentError = computed(() => {

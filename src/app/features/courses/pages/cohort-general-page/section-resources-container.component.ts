@@ -36,6 +36,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionLoadTracker } from './section-load-tracker';
 import { studentSegmentsOf } from './student-node-segments';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
@@ -837,6 +838,16 @@ export class SectionResourcesContainerComponent {
   }
 
   constructor() {
+    // The page's loading screen waits for this card's files too.
+    const loads = inject(SectionLoadTracker, { optional: true });
+    if (loads) {
+      // Only the first read: a later reload keeps the course on screen.
+      effect(() => {
+        const first = this.contentsResource.isLoading() && !this.contentsResource.hasValue();
+        untracked(() => loads.set(this, first));
+      });
+      inject(DestroyRef).onDestroy(() => loads.set(this, false));
+    }
     // Read-only viewers have no course status widget opening the store: open it here so the
     // student sees the unit's challenges too. A no-op when the page already opened this course.
     effect(() => {
