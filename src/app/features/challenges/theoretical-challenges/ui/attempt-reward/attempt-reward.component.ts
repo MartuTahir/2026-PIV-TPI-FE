@@ -2,9 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
-import { LifeOutcome, SHIELD_ITEM_TYPE, UsedItem } from '../../data-access/attempt-summary';
+import {
+  ABSORB_FAILURE_EFFECT,
+  AttemptItemsView,
+  ConsumedItem,
+  LifeOutcome,
+  lifeOutcomeWithItems,
+} from '../../data-access/attempt-summary';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
-import { itemArt } from '../../../../accounting/data-access/item-art';
+import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
 import { TPipe } from '../../../../../core/i18n';
 
 /** What the breakdown shows once the settlement has answered. */
@@ -15,18 +21,25 @@ interface RewardView {
   lifeOutcome: LifeOutcome;
   livesNow: number | null;
   maxLives: number | null;
-  items: readonly UsedItem[];
-  itemsUnavailable: boolean;
   /** The coins ledger could not be read: the line says so instead of an amount. */
   coinsUnavailable: boolean;
 }
 
+/** One consumed item, with the key of the sentence that says what it did. */
+interface ItemRow {
+  item: ConsumedItem;
+  /** The name to translate when the inventory gives none: the one of its effect. */
+  nameKey: string;
+  hintKey: string;
+}
+
 /**
- * What the delivery earned or cost the student: coins, XP, lives and the items that applied, or
+ * What the delivery earned or cost the student: coins, XP, lives and the items it consumed, or
  * the reason there is nothing to show yet (correction pending, a delay). It is the right-hand
  * column of the summary of the challenge and it looks like the inventory: the same icons in the
  * same tinted boxes, the amounts in the color of each resource, and the hearts full or empty.
- * Presentational: the page runs the settlement and passes its step. Nothing is ever a lone "0":
+ * Presentational: the page runs the settlement and reads the items of the attempt (Motor's
+ * summary, drawn with the inventory), and passes both. Nothing is ever a lone "0":
  * coins and XP gained show as a signed number, and none gained is said in words; an attempt never
  * takes them away (a lower net after a rectification is told by the adjustment note). The text is
  * announced politely and the motion stops under reduced motion.
@@ -131,38 +144,45 @@ interface RewardView {
             </dl>
             <div class="items-col">
               <h3 class="items-heading">{{ 'attemptResult.reward.items.heading' | t }}</h3>
-              @if (v.itemsUnavailable) {
+              @if (itemsLoading()) {
+                <p class="status">{{ 'attemptResult.reward.items.loading' | t }}</p>
+              } @else if (!items()) {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
               } @else if (itemRows().length === 0) {
-                <p class="status items-none">{{ 'attemptResult.reward.items.none' | t }}</p>
+                <p class="status items-none">
+                  {{
+                    (items()?.pending
+                      ? 'attemptResult.reward.items.pending'
+                      : 'attemptResult.reward.items.none'
+                    ) | t
+                  }}
+                </p>
               } @else {
                 <ul class="lines items">
-                  @for (row of itemRows(); track row.item.instanceId) {
+                  @for (row of itemRows(); track row.item.id) {
                     <li class="res item">
                       <span class="res-ico" aria-hidden="true">
                         <generic-item-icon
-                          [kind]="row.art.kind"
-                          [tier]="row.art.tier"
-                          [variant]="row.art.variant ?? 'default'"
+                          [kind]="row.item.art.kind"
+                          [tier]="row.item.art.tier"
+                          [variant]="row.item.art.variant ?? 'default'"
                           [size]="26"
                         />
                       </span>
-                      <span class="item-name">{{ row.item.name }}</span>
+                      <span class="item-name">{{ row.item.name ?? (row.nameKey | t) }}</span>
                       <p class="hint">
-                        @if (v.lifeOutcome === 'shielded' && row.item.type === shieldType) {
-                          {{ 'attemptResult.reward.lives.shielded' | t }}
-                        } @else if (row.item.outcome === 'consumed') {
-                          {{ 'attemptResult.reward.items.consumed' | t }}
-                        } @else {
-                          {{
-                            'attemptResult.reward.items.charge'
-                              | t: { left: row.item.remainingUses, max: row.item.maxCharges }
-                          }}
-                        }
+                        {{
+                          row.hintKey
+                            | t
+                              : { left: row.item.remainingUses ?? 0, max: row.item.maxCharges ?? 0 }
+                        }}
                       </p>
                     </li>
                   }
                 </ul>
+                @if (items()?.pending) {
+                  <p class="status">{{ 'attemptResult.reward.items.pending' | t }}</p>
+                }
               }
             </div>
           </div>
@@ -289,8 +309,8 @@ interface RewardView {
 
       /* Room between the lives, the coins and the XP. */
       .lines.resources {
-        /* 1.75rem: no token between space-5 and space-6, so they are added. */
-        gap: calc(var(--space-5) + var(--space-1));
+        /* 2.25rem: no token between space-6 and space-7, so they are added. */
+        gap: calc(var(--space-6) + var(--space-1));
         /* Against the items: the resources hug the block on their right, which keeps its place. */
         justify-self: end;
         /* A fixed width too, so the gap to the items looks the same whatever the sentences say. */
@@ -306,6 +326,18 @@ interface RewardView {
         gap: calc(var(--space-4) + var(--space-1));
         align-content: start;
         min-width: 0;
+      }
+
+      /*
+       * Beside the attempt in the summary card (side by side from 60rem, the card's own breakpoint),
+       * the resources start about half a centimetre (1.25rem) above the grade's line. Stacked under
+       * the attempt, or on their own, they keep their place so they never crowd the text above.
+       */
+      @media (width >= 60rem) {
+        :host(.earned) .lines.resources {
+          /* No token for 1.25rem, so two are added. */
+          margin-block-start: calc(-1 * (var(--space-4) + var(--space-1)));
+        }
       }
 
       @media (width <= 40rem) {
@@ -373,8 +405,14 @@ export class AttemptRewardComponent {
   /** The settlement step to show; null while there is nothing to show. */
   readonly step = input<AttemptSettlementStep | null>(null);
 
-  /** The type of item that absorbs a failure, to word its line in the template. */
-  protected readonly shieldType = SHIELD_ITEM_TYPE;
+  /**
+   * The items the attempt consumed, from Motor's summary of the attempt; null when that summary
+   * could not be read, so the column says the items are unknown.
+   */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
 
   /** Shown without the result card around it, so it carries its own h2 for the page outline. */
   readonly standalone = input(false);
@@ -388,39 +426,52 @@ export class AttemptRewardComponent {
   /** The breakdown of a settled or unchanged attempt; null for the steps that only have a status. */
   readonly view = computed<RewardView | null>(() => {
     const step = this.step();
-    if (step?.kind === 'settled') {
-      return {
-        coins: step.coins,
-        xp: step.xp ?? 0,
-        adjusted: step.adjusted,
-        lifeOutcome: step.lifeOutcome,
-        livesNow: step.livesNow,
-        maxLives: step.maxLives,
-        items: step.items,
-        itemsUnavailable: step.itemsUnavailable,
-        coinsUnavailable: step.coinsUnavailable === true,
-      };
-    }
-    if (step?.kind === 'nothing') {
-      return {
-        coins: 0,
-        xp: 0,
-        adjusted: false,
-        lifeOutcome: step.lifeOutcome,
-        livesNow: step.livesNow,
-        maxLives: step.maxLives,
-        items: step.items,
-        itemsUnavailable: step.itemsUnavailable,
-        coinsUnavailable: step.coinsUnavailable === true,
-      };
-    }
-    return null;
+    if (step?.kind !== 'settled' && step?.kind !== 'nothing') return null;
+    // A shield Motor named only after the settlement's last read still explains the kept life.
+    const lifeOutcome = lifeOutcomeWithItems(
+      step.lifeOutcome,
+      step.verdict,
+      this.items()?.consumed ?? [],
+    );
+    return step.kind === 'settled'
+      ? {
+          coins: step.coins,
+          xp: step.xp ?? 0,
+          adjusted: step.adjusted,
+          lifeOutcome,
+          livesNow: step.livesNow,
+          maxLives: step.maxLives,
+          coinsUnavailable: step.coinsUnavailable === true,
+        }
+      : {
+          coins: 0,
+          xp: 0,
+          adjusted: false,
+          lifeOutcome,
+          livesNow: step.livesNow,
+          maxLives: step.maxLives,
+          coinsUnavailable: step.coinsUnavailable === true,
+        };
   });
 
-  /** The items that applied, each with the sprite the inventory draws for it. */
-  readonly itemRows = computed(() =>
-    (this.view()?.items ?? []).map(item => ({ item, art: itemArt(item.type, item.maxCharges) })),
-  );
+  /** The consumed items, each with its name to fall back on and the sentence of what it did. */
+  readonly itemRows = computed<ItemRow[]>(() => {
+    const shielded = this.view()?.lifeOutcome === 'shielded';
+    return (this.items()?.consumed ?? []).map(item => ({
+      item,
+      nameKey: Object.hasOwn(ITEM_RECAP_KINDS, item.effect)
+        ? `challengeItemRecap.itemNames.${item.effect}`
+        : 'challengeItemRecap.itemUsed',
+      hintKey:
+        shielded && item.effect === ABSORB_FAILURE_EFFECT
+          ? 'attemptResult.reward.lives.shielded'
+          : item.remainingUses === 0
+            ? 'attemptResult.reward.items.consumed'
+            : item.remainingUses !== null && item.maxCharges !== null
+              ? 'attemptResult.reward.items.charge'
+              : 'attemptResult.reward.items.used',
+    }));
+  });
 
   /**
    * Formats a gain with its sign, e.g. "+50".

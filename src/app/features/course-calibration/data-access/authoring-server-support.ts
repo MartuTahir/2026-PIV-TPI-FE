@@ -6,11 +6,11 @@
  */
 export const AUTHORING_SERVER_SUPPORT = {
   /** P1: `origin: MANUAL` in `POST rubric-authoring/confirmations` ("Armar a mano"). */
-  manual: false,
+  manual: true,
   /** P2: `base_rubric_version_id` in the confirmation ("Desde una rúbrica que ya existe"). */
-  nextVersion: false,
+  nextVersion: true,
   /** P3: confirming only new test cases for a published rubric ("Casos de prueba nuevos"). */
-  newCases: false,
+  newCases: true,
 } as const;
 
 export type AuthoringServerFeature = keyof typeof AUTHORING_SERVER_SUPPORT;

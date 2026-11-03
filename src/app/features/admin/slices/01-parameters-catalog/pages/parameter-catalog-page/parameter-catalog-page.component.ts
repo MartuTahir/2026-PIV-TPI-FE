@@ -181,7 +181,7 @@ export class ParameterCatalogPageComponent {
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-26 and PAR-27): they are shown there, not listed twice.
+   * (PAR-26): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
     (this.parametersResource.value() ?? []).filter(

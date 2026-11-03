@@ -22,6 +22,17 @@ describe('buildIconObject (HU-43, T-43.3)', () => {
       expect(buildIconObject(key)).toBeTruthy();
     }
   });
+
+  it('builds the heart of the recovery node, which is not part of the catalog', () => {
+    const heart = buildIconObject('recovery-heart');
+    let meshes = 0;
+    heart.traverse(node => {
+      if (node instanceof THREE.Mesh) meshes++;
+    });
+
+    expect(meshes).toBe(1);
+    expect(ICON_KEYS as readonly string[]).not.toContain('recovery-heart');
+  });
 });
 
 describe('buildPlaceIconObject (market and library of the world)', () => {

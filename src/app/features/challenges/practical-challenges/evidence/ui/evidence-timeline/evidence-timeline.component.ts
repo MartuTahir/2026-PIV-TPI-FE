@@ -31,6 +31,8 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState } from '../../evidence-event-detail.state';
@@ -662,7 +664,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         </generic-card>
         <p class="timeline__note">
           <span>{{ 'evidencePanel.timeline.signalsNote' | t }}</span>
-          <span>{{ 'evidencePanel.timeline.timeZone' | t: { zone: timeZone } }}</span>
+          <span>{{ 'evidencePanel.timeline.timeZone' | t: { zone: timeZone() } }}</span>
         </p>
       </div>
     </div>
@@ -1251,6 +1253,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTimelineComponent {
+  private readonly systemSettings = inject(SystemSettingsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /** The accumulated items of the timeline. */
@@ -1403,8 +1407,8 @@ export class EvidenceTimelineComponent {
   /** Emitted when the professor asks to cite the inspected fact in a review mark. */
   readonly markRequested = output<TimelineItem>();
 
-  /** The viewer's time zone, named under the evidence so every hour reads as local. */
-  readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** The configured time zone, named under the evidence so every hour reads consistently. */
+  readonly timeZone = computed(() => this.systemSettings.settings().timeZone);
 
   /**
    * The fact the inspector shows: the open detail, or else the selected row when it is a fact
@@ -1494,7 +1498,7 @@ export class EvidenceTimelineComponent {
   }
 
   time(value: string | null | undefined): string {
-    return formatEvidenceTime(value, this.i18n.locale());
+    return formatEvidenceTime(value, this.regionalFormat);
   }
 
   private scrollBehavior(): ScrollBehavior {
@@ -1908,7 +1912,7 @@ export class EvidenceTimelineComponent {
       return {
         key: `tick-${index}`,
         position: this.chartPosition(time),
-        label: formatEvidenceTick(new Date(time).toISOString(), this.i18n.locale()),
+        label: formatEvidenceTick(new Date(time).toISOString(), this.regionalFormat),
         edge: index === 0 ? 'start' : index === count ? 'end' : null,
       };
     }).filter(tick => {
@@ -2197,7 +2201,7 @@ export class EvidenceTimelineComponent {
    * @returns the formatted instant, or `?`
    */
   timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
 
   /** Timestamp used to place an event or time-anchored gap on the overview. */

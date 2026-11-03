@@ -8,27 +8,29 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import {
   BackendCoinsMovement,
   BackendHistoryPage,
-  BackendItemMovement,
   BackendLivesMovement,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
+import {
+  SETTLEMENT_ASKS,
+  SETTLEMENT_READ_TIMEOUT_MS,
+  SETTLEMENT_RETRY_MS,
+  SETTLEMENT_WINDOW_MS,
+  pollUntil,
+} from '../../data-access/settlement-polling';
 import {
   AttemptSettlementService,
   AttemptSettlementStep,
   LEDGER_MAX_PAGES,
   LEDGER_PAGE_SIZE,
   REWARD_ANIMATION_MS,
-  SETTLEMENT_ASKS,
-  SETTLEMENT_READ_TIMEOUT_MS,
-  SETTLEMENT_RETRY_MS,
-  SETTLEMENT_WINDOW_MS,
   SettleOptions,
-  ledgerFrom,
-  pollUntil,
-  submittedInstant,
   deliveryInstant,
+  ledgerFrom,
+  submittedInstant,
   summarizeMovements,
+  verdictOf,
 } from './attempt-settlement.service';
 
 const COURSE = 'course-1';
@@ -37,7 +39,6 @@ const ATTEMPT = 'attempt-1';
 const MOTOR_PATH = `/engine-challenge/challenges/${CHALLENGE}/intentos/${ATTEMPT}`;
 const COINS_PATH = `/accounting/courses/${COURSE}/accounts/me/coins-movements`;
 const LIVES_PATH = `/accounting/courses/${COURSE}/accounts/me/lives-movements`;
-const ITEMS_PATH = `/accounting/courses/${COURSE}/accounts/me/items-movements`;
 const ACCOUNT_PATH = `/accounting/courses/${COURSE}/accounts/me`;
 
 /** A Motor answer for the attempt; only the fields the settlement reads matter. */
@@ -51,6 +52,7 @@ const motor = (
     challengeId: CHALLENGE,
     status,
     experience,
+    verdict: 'PASSED',
     ...extra,
   }) as MotorAttemptResult;
 
@@ -130,7 +132,6 @@ describe('AttemptSettlementService', () => {
       [MOTOR_PATH]: sequence(motor('COMPLETED', 12)),
       [COINS_PATH]: (): Observable<unknown> => of(page<BackendCoinsMovement>([])),
       [LIVES_PATH]: (): Observable<unknown> => of(page<BackendLivesMovement>([])),
-      [ITEMS_PATH]: (): Observable<unknown> => of(page<BackendItemMovement>([])),
     };
     get = vi.fn((path: string) => {
       const route = routes[path];
@@ -162,11 +163,20 @@ describe('AttemptSettlementService', () => {
     expect(steps).toEqual([{ kind: 'correcting' }]);
 
     await vi.advanceTimersByTimeAsync(2 * SETTLEMENT_RETRY_MS + 1);
-    expect(calls(MOTOR_PATH)).toBe(3);
+    // Three asks for the correction, and Motor read again with the movements.
+    expect(calls(MOTOR_PATH)).toBe(4);
     expect(steps).toMatchObject([
       { kind: 'correcting' },
       { kind: 'settling' },
-      { kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false },
+      {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+      },
     ]);
   });
 
@@ -191,10 +201,11 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-    // Motor did answer, so the timeout keeps its facts for the summary.
+    // Motor did answer, so the timeout keeps its facts and its verdict for the summary.
     expect(steps.at(-1)).toEqual({
       kind: 'timeout',
-      facts: { verdict: null, attemptNumber: null, submittedAt: null, durationSeconds: null },
+      facts: { attemptNumber: null, submittedAt: null, durationSeconds: null, courseId: null },
+      verdict: 'passed',
     });
     expect(reload).not.toHaveBeenCalled();
   });
@@ -208,7 +219,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toMatchObject({ kind: 'nothing' });
+    expect(steps.at(-1)).toMatchObject({ kind: 'nothing', verdict: 'passed' });
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -221,15 +232,18 @@ describe('AttemptSettlementService', () => {
     const steps: AttemptSettlementStep[] = [];
 
     run(steps);
-    await vi.advanceTimersByTimeAsync(slowMs + 1);
+    // The correction's read, then the movements' read, which asks the slow Motor again.
+    await vi.advanceTimersByTimeAsync(2 * slowMs + 1);
 
-    expect(calls(MOTOR_PATH)).toBe(1);
+    expect(calls(MOTOR_PATH)).toBe(2);
     expect(steps.at(-1)).toMatchObject({
       kind: 'settled',
       coins: 50,
       lives: 0,
       xp: 12,
       adjusted: false,
+      passed: true,
+      verdict: 'passed',
     });
   });
 
@@ -246,6 +260,8 @@ describe('AttemptSettlementService', () => {
       lives: 0,
       xp: 12,
       adjusted: false,
+      passed: true,
+      verdict: 'passed',
     });
     expect(reload).not.toHaveBeenCalled();
 
@@ -253,8 +269,35 @@ describe('AttemptSettlementService', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['PASSED', true, 'passed'],
+    ['FAILED', false, 'failed'],
+    [null, false, 'unknown'],
+    ['PENDING', false, 'unknown'],
+  ] as const)(
+    'marks the settlement passed only for a PASSED verdict and keeps unknown apart from failed, here %s',
+    async (verdict, passed, told) => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict }));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        passed,
+        verdict: told,
+      });
+    },
+  );
+
   it('reads the life lost by a failed attempt', async () => {
-    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0));
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { verdict: 'FAILED' }));
     routes[LIVES_PATH] = (): Observable<unknown> => of(page([life(ATTEMPT, -1)]));
     const steps: AttemptSettlementStep[] = [];
 
@@ -267,6 +310,8 @@ describe('AttemptSettlementService', () => {
       lives: -1,
       xp: 0,
       adjusted: false,
+      passed: false,
+      verdict: 'failed',
     });
   });
 
@@ -285,6 +330,8 @@ describe('AttemptSettlementService', () => {
       lives: 0,
       xp: 0,
       adjusted: true,
+      passed: true,
+      verdict: 'passed',
     });
   });
 
@@ -325,6 +372,8 @@ describe('AttemptSettlementService', () => {
       lives: 0,
       xp: 40,
       adjusted: false,
+      passed: true,
+      verdict: 'passed',
     });
   });
 
@@ -340,19 +389,6 @@ describe('AttemptSettlementService', () => {
   });
 
   describe('summary of the challenge', () => {
-    const shieldMovement = (): BackendItemMovement => ({
-      id: 'item-1',
-      itemInstanceId: 'inst-1',
-      itemName: 'Escudo de roble',
-      itemType: 'SHIELD',
-      movementType: 'RESOLVED',
-      remainingUsesAfter: 0,
-      maxCharges: 1,
-      challengeId: ATTEMPT,
-      orderId: 'order-1',
-      createdDatetime: '2026-10-27T10:00:00Z',
-    });
-
     const MOTOR_FACTS = {
       verdict: 'PASSED',
       attemptNumber: 2,
@@ -370,8 +406,8 @@ describe('AttemptSettlementService', () => {
 
       expect(steps.at(-1)).toMatchObject({
         kind: 'settled',
+        verdict: 'passed',
         facts: {
-          verdict: 'passed',
           attemptNumber: 2,
           submittedAt: '2026-10-27T09:58:00Z',
           durationSeconds: 754,
@@ -393,24 +429,15 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({ facts: { attemptNumber: null } });
     });
 
-    it('reads the used items of the attempt and tells the shield protected the life', async () => {
-      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { ...MOTOR_FACTS, verdict: 'FAILED' }));
-      routes[ITEMS_PATH] = (): Observable<unknown> => of(page([shieldMovement()]));
+    it('keeps the cohort Motor names, so the page can read the inventory of that account', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { ...MOTOR_FACTS, courseId: COURSE }));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
       const steps: AttemptSettlementStep[] = [];
 
       run(steps);
       await vi.advanceTimersByTimeAsync(1);
-      // A resolved item alone does not end the wait: the life may still be deducted.
-      expect(steps.at(-1)).toEqual({ kind: 'settling' });
 
-      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
-
-      expect(steps.at(-1)).toMatchObject({
-        kind: 'nothing',
-        lifeOutcome: 'shielded',
-        items: [{ type: 'SHIELD', outcome: 'consumed' }],
-        itemsUnavailable: false,
-      });
+      expect(steps.at(-1)).toMatchObject({ facts: { courseId: COURSE } });
     });
 
     it('reads a failed attempt that cost a life, with the lives left now', async () => {
@@ -440,23 +467,6 @@ describe('AttemptSettlementService', () => {
       // Accounting may still be writing the deduction: never "no life at stake" without evidence.
       expect(calls(LIVES_PATH)).toBe(SETTLEMENT_ASKS);
       expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'unknown' });
-    });
-
-    it('still summarizes when the items ledger fails, and does not guess the shield', async () => {
-      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { ...MOTOR_FACTS, verdict: 'FAILED' }));
-      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
-      routes[ITEMS_PATH] = (): Observable<unknown> => throwError(() => new Error('500'));
-      const steps: AttemptSettlementStep[] = [];
-
-      run(steps);
-      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
-
-      expect(steps.at(-1)).toMatchObject({
-        kind: 'nothing',
-        itemsUnavailable: true,
-        lifeOutcome: 'unknown',
-        items: [],
-      });
     });
 
     it('reads the most lives from the account, and survives the account failing', async () => {
@@ -508,8 +518,23 @@ describe('AttemptSettlementService', () => {
       run(steps);
       await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', facts: { verdict: 'passed' } });
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        verdict: 'passed',
+        facts: { attemptNumber: 2 },
+      });
       expect(steps.at(-1)).not.toHaveProperty('reason');
+    });
+
+    it('never reads the item ledger: the items come from Motor’s summary of the attempt', async () => {
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(get.mock.calls.some(([url]) => String(url).includes('items-movements'))).toBe(false);
+      expect(steps.at(-1)).not.toHaveProperty('items');
     });
   });
 
@@ -541,7 +566,8 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({
         kind: 'timeout',
         reason: 'unconfirmed',
-        facts: { verdict: 'passed' },
+        verdict: 'passed',
+        facts: { courseId: null },
       });
     });
   });
@@ -556,7 +582,6 @@ describe('AttemptSettlementService', () => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
       routes[COINS_PATH] = notFound;
       routes[LIVES_PATH] = notFound;
-      routes[ITEMS_PATH] = notFound;
       routes[ACCOUNT_PATH] = notFound;
       const steps: AttemptSettlementStep[] = [];
 
@@ -567,11 +592,11 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({
         kind: 'timeout',
         reason: 'unconfirmed',
-        facts: { verdict: 'passed' },
+        verdict: 'passed',
       });
     });
 
-    it('still reads the coins and the items when only the lives ledger fails', async () => {
+    it('still reads the coins and the account when only the lives ledger fails', async () => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
       routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
       routes[LIVES_PATH] = serverError;
@@ -582,12 +607,11 @@ describe('AttemptSettlementService', () => {
       await vi.advanceTimersByTimeAsync(1);
 
       // forkJoin would have cancelled the siblings of the failed read: here each one completes.
-      expect(calls(ITEMS_PATH)).toBe(1);
+      expect(calls(ACCOUNT_PATH)).toBe(1);
       expect(steps.at(-1)).toMatchObject({
         kind: 'settled',
         coins: 50,
         lifeOutcome: 'unchanged',
-        itemsUnavailable: false,
         livesNow: 3,
       });
     });
@@ -613,27 +637,8 @@ describe('AttemptSettlementService', () => {
   describe('waiting for the evidence of the attempt', () => {
     const FAILED = { verdict: 'FAILED', submittedAt: '2026-10-27T09:58:00Z' };
 
-    const item = (
-      itemInstanceId: string,
-      itemType: string,
-      extra: Partial<BackendItemMovement> = {},
-    ): BackendItemMovement => ({
-      id: `item-${itemInstanceId}`,
-      itemInstanceId,
-      itemName: itemType === 'SHIELD' ? 'Escudo de roble' : 'Amuleto de XP',
-      itemType,
-      movementType: 'RESOLVED',
-      remainingUsesAfter: 0,
-      maxCharges: 1,
-      challengeId: ATTEMPT,
-      orderId: 'order-1',
-      createdDatetime: '2026-10-27T10:00:00Z',
-      ...extra,
-    });
-
-    it('keeps waiting after a resolved shield and reads the life deducted one ask later', async () => {
+    it('keeps waiting while a failed attempt has no lives entry and reads the life one ask later', async () => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, FAILED));
-      routes[ITEMS_PATH] = (): Observable<unknown> => of(page([item('inst-1', 'SHIELD')]));
       routes[LIVES_PATH] = sequence(page<BackendLivesMovement>([]), page([life(ATTEMPT, -1)]));
       const steps: AttemptSettlementStep[] = [];
 
@@ -646,11 +651,10 @@ describe('AttemptSettlementService', () => {
       expect(calls(LIVES_PATH)).toBe(2);
     });
 
-    it('keeps waiting after an item movement and shows the coins that arrive later', async () => {
+    it('keeps waiting for the coins Motor announced and shows them when they arrive', async () => {
       routes[MOTOR_PATH] = sequence(
         motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50, submittedAt: FAILED.submittedAt }),
       );
-      routes[ITEMS_PATH] = (): Observable<unknown> => of(page([item('inst-2', 'XP_BOOST')]));
       routes[COINS_PATH] = sequence(page<BackendCoinsMovement>([]), page([coin(ATTEMPT, 50)]));
       const steps: AttemptSettlementStep[] = [];
 
@@ -669,7 +673,7 @@ describe('AttemptSettlementService', () => {
       run(steps);
       await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', facts: { verdict: 'passed' } });
+      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', verdict: 'passed' });
     });
 
     it('ends the wait at once when Motor awarded no coins on a passed attempt', async () => {
@@ -691,7 +695,7 @@ describe('AttemptSettlementService', () => {
       run(steps);
       await vi.advanceTimersByTimeAsync(1);
 
-      for (const path of [COINS_PATH, LIVES_PATH, ITEMS_PATH]) {
+      for (const path of [COINS_PATH, LIVES_PATH]) {
         expect(paramsOf(path)).toEqual({
           page: 0,
           size: LEDGER_PAGE_SIZE,
@@ -714,7 +718,7 @@ describe('AttemptSettlementService', () => {
       await vi.advanceTimersByTimeAsync(1);
 
       expect(calls(COINS_PATH)).toBe(LEDGER_MAX_PAGES);
-      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', facts: { verdict: 'failed' } });
+      expect(steps.at(-1)).toMatchObject({ kind: 'timeout', verdict: 'failed' });
     });
 
     describe('with the items Motor reports', () => {
@@ -722,7 +726,7 @@ describe('AttemptSettlementService', () => {
         ...FAILED,
         reservedItems: [
           { itemInstanceId: 'inst-1', itemEffect: 'ABSORB_FAILURE' },
-          { itemInstanceId: 'inst-2', itemEffect: 'XP_BOOST' },
+          { itemInstanceId: 'inst-2', itemEffect: 'BOOST_XP' },
         ],
         consumedItemIds,
       });
@@ -730,49 +734,56 @@ describe('AttemptSettlementService', () => {
       it('takes the shield from Motor and ends the wait without a lives entry', async () => {
         routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, withItems(['inst-1'])));
         routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
-        routes[ITEMS_PATH] = (): Observable<unknown> =>
-          of(page([item('inst-1', 'SHIELD'), item('inst-2', 'XP_BOOST')]));
         const steps: AttemptSettlementStep[] = [];
 
         run(steps);
         await vi.advanceTimersByTimeAsync(1);
 
-        // inst-2 was reserved but not consumed, so it is not listed.
-        expect(steps.at(-1)).toMatchObject({
-          kind: 'nothing',
-          lifeOutcome: 'shielded',
-          items: [{ instanceId: 'inst-1', name: 'Escudo de roble' }],
-          itemsUnavailable: false,
-        });
+        expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
       });
 
-      it('does not read a shield from the ledger when Motor says it was not consumed', async () => {
-        routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, withItems([])));
-        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
-        routes[ITEMS_PATH] = (): Observable<unknown> => of(page([item('inst-1', 'SHIELD')]));
-        const steps: AttemptSettlementStep[] = [];
-
-        run(steps);
-        await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
-
-        expect(steps.at(-1)).toMatchObject({ lifeOutcome: 'unknown', items: [] });
-      });
-
-      it('leaves the items unknown when a consumed one never reaches the item ledger', async () => {
-        routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, withItems(['inst-1'])));
-        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
+      it('reads Motor again in each ask: the shield appears once Accounting settles the attempt', async () => {
+        // Motor names the consumed items only after the settlement: not when the correction ends.
+        routes[MOTOR_PATH] = sequence(
+          motor('COMPLETED', 0, withItems([])),
+          motor('COMPLETED', 0, withItems([])),
+          motor('COMPLETED', 0, withItems(['inst-1'])),
+        );
         const steps: AttemptSettlementStep[] = [];
 
         run(steps);
         await vi.advanceTimersByTimeAsync(1);
         expect(steps.at(-1)).toEqual({ kind: 'settling' });
 
+        await vi.advanceTimersByTimeAsync(SETTLEMENT_RETRY_MS);
+        expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
+        expect(calls(LIVES_PATH)).toBe(2);
+      });
+
+      it('keeps the answer of the correction when Motor fails in a later ask', async () => {
+        let asks = 0;
+        routes[MOTOR_PATH] = (): Observable<unknown> =>
+          asks++ === 0
+            ? of(motor('COMPLETED', 0, withItems(['inst-1'])))
+            : throwError(() => new Error('500'));
+        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
+      });
+
+      it('does not guess a shield when Motor says it was not consumed', async () => {
+        routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, withItems([])));
+        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
         await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
-        expect(steps.at(-1)).toMatchObject({
-          lifeOutcome: 'shielded',
-          items: [],
-          itemsUnavailable: true,
-        });
+
+        expect(steps.at(-1)).toMatchObject({ lifeOutcome: 'unknown' });
       });
     });
   });
@@ -792,7 +803,8 @@ describe('AttemptSettlementService', () => {
       run(steps, { reopened: true });
       await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-      expect(calls(MOTOR_PATH)).toBe(1);
+      // One read to decide, and Motor read again with the movements.
+      expect(calls(MOTOR_PATH)).toBe(2);
       expect(calls(COINS_PATH)).toBe(1);
       expect(paramsOf(COINS_PATH)).toMatchObject({ from: '2026-10-27T09:56:00.000Z' });
       expect(steps).toMatchObject([
@@ -907,6 +919,16 @@ describe('AttemptSettlementService', () => {
         { kind: 'settled', coins: 50 },
       ]);
     });
+  });
+});
+
+describe('verdictOf', () => {
+  it('reads PASSED and FAILED, and never guesses a failure from anything else', () => {
+    expect(verdictOf('PASSED')).toBe('passed');
+    expect(verdictOf('FAILED')).toBe('failed');
+    expect(verdictOf('PENDING')).toBe('unknown');
+    expect(verdictOf(null)).toBe('unknown');
+    expect(verdictOf(undefined)).toBe('unknown');
   });
 });
 

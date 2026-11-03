@@ -27,6 +27,9 @@ async function start() {
   app.get('/api/theoretical-challenge/attempts/:id/result', (req, res) =>
     res.json({ from: 'next', id: req.params.id }),
   );
+  app.get('/api/engine-challenge/attempts/:id/summary', (req, res) =>
+    res.json({ from: 'next', id: req.params.id }),
+  );
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -46,6 +49,13 @@ async function start() {
 
 const motor = (nn, mock) =>
   mock.get(`/api/engine-challenge/challenges/${challengeIdOf(nn)}/intentos/${attemptIdOf(nn)}`);
+const summary = (nn, mock) => mock.get(`/api/engine-challenge/attempts/${attemptIdOf(nn)}/summary`);
+const ownAttempts = (nn, mock) =>
+  mock.get('/api/engine-challenge/attempts/me?page=0&size=10', {
+    referer: `http://localhost:4200/challenges/theoretical/attempts/${attemptIdOf(nn)}`,
+  });
+const inventory = (nn, mock) =>
+  mock.get(`/api/accounting/courses/${courseIdOf(nn)}/accounts/me/items`);
 const ledger = (nn, mock, kind) =>
   mock.get(
     `/api/accounting/courses/${courseIdOf(nn)}/accounts/me/${kind}-movements?page=0&size=50`,
@@ -77,6 +87,8 @@ test('ids that are not test ids fall through to the next module', async () => {
       await mock.get('/api/theoretical-challenge/attempts/another-attempt/result')
     ).json();
     assert.deepEqual(body, { from: 'next', id: 'another-attempt' });
+    const other = await (await mock.get('/api/engine-challenge/attempts/another/summary')).json();
+    assert.deepEqual(other, { from: 'next', id: 'another' });
   } finally {
     await mock.stop();
   }
@@ -140,6 +152,7 @@ test('Motor corrects after a delay: nulls first, then the verdict and the experi
     assert.equal(done.attempt_number, 2);
     assert.equal(done.experience, 120);
     assert.equal(done.resolution_duration_seconds, 754);
+    assert.equal(done.course_id, courseIdOf(1));
   } finally {
     await mock.stop();
   }
@@ -173,12 +186,59 @@ test('the ledgers fill in some seconds after Motor was first asked', async () =>
     ]);
     const own = coins.content.find(entry => entry.source_reference_id === attemptIdOf(1));
     assert.equal(own.amount, 50);
+  } finally {
+    await mock.stop();
+  }
+});
 
-    const items = await (await ledger(1, mock, 'items')).json();
-    const used = items.content.find(entry => entry.challenge_id === attemptIdOf(1));
-    assert.equal(used.movement_type, 'RESOLVED');
-    assert.equal(used.remaining_uses_after, 0);
-    assert.ok(items.content.some(entry => entry.movement_type === 'ACQUIRED'));
+test('Motor names the consumed items only once Accounting settles, with the XP boost', async () => {
+  const mock = await start();
+  try {
+    const early = await (await summary(1, mock)).json();
+    assert.equal(early.feedback_state, 'NOT_PRACTICAL');
+    assert.deepEqual(early.result.reserved_items, [
+      { item_instance_id: 'inst-xp', item_effect: 'BOOST_XP' },
+    ]);
+    assert.deepEqual(early.result.consumed_item_ids, []);
+    assert.equal(early.result.verdict, null);
+    const unsettled = await (await ownAttempts(1, mock)).json();
+    assert.equal(unsettled.content[0].detail.accounting_settlement, null);
+
+    mock.advance(CASES[1].ledger.ms);
+    const done = await (await summary(1, mock)).json();
+    assert.equal(done.result.verdict, 'PASSED');
+    assert.deepEqual(done.result.consumed_item_ids, ['inst-xp']);
+    assert.deepEqual(done.result.experience_breakdown.modifiers, [
+      { type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 1.2, bonus_xp: 20 },
+    ]);
+    const settled = await (await ownAttempts(1, mock)).json();
+    assert.equal(settled.content[0].detail.status, 'COMPLETED');
+    assert.ok(settled.content[0].detail.accounting_settlement);
+
+    // Motor's attempt carries the same items.
+    const attempt = await (await motor(1, mock)).json();
+    assert.deepEqual(attempt.consumed_item_ids, ['inst-xp']);
+  } finally {
+    await mock.stop();
+  }
+});
+
+test('the inventory gives the name, the sprite and the charges, reserved until it settles', async () => {
+  const mock = await start();
+  try {
+    await motor(5, mock);
+    const own = body => body.items.find(item => item.item_instance_id === 'inst-coins');
+    const before = own(await (await inventory(5, mock)).json());
+    assert.equal(before.status, 'RESERVED');
+    assert.equal(before.remaining_uses, 3);
+
+    mock.advance(CASES[5].ledger.ms);
+    const after = own(await (await inventory(5, mock)).json());
+    assert.equal(after.status, 'AVAILABLE');
+    assert.equal(after.remaining_uses, 2);
+    assert.equal(after.max_charges, 3);
+    assert.equal(after.item_name, 'Amuleto de monedas');
+    assert.equal(after.icon_variant, 'amber');
   } finally {
     await mock.stop();
   }
@@ -199,13 +259,90 @@ test('a failed attempt loses a life, or the shield absorbs it, or neither', asyn
 
     const shielded = await (await ledger(3, mock, 'lives')).json();
     assert.ok(!shielded.content.some(entry => entry.movement_type === 'CHALLENGE_DEDUCT'));
-    const shield = (await (await ledger(3, mock, 'items')).json()).content.find(
-      entry => entry.challenge_id === attemptIdOf(3),
+    const shield = await (await motor(3, mock)).json();
+    assert.equal(shield.verdict, 'FAILED');
+    assert.deepEqual(shield.reserved_items, [
+      { item_instance_id: 'inst-shield', item_effect: 'ABSORB_FAILURE' },
+    ]);
+    assert.deepEqual(shield.consumed_item_ids, ['inst-shield']);
+    const used = (await (await inventory(3, mock)).json()).items.find(
+      item => item.item_instance_id === 'inst-shield',
     );
-    assert.equal(shield.item_type, 'SHIELD');
+    assert.equal(used.status, 'CONSUMED');
+    assert.equal(used.remaining_uses, 0);
 
-    const none = await (await ledger(4, mock, 'items')).json();
-    assert.ok(!none.content.some(entry => entry.challenge_id === attemptIdOf(4)));
+    const none = await (await motor(4, mock)).json();
+    assert.deepEqual(none.consumed_item_ids, []);
+    const noLife = await (await ledger(4, mock, 'lives')).json();
+    assert.ok(!noLife.content.some(entry => entry.source_reference_id === attemptIdOf(4)));
+  } finally {
+    await mock.stop();
+  }
+});
+
+test('case 21: Motor names the shield after the correction, once Accounting settles', async () => {
+  const mock = await start();
+  try {
+    await motor(21, mock);
+    mock.advance(CASES[21].motor.ms);
+    const corrected = await (await motor(21, mock)).json();
+    assert.equal(corrected.status, 'COMPLETED');
+    assert.deepEqual(corrected.consumed_item_ids, []);
+
+    mock.advance(CASES[21].ledger.itemsMs - CASES[21].motor.ms);
+    assert.deepEqual((await (await motor(21, mock)).json()).consumed_item_ids, ['inst-shield']);
+  } finally {
+    await mock.stop();
+  }
+});
+
+test('case 26: a shield on a passed attempt is listed as consumed and keeps its charge', async () => {
+  const mock = await start();
+  try {
+    await motor(26, mock);
+    mock.advance(CASES[26].ledger.ms);
+    const result = (await (await summary(26, mock)).json()).result;
+    assert.equal(result.verdict, 'PASSED');
+    assert.deepEqual(result.consumed_item_ids, ['inst-shield']);
+    const kept = (await (await inventory(26, mock)).json()).items.find(
+      item => item.item_instance_id === 'inst-shield',
+    );
+    assert.equal(kept.status, 'AVAILABLE');
+    assert.equal(kept.remaining_uses, 1);
+  } finally {
+    await mock.stop();
+  }
+});
+
+test('case 27: Accounting never settles the items, while the coins do arrive', async () => {
+  const mock = await start();
+  try {
+    await motor(27, mock);
+    mock.advance(60_000);
+    assert.deepEqual((await (await summary(27, mock)).json()).result.consumed_item_ids, []);
+    assert.equal(
+      (await (await ownAttempts(27, mock)).json()).content[0].detail.accounting_settlement,
+      null,
+    );
+    const coins = await (await ledger(27, mock, 'coins')).json();
+    assert.ok(coins.content.some(entry => entry.source_reference_id === attemptIdOf(27)));
+  } finally {
+    await mock.stop();
+  }
+});
+
+test('cases 28 and 29: the inventory leaves the used item out, or fails', async () => {
+  const mock = await start();
+  try {
+    await motor(28, mock);
+    mock.advance(CASES[28].ledger.ms);
+    const items = (await (await inventory(28, mock)).json()).items;
+    assert.ok(!items.some(item => item.item_instance_id === 'inst-xp'));
+    assert.deepEqual((await (await summary(28, mock)).json()).result.consumed_item_ids, [
+      'inst-xp',
+    ]);
+
+    assert.equal((await inventory(29, mock)).status, 500);
   } finally {
     await mock.stop();
   }
@@ -238,10 +375,12 @@ test('errors are problem+json with a code', async () => {
       assert.ok(body.type.startsWith('https://tpi.utn.edu.ar/errors/'));
       assert.equal(typeof body.code, 'string');
       assert.equal(body.status, status);
+      // The summary is Motor too: it fails the same way.
+      assert.equal((await summary(nn, mock)).status, status);
     }
     assert.equal((await ledger(14, mock, 'coins')).status, 500);
-    assert.equal((await ledger(9, mock, 'items')).status, 500);
-    assert.equal((await ledger(9, mock, 'coins')).status, 200);
+    assert.equal((await summary(9, mock)).status, 500);
+    assert.equal((await motor(9, mock)).status, 200);
     assert.equal(
       (await mock.get(`/api/theoretical-challenge/attempts/${attemptIdOf(16)}/result`)).status,
       500,
@@ -270,25 +409,11 @@ test('reset restarts the clock of the cases', async () => {
   }
 });
 
-test('Motor stamps the delivery at the first ask and reports the reserved and consumed items', async () => {
+test('Motor stamps the delivery at the first ask', async () => {
   const mock = await start();
   try {
     const early = await (await motor(3, mock)).json();
     assert.equal(early.submitted_at, new Date(1_000_000).toISOString());
-    assert.deepEqual(early.reserved_items, [
-      { item_instance_id: 'inst-shield', item_effect: 'ABSORB_FAILURE' },
-    ]);
-    // Empty while open.
-    assert.deepEqual(early.consumed_item_ids, []);
-
-    mock.advance(CASES[3].motor.ms);
-    const done = await (await motor(3, mock)).json();
-    assert.deepEqual(done.consumed_item_ids, ['inst-shield']);
-
-    // A Motor older than the items fields does not send them.
-    const old = await (await motor(21, mock)).json();
-    assert.ok(!('reserved_items' in old));
-    assert.ok(!('consumed_item_ids' in old));
   } finally {
     await mock.stop();
   }
@@ -316,31 +441,24 @@ test('the ledgers page and filter like Accounting: newest first, from on, page a
     assert.ok(second.content.some(own));
     assert.ok(![...first.content, ...second.content].some(e => e.id === 'coin-noise'));
 
-    // The old attempt carries Motor's date-time without a zone.
-    assert.equal((await (await motor(20, mock)).json()).submitted_at, '2026-10-27T09:58:00');
+    // The old attempt carries Motor's date-time without a zone, and its items are settled.
+    const attempt = await (await motor(20, mock)).json();
+    assert.equal(attempt.submitted_at, '2026-10-27T09:58:00');
+    assert.deepEqual(attempt.consumed_item_ids, ['inst-xp']);
   } finally {
     await mock.stop();
   }
 });
 
-test('each ledger can be written on its own time', async () => {
+test('the coins of case 22 arrive after its items', async () => {
   const mock = await start();
   try {
-    const shield = entry => entry.challenge_id === attemptIdOf(21);
-    const deduct = entry => entry.source_reference_id === attemptIdOf(21);
-    await motor(21, mock);
-
-    mock.advance(CASES[21].ledger.itemsMs);
-    assert.ok((await (await ledger(21, mock, 'items')).json()).content.some(shield));
-    assert.ok(!(await (await ledger(21, mock, 'lives')).json()).content.some(deduct));
-
-    mock.advance(CASES[21].ledger.livesMs - CASES[21].ledger.itemsMs);
-    assert.ok((await (await ledger(21, mock, 'lives')).json()).content.some(deduct));
-
-    // Case 22: the coins arrive after the item.
+    const coins = entry => entry.source_reference_id === attemptIdOf(22);
     await motor(22, mock);
     mock.advance(CASES[22].ledger.itemsMs);
-    const coins = entry => entry.source_reference_id === attemptIdOf(22);
+    assert.deepEqual((await (await summary(22, mock)).json()).result.consumed_item_ids, [
+      'inst-xp',
+    ]);
     assert.ok(!(await (await ledger(22, mock, 'coins')).json()).content.some(coins));
     mock.advance(CASES[22].ledger.coinsMs - CASES[22].ledger.itemsMs);
     assert.ok((await (await ledger(22, mock, 'coins')).json()).content.some(coins));
@@ -384,15 +502,21 @@ test('case 24: roadmap names a course that is not the cohort, and Accounting ans
     assert.notEqual(world.data.course_id, courseIdOf(24));
 
     const wrong = `/api/accounting/courses/${roadmapCourseIdOf(24)}/accounts/me`;
-    for (const path of [`${wrong}/coins-movements`, `${wrong}/lives-movements`, wrong]) {
+    for (const path of [
+      `${wrong}/coins-movements`,
+      `${wrong}/lives-movements`,
+      `${wrong}/items`,
+      wrong,
+    ]) {
       const response = await mock.get(`${path}?page=0&size=100`);
       assert.equal(response.status, 404);
       assert.equal((await response.json()).code, 'MOCK_ACCOUNT_NOT_FOUND');
     }
 
-    // The cohort of the route has the account and the credit.
+    // The cohort of the route, which Motor names too, has the account and the credit.
     await motor(24, mock);
     mock.advance(CASES[24].ledger.ms);
+    assert.equal((await (await motor(24, mock)).json()).course_id, courseIdOf(24));
     const coins = await (await ledger(24, mock, 'coins')).json();
     assert.ok(coins.content.some(entry => entry.source_reference_id === attemptIdOf(24)));
   } finally {
@@ -407,7 +531,8 @@ test('case 25: only the lives ledger fails, the coins and the items still answer
     mock.advance(CASES[25].ledger.ms);
     assert.equal((await ledger(25, mock, 'lives')).status, 500);
     assert.equal((await ledger(25, mock, 'coins')).status, 200);
-    assert.equal((await ledger(25, mock, 'items')).status, 200);
+    assert.equal((await summary(25, mock)).status, 200);
+    assert.equal((await inventory(25, mock)).status, 200);
   } finally {
     await mock.stop();
   }

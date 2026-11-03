@@ -62,6 +62,14 @@ export function timePartOf(pattern: string): string {
 }
 
 /**
+ * Time part of a SYS-03 pattern with seconds: `HH:mm` → `HH:mm:ss`, `hh:mm a` → `hh:mm:ss a`.
+ * A pattern that already has seconds is returned as it is.
+ */
+export function withSeconds(timePattern: string): string {
+  return timePattern.includes('s') ? timePattern : timePattern.replace(/m+/, '$&:ss');
+}
+
+/**
  * Offset of an IANA time zone at one instant, in the `+HHmm` form Angular's `formatDate`
  * reads. Angular does not understand zone names: given "America/Argentina/Cordoba" it falls
  * back, silently, to the browser zone. Computing the offset per instant keeps daylight
@@ -87,6 +95,50 @@ function toInstant(value: DateInput): Date | null {
   if (value === null || value === undefined || value === '') return null;
   const instant = value instanceof Date ? value : new Date(value);
   return Number.isNaN(instant.getTime()) ? null : instant;
+}
+
+/**
+ * Calendar day of an instant in an IANA time zone as `yyyy-MM-dd`: a stable key to group or
+ * compare days, never text for the screen (it does not follow SYS-03 nor SYS-04). Two instants
+ * share a key exactly when the zone's wall clock shows the same day for both. A calendar day with
+ * no time is returned as it is; an empty or unreadable value answers `''`. An unknown zone uses
+ * the browser one.
+ */
+export function dayKeyOf(value: DateInput, timeZone: string): string {
+  if (typeof value === 'string' && CALENDAR_DAY.test(value.trim())) return value.trim();
+  const instant = toInstant(value);
+  if (!instant) return '';
+  const read = (zone: string | undefined): string => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(instant);
+    const part = (type: string): string => parts.find(p => p.type === type)?.value ?? '';
+    return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
+  };
+  try {
+    return read(timeZone);
+  } catch {
+    return read(undefined);
+  }
+}
+
+/**
+ * The calendar day before a `yyyy-MM-dd` key. It is civil-calendar arithmetic (`Date.UTC`), not
+ * "24 hours earlier", so a daylight saving change of 23 or 25 hours cannot skip or repeat a day.
+ * A text that is not a day answers `''`.
+ */
+export function previousDayKey(key: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return '';
+  const previous = new Date(0);
+  previous.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]) - 1);
+  const year = String(previous.getUTCFullYear()).padStart(4, '0');
+  const month = String(previous.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(previous.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /**

@@ -91,9 +91,7 @@ describe('NotificationTriggerService', () => {
       triggerId: 'NUEVO_DESAFIO',
       triggerName: 'Aviso de desafío',
       templateId: 'TPL_DESAFIO',
-      status: 'ACTIVO',
-      channel: 'IN_APP',
-      modificationReason: 'Alta de disparador',
+      reason: 'Alta de disparador',
     });
 
     expect(httpStub.postContext?.get(SKIP_ERROR_TOAST)).toBe(true);
@@ -102,7 +100,7 @@ describe('NotificationTriggerService', () => {
   it('updates a trigger without the global error toast, because the screens show the failure', () => {
     service.updateTrigger('CURSO_PUBLICADO', {
       status: 'INACTIVO',
-      modificationReason: 'Pausa',
+      reason: 'Pausa',
     });
 
     expect(httpStub.patchContext?.get(SKIP_ERROR_TOAST)).toBe(true);
@@ -113,9 +111,7 @@ describe('NotificationTriggerService', () => {
       triggerId: 'NUEVO_DESAFIO',
       triggerName: 'Aviso de desafío',
       templateId: 'TPL_DESAFIO',
-      status: 'ACTIVO',
-      channel: 'IN_APP',
-      modificationReason: 'Alta de disparador',
+      reason: 'Alta de disparador',
     };
 
     let result: NotificationTrigger | undefined;
@@ -128,11 +124,9 @@ describe('NotificationTriggerService', () => {
 
   it('sends PATCH request to /notifications/admin/notification-triggers/{id} on updateTrigger()', () => {
     const payload: UpdateNotificationTriggerRequest = {
-      triggerName: 'Aviso de desafío v2',
       templateId: 'TPL_DESAFIO_V2',
       status: 'ACTIVO',
-      channel: 'IN_APP',
-      modificationReason: 'Actualización de plantilla',
+      reason: 'Actualización de plantilla',
     };
 
     let result: NotificationTrigger | undefined;

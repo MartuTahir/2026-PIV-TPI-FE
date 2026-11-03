@@ -7,6 +7,7 @@ import {
   AttemptSettlementDetails,
   AttemptSettlementStep,
 } from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView, ConsumedItem } from '../../data-access/attempt-summary';
 
 import { AttemptRewardComponent } from './attempt-reward.component';
 
@@ -14,20 +15,49 @@ const i18n = spanishI18n();
 
 /** The summary data that goes with every settled or unchanged answer. */
 const details = (overrides: Partial<AttemptSettlementDetails> = {}): AttemptSettlementDetails => ({
-  facts: { verdict: 'passed', attemptNumber: 1, submittedAt: null, durationSeconds: null },
+  facts: { attemptNumber: 1, submittedAt: null, durationSeconds: null, courseId: null },
   lifeOutcome: 'unchanged',
-  items: [],
-  itemsUnavailable: false,
   livesNow: 3,
   maxLives: 3,
   ...overrides,
 });
 
+/** A passed attempt that earned coins and XP. */
+const passed = (overrides: Partial<AttemptSettlementDetails> = {}): AttemptSettlementStep => ({
+  kind: 'settled',
+  coins: 50,
+  lives: 0,
+  xp: 12,
+  adjusted: false,
+  passed: true,
+  verdict: 'passed',
+  ...details(overrides),
+});
+
+const consumed = (overrides: Partial<ConsumedItem> = {}): ConsumedItem => ({
+  id: 'i-1',
+  effect: 'BOOST_XP',
+  name: 'Elixir de XP',
+  art: { kind: 'xp-boost', tier: 1 },
+  remainingUses: 0,
+  maxCharges: 1,
+  ...overrides,
+});
+
+const itemsOf = (list: ConsumedItem[], pending = false): AttemptItemsView => ({
+  consumed: list,
+  pending,
+});
+
 describe('AttemptRewardComponent', () => {
   let fixture: ComponentFixture<AttemptRewardComponent>;
 
-  const show = (step: AttemptSettlementStep | null): HTMLElement => {
+  const show = (
+    step: AttemptSettlementStep | null,
+    items: AttemptItemsView | null = itemsOf([]),
+  ): HTMLElement => {
     fixture.componentRef.setInput('step', step);
+    fixture.componentRef.setInput('items', items);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
@@ -80,6 +110,8 @@ describe('AttemptRewardComponent', () => {
       lives: -1,
       xp: 0,
       adjusted: false,
+      passed: false,
+      verdict: 'failed',
       ...details({ lifeOutcome: 'lost', coinsUnavailable: true }),
     });
 
@@ -99,14 +131,7 @@ describe('AttemptRewardComponent', () => {
 
   describe('a passed attempt', () => {
     it('shows only the coins and XP earned with an explicit sign, and the lives unchanged', () => {
-      const el = show({
-        kind: 'settled',
-        coins: 50,
-        lives: 0,
-        xp: 12,
-        adjusted: false,
-        ...details(),
-      });
+      const el = show(passed());
 
       expect(el.querySelector('.amount-coins')?.textContent?.trim()).toBe('+50');
       expect(el.querySelector('.amount-xp')?.textContent?.trim()).toBe('+12');
@@ -124,65 +149,55 @@ describe('AttemptRewardComponent', () => {
       expect(text(el)).not.toContain(i18n.t('attemptResult.reward.adjusted'));
     });
 
-    it('lists the item that was consumed, with its name', () => {
-      const el = show({
-        kind: 'settled',
-        coins: 50,
-        lives: 0,
-        xp: 12,
-        adjusted: false,
-        ...details({
-          items: [
-            {
-              instanceId: 'i-1',
-              type: 'BOOST_XP',
-              name: 'Elixir de XP',
-              maxCharges: 1,
-              remainingUses: 0,
-              outcome: 'consumed',
-            },
-          ],
-        }),
-      });
+    it('lists the item that was consumed, with the name of the inventory', () => {
+      const el = show(passed(), itemsOf([consumed()]));
 
       expect(text(el)).toContain('Elixir de XP');
       expect(text(el)).toContain(i18n.t('attemptResult.reward.items.consumed'));
     });
 
+    it('names an item the inventory does not have by its effect', () => {
+      const el = show(passed(), itemsOf([consumed({ name: null })]));
+
+      expect(el.querySelector('.item-name')?.textContent?.trim()).toBe(
+        i18n.t('challengeItemRecap.itemNames.BOOST_XP'),
+      );
+    });
+
     it('tells an item that only lost a charge how many are left', () => {
-      const el = show({
-        kind: 'settled',
-        coins: 50,
-        lives: 0,
-        xp: 12,
-        adjusted: false,
-        ...details({
-          items: [
-            {
-              instanceId: 'i-2',
-              type: 'SHIELD',
-              name: 'Escudo de roble',
-              maxCharges: 3,
-              remainingUses: 2,
-              outcome: 'charge',
-            },
-          ],
-        }),
-      });
+      const el = show(
+        passed(),
+        itemsOf([
+          consumed({
+            effect: 'ABSORB_FAILURE',
+            name: 'Escudo de roble',
+            remainingUses: 2,
+            maxCharges: 3,
+          }),
+        ]),
+      );
 
       expect(text(el)).toContain(i18n.t('attemptResult.reward.items.charge', { left: 2, max: 3 }));
+    });
+
+    it('says the item was used when its charges cannot be told', () => {
+      const el = show(passed(), itemsOf([consumed({ remainingUses: null, maxCharges: null })]));
+
+      expect(el.querySelector('.item .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.items.used'),
+      );
     });
   });
 
   describe('a failed attempt', () => {
-    const failed = (overrides: Partial<AttemptSettlementDetails> = {}): AttemptSettlementDetails =>
-      details({
-        facts: { verdict: 'failed', attemptNumber: 1, submittedAt: null, durationSeconds: null },
-        ...overrides,
-      });
+    const failed = (overrides: Partial<AttemptSettlementDetails> = {}): AttemptSettlementStep => ({
+      kind: 'nothing',
+      verdict: 'failed',
+      ...details(overrides),
+    });
 
     it('says in words that no coins and no XP were earned, never a lone 0', () => {
-      const el = show({ kind: 'nothing', ...failed({ lifeOutcome: 'unknown' }) });
+      const el = show(failed({ lifeOutcome: 'unknown' }));
 
       expect(el.querySelector('.amount-coins')).toBeNull();
       expect(el.querySelector('.amount-xp')).toBeNull();
@@ -206,7 +221,9 @@ describe('AttemptRewardComponent', () => {
         lives: 0,
         xp: 0,
         adjusted: true,
-        ...failed({ lifeOutcome: 'unknown' }),
+        passed: false,
+        verdict: 'failed',
+        ...details({ lifeOutcome: 'unknown' }),
       });
 
       expect(el.querySelector('.amount-coins')).toBeNull();
@@ -224,7 +241,9 @@ describe('AttemptRewardComponent', () => {
         lives: -1,
         xp: 0,
         adjusted: false,
-        ...failed({ lifeOutcome: 'lost', livesNow: 2 }),
+        passed: false,
+        verdict: 'failed',
+        ...details({ lifeOutcome: 'lost', livesNow: 2 }),
       });
 
       // The hearts show how many are left; the small sentence says one was lost.
@@ -233,32 +252,15 @@ describe('AttemptRewardComponent', () => {
     });
 
     it('falls back to a sentence when the most lives are unknown', () => {
-      const el = show({
-        kind: 'nothing',
-        ...failed({ lifeOutcome: 'unknown', livesNow: 2, maxLives: null }),
-      });
+      const el = show(failed({ lifeOutcome: 'unknown', livesNow: 2, maxLives: null }));
 
       expect(el.querySelector('generic-progress')).toBeNull();
       expect(el.querySelector('.lives .res-num')?.textContent?.trim()).toBe('2');
     });
 
     it('announces the shield protected the life, and lists the shield', () => {
-      const el = show({
-        kind: 'nothing',
-        ...failed({
-          lifeOutcome: 'shielded',
-          items: [
-            {
-              instanceId: 'i-3',
-              type: 'SHIELD',
-              name: 'Escudo de roble',
-              maxCharges: 1,
-              remainingUses: 0,
-              outcome: 'consumed',
-            },
-          ],
-        }),
-      });
+      const shield = consumed({ effect: 'ABSORB_FAILURE', name: 'Escudo de roble' });
+      const el = show(failed({ lifeOutcome: 'shielded' }), itemsOf([shield]));
 
       // The lives say nothing changed; the shield is the one that says it protected the life.
       expect(el.querySelector('.lives .hint')?.textContent?.trim()).toBe(
@@ -270,50 +272,70 @@ describe('AttemptRewardComponent', () => {
       expect(text(el)).toContain('Escudo de roble');
     });
 
+    it('reads the shield from the items when the settlement could not tell the life', () => {
+      const shield = consumed({ effect: 'ABSORB_FAILURE', name: 'Escudo de roble' });
+      const el = show(failed({ lifeOutcome: 'unknown' }), itemsOf([shield]));
+
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.lives.unknown'));
+      expect(el.querySelector('.item .hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.lives.shielded'),
+      );
+    });
+
     it('says the life could not be confirmed and that no item was consumed', () => {
-      const el = show({ kind: 'nothing', ...failed({ lifeOutcome: 'unknown' }) });
+      const el = show(failed({ lifeOutcome: 'unknown' }));
 
       expect(text(el)).toContain(i18n.t('attemptResult.reward.lives.unknown'));
       expect(text(el)).toContain(i18n.t('attemptResult.reward.items.none'));
     });
 
-    it('does not guess the lives when they could not be told', () => {
-      const el = show({
-        kind: 'nothing',
-        ...failed({ lifeOutcome: 'unknown', itemsUnavailable: true }),
-      });
+    it('does not guess the items when their summary could not be read', () => {
+      const el = show(failed({ lifeOutcome: 'unknown' }), null);
 
       expect(text(el)).toContain(i18n.t('attemptResult.reward.lives.unknown'));
       expect(text(el)).toContain(i18n.t('attemptResult.reward.items.unavailable'));
     });
   });
 
-  describe('headings', () => {
-    const settled = (): AttemptSettlementStep => ({
-      kind: 'settled',
-      coins: 50,
-      lives: 0,
-      xp: 12,
-      adjusted: false,
-      ...details({
-        items: [
-          {
-            instanceId: 'i-1',
-            type: 'BOOST_XP',
-            name: 'Elixir de XP',
-            maxCharges: 1,
-            remainingUses: 0,
-            outcome: 'consumed',
-          },
-        ],
-      }),
+  describe('the items column', () => {
+    it('says the items are being read while their summary loads', () => {
+      fixture.componentRef.setInput('itemsLoading', true);
+      const el = show(passed(), null);
+
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.loading'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.unavailable'));
     });
 
+    it('says the items are still being confirmed instead of "none" while Accounting settles', () => {
+      const el = show(passed(), itemsOf([], true));
+
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.pending'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.none'));
+    });
+
+    it('lists the consumed items and still says others are being confirmed', () => {
+      const el = show(passed(), itemsOf([consumed()], true));
+
+      expect(text(el)).toContain('Elixir de XP');
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.pending'));
+    });
+
+    it('draws each item with the sprite of the inventory', () => {
+      const el = show(
+        passed(),
+        itemsOf([consumed({ art: { kind: 'shield', tier: 3, variant: 'emerald' } })]),
+      );
+
+      expect(el.querySelector('.item generic-item-icon')).not.toBeNull();
+    });
+  });
+
+  describe('headings', () => {
     const levels = (el: HTMLElement): string[] =>
       [...el.querySelectorAll('h2, h3, h4, h5, h6')].map(heading => heading.tagName);
 
     it('has a single h3, for the items, inside the result card', () => {
-      const el = show(settled());
+      const el = show(passed(), itemsOf([consumed()]));
 
       expect(levels(el)).toEqual(['H3']);
       expect(el.querySelector('h3')?.textContent?.trim()).toBe(
@@ -322,7 +344,7 @@ describe('AttemptRewardComponent', () => {
     });
 
     it('lists the resources as terms and values, and the items as a list', () => {
-      const el = show(settled());
+      const el = show(passed(), itemsOf([consumed()]));
 
       const resources = el.querySelector('dl.resources');
       expect(
@@ -339,7 +361,7 @@ describe('AttemptRewardComponent', () => {
 
     it('opens with a hidden h2 when it stands without the result card', () => {
       fixture.componentRef.setInput('standalone', true);
-      const el = show(settled());
+      const el = show(passed());
 
       const first = el.querySelector('h2');
       expect(levels(el)[0]).toBe('H2');
@@ -355,6 +377,8 @@ describe('AttemptRewardComponent', () => {
       lives: 0,
       xp: 0,
       adjusted: true,
+      passed: true,
+      verdict: 'passed',
       ...details(),
     });
 

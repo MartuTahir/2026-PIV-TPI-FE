@@ -75,6 +75,13 @@
   color: var(--tpi-primary);
 }
 
+/* The exam mark rides above the title, never by colour alone. */
+.exam-cloud {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: -0.3rem;
+}
+
 .node-card-locked .node-type {
   color: var(--tpi-text-secondary);
 }

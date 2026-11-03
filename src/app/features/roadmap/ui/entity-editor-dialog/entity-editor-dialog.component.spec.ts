@@ -2352,6 +2352,32 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(component.challengeProfile()).toBe('recovery');
   });
 
+  it('fixes the heart as the icon of the recovery node and never lets it be chosen', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setLivesPolicy('RECOVERY');
+    fixture.detectChanges();
+
+    expect(component.iconLocked()).toBe(true);
+    expect(component.effectiveIconKey()).toBe('recovery-heart');
+    expect(text()).toContain('siempre el corazón');
+
+    component.setIconKey('generic_skull');
+    expect(component.iconKey()).toBeUndefined();
+    expect(component.effectiveIconKey()).toBe('recovery-heart');
+
+    // The picker stays visible but disabled: a disabled control without a reason is a dead end.
+    const select = (fixture.nativeElement as HTMLElement).querySelector('.icon-select');
+    expect(select).not.toBeNull();
+  });
+
+  it('keeps the icon choosable on a node that does not give a life back', async () => {
+    await openChallenge({ aiEnabled: true });
+
+    expect(component.iconLocked()).toBe(false);
+    component.setIconKey('generic_skull');
+    expect(component.effectiveIconKey()).toBe('generic_skull');
+  });
+
   it('leaves the node ready to be taken when the exam profile is chosen', async () => {
     await openChallenge({ aiEnabled: true });
     component.setChallengeProfile('exam');
@@ -2688,6 +2714,8 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
     expect(actions()).not.toContain(es.teacherCatalog.quizEdit.action);
     expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
     expect(actions()).toContain(es.entityEditor.challengeSummary.change);
+    // La acción no desaparece sin motivo: el motivo se lee en su lugar.
+    expect(actions()).toContain(es.entityEditor.challengePicker.editQuestionsNotAuthor);
   });
 
   it('opens the questions again once the author replaces an archived challenge with a published one', async () => {
@@ -3328,20 +3356,15 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     return fixture;
   }
 
-  it('loads the log only when the tab opens and lists the edit', async () => {
+  it('hides the history tab and never loads the log, even for a saved node', async () => {
     getNodeEditLog.mockClear();
     const fixture = await open(false);
-    expect(getNodeEditLog).not.toHaveBeenCalled();
 
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
     fixture.componentInstance.activeTab.set('history');
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('u-1');
-    expect(text).toContain('name');
+    expect(getNodeEditLog).not.toHaveBeenCalled();
   });
 
   it('has no history tab on a new node', async () => {

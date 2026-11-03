@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
@@ -8,8 +7,8 @@ import { vi } from 'vitest';
 import { DECORATIVE_ICON_NAMES, GenericIcon } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
-import { EVIDENCE_TIMESTAMP_FORMAT } from '../../evidence-timestamps';
 import { EvidenceTimelineComponent, TIMELINE_TYPE_FILTERS } from './evidence-timeline.component';
 
 /** One timeline item, minimal but complete. */
@@ -621,7 +620,7 @@ describe('EvidenceTimelineComponent', () => {
     const serverTs = '2026-01-01T00:05:00Z';
     render([item({ serverTs })]);
 
-    const shown = formatDate(serverTs, EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    const shown = TestBed.inject(RegionalFormatService).dateTime(serverTs);
     expect(component.timestamp(serverTs)).toBe(shown);
     expect(component.timestamp(serverTs)).not.toContain('T00:05:00Z');
   });
@@ -808,8 +807,9 @@ describe('EvidenceTimelineComponent', () => {
   it('labels a gap row accessibly with its kind, range and status', () => {
     const silence = component.rowLabel({ kind: 'gap', gap: gap() });
 
-    const from = formatDate('2026-01-01T00:10:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
-    const to = formatDate('2026-01-01T00:15:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    const formatter = TestBed.inject(RegionalFormatService);
+    const from = formatter.dateTime('2026-01-01T00:10:00Z');
+    const to = formatter.dateTime('2026-01-01T00:15:00Z');
     expect(silence).toBe(`Hueco por latido (${from} a ${to}), Sin explicación registrada`);
 
     const seq = component.rowLabel({

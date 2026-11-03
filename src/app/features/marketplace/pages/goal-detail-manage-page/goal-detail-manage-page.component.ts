@@ -31,6 +31,7 @@ import {
 
 import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -417,6 +418,7 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
     read: ElementRef,
   });
@@ -526,15 +528,7 @@ export class GoalDetailManagePageComponent {
     if (!closesAt) return '';
     // tpi-market sends a LocalDateTime in UTC: read without offset it would shift by the browser's.
     const date = parseMarketDateTime(closesAt);
-    return date
-      ? date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : closesAt;
+    return date ? this.format.dateTime(date) : closesAt;
   });
 
   /**

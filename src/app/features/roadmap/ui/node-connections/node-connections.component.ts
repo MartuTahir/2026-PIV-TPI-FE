@@ -57,6 +57,7 @@ export class NodeConnectionsComponent {
   readonly outgoing = input<readonly NodeConnectionRow[]>([]);
   /** Whether the lists are unfolded; folded by default. */
   readonly open = input(false);
+  readonly minimumXp = input<number | undefined>();
   /** Key of the relation open in the relation view, if any: that row is pressed. */
   readonly selectedKey = input<string | null>(null);
 
@@ -70,8 +71,8 @@ export class NodeConnectionsComponent {
 
   /** «Entrantes» then «Salientes», each with its rows. */
   protected readonly groups = computed<readonly ConnectionGroup[]>(() => [
-    { key: 'in', title: 'graphEditor.connections.incoming', rows: this.incoming() },
-    { key: 'out', title: 'graphEditor.connections.outgoing', rows: this.outgoing() },
+    { key: 'in', title: 'graphEditor.connections.needs', rows: this.incoming() },
+    { key: 'out', title: 'graphEditor.connections.unlocks', rows: this.outgoing() },
   ]);
 
   /** Whether the row's relation is the one in the relation view: its pressed state. */

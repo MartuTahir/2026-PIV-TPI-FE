@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +25,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -103,6 +103,7 @@ export class CalibrationHistoryPageComponent {
   private readonly verification = inject(CourseCalibrationVerificationService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly pageSize = HISTORY_PAGE_SIZE;
@@ -307,6 +308,6 @@ export class CalibrationHistoryPageComponent {
   }
 
   private date(value: string): string {
-    return formatDate(value, 'short', this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
 }

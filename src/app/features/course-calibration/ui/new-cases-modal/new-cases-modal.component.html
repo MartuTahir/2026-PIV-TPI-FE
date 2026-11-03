@@ -26,7 +26,7 @@
       [value]="who()"
       (valueChange)="who.set($event ?? 'manual')"
     />
-    @if (!available()) {
+    @if (!canBegin()) {
       <generic-callout tone="info" density="compact">
         {{ 'calibrationFlow.newCases.notYet' | t }}
       </generic-callout>
@@ -36,7 +36,7 @@
     <generic-button variant="ghost" (click)="open.set(false)">
       {{ 'calibrationFlow.common.cancel' | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="!available()">
+    <generic-button variant="primary" [disabled]="!canBegin()" (click)="start()">
       {{ 'calibrationFlow.start.begin' | t }}
     </generic-button>
   </div>

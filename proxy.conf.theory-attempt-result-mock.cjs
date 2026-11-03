@@ -1,8 +1,9 @@
 // Result summary of a delivered theoretical attempt, with test data from the mock server.
 //
 // It reuses proxy.conf.json and sends to the local mock server (mock-server/, port 8001) only the
-// route prefixes the screen reads: the attempt itself (Tema 04), Motor's attempt and title (Tema 03),
-// the three Accounting ledgers of a course and the world of a challenge (Roadmap). Everything else
+// route prefixes the screen reads: the attempt itself (Tema 04), Motor's attempt, its summary of the
+// items and the title (Tema 03), the account, inventory and ledgers of a course (Accounting) and the
+// world of a challenge (Roadmap). Everything else
 // follows proxy.conf.json. The mock answers only the test ids
 // 00000000-0000-4000-8000-0000000000NN; for any other id it hands the request on to the other
 // modules of the same mock server, so a prefix here never hides them.
@@ -26,7 +27,8 @@ const mock = {
 // which would otherwise take the same paths first.
 const mocked = {
   '/api/theoretical-challenge/attempts': mock,
-  '/api/engine-challenge/attempts/me': mock,
+  // `attempts/me` and `attempts/{id}/summary`.
+  '/api/engine-challenge/attempts': mock,
   '/api/engine-challenge/challenges': mock,
   '/api/accounting/courses': mock,
   '/api/roadmap/challenges': mock,

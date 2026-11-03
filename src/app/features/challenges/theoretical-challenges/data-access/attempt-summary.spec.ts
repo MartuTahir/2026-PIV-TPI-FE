@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import type {
-  BackendItemMovement,
+  BackendInventoryItem,
   BackendLivesMovement,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import type { AttemptItemRecapItem } from '../../data-access/node-feedback.service';
 
 import {
+  attemptItemsOf,
   durationParts,
   inferLifeOutcome,
-  motorItemsOf,
-  recapItems,
-  usedItemsOf,
-  verdictOf,
+  lifeOutcomeWithItems,
+  shieldAbsorbedFailure,
 } from './attempt-summary';
-import type { UsedItem } from './attempt-summary';
+import type { ConsumedItem } from './attempt-summary';
 
 const ATTEMPT = '00000000-0000-4000-8000-000000000001';
 
@@ -33,81 +33,65 @@ const life = (
   reversedByEntryId: null,
 });
 
-const itemMovement = (overrides: Partial<BackendItemMovement> = {}): BackendItemMovement => ({
-  id: 'm-1',
-  itemInstanceId: 'inst-1',
-  itemName: 'Escudo de roble',
-  itemType: 'SHIELD',
-  movementType: 'RESOLVED',
-  remainingUsesAfter: 0,
+const recapItem = (overrides: Partial<AttemptItemRecapItem> = {}): AttemptItemRecapItem => ({
+  id: 'inst-1',
+  effect: 'ABSORB_FAILURE',
+  kind: 'shield',
+  used: true,
+  pending: false,
+  remainingUses: 0,
   maxCharges: 1,
-  challengeId: ATTEMPT,
-  orderId: 'order-1',
-  createdDatetime: '2026-10-27T10:00:00Z',
+  bonusXp: null,
   ...overrides,
 });
 
-const shield: UsedItem = {
-  instanceId: 'inst-1',
-  type: 'SHIELD',
-  name: 'Escudo de roble',
-  maxCharges: 1,
+const owned = (overrides: Partial<BackendInventoryItem> = {}): BackendInventoryItem => ({
+  itemInstanceId: 'inst-1',
+  itemName: 'Escudo de roble',
+  itemType: 'SHIELD',
+  status: 'CONSUMED',
+  createdDatetime: '2026-10-27T09:00:00Z',
+  maxCharges: 3,
   remainingUses: 0,
-  outcome: 'consumed',
-};
-
-describe('verdictOf', () => {
-  it('maps PASSED and FAILED to the verdict', () => {
-    expect(verdictOf('PASSED')).toBe('passed');
-    expect(verdictOf('FAILED')).toBe('failed');
-  });
-
-  it('gives no verdict while the correction is pending or Motor says nothing', () => {
-    expect(verdictOf('PENDING')).toBeNull();
-    expect(verdictOf(null)).toBeNull();
-    expect(verdictOf(undefined)).toBeNull();
-  });
+  iconShape: 2,
+  iconVariant: null,
+  ...overrides,
 });
 
-describe('usedItemsOf', () => {
-  it('lists a resolved item of the attempt as consumed when no charge is left', () => {
-    expect(usedItemsOf([itemMovement()], ATTEMPT)).toEqual([shield]);
+const consumedShield: ConsumedItem = {
+  id: 'inst-1',
+  effect: 'ABSORB_FAILURE',
+  name: null,
+  art: { kind: 'shield', tier: 1 },
+  remainingUses: 0,
+  maxCharges: 1,
+};
+
+describe('shieldAbsorbedFailure', () => {
+  it('reads a reserved shield that Motor consumed', () => {
+    expect(
+      shieldAbsorbedFailure({
+        reservedItems: [{ itemInstanceId: 'inst-1', itemEffect: 'ABSORB_FAILURE' }],
+        consumedItemIds: ['inst-1'],
+      }),
+    ).toBe(true);
   });
 
-  it('tells an item that only lost a charge from one that was consumed', () => {
-    const [item] = usedItemsOf(
-      [itemMovement({ remainingUsesAfter: 2, maxCharges: 3, itemType: 'BOOST_XP' })],
-      ATTEMPT,
-    );
-
-    expect(item?.outcome).toBe('charge');
-    expect(item?.remainingUses).toBe(2);
+  it('ignores a consumed item that does not absorb a failure, and a shield that was kept', () => {
+    expect(
+      shieldAbsorbedFailure({
+        reservedItems: [
+          { itemInstanceId: 'inst-1', itemEffect: 'ABSORB_FAILURE' },
+          { itemInstanceId: 'inst-2', itemEffect: 'BOOST_XP' },
+        ],
+        consumedItemIds: ['inst-2'],
+      }),
+    ).toBe(false);
   });
 
-  it('ignores movements of other attempts and kinds that are not a use', () => {
-    const items = usedItemsOf(
-      [
-        itemMovement({ challengeId: 'another-attempt' }),
-        itemMovement({ id: 'm-2', itemInstanceId: 'inst-2', movementType: 'ACQUIRED' }),
-        itemMovement({ id: 'm-3', itemInstanceId: 'inst-3', challengeId: null }),
-      ],
-      ATTEMPT,
-    );
-
-    expect(items).toEqual([]);
-  });
-
-  it('keeps the newest entry of an instance used twice', () => {
-    const items = usedItemsOf(
-      [
-        itemMovement({ id: 'new', remainingUsesAfter: 1, maxCharges: 3 }),
-        itemMovement({ id: 'old', remainingUsesAfter: 2, maxCharges: 3 }),
-      ],
-      ATTEMPT,
-    );
-
-    expect(items).toHaveLength(1);
-    expect(items[0]?.remainingUses).toBe(1);
+  it('answers false on a Motor that does not report items yet', () => {
+    expect(shieldAbsorbedFailure({})).toBe(false);
+    expect(shieldAbsorbedFailure({ reservedItems: null, consumedItemIds: null })).toBe(false);
   });
 });
 
@@ -143,51 +127,54 @@ describe('inferLifeOutcome', () => {
   });
 
   it('says nothing without a verdict and without a deduction', () => {
-    expect(inferLifeOutcome(null, [], false, ATTEMPT)).toBe('unknown');
+    expect(inferLifeOutcome('unknown', [], false, ATTEMPT)).toBe('unknown');
   });
 });
 
-describe('motorItemsOf', () => {
-  it('reads the consumed items and whether one absorbed the failure', () => {
-    expect(
-      motorItemsOf({
-        reservedItems: [
-          { itemInstanceId: 'inst-1', itemEffect: 'ABSORB_FAILURE' },
-          { itemInstanceId: 'inst-2', itemEffect: 'XP_BOOST' },
-        ],
-        consumedItemIds: ['inst-2'],
-      }),
-    ).toEqual({ consumedIds: ['inst-2'], absorbedFailure: false });
-
-    expect(
-      motorItemsOf({
-        reservedItems: [{ itemInstanceId: 'inst-1', itemEffect: 'ABSORB_FAILURE' }],
-        consumedItemIds: ['inst-1'],
-      }),
-    ).toEqual({ consumedIds: ['inst-1'], absorbedFailure: true });
+describe('lifeOutcomeWithItems', () => {
+  it('turns an unknown life of a failed attempt into shielded when a shield was consumed', () => {
+    expect(lifeOutcomeWithItems('unknown', 'failed', [consumedShield])).toBe('shielded');
   });
 
-  it('answers null on a Motor that does not report items yet', () => {
-    expect(motorItemsOf({})).toBeNull();
-    expect(motorItemsOf({ reservedItems: null, consumedItemIds: null })).toBeNull();
+  it('keeps every other outcome as the settlement inferred it', () => {
+    expect(lifeOutcomeWithItems('lost', 'failed', [consumedShield])).toBe('lost');
+    expect(lifeOutcomeWithItems('unknown', 'unknown', [consumedShield])).toBe('unknown');
+    expect(
+      lifeOutcomeWithItems('unknown', 'failed', [{ ...consumedShield, effect: 'BOOST_XP' }]),
+    ).toBe('unknown');
   });
 });
 
-describe('recapItems', () => {
-  const boost: UsedItem = { ...shield, instanceId: 'inst-2', type: 'BOOST_XP' };
+describe('attemptItemsOf', () => {
+  it('lists only the consumed items, never the kept or the pending ones', () => {
+    const view = attemptItemsOf(
+      [
+        recapItem(),
+        recapItem({ id: 'inst-2', effect: 'BOOST_XP', kind: 'xp-boost', used: false }),
+        recapItem({ id: 'inst-3', used: false, pending: true, remainingUses: null }),
+      ],
+      null,
+    );
 
-  it('keeps the ledger reading when Motor does not report items', () => {
-    expect(recapItems([shield, boost], null)).toEqual([shield, boost]);
+    expect(view.consumed.map(item => item.id)).toEqual(['inst-1']);
+    expect(view.pending).toBe(true);
   });
 
-  it('lists only what Motor says was consumed, with the ledger detail', () => {
-    expect(
-      recapItems([shield, boost], { consumedIds: [boost.instanceId], absorbedFailure: false }),
-    ).toEqual([boost]);
+  it('takes the name and the sprite of the inventory, as the backpack draws them', () => {
+    const [item] = attemptItemsOf([recapItem()], [owned({ iconVariant: 'emerald' })]).consumed;
+
+    expect(item?.name).toBe('Escudo de roble');
+    expect(item?.art).toEqual({ kind: 'shield', tier: 2, variant: 'emerald' });
   });
 
-  it('answers null while a consumed item is not in the item ledger yet', () => {
-    expect(recapItems([], { consumedIds: ['inst-9'], absorbedFailure: false })).toBeNull();
+  it('draws an item missing from the inventory by its effect, with no name', () => {
+    expect(attemptItemsOf([recapItem()], [owned({ itemInstanceId: 'other' })]).consumed).toEqual([
+      consumedShield,
+    ]);
+  });
+
+  it('answers no items and nothing pending for an attempt without items', () => {
+    expect(attemptItemsOf([], [])).toEqual({ consumed: [], pending: false });
   });
 });
 

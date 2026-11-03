@@ -16,7 +16,7 @@ import { RouterLink } from '@angular/router';
 import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   cohortDisplayName,
@@ -259,6 +259,7 @@ import {
 })
 export class VitrinaCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly cohort = input.required<CourseCohortItem>();
 
@@ -300,7 +301,7 @@ export class VitrinaCardComponent {
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
   readonly period = computed(() =>
-    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate, this.i18n.locale()).replace(
+    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate, this.format).replace(
       ' — ',
       ' – ',
     ),
@@ -316,7 +317,7 @@ export class VitrinaCardComponent {
 
   readonly updatedLabel = computed(() => {
     this.i18n.lang();
-    return lastUpdatedLabel(this.i18n, this.summary()?.lastUpdatedAt ?? null);
+    return lastUpdatedLabel(this.i18n, this.format, this.summary()?.lastUpdatedAt ?? null);
   });
 
   readonly canManage = computed(() => catalogManageEligibility(this.cohort()).canManage);
@@ -352,7 +353,7 @@ export class VitrinaCardComponent {
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
       // cohortTimeline already validated the yyyy-mm-dd prefix; a datetime may follow it.
       return this.i18n.t('marketplace.misc.vitrina.startsOn', {
-        date: formatIsoDay(startDate, this.i18n.locale()) ?? '',
+        date: this.format.date(startDate, 'UTC'),
       });
     }
     return timeline.phase === 'finished' ? finished : timeline.label;

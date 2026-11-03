@@ -24,6 +24,7 @@ import {
   spanishSubset,
 } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -193,6 +194,7 @@ describe('TeacherPanelPageComponent', () => {
             'common',
           ),
         ),
+        provideSystemSettingsTesting(),
         { provide: Router, useValue: { navigate } },
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },

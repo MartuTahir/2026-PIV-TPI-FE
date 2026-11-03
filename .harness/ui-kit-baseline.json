@@ -44,7 +44,7 @@
     "button": 7
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.html": {
-    "button": 4
+    "button": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/presentation-mode-picker/presentation-mode-picker.component.ts": {
     "input": 1
@@ -85,12 +85,6 @@
     "input": 1
   },
   "src/app/features/courses/ui/section-reorder-list/section-reorder-list.component.ts": {
-    "button": 1
-  },
-  "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
-    "input": 1
-  },
-  "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {
     "button": 1
   },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.html": {

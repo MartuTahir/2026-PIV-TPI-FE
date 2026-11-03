@@ -1017,10 +1017,12 @@ function detour(
       const nextRow = row + HEADINGS[turn].y;
       let free = nextColumn >= 0 && nextRow >= 0 && nextColumn < columns && nextRow < rows;
       if (free && nextRow === row) {
-        const [low, high] = [xs[column], xs[nextColumn]].sort((a, b) => a - b);
+        const low = Math.min(xs[column], xs[nextColumn]);
+        const high = Math.max(xs[column], xs[nextColumn]);
         free = !onRow[row].some(box => low < box.right && high > box.left);
       } else if (free) {
-        const [low, high] = [ys[row], ys[nextRow]].sort((a, b) => a - b);
+        const low = Math.min(ys[row], ys[nextRow]);
+        const high = Math.max(ys[row], ys[nextRow]);
         free = !onColumn[column].some(box => low < box.bottom && high > box.top);
       }
       moves[key] = free ? 1 : 2;

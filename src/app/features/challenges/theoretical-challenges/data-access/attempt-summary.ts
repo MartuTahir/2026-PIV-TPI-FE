@@ -1,33 +1,15 @@
 import type {
-  BackendItemMovement,
+  BackendInventoryItem,
   BackendLivesMovement,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { lostALife } from '../../../accounting/data-access/attempt-rewards';
+import { ItemArt, itemArt } from '../../../accounting/data-access/item-art';
+import type { AttemptItemRecapItem } from '../../data-access/node-feedback.service';
 import type { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
-
-/** Accounting `itemType` of the item that protects a life. */
-export const SHIELD_ITEM_TYPE = 'SHIELD';
+import type { AttemptVerdict } from './attempt-settlement.service';
 
 /** Motor `item_effect` of an item that absorbs a failed attempt, so no life is lost. */
 export const ABSORB_FAILURE_EFFECT = 'ABSORB_FAILURE';
-
-/**
- * How the challenge ended, from Motor's `verdict`. `null` means there is no verdict to tell (the
- * correction is pending, or Motor did not answer): no badge is drawn.
- */
-export type AttemptVerdict = 'passed' | 'failed';
-
-/**
- * Maps Motor's `verdict` to what the screen tells. Motor's `status = FAILED` is not read here on
- * purpose: it means the attempt was closed WITHOUT a verdict (expired, cancelled, abandoned).
- * @param verdict Motor `verdict`: `PASSED`, `FAILED`, `PENDING` or null
- * @returns the verdict, or null when there is none to show
- */
-export function verdictOf(verdict: string | null | undefined): AttemptVerdict | null {
-  if (verdict === 'PASSED') return 'passed';
-  if (verdict === 'FAILED') return 'failed';
-  return null;
-}
 
 /** What happened to the student's lives in the attempt. */
 export type LifeOutcome =
@@ -43,96 +25,20 @@ export type LifeOutcome =
    */
   | 'unknown';
 
-/** What an item did in the attempt. */
-export type UsedItemOutcome = 'charge' | 'consumed';
-
-/** An item the attempt used: one that lost a charge, or that was consumed. */
-export interface UsedItem {
-  /** The instance of the item (not the offer it came from). */
-  instanceId: string;
-  /** Accounting `itemType`, e.g. `SHIELD`. */
-  type: string;
-  name: string;
-  maxCharges: number;
-  /** Charges left after the attempt. */
-  remainingUses: number;
-  /** `charge` when the item still has charges, `consumed` when none are left. */
-  outcome: UsedItemOutcome;
-}
-
 /**
- * The items an attempt used, from the item ledger. A used item is a `RESOLVED` movement of the
- * attempt (Accounting calls the attempt `challenge_id`). Items that were reserved but not applied
- * are released and never appear in this ledger, so they are not listed. An instance used twice
- * keeps its newest entry, which holds the charges it has left.
- * @param movements the newest item movements, newest first
- * @param attemptId the attempt the movements must belong to
- * @returns the items that applied
- */
-export function usedItemsOf(
-  movements: readonly BackendItemMovement[],
-  attemptId: string,
-): UsedItem[] {
-  const seen = new Set<string>();
-  const used: UsedItem[] = [];
-  for (const movement of movements) {
-    if (movement.movementType !== 'RESOLVED' || movement.challengeId !== attemptId) continue;
-    if (seen.has(movement.itemInstanceId)) continue;
-    seen.add(movement.itemInstanceId);
-    used.push({
-      instanceId: movement.itemInstanceId,
-      type: movement.itemType,
-      name: movement.itemName,
-      maxCharges: movement.maxCharges,
-      remainingUses: movement.remainingUsesAfter,
-      outcome: movement.remainingUsesAfter > 0 ? 'charge' : 'consumed',
-    });
-  }
-  return used;
-}
-
-/** What Motor says about the items of a closed attempt. */
-export interface MotorItems {
-  /** The item instances the attempt consumed. */
-  consumedIds: readonly string[];
-  /** Whether a consumed item absorbs a failure: the shield saved the life. */
-  absorbedFailure: boolean;
-}
-
-/**
- * Reads the items of an attempt from Motor's `reserved_items` and `consumed_item_ids`, which are
- * authoritative: the recap is built from them, never inferred from the score.
+ * Whether Motor says a consumed item absorbed the failure: an `ABSORB_FAILURE` item that is both
+ * reserved and consumed. Motor lists it among the consumed items of a passed attempt too, where it
+ * absorbed nothing, so the caller only reads this for a failed attempt.
  * @param motor Motor's answer for the attempt
- * @returns the consumed items, or null when this Motor does not report them yet
+ * @returns whether the shield saved the life; false while Motor does not report items
  */
-export function motorItemsOf(
+export function shieldAbsorbedFailure(
   motor: Pick<MotorAttemptResult, 'reservedItems' | 'consumedItemIds'>,
-): MotorItems | null {
-  if (!Array.isArray(motor.consumedItemIds)) return null;
-  const consumed = new Set(motor.consumedItemIds);
-  return {
-    consumedIds: [...consumed],
-    absorbedFailure: (motor.reservedItems ?? []).some(
-      item => consumed.has(item.itemInstanceId) && item.itemEffect === ABSORB_FAILURE_EFFECT,
-    ),
-  };
-}
-
-/**
- * The items the recap lists. With Motor's answer they are the consumed ones, and the item ledger
- * only adds their name and the charges they kept; without it, the ledger's own reading stays.
- * @param ledgerUsed the items the item ledger shows for the attempt
- * @param motorItems what Motor says, or null when it does not report items
- * @returns the items, or null while a consumed item is not in the item ledger yet
- */
-export function recapItems(
-  ledgerUsed: readonly UsedItem[],
-  motorItems: MotorItems | null,
-): UsedItem[] | null {
-  if (!motorItems) return [...ledgerUsed];
-  const byInstance = new Map(ledgerUsed.map(item => [item.instanceId, item]));
-  const items = motorItems.consumedIds.map(id => byInstance.get(id));
-  return items.every((item): item is UsedItem => item !== undefined) ? items : null;
+): boolean {
+  const consumed = new Set(motor.consumedItemIds ?? []);
+  return (motor.reservedItems ?? []).some(
+    item => consumed.has(item.itemInstanceId) && item.itemEffect === ABSORB_FAILURE_EFFECT,
+  );
 }
 
 /**
@@ -144,8 +50,7 @@ export function recapItems(
  *
  * - a `CHALLENGE_DEDUCT` entry in the lives ledger (net of its reversals) means a life was lost;
  * - otherwise, on a failed attempt, a consumed item that absorbs the failure (Motor's
- *   `ABSORB_FAILURE`, or a `SHIELD` resolved in the item ledger when Motor does not report
- *   items) means the shield protected the life;
+ *   `ABSORB_FAILURE` among `consumed_item_ids`) means the shield protected the life;
  * - a failed attempt with neither trace stays `unknown`: Accounting may still be writing the
  *   deduction, or there was no life at stake, and the ledgers cannot tell those apart;
  * - a passed attempt leaves the lives unchanged.
@@ -153,14 +58,14 @@ export function recapItems(
  * The life resolution of the attempt, requested to Accounting in
  * https://github.com/2026-P4-BE/tpi-accounting/issues/427, would replace this guess and say
  * "no life at stake" for certain.
- * @param verdict  the verdict Motor gave, or null
+ * @param verdict  the verdict Motor gave
  * @param lives    the newest lives movements
  * @param shielded whether a consumed item absorbed the failure
  * @param attemptId the attempt
  * @returns the life outcome
  */
 export function inferLifeOutcome(
-  verdict: AttemptVerdict | null,
+  verdict: AttemptVerdict,
   lives: readonly BackendLivesMovement[],
   shielded: boolean,
   attemptId: string,
@@ -169,6 +74,85 @@ export function inferLifeOutcome(
   if (verdict === 'passed') return 'unchanged';
   if (verdict === 'failed' && shielded) return 'shielded';
   return 'unknown';
+}
+
+/**
+ * The life outcome once the items of the attempt are known. The settlement reads Motor while it
+ * waits, and Motor names the consumed shield only after Accounting settles: when the window ended
+ * before that, the summary of the items (read until the settlement) still tells it.
+ * @param outcome the settlement's inference
+ * @param verdict the verdict Motor gave
+ * @param items   the items the attempt consumed
+ * @returns the outcome, `shielded` when a consumed shield explains a failed attempt with no lost life
+ */
+export function lifeOutcomeWithItems(
+  outcome: LifeOutcome,
+  verdict: AttemptVerdict,
+  items: readonly ConsumedItem[],
+): LifeOutcome {
+  return outcome === 'unknown' &&
+    verdict === 'failed' &&
+    items.some(item => item.effect === ABSORB_FAILURE_EFFECT)
+    ? 'shielded'
+    : outcome;
+}
+
+/** An item the attempt consumed, drawn as the inventory draws it. */
+export interface ConsumedItem {
+  /** The instance of the item (not the offer it came from). */
+  id: string;
+  /** Motor `item_effect`, e.g. `ABSORB_FAILURE`. */
+  effect: string;
+  /** Name the inventory gives the item; null when it is not there (the effect names it then). */
+  name: string | null;
+  /** The sprite of the inventory: kind, shape and colour. */
+  art: ItemArt;
+  /** Charges left after the attempt; 0 when it was used up, null when it cannot be told. */
+  remainingUses: number | null;
+  /** Charges each unit was created with; null when the inventory does not say. */
+  maxCharges: number | null;
+}
+
+/** The items column of the summary. */
+export interface AttemptItemsView {
+  /** The items the attempt consumed: a charge lost, or used up. */
+  consumed: readonly ConsumedItem[];
+  /** Accounting had not settled the attempt: whether some item was spent is still unknown. */
+  pending: boolean;
+}
+
+/**
+ * The items the attempt consumed, for the summary. The source is Motor's summary of the attempt,
+ * through {@link AttemptItemRecapItem} (`NodeFeedbackService.itemRecapItems`): an item kept (also a
+ * shield Motor lists on a passed attempt) or still pending is not listed. The inventory adds the
+ * name, the sprite and the charges, as the backpack shows them; without it the effect draws it.
+ * @param recap     the recap of the attempt's items
+ * @param inventory the student's items, or null while they are not read
+ * @returns the consumed items and whether some item is still pending
+ */
+export function attemptItemsOf(
+  recap: readonly AttemptItemRecapItem[],
+  inventory: readonly BackendInventoryItem[] | null,
+): AttemptItemsView {
+  const consumed = recap
+    .filter(item => item.used && !item.pending)
+    .map((item): ConsumedItem => {
+      const owned = inventory?.find(entry => entry.itemInstanceId === item.id);
+      return {
+        id: item.id,
+        effect: item.effect,
+        name: owned?.itemName ?? null,
+        art: owned
+          ? itemArt(owned.itemType, owned.maxCharges, {
+              shape: owned.iconShape,
+              variant: owned.iconVariant,
+            })
+          : { kind: item.kind, tier: 1 },
+        remainingUses: item.remainingUses,
+        maxCharges: item.maxCharges,
+      };
+    });
+  return { consumed, pending: recap.some(item => item.pending) };
 }
 
 /** A duration split for display. */

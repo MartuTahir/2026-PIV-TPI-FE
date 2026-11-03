@@ -5,16 +5,12 @@ import {
   Observable,
   concat,
   defer,
-  exhaustMap,
   filter,
   forkJoin,
   ignoreElements,
   map,
   of,
-  reduce,
   switchMap,
-  take,
-  takeWhile,
   tap,
   timeout,
   timer,
@@ -30,7 +26,6 @@ import {
   BackendAccountState,
   BackendCoinsMovement,
   BackendHistoryPage,
-  BackendItemMovement,
   BackendLivesMovement,
   GRADE_CORRECTION_TYPES,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
@@ -38,29 +33,11 @@ import { AccountingService } from '../../../accounting/data-access/accounting.se
 import { readAllPages } from '../../../accounting/data-access/read-all-pages';
 import { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
 import {
-  AttemptVerdict,
-  LifeOutcome,
-  MotorItems,
-  SHIELD_ITEM_TYPE,
-  UsedItem,
-  inferLifeOutcome,
-  motorItemsOf,
-  recapItems,
-  usedItemsOf,
-  verdictOf,
-} from './attempt-summary';
-
-/** How often the settlement asks Motor and Accounting again while it waits for them. */
-export const SETTLEMENT_RETRY_MS = 1000;
-
-/** How long one read (a Motor call, or the ledger calls together) may take before it fails. */
-export const SETTLEMENT_READ_TIMEOUT_MS = 4000;
-
-/** How long each wait lasts at most: first for the correction, then for its movements. */
-export const SETTLEMENT_WINDOW_MS = 15_000;
-
-/** Asks made in one wait: one at once and then one per retry, all inside the window. */
-export const SETTLEMENT_ASKS = SETTLEMENT_WINDOW_MS / SETTLEMENT_RETRY_MS + 1;
+  SETTLEMENT_READ_TIMEOUT_MS,
+  SETTLEMENT_WINDOW_MS,
+  pollUntil,
+} from '../../data-access/settlement-polling';
+import { LifeOutcome, inferLifeOutcome, shieldAbsorbedFailure } from './attempt-summary';
 
 /** How long the reward animation plays before the account is read again. */
 export const REWARD_ANIMATION_MS = 2000;
@@ -73,6 +50,29 @@ export const MOTOR_STATUS_COMPLETED = 'COMPLETED';
 
 /** Motor status of an attempt waiting for a professor's manual correction. */
 export const MOTOR_STATUS_PENDING_MANUAL = 'PENDING_MANUAL';
+
+/** Motor verdict of an attempt the student passed. */
+export const MOTOR_VERDICT_PASSED = 'PASSED';
+
+/** Motor verdict of an attempt the student did not pass. */
+export const MOTOR_VERDICT_FAILED = 'FAILED';
+
+/** What Motor says about the attempt: passed, failed, or nothing the screen can trust yet. */
+export type AttemptVerdict = 'passed' | 'failed' | 'unknown';
+
+/**
+ * Reads Motor's verdict without guessing: an empty or unexpected value is unknown, not failed.
+ * Motor's `status = FAILED` is not read here on purpose: it means the attempt was closed WITHOUT a
+ * verdict (expired, cancelled, abandoned).
+ * @param verdict the verdict field of the attempt in Motor
+ * @returns the verdict the screen can tell the student
+ */
+export const verdictOf = (verdict: string | null | undefined): AttemptVerdict =>
+  verdict === MOTOR_VERDICT_PASSED
+    ? 'passed'
+    : verdict === MOTOR_VERDICT_FAILED
+      ? 'failed'
+      : 'unknown';
 
 /** Entries per page of each ledger read: the most the Accounting history endpoints accept. */
 export const LEDGER_PAGE_SIZE = 100;
@@ -107,25 +107,21 @@ export interface SettleOptions {
 
 /** What Motor says about the attempt, kept for the summary of the challenge. */
 export interface AttemptFacts {
-  /** How the challenge ended; null while the correction is pending or Motor gives no verdict. */
-  verdict: AttemptVerdict | null;
   /** Position among the student's attempts; null for recovery and LLM attempts. */
   attemptNumber: number | null;
   /** When the student delivered. */
   submittedAt: string | null;
   /** How long the student took, in seconds. */
   durationSeconds: number | null;
+  /** Cohort Motor names for the attempt, which owns its Accounting account; null when it does not say. */
+  courseId: string | null;
 }
 
-/** What the ledgers say about the lives and items of the attempt, next to the account change. */
+/** What the ledgers say about the lives of the attempt, next to the account change. */
 export interface AttemptSettlementDetails {
   facts: AttemptFacts;
   /** What happened to the lives; an inference, see {@link inferLifeOutcome}. */
   lifeOutcome: LifeOutcome;
-  /** The items that applied: charges lost or consumed. */
-  items: UsedItem[];
-  /** The item ledger could not be read, so the items (and the shield) are unknown. */
-  itemsUnavailable: boolean;
   /** The coins ledger could not be read, so the coins of the attempt are unknown. */
   coinsUnavailable?: boolean;
   /** Lives the student has now, from the account; the newest lives entry when it could not be read. */
@@ -145,11 +141,17 @@ export interface AttemptSettlementSettled extends AttemptSettlementDetails {
   xp?: number;
   /** Whether an entry is a reversal from a grade change ("Ajuste por cambio de nota"). */
   adjusted: boolean;
+  /** Whether Motor's verdict is PASSED; unknown counts as not passed, for the coins. */
+  passed: boolean;
+  /** Motor's verdict, with "unknown" apart from "failed". */
+  verdict: AttemptVerdict;
 }
 
 /** The attempt ended with no change in coins, lives or XP (items may still have applied). */
 export interface AttemptSettlementNothing extends AttemptSettlementDetails {
   kind: 'nothing';
+  /** Motor's verdict: it does not depend on the ledger. */
+  verdict: AttemptVerdict;
 }
 
 /** A professor corrects the attempt by hand: nothing to show yet. */
@@ -161,6 +163,8 @@ export interface AttemptSettlementPendingManual {
 export interface AttemptSettlementTimeout {
   kind: 'timeout';
   facts?: AttemptFacts;
+  /** Motor's verdict when it answered and only Accounting did not; absent when Motor did not. */
+  verdict?: AttemptVerdict;
   /**
    * `unconfirmed`: Accounting answered that the account's ledgers do not exist (404), so waiting
    * would not help and nothing can be confirmed. Absent: the movements were only late.
@@ -183,7 +187,7 @@ export type AttemptSettlementStep =
 interface AttemptMovements {
   coins: number;
   lives: number;
-  /** Entries of the attempt in the coins and lives ledgers; item movements do not count. */
+  /** Entries of the attempt in the coins and lives ledgers. */
   count: number;
   /** Coins entries of the attempt. */
   coinEntries: number;
@@ -193,9 +197,12 @@ interface AttemptMovements {
   /** Lives the student has now: the account, or else the newest lives entry, whatever caused it. */
   livesNow: number | null;
   maxLives: number | null;
-  /** The items the item ledger shows for the attempt. */
-  items: UsedItem[];
-  itemsUnavailable: boolean;
+  /**
+   * Motor's attempt read again in the same ask, or undefined when that read failed. Motor lists
+   * the consumed items only once Accounting settles the attempt, so the answer read when the
+   * correction ended may not name the shield yet.
+   */
+  motor: MotorAttemptResult | undefined;
   /** The coins or the lives ledger failed; that part is unknown and the others still show. */
   coinsUnavailable: boolean;
   livesUnavailable: boolean;
@@ -251,15 +258,15 @@ export function summarizeMovements(
 /**
  * What Motor says about the attempt, for the summary.
  * @param motor Motor's answer for the attempt
- * @returns the verdict, attempt number, delivery time and duration
+ * @returns the attempt number, delivery time, duration and cohort
  */
 export function factsOf(motor: MotorAttemptResult): AttemptFacts {
   return {
-    verdict: verdictOf(motor.verdict),
     attemptNumber: typeof motor.attemptNumber === 'number' ? motor.attemptNumber : null,
     submittedAt: motor.submittedAt ?? null,
     durationSeconds:
       typeof motor.resolutionDurationSeconds === 'number' ? motor.resolutionDurationSeconds : null,
+    courseId: motor.courseId ?? null,
   };
 }
 
@@ -297,6 +304,16 @@ export function deliveryInstant(
   return instantOf(deliveredAt, 'Z') ?? instantOf(motorSubmittedAt, MOTOR_ZONE);
 }
 
+/**
+ * Whether a delivery happened within the settlement window, so Motor and Accounting may still be
+ * writing what it leaves. An unknown delivery time counts as recent: waiting is the safe side.
+ * @param delivered the instant of the delivery (see {@link deliveryInstant}), or null
+ * @returns whether the delivery is recent
+ */
+export function isRecentDelivery(delivered: number | null): boolean {
+  return delivered === null || Date.now() - delivered < SETTLEMENT_WINDOW_MS;
+}
+
 /** Parses a date-time, taking `assumedZone` for a value that carries none. */
 function instantOf(value: string | null | undefined, assumedZone: string): number | null {
   if (!value) return null;
@@ -323,23 +340,14 @@ function motorCoinsOf(motor: MotorAttemptResult): number | null {
   return Number.isFinite(coins) ? coins : null;
 }
 
-/** Whether a consumed item absorbed the failure: Motor says it, or the item ledger shows a shield. */
-function shieldedOf(motorItems: MotorItems | null, ledgerItems: readonly UsedItem[]): boolean {
-  return motorItems
-    ? motorItems.absorbedFailure
-    : ledgerItems.some(item => item.type === SHIELD_ITEM_TYPE);
-}
-
 /**
  * Whether the ledgers already hold everything the attempt leaves in them, so the wait can end.
- * Item movements never end it alone: Accounting resolves the items first and may write the coins
- * or the life a moment later. The coins are in when the ledger has the attempt's entry Motor
- * announced (none is expected when Motor awarded 0; any coins or lives entry counts while Motor
- * hides the amount). On a failed attempt the life is in when the lives ledger has its entry, or
- * when Motor says a consumed item absorbed the failure. Motor's consumed items must be in the item
- * ledger too, which gives their name and charges.
+ * The coins are in when the ledger has the attempt's entry Motor announced (none is expected when
+ * Motor awarded 0; any coins or lives entry counts while Motor hides the amount). On a failed
+ * attempt the life is in when the lives ledger has its entry, or when Motor (read again in the same
+ * ask) says a consumed item absorbed the failure.
  * @param movements the movements read
- * @param motor     Motor's answer for the attempt
+ * @param motor     Motor's answer for the attempt when its correction ended
  * @returns whether the summary is complete
  */
 function isSettled(movements: AttemptMovements, motor: MotorAttemptResult): boolean {
@@ -350,13 +358,11 @@ function isSettled(movements: AttemptMovements, motor: MotorAttemptResult): bool
   const coinsIn =
     !movements.coinsUnavailable &&
     (motorCoins === null ? movements.count > 0 : motorCoins === 0 || movements.coinEntries > 0);
-  const motorItems = motorItemsOf(motor);
   const livesIn =
     verdictOf(motor.verdict) !== 'failed' ||
     (!movements.livesUnavailable && movements.lifeEntries.length > 0) ||
-    motorItems?.absorbedFailure === true;
-  const itemsIn = movements.itemsUnavailable || recapItems(movements.items, motorItems) !== null;
-  return coinsIn && livesIn && itemsIn;
+    shieldAbsorbedFailure(movements.motor ?? motor);
+  return coinsIn && livesIn;
 }
 
 /** Whether a merged page holds fewer entries than the ledger has: the page cap cut it. */
@@ -366,40 +372,19 @@ function isCut(page: BackendHistoryPage<unknown>): boolean {
 
 /** The answer when the account cannot be read at all, keeping what Motor said. */
 function unconfirmedOf(motor: MotorAttemptResult): AttemptSettlementTimeout {
-  return { kind: 'timeout', facts: factsOf(motor), reason: 'unconfirmed' };
+  return {
+    kind: 'timeout',
+    facts: factsOf(motor),
+    verdict: verdictOf(motor.verdict),
+    reason: 'unconfirmed',
+  };
 }
 
 /** The timeout answer, keeping what Motor said when it did answer. */
 function timeoutOf(motor: MotorAttemptResult | undefined): AttemptSettlementTimeout {
-  return motor ? { kind: 'timeout', facts: factsOf(motor) } : { kind: 'timeout' };
-}
-
-/**
- * Asks `read` every {@link SETTLEMENT_RETRY_MS} until `isDone` accepts an answer, at most
- * {@link SETTLEMENT_ASKS} times. Emits nothing but the last answer: the accepted one, or the
- * last one read when the window ends (`undefined` when no ask answered). A request that does not answer
- * within {@link SETTLEMENT_READ_TIMEOUT_MS} is cancelled and counts as a failed ask: `exhaustMap` would
- * otherwise wait for it and the window announced to the student would stretch for as long as Motor or
- * Accounting hang.
- * @param read   one request; `undefined` when it failed
- * @param isDone whether an answer is the final one
- * @returns the final answer, or the last one read
- */
-export function pollUntil<T>(
-  read: Observable<T | undefined>,
-  isDone: (value: T) => boolean,
-): Observable<T | undefined> {
-  return timer(0, SETTLEMENT_RETRY_MS).pipe(
-    take(SETTLEMENT_ASKS),
-    exhaustMap(() =>
-      read.pipe(
-        timeout(SETTLEMENT_READ_TIMEOUT_MS),
-        catchError(() => of(undefined)),
-      ),
-    ),
-    takeWhile(value => value === undefined || !isDone(value), true),
-    reduce<T | undefined, T | undefined>((_last, value) => value, undefined),
-  );
+  return motor
+    ? { kind: 'timeout', facts: factsOf(motor), verdict: verdictOf(motor.verdict) }
+    : { kind: 'timeout' };
 }
 
 /** Context of a settlement call: the screen explains a delay itself, so no global toast. */
@@ -410,8 +395,9 @@ function quietContext(): HttpContext {
 /**
  * Reads what an attempt changed in the student's account once it is corrected, and what Motor says
  * about it. It asks Motor for the attempt until its correction is done, then Accounting for the
- * coins, lives and items movements that carry the attempt's id. It never fails: a late or failed
- * answer becomes `timeout`, and the screen keeps showing the grade meanwhile.
+ * coins and lives movements that carry the attempt's id. It never fails: a late or failed answer
+ * becomes `timeout`, and the screen keeps showing the grade meanwhile. The items of the attempt are
+ * not read here: the page takes them from Motor's summary (`NodeFeedbackService.settledSummary`).
  */
 @Injectable({ providedIn: 'root' })
 export class AttemptSettlementService {
@@ -443,9 +429,8 @@ export class AttemptSettlementService {
         timeout(SETTLEMENT_READ_TIMEOUT_MS),
         catchError(() => of(undefined)),
         switchMap((result): Observable<AttemptSettlementStep> => {
-          const delivered = deliveryInstant(options.deliveredAt, result?.submittedAt);
           // Delivered moments ago (the student reloaded the page): the movements may still come.
-          if (delivered === null || Date.now() - delivered < SETTLEMENT_WINDOW_MS) {
+          if (isRecentDelivery(deliveryInstant(options.deliveredAt, result?.submittedAt))) {
             return this.awaitSettlement(courseId, challengeId, attemptId).pipe(
               // The wait starts with its own `correcting`, already shown.
               filter(step => step.kind !== 'correcting'),
@@ -457,7 +442,7 @@ export class AttemptSettlementService {
           if (!cohort) return of(unconfirmedOf(result));
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            this.readMovements(cohort, attemptId, ledgerFrom(result)).pipe(
+            this.readMovements(cohort, challengeId, attemptId, ledgerFrom(result)).pipe(
               timeout(SETTLEMENT_READ_TIMEOUT_MS),
               catchError(() => of(undefined)),
               map(movements => this.outcomeOf(movements, result, attemptId)),
@@ -491,7 +476,7 @@ export class AttemptSettlementService {
           }
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            this.settleMovements(courseId, attemptId, result),
+            this.settleMovements(courseId, challengeId, attemptId, result),
           );
         }),
       ),
@@ -501,14 +486,16 @@ export class AttemptSettlementService {
   /** Waits for the attempt's movements and turns them into the final answer. */
   private settleMovements(
     courseId: string | null,
+    challengeId: string,
     attemptId: string,
     motor: MotorAttemptResult,
   ): Observable<AttemptSettlement> {
     const cohort = courseId ?? motor.courseId;
     // Without a cohort there is no account to read: say it cannot be confirmed instead of guessing one.
     if (!cohort) return of(unconfirmedOf(motor));
-    return pollUntil(this.readMovements(cohort, attemptId, ledgerFrom(motor)), movements =>
-      isSettled(movements, motor),
+    return pollUntil(
+      this.readMovements(cohort, challengeId, attemptId, ledgerFrom(motor)),
+      movements => isSettled(movements, motor),
     ).pipe(
       switchMap(movements => {
         const outcome = this.outcomeOf(movements, motor, attemptId);
@@ -533,15 +520,16 @@ export class AttemptSettlementService {
     attemptId: string,
   ): AttemptSettlement {
     const facts = factsOf(motor);
-    if (!movements) return { kind: 'timeout', facts };
+    const verdict = verdictOf(motor.verdict);
+    if (!movements) return { kind: 'timeout', facts, verdict };
     // Neither the coins nor the lives could be read: a 404 will not change, a failure may be late.
     if (movements.coinsUnavailable && movements.livesUnavailable) {
       return movements.missing
-        ? { kind: 'timeout', facts, reason: 'unconfirmed' }
-        : { kind: 'timeout', facts };
+        ? { kind: 'timeout', facts, verdict, reason: 'unconfirmed' }
+        : { kind: 'timeout', facts, verdict };
     }
     // A ledger cut by the page cap may hide the attempt's entries: nothing can be confirmed.
-    if (movements.cut) return { kind: 'timeout', facts };
+    if (movements.cut) return { kind: 'timeout', facts, verdict };
     const motorCoins = motorCoinsOf(motor);
     // The coins Motor announced are not in the ledger yet: showing 0 would be false.
     if (
@@ -550,7 +538,7 @@ export class AttemptSettlementService {
       motorCoins !== 0 &&
       movements.coinEntries === 0
     ) {
-      return { kind: 'timeout', facts };
+      return { kind: 'timeout', facts, verdict };
     }
     const xp = typeof motor.experience === 'number' ? motor.experience : undefined;
     // Experience alone is a change too: Motor reports it even when there are no coins or lives to move.
@@ -563,35 +551,32 @@ export class AttemptSettlementService {
       !movements.coinsUnavailable &&
       movements.count === 0 &&
       motorCoins === null &&
-      facts.verdict !== 'failed'
+      verdict !== 'failed'
     ) {
-      return { kind: 'timeout', facts };
+      return { kind: 'timeout', facts, verdict };
     }
-    const motorItems = motorItemsOf(motor);
-    const items = recapItems(movements.items, motorItems);
     const details: AttemptSettlementDetails = {
       facts,
       // Without the lives ledger a lost life cannot be seen: only Motor's shield is still known.
       lifeOutcome: inferLifeOutcome(
-        facts.verdict,
+        verdict,
         movements.lifeEntries,
-        shieldedOf(motorItems, movements.items),
+        shieldAbsorbedFailure(movements.motor ?? motor),
         attemptId,
       ),
-      // A consumed item still missing from the item ledger leaves the items unknown.
-      items: movements.itemsUnavailable ? [] : (items ?? []),
-      itemsUnavailable: movements.itemsUnavailable || items === null,
       coinsUnavailable: movements.coinsUnavailable,
       livesNow: movements.livesNow,
       maxLives: movements.maxLives,
     };
-    if (!changed) return { kind: 'nothing', ...details };
+    if (!changed) return { kind: 'nothing', verdict, ...details };
     return {
       kind: 'settled',
       coins: movements.coins,
       lives: movements.lives,
       xp,
       adjusted: movements.adjusted,
+      passed: verdict === 'passed',
+      verdict,
       ...details,
     };
   }
@@ -610,13 +595,15 @@ export class AttemptSettlementService {
   }
 
   /**
-   * One read of the coins, lives and items movements since a little before the delivery, and of
-   * the account. Each request fails on its own: a failure only leaves its part unknown and never
-   * cancels the others (a plain `forkJoin` would drop the siblings on the first error).
+   * One read of the coins and lives movements since a little before the delivery, of the account,
+   * and of the attempt in Motor again. Each request fails on its own: a failure only leaves its part
+   * unknown and never cancels the others (a plain `forkJoin` would drop the siblings on the first
+   * error).
    * @param from lower bound of the reads (see {@link ledgerFrom}); undefined reads the newest pages
    */
   private readMovements(
     courseId: string,
+    challengeId: string,
     attemptId: string,
     from: string | undefined,
   ): Observable<AttemptMovements> {
@@ -634,18 +621,14 @@ export class AttemptSettlementService {
           courseId,
           from,
         ),
-        items: this.readLedger<BackendItemMovement>(
-          ACCOUNTING_ENDPOINTS.myItemsMovements(courseId),
-          courseId,
-          from,
-        ),
         account: this.http
           .get<BackendAccountState>(ACCOUNTING_ENDPOINTS.myAccount(courseId), {
             context: quietContext(),
           })
           .pipe(catchError(() => of(null))),
+        motor: this.readAttempt(challengeId, attemptId),
       }).pipe(
-        map(({ coins, lives, items, account }): AttemptMovements => {
+        map(({ coins, lives, account, motor }): AttemptMovements => {
           const coinRows = contentOf(coins);
           const lifeRows = contentOf(lives);
           const base = summarizeMovements(coinRows, lifeRows, attemptId);
@@ -656,12 +639,11 @@ export class AttemptSettlementService {
             // entry of a reopened old attempt could be stale. It is only the fallback.
             livesNow: account?.currentLives ?? lifeRows[0]?.livesAfter ?? null,
             maxLives: account?.maxLives ?? null,
-            items: usedItemsOf(contentOf(items), attemptId),
-            itemsUnavailable: typeof items === 'string',
+            motor,
             coinsUnavailable: typeof coins === 'string',
             livesUnavailable: typeof lives === 'string',
             missing: coins === 'missing' || lives === 'missing',
-            cut: [coins, lives, items].some(read => typeof read !== 'string' && isCut(read)),
+            cut: [coins, lives].some(read => typeof read !== 'string' && isCut(read)),
           };
         }),
       ),

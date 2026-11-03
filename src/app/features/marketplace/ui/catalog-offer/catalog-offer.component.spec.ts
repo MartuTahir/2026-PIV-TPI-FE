@@ -25,6 +25,7 @@ const OFFER: CourseCatalogManageOffer = {
 };
 
 const i18n = spanishI18n();
+const format = { date: (): string => '30/11/2026' };
 
 describe('CatalogOfferComponent', () => {
   let fixture: ComponentFixture<CatalogOfferComponent>;
@@ -234,6 +235,7 @@ describe('CatalogOfferComponent', () => {
           publicationExpiresAt: '2026-11-30T23:59:59Z',
         },
         1000,
+        format,
       );
 
       const text = renderShop('list', expiring).textContent ?? '';

@@ -18,6 +18,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BlockState } from '../../../../core/utils/block-state';
 import {
@@ -28,15 +29,13 @@ import {
   periodProblem,
   sameDashboardFilters,
 } from '../../data-access/cohort-dashboard-filters';
-import { XpWeekRange, formatDayText } from '../../data-access/cohort-xp-weeks';
+import { XpWeekRange } from '../../data-access/cohort-xp-weeks';
 import { StudentProgressLink } from '../../data-access/student-progress-link';
 
 /** Prefix of the texts of this toolbar in the dictionaries. */
 const KEYS = 'dashboards.course.summary.filters';
 
 /** How the days of the period are written in the messages. */
-const LONG_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-
 /**
  * The filters of the cohort summary: one student or the whole cohort, and the period of the
  * weekly XP and of the attendance of the student. Presentational: it shows the filters it is
@@ -61,6 +60,7 @@ const LONG_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', ye
 })
 export class CohortDashboardFiltersComponent {
   protected readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The filters as the person is leaving them, valid or not. */
   readonly filters = input.required<CohortDashboardFilters>();
@@ -131,22 +131,20 @@ export class CohortDashboardFiltersComponent {
 
   protected readonly staleText = computed<string>(() => {
     const { from, to } = this.applied();
-    const locale = this.i18n.locale();
     return this.i18n.t(`${KEYS}.stale.description`, {
       problem: this.problemText(),
-      from: formatDayText(from, locale, LONG_DAY),
-      to: formatDayText(to, locale, LONG_DAY),
+      from: this.regionalFormat.date(from, 'UTC'),
+      to: this.regionalFormat.date(to, 'UTC'),
     });
   });
 
   /** What the numbers on screen are, for screen readers when it changes. */
   protected readonly appliedText = computed<string>(() => {
     const { from, to } = this.applied();
-    const locale = this.i18n.locale();
     return this.i18n.t(`${KEYS}.applied`, {
       scope: this.appliedStudentName() ?? this.i18n.t(`${KEYS}.appliedCohort`),
-      from: formatDayText(from, locale, LONG_DAY),
-      to: formatDayText(to, locale, LONG_DAY),
+      from: this.regionalFormat.date(from, 'UTC'),
+      to: this.regionalFormat.date(to, 'UTC'),
     });
   });
 

@@ -487,7 +487,8 @@ describe('CohortGradeBreakdownComponent', () => {
         breakdown.studentId,
     );
     expect(text(delivery)).toBe('Ver entrega');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
+    // Grading starts from the tracking screen of the challenge, in this course.
+    expect(link?.getAttribute('href')).toBe('/challenges/c2/tracking?cohortId=cohort-1');
     expect(text(link)).toBe('Corregir entrega');
     const extra = card('Extra quiz');
     expect(text(extra?.querySelector('.challenge-meta') ?? null)).toContain('Teórico');

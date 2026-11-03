@@ -22,6 +22,23 @@ const SELF: SelfProfile = {
   avatar: defaultAvatar('female'),
 };
 
+describe('public podium celebration', () => {
+  it('preserves the equipped dance while keeping another student anonymous', () => {
+    const source = row(1, { studentId: OTHER, celebrationDance: 'thriller' });
+    const mapped = toRankingView(studentView({ list: [source] }), SELF) as StudentRankingView;
+    expect(mapped.list[0].celebrationDance).toBe('thriller');
+    expect(mapped.list[0]).not.toHaveProperty('studentId');
+  });
+
+  it('uses the common default for an absent or unrecognized public dance', () => {
+    const mapped = toRankingView(
+      studentView({ list: [row(1), row(2, { celebrationDance: '../other' })] }),
+      SELF,
+    ) as StudentRankingView;
+    expect(mapped.list.map(item => item.celebrationDance)).toEqual(['samba', 'samba']);
+  });
+});
+
 function row(position: number, over: Partial<BackendRankingRow> = {}): BackendRankingRow {
   return {
     pseudonym: `Estudiante #${String(position).padStart(2, '0')}`,
