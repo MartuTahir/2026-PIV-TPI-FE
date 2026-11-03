@@ -2996,6 +2996,12 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(fixture.componentInstance.dirty()).toBe(false);
   });
 
+  it('is clean with the difficulty saved as the backend sends it, in capitals', async () => {
+    const fixture = await openSaved({ initialDifficulty: 'MEDIUM' });
+
+    expect(fixture.componentInstance.dirty()).toBe(false);
+  });
+
   it('keeps a node that takes no life as it was saved, and offers it as a profile', async () => {
     const fixture = await openSaved({ initialLivesPolicy: 'LLM' });
     const component = fixture.componentInstance;

@@ -2997,7 +2997,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialIconKey() ?? '',
     this.initialContentId() ?? NO_MATERIAL,
     this.initialLivesPolicy(),
-    this.initialDifficulty() ?? '',
+    // The backend sends «MEDIUM»; the form holds «medium». Both sides are read the same way.
+    this.initialDifficulty() ? toNodeDifficulty(this.initialDifficulty()) : '',
     this.initialAllowedRetries() ?? null,
     this.initialTimeLimitMinutes() ?? null,
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
