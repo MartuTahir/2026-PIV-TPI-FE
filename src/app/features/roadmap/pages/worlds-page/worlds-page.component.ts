@@ -190,28 +190,23 @@ function supportsWebgl(): boolean {
             </div>
             <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
             <a
-              genericIconButton
-              size="sm"
-              class="worlds-action"
+              genericButton
+              variant="secondary"
+              class="worlds-ranking"
               [routerLink]="rankingLink()"
-              [attr.aria-label]="'courses.nav.ranking' | t"
-              [attr.title]="'courses.nav.ranking' | t"
               (click)="requestRankingScene()"
             >
-              <generic-icon name="trophy" [size]="18" />
+              <generic-icon name="trophy" [size]="16" aria-hidden="true" />
+              {{ 'courses.nav.ranking' | t }}
             </a>
-            <button
-              type="button"
-              genericIconButton
-              size="sm"
-              class="worlds-action"
-              [attr.aria-label]="'worldMenu.title' | t"
-              [attr.title]="'worldMenu.title' | t"
-              [attr.aria-expanded]="settingsOpen()"
+            <generic-button
+              variant="secondary"
+              [ariaLabel]="'worldMenu.title' | t"
+              [ariaExpanded]="settingsOpen()"
               (click)="settingsOpen.set(true)"
             >
-              <generic-icon name="more-vertical" [size]="18" />
-            </button>
+              {{ 'worldMenu.title' | t }}
+            </generic-button>
           </div>
         </header>
 
