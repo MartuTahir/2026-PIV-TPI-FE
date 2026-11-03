@@ -26,6 +26,7 @@ import {
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -70,6 +71,7 @@ import {
     GenericConfirmModal,
     GenericModal,
     GenericPageLoading,
+    OverlayFocusDirective,
     PageComponent,
     TPipe,
   ],
