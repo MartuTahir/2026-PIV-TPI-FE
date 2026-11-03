@@ -1,4 +1,13 @@
-import { computed, DestroyRef, effect, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 
 import { Observable, finalize, of, shareReplay } from 'rxjs';
 
@@ -100,13 +109,21 @@ export class UserCapabilitiesService {
     { parse: parseUserCapabilities },
   );
 
-  private readonly currentValue = computed<UserCapabilities | null>(() => {
-    const identity = this.identity();
-    if (!identity || !this.resource.hasValue()) return null;
-    const value = this.resource.value();
-    return value?.userId === identity.userId && value.organizationId === identity.organizationId
-      ? value
-      : null;
+  private readonly currentValue = linkedSignal<SessionIdentity | null, UserCapabilities | null>({
+    source: () => this.identity(),
+    computation: (identity, previous) => {
+      if (!identity) return null;
+      if (this.resource.hasValue()) {
+        const value = this.resource.value();
+        if (value?.userId === identity.userId && value.organizationId === identity.organizationId) {
+          return value;
+        }
+      }
+      return previous?.value?.userId === identity.userId &&
+        previous?.value?.organizationId === identity.organizationId
+        ? previous.value
+        : null;
+    },
   });
 
   readonly state = computed<CapabilityLoadState>(() => {
