@@ -38,6 +38,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerCsatKpiMock } from './csat-kpi-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
@@ -455,6 +456,7 @@ const PROFESSOR_PERMISSIONS = [
   'market.goal-contributors.read',
   'notifications.ia-governance.read',
   'community.audit.read',
+  'backoffice.alerts.write',
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',
@@ -1044,6 +1046,7 @@ if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
 if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
+registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
 registerMarketAuctionsMock(app);

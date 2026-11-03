@@ -40,6 +40,7 @@ describe('versioned evidence presentation catalog', () => {
       'DEVTOOLS_OPENED',
       'DEVTOOLS_CLOSED',
       'BROWSER_CONSOLE_SUMMARY',
+      'BROWSER_CONSOLE_LOG',
       'APP_QUIT',
       'SESSION_STARTED',
       'SESSION_SUPERSEDED',
@@ -99,6 +100,7 @@ describe('versioned evidence presentation catalog', () => {
     ])
       expect(EVIDENCE_EVENT_CATALOG[type].group).toBe('workspace');
     expect(EVIDENCE_EVENT_CATALOG['BROWSER_CONSOLE_SUMMARY'].group).toBe('execution');
+    expect(EVIDENCE_EVENT_CATALOG['BROWSER_CONSOLE_LOG'].group).toBe('execution');
     expect(EVIDENCE_EVENT_CATALOG['APP_QUIT'].group).toBe('connection');
   });
 
@@ -110,6 +112,12 @@ describe('versioned evidence presentation catalog', () => {
     expect(evidenceEventText(i18n, 'DEVTOOLS_OPENED', 'help')).toContain('no deja otro rastro');
     expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_SUMMARY')).toBe(
       'Resumen de la consola de la vista previa',
+    );
+    expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_LOG')).toBe(
+      'Mensajes de la consola de la vista previa',
+    );
+    expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_LOG', 'help')).toContain(
+      'no muestra lo que el alumno escribió en las herramientas de desarrollo',
     );
     expect(evidenceEventText(i18n, 'APP_QUIT', 'help')).toContain('no es una sanción');
   });
