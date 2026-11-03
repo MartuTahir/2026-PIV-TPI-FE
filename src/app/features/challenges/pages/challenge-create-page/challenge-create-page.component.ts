@@ -1121,7 +1121,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /**
    * Where an edit goes once saved. Continuing, or choosing the AI Evaluator while editing, opens the
    * content editor with the same course context (the plan keeps the AI criteria written there).
-   * From a node the edit goes back to it, handing the challenge back; otherwise to the list.
+   * From a node the edit goes back to it, handing the challenge back; otherwise it stays on the challenge.
    */
   private afterEditNavigation(id: string): Promise<boolean> {
     const context = this.authoringContext();
@@ -1144,7 +1144,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         state: nodeHandBackState(context, id),
       });
     }
-    return this.leaveAuthoring();
+    return this.router.navigate(['/challenges', id]);
   }
 
   private saveExistingChallenge(
