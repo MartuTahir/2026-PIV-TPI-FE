@@ -7,27 +7,13 @@
       </h2>
     </generic-tooltip>
     <app-field-help placement="right" field="challengeCard" />
-    <span class="rt-plain" [hidden]="!editor.formatHidden()">
-      {{ 'challengeCreate.richText.hiddenFormat' | t }}
-      <app-field-help placement="right" field="hiddenFormat" />
-    </span>
-    <generic-segmented
-      class="rt-mode"
-      size="sm"
-      [label]="'challengeCreate.richText.modeLabel' | t"
-      [options]="modeOptions()"
-      [value]="mode()"
-      (valueChange)="onModeChange($event, editor)"
-    />
   </div>
   <div class="grid2">
     <app-challenge-rich-text-field
-      #editor
       [title]="title()"
       (titleChange)="title.set($event)"
       [description]="description()"
       (descriptionChange)="description.set($event)"
-      [(mode)]="mode"
       [disabled]="disabled()"
       [readOnly]="readOnly()"
       [titleError]="titleError()"

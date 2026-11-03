@@ -6,7 +6,6 @@ import {
   inject,
   input,
   model,
-  signal,
 } from '@angular/core';
 
 import {
@@ -14,7 +13,6 @@ import {
   GenericCarousel,
   GenericCarouselOption,
   GenericSegmented,
-  GenericSegmentedOption,
   GenericSelect,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -61,7 +59,6 @@ export class ChallengeDefinitionCardComponent {
   readonly difficulty = model<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly practicalType = model('');
   readonly programmingLanguage = model('');
-  readonly mode = model<'rich' | 'manual'>('rich');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
   protected readonly languageCatalog = inject(LanguageCatalogService);
@@ -94,20 +91,6 @@ export class ChallengeDefinitionCardComponent {
   readonly typeError = input('');
   readonly difficultyError = input('');
 
-  readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        value: 'rich',
-        label: this.i18n.t('challengeCreate.richText.richMode'),
-      },
-      {
-        value: 'manual',
-        label: this.i18n.t('challengeCreate.richText.manualMode'),
-      },
-    ];
-  });
-
   readonly typeOptions = computed<
     { value: 'PRACTICAL' | 'THEORETICAL'; label: string; disabled: boolean }[]
   >(() => {
@@ -135,8 +118,6 @@ export class ChallengeDefinitionCardComponent {
     ];
   });
 
-  readonly formatHidden = signal(false);
-
   constructor() {
     // The stack catalog is only paid for by the card that offers a stack: a challenge being
     // edited, or a theoretical one, never reads it.
@@ -147,11 +128,6 @@ export class ChallengeDefinitionCardComponent {
 
   onTechnologyToggled(id: string, checked: boolean): void {
     this.selection.toggle(id, checked);
-  }
-  onModeChange(mode: string, editor: ChallengeRichTextFieldComponent): void {
-    const nextMode = mode as 'rich' | 'manual';
-    this.mode.set(nextMode);
-    editor.setMode(nextMode);
   }
 
   onTypeKeydown(event: KeyboardEvent): void {
