@@ -11,7 +11,6 @@ export interface MarkdownEdit {
 const INLINE_MARKERS: Partial<Record<MarkdownCommand, string>> = {
   bold: '**',
   italic: '*',
-  code: '`',
 };
 
 const LINE_PREFIXES: Partial<Record<MarkdownCommand, string>> = {
@@ -37,6 +36,7 @@ export function applyMarkdown(
   const start = Math.max(0, Math.min(selectionStart, selectionEnd));
   const end = Math.min(value.length, Math.max(selectionStart, selectionEnd));
   if (command === 'link') return applyLink(value, start, end);
+  if (command === 'code') return applyCodeBlock(value, start, end);
   const marker = INLINE_MARKERS[command];
   if (marker) return applyInline(value, start, end, marker);
   return applyLinePrefix(value, start, end, LINE_PREFIXES[command] ?? '');
@@ -131,4 +131,49 @@ function applyLinePrefix(value: string, start: number, end: number, prefix: stri
     };
   }
   return { value: edited, selectionStart: lineStart, selectionEnd: lineStart + next.length };
+}
+
+const FENCE = '```';
+const OPENING_FENCE_LINE = /```[^\n]*\n$/;
+
+/**
+ * The code command writes a fenced block, the one the post view shows as a box with its language
+ * and copy button. A single backtick would only render inline code. Applying it to a block (the
+ * selection includes the fences, or they surround it) removes the fences, language included.
+ */
+function applyCodeBlock(value: string, start: number, end: number): MarkdownEdit {
+  const selected = value.slice(start, end);
+
+  const wrapped = /^```[^\n]*\n([\s\S]*)\n```$/.exec(selected);
+  if (wrapped) {
+    return {
+      value: value.slice(0, start) + wrapped[1] + value.slice(end),
+      selectionStart: start,
+      selectionEnd: start + wrapped[1].length,
+    };
+  }
+
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const opening = OPENING_FENCE_LINE.exec(before);
+  if (opening && after.startsWith(`\n${FENCE}`)) {
+    return {
+      value:
+        before.slice(0, before.length - opening[0].length) +
+        selected +
+        after.slice(1 + FENCE.length),
+      selectionStart: start - opening[0].length,
+      selectionEnd: end - opening[0].length,
+    };
+  }
+
+  // Each fence sits on its own line: break the line only where the selection is not already at one.
+  const lead = before === '' || before.endsWith('\n') ? '' : '\n';
+  const tail = after === '' || after.startsWith('\n') ? '' : '\n';
+  const open = `${lead}${FENCE}\n`;
+  return {
+    value: `${before}${open}${selected}\n${FENCE}${tail}${after}`,
+    selectionStart: start + open.length,
+    selectionEnd: end + open.length,
+  };
 }
