@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+﻿import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -303,7 +303,7 @@ describe('SystemSettingsPageComponent', () => {
     // Repository linking is platform-only: without that capability the group is not rendered.
     expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
       'organization',
-      'h-settings-organization-git',
+      'organizationGit',
       'trustedDevices',
       'region',
     ]);
@@ -345,7 +345,7 @@ describe('SystemSettingsPageComponent', () => {
   const gitLinkSwitch = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('input[role="switch"]')!;
   const organizationGitGroup = (): HTMLElement =>
-    element.querySelector<HTMLElement>('[aria-labelledby="h-settings-organization-git"]')!;
+    element.querySelector<HTMLElement>('[data-settings-group="organizationGit"]')!;
   const organizationGitButton = (): HTMLButtonElement =>
     organizationGitGroup().querySelector<HTMLButtonElement>('.organization-git-action button')!;
   const toggleGitLink = (): void => {
@@ -982,9 +982,7 @@ describe('SystemSettingsPageComponent', () => {
       const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
       const labels = groups.map(groupKey);
 
-      expect(labels.indexOf('h-settings-organization-git')).toBe(
-        labels.indexOf('organization') + 1,
-      );
+      expect(labels.indexOf('organizationGit')).toBe(labels.indexOf('organization') + 1);
       expect(organizationGitGroup().textContent).toContain('Organización de GitHub');
       expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
         'org-login',
@@ -1301,7 +1299,7 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
     };
     const group = (): HTMLElement =>
-      element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
+      element.querySelector<HTMLElement>('[data-settings-group="gitLink"]')!;
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
@@ -1751,7 +1749,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(groupKey)).toEqual([
         'organization',
-        'h-settings-organization-git',
+        'organizationGit',
         'trustedDevices',
         'region',
         'formats',

@@ -496,7 +496,7 @@
   gap: var(--space-2);
 }
 
-.group[aria-labelledby='h-settings-organization-git'] generic-callout,
+.group[data-settings-group='organizationGit'] generic-callout,
 .organization-git-action .organization-hint {
   width: 100%;
   max-width: none;

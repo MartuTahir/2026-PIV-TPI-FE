@@ -391,6 +391,14 @@ export class SystemSettingsFormComponent {
       this.newDomainError(),
     );
   });
+  protected readonly organizationGitOpen = this.openOnProblem(false, () => {
+    const git = this.organizationGit();
+    return git.failed || anyProblem(git.detail, git.message) || git.result.endsWith('.failed');
+  });
+  protected readonly gitLinkOpen = this.openOnProblem(false, () => {
+    const field = this.gitLink();
+    return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
+  });
   protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
     const field = this.trustedDevices();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
@@ -419,11 +427,26 @@ export class SystemSettingsFormComponent {
       this.i18n.t(`admin.settings.groups.descriptions.${group}`);
     const domains = this.draft().institutionalDomains;
     const trustedDevices = preview.trustedDevices;
+    const git = this.organizationGit();
     return {
       organization: describe('organization', [
         domains.length > 0
           ? domains.join(', ')
           : this.i18n.t('admin.settings.fields.institutionalDomain.unrestricted'),
+      ]),
+      organizationGit: describe('organizationGit', [
+        git.loading || git.failed || !git.organization
+          ? null
+          : `${git.organization} (${this.i18n.t(`admin.settings.organizationGit.states.${git.state}`)})`,
+      ]),
+      gitLink: describe('gitLink', [
+        preview.gitLinkRequired === null
+          ? null
+          : this.i18n.t(
+              preview.gitLinkRequired
+                ? 'admin.settings.preview.gitLinkRequired'
+                : 'admin.settings.preview.gitLinkOptional',
+            ),
       ]),
       trustedDevices: describe('trustedDevices', [
         trustedDevices === null
