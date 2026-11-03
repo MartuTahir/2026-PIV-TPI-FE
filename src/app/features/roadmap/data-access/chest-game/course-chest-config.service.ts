@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
+import { skipErrorToast } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type { CourseChestConfig } from '../../domain/chest-game';
 
@@ -26,13 +27,17 @@ export class CourseChestConfigService {
 
   fetch(courseCohortId: string): Observable<CourseChestConfig> {
     return this.http
-      .get<ApiResponse<CourseChestConfig>>(this.configUrl(courseCohortId))
+      .get<ApiResponse<CourseChestConfig>>(this.configUrl(courseCohortId), {
+        context: skipErrorToast(),
+      })
       .pipe(map(res => res.data));
   }
 
   save(courseCohortId: string, request: SaveChestConfigRequest): Observable<CourseChestConfig> {
     return this.http
-      .put<ApiResponse<CourseChestConfig>>(this.configUrl(courseCohortId), request)
+      .put<ApiResponse<CourseChestConfig>>(this.configUrl(courseCohortId), request, {
+        context: skipErrorToast(),
+      })
       .pipe(map(res => res.data));
   }
 }

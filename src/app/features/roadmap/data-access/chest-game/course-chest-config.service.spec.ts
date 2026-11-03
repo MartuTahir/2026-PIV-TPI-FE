@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type { CourseChestConfig } from '../../domain/chest-game';
 import { CourseChestConfigService } from './course-chest-config.service';
@@ -28,6 +29,7 @@ describe('CourseChestConfigService', () => {
 
     const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/config');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     const mockResponse: ApiResponse<CourseChestConfig> = {
       success: true,
@@ -58,6 +60,7 @@ describe('CourseChestConfigService', () => {
     const req = httpTesting.expectOne('/api/roadmap/courses/course-101/chest-game/config');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(update);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     const mockResponse: ApiResponse<CourseChestConfig> = {
       success: true,
