@@ -21554,6 +21554,12 @@
       "roadmap": "Roadmap unit",
       "current": "Practical challenge"
     },
+    "motorPending": {
+      "title": "We are preparing the attempt",
+      "checkingTitle": "Checking the attempt",
+      "checking": "We are checking the attempt with the preparation service. No code can be requested until it answers.",
+      "unavailable": "We could not check the attempt with the preparation service. No code can be requested right now; try again in a few minutes."
+    },
     "activation": {
       "preparing": "We are preparing the repository. The attempt has not started yet: the academic timer is not running.",
       "waitingDesktop": "The repository is ready. The attempt starts when the assessment app connects; the academic timer is not running yet.",

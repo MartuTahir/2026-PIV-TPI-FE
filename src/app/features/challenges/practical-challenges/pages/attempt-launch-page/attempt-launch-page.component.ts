@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { readAttemptItems } from '../../../../accounting/data-access/attempt-items';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -54,7 +55,11 @@ import {
   buildRunCommand,
 } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
-import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
+import {
+  WORKSPACE_PROVISIONING_POLL_MS,
+  knownWorkspaceStatus,
+  sessionPollIntervalMs,
+} from '../../data-access/workspace-status';
 import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
@@ -154,21 +159,22 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
         }
 
         <!--
-          A failed repository or a technical abort is final for this attempt: there is nothing to
-          launch, so the panel gives way to the callout instead of inviting a code that cannot
-          work. The session status stays visible next to it.
+          A failed repository, a Motor-confirmed technical end or a link neither service knows is
+          final for this attempt: there is nothing to launch, so the panel gives way to the
+          callout instead of inviting a code that cannot work. The session status stays visible
+          next to it.
         -->
-        @if (aborted() || workspaceFailed()) {
+        @if (terminal()) {
           <generic-callout
             tone="danger"
             [title]="
-              aborted() ? ('attemptLaunch.aborted.title' | t) : ('workspaceStatus.failedTitle' | t)
+              technicalTerminal()
+                ? ('attemptLaunch.aborted.title' | t)
+                : ('workspaceStatus.failedTitle' | t)
             "
           >
-            <p data-testid="workspace-failure">
-              {{ aborted() ? abortReason() : ('workspaceStatus.failedBody' | t) }}
-            </p>
-            @if (aborted()) {
+            <p data-testid="workspace-failure">{{ terminalReason() }}</p>
+            @if (technicalTerminal()) {
               <p>{{ 'attemptLaunch.aborted.notStarted' | t }}</p>
               @if (cleanupNote(); as cleanup) {
                 <p data-testid="workspace-cleanup">{{ cleanup }}</p>
@@ -194,11 +200,13 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               data-testid="workspace-start-again"
             >
               {{
-                (aborted() ? 'attemptLaunch.aborted.startAgain' : 'workspaceStatus.failedAction')
-                  | t
+                (technicalTerminal()
+                  ? 'attemptLaunch.aborted.startAgain'
+                  : 'workspaceStatus.failedAction'
+                ) | t
               }}
             </generic-button>
-            @if (!aborted() || lifecycle().cleanupPending) {
+            @if (!technicalTerminal() || lifecycle().cleanupPending || motorTerminal()) {
               <generic-button
                 action
                 variant="secondary"
@@ -210,7 +218,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
                 {{
                   (checkingWorkspace()
                     ? 'workspaceStatus.failedChecking'
-                    : aborted()
+                    : technicalTerminal()
                       ? 'attemptLaunch.aborted.recheck'
                       : 'workspaceStatus.failedRecheck'
                   ) | t
@@ -219,6 +227,38 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             }
           </generic-callout>
           <ng-container [ngTemplateOutlet]="sessionStatus" />
+        } @else if (attemptUnknown()) {
+          <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
+            <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              (click)="startAgain()"
+              data-testid="attempt-not-open-back"
+            >
+              {{ 'attemptLaunch.aborted.startAgain' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (motorUnsettled()) {
+          <!-- Practical has no row and Motor has not answered: no claim and no launch. -->
+          <generic-callout
+            tone="info"
+            [title]="'attemptLaunch.motorPending.checkingTitle' | t"
+            data-testid="motor-checking"
+          >
+            <p aria-live="polite">{{ motorCheckNote() }}</p>
+          </generic-callout>
+        } @else if (awaitingMotor()) {
+          <!-- Practical has no row yet; Motor proved the identity. No code can be requested until
+               Practical exposes the attempt, so the page only says what is happening. -->
+          <generic-callout
+            tone="info"
+            [title]="'attemptLaunch.motorPending.title' | t"
+            data-testid="motor-preparing"
+          >
+            <p aria-live="polite">{{ preparingNote() }}</p>
+          </generic-callout>
         } @else {
           <app-launch-flow
             [state]="launchState()"
@@ -255,7 +295,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           -->
           <div
             class="status-pill"
-            [attr.aria-live]="aborted() ? 'off' : 'polite'"
+            [attr.aria-live]="technicalTerminal() ? 'off' : 'polite'"
             [attr.data-tone]="statusTone()"
           >
             <generic-status-label
@@ -264,7 +304,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               data-testid="session-status"
             />
           </div>
-          @if (!aborted() && workspaceStatus(); as workspace) {
+          @if (!technicalTerminal() && workspaceStatus(); as workspace) {
             <app-workspace-chip [status]="workspace" />
           }
           <!--
@@ -551,13 +591,105 @@ export class AttemptLaunchPageComponent {
     );
   });
   /**
-   * Motor's read of the aborted attempt, the only truth for the technical compensation. It stays
-   * idle for a pending, active or legacy attempt and never toasts.
+   * Practical has no row for the attempt (404). The Motor already returned the identity before
+   * this route, so this is not a connectivity failure and it must never be read as an abort.
+   */
+  private readonly practicalMissing = computed(
+    () => httpStatusOf(this.statusResource.error()) === 404,
+  );
+  /**
+   * Motor's read of the attempt: the identity truth while Practical cannot show the row, and the
+   * only compensation truth for a technical end. It never toasts.
    */
   private readonly lifecycleResource = this.challenges.attemptLifecycleResource(
-    () => (this.aborted() ? this.motorChallengeId() : undefined),
-    () => (this.aborted() ? this.activeAttemptId() : undefined),
+    () => (this.aborted() || this.practicalMissing() ? this.motorChallengeId() : undefined),
+    () => (this.aborted() || this.practicalMissing() ? this.activeAttemptId() : undefined),
   );
+  /** Motor's own phase for the attempt; null while unknown or not read. */
+  private readonly motorPhase = computed<string | null>(() =>
+    this.lifecycleResource.hasValue()
+      ? (this.lifecycleResource.value()?.provisioningPhase ?? null)
+      : null,
+  );
+  private readonly motorStatus = computed<string | null>(() =>
+    this.lifecycleResource.hasValue() ? (this.lifecycleResource.value()?.status ?? null) : null,
+  );
+  /**
+   * Motor says the preparation ended technically. Only its compensation phases carry that meaning;
+   * a plain 404 or an HTTP failure never does.
+   */
+  readonly motorTerminal = computed(() => this.motorPhase()?.startsWith('COMPENSATION_') === true);
+  /** Motor does not know this attempt either: the link points to nothing verifiable. */
+  private readonly motorMissing = computed(
+    () => httpStatusOf(this.lifecycleResource.error()) === 404,
+  );
+  /** Motor closed the attempt without a compensation phase: no technical claim may be invented. */
+  private readonly motorClosedWithoutPhase = computed(
+    () =>
+      !this.motorTerminal() &&
+      (this.motorStatus() === 'FAILED' || this.motorStatus() === 'CANCELLED'),
+  );
+  private readonly motorKnown = computed(() => this.motorChallengeId() !== undefined);
+  /** Motor answered with a value and no error: the only positive projection that proves anything. */
+  private readonly motorAnswered = computed(
+    () => this.lifecycleResource.hasValue() && this.lifecycleResource.error() === undefined,
+  );
+  /**
+   * Practical has no row and Motor has not answered yet (loading or failed): the page cannot claim
+   * either preparation or an unknown attempt, so it stays neutral.
+   */
+  readonly motorUnsettled = computed(
+    () =>
+      this.practicalMissing() && this.motorKnown() && !this.motorAnswered() && !this.motorMissing(),
+  );
+  /** Motor failed for a reason other than "not found": the page stops asking it again. */
+  private readonly motorUnavailable = computed(
+    () =>
+      this.practicalMissing() &&
+      this.lifecycleResource.error() !== undefined &&
+      !this.motorMissing(),
+  );
+  /** Neutral sentence while Motor has not answered: checking, or unavailable after a failure. */
+  readonly motorCheckNote = computed(() => {
+    this.i18n.lang();
+    return this.motorUnavailable()
+      ? this.i18n.t('attemptLaunch.motorPending.unavailable')
+      : this.i18n.t('attemptLaunch.motorPending.checking');
+  });
+  /**
+   * Practical has no row yet but Motor proves the attempt exists: the page waits truthfully,
+   * without offering a code Practical cannot issue until the row appears.
+   */
+  readonly awaitingMotor = computed(
+    () =>
+      this.practicalMissing() &&
+      this.motorKnown() &&
+      this.motorAnswered() &&
+      !this.motorMissing() &&
+      !this.motorClosedWithoutPhase() &&
+      !this.motorTerminal(),
+  );
+  /** Neither service can name this attempt: offer the way back, never a retry that cannot work. */
+  readonly attemptUnknown = computed(
+    () =>
+      this.practicalMissing() &&
+      (!this.motorKnown() || this.motorMissing() || this.motorClosedWithoutPhase()),
+  );
+  /**
+   * What the page says while Practical has no row and Motor still prepares the attempt. The
+   * academic timer is explicitly not running in every one of these sentences.
+   */
+  readonly preparingNote = computed(() => {
+    this.i18n.lang();
+    switch (this.motorPhase()) {
+      case 'WAITING_FOR_DESKTOP':
+        return this.i18n.t('attemptLaunch.activation.waitingDesktop');
+      case 'ACTIVATING':
+        return this.i18n.t('attemptLaunch.activation.activating');
+      default:
+        return this.i18n.t('attemptLaunch.activation.preparing');
+    }
+  });
   /** Technical compensation text from Motor; null when there is nothing proved to say. */
   readonly compensation = computed(() => {
     this.i18n.lang();
@@ -566,52 +698,71 @@ export class AttemptLaunchPageComponent {
       : null;
     return describeCompensation(this.i18n, phase);
   });
+  /** The attempt ended technically (Practical abort or Motor compensation): no launch anymore. */
+  readonly technicalTerminal = computed(() => this.aborted() || this.motorTerminal());
   /** No Engine challenge id means this link cannot consult the compensation; never guess one. */
-  readonly compensationUnknown = computed(() => this.aborted() && !this.motorChallengeId());
+  readonly compensationUnknown = computed(
+    () => this.technicalTerminal() && !this.motorChallengeId(),
+  );
   /** The Engine id is known but Motor has not answered yet: say it is being checked. */
   readonly compensationChecking = computed(
-    () => this.aborted() && !this.compensationUnknown() && this.compensation() === null,
+    () => this.technicalTerminal() && !this.compensationUnknown() && this.compensation() === null,
   );
   /** Motor may still confirm the compensation, so the page keeps reading the lifecycle. */
   private readonly compensationPending = computed(() => {
-    if (!this.aborted() || !this.motorChallengeId()) return false;
-    const phase = this.lifecycleResource.hasValue()
-      ? this.lifecycleResource.value()?.provisioningPhase
-      : null;
-    return compensationStillPending(phase);
+    if (!this.technicalTerminal() || !this.motorChallengeId()) return false;
+    return compensationStillPending(this.motorPhase());
   });
   /**
    * The repository failed for good: this attempt has no workspace, so the page offers no launch and
    * stops reading the status on its own (the student can still re-read it by hand).
    */
   readonly workspaceFailed = computed(() => this.workspaceStatus() === 'FAILED');
+  /** Nothing can be launched from this attempt: a failed repository or a technical end. */
+  readonly terminal = computed(() => this.technicalTerminal() || this.workspaceFailed());
+  /**
+   * Why the attempt ended, using each service only for its own truth. Without a Practical reason
+   * (its row may not exist) the text stays generic: a 404 never diagnoses Git or refunds.
+   */
+  readonly terminalReason = computed(() => {
+    this.i18n.lang();
+    if (this.aborted()) return this.abortReason();
+    if (this.workspaceFailed()) return this.i18n.t('workspaceStatus.failedBody');
+    return this.i18n.t('attemptLaunch.aborted.reasons.generic');
+  });
   /** True while the page is reading the status again because the student asked for it. */
   readonly checkingWorkspace = computed(() => this.statusResource.isLoading());
-  /** Time between status reads: faster while the repository is being created, slow once aborted. */
-  private readonly pollMs = computed(() =>
-    this.aborted()
-      ? SESSION_STATUS_POLL_MS
-      : sessionPollIntervalMs(this.status(), SESSION_STATUS_POLL_MS),
-  );
+  /** Time between status reads: fast while Practical catches up, slow once final. */
+  private readonly pollMs = computed(() => {
+    if (this.technicalTerminal() || this.workspaceFailed()) return SESSION_STATUS_POLL_MS;
+    return this.awaitingMotor()
+      ? WORKSPACE_PROVISIONING_POLL_MS
+      : sessionPollIntervalMs(this.status(), SESSION_STATUS_POLL_MS);
+  });
   /**
-   * Whether the page reads the session status again on its own (SWF-005). Both ends are final for
-   * this attempt: a closed session never reopens and a failed repository is never rebuilt, so the
-   * page stops asking instead of reading forever. A technical abort keeps reading while Practical
-   * is still cleaning up or Motor may still confirm the compensation.
+   * Whether the page reads the status again on its own (SWF-005). A technical end keeps reading
+   * while Practical cleans up or Motor may still confirm compensation; a link neither service
+   * knows stops instead of polling a dead identity. While Practical has no row, the page keeps
+   * reading both services until the row appears or Motor settles the preparation.
    */
-  private readonly pollActive = computed(
-    () =>
-      this.validAttempt() &&
-      this.attemptId() !== undefined &&
-      this.isDesktop() &&
-      (this.aborted()
-        ? this.lifecycle().cleanupPending || this.compensationPending()
-        : !this.statusView().closed && !this.workspaceFailed()),
-  );
+  private readonly pollActive = computed(() => {
+    if (!this.validAttempt() || this.attemptId() === undefined || !this.isDesktop()) return false;
+    if (this.practicalMissing()) {
+      if (!this.motorKnown() || this.motorMissing() || this.motorClosedWithoutPhase()) return false;
+      if (this.motorTerminal()) {
+        return compensationStillPending(this.motorPhase()) || this.lifecycle().cleanupPending;
+      }
+      return true;
+    }
+    if (this.technicalTerminal()) {
+      return this.lifecycle().cleanupPending || this.compensationPending();
+    }
+    return !this.statusView().closed && !this.workspaceFailed();
+  });
 
   readonly statusView = computed(() => {
     this.i18n.lang();
-    if (this.aborted()) {
+    if (this.technicalTerminal()) {
       return {
         label: this.i18n.t('attemptLaunch.aborted.status'),
         tone: 'danger' as const,
@@ -663,9 +814,9 @@ export class AttemptLaunchPageComponent {
   });
   /** A code is on screen and still valid, so the clock must keep ticking. */
   private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
-  /** The current code, hidden once the attempt is closed, aborted or its repository failed. */
+  /** The current code, hidden once the attempt ended or Practical cannot issue one yet. */
   readonly visibleCode = computed(() =>
-    this.aborted() || this.statusView().closed || this.workspaceFailed() ? null : this.code(),
+    this.terminal() || this.practicalMissing() || this.statusView().closed ? null : this.code(),
   );
   /** The moment of the student, which decides what the flow shows. */
   readonly launchState = computed(() =>
@@ -711,8 +862,8 @@ export class AttemptLaunchPageComponent {
   readonly canRequest = computed(
     () =>
       !this.requesting() &&
-      !this.aborted() &&
-      !this.workspaceFailed() &&
+      !this.terminal() &&
+      !this.practicalMissing() &&
       !this.statusView().closed &&
       this.failure()?.canRequestCode !== false &&
       Date.now() >= this.waitUntilMs(),
@@ -730,7 +881,7 @@ export class AttemptLaunchPageComponent {
       const timer = setInterval(() => {
         this.nowMs.set(Date.now());
         this.statusResource.reload();
-        if (this.aborted()) {
+        if (this.aborted() || (this.practicalMissing() && !this.motorUnavailable())) {
           this.lifecycleResource.reload();
         }
       }, this.pollMs());
@@ -766,6 +917,9 @@ export class AttemptLaunchPageComponent {
         !this.validAttempt() ||
         attemptId === undefined ||
         !this.isDesktop() ||
+        // Practical cannot issue a code until it exposes the row: wait, then request it once.
+        this.practicalMissing() ||
+        this.terminal() ||
         armedAttemptId !== attemptId
       ) {
         return;
@@ -780,10 +934,12 @@ export class AttemptLaunchPageComponent {
     // callout announces it (it is a live region) and focus moves to its main action, but only on
     // that transition: a page opened already terminal never moves the focus.
     effect(() => {
-      const terminal = this.aborted() || this.workspaceFailed();
+      const terminal = this.terminal();
+      const pending = this.awaitingMotor();
       untracked(() => {
         const swapped = terminal && this.terminalWatched;
-        this.terminalWatched = !terminal && this.status() !== null;
+        this.terminalWatched =
+          !terminal && (this.status() !== null || pending || this.motorUnsettled());
         if (swapped) {
           afterNextRender(
             () =>

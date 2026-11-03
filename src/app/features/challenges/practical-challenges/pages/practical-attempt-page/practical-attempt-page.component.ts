@@ -38,6 +38,7 @@ import {
   PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
@@ -144,7 +145,10 @@ interface CodeSegment {
   template: `
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
-      [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
+      [loading]="
+        (!attemptDetail() && !attemptMissing()) ||
+        (!notInline() && viewResource.isLoading() && !view())
+      "
     />
     <tpi-grade-review-notice [attemptId]="attemptId()" />
     <!-- With which equipped items the student entered, and once graded which were spent. -->
@@ -157,14 +161,16 @@ interface CodeSegment {
         [settled]="settled()"
       />
     }
-    @if (attemptResource.error()) {
+    @if (attemptResource.error() && !attemptMissing()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())) {
+    } @else if (
+      attemptMissing() || notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())
+    ) {
       <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
@@ -598,6 +604,14 @@ export class PracticalAttemptPageComponent {
    * failed request in the browser.
    */
   readonly attemptResource = this.challenges.attemptContextResource(() => this.attemptId());
+
+  /**
+   * Practical does not expose the attempt yet (or at all). The Motor already returned the
+   * identity before this route, so a 404 is not a connectivity failure: the launch entry reads
+   * Motor's projection and keeps the screen truthful while the row appears or the preparation
+   * ends technically. Any other failure (401, 403, 5xx, network) keeps the existing callout.
+   */
+  readonly attemptMissing = computed(() => httpStatusOf(this.attemptResource.error()) === 404);
 
   /** Detail of the attempt, once the read matches the id on the screen. */
   readonly attemptDetail = computed<AttemptDetail | undefined>(() => {

@@ -244,10 +244,11 @@ export class PracticalChallengesService {
   }
 
   /**
-   * Motor's lifecycle read of an attempt, used only as the truth for the technical compensation of
-   * an aborted attempt. Preparation phase detail still comes from Practical's session status. It
-   * is quiet: the launch page shows its own abort reason and never a toast. Call it from an
-   * injection context, like any `httpResource`.
+   * Motor's lifecycle read of an attempt: the identity truth while Practical has no row yet, and
+   * the only truth for the technical compensation of an aborted attempt. Preparation phase detail
+   * still comes from Practical's session status once it answers. It is quiet: the launch page
+   * shows its own reason and never a toast. Call it from an injection context, like any
+   * `httpResource`.
    * @param challengeId challenge of the attempt, or undefined while unknown
    * @param attemptId attempt to read, or undefined to keep the resource idle
    * @returns the lifecycle resource

@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -1784,6 +1784,207 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(note()).toBeNull();
       expect(textOf(fixture)).not.toContain('cronómetro académico');
+    });
+  });
+
+  describe('Practical row not visible yet (R1-F2)', () => {
+    const notFound = new HttpErrorResponse({ status: 404, statusText: 'Not Found' });
+    const unauthorized = new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' });
+    const forbidden = new HttpErrorResponse({ status: 403, statusText: 'Forbidden' });
+    const serverError = new HttpErrorResponse({ status: 500, statusText: 'Server Error' });
+    const preparing = (attemptId = ATTEMPT): AttemptLifecycleResponse => ({
+      attemptId,
+      status: 'PROVISIONING',
+      provisioningPhase: 'PREPARING_WORKSPACE',
+    });
+
+    it('keeps the attempt truthful while Motor prepares it and Practical has no row', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.answer.set(preparing());
+      render();
+
+      expect(lifecycleChallengeId).toBe('engine-challenge');
+      expect(query('[data-testid="motor-preparing"]')).not.toBeNull();
+      expect(textOf(fixture)).toContain('cronómetro académico no está corriendo');
+      expect(textOf(fixture)).not.toContain('No pudimos iniciar el intento');
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query('[data-testid="deadline"]')).toBeNull();
+    });
+
+    it('shows Motor terminal compensation without diagnosing Git or refunding from a 404', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_NOT_REQUIRED',
+      });
+      render();
+
+      expect(textOf(fixture)).toContain('No pudimos iniciar el intento');
+      expect(textOf(fixture)).toContain('no hay tiempo académico consumido');
+      expect(textOf(fixture)).toContain('No hubo recursos reservados que devolver');
+      expect(textOf(fixture)).not.toContain('El proveedor de Git rechazó');
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query('[data-testid="workspace-cleanup"]')).toBeNull();
+      expect(query('[data-testid="workspace-recheck"]')).not.toBeNull();
+    });
+
+    it('does not treat an authentication failure as a missing attempt or a technical end', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(unauthorized);
+      render();
+
+      expect(lifecycleResource.id()).toBeUndefined();
+      expect(textOf(fixture)).not.toContain('No pudimos iniciar el intento');
+      expect(query('[data-testid="motor-preparing"]')).toBeNull();
+      expect(query('app-launch-flow')).not.toBeNull();
+      expect(query('[data-testid="status-stale"]')).not.toBeNull();
+    });
+
+    it('moves to the launch flow once Practical exposes the row', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.answer.set(preparing());
+      render();
+      expect(query('[data-testid="motor-preparing"]')).not.toBeNull();
+
+      statusResource.failure.set(undefined);
+      statusResource.answer.set({
+        session: 'NONE',
+        activationSupported: true,
+        activationRequired: true,
+        activationState: 'PENDING',
+        workspaceStatus: 'PROVISIONING',
+      });
+      fixture.detectChanges();
+
+      expect(query('[data-testid="motor-preparing"]')).toBeNull();
+      expect(query('app-launch-flow')).not.toBeNull();
+      expect(query('[data-testid="request-command"]')).not.toBeNull();
+      expect(textOf(fixture)).toContain('cronómetro académico no está corriendo');
+    });
+
+    it('offers a way back instead of polling a link neither service knows', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.failure.set(notFound);
+      render();
+
+      expect(query('[data-testid="motor-preparing"]')).toBeNull();
+      expect(textOf(fixture)).toContain('No se pudo abrir el intento');
+      expect(query('[data-testid="attempt-not-open-back"]')).not.toBeNull();
+      expect(query('app-launch-flow')).toBeNull();
+
+      statusResource.reload.mockClear();
+      lifecycleResource.reload.mockClear();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      expect(lifecycleResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('stays neutral while Motor has not answered, without preparing claims or a code', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.loading.set(true);
+      render();
+
+      expect(query('[data-testid="motor-checking"]')).not.toBeNull();
+      expect(query('[data-testid="motor-preparing"]')).toBeNull();
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(textOf(fixture)).toContain('Comprobando el intento');
+      expect(textOf(fixture)).not.toContain('cronómetro académico');
+    });
+
+    it.each([
+      ['authentication', unauthorized],
+      ['authorization', forbidden],
+      ['server', serverError],
+    ] as const)(
+      'shows a neutral unavailable state after a %s failure from Motor',
+      (_kind, failure) => {
+        statusResource.answer.set(undefined);
+        statusResource.failure.set(notFound);
+        lifecycleResource.failure.set(failure);
+        render();
+
+        expect(query('[data-testid="motor-checking"]')).not.toBeNull();
+        expect(query('[data-testid="motor-preparing"]')).toBeNull();
+        expect(query('app-launch-flow')).toBeNull();
+        expect(query('[data-testid="request-command"]')).toBeNull();
+        expect(textOf(fixture)).toContain('No pudimos comprobar el intento');
+        expect(textOf(fixture)).not.toContain('cronómetro académico');
+      },
+    );
+
+    it('stops asking Motor after an auth failure while still watching Practical', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.failure.set(unauthorized);
+      render();
+      statusResource.reload.mockClear();
+      lifecycleResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+      expect(lifecycleResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('never requests a code for an armed handoff when Motor does not know the attempt', () => {
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.failure.set(notFound);
+      render();
+      fixture.detectChanges();
+
+      expect(requestCode).not.toHaveBeenCalled();
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query('[data-testid="attempt-not-open-back"]')).not.toBeNull();
+    });
+
+    it('never requests a code for an armed handoff when Motor closed without a phase', () => {
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: null,
+      });
+      render();
+      fixture.detectChanges();
+
+      expect(requestCode).not.toHaveBeenCalled();
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query('[data-testid="attempt-not-open-back"]')).not.toBeNull();
+    });
+
+    it('reads each attempt with its own Engine identity after switching A to B', () => {
+      sessionStorage.clear();
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+      });
+      saveAttemptItems('attempt-a', { items: [], challengeId: 'engine-a' });
+      saveAttemptItems('attempt-b', { items: [], challengeId: 'engine-b' });
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.answer.set(preparing('attempt-a'));
+      render('attempt-a');
+      expect(lifecycleChallengeId).toBe('engine-a');
+
+      fixture.componentRef.setInput('attemptId', 'attempt-b');
+      fixture.detectChanges();
+      expect(lifecycleChallengeId).toBe('engine-b');
+      expect(query('[data-testid="motor-preparing"]')).not.toBeNull();
+      sessionStorage.clear();
     });
   });
 

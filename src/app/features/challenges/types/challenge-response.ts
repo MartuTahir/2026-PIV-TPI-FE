@@ -48,9 +48,10 @@ export interface StartAttemptResponse {
 }
 
 /**
- * Motor's read of the attempt lifecycle (`GET .../intentos/{attemptId}`), used as the only truth
- * for the technical compensation of an aborted attempt. Preparation phase detail still comes from
- * Practical's student session-status, which proves the live desktop.
+ * Motor's read of the attempt lifecycle (`GET .../intentos/{attemptId}`). It proves the identity
+ * while Practical has no row yet and is the only truth for the technical compensation of an
+ * aborted attempt. Preparation phase detail still comes from Practical's student session-status,
+ * which proves the live desktop once it answers.
  */
 export interface AttemptLifecycleResponse {
   attemptId: string;

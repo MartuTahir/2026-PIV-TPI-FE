@@ -21551,6 +21551,12 @@
       "roadmap": "Unidade de roteiro",
       "current": "Desafio prático"
     },
+    "motorPending": {
+      "title": "Estamos preparando a tentativa",
+      "checkingTitle": "Verificando a tentativa",
+      "checking": "Estamos verificando a tentativa com o serviço de preparação. Não é possível solicitar um código até que ele responda.",
+      "unavailable": "Não foi possível verificar a tentativa com o serviço de preparação. Não é possível solicitar um código agora; tente novamente em alguns minutos."
+    },
     "activation": {
       "preparing": "Estamos preparando o repositório. A tentativa ainda não começou: o cronômetro acadêmico não está correndo.",
       "waitingDesktop": "O repositório está pronto. A tentativa começa quando o app de avaliação se conectar; o cronômetro acadêmico ainda não está correndo.",
