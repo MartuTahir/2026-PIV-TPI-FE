@@ -5,6 +5,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton, GenericEmptyState, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../../core/organization/organization-route.util';
 
 import {
   AiDomain,
@@ -210,7 +214,11 @@ export class DomainDetailPageComponent {
   });
 
   protected goToRanking(): void {
-    void this.router.navigate(['/admin/ai-consumption/domains'], {
+    const path = scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      '/admin/ai-consumption/domains',
+    );
+    void this.router.navigate([path], {
       queryParams: this.queryParams(),
     });
   }
