@@ -1249,6 +1249,15 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!tab || tab.id === this.activeTab()) return;
     const editor = this.repositoryEditor();
     if (this.activeTab() === 'identity' && editor?.hasUnsavedChanges()) {
+      if (!editor.canSave()) {
+        this.pendingRepositoryTab = null;
+        this.pendingRepositoryNodeSave = false;
+        queueMicrotask(() => {
+          if (this.activeTab() === 'identity') this.nodeTabs()?.activeId.set('identity');
+        });
+        editor.save();
+        return;
+      }
       this.pendingRepositoryTab = tab.id as NodeEditorTab;
       // GenericTabs updates its model before emitting; keep its tab and panel together while saving.
       queueMicrotask(() => {
@@ -1269,6 +1278,14 @@ export class EntityEditorDialogComponent implements OnInit {
       this.pendingRepositoryNodeSave = false;
       queueMicrotask(() => this.save());
     }
+  }
+
+  /** Drops a deferred tab or node save when the inline repository save fails or cannot start. */
+  onRepositorySaveFailed(): void {
+    this.pendingRepositoryTab = null;
+    this.pendingRepositoryNodeSave = false;
+    this.activeTab.set('identity');
+    this.nodeTabs()?.activeId.set('identity');
   }
 
   /** Moves to the previous step; the first one has nowhere to go. */
@@ -3614,6 +3631,12 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.saveBlocked() || this.saving()) return;
     const repositoryEditor = this.repositoryEditor();
     if (repositoryEditor?.hasUnsavedChanges()) {
+      if (!repositoryEditor.canSave()) {
+        this.pendingRepositoryTab = null;
+        this.pendingRepositoryNodeSave = false;
+        repositoryEditor.save();
+        return;
+      }
       this.pendingRepositoryNodeSave = true;
       repositoryEditor.save();
       return;

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -3928,5 +3928,43 @@ describe('EntityEditorDialogComponent — GitHub repository node editing', () =>
     expect(updateSelection).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(1);
     expect(results[0]?.contentId).toBe(repository.id);
+  });
+
+  it('does not leave a node save pending when the repository selection cannot be saved', async () => {
+    await open();
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectNone();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    expect(editor.canSave()).toBe(false);
+    editor.selected.set(new Set(['README.md']));
+    editor.saved.emit();
+    await fixture.whenStable();
+
+    expect(results).toHaveLength(0);
+  });
+
+  it('clears the deferred node save when repository persistence fails', async () => {
+    updateSelection
+      .mockImplementationOnce(() => throwError(() => new Error('repository save failed')))
+      .mockImplementation(() => of(repository));
+    await open();
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectAll();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    await fixture.whenStable();
+    editor.selected.set(new Set(['README.md']));
+    editor.saved.emit();
+    await fixture.whenStable();
+
+    expect(updateSelection).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(0);
   });
 });

@@ -429,6 +429,7 @@
             [cohortId]="courseCohortId() ?? undefined"
             [sectionId]="courseSectionId()"
             (saved)="onRepositorySaved()"
+            (saveFailed)="onRepositorySaveFailed()"
           />
         }
         @if (kind() === 'node' && nodeType() === 'theory' && !repositoryContentId()) {
