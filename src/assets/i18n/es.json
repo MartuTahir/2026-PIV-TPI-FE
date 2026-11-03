@@ -12024,7 +12024,10 @@
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
         "keysWithoutKey": "{{ keys }} · {{ amount }} sin key",
-        "periodWithoutKey": "+ {{ amount }} sin key"
+        "periodWithoutKey": "+ {{ amount }} sin key",
+        "filterByKey": "Ver el saldo de la key {{ name }}",
+        "keysOf": "Keys de {{ name }}",
+        "withoutKey": "{{ amount }} sin key"
       },
       "keys": {
         "title": "Saldo por key",
@@ -12052,7 +12055,10 @@
         "movement": {
           "SET": "Corrección a {{ amount }} · {{ date }}",
           "TOP_UP": "Recarga de {{ amount }} · {{ date }}"
-        }
+        },
+        "filteredBy": "Mostrando: {{ name }}",
+        "clearFilter": "Quitar filtro",
+        "actions": "Acciones de {{ name }}"
       },
       "systems": {
         "title": "Sistemas",

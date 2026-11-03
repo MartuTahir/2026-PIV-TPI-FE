@@ -12024,7 +12024,10 @@
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
         "keysWithoutKey": "{{ keys }} · {{ amount }} without a key",
-        "periodWithoutKey": "+ {{ amount }} without a key"
+        "periodWithoutKey": "+ {{ amount }} without a key",
+        "filterByKey": "Show the balance of key {{ name }}",
+        "keysOf": "Keys of {{ name }}",
+        "withoutKey": "{{ amount }} without a key"
       },
       "keys": {
         "title": "Balance per key",
@@ -12052,7 +12055,10 @@
         "movement": {
           "SET": "Corrected to {{ amount }} · {{ date }}",
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
-        }
+        },
+        "filteredBy": "Showing: {{ name }}",
+        "clearFilter": "Clear filter",
+        "actions": "Actions for {{ name }}"
       },
       "systems": {
         "title": "Systems",
