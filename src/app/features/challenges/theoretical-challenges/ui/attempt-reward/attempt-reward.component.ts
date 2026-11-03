@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
@@ -9,9 +9,17 @@ import {
   LifeOutcome,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
+import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
-import { TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  ExperienceLine,
+  experienceBreakdownLines,
+} from '../../../practical-review/data-access/experience-breakdown-lines';
+
+let nextBreakdownId = 0;
 
 /** What the breakdown shows once the settlement has answered. */
 interface RewardView {
@@ -20,6 +28,8 @@ interface RewardView {
   /** Null when Motor did not say yet: the line says so. */
   xp: number | null;
   adjusted: boolean;
+  /** Where the XP comes from; empty unless something besides the grade moved it. */
+  xpLines: ExperienceLine[];
   lifeOutcome: LifeOutcome;
   livesNow: number | null;
   maxLives: number | null;
@@ -148,6 +158,21 @@ interface ItemRow {
                   <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
                 } @else if (v.xp > 0) {
                   <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
+                  @if (v.xpLines.length > 0) {
+                    <dd class="breakdown">
+                      <p class="hint breakdown-title" [id]="breakdownId">
+                        {{ 'attemptResult.reward.xpBreakdown' | t }}
+                      </p>
+                      <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
+                        @for (line of v.xpLines; track $index) {
+                          <li class="xp-line">
+                            <span class="xp-line-label">{{ line.label }}</span>
+                            <span class="xp-line-value">{{ signed(line.xp) }}</span>
+                          </li>
+                        }
+                      </ul>
+                    </dd>
+                  }
                 } @else {
                   <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
                 }
@@ -376,6 +401,29 @@ interface ItemRow {
         font-weight: 600;
       }
 
+      .breakdown {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0;
+      }
+
+      .xp-lines {
+        gap: var(--space-1);
+      }
+
+      .xp-line {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-3);
+        color: var(--text-muted);
+        font-size: var(--fs-micro);
+      }
+
+      .xp-line-value {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
       .res-v {
         display: flex;
         flex-wrap: wrap;
@@ -413,6 +461,12 @@ interface ItemRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptRewardComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+
+  /** Names the title of the breakdown for the list under it. */
+  protected readonly breakdownId = `xp-breakdown-${nextBreakdownId++}`;
+
   /** The settlement step to show; null while there is nothing to show. */
   readonly step = input<AttemptSettlementStep | null>(null);
 
@@ -444,6 +498,7 @@ export class AttemptRewardComponent {
       return {
         coins: null,
         xp: step.xp ?? null,
+        xpLines: [],
         adjusted: false,
         lifeOutcome: lifeOutcomeWithItems(
           step.lifeOutcome ?? 'unknown',
@@ -468,6 +523,7 @@ export class AttemptRewardComponent {
       ? {
           coins: step.coins,
           xp: step.xp ?? null,
+          xpLines: this.xpLines(step.experienceBreakdown),
           adjusted: step.adjusted,
           lifeOutcome,
           livesNow: step.livesNow,
@@ -478,6 +534,7 @@ export class AttemptRewardComponent {
       : {
           coins: 0,
           xp: step.xp ?? null,
+          xpLines: [],
           adjusted: false,
           lifeOutcome,
           livesNow: step.livesNow,
@@ -499,6 +556,21 @@ export class AttemptRewardComponent {
     const livesKnown = this.view()?.lifeOutcome !== 'unknown';
     return `attemptResult.reward.${base}${livesKnown ? 'Coins' : ''}`;
   });
+
+  /**
+   * The lines that tell where the XP comes from, only when something besides the grade moved it:
+   * with the base row alone the total already says it all.
+   */
+  private xpLines(breakdown: MotorExperienceBreakdown | null | undefined): ExperienceLine[] {
+    this.i18n.lang();
+    const lines = experienceBreakdownLines(
+      breakdown,
+      this.i18n,
+      this.regional,
+      'attemptResult.reward.xpBase',
+    );
+    return lines.some(line => line.kind !== 'base') ? lines : [];
+  }
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */
   readonly itemRows = computed<ItemRow[]>(() => {

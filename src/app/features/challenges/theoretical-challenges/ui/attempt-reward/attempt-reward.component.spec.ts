@@ -7,6 +7,7 @@ import {
   AttemptSettlementDetails,
   AttemptSettlementStep,
 } from '../../data-access/attempt-settlement.service';
+import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptItemsView, ConsumedItem } from '../../data-access/attempt-summary';
 
 import { AttemptRewardComponent } from './attempt-reward.component';
@@ -501,5 +502,61 @@ describe('AttemptRewardComponent', () => {
     });
 
     expect(text(el)).toContain(i18n.t('attemptResult.reward.adjusted'));
+  });
+
+  describe('where the XP comes from', () => {
+    const withBreakdown = (
+      experienceBreakdown: MotorExperienceBreakdown | null | undefined,
+      overrides: Partial<AttemptSettlementStep> = {},
+    ): AttemptSettlementStep =>
+      ({ ...passed(), xp: 139, experienceBreakdown, ...overrides }) as AttemptSettlementStep;
+
+    const lines = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('.xp-line')).map(item =>
+        Array.from(item.children)
+          .map(child => child.textContent?.trim())
+          .join(' '),
+      );
+
+    const boosted: MotorExperienceBreakdown = {
+      totalAwarded: 139,
+      rows: [{ rowId: 'base', xpAwarded: 85 }],
+      modifiers: [
+        { type: 'DAILY_GOAL', bonusXp: 50, streakLength: 3, bonusCoins: 100 },
+        { type: 'DAILY_STREAK_BOOST', bonusXp: 4, streakLength: 10, boostPercent: 5 },
+      ],
+    };
+
+    it('lists the base, the boost and the bonus in order with their sign', () => {
+      const el = show(withBreakdown(boosted));
+
+      expect(lines(el)).toEqual([
+        i18n.t('attemptResult.reward.xpBase') + ' +85',
+        'Racha diaria de 10 días (+5 %) +4',
+        'Meta diaria (3): +50 XP, +100 monedas +50',
+      ]);
+      expect(el.querySelector('ul.xp-lines')?.getAttribute('aria-labelledby')).toBeTruthy();
+    });
+
+    it('shows nothing extra without a breakdown', () => {
+      expect(lines(show(withBreakdown(undefined)))).toEqual([]);
+      expect(lines(show(withBreakdown(null)))).toEqual([]);
+    });
+
+    it('shows nothing extra when only the base row is there', () => {
+      const el = show(withBreakdown({ ...boosted, modifiers: [] }));
+
+      expect(lines(el)).toEqual([]);
+    });
+
+    it('shows nothing extra for a failed attempt', () => {
+      const el = show({
+        kind: 'nothing',
+        verdict: 'failed',
+        ...details(),
+      });
+
+      expect(lines(el)).toEqual([]);
+    });
   });
 });

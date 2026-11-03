@@ -26249,6 +26249,8 @@
       "coinsLabel": "Monedas ganadas",
       "livesLabel": "Vidas",
       "xpLabel": "XP adquirido",
+      "xpBase": "Por la nota",
+      "xpBreakdown": "De dónde sale tu XP",
       "adjusted": "Ajuste por cambio de nota",
       "coins": {
         "none": "No sumaste monedas en este intento.",

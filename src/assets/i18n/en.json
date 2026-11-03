@@ -26249,6 +26249,8 @@
       "coinsLabel": "Coins earned",
       "livesLabel": "Lives",
       "xpLabel": "XP earned",
+      "xpBase": "From the grade",
+      "xpBreakdown": "Where your XP comes from",
       "adjusted": "Grade change adjustment",
       "coins": {
         "none": "You did not earn coins in this attempt.",
