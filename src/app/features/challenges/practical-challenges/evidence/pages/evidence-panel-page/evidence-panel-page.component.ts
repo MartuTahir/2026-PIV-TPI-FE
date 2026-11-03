@@ -1125,6 +1125,7 @@ export class EvidencePanelPageComponent {
       // previous attempt's items, cursor and open detail.
       untracked(() => {
         this.chartSelection.set(null);
+        this.flaggedOnly.set(false);
         this.typeFilter.set(null);
         this.typeSelections.set([]);
         this.groupSelections.set([]);
@@ -1407,12 +1408,14 @@ export class EvidencePanelPageComponent {
   /** Drops every filter that could hide a row the professor is sent to. */
   private showWholeTrail(): void {
     if (
+      this.flaggedOnly() ||
       this.chartSelection() ||
       this.typeSelections().length ||
       this.groupSelections().length ||
       this.typeFilter() ||
       this.confidenceFilter()
     ) {
+      this.flaggedOnly.set(false);
       this.chartSelection.set(null);
       this.service.clearTimelineQuery();
       this.typeFilter.set(null);
@@ -1429,6 +1432,8 @@ export class EvidencePanelPageComponent {
   showFlagged(): void {
     this.activeTab.set('summary');
     this.clearFlagHighlight();
+    // Attempt-wide: a time window chosen before could hide a flagged event the notice counts.
+    this.selectedRange.set(null);
     this.chartSelection.set(null);
     this.typeFilter.set(null);
     this.typeSelections.set([]);
@@ -1534,6 +1539,9 @@ export class EvidencePanelPageComponent {
   /** A selection replaces the query before paging: never filter only the currently loaded rows. */
   onChartSelection(selection: EvidenceDrilldown): void {
     this.activeTab.set('summary');
+    // The flagged-only view is one more selection: an explicit one (an event, a chart bar) replaces it, or the
+    // requested event could be intersected away.
+    this.flaggedOnly.set(false);
     this.service.clearTimelineQuery();
     this.resetDetail();
     this.resetTimeline();
