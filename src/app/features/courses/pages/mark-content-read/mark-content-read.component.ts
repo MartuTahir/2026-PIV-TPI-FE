@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  signal,
   untracked,
 } from '@angular/core';
 
@@ -28,7 +29,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
   template: `
     @if (nodes().length) {
       @if (pendingIds().length) {
-        <generic-button variant="success" size="sm" (click)="markRead()">
+        <generic-button variant="success" size="sm" [disabled]="isMarking()" (click)="markRead()">
           {{ 'courses.resourceList.markRead' | t }}
         </generic-button>
       } @else {
@@ -47,6 +48,10 @@ export class MarkContentReadComponent {
   /** Address of a link or video: a reading node may point at it instead of the content id. */
   readonly externalUrl = input<string | null | undefined>(null);
 
+  readonly markedIds = signal<ReadonlySet<string>>(new Set());
+  readonly markingIds = signal<ReadonlySet<string>>(new Set());
+  readonly isMarking = computed(() => this.pendingIds().some(id => this.markingIds().has(id)));
+
   private readonly canMarkRead = computed(() => this.permissions.can('markContentRead'));
 
   /** Reading nodes of the course that point at this content. */
@@ -63,7 +68,7 @@ export class MarkContentReadComponent {
     const completed = this.store?.completedNodeIds() ?? new Set<string>();
     return this.nodes()
       .map(node => node.id)
-      .filter(id => !completed.has(id));
+      .filter(id => !completed.has(id) && !this.markedIds().has(id));
   });
 
   constructor() {
@@ -75,6 +80,25 @@ export class MarkContentReadComponent {
   }
 
   markRead(): void {
-    for (const id of this.pendingIds()) this.store?.markContentRead(id);
+    if (!this.store) return;
+    for (const id of this.pendingIds()) {
+      if (this.markingIds().has(id)) continue;
+      this.markingIds.update(ids => new Set(ids).add(id));
+      const clear = (): void => {
+        this.markingIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(id);
+          return next;
+        });
+      };
+      this.store.markContentRead(
+        id,
+        () => {
+          this.markedIds.update(ids => new Set(ids).add(id));
+          clear();
+        },
+        clear,
+      );
+    }
   }
 }

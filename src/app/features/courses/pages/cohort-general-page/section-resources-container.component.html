@@ -169,6 +169,7 @@
             (prerequisiteChosen)="goToPrerequisite($event)"
             (completionRequested)="completionRequested.emit()"
             [canMarkRead]="canMarkRead()"
+            [markingKeys]="markingKeys()"
             (markReadRequested)="markRead($event)"
           />
         }

@@ -167,6 +167,7 @@ export interface ResourceEntry {
                     <generic-button
                       variant="ghost"
                       size="sm"
+                      [disabled]="markingKeys().has(row.key)"
                       [ariaLabel]="'courses.resourceList.markReadAria' | t: { title: titleOf(row) }"
                       (click)="markReadRequested.emit(row.key)"
                     >
@@ -394,6 +395,7 @@ export class SectionResourceListComponent {
   readonly completionRequested = output<void>();
   /** Whether a pending reading node offers «Marcar como leído» (only a student registers readings). */
   readonly canMarkRead = input(false);
+  readonly markingKeys = input<ReadonlySet<string>>(new Set());
   /** Id of the reading node the student marked as read. */
   readonly markReadRequested = output<string>();
 

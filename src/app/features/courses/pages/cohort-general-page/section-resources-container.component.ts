@@ -196,9 +196,29 @@ export class SectionResourcesContainerComponent {
   /** Only a student registers readings, like the 3D world's «Finalizar». */
   readonly canMarkRead = computed(() => !!this.store && this.permissions.can('markContentRead'));
 
+  readonly markedKeys = signal<ReadonlySet<string>>(new Set());
+  readonly markingKeys = signal<ReadonlySet<string>>(new Set());
+
   /** Registers the reading of a theory node; the store reloads the progress, so the row turns «Leído». */
   markRead(nodeId: string): void {
-    this.store?.markContentRead(nodeId);
+    if (!this.store || this.markingKeys().has(nodeId) || this.completedNodeIds().has(nodeId))
+      return;
+    this.markingKeys.update(ids => new Set(ids).add(nodeId));
+    const clear = (): void => {
+      this.markingKeys.update(ids => {
+        const next = new Set(ids);
+        next.delete(nodeId);
+        return next;
+      });
+    };
+    this.store.markContentRead(
+      nodeId,
+      () => {
+        this.markedKeys.update(ids => new Set(ids).add(nodeId));
+        clear();
+      },
+      clear,
+    );
   }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
@@ -227,7 +247,9 @@ export class SectionResourcesContainerComponent {
   );
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
-  readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+  readonly completedNodeIds = computed(
+    () => new Set([...(this.store?.completedNodeIds() ?? []), ...this.markedKeys()]),
+  );
   readonly progressNodesById = computed(
     () =>
       new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
