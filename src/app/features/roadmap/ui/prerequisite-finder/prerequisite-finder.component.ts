@@ -79,40 +79,7 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
       }
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .finder {
-      display: grid;
-      gap: var(--space-3);
-      min-width: 0;
-    }
-
-    .filters {
-      display: grid;
-      gap: var(--space-2);
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    }
-
-    .filters > * {
-      min-width: 0;
-    }
-
-    .empty {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-
-    /* The tree scrolls inside, so a long course does not stretch the card around it. */
-    .tree {
-      max-height: var(--finder-tree-height, 22rem);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-  `,
+  styleUrl: './prerequisite-finder.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PrerequisiteFinderComponent {
