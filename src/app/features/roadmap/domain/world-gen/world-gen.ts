@@ -249,6 +249,8 @@ export interface ModulePlaced extends Placed {
   challenge?: ChallengeKind;
   /** Nodes the tower waits for (`Roadmap.connections`); absent when it has no rule of its own. */
   prerequisites?: readonly string[];
+  /** Recovery node: the tower wears the red ring and the heart, whatever icon the node stores. */
+  recovery?: boolean;
 }
 export interface AttachmentMarker extends Placed {
   sectionId: string;
@@ -571,6 +573,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         iconKey: m.iconKey,
         ...(m.challenge ? { challenge: m.challenge } : {}),
         ...(m.prerequisites?.length ? { prerequisites: m.prerequisites } : {}),
+        ...(m.recovery ? { recovery: true } : {}),
         ...(cyber ? { s: 1.7 } : {}),
       });
     }

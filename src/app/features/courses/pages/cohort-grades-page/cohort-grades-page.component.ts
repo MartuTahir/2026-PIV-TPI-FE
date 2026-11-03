@@ -19,6 +19,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericMenuItem,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
@@ -61,10 +62,6 @@ import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const PAGE_SIZE = 10;
-
-/** The professor's manual correction queue, mounted inside the course shell. */
-const correctionsUrl = (cohortId: string): string =>
-  '/courses/' + encodeURIComponent(cohortId) + '/grades/corrections';
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -282,10 +279,11 @@ export class CohortGradesPageComponent {
 
   readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
 
-  readonly correctionsLink = computed(() => {
-    const cohortId = this.cohortId();
-    return this.canCorrectTheory() && cohortId ? correctionsUrl(cohortId) : null;
-  });
+  readonly submissionItems = computed<GenericMenuItem[]>(() =>
+    this.canCorrect()
+      ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
+      : [],
+  );
 
   /** The submissions to review of the course, for who may read the evidence of the attempts. */
   readonly reviewQueueLink = computed(() => {
@@ -490,6 +488,16 @@ export class CohortGradesPageComponent {
       this.i18n.t('courses.grades.export.fileName', { id }),
     );
     this.toast.success(this.i18n.t('courses.grades.export.done', { count: rows.length }));
+  }
+
+  /** Opens the submission tracking of a challenge for this cohort. */
+  openSubmissions(challengeId: string): void {
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate(['/challenges', challengeId, 'tracking'], {
+        queryParams: { cohortId },
+      });
+    }
   }
 
   retry(): void {

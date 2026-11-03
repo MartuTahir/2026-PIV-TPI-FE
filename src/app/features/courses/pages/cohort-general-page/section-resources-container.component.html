@@ -60,59 +60,36 @@
               [class.node-resolved]="studentNodeState(node) === 'resolved'"
               [class.node-available]="studentNodeState(node) === 'available'"
               [class.node-blocked]="studentNodeState(node) === 'blocked'"
+              [class.node-loading]="studentNodeState(node) === 'loading'"
+              [attr.aria-busy]="studentNodeState(node) === 'loading'"
             >
               <span class="node-icon" aria-hidden="true">
                 <generic-icon [name]="challengeIconName(node)" [size]="20" />
               </span>
               <span class="node-copy">
+                @if (node.type === 'boss') {
+                  <span
+                    class="exam-cloud"
+                    role="img"
+                    [attr.aria-label]="'roadmapLabels.nodeType.boss' | t"
+                  >
+                    <app-exam-cloud aria-hidden="true" />
+                  </span>
+                }
                 @if (studentNodeState(node) === 'resolved') {
-                  <span class="node-state-heading">
-                    <generic-icon
-                      class="node-state-icon"
-                      name="check"
-                      [size]="16"
-                      aria-hidden="true"
-                    />
-                    <span class="node-title">{{ node.name }}</span>
-                    @if (challengeBadge(node); as badge) {
-                      <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
-                        {{ badge.labelKey | t: badge.labelParams }}
-                      </generic-badge>
-                    }
-                  </span>
-                  <span class="node-passed">{{ 'hexWorld.towerPassed' | t }}</span>
-                  <span class="node-actions">
-                    <generic-button variant="link" size="sm" (click)="viewAttempts()">
-                      {{ 'hexWorld.viewAttempts' | t }}
-                    </generic-button>
-                    <generic-button
-                      variant="link"
-                      size="sm"
-                      [disabled]="isChallengeLocked(node.id)"
-                      (click)="openChallenge(node)"
-                    >
-                      {{ 'hexWorld.repeat' | t }}
-                    </generic-button>
-                  </span>
+                  <span class="node-title">{{ node.name }}</span>
                 } @else if (studentNodeState(node) === 'available') {
-                  <div class="node-head">
-                    <generic-button
-                      class="node-title-link"
-                      variant="link"
-                      size="sm"
-                      [disabled]="isChallengeLocked(node.id)"
-                      (click)="openChallenge(node)"
-                    >
-                      <span class="node-name">{{ node.name }}</span>
-                    </generic-button>
-                    @if (challengeBadge(node); as badge) {
-                      <generic-badge [tone]="badge.tone" size="sm" class="node-status-badge">
-                        {{ badge.labelKey | t: badge.labelParams }}
-                      </generic-badge>
-                    }
-                  </div>
-                } @else {
-                  <span class="node-state-heading node-state-heading-blocked">
+                  <generic-button
+                    class="node-title-link"
+                    variant="link"
+                    size="sm"
+                    [disabled]="isChallengeLocked(node.id)"
+                    (click)="openChallenge(node)"
+                  >
+                    <span class="node-name">{{ node.name }}</span>
+                  </generic-button>
+                } @else if (studentNodeState(node) === 'blocked') {
+                  <span class="node-state-heading-blocked">
                     <generic-icon
                       class="node-state-icon"
                       name="lock"
@@ -120,10 +97,9 @@
                       aria-hidden="true"
                     />
                     <span class="node-name">{{ node.name }}</span>
-                    <generic-badge tone="gold" size="sm" class="node-status-badge">
-                      {{ 'roadmapNodes.studentStatus.blocked' | t }}
-                    </generic-badge>
                   </span>
+                } @else {
+                  <span class="node-name">{{ node.name }}</span>
                 }
                 @if (challengeDetails(node); as details) {
                   <span class="node-details">{{ details }}</span>
@@ -134,6 +110,40 @@
                     [modeKey]="dependencies.modeKey"
                     (chosen)="goToPrerequisite($event)"
                   />
+                }
+              </span>
+              <span class="node-side">
+                @if (studentNodeState(node) === 'blocked') {
+                  <generic-status-label
+                    tone="warning"
+                    [label]="'roadmapNodes.studentStatus.blocked' | t"
+                  />
+                } @else if (studentNodeState(node) === 'loading') {
+                  <generic-status-label
+                    tone="neutral"
+                    [label]="'roadmapNodes.studentStatus.loading' | t"
+                  />
+                } @else if (challengeStatus(node); as status) {
+                  <generic-status-label
+                    [label]="status.label"
+                    [detail]="status.detail"
+                    [tone]="status.tone"
+                  />
+                }
+                @if (studentNodeState(node) === 'resolved') {
+                  <span class="node-actions">
+                    <generic-button variant="ghost" size="sm" (click)="viewAttempts()">
+                      {{ 'hexWorld.viewAttempts' | t }}
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="isChallengeLocked(node.id)"
+                      (click)="openChallenge(node)"
+                    >
+                      {{ 'hexWorld.repeat' | t }}
+                    </generic-button>
+                  </span>
                 }
               </span>
             </li>

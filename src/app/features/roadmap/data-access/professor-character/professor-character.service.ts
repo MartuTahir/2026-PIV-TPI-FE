@@ -6,13 +6,16 @@ import { environment } from '../../../../../environments/environment';
 import type { ApiResponse } from '../../../../core/models';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 
 import type { ProfessorCharacter } from '../../domain/npc/professor-character.model';
 export type { ProfessorCharacter };
 
 interface BackendProfessorCharacter {
-  professor_id: string;
-  professor_name: string;
+  professor_id?: string;
+  professorId?: string;
+  professor_name?: string;
+  professorName?: string;
   avatar: AvatarModularConfig | null;
   dialogues: string[];
 }
@@ -22,7 +25,7 @@ const PROF_LOCAL_STORAGE_PREFIX = 'tpi.professor_character';
 @Injectable({ providedIn: 'root' })
 export class ProfessorCharacterService {
   private readonly http = inject(HttpClient);
-  private readonly auth = inject(AuthService, { optional: true });
+  private readonly auth = inject(AuthService);
   private readonly basePath = `${environment.apiUrl}/roadmap`;
 
   getMyCharacter(): Observable<ProfessorCharacter> {
@@ -48,6 +51,7 @@ export class ProfessorCharacterService {
           avatar,
           dialogues,
         },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(res => this.adapt(res)),
@@ -71,7 +75,7 @@ export class ProfessorCharacterService {
               ? (res as { data: unknown[] }).data
               : [];
           const list = rawList.map(item => this.adapt(item, false));
-          const myId = this.auth?.currentUser()?.id;
+          const myId = this.auth.currentUser()?.id;
           return myId ? list.filter(p => p.professorId !== myId) : list;
         }),
         catchError(() => of([])),
@@ -79,7 +83,7 @@ export class ProfessorCharacterService {
   }
 
   private storageKey(): string {
-    const user = this.auth?.currentUser();
+    const user = this.auth.currentUser();
     return user?.id
       ? `${PROF_LOCAL_STORAGE_PREFIX}.${user.id}`
       : `${PROF_LOCAL_STORAGE_PREFIX}.anonymous`;
@@ -89,13 +93,13 @@ export class ProfessorCharacterService {
     if (candidateName?.trim()) {
       return candidateName.trim();
     }
-    const user = this.auth?.currentUser();
+    const user = this.auth.currentUser();
     const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
     return parts;
   }
 
   private buildLocal(avatar: AvatarModularConfig | null, dialogues: string[]): ProfessorCharacter {
-    const user = this.auth?.currentUser();
+    const user = this.auth.currentUser();
     const name = this.resolveProfessorName();
     return {
       professorId: user?.id ?? 'prof-local',
@@ -110,7 +114,7 @@ export class ProfessorCharacterService {
       const raw = localStorage.getItem(this.storageKey());
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ProfessorCharacter>;
-        const user = this.auth?.currentUser();
+        const user = this.auth.currentUser();
         const name = this.resolveProfessorName(parsed.professorName);
         return {
           professorId: parsed.professorId ?? user?.id ?? 'prof-local',
@@ -140,13 +144,13 @@ export class ProfessorCharacterService {
       rawObj && 'data' in rawObj && rawObj['data']
         ? (rawObj['data'] as BackendProfessorCharacter)
         : (raw as BackendProfessorCharacter);
-    const user = this.auth?.currentUser();
-    const name = isMyCharacter
-      ? this.resolveProfessorName(item?.professor_name)
-      : item?.professor_name?.trim() || '';
+    const user = this.auth.currentUser();
+    const rawName = item?.professorName ?? item?.professor_name;
+    const rawId = item?.professorId ?? item?.professor_id;
+    const name = isMyCharacter ? this.resolveProfessorName(rawName) : (rawName?.trim() ?? '');
 
     return {
-      professorId: item?.professor_id ?? (isMyCharacter ? (user?.id ?? 'prof-local') : ''),
+      professorId: rawId ?? (isMyCharacter ? (user?.id ?? 'prof-local') : ''),
       professorName: name,
       avatar: item?.avatar ?? null,
       dialogues: Array.isArray(item?.dialogues) ? item.dialogues.filter(Boolean) : [],

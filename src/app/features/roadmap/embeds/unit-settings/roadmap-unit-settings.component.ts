@@ -6,7 +6,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import { sectionPath, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { describeRuleTree, isNestedRule } from '../../domain/rule-tree';
+import { describeRuleTree, isNestedRule, ruleLeavesTyped } from '../../domain/rule-tree';
 import { BIOME_LABEL } from '../../ui/labels';
 import { describeUnitRule } from '../../ui/rules-wizard/rules-wizard.component';
 
@@ -69,7 +69,8 @@ export class RoadmapUnitSettingsComponent {
   readonly isOpenUnit = computed(() => {
     const unit = this.unit();
     if (!unit) return true;
-    if (unit.rule && isNestedRule(unit.rule)) return false;
+    if (unit.rule && (isNestedRule(unit.rule) || ruleLeavesTyped(unit.rule, 'section').length > 0))
+      return false;
     return (unit.prerequisiteSectionIds ?? []).length === 0 && !unit.rule?.minXp;
   });
 
@@ -84,13 +85,22 @@ export class RoadmapUnitSettingsComponent {
       sectionPath(sections, id)
         .map(pathSection => pathSection.name)
         .join(' › ');
-    if (unit.rule && isNestedRule(unit.rule)) {
+    if (
+      unit.rule &&
+      (isNestedRule(unit.rule) ||
+        ruleLeavesTyped(unit.rule, 'section').some(ref => ref.kind === 'node'))
+    ) {
       const unitNames = new Map(
         withSubsections(sections).map(section => [section.id, pathName(section.id)]),
       );
+      const nodeNames = new Map(
+        withSubsections(sections).flatMap(section =>
+          section.activities.map(node => [node.id, node.name] as const),
+        ),
+      );
       return describeRuleTree(
         unit.rule,
-        id => unitNames.get(id) ?? id,
+        id => unitNames.get(id) ?? nodeNames.get(id) ?? id,
         (key, params) => this.i18n.t(key, params),
         'unit',
       );

@@ -260,7 +260,8 @@
                           genericButton
                           variant="secondary"
                           size="sm"
-                          [routerLink]="['/courses', cohortId(), 'grades', 'corrections']"
+                          [routerLink]="['/challenges', challenge.id, 'tracking']"
+                          [queryParams]="{ cohortId: cohortId() }"
                           [attr.aria-label]="
                             'courses.grades.breakdown.correctNamed'
                               | t: { attempt: attempt.title, challenge: challenge.title }

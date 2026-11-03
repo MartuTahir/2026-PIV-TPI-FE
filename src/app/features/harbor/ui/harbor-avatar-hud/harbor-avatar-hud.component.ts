@@ -13,6 +13,11 @@ import { GenericButton, GenericTextarea } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import type { AvatarModularConfig } from '../../data-access/avatar-config';
 import {
+  AVATAR_DANCES,
+  isAvatarDanceId,
+  type AvatarDanceId,
+} from '../../data-access/avatar-dances';
+import {
   ARCHETYPE_OPTIONS,
   BACKPACK_COLORS,
   BACK_OPTIONS,
@@ -71,6 +76,11 @@ const CATEGORIES: CategoryDef[] = [
     labelKey: 'courses.harbor.hud.category.pet',
     hintKey: 'courses.harbor.hud.categoryHint.pet',
   },
+  {
+    id: 'dances',
+    labelKey: 'courses.harbor.dances.title',
+    hintKey: 'courses.harbor.dances.equippedHint',
+  },
 ];
 
 interface SubtabDef {
@@ -79,6 +89,7 @@ interface SubtabDef {
 }
 
 const HUD_SUBTABS: Record<Exclude<EditorCategory, 'dialogue'>, SubtabDef[]> = {
+  dances: [{ key: 'danceId', labelKey: 'courses.harbor.dances.myDances' }],
   head: [
     { key: 'headStyle', labelKey: 'courses.harbor.hud.subtab.headStyle' },
     { key: 'hairStyle', labelKey: 'courses.harbor.hud.subtab.hairStyle' },
@@ -149,6 +160,8 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
  * swatches and an option carousel. Presentational: every change is emitted
  * through `configChange`; the page persists it and previews it in 3D.
  */
+export const MAX_DIALOGUE_LENGTH = 200;
+
 @Component({
   selector: 'app-harbor-avatar-hud',
   host: { '[class.embedded]': 'embedded()' },
@@ -209,21 +222,21 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
               <p class="hud-dialogue-subtitle">{{ 'courses.harbor.hud.dialogueSubtitle' | t }}</p>
             </header>
             <div class="hud-dialogue-list">
-              @for (idx of [0, 1, 2]; track idx) {
+              @for (idx of DIALOGUE_INDICES; track idx) {
                 <div class="hud-dialogue-field">
                   <div class="hud-dialogue-field-header">
                     <label [for]="'prof-dialogue-' + idx" class="hud-dialogue-label">
                       {{ dialogueLabelKey(idx) | t }}
                     </label>
                     <span class="hud-dialogue-counter">
-                      {{ (dialogues()[idx] ?? '').length }}/200
+                      {{ (dialogues()[idx] ?? '').length }}/{{ MAX_DIALOGUE_LENGTH }}
                     </span>
                   </div>
                   <generic-textarea
                     [id]="'prof-dialogue-' + idx"
                     class="hud-dialogue-input"
                     [rows]="2"
-                    [maxLength]="200"
+                    [maxLength]="MAX_DIALOGUE_LENGTH"
                     [placeholder]="'courses.harbor.hud.dialoguePlaceholder' | t"
                     [value]="dialogues()[idx] ?? ''"
                     (valueChange)="onDialogueChange(idx, $event)"
@@ -249,6 +262,41 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
             [announcement]="announcementKey()"
             (optionSelected)="selectOption($event)"
           />
+          @if (currentCat() === 'dances') {
+            <div class="hud-dance-actions">
+              <p role="status">
+                {{
+                  (danceState() === 'error'
+                    ? 'courses.harbor.dances.loadError'
+                    : danceReducedMotion()
+                      ? 'courses.harbor.dances.reducedMotion'
+                      : danceState() === 'loading'
+                        ? 'courses.harbor.dances.loading'
+                        : 'courses.harbor.dances.equippedHint'
+                  ) | t
+                }}
+              </p>
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="danceReducedMotion()"
+                (click)="
+                  danceRequested.emit(
+                    danceState() === 'playing' || danceState() === 'loading'
+                      ? null
+                      : config().danceId
+                  )
+                "
+              >
+                {{
+                  (danceState() === 'playing' || danceState() === 'loading'
+                    ? 'courses.harbor.dances.stop'
+                    : 'courses.harbor.dances.preview'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          }
         }
       </section>
     </div>
@@ -392,6 +440,17 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       gap: 0.75rem;
       z-index: 10;
     }
+    .hud-dance-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .hud-dance-actions p {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
     .hud-title {
       display: inline-flex;
       align-items: center;
@@ -472,19 +531,19 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       margin: 0;
     }
     .hud-dialogue-subtitle {
-      font-size: 0.75rem;
-      color: var(--hud-text-muted, #94a3b8);
+      font-size: var(--fs-micro);
+      color: var(--hud-text-muted);
       margin: 0;
     }
     .hud-dialogue-list {
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
+      gap: var(--space-2);
     }
     .hud-dialogue-field {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: var(--space-1);
     }
     .hud-dialogue-field-header {
       display: flex;
@@ -492,54 +551,53 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       align-items: center;
     }
     .hud-dialogue-label {
-      font-size: 0.8rem;
+      font-size: var(--fs-small);
       font-weight: 500;
-      color: var(--hud-text-secondary, #cbd5e1);
+      color: var(--hud-text-secondary);
     }
     .hud-dialogue-counter {
-      font-size: 0.7rem;
-      color: var(--hud-text-muted, #94a3b8);
+      font-size: var(--fs-micro);
+      color: var(--hud-text-muted);
     }
     .hud-dialogue-input {
+      display: block;
       width: 100%;
-      background: var(--hud-glass-card);
-      border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.12));
-      border-radius: 6px;
-      padding: 0.5rem 0.65rem;
-      color: var(--hud-text-bright, #f8fafc);
-      font-family: inherit;
-      font-size: 0.85rem;
-      resize: none;
-      box-sizing: border-box;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .hud-dialogue-input:focus {
-      border-color: var(--hud-accent, #fbbf24);
-      box-shadow: 0 0 0 1px var(--hud-accent-glow, rgba(251, 191, 36, 0.35));
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarborAvatarHudComponent {
+  protected readonly MAX_DIALOGUE_LENGTH = MAX_DIALOGUE_LENGTH;
+  protected readonly DIALOGUE_INDICES = [0, 1, 2] as const;
+
   /** Inline mode shares the complete editor without the harbor's floating header and close action. */
   readonly embedded = input(false);
   readonly config = input.required<AvatarModularConfig>();
   readonly showDialogues = input(false);
   readonly dialogues = model<string[]>([]);
+  readonly danceState = input<'idle' | 'loading' | 'playing' | 'error'>('idle');
+  readonly danceReducedMotion = input(false);
+  /** The Emotes tab, only where the host plays the preview (`danceRequested`, `danceState`). */
+  readonly showDances = input(false);
 
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
   readonly categoryFocus = output<HudCategory>();
+  readonly danceRequested = output<AvatarDanceId | null>();
 
   protected readonly categories = computed<CategoryDef[]>(() => {
-    const list = [...CATEGORIES];
+    let list = this.showDances()
+      ? [...CATEGORIES]
+      : CATEGORIES.filter(category => category.id !== 'dances');
     if (this.showDialogues()) {
-      list.push({
-        id: 'dialogue',
-        labelKey: 'courses.harbor.hud.category.dialogue',
-        hintKey: 'courses.harbor.hud.categoryHint.dialogue',
-      });
+      list = [
+        ...list,
+        {
+          id: 'dialogue',
+          labelKey: 'courses.harbor.hud.category.dialogue',
+          hintKey: 'courses.harbor.hud.categoryHint.dialogue',
+        },
+      ];
     }
     return list;
   });
@@ -555,6 +613,8 @@ export class HarborAvatarHudComponent {
 
   protected readonly currentOptions = computed<AvatarOption[]>(() => {
     switch (this.currentSubtab()) {
+      case 'danceId':
+        return AVATAR_DANCES.map(dance => ({ value: dance.id, key: dance.nameKey }));
       case 'headStyle':
         return HEAD_OPTIONS;
       case 'hairStyle':
@@ -676,6 +736,7 @@ export class HarborAvatarHudComponent {
 
   protected selectOption(val: string): void {
     const sub = this.currentSubtab();
+    if (sub === 'danceId' && !isAvatarDanceId(val)) return;
     let next: AvatarModularConfig;
 
     if (sub === 'characterClass') {
@@ -689,6 +750,9 @@ export class HarborAvatarHudComponent {
     const announced = this.currentOptions().find(opt => opt.value === val)?.key ?? null;
     this.announcementKey.set(announced);
     this.configChange.emit(next);
+    if (sub === 'danceId' && isAvatarDanceId(val) && !this.danceReducedMotion()) {
+      this.danceRequested.emit(val);
+    }
   }
 
   protected setColor(prop: string, val: string): void {

@@ -578,8 +578,9 @@ export class SectionSettingsPageComponent {
     if (!this.canWrite() || this.isPublishingContent()) return;
     this.isPublishingContent.set(true);
     this.contentRequestError.set('');
+    // The resources tab says a failed delete itself (contentRequestError).
     this.contentService
-      .deleteContent(contentId)
+      .deleteContent(contentId, { quiet: true })
       .pipe(finalize(() => this.isPublishingContent.set(false)))
       .subscribe({
         next: () => {

@@ -3,14 +3,19 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  Router,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericDropdown, GenericSelect } from '@2026-p4-fe/ui';
 
-import { ACCOUNTING_ROUTES } from '../../accounting.routes';
+import { ACCOUNTING_ROUTES, COURSE_INVENTORY_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import type { AccountingHistoryQuery } from '../../data-access/accounting-http/accounting-api.service';
 import type {
@@ -234,10 +239,24 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     providers: [
       provideSpanishI18n(),
       ...(options.httpTesting ? [provideHttpClient(), provideHttpClientTesting()] : []),
-      provideRouter([
-        { path: 'accounting', children: ACCOUNTING_ROUTES },
-        { path: 'elsewhere', children: [] },
-      ]),
+      // The page itself, without the redirect into the course (accounting.routes.spec).
+      provideRouter(
+        [
+          {
+            path: 'accounting',
+            children: ACCOUNTING_ROUTES.map(route => ({ ...route, canActivate: [] })),
+          },
+          {
+            path: 'courses/:cohortId/inventory',
+            resolve: {
+              embeddedCourseId: (route: ActivatedRouteSnapshot) => route.paramMap.get('cohortId'),
+            },
+            children: COURSE_INVENTORY_ROUTES,
+          },
+          { path: 'elsewhere', children: [] },
+        ],
+        withComponentInputBinding(),
+      ),
       {
         provide: CourseAccountingService,
         useValue: {
@@ -321,6 +340,20 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
     };
 
+    it('binds the course of the URL when embedded in a course', async () => {
+      const { asked, host } = await open(`/courses/${second.courseId}/inventory`);
+
+      expect(host.querySelector('app-economy-nav')).not.toBeNull();
+      expect(asked.coins?.()).toBeDefined();
+    });
+
+    it('never falls back to another course when embedded in one', async () => {
+      const { host } = await open('/courses/gone/inventory');
+
+      expect(host.querySelector('generic-empty-state')).not.toBeNull();
+      expect(host.querySelector('app-economy-nav')).toBeNull();
+    });
+
     it('opens the course named by the URL', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
@@ -396,11 +429,11 @@ describe('AccountingPageComponent', () => {
 
       const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
         .componentInstance as GenericDropdown;
-      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
       expect(picker.items().map(item => item.label)).toEqual([
-        'Gestión de Desarrollo de Software · 13/10 – 11/12',
+        'Gestión de Desarrollo de Software · 13/10/2026 – 11/12/2026',
       ]);
-      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
     });
 
     describe('cohorts of the mesh (2026-10-28)', () => {

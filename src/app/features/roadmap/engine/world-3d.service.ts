@@ -414,6 +414,8 @@ const SPACE_PLANETS = [
   { model: `${SPACE}/planet_8.glb`, angle: 4.6, y: 6, scale: 1.2, spin: 0.05 },
 ];
 const STAR_COUNT = 450;
+/** Recovery node marker: red of the lives, not a scene decoration, so it never follows the biome. */
+const RECOVERY_RING_COLOR = 0xef4444;
 /** Space sky dome: radius (inside the camera's far plane) and color left when effects are off. */
 const SPACE_SKY_RADIUS = 150;
 const SPACE_SKY_COLOR = 0x020108;
@@ -679,6 +681,10 @@ export class World3dService {
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
   // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
   private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
+  // Recovery node (livesPolicy RECOVERY): a red ring around its tower that breathes. It is a
+  // marker, not decoration: it stays when effects are off, and only stops moving with reduced
+  // motion.
+  private recoveryRings: { ring: THREE.Mesh; phase: number }[] = [];
   private clouds: THREE.Object3D[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
@@ -881,6 +887,26 @@ export class World3dService {
 
   groupKey(id: string): string {
     return id.startsWith('__') ? '__start' : id;
+  }
+
+  /** Red breathing ring on the ground around the tower that gives a life back. */
+  private addRecoveryRing(x: number, z: number, moduleId: string): void {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(this.sx * 0.5, this.sx * 0.7, 48),
+      new THREE.MeshBasicMaterial({
+        color: RECOVERY_RING_COLOR,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.05, z);
+    this.scene.add(ring);
+    // Grouped with the tower: a fogged node hides its ring with the rest of the module.
+    this.groupAdd(moduleId, ring);
+    this.recoveryRings.push({ ring, phase: Math.random() * 6 });
   }
 
   private groupAdd(key: string, o: THREE.Object3D): void {
@@ -2556,7 +2582,7 @@ export class World3dService {
       }
       if (m.iconKey) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
-        const icon = buildIconObject(m.iconKey);
+        const icon = buildIconObject(m.recovery ? 'recovery-heart' : m.iconKey);
         icon.scale.setScalar(0.5);
         const iy = topY + 0.5;
         icon.position.set(x, iy, z);
@@ -2566,6 +2592,7 @@ export class World3dService {
         const target = this.barrierTargets.get(`module:${m.moduleId}`);
         if (target) this.barrierTargets.set(target.id, { ...target, adornments: [icon] });
       }
+      if (m.recovery) this.addRecoveryRing(x, z, m.moduleId);
       if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
         // Same floating 3D icon as the towers (not a flat emoji), so the skyline reads as one set.
         // Not grouped: the market and the library are never fogged.
@@ -3574,13 +3601,29 @@ export class World3dService {
       p.ctl.dispose();
       p.build?.detach();
       if (p.build?.groundPet) {
+        this.disposeThreeHierarchy(p.build.groundPet);
         this.scene?.remove(p.build.groundPet);
       }
+      this.disposeThreeHierarchy(p.root);
       this.scene?.remove(p.root);
       const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
       if (idx !== -1) this.npcs.splice(idx, 1);
     }
     this.professorNpcs = [];
+  }
+
+  private disposeThreeHierarchy(root: THREE.Object3D): void {
+    root.traverse(obj => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach(m => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
   }
 
   /**
@@ -4154,6 +4197,14 @@ export class World3dService {
       for (const fl of this.iconFloaters) {
         fl.obj.position.y = fl.baseY + Math.sin(t * 2 + fl.phase) * 0.15;
         fl.obj.rotation.y += dt * 0.7;
+      }
+
+      for (const r of this.recoveryRings) {
+        const wave = Math.sin(t * 2.4 + r.phase);
+        r.ring.scale.setScalar(1 + wave * 0.07);
+        (r.ring.material as THREE.MeshBasicMaterial).opacity = this.reducedMotion
+          ? 0.55
+          : 0.34 + (wave + 1) * 0.18;
       }
 
       // Confetti
@@ -6763,6 +6814,11 @@ export class World3dService {
     this.spinners = [];
     this.floaters = [];
     this.iconFloaters = [];
+    for (const r of this.recoveryRings) {
+      r.ring.geometry.dispose();
+      (r.ring.material as THREE.Material).dispose();
+    }
+    this.recoveryRings = [];
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

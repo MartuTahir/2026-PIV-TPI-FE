@@ -9,6 +9,7 @@ import { signal } from '@angular/core';
 import { ProfessorCharacterService } from './professor-character.service';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -76,7 +77,7 @@ describe('ProfessorCharacterService', () => {
     expect(char.dialogues).toEqual(['Hola']);
   });
 
-  it('saves my professor character', async () => {
+  it('saves my professor character with skipErrorToast context', async () => {
     const avatar = { characterClass: 'Knight' } as AvatarModularConfig;
     const dialogues = ['Hola', 'Bienvenidos'];
 
@@ -84,6 +85,7 @@ describe('ProfessorCharacterService', () => {
 
     const req = httpTesting.expectOne('/api/roadmap/professors/me/character');
     expect(req.request.method).toBe('PUT');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({ avatar, dialogues });
     req.flush({
       data: {
@@ -120,6 +122,29 @@ describe('ProfessorCharacterService', () => {
     expect(profs[0].professorName).toBe('Marta');
   });
 
+  it('adapts camelCase fields converted by caseConverterInterceptor', async () => {
+    const promise = firstValueFrom(service.getCourseProfessors('cohort-camel'));
+
+    const req = httpTesting.expectOne('/api/roadmap/cohorts/cohort-camel/professors/characters');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      data: [
+        {
+          professorId: 'prof-camel-1',
+          professorName: 'Valeria López',
+          avatar: null,
+          dialogues: ['Hola desde camelCase'],
+        },
+      ],
+    });
+
+    const profs = await promise;
+    expect(profs.length).toBe(1);
+    expect(profs[0].professorId).toBe('prof-camel-1');
+    expect(profs[0].professorName).toBe('Valeria López');
+    expect(profs[0].dialogues).toEqual(['Hola desde camelCase']);
+  });
+
   it('returns empty list when backend returns 404 for cohort professors', async () => {
     const promise = firstValueFrom(service.getCourseProfessors('cohort-404'));
     const req = httpTesting.expectOne('/api/roadmap/cohorts/cohort-404/professors/characters');
@@ -141,14 +166,14 @@ describe('ProfessorCharacterService', () => {
     req.flush({
       data: [
         {
-          professor_id: 'prof-current',
-          professor_name: 'Yo Mismo',
+          professorId: 'prof-current',
+          professorName: 'Yo Mismo',
           avatar: null,
           dialogues: ['Soy yo'],
         },
         {
-          professor_id: 'prof-other',
-          professor_name: 'Otro Profesor',
+          professorId: 'prof-other',
+          professorName: 'Otro Profesor',
           avatar: null,
           dialogues: ['Hola'],
         },

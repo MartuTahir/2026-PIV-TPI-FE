@@ -16,7 +16,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
@@ -26,8 +26,8 @@ import student from '../../testing/credits/professor-student.json';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {}
 
 describe('CohortAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
@@ -93,8 +93,8 @@ describe('CohortAiCreditsPageComponent', () => {
       ],
     })
       .overrideComponent(CohortAiCreditsPageComponent, {
-        remove: { imports: [CourseAiSettingsComponent] },
-        add: { imports: [SettingsStub] },
+        remove: { imports: [CourseAiHeaderComponent] },
+        add: { imports: [HeaderStub] },
       })
       .compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -166,7 +166,7 @@ describe('CohortAiCreditsPageComponent', () => {
     TestBed.inject(ApplicationRef).tick();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
-    expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
+    expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(http.match(() => true)).toEqual([]);
   });

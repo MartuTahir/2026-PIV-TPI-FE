@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
@@ -56,6 +57,7 @@ const PAGE_SIZE = 10;
 })
 export class StudentStaffAttendanceComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Every class of the course with the mark of the student, newest first. */
   readonly classes = input.required<readonly AttendanceClassMark[] | null>();
@@ -141,11 +143,7 @@ export class StudentStaffAttendanceComponent {
   }
 
   private classHeader(mark: AttendanceClassMark): string {
-    const [year, month, day] = mark.classDate.split('-').map(Number);
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-    }).format(new Date(year, month - 1, day));
+    const date = this.regionalFormat.date(mark.classDate, 'UTC');
     // A QR class without a label of the professor is labelled "QR", which the type column already says.
     const label = mark.method === 'QR' && mark.label === 'QR' ? '' : mark.label;
     return label ? `${date} · ${label}` : date;

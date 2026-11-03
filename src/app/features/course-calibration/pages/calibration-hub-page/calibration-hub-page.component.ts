@@ -18,7 +18,7 @@ import { OrganizationScopedStorageService } from '../../../../core/organization/
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CourseAiSettingsComponent } from '../../../courses/pages/course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
@@ -65,7 +65,7 @@ interface HubOption {
   imports: [
     AuthoringStartModalComponent,
     CourseAiSectionNavComponent,
-    CourseAiSettingsComponent,
+    CourseAiHeaderComponent,
     GenericBadge,
     GenericButtonStyle,
     GenericCallout,
@@ -173,7 +173,6 @@ export class CalibrationHubPageComponent {
       void this.router.navigate(this.base('launch'));
       return;
     }
-    if (option.id === 'manual') return;
     this.startMode.set(option.id);
     this.startOpen.set(true);
   }

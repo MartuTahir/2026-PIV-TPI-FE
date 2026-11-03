@@ -146,7 +146,7 @@ describe('CohortProfessorHeaderComponent', () => {
     const mochilaLink = compiled().querySelector<HTMLAnchorElement>('.hud-inventory-link');
     expect(mochilaLink).not.toBeNull();
     expect(mochilaLink?.textContent).toContain('Mochila');
-    expect(mochilaLink?.getAttribute('href')).toContain('/accounting/inventory');
+    expect(mochilaLink?.getAttribute('href')).toContain('/courses/cohort-1/inventory/equipment');
   });
 
   it('puts the student badges link right under the backpack', () => {

@@ -16,6 +16,7 @@ import { OverlayFocusDirective } from '../../a11y/overlay-focus.directive';
 import { AuthService } from '../../auth/auth.service';
 import { I18nPort, TPipe } from '../../i18n';
 import { ToastService } from '../../services/toast.service';
+import { UserCapabilitiesService } from '../../services/user-capabilities.service';
 import {
   type AvatarModularConfig,
   sanitizeModularConfig,
@@ -57,7 +58,7 @@ import { ProfessorCharacterService } from '../../../features/roadmap/data-access
           class="character-modal-hud"
           [embedded]="true"
           [config]="draft()"
-          [showDialogues]="true"
+          [showDialogues]="canEditDialogues()"
           [dialogues]="draftDialogues()"
           (dialoguesChange)="updateDialogues($event)"
           (configChange)="updateDraft($event)"
@@ -107,8 +108,15 @@ export class CharacterModalComponent {
   protected readonly professorCharacter = inject(ProfessorCharacterService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly toast = inject(ToastService, { optional: true });
-  private readonly i18n = inject(I18nPort, { optional: true });
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly capabilities = inject(UserCapabilitiesService, { optional: true });
+
+  protected readonly canEditDialogues = computed(() => {
+    if (this.capabilities?.has('roadmap.mentor.write')) return true;
+    const role = (this.auth.currentUser()?.role ?? '').replace(/^ROLE_/, '').toUpperCase();
+    return ['PROFESSOR', 'GESTOR', 'ADMIN'].includes(role);
+  });
 
   protected readonly name = computed(() => {
     const user = this.auth.currentUser();
@@ -127,6 +135,7 @@ export class CharacterModalComponent {
   readonly dirty = computed(() => {
     const avatarChanged = JSON.stringify(this.saved()) !== JSON.stringify(this.draft());
     const dialoguesChanged =
+      this.canEditDialogues() &&
       JSON.stringify(this.savedDialogues()) !== JSON.stringify(this.draftDialogues());
     return avatarChanged || dialoguesChanged;
   });
@@ -150,33 +159,38 @@ export class CharacterModalComponent {
         this.draft.set(localConfig);
       }
 
-      const defaultFirstLine = this.getDefaultGreeting();
-      const profData = await firstValueFrom(this.professorCharacter.getMyCharacter()).catch(
-        () => null,
-      );
-      if (this.destroyRef.destroyed) return;
+      if (this.canEditDialogues()) {
+        const defaultFirstLine = this.getDefaultGreeting();
+        const profData = await firstValueFrom(this.professorCharacter.getMyCharacter()).catch(
+          () => null,
+        );
+        if (this.destroyRef.destroyed) return;
 
-      if (profData) {
-        if (profData.avatar) {
-          const remoteConfig = sanitizeModularConfig(profData.avatar);
-          this.saved.set(remoteConfig);
+        if (profData) {
+          if (profData.avatar) {
+            const remoteConfig = sanitizeModularConfig(profData.avatar);
+            this.saved.set(remoteConfig);
+            if (!this.dirty()) {
+              this.draft.set(remoteConfig);
+            }
+          }
+          const dialogues =
+            profData.dialogues && profData.dialogues.length > 0
+              ? profData.dialogues
+              : [defaultFirstLine];
+          this.savedDialogues.set([...dialogues]);
           if (!this.dirty()) {
-            this.draft.set(remoteConfig);
+            this.draftDialogues.set([...dialogues]);
+          }
+        } else {
+          this.savedDialogues.set([defaultFirstLine]);
+          if (!this.dirty()) {
+            this.draftDialogues.set([defaultFirstLine]);
           }
         }
-        const dialogues =
-          profData.dialogues && profData.dialogues.length > 0
-            ? profData.dialogues
-            : [defaultFirstLine];
-        this.savedDialogues.set([...dialogues]);
-        if (!this.dirty()) {
-          this.draftDialogues.set([...dialogues]);
-        }
       } else {
-        this.savedDialogues.set([defaultFirstLine]);
-        if (!this.dirty()) {
-          this.draftDialogues.set([defaultFirstLine]);
-        }
+        this.savedDialogues.set([]);
+        this.draftDialogues.set([]);
       }
       this.loaded.set(true);
     } catch {
@@ -197,9 +211,9 @@ export class CharacterModalComponent {
   private getDefaultGreeting(): string {
     const profName = this.name();
     if (profName) {
-      return this.i18n?.t('courses.harbor.hud.defaultGreetingWithName', { name: profName }) ?? '';
+      return this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: profName }) ?? '';
     }
-    return this.i18n?.t('courses.harbor.hud.defaultGreeting') ?? '';
+    return this.i18n.t('courses.harbor.hud.defaultGreeting') ?? '';
   }
 
   save(): void {
@@ -208,8 +222,12 @@ export class CharacterModalComponent {
     this.draft.set(config);
     this.saved.set(config);
     this.avatars.flush();
-    this.applied.set(true);
-    this.avatarChanged.emit();
+
+    if (!this.canEditDialogues()) {
+      this.applied.set(true);
+      this.avatarChanged.emit();
+      return;
+    }
 
     const dialoguesToSave = this.draftDialogues()
       .map(d => d.trim())
@@ -221,11 +239,13 @@ export class CharacterModalComponent {
     this.professorCharacter.saveMyCharacter(config, fallbackDialogues).subscribe({
       next: () => {
         this.savedDialogues.set([...fallbackDialogues]);
+        this.applied.set(true);
+        this.avatarChanged.emit();
       },
       error: () => {
-        this.toast?.error(
-          this.i18n?.t('courses.harbor.hud.saveFailed') ??
-            this.i18n?.t('common.errors.generic') ??
+        this.toast.error(
+          this.i18n.t('courses.harbor.hud.saveFailed') ??
+            this.i18n.t('common.errors.generic') ??
             // i18n-exempt: fallback toast error
             'Error al guardar',
         );

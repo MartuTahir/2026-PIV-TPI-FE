@@ -147,7 +147,7 @@
                       @for (entry of recentChanges(); track entry.eventId) {
                         <li>
                           <time [attr.datetime]="entry.occurredAt">
-                            {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
+                            {{ entry.occurredAt | appDateTime }}
                           </time>
                           <span>{{ entry.label }}</span>
                         </li>

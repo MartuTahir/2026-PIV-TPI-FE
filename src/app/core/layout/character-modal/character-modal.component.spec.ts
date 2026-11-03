@@ -88,11 +88,18 @@ describe('CharacterModalComponent', () => {
     getCourseProfessors: vi.fn(() => of([])),
   };
 
+  const mockCurrentUser = signal<{
+    firstName: string;
+    lastName: string;
+    role: string;
+  } | null>({
+    firstName: 'Profesor',
+    lastName: 'Tpi',
+    role: 'ROLE_PROFESSOR',
+  });
+
   const mockAuthService = {
-    currentUser: signal({
-      firstName: 'Profesor',
-      lastName: 'Tpi',
-    }),
+    currentUser: mockCurrentUser,
   };
 
   const mockToastService = {
@@ -103,6 +110,11 @@ describe('CharacterModalComponent', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockCurrentUser.set({
+      firstName: 'Profesor',
+      lastName: 'Tpi',
+      role: 'ROLE_PROFESSOR',
+    });
     mockAvatarService.read.mockReturnValue(sanitizeModularConfig(null));
     mockAvatarService.save.mockImplementation((cfg: AvatarModularConfig) =>
       sanitizeModularConfig(cfg),
@@ -166,7 +178,7 @@ describe('CharacterModalComponent', () => {
     expect(mockAvatarService.load).toHaveBeenCalled();
   });
 
-  it('disables save button when pristine, enables when dirty, and saves properly', async () => {
+  it('disables save button when pristine, enables when dirty, and saves properly for professor', async () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -261,7 +273,7 @@ describe('CharacterModalComponent', () => {
     expect(computedName).toBe('Profesor Tpi');
   });
 
-  it('applies avatar locally but keeps dialogues dirty when professor service save fails', async () => {
+  it('does not apply or emit avatarChanged when professor service save fails, and shows toast error', async () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -284,7 +296,45 @@ describe('CharacterModalComponent', () => {
     fixture.detectChanges();
 
     expect(mockAvatarService.save).toHaveBeenCalled();
-    expect(avatarChangedSpy).toHaveBeenCalled();
+    expect(avatarChangedSpy).not.toHaveBeenCalled();
     expect(component.dirty()).toBe(true);
+    expect(mockToastService.error).toHaveBeenCalled();
+  });
+
+  it('allows student to save avatar locally without calling professor service or showing dialogue tab', async () => {
+    mockCurrentUser.set({
+      firstName: 'Alumno',
+      lastName: 'Prueba',
+      role: 'ROLE_STUDENT',
+    });
+
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockProfessorService.getMyCharacter).not.toHaveBeenCalled();
+
+    const modifiedConfig: AvatarModularConfig = {
+      ...sanitizeModularConfig(null),
+      characterClass: 'Barbarian',
+    };
+
+    const avatarChangedSpy = vi.fn();
+    component.avatarChanged.subscribe(avatarChangedSpy);
+
+    (component as unknown as { updateDraft: (c: AvatarModularConfig) => void }).updateDraft(
+      modifiedConfig,
+    );
+    fixture.detectChanges();
+
+    const saveBtn = root().querySelectorAll<HTMLButtonElement>('.character-modal-footer button')[1];
+    saveBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockAvatarService.save).toHaveBeenCalledWith(modifiedConfig);
+    expect(mockProfessorService.saveMyCharacter).not.toHaveBeenCalled();
+    expect(avatarChangedSpy).toHaveBeenCalled();
+    expect(component.dirty()).toBe(false);
   });
 });
