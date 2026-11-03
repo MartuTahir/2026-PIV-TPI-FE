@@ -113,6 +113,8 @@ export interface AttemptFacts {
   submittedAt: string | null;
   /** How long the student took, in seconds. */
   durationSeconds: number | null;
+  /** How long the attempt allowed, in seconds; null without a time limit. */
+  limitSeconds?: number | null;
   /** Cohort Motor names for the attempt, which owns its Accounting account; null when it does not say. */
   courseId: string | null;
 }
@@ -258,7 +260,7 @@ export function summarizeMovements(
 /**
  * What Motor says about the attempt, for the summary.
  * @param motor Motor's answer for the attempt
- * @returns the attempt number, delivery time, duration and cohort
+ * @returns the attempt number, delivery time, duration, time limit and cohort
  */
 export function factsOf(motor: MotorAttemptResult): AttemptFacts {
   return {
@@ -266,8 +268,28 @@ export function factsOf(motor: MotorAttemptResult): AttemptFacts {
     submittedAt: motor.submittedAt ?? null,
     durationSeconds:
       typeof motor.resolutionDurationSeconds === 'number' ? motor.resolutionDurationSeconds : null,
+    limitSeconds: limitSecondsOf(motor.startedAt, motor.expiresAt),
     courseId: motor.courseId ?? null,
   };
+}
+
+/**
+ * How long the attempt allowed: from Motor's `started_at` to its `expires_at` (the earlier of the
+ * attempt timer and the challenge's due date). Both are Motor's zoneless times, read the same way,
+ * so the zone cancels out; the student view's `closesAt` (UTC) is not mixed in.
+ * @param startedAt Motor's `started_at`
+ * @param expiresAt Motor's `expires_at`
+ * @returns the seconds, or null when either is missing or the deadline is not after the start
+ */
+function limitSecondsOf(
+  startedAt: string | null | undefined,
+  expiresAt: string | null | undefined,
+): number | null {
+  const started = instantOf(startedAt, MOTOR_ZONE);
+  const expires = instantOf(expiresAt, MOTOR_ZONE);
+  if (started === null || expires === null) return null;
+  const seconds = Math.round((expires - started) / 1000);
+  return seconds > 0 ? seconds : null;
 }
 
 /**

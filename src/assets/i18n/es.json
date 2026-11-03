@@ -25905,6 +25905,9 @@
     "unsupportedType": "Tipo de pregunta no disponible"
   },
   "attemptResult": {
+    "summary": {
+      "ofLimit": "de {{ limit }}"
+    },
     "notice": {
       "DEADLINE_PASSED": {
         "title": "Pendiente de corrección",

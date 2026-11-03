@@ -761,13 +761,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         gap: 1rem;
-        height: calc(
+        /* The room the shell leaves the page; the classic summary takes it as its least height. */
+        --attempt-page-height: calc(
           100dvh - var(--shell-header-height, 3.5rem) - var(--shell-pad-top, 22px) - var(
               --shell-pad-bottom,
               32px
             ) -
             2 * var(--page-pad-block)
         );
+        height: var(--attempt-page-height);
         overflow-y: auto;
         /* Reaching its end does not hand the wheel over to the window. */
         overscroll-behavior: contain;
@@ -782,13 +784,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       /*
        * With the summary of a delivered attempt the page has no scroll of its own: it grows with
-       * its content and the window scrolls, instead of a second scrollbar inside the page.
+       * its content and the window scrolls, instead of a second scrollbar inside the page. It is at
+       * least as tall as the screen and the detail row takes the free space, so "Ver mis respuestas"
+       * sits on the bottom edge when the content is short.
        */
       .attempt-page:not(.wide):has(> .attempt-detail) {
-        grid-template-rows: auto auto;
+        grid-template-rows: auto 1fr;
         /* A little more room between the header's line and the summary card. */
         gap: var(--space-5);
         height: auto;
+        min-height: var(--attempt-page-height);
         overflow: visible;
       }
 

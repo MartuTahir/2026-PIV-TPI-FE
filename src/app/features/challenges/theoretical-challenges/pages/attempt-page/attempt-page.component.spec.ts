@@ -675,7 +675,8 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.showDetail()).toBe(true);
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('app-attempt-result generic-card')).not.toBeNull();
+    // The grade card is the summary's: the result only keeps the notice of the attempt's state.
+    expect(root.querySelector('app-attempt-summary generic-card')).not.toBeNull();
     expect(root.textContent).toContain('theoretical.attempt.result.viewAnswers');
   });
 
@@ -877,8 +878,9 @@ describe('AttemptPageComponent', () => {
         render();
         fixture.detectChanges();
 
+        // The page translates the attemptResult texts (spanishSubset), so the text is the Spanish one.
         expect(pageHost().querySelector('app-attempt-reward li.item .hint')?.textContent).toContain(
-          'attemptResult.reward.lives.shielded',
+          'No perdiste una vida: el escudo la protegió.',
         );
       });
 
@@ -910,8 +912,8 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         const column = pageHost().querySelector('app-attempt-reward .items-col')?.textContent ?? '';
-        expect(column).toContain('attemptResult.reward.items.unavailable');
-        expect(column).not.toContain('attemptResult.reward.items.none');
+        expect(column).toContain('No pudimos leer los ítems usados.');
+        expect(column).not.toContain('No se consumieron ítems en este intento.');
       });
 
       it('reads the inventory of the cohort Motor names when the page has no ?courseId=', () => {
@@ -1680,7 +1682,7 @@ describe('AttemptPageComponent', () => {
 
       expect(service.saveDraft).not.toHaveBeenCalled();
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
-      expect(pageText()).toContain('Sin respuestas');
+      expect(pageText()).toContain('Entregado sin respuestas');
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     });
   });
@@ -2907,14 +2909,42 @@ describe('AttemptPageComponent', () => {
         /\.attempt-header[^{,]*\{[^}]*grid-template-columns:\s*minmax\(0,\s*auto\)\s+minmax\(0,\s*1fr\)\s+auto;/,
       );
       expect(styles).toMatch(/\.challenge-title[^{,]*\{[^}]*font-size:\s*var\(--fs-h3\)/);
-      // Over the summary only: the scoped rules hang from the detail the result view renders.
+      // Over the summary only: the scoped rules hang from the detail the result view renders. The
+      // title there is one point under the h1 size.
       expect(styles).toMatch(
-        /:has\([^)]*attempt-detail[^)]*\)[^{]*\.challenge-title[^{]*\{[^}]*font-size:\s*var\(--fs-h2\)/,
+        /:has\([^)]*attempt-detail[^)]*\)[^{]*\.challenge-title[^{]*\{[^}]*font-size:\s*calc\(var\(--fs-h1\)\s*-\s*1px\)/,
       );
       expect(styles).toMatch(
         /:has\([^)]*attempt-detail[^)]*\)[^{]*\.attempt-header[^{]*\{[^}]*minmax\(auto,\s*1fr\)\s+minmax\(0,\s*2fr\)/,
       );
       expect(host().querySelector('.attempt-page > .attempt-detail')).toBeNull();
+    });
+
+    it('makes the classic summary at least as tall as the screen, so its actions sit on the bottom edge', () => {
+      render();
+
+      const styles = Array.from(document.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .join('');
+      // One formula for the room the shell leaves: the fixed height while answering uses it.
+      expect(styles).toMatch(/--attempt-page-height:\s*calc\(\s*100dvh/);
+      expect(styles).toMatch(
+        /\.attempt-page\[[^\]]*\]\s*\{[^}]*height:\s*var\(--attempt-page-height\)/,
+      );
+      // Over the summary: at least that tall, the detail row takes the free space, and the page
+      // still grows with its content, so the window keeps the only scrollbar.
+      const summary =
+        /\.attempt-page[^{]*:not\(\.wide\)[^{]*:has\([^)]*attempt-detail[^)]*\)\s*\{([^}]*)\}/.exec(
+          styles,
+        )?.[1];
+      expect(summary).toMatch(/grid-template-rows:\s*auto 1fr/);
+      expect(summary).toMatch(/min-height:\s*var\(--attempt-page-height\)/);
+      expect(summary).toMatch(/height:\s*auto/);
+      expect(summary).toMatch(/overflow:\s*visible/);
+      // The arcade keeps its own layout: no least height.
+      const wide = /\.attempt-page\.wide[^{:]*\{([^}]*)\}/.exec(styles)?.[1];
+      expect(wide).toBeDefined();
+      expect(wide).not.toMatch(/min-height/);
     });
 
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {

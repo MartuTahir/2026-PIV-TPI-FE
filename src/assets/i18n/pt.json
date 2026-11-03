@@ -25880,6 +25880,9 @@
     "unsupportedType": "Tipo de pergunta indisponível"
   },
   "attemptResult": {
+    "summary": {
+      "ofLimit": "de {{ limit }}"
+    },
     "notice": {
       "DEADLINE_PASSED": {
         "title": "Correção pendente",

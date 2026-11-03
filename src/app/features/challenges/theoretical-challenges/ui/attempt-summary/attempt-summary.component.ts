@@ -72,6 +72,9 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
               <p class="line time">
                 <strong class="label">{{ 'attemptResult.attempt.duration' | t }}</strong>
                 {{ duration }}
+                @if (limitLabel(); as limit) {
+                  {{ 'attemptResult.summary.ofLimit' | t: { limit: limit } }}
+                }
               </p>
             }
             @if (result().manuallyAdjusted) {
@@ -215,8 +218,12 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
         list-style: none;
       }
 
-      /* "Ver mis respuestas" under the card, and what the page adds beside it. */
+      /*
+       * "Ver mis respuestas" under the card, and what the page adds beside it, on the bottom edge
+       * when the page leaves the summary more room than it needs.
+       */
       .actions {
+        margin-block-start: auto;
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-end;
@@ -307,11 +314,26 @@ export class AttemptSummaryComponent {
   readonly deliveredAt = computed(() => this.facts()?.submittedAt ?? this.result().submittedAt);
 
   /** How long it took, written out in the active language; null when Motor did not say. */
-  readonly durationLabel = computed(() => {
+  readonly durationLabel = computed(() => this.format(this.facts()?.durationSeconds));
+
+  /**
+   * How long the attempt allowed, written the same way, after the time: "de 20 min 0 s". Null
+   * without a time limit or without a time to put it after, so the time speaks alone.
+   */
+  readonly limitLabel = computed(() =>
+    this.durationLabel() ? this.format(this.facts()?.limitSeconds) : null,
+  );
+
+  /**
+   * A stretch of time written out in the active language.
+   * @param seconds the stretch, in seconds
+   * @returns the text, or null when there is no stretch to write
+   */
+  private format(seconds: number | null | undefined): string | null {
     this.i18n.lang();
-    const parts = durationParts(this.facts()?.durationSeconds);
+    const parts = durationParts(seconds);
     if (!parts) return null;
     const kind = parts.hours > 0 ? 'hms' : parts.minutes > 0 ? 'ms' : 's';
     return this.i18n.t(`attemptResult.attempt.durationFormat.${kind}`, { ...parts });
-  });
+  }
 }

@@ -283,6 +283,8 @@ export interface MotorAttemptResult {
   attemptNumber: number | null;
   status: string;
   startedAt: string | null;
+  /** Effective deadline of the attempt: the earlier of its timer and the challenge's due date. */
+  expiresAt?: string | null;
   submittedAt: string | null;
   completedAt: string | null;
   resolutionDurationSeconds: number | null;

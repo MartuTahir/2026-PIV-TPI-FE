@@ -204,7 +204,13 @@ describe('AttemptSettlementService', () => {
     // Motor did answer, so the timeout keeps its facts and its verdict for the summary.
     expect(steps.at(-1)).toEqual({
       kind: 'timeout',
-      facts: { attemptNumber: null, submittedAt: null, durationSeconds: null, courseId: null },
+      facts: {
+        attemptNumber: null,
+        submittedAt: null,
+        durationSeconds: null,
+        limitSeconds: null,
+        courseId: null,
+      },
       verdict: 'passed',
     });
     expect(reload).not.toHaveBeenCalled();
@@ -269,16 +275,19 @@ describe('AttemptSettlementService', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  // A failed attempt waits for the evidence of its life, so that case gets its lives entry.
   it.each([
-    ['PASSED', true, 'passed'],
-    ['FAILED', false, 'failed'],
-    [null, false, 'unknown'],
-    ['PENDING', false, 'unknown'],
+    ['PASSED', true, 'passed', 0],
+    ['FAILED', false, 'failed', -1],
+    [null, false, 'unknown', 0],
+    ['PENDING', false, 'unknown', 0],
   ] as const)(
     'marks the settlement passed only for a PASSED verdict and keeps unknown apart from failed, here %s',
-    async (verdict, passed, told) => {
+    async (verdict, passed, told, lives) => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict }));
       routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      routes[LIVES_PATH] = (): Observable<unknown> =>
+        of(page(lives < 0 ? [life(ATTEMPT, lives)] : []));
       const steps: AttemptSettlementStep[] = [];
 
       run(steps);
@@ -287,7 +296,7 @@ describe('AttemptSettlementService', () => {
       expect(steps.at(-1)).toMatchObject({
         kind: 'settled',
         coins: 50,
-        lives: 0,
+        lives,
         xp: 12,
         adjusted: false,
         passed,
@@ -427,6 +436,41 @@ describe('AttemptSettlementService', () => {
       await vi.advanceTimersByTimeAsync(1);
 
       expect(steps.at(-1)).toMatchObject({ facts: { attemptNumber: null } });
+    });
+
+    it("keeps the time the attempt allowed, from Motor's start to its deadline", async () => {
+      routes[MOTOR_PATH] = sequence(
+        motor('COMPLETED', 12, {
+          ...MOTOR_FACTS,
+          startedAt: '2026-10-27T09:30:00',
+          expiresAt: '2026-10-27T09:50:00',
+        }),
+      );
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(steps.at(-1)).toMatchObject({ facts: { durationSeconds: 754, limitSeconds: 1200 } });
+    });
+
+    it.each([
+      ['Motor sends no deadline', { startedAt: '2026-10-27T09:30:00', expiresAt: null }],
+      ['Motor sends no start', { startedAt: null, expiresAt: '2026-10-27T09:50:00' }],
+      [
+        'the deadline is not after the start',
+        { startedAt: '2026-10-27T09:30:00', expiresAt: '2026-10-27T09:30:00' },
+      ],
+    ])('has no time limit when %s', async (_, times) => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { ...MOTOR_FACTS, ...times }));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(steps.at(-1)).toMatchObject({ facts: { durationSeconds: 754, limitSeconds: null } });
     });
 
     it('keeps the cohort Motor names, so the page can read the inventory of that account', async () => {
@@ -749,6 +793,7 @@ describe('AttemptSettlementService', () => {
           motor('COMPLETED', 0, withItems([])),
           motor('COMPLETED', 0, withItems(['inst-1'])),
         );
+        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
         const steps: AttemptSettlementStep[] = [];
 
         run(steps);

@@ -211,6 +211,32 @@ describe('AttemptSummaryComponent', () => {
       expect(text(host)).toContain('Tiempo');
     });
 
+    it('puts the time the attempt allowed after the time it took, both from Motor', () => {
+      const host = render(GRADED, { ...PASSED, facts: facts({ limitSeconds: 1200 }) });
+
+      expect(host.querySelector('.time')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Tiempo: 12 min 34 s de 20 min 0 s',
+      );
+    });
+
+    it('shows only the time it took when the attempt had no time limit', () => {
+      const host = render(GRADED, { ...PASSED, facts: facts({ limitSeconds: null }) });
+
+      expect(host.querySelector('.time')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Tiempo: 12 min 34 s',
+      );
+    });
+
+    it('shows no time limit on its own when Motor did not say how long it took', () => {
+      const host = render(GRADED, {
+        ...PASSED,
+        facts: facts({ durationSeconds: null, limitSeconds: 1200 }),
+      });
+
+      expect(host.querySelector('.time')).toBeNull();
+      expect(text(host)).not.toContain('20 min');
+    });
+
     it('keeps the grade and the delivery time of the result when the settlement timed out', () => {
       const host = render(GRADED, { kind: 'timeout' });
 
@@ -320,6 +346,15 @@ describe('AttemptSummaryComponent', () => {
 
       expect(asked).toBe(1);
       expect(host.querySelector('generic-card .actions')).toBeNull();
+    });
+
+    it('takes the actions to the bottom edge when the page leaves the summary more room', () => {
+      render(GRADED, PASSED);
+
+      const styles = Array.from(document.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .join('');
+      expect(styles).toMatch(/\.actions[^{,]*\{[^}]*margin-block-start:\s*auto/);
     });
 
     it('has no other way back: the page header owns it', () => {

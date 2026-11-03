@@ -25905,6 +25905,9 @@
     "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
+    "summary": {
+      "ofLimit": "of {{ limit }}"
+    },
     "notice": {
       "DEADLINE_PASSED": {
         "title": "Pending grading",
