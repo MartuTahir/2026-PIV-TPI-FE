@@ -170,7 +170,6 @@ export class LaunchCalibrationPageComponent {
   private readonly sets = inject(CourseGoldenSetsService).goldenSetsResource(this.courseId);
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
 
-  readonly page = signal(0);
   /** Every start runs 3 times: the history shows one row per start, with its 3 runs inside. */
   readonly groups = this.runs.groupsResource(this.courseId, QUIET_WIRE);
 
@@ -291,6 +290,11 @@ export class LaunchCalibrationPageComponent {
     [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly total = computed(() => this.allGroups().length);
+  /** Zero-based, and pulled back to the last page when the history shrinks under it. */
+  readonly page = linkedSignal<number, number>({
+    source: () => Math.max(0, Math.ceil(this.total() / PAGE_SIZE) - 1),
+    computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
+  });
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {

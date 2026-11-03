@@ -320,4 +320,27 @@ describe('UserCapabilitiesService', () => {
     expect(capabilities.has('users.users.read')).toBe(false);
     http.expectNone(API.meCapabilities);
   });
+
+  it('drops the capabilities when a refresh fails', async () => {
+    establishSession('user-1', 'org-1');
+    http.expectOne(API.meCapabilities).flush({
+      user_id: 'user-1',
+      organization_id: 'org-1',
+      version: 1,
+      permissions: ['users.users.read'],
+    });
+    await settled();
+    TestBed.tick();
+    expect(capabilities.has('users.users.read')).toBe(true);
+
+    capabilities.refresh(true).subscribe({ error: () => undefined });
+    TestBed.tick();
+    http
+      .expectOne(API.meCapabilities)
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settled();
+    TestBed.tick();
+
+    expect(capabilities.has('users.users.read')).toBe(false);
+  });
 });

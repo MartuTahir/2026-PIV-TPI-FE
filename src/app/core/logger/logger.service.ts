@@ -4,6 +4,23 @@ import { asHttpFailure, describeHttpError } from './describe-http-error';
 
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
+const MAX_SANITIZE_DEPTH = 6;
+const SECRET_PATTERNS = [
+  /bearer\s+[\w.~+/=-]+/gi,
+  /(password|token|secret|authorization)(["']?\s*[=:]\s*)["']?[^\s"',;&]+/gi,
+];
+
+/** Masks tokens and credentials that end up inside free text such as error messages and stacks. */
+function redactSecrets(text: string): string {
+  return SECRET_PATTERNS.reduce(
+    (acc, pattern) =>
+      acc.replace(pattern, (_m, key?: string, sep?: string) =>
+        key ? `${key}${sep}[REDACTED]` : 'Bearer [REDACTED]',
+      ),
+    text,
+  );
+}
+
 /**
  * Application logger service to standardize logging.
  */
@@ -72,10 +89,15 @@ export class LoggerService {
     /* eslint-enable no-console */
   }
 
-  private sanitizeData(data: unknown): unknown {
+  private sanitizeData(data: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
     if (!data || typeof data !== 'object') {
       return data;
     }
+
+    if (seen.has(data) || depth > MAX_SANITIZE_DEPTH) {
+      return '[Circular]';
+    }
+    seen.add(data);
 
     // A failed request is summarized, never serialized: its body is the full problem detail.
     if (asHttpFailure(data)) {
@@ -84,15 +106,16 @@ export class LoggerService {
 
     if (data instanceof Error) {
       return {
+        ...(this.sanitizeData({ ...data }, depth + 1, seen) as Record<string, unknown>),
         name: data.name,
-        message: data.message,
-        stack: data.stack,
-        ...(data.cause ? { cause: this.sanitizeData(data.cause) } : {}),
+        message: redactSecrets(data.message),
+        stack: data.stack ? redactSecrets(data.stack) : undefined,
+        ...(data.cause ? { cause: this.sanitizeData(data.cause, depth + 1, seen) } : {}),
       };
     }
 
     if (Array.isArray(data)) {
-      return data.map(item => this.sanitizeData(item));
+      return data.map(item => this.sanitizeData(item, depth + 1, seen));
     }
 
     const sensitiveKeys = ['password', 'token', 'authorization', 'secret'];
@@ -102,7 +125,7 @@ export class LoggerService {
       if (sensitiveKeys.some(k => key.toLowerCase().includes(k))) {
         sanitized[key] = '[REDACTED]';
       } else if (typeof value === 'object' && value !== null) {
-        sanitized[key] = this.sanitizeData(value);
+        sanitized[key] = this.sanitizeData(value, depth + 1, seen);
       } else {
         sanitized[key] = value;
       }

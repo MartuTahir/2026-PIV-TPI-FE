@@ -259,8 +259,12 @@ export class InstitutionalLaunchPageComponent {
   private readonly allRuns = computed(() =>
     historyRunsOf(this.history.hasValue() ? this.history.value() : null),
   );
-  readonly page = signal(0);
   readonly total = computed(() => this.allRuns().length);
+  /** Zero-based, and pulled back to the last page when the history shrinks under it. */
+  readonly page = linkedSignal<number, number>({
+    source: () => Math.max(0, Math.ceil(this.total() / PAGE_SIZE) - 1),
+    computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
+  });
   readonly firstLoad = computed(() => !this.history.hasValue() && this.history.isLoading());
   private readonly pageRuns = computed(() =>
     this.allRuns().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE),

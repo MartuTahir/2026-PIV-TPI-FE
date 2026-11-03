@@ -39,6 +39,14 @@ describe('institutional calibration view', () => {
         model_id: 'qwen3.8',
       }),
     ).toBe('Groq Lara Test · qwen3.8');
+    expect(
+      candidateLabel({
+        id: 'd1',
+        display_name: '',
+        credential_name: 'Groq Credential',
+        model_id: 'm',
+      }),
+    ).toBe('Groq Credential · m');
     expect(candidateLabel({ id: 'd1' })).toBe('d1');
   });
 
@@ -54,6 +62,10 @@ describe('institutional calibration view', () => {
       expect.objectContaining({ id: 'r-alt-1', state: 'COMPLETED' }),
       expect.objectContaining({ id: 'r-alt-2', state: 'FAILED' }),
     ]);
+  });
+
+  it('does not read a verdict as the run state', () => {
+    expect(historyRunsOf({ items: [{ id: 'r1', verdict: 'PASSED' }] })).toEqual([]);
   });
 
   it('sorts the error per dimension, the largest first, rounded to one decimal', () => {

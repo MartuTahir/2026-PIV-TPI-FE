@@ -113,14 +113,16 @@ export class UserCapabilitiesService {
     source: () => this.identity(),
     computation: (identity, previous) => {
       if (!identity) return null;
+      const matches = (value: UserCapabilities | null | undefined): value is UserCapabilities =>
+        value?.userId === identity.userId && value.organizationId === identity.organizationId;
       if (this.resource.hasValue()) {
         const value = this.resource.value();
-        if (value?.userId === identity.userId && value.organizationId === identity.organizationId) {
-          return value;
-        }
+        return matches(value) ? value : null;
       }
-      return previous?.value?.userId === identity.userId &&
-        previous?.value?.organizationId === identity.organizationId
+      // Keep the snapshot only while a request is in flight; a failed or idle resource must
+      // not keep granting permissions that the server may have revoked.
+      const status = this.resource.status();
+      return (status === 'loading' || status === 'reloading') && matches(previous?.value)
         ? previous.value
         : null;
     },

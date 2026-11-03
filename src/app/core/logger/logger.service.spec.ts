@@ -119,4 +119,31 @@ describe('LoggerService', () => {
       message: 'Underlying network failure',
     });
   });
+
+  it('redacts secrets inside error messages and stacks', () => {
+    logger.error('failed', new Error('Request failed: Bearer abc.def password=hunter2'));
+
+    const data = lastEntry(errorLines)['data'] as Record<string, string>;
+    expect(data['message']).not.toContain('abc.def');
+    expect(data['message']).not.toContain('hunter2');
+    expect(data['message']).toContain('[REDACTED]');
+  });
+
+  it('does not recurse forever on a circular cause', () => {
+    const error = new Error('loop');
+    error.cause = error;
+
+    expect(() => logger.error('failed', error)).not.toThrow();
+    const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
+    expect(data['cause']).toBe('[Circular]');
+  });
+
+  it('keeps the own properties of a custom error', () => {
+    const error = Object.assign(new Error('boom'), { code: 'E_X', token: 'secret-value' });
+    logger.error('failed', error);
+
+    const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
+    expect(data['code']).toBe('E_X');
+    expect(data['token']).toBe('[REDACTED]');
+  });
 });
