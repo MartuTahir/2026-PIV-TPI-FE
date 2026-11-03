@@ -113,6 +113,18 @@ describe('OrganizationBrandComponent', () => {
     expect(host().textContent).toContain('Facultad de Ingeniería');
   });
 
+  it('falls back to the system logo when the organization has none of its own', () => {
+    const systemLogo = 'data:image/png;base64,AAAA';
+    settings.settings.set({ ...settings.settings(), organizationLogo: systemLogo });
+    fixture.componentRef.setInput('customBrand', true);
+    fixture.componentRef.setInput('organizationName', 'Facultad de Ingeniería');
+    fixture.componentRef.setInput('organizationLogoUrl', null);
+    fixture.detectChanges();
+
+    expect(logo()?.getAttribute('src')).toBe(systemLogo);
+    expect(host().textContent).toContain('Facultad de Ingeniería');
+  });
+
   it('uses the neutral platform brand when organization branding has no name', () => {
     fixture.componentRef.setInput('customBrand', true);
     fixture.componentRef.setInput('organizationName', '   ');
@@ -120,5 +132,22 @@ describe('OrganizationBrandComponent', () => {
 
     expect(host().textContent).toContain('Plataforma');
     expect(host().querySelector('a.brand-link')?.getAttribute('aria-label')).toBe('Plataforma');
+  });
+
+  it('supports overriding logo max-height and alignment via CSS custom properties', () => {
+    const systemLogo = 'data:image/png;base64,AAAA';
+    settings.settings.set({ ...settings.settings(), organizationLogo: systemLogo });
+    fixture.detectChanges();
+
+    host().style.setProperty('--brand-logo-max-height', '2rem');
+    host().style.setProperty('--brand-align', 'flex-start');
+    fixture.detectChanges();
+
+    const brandLink = host().querySelector<HTMLElement>('a.brand-link')!;
+    const brandImg = host().querySelector<HTMLImageElement>('img.brand-logo')!;
+    expect(brandLink).not.toBeNull();
+    expect(brandImg).not.toBeNull();
+    expect(host().style.getPropertyValue('--brand-logo-max-height')).toBe('2rem');
+    expect(host().style.getPropertyValue('--brand-align')).toBe('flex-start');
   });
 });

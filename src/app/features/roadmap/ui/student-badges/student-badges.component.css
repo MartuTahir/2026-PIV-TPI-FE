@@ -16,59 +16,6 @@
   gap: var(--space-3);
 }
 
-/* Confetti of the celebration: CSS only, in the colors of the theme, and still for who asked for it. */
-.celebration {
-  position: relative;
-  height: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.confetti {
-  position: absolute;
-  top: 0;
-  left: calc(var(--i) * 5.5%);
-  width: 0.5rem;
-  height: 0.9rem;
-  border-radius: var(--radius-control);
-  background: var(--tpi-primary);
-  opacity: 0;
-  animation: confetti-fall 2.6s ease-in calc(var(--i) * 0.09s) both;
-}
-
-.confetti:nth-child(3n) {
-  background: var(--tpi-warning);
-}
-
-.confetti:nth-child(3n + 1) {
-  background: var(--tpi-success);
-}
-
-@keyframes confetti-fall {
-  0% {
-    opacity: 1;
-    transform: translateY(-1rem) rotate(0deg);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(20rem) rotate(540deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .confetti {
-    display: none;
-  }
-}
-
-.celebration-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
 /* Detail of a badge: the medallion big, then its state and what earns it. */
 .detail {
   display: flex;
@@ -102,11 +49,6 @@
 .detail-text {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.mine-toolbar {
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* The name in the list opens the detail; it reads as the name, not as a button. */
@@ -150,4 +92,21 @@
   color: inherit;
   text-decoration: none;
   background: transparent;
+}
+
+/* «New» mark on the corner of the card of a badge just earned. */
+.new-pill {
+  position: absolute;
+  z-index: 1;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--tpi-warning);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tpi-warning) 70%, transparent);
+  color: black;
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  transform: translate(-0.5rem, -0.5rem);
 }

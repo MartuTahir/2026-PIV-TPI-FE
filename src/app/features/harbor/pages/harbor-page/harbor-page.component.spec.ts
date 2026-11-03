@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+﻿import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -18,11 +18,11 @@ import { StageMusicService } from '../../../../core/services/stage-music.service
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import { Harbor3dService } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
 import { HarborPageComponent } from './harbor-page.component';
 
 class CohortFacadeStub {
@@ -40,10 +40,18 @@ class CohortFacadeStub {
 }
 
 class AccountingServiceStub {
-  readonly userAccounting = fakeHttpResource({ courses: [] });
+  readonly available = signal(true);
+  readonly userAccounting = {
+    hasValue: (): boolean => this.available(),
+    value: signal({ courses: [] }),
+  };
 }
 
 interface Harbor3dMock {
+  danceState: ReturnType<typeof signal<'idle' | 'loading' | 'playing' | 'error'>>;
+  danceReducedMotion: ReturnType<typeof signal<boolean>>;
+  previewDance: ReturnType<typeof vi.fn>;
+  stopAvatarDance: ReturnType<typeof vi.fn>;
   init: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
   setSidebarWidth: ReturnType<typeof vi.fn>;
@@ -55,6 +63,10 @@ interface Harbor3dMock {
 
 function harbor3dMock(shouldFail = false): Harbor3dMock {
   return {
+    danceState: signal<'idle' | 'loading' | 'playing' | 'error'>('idle'),
+    danceReducedMotion: signal(false),
+    previewDance: vi.fn().mockResolvedValue(undefined),
+    stopAvatarDance: vi.fn(),
     init: shouldFail
       ? vi.fn().mockRejectedValue(new Error('WebGL not supported'))
       : vi.fn().mockResolvedValue(undefined),
@@ -88,10 +100,12 @@ async function createPage(
   fixture: ComponentFixture<HarborPageComponent>;
   harbor3d: Harbor3dMock;
   avatars: ReturnType<typeof avatarMock>;
+  accounting: AccountingServiceStub;
   root: HTMLElement;
 }> {
   const harbor3d = harbor3dMock(shouldFail);
   const avatars = avatarMock();
+  const accounting = new AccountingServiceStub();
   await TestBed.configureTestingModule({
     imports: [HarborPageComponent],
     providers: [
@@ -102,7 +116,7 @@ async function createPage(
       { provide: StageMusicService, useValue: { select: vi.fn(), stop: vi.fn() } },
       { provide: AvatarModularService, useValue: avatars },
       { provide: CohortFacade, useValue: new CohortFacadeStub() },
-      { provide: AccountingService, useValue: new AccountingServiceStub() },
+      { provide: AccountingService, useValue: accounting },
       {
         provide: AuthService,
         useValue: { currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }) },
@@ -124,7 +138,7 @@ async function createPage(
   await fixture.whenStable();
   await Promise.resolve();
   fixture.detectChanges();
-  return { fixture, harbor3d, avatars, root: fixture.nativeElement as HTMLElement };
+  return { fixture, harbor3d, avatars, accounting, root: fixture.nativeElement as HTMLElement };
 }
 
 describe('HarborPageComponent', () => {
@@ -254,6 +268,20 @@ describe('HarborPageComponent', () => {
 
     expect(fixture.componentInstance.error3d()).toBeNull();
   });
+  it('navigates to roadmap play with from=harbor when a course is opened', async () => {
+    const { fixture } = await createPage();
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const sidebar = fixture.debugElement.query(By.directive(HarborCourseSidebarComponent))
+      ?.componentInstance as HarborCourseSidebarComponent;
+    sidebar.courseOpened.emit('c-1');
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'c-1'], {
+      queryParams: { from: 'harbor' },
+      state: { from: 'harbor' },
+    });
+  });
 });
 
 describe('HarborPageComponent with ?editor=true', () => {
@@ -266,6 +294,29 @@ describe('HarborPageComponent with ?editor=true', () => {
 });
 
 describe('HarborPageComponent avatar HUD', () => {
+  it('keeps the editor usable when optional accounting data fails', async () => {
+    const { fixture, accounting, root } = await createPage('true');
+    accounting.available.set(false);
+    const read = vi.spyOn(accounting.userAccounting, 'value').mockImplementation(() => {
+      throw new Error('Accounting unavailable');
+    });
+    fixture.detectChanges();
+    expect(read).not.toHaveBeenCalled();
+    expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
+  });
+
+  it('saves the dance and previews it without rebuilding the character', async () => {
+    const { fixture, harbor3d, avatars } = await createPage('true');
+    const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
+      .componentInstance as HarborAvatarHudComponent;
+    hud.configChange.emit({ ...sanitizeModularConfig(null), danceId: 'thriller' });
+    hud.danceRequested.emit('thriller');
+    expect(avatars.save).toHaveBeenCalledWith(expect.objectContaining({ danceId: 'thriller' }));
+    expect(harbor3d.updateLiveAvatar).not.toHaveBeenCalled();
+    expect(harbor3d.previewDance).toHaveBeenCalledWith('thriller');
+    hud.danceRequested.emit(null);
+    expect(harbor3d.stopAvatarDance).toHaveBeenCalledOnce();
+  });
   it('keeps the harbor view open when the avatar edit is marked ready', async () => {
     const { fixture, harbor3d, avatars, root } = await createPage('true');
     const router = TestBed.inject(Router);

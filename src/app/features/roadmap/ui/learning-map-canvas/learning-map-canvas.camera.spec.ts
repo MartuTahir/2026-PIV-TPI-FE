@@ -14,7 +14,7 @@ const node = (id: string): LearningMapNode => ({
   id,
   name: id,
   typeLabel: 'Desafío',
-  glyph: '🧠',
+  glyph: 'quiz',
   landmark: false,
   optional: false,
   summary: '',
@@ -94,6 +94,7 @@ let fixture: ComponentFixture<LearningMapCanvasComponent>;
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  vi.stubGlobal('requestAnimationFrame', undefined);
   TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   fixture = TestBed.createComponent(LearningMapCanvasComponent);
   fixture.componentRef.setInput('units', UNITS);
@@ -149,6 +150,51 @@ const toScreen = (x: number, y: number): { x: number; y: number } => {
  * Zoom controls: the buttons and keys the teacher uses to get closer or see the whole course.
  * The limits (35 %–160 %) keep cards readable on one end and the map overviewable on the other.
  */
+describe('LearningMapCanvasComponent external selection', () => {
+  it('opens collapsed ancestors before focusing a nested node', async () => {
+    fixture.componentRef.setInput('units', [
+      { ...UNITS[0], nodes: [] },
+      {
+        id: 'child',
+        parentId: 'u1',
+        name: 'Child',
+        icon: '🌲',
+        accent: 'success',
+        nodes: [node('Z')],
+      },
+    ]);
+    fixture.componentRef.setInput('initiallyCollapsed', ['u1', 'child']);
+    fixture.detectChanges();
+    fixture.componentInstance.focusElement({ id: 'Z', kind: 'node' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(host().querySelector('[data-node="Z"]')).not.toBeNull();
+  });
+
+  it('focuses a requested node through the canvas API', async () => {
+    resize(800, 600);
+    const card = cards()[0];
+    const focus = vi.spyOn(card, 'focus');
+    fixture.componentInstance.focusElement({ id: card.dataset['node']!, kind: 'node' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(focus).toHaveBeenCalled();
+  });
+});
+
+describe('LearningMapCanvasComponent viewport resize', () => {
+  it('preserves the world point at the viewport centre', () => {
+    resize(800, 600);
+    const before = camera();
+    const x = (400 - before.x) / before.zoom;
+    const y = (300 - before.y) / before.zoom;
+    resize(600, 600);
+    const after = camera();
+    expect((300 - after.x) / after.zoom).toBeCloseTo(x);
+    expect((300 - after.y) / after.zoom).toBeCloseTo(y);
+  });
+});
+
 describe('LearningMapCanvasComponent zoom controls', () => {
   // Rule: «Acercar» zooms 15 % per press up to MAX_ZOOM 1.6 (learning-map-layout.md › Camera
   // math; map-camera.ts).
@@ -322,31 +368,27 @@ describe('LearningMapCanvasComponent pan', () => {
     expect(camera()).toEqual({ x: 30, y: 20, zoom: 1 });
   });
 
-  // Rule: a region's body is empty space too (component: onPointerDown «the background or a
-  // region's body»).
-  // Given a region,
-  // When the teacher drags from inside its body,
-  // Then the camera pans.
-  it('pans from the body of a region', () => {
+  // A region body starts a region drag, not a camera pan.
+  it('does not pan from the body of a region', () => {
     const region = host().querySelector('section.region')!;
 
     pointer(region, 'pointerdown', 50, 50);
     pointer(viewport(), 'pointermove', 40, 70);
     pointer(viewport(), 'pointerup', 40, 70);
 
-    expect(camera()).toEqual({ x: -10, y: 20, zoom: 1 });
+    expect(camera()).toEqual({ x: 0, y: 0, zoom: 1 });
   });
 
   // Rule: the pan never starts on a card, a relation, a button or a control (NO_PAN,
   // learning-map-editor.md › Camera and navigation).
-  // Given a card, a region name button, a collapse toggle and a relation hit area,
+  // Given a card, a region name button, an add control and a relation hit area,
   // When the teacher presses on each and moves the pointer,
   // Then the camera stays put and the viewport never enters the dragging state.
   it('never pans from cards, buttons or relation hit areas', () => {
     const targets = [
       cards()[0],
       host().querySelector('.region-name')!,
-      host().querySelector('.region-toggle')!,
+      host().querySelector('.region-add')!,
       host().querySelector('path.edge-hit')!,
     ];
 
@@ -402,24 +444,21 @@ describe('LearningMapCanvasComponent pan', () => {
     expect(camera()).toEqual({ x: 0, y: 0, zoom: 1 });
   });
 
-  // Rule: the camera may go past the map but never so far that the map leaves the screen; at
-  // least 120 px of content stay visible (learning-map-layout.md › Camera math: clampCamera).
-  // Given an 800 × 600 viewport,
-  // When the teacher drags the map far to the right and then far to the left,
-  // Then a slice of the content stays on screen at each end.
-  it('keeps part of the map on screen however far it is dragged', () => {
+  it('pans freely in every direction and fits the map again', () => {
     resize(800, 600);
-    const box = content();
-
+    const initial = camera();
     pointer(viewport(), 'pointerdown', 400, 300);
-    pointer(viewport(), 'pointermove', 5400, 300);
-    const left = toScreen(box.x, box.y).x;
-    expect(800 - left).toBeGreaterThanOrEqual(120);
-
-    pointer(viewport(), 'pointermove', -5000, 300);
-    const right = toScreen(box.x + box.width, box.y).x;
-    expect(right).toBeGreaterThanOrEqual(120);
-    pointer(viewport(), 'pointerup', -5000, 300);
+    pointer(viewport(), 'pointermove', 5400, 5300);
+    expect(camera().x).toBeCloseTo(initial.x + 5000);
+    expect(camera().y).toBeCloseTo(initial.y + 5000);
+    pointer(viewport(), 'pointermove', -4600, -4700);
+    expect(camera().x).toBeCloseTo(initial.x - 5000);
+    expect(camera().y).toBeCloseTo(initial.y - 5000);
+    pointer(viewport(), 'pointerup', -4600, -4700);
+    viewport().dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+    fixture.detectChanges();
+    expect(camera().x).toBeCloseTo(initial.x);
+    expect(camera().y).toBeCloseTo(initial.y);
   });
 });
 
@@ -486,14 +525,14 @@ describe('LearningMapCanvasComponent fit', () => {
   // Rule: the initial framing happens once; later layout changes and resizes keep the teacher's
   // view (component: «frame the whole map once; later changes keep the view»).
   // Given the map framed and then zoomed to 115 %,
-  // When a region collapses and the viewport is resized,
+  // When the layout changes and the viewport is resized,
   // Then the zoom is still 115 %.
   it('frames only once and then keeps the teacher’s zoom', () => {
     resize(4000, 3000);
     click('Acercar');
     expect(zoomLabel()).toBe('115%');
 
-    host().querySelector<HTMLButtonElement>('.region-toggle')!.click();
+    fixture.componentRef.setInput('units', [...UNITS].reverse());
     fixture.detectChanges();
     resize(4200, 3100);
 
@@ -615,6 +654,8 @@ describe('LearningMapCanvasComponent minimap', () => {
 
   beforeEach(() => {
     resize(800, 600);
+    host().querySelector<HTMLButtonElement>('.minimap-toggle')!.click();
+    fixture.detectChanges();
     fakeMinimapGeometry();
   });
 
@@ -631,6 +672,20 @@ describe('LearningMapCanvasComponent minimap', () => {
     expect(frame().y).toBeCloseTo(-y / zoom, 6);
     expect(frame().width).toBeCloseTo(800 / zoom, 6);
     expect(frame().height).toBeCloseTo(600 / zoom, 6);
+  });
+
+  it('keeps both distant viewport and content inside the minimap viewBox', () => {
+    pointer(viewport(), 'pointerdown', 400, 300);
+    pointer(viewport(), 'pointermove', 50400, -49700);
+    pointer(viewport(), 'pointerup', 50400, -49700);
+    fixture.detectChanges();
+    const [x, y, width, height] = minimap().getAttribute('viewBox')!.split(' ').map(Number);
+    const view = frame();
+    const box = content();
+    expect(x).toBeLessThanOrEqual(Math.min(view.x, box.x));
+    expect(y).toBeLessThanOrEqual(Math.min(view.y, box.y));
+    expect(x + width).toBeGreaterThanOrEqual(Math.max(view.x + view.width, box.x + box.width));
+    expect(y + height).toBeGreaterThanOrEqual(Math.max(view.y + view.height, box.y + box.height));
   });
 
   // Rule: «Minimap click or drag: centres the camera on that point» (learning-map-editor.md ›
@@ -749,5 +804,56 @@ describe('LearningMapCanvasComponent keyboard navigation', () => {
   // Then the event is not consumed.
   it('lets Escape through when there is nothing to cancel', () => {
     expect(press(viewport(), 'Escape')).toBe(false);
+  });
+});
+
+describe('touch gestures', () => {
+  function touch(target: Element, type: string, id: number, x: number, y: number): void {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+    Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: 'touch' } });
+    target.dispatchEvent(event);
+  }
+
+  it('pans the background and pinches to zoom', () => {
+    resize(800, 600);
+    const before = camera();
+    touch(viewport(), 'pointerdown', 1, 100, 100);
+    touch(viewport(), 'pointermove', 1, 140, 130);
+    expect(camera().x).not.toBe(before.x);
+    touch(viewport(), 'pointerdown', 2, 200, 100);
+    const zoom = camera().zoom;
+    touch(viewport(), 'pointermove', 2, 300, 100);
+    expect(camera().zoom).toBeGreaterThan(zoom);
+    touch(viewport(), 'pointerup', 2, 300, 100);
+    touch(viewport(), 'pointerup', 1, 140, 130);
+  });
+
+  it('starts a touch drag only after movement exceeds the threshold', () => {
+    const card = cards()[0];
+    touch(card, 'pointerdown', 3, 100, 100);
+    const state = fixture.componentInstance as unknown as {
+      nodeMove: () => { moved: boolean } | null;
+    };
+    expect(state.nodeMove()?.moved).toBe(false);
+    touch(viewport(), 'pointermove', 3, 105, 100);
+    expect(state.nodeMove()?.moved).toBe(true);
+    touch(viewport(), 'pointercancel', 3, 105, 100);
+  });
+
+  it('selects a destination by touch and confirms an externally started connection', () => {
+    const requests: unknown[] = [];
+    fixture.componentInstance.connectRequested.subscribe(request => requests.push(request));
+    fixture.componentInstance.beginConnection({ id: 'A', kind: 'node' });
+    fixture.detectChanges();
+    const target = cards()[1];
+    touch(target, 'pointerdown', 4, 100, 100);
+    touch(target, 'pointerup', 4, 100, 100);
+    target.click();
+    fixture.detectChanges();
+    expect(requests).toEqual([]);
+    button('Confirmar').click();
+    expect(requests).toEqual([
+      { sourceId: 'A', sourceKind: 'node', targetId: 'B', targetKind: 'node' },
+    ]);
   });
 });

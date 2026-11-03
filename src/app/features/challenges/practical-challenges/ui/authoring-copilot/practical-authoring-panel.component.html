@@ -28,18 +28,18 @@
         <generic-title [level]="2" [id]="titleId">
           {{ 'practicalAuthoringCopilot.panelTitle' | t }}
         </generic-title>
-        <generic-badge size="sm" appearance="soft" [tone]="phaseTone()">
-          {{ phaseKey() | t }}
-        </generic-badge>
+        @if (phase() !== 'stale') {
+          <generic-badge size="sm" appearance="soft" [tone]="phaseTone()">
+            {{ phaseKey() | t }}
+          </generic-badge>
+        }
       </header>
 
       <p class="hint">{{ 'practicalAuthoringCopilot.panelHint' | t }}</p>
 
-      <div class="status" role="status" aria-live="polite">
-        @if (statusMessage()) {
-          <span>{{ statusMessage() }}</span>
-        }
-      </div>
+      @if (statusMessage()) {
+        <div class="status" role="status" aria-live="polite">{{ statusMessage() }}</div>
+      }
 
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'practicalAuthoringCopilot.errorTitle' | t">
@@ -168,15 +168,14 @@
                   <div class="proposal-file-controls" role="group" [attr.aria-label]="file.path">
                     <generic-checkbox
                       data-testid="copilot-file-checkbox"
-                      [label]="'practicalAuthoringCopilot.includeFile' | t: { name: file.basename }"
+                      [label]="file.basename"
                       [description]="file.kindKey | t"
                       [checked]="selected().has(file.path)"
                       [disabled]="deciding() || readOnly()"
                       (checkedChange)="setFileIncluded(file.path, $event)"
                     />
                     <generic-button
-                      data-testid="copilot-preview-file"
-                      [attr.data-path]="file.path"
+                      data-testid="copilot-file-preview"
                       variant="link"
                       size="sm"
                       type="button"

@@ -12,7 +12,7 @@
     @if (!isReadOnly()) {
       <div class="head-actions">
         <generic-button variant="primary" (click)="openCreateDrawer()">
-          + {{ 'admin.backoffice.parameters.create.button' | t }}
+          + {{ 'admin.settings.createConfigButton' | t }}
         </generic-button>
         <app-help-hint [topic]="parameterHelp.catalog" />
       </div>
@@ -28,6 +28,8 @@
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
       [preview]="preview()"
+      [currentBrandName]="currentBrandName()"
+      [currentLogoUrl]="currentLogoUrl()"
       [dirty]="dirty()"
       [saving]="saving()"
       [pendingSummary]="pendingSummary()"
@@ -39,8 +41,9 @@
       (organizationGitLink)="linkOrganizationGit()"
       (organizationGitRetry)="retryOrganizationGit()"
       [gitLink]="gitLink()"
-      [showGitLink]="canManagePlatformGitLink()"
+      [showGitLink]="canManageOrganizationGitLink()"
       [trustedDevices]="trustedDevices()"
+      [showTrustedDevices]="canManageTrustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
       (gitLinkRetry)="retryGitLink()"
@@ -137,11 +140,11 @@
     </generic-confirm-modal>
   }
 
-  @if (canManageSystemSettings()) {
+  @if (canCreateParameters()) {
     <app-parameter-create-drawer
       [open]="isCreateDrawerOpen()"
       defaultClassification="SYSTEM"
-      [lockClassification]="true"
+      [organizationMode]="organizationMode()"
       [(ownerMicroservice)]="capabilityOwner"
       [capabilities]="capabilities()"
       [catalogVersion]="capabilityCatalogVersion()"

@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { expect, vi } from 'vitest';
+import { GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -137,6 +139,20 @@ describe('ChestDetailManagePageComponent', () => {
     expect(text).not.toContain('Mensaje del backend');
   });
 
+  it('draws the chest with the icon the professor picked', () => {
+    const art = (chest: ChestResponse): string => {
+      chestSignal.set(chest);
+      fixture.detectChanges();
+      return (
+        (fixture.nativeElement as HTMLElement).querySelector('.summary-art svg')?.innerHTML ?? ''
+      );
+    };
+    const classic = art(MOCK_CHEST_DRAFT);
+
+    expect(classic).not.toBe('');
+    expect(art({ ...MOCK_CHEST_DRAFT, iconShape: 3, iconVariant: 'azure' })).not.toBe(classic);
+  });
+
   it('renders the chest details, summary and prizes table', () => {
     expect(host().textContent).toContain('Cofre en Borrador');
     expect(host().textContent).toContain('Borrador');
@@ -169,6 +185,36 @@ describe('ChestDetailManagePageComponent', () => {
     );
 
     expect(hidden).toEqual(['Rara:', 'Común:']);
+  });
+
+  it('shows a coins prize as a coin named by its amount, of type Monedas (DEC-035 H6)', () => {
+    chestSignal.set({
+      ...MOCK_CHEST_DRAFT,
+      prizes: [
+        MOCK_CHEST_DRAFT.prizes[0],
+        {
+          ...MOCK_CHEST_DRAFT.prizes[1],
+          rewardKind: 'COINS',
+          itemType: null,
+          coinAmount: 1500,
+          itemValue: 1500,
+          name: 'Etiqueta del backend',
+        },
+      ],
+      warnings: [
+        { code: 'PRIZE_WORTH_MORE_THAN_CHEST', message: 'Mensaje del backend', prizePosition: 1 },
+      ],
+    });
+    fixture.detectChanges();
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('1.500 monedas vale más que el cofre.');
+    expect(text).toContain('Monedas');
+    expect(text).not.toContain('Etiqueta del backend');
+    const kinds = fixture.debugElement
+      .queryAll(By.directive(GenericItemIcon))
+      .map(icon => (icon.componentInstance as GenericItemIcon).kind());
+    expect(kinds).toContain('coin');
   });
 
   it('says that a rarity with weight 0 never comes out', () => {

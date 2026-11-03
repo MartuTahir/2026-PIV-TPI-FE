@@ -161,6 +161,18 @@ describe('GoldenSetVersionsTabComponent', () => {
     expect(api['create']).toHaveBeenCalledWith('c1', 'Casos de recursión', expect.any(String));
   });
 
+  it('theRowDeleteIsAGhostButtonWithTheRedDestructiveText', () => {
+    const host = render();
+
+    const remove = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(item =>
+      item.textContent?.trim().endsWith('goldenSet.delete'),
+    );
+
+    expect(remove).toBeDefined();
+    expect(remove?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(remove?.classList.contains('tpi-danger')).toBe(true);
+  });
+
   it('deletingADraftAsksFirstThenRemovesIt', () => {
     render();
     const draft = component.rows()[1];

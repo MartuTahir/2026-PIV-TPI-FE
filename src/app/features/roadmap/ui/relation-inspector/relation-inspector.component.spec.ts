@@ -22,8 +22,7 @@ const INFO_VIEW: RelationFlowView = {
   hidden: false,
 };
 
-type EventName =
-  'back' | 'save' | 'remove' | 'removeFromRule' | 'undo' | 'editRule' | 'label' | 'visible';
+type EventName = 'back' | 'save' | 'remove' | 'editRule' | 'label' | 'visible';
 
 interface Mounted {
   fixture: ComponentFixture<RelationInspectorComponent>;
@@ -41,7 +40,6 @@ function mount(inputs: Record<string, unknown> = {}): Mounted {
   fixture.componentRef.setInput('kind', 'requires');
   fixture.componentRef.setInput('text', 'Entrega final requiere Introducción');
   fixture.componentRef.setInput('view', REQUIRES_VIEW);
-  fixture.componentRef.setInput('inDraft', true);
   fixture.componentRef.setInput('labelMax', 80);
   Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
   const events: Mounted['events'] = [];
@@ -49,8 +47,6 @@ function mount(inputs: Record<string, unknown> = {}): Mounted {
   view.back.subscribe(() => events.push('back'));
   view.save.subscribe(() => events.push('save'));
   view.remove.subscribe(() => events.push('remove'));
-  view.removeFromRule.subscribe(() => events.push('removeFromRule'));
-  view.undo.subscribe(() => events.push('undo'));
   view.editRule.subscribe(() => events.push('editRule'));
   view.labelChange.subscribe(label => events.push(`label:${label}`));
   view.visibleChange.subscribe(visible => events.push(`visible:${visible}`));
@@ -113,51 +109,11 @@ describe('RelationInspectorComponent', () => {
     expect(host.querySelector('.edge-flow')?.getAttribute('data-kind')).toBe('requires');
   });
 
-  /*
-   * Rule: a requirement in its dependent's draft says it belongs to the origin's rule and offers
-   * «Eliminar relación» (out of the draft only) and «Editar regla».
-   * Source: docs/roadmap/learning-map-inspector.md, Relation view (In the rule).
-   * Given the A → E requirement still in E's draft
-   * When the teacher presses «Eliminar relación» and then «Editar regla»
-   * Then the explanation shows and `removeFromRule` and `editRule` are emitted, never `remove`
-   */
-  it('offers removal from the rule and «Editar regla» for a requirement in the draft', () => {
+  it('opens the owning rule instead of offering an unsaveable draft removal', () => {
     const { host, events } = mount();
-
-    expect(textOf(host.querySelector('.hint'))).toBe(
-      'Esta relación forma parte de la regla de desbloqueo del nodo de origen.',
-    );
-    expect(actionsOf(host)).toEqual(['Eliminar relación', 'Editar regla']);
-    expect(host.querySelector('.pending-removal')).toBeNull();
-
-    buttonByText(host, 'Eliminar relación').click();
+    expect(actionsOf(host)).toEqual(['Editar regla']);
     buttonByText(host, 'Editar regla').click();
-
-    expect(events).toEqual(['removeFromRule', 'editRule']);
-  });
-
-  /*
-   * Rule: once taken out of the draft, a requirement reads «Pendiente de eliminación» as a status
-   * and offers «Deshacer»; the arrow stays until the rule is saved.
-   * Source: docs/roadmap/learning-map-inspector.md, Relation view (Pending removal).
-   * Given the A → E requirement no longer in E's draft
-   * When the teacher presses «Deshacer»
-   * Then the pending removal is a status region and `undo` is emitted
-   */
-  it('shows a pending removal with «Deshacer» once out of the draft', () => {
-    const { host, events } = mount({ inDraft: false });
-    const pending = host.querySelector('.pending-removal');
-
-    expect(pending?.getAttribute('role')).toBe('status');
-    expect([...(pending?.children ?? [])].map(textOf)).toEqual([
-      '⚠ Pendiente de eliminación',
-      'La relación se eliminará cuando guardes los cambios de la regla.',
-    ]);
-    expect(actionsOf(host)).toEqual(['Deshacer', 'Editar regla']);
-
-    buttonByText(host, 'Deshacer').click();
-
-    expect(events).toEqual(['undo']);
+    expect(events).toEqual(['editRule']);
   });
 
   /*

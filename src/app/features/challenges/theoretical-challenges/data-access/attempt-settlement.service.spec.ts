@@ -15,13 +15,15 @@ import {
   AttemptSettlementService,
   AttemptSettlementStep,
   REWARD_ANIMATION_MS,
+  summarizeMovements,
+} from './attempt-settlement.service';
+import {
   SETTLEMENT_ASKS,
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_RETRY_MS,
   SETTLEMENT_WINDOW_MS,
   pollUntil,
-  summarizeMovements,
-} from './attempt-settlement.service';
+} from '../../data-access/settlement-polling';
 
 const COURSE = 'course-1';
 const CHALLENGE = 'challenge-1';
@@ -31,8 +33,18 @@ const COINS_PATH = `/accounting/courses/${COURSE}/accounts/me/coins-movements`;
 const LIVES_PATH = `/accounting/courses/${COURSE}/accounts/me/lives-movements`;
 
 /** A Motor answer for the attempt; only the fields the settlement reads matter. */
-const motor = (status: string, experience: number | null = null): MotorAttemptResult =>
-  ({ attemptId: ATTEMPT, challengeId: CHALLENGE, status, experience }) as MotorAttemptResult;
+const motor = (
+  status: string,
+  experience: number | null = null,
+  verdict: string | null = 'PASSED',
+): MotorAttemptResult =>
+  ({
+    attemptId: ATTEMPT,
+    challengeId: CHALLENGE,
+    status,
+    experience,
+    verdict,
+  }) as MotorAttemptResult;
 
 const coin = (
   sourceReferenceId: string | null,
@@ -134,7 +146,15 @@ describe('AttemptSettlementService', () => {
     expect(steps).toEqual([
       { kind: 'correcting' },
       { kind: 'settling' },
-      { kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false },
+      {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+      },
     ]);
   });
 
@@ -159,7 +179,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-    expect(steps.at(-1)).toEqual({ kind: 'timeout' });
+    expect(steps.at(-1)).toEqual({ kind: 'timeout', verdict: 'passed' });
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -172,7 +192,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({ kind: 'nothing' });
+    expect(steps.at(-1)).toEqual({ kind: 'nothing', verdict: 'passed' });
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -188,7 +208,15 @@ describe('AttemptSettlementService', () => {
     await vi.advanceTimersByTimeAsync(slowMs + 1);
 
     expect(calls(MOTOR_PATH)).toBe(1);
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      xp: 12,
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
+    });
   });
 
   it('reads the coins of a passed attempt and reloads the account after the animation', async () => {
@@ -198,22 +226,65 @@ describe('AttemptSettlementService', () => {
 
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 50,
+      lives: 0,
+      xp: 12,
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
+    });
     expect(reload).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(REWARD_ANIMATION_MS);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['PASSED', true, 'passed'],
+    ['FAILED', false, 'failed'],
+    [null, false, 'unknown'],
+    ['PENDING', false, 'unknown'],
+  ] as const)(
+    'marks the settlement passed only for a PASSED verdict and keeps unknown apart from failed, here %s',
+    async (verdict, passed, told) => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, verdict));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(steps.at(-1)).toEqual({
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        passed,
+        verdict: told,
+      });
+    },
+  );
+
   it('reads the life lost by a failed attempt', async () => {
-    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0));
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, 'FAILED'));
     routes[LIVES_PATH] = (): Observable<unknown> => of(page([life(ATTEMPT, -1)]));
     const steps: AttemptSettlementStep[] = [];
 
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 0, lives: -1, xp: 0, adjusted: false });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 0,
+      lives: -1,
+      xp: 0,
+      adjusted: false,
+      passed: false,
+      verdict: 'failed',
+    });
   });
 
   it('flags a grade change reversal as an adjustment', async () => {
@@ -225,7 +296,15 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 30, lives: 0, xp: 0, adjusted: true });
+    expect(steps.at(-1)).toEqual({
+      kind: 'settled',
+      coins: 30,
+      lives: 0,
+      xp: 0,
+      adjusted: true,
+      passed: true,
+      verdict: 'passed',
+    });
   });
 
   it('reports pending-manual at once when a professor corrects the attempt', async () => {
@@ -265,6 +344,8 @@ describe('AttemptSettlementService', () => {
       lives: 0,
       xp: 40,
       adjusted: false,
+      passed: true,
+      verdict: 'passed',
     });
   });
 
@@ -305,5 +386,21 @@ describe('summarizeMovements', () => {
     );
 
     expect(summary).toEqual({ coins: 40, lives: -1, count: 3, adjusted: true });
+  });
+
+  it('reads a grade rectification as an adjustment, in either ledger', () => {
+    const coins = summarizeMovements(
+      [coin(ATTEMPT, -10, 'CHALLENGE_ADJUSTMENT_DEBIT')],
+      [],
+      ATTEMPT,
+    );
+    const lives = summarizeMovements(
+      [],
+      [life(ATTEMPT, -1, 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT')],
+      ATTEMPT,
+    );
+
+    expect(coins.adjusted).toBe(true);
+    expect(lives.adjusted).toBe(true);
   });
 });

@@ -39,6 +39,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 
 /** Steps of the wizard, in order. */
@@ -99,8 +100,9 @@ export class CalibrationWizardPageComponent {
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
-  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
+  // A failed read of either list stops the wizard with a retry (loadFailed): no toast.
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
+  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
   readonly limits = this.verification.limitsResource(() => this.courseId());
 
   readonly publishedRubrics = computed(() =>
@@ -160,6 +162,8 @@ export class CalibrationWizardPageComponent {
       (this.rubrics.isLoading() && !this.rubrics.value()) ||
       (this.goldenSets.isLoading() && !this.goldenSets.value()),
   );
+  /** A list of versions could not be read: an empty list then says nothing about the course. */
+  readonly loadFailed = computed(() => !!this.rubrics.error() || !!this.goldenSets.error());
   readonly ready = computed(() => !!this.rubricId() && !!this.goldenSetId());
   /** The versions the draft holds: the later steps show and run them, never unsaved ones. */
   private readonly savedSelection = signal<{ rubric: string; goldenSet: string } | null>(null);
@@ -201,6 +205,12 @@ export class CalibrationWizardPageComponent {
   private readonly runKeys = new IdempotencyKeys();
 
   /** @param index the step the stepper asked for (only unlocked ones emit) */
+  /** Reads again the lists that failed, and only those. */
+  retryLoad(): void {
+    if (this.rubrics.error()) this.rubrics.reload();
+    if (this.goldenSets.error()) this.goldenSets.reload();
+  }
+
   goTo(index: number): void {
     this.error.set(null);
     this.stepIndex.set(index);

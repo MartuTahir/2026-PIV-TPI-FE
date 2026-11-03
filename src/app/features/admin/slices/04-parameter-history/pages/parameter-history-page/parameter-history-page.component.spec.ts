@@ -10,6 +10,7 @@ import { provideRouter } from '@angular/router';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
@@ -83,6 +84,7 @@ describe('ParameterHistoryPageComponent', () => {
           },
         },
         provideSwitchableI18n(),
+        provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -224,6 +226,16 @@ describe('ParameterHistoryPageComponent', () => {
     element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
+  });
+
+  it('should explain an empty history with an empty state, not an info callout', async () => {
+    await createFixture({ value: [] });
+
+    const empty = element().querySelector('generic-empty-state');
+
+    expect(empty?.textContent).toContain('Sin historial');
+    expect(empty?.textContent).toContain('No se registran cambios históricos adicionales');
+    expect(element().querySelector('generic-callout')).toBeNull();
   });
 
   it('should have no back link: the breadcrumb goes up to the catalog', async () => {

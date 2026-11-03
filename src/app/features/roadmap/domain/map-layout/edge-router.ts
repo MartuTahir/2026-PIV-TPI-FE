@@ -82,7 +82,7 @@ const TRUNK_INSET = 14;
 /** Spread of entry points on a card that receives several separate relations, in px. */
 const ENTRY_STEP = 8;
 /** Farthest an entry point sits from its card's middle, in px: 8 px inside its top and bottom. */
-const ENTRY_HALF = M.cardHeight / 2 - 8;
+
 /** Distance in px from a region's side where a relation between regions turns, off the border. */
 const SIDE_OFFSET = 14;
 /** Room in px a track keeps from the cards, headers, borders and arrow tips around its channel. */
@@ -227,7 +227,7 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
   }
   /**
    * Vertical offset of an arrival on its target card: arrivals spread {@link ENTRY_STEP} apart
-   * around the card's middle, closer when that would take them past {@link ENTRY_HALF}, so no two
+   * around the card's middle, closer when that would take them past the node edge, so no two
    * of them ever share a height; a lone one gets 0.
    */
   const entryOffset = (target: string, key: string): number => {
@@ -235,7 +235,10 @@ export function routeEdges(layout: LayoutResult, edges: readonly RouteEdgeInput[
     const index = list.indexOf(key);
     const steps = list.length - 1;
     if (steps <= 0 || index < 0) return 0;
-    const span = Math.min(ENTRY_STEP * steps, 2 * ENTRY_HALF);
+    const node = layout.nodes.get(target);
+    if (node && node.width === node.height) return 0;
+    const entryHalf = (node?.height ?? M.cardHeight) / 2 - 8;
+    const span = Math.min(ENTRY_STEP * steps, 2 * entryHalf);
     return ((2 * index - steps) * span) / (2 * steps);
   };
 
@@ -519,8 +522,8 @@ function sideTrack(lanes: LaneAllocator, region: RegionLayout, side: Side, owner
  * half a row gap under it.
  */
 function rowChannelY(node: NodeLayout, row: number): number {
-  const bandTop = node.y - node.row * (M.cardHeight + M.rowGap);
-  return bandTop + row * (M.cardHeight + M.rowGap) - M.rowGap / 2;
+  const bandTop = node.y - node.row * (node.height + M.rowGap);
+  return bandTop + row * (node.height + M.rowGap) - M.rowGap / 2;
 }
 
 /**
@@ -1014,10 +1017,12 @@ function detour(
       const nextRow = row + HEADINGS[turn].y;
       let free = nextColumn >= 0 && nextRow >= 0 && nextColumn < columns && nextRow < rows;
       if (free && nextRow === row) {
-        const [low, high] = [xs[column], xs[nextColumn]].sort((a, b) => a - b);
+        const low = Math.min(xs[column], xs[nextColumn]);
+        const high = Math.max(xs[column], xs[nextColumn]);
         free = !onRow[row].some(box => low < box.right && high > box.left);
       } else if (free) {
-        const [low, high] = [ys[row], ys[nextRow]].sort((a, b) => a - b);
+        const low = Math.min(ys[row], ys[nextRow]);
+        const high = Math.max(ys[row], ys[nextRow]);
         free = !onColumn[column].some(box => low < box.bottom && high > box.top);
       }
       moves[key] = free ? 1 : 2;
@@ -1127,7 +1132,7 @@ class StateHeap {
  * Drops repeated points and merges collinear runs, so corners are only real turns. Only exact
  * horizontal or vertical runs merge, which is all an orthogonal route has.
  */
-function simplify(points: readonly Point[]): Point[] {
+export function simplify(points: readonly Point[]): Point[] {
   const result: Point[] = [];
   for (const point of points) {
     const last = result[result.length - 1];
@@ -1237,4 +1242,259 @@ function labelAnchor(
     point: { x: (chosen.a.x + chosen.b.x) / 2, y: chosen.a.y },
     room: Math.max(0, chosen.length),
   };
+}
+
+/** An edge with explicit visible endpoint rectangles in world coordinates. */
+export interface BoundedEdgeInput {
+  readonly id: string;
+  /** A node rectangle, or the visible collapsed ancestor rectangle. */
+  readonly source: MapRect;
+  readonly target: MapRect;
+  /** The common frame; all points remain inside this rectangle. */
+  readonly frame: MapRect;
+  /** Rectangles of other nodes and labels, excluding both endpoints. */
+  readonly obstacles: readonly MapRect[];
+  readonly crossesRegions?: boolean;
+}
+
+/**
+ * Routes explicit visible endpoints inside their common frame. Pass node and label rectangles as
+ * obstacles, and replace hidden endpoints with their visible collapsed ancestor rectangles.
+ * Returns no route when the frame has no collision-free path; never returns an unsafe fallback.
+ * Earlier routes carry a penalty for reuse, separating parallel tracks where space permits.
+ */
+export function routeBoundedEdges(edges: readonly BoundedEdgeInput[]): RoutedEdge[] {
+  const occupied: { a: Point; b: Point }[] = [];
+  const result: RoutedEdge[] = [];
+  const arrivals = new Map<MapRect, number>();
+  for (const edge of edges) {
+    const arrival = arrivals.get(edge.target) ?? 0;
+    arrivals.set(edge.target, arrival + 1);
+    const points = boundedPath(edge, occupied, arrival);
+    if (!points) continue;
+    for (let i = 1; i < points.length; i++) occupied.push({ a: points[i - 1], b: points[i] });
+    const anchor = labelAnchor(points, null);
+    result.push({
+      id: edge.id,
+      points,
+      d: pathOf(points, new Map()),
+      label: anchor.point,
+      labelRoom: anchor.room,
+      bundle: null,
+      bundleSize: 1,
+      crossesRegions: edge.crossesRegions ?? false,
+    });
+  }
+  return result.map(route => {
+    const hops = new Map<number, number[]>();
+    route.points.forEach((point, index) => {
+      const next = route.points[index + 1];
+      if (point.y !== next?.y) return;
+      const low = Math.min(point.x, next.x) + CORNER + HOP;
+      const high = Math.max(point.x, next.x) - CORNER - HOP;
+      const crossings = new Set<number>();
+      for (const other of result) {
+        if (other === route) continue;
+        other.points.forEach((a, i) => {
+          const b = other.points[i + 1];
+          if (
+            a.x === b?.x &&
+            a.x > low &&
+            a.x < high &&
+            point.y > Math.min(a.y, b.y) + 1 &&
+            point.y < Math.max(a.y, b.y) - 1
+          ) {
+            crossings.add(a.x);
+          }
+        });
+      }
+      if (crossings.size) hops.set(index, [...crossings]);
+    });
+    return { ...route, d: pathOf(route.points, hops) };
+  });
+}
+
+/** Route on a visibility grid with a heading-dependent cost. */
+function boundedPath(
+  edge: BoundedEdgeInput,
+  occupied: readonly { a: Point; b: Point }[],
+  arrival: number,
+): Point[] | null {
+  const { source, target, frame } = edge;
+  const sourcePort = {
+    x: source.x + source.width,
+    y: source.y + source.height / 2,
+  };
+  const targetPort = {
+    x: target.x,
+    y: target.y + target.height / 2,
+  };
+  const CLEARANCE_PX = 20;
+  const start = { x: sourcePort.x + CLEARANCE_PX, y: sourcePort.y };
+  const tip = { x: targetPort.x - ARROW_GAP, y: targetPort.y };
+  const end = { x: tip.x - CLEARANCE_PX - arrival * ENTRY_STEP, y: targetPort.y };
+  const boxes = [...edge.obstacles, source, target];
+  const inside = (p: Point): boolean =>
+    p.x >= frame.x &&
+    p.x <= frame.x + frame.width &&
+    p.y >= frame.y &&
+    p.y <= frame.y + frame.height;
+  const blocked = (a: Point, b: Point, box: MapRect): boolean => {
+    if (a.y === b.y)
+      return (
+        a.y >= box.y &&
+        a.y <= box.y + box.height &&
+        Math.min(a.x, b.x) < box.x + box.width &&
+        Math.max(a.x, b.x) > box.x
+      );
+    return (
+      a.x >= box.x &&
+      a.x <= box.x + box.width &&
+      Math.min(a.y, b.y) < box.y + box.height &&
+      Math.max(a.y, b.y) > box.y
+    );
+  };
+  if (
+    ![sourcePort, targetPort, start, end, tip].every(inside) ||
+    edge.obstacles.some(box => blocked(sourcePort, start, box) || blocked(end, tip, box)) ||
+    blocked(sourcePort, start, target) ||
+    blocked(end, tip, source)
+  )
+    return null;
+
+  const corridorXs: number[] = [];
+  const sortedX = [...boxes].sort((a, b) => a.x - b.x);
+  for (let i = 0; i < sortedX.length - 1; i++) {
+    const r = sortedX[i].x + sortedX[i].width;
+    const l = sortedX[i + 1].x;
+    if (l > r + 10) corridorXs.push((r + l) / 2);
+  }
+  const corridorYs: number[] = [];
+  const sortedY = [...boxes].sort((a, b) => a.y - b.y);
+  for (let i = 0; i < sortedY.length - 1; i++) {
+    const b = sortedY[i].y + sortedY[i].height;
+    const t = sortedY[i + 1].y;
+    if (t > b + 10) corridorYs.push((b + t) / 2);
+  }
+  if (sortedX.length > 0) {
+    if (sortedX[0].x > frame.x + 10) corridorXs.push((frame.x + sortedX[0].x) / 2);
+    const lastX = sortedX[sortedX.length - 1];
+    if (frame.x + frame.width > lastX.x + lastX.width + 10) {
+      corridorXs.push((lastX.x + lastX.width + frame.x + frame.width) / 2);
+    }
+  }
+  if (sortedY.length > 0) {
+    if (sortedY[0].y > frame.y + 10) corridorYs.push((frame.y + sortedY[0].y) / 2);
+    const lastY = sortedY[sortedY.length - 1];
+    if (frame.y + frame.height > lastY.y + lastY.height + 10) {
+      corridorYs.push((lastY.y + lastY.height + frame.y + frame.height) / 2);
+    }
+  }
+
+  const xs = [
+    ...new Set([
+      frame.x,
+      frame.x + frame.width,
+      start.x,
+      end.x,
+      ...boxes.flatMap(box => [box.x - CLEARANCE_PX, box.x + box.width + CLEARANCE_PX]),
+      ...corridorXs,
+      ...occupied.flatMap(line => [line.a.x - 7, line.a.x + 7, line.b.x - 7, line.b.x + 7]),
+    ]),
+  ]
+    .filter(x => x >= frame.x && x <= frame.x + frame.width)
+    .sort((a, b) => a - b);
+  const ys = [
+    ...new Set([
+      frame.y,
+      frame.y + frame.height,
+      start.y,
+      end.y,
+      ...boxes.flatMap(box => [box.y - CLEARANCE_PX, box.y + box.height + CLEARANCE_PX]),
+      ...corridorYs,
+      ...occupied.flatMap(line => [line.a.y - 7, line.a.y + 7, line.b.y - 7, line.b.y + 7]),
+    ]),
+  ]
+    .filter(y => y >= frame.y && y <= frame.y + frame.height)
+    .sort((a, b) => a - b);
+  const cols = xs.length;
+  const firstNode = ys.indexOf(start.y) * cols + xs.indexOf(start.x);
+  const lastNode = ys.indexOf(end.y) * cols + xs.indexOf(end.x);
+  const costs = new Float64Array(cols * ys.length * 4).fill(Infinity);
+  const prev = new Int32Array(costs.length).fill(-1);
+  const heap = new StateHeap();
+  const first = firstNode * 4 + RIGHT;
+  costs[first] = 0;
+  heap.push(0, first);
+  let last = -1;
+  while (heap.size) {
+    const [cost, state] = heap.pop();
+    if (cost !== costs[state]) continue;
+    const node = Math.floor(state / 4);
+    const heading = state % 4;
+    if (
+      node === lastNode &&
+      (heading === UP || heading === DOWN || (arrival === 0 && heading === RIGHT))
+    ) {
+      last = state;
+      break;
+    }
+    const col = node % cols;
+    const row = Math.floor(node / cols);
+    const a = { x: xs[col], y: ys[row] };
+    for (let direction = 0; direction < 4; direction++) {
+      if (direction === (heading + 2) % 4) continue;
+      const x = col + HEADINGS[direction].x;
+      const y = row + HEADINGS[direction].y;
+      if (x < 0 || x >= cols || y < 0 || y >= ys.length) continue;
+      const b = { x: xs[x], y: ys[y] };
+      if (boxes.some(box => blocked(a, b, box))) continue;
+      const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+      const overlap = occupied.some(
+        line =>
+          (a.y === b.y &&
+            line.a.y === line.b.y &&
+            Math.abs(a.y - line.a.y) < 7 &&
+            Math.min(a.x, b.x) < Math.max(line.a.x, line.b.x) &&
+            Math.max(a.x, b.x) > Math.min(line.a.x, line.b.x)) ||
+          (a.x === b.x &&
+            line.a.x === line.b.x &&
+            Math.abs(a.x - line.a.x) < 7 &&
+            Math.min(a.y, b.y) < Math.max(line.a.y, line.b.y) &&
+            Math.max(a.y, b.y) > Math.min(line.a.y, line.b.y)),
+      );
+      const next = (y * cols + x) * 4 + direction;
+      const nearBox = boxes.some(
+        box =>
+          (a.y === b.y &&
+            (Math.abs(a.y - box.y) < CLEARANCE_PX ||
+              Math.abs(a.y - (box.y + box.height)) < CLEARANCE_PX) &&
+            Math.min(a.x, b.x) < box.x + box.width &&
+            Math.max(a.x, b.x) > box.x) ||
+          (a.x === b.x &&
+            (Math.abs(a.x - box.x) < CLEARANCE_PX ||
+              Math.abs(a.x - (box.x + box.width)) < CLEARANCE_PX) &&
+            Math.min(a.y, b.y) < box.y + box.height &&
+            Math.max(a.y, b.y) > box.y),
+      );
+      const nextCost =
+        cost +
+        length +
+        (direction === heading ? 0 : 25) +
+        (overlap ? length * 4 : 0) +
+        (nearBox ? length * 2 : 0);
+      if (nextCost < costs[next]) {
+        costs[next] = nextCost;
+        prev[next] = state;
+        heap.push(nextCost, next);
+      }
+    }
+  }
+  if (last < 0) return null;
+  const path: Point[] = [];
+  for (let state = last; state >= 0; state = prev[state]) {
+    const node = Math.floor(state / 4);
+    path.push({ x: xs[node % cols], y: ys[Math.floor(node / cols)] });
+  }
+  return simplify([sourcePort, ...path.reverse(), tip]);
 }

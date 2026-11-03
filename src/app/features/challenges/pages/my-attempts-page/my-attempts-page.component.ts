@@ -3,12 +3,10 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  afterNextRender,
   computed,
   inject,
   linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -32,9 +30,14 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
 
 import {
   ATTEMPT_STATUSES,
@@ -59,6 +62,7 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 @Component({
   selector: 'app-my-attempts-page',
   imports: [
+    PageComponent,
     AnnouncePaginationDirective,
     RouterLink,
     TPipe,
@@ -78,22 +82,24 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
     HelpHintComponent,
   ],
   templateUrl: './my-attempts-page.component.html',
+  providers: [RoadmapReturnContext],
   styleUrl: './my-attempts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyAttemptsPageComponent {
+  readonly roadmapReturn = inject(RoadmapReturnContext);
+  private readonly breadcrumbs = inject(BreadcrumbService);
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly i18n = inject(I18nPort);
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
-    read: ElementRef,
-  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -122,7 +128,8 @@ export class MyAttemptsPageComponent {
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
     };
   });
-  readonly resource = this.service.resource(this.query);
+  // The page shows a failed read in its own error state.
+  readonly resource = this.service.resource(this.query, () => skipErrorToast());
   readonly cohorts = inject(CoursesService).getMyCohortsResource(undefined, undefined, () => 100);
   readonly filtered = computed(
     () => !!(this.query().search || this.query().status || this.query().type),
@@ -165,7 +172,6 @@ export class MyAttemptsPageComponent {
     }));
   });
   readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = this.i18n.locale();
     const courses = new Map(
       (this.cohorts.hasValue() ? this.cohorts.value().content : []).map(cohort => [
         cohort.id,
@@ -185,24 +191,21 @@ export class MyAttemptsPageComponent {
         number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
         date:
           date && !Number.isNaN(date.getTime())
-            ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                date,
-              )
+            ? this.regionalFormat.dateTime(date)
             : this.i18n.t('myAttempts.notAvailable'),
         status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
         score:
           detail.effectiveScore === null
             ? this.i18n.t('myAttempts.pendingScore')
-            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                detail.effectiveScore,
-              ),
+            : this.regionalFormat.number(detail.effectiveScore, '1.0-2'),
         originalScore:
           detail.score === null
             ? this.i18n.t('myAttempts.pendingScore')
-            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(detail.score),
+            : this.regionalFormat.number(detail.score, '1.0-2'),
         late: detail.late,
         actionUrl: action?.url ?? null,
         actionChallengeId: action?.queryParams?.['challengeId'] ?? null,
+        actionCourseId: action?.queryParams?.['courseId'] ?? null,
         action: action ? this.i18n.t(action.key) : null,
         actionLabel: action
           ? this.i18n.t('myAttempts.actionNamed', {
@@ -216,8 +219,8 @@ export class MyAttemptsPageComponent {
   });
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.roadmapReturn.parents());
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
-    afterNextRender(() => this.heading().nativeElement.focus());
   }
 
   onSearchChange(value: string): void {
@@ -279,7 +282,9 @@ export class MyAttemptsPageComponent {
         queryParamsHandling: 'merge',
         queryParams: { page: page || null },
       })
-      .then(() => this.heading().nativeElement.focus());
+      .then(() =>
+        this.host.nativeElement.querySelector<HTMLElement>('app-page generic-title')?.focus(),
+      );
   }
 
   setPageSize(size: number): void {

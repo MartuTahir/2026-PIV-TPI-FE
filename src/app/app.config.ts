@@ -11,8 +11,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 
 import { firstValueFrom } from 'rxjs';
 
-import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
-import { AccentService } from './core/accent/accent.service';
+import { AccentService, AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { VisionService } from './core/a11y/vision.service';
 import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { FaviconService } from './core/services/favicon.service';
@@ -57,6 +56,8 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    // Creates SystemSettingsService at boot (it injects it), so SYS-01..08 are requested as soon as
+    // the session is restored and every date uses them; it does not wait for them.
     provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },

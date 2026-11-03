@@ -59,6 +59,19 @@ export class MultiSelectDropdownComponent {
   /** Text of the trigger when nothing is selected. */
   readonly emptyLabel = input('Todos');
 
+  /**
+   * The trigger names what is chosen instead of counting it, for a form field where the choice
+   * itself is the value (a filter keeps the count).
+   */
+  readonly showNames = input(false);
+
+  /**
+   * One choice instead of many: the options are radios without "select all" or "clear", picking
+   * one closes the popover, and the trigger shows its label. Lets a single-choice filter (a
+   * period) look like the multi-select ones beside it.
+   */
+  readonly single = input(false);
+
   /** Emitted with the full selection every time a checkbox changes. */
   readonly selectionChange = output<string[]>();
 
@@ -83,6 +96,16 @@ export class MultiSelectDropdownComponent {
     const count = this.selected().length;
     if (count === 0) {
       return this.emptyLabel();
+    }
+    if (this.showNames() || this.single()) {
+      const labels = new Map(
+        this.viewGroups().flatMap(group =>
+          group.options.map(option => [option.value, option.label]),
+        ),
+      );
+      return this.selected()
+        .map(value => labels.get(value) ?? value)
+        .join(', ');
     }
     return `${count} seleccionado${count === 1 ? '' : 's'} de ${this.allValues().length}`;
   });
@@ -126,6 +149,12 @@ export class MultiSelectDropdownComponent {
   }
 
   toggle(value: string): void {
+    if (this.single()) {
+      this.selectionChange.emit([value]);
+      this.isOpen.set(false);
+      this.trigger()?.nativeElement.focus();
+      return;
+    }
     const current = this.selected();
     this.selectionChange.emit(
       current.includes(value) ? current.filter(v => v !== value) : [...current, value],

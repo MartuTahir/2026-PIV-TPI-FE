@@ -10,15 +10,17 @@
   margin-left: var(--space-1);
 }
 
+/* Six filters in two even rows, so "from" and "to" stay side by side. */
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
   align-items: end;
   margin-bottom: var(--space-3);
 }
 
 .clear {
+  grid-column: 1 / -1;
   justify-self: start;
 }
 
@@ -74,7 +76,18 @@
 
 /* Narrow screens: the tag over the text, the date under it. */
 @media (width <= 48rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .event {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Too narrow for two date fields side by side. */
+@media (width <= 30rem) {
+  .filters {
     grid-template-columns: minmax(0, 1fr);
   }
 }

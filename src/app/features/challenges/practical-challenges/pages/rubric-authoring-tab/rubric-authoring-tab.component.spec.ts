@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { MandatoryConditionsPanelComponent } from '../../ui/mandatory-conditions-panel/mandatory-conditions-panel.component';
 
 import { of, throwError } from 'rxjs';
 import { afterEach, vi } from 'vitest';
@@ -645,18 +646,29 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.saveChanges();
 
       expect(fixture.componentInstance.validation().status).toBe('invalid');
-      expect(toast.error.mock.calls.length).toBe(1);
+      // The marks and the summary on the rubric are the one message.
+      expect(toast.error.mock.calls.length).toBe(0);
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
-    it('reads the stored rubric again and warns when it changed meanwhile', () => {
+    it('lets the teacher choose between the current rubric and the edits when it changed meanwhile', () => {
       edit();
       api.saveDocument.mockReturnValue(throwError(() => new RubricWriteError(409, 'conflict')));
 
       fixture.componentInstance.saveChanges();
+      fixture.detectChanges();
+
+      // The edits are not dropped by reading the rubric again on its own.
+      expect(api.document.reload.mock.calls.length).toBe(0);
+      expect(fixture.componentInstance.conflictNotice()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'La rúbrica cambió mientras la editabas',
+      );
+
+      fixture.componentInstance.loadCurrentRubric();
 
       expect(api.document.reload.mock.calls.length).toBe(1);
-      expect(toast.warning.mock.calls.length).toBe(1);
+      expect(fixture.componentInstance.conflictNotice()).toBe(false);
     });
 
     describe('save errors never show the backend text (UUID-010)', () => {
@@ -757,9 +769,10 @@ describe('RubricAuthoringTabComponent', () => {
           ]),
         );
 
-        expect(toast.error).toHaveBeenCalledWith(
-          'La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.',
-        );
+        // The problems are marked on the rubric and summarized there: no toast repeats them.
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.validation().status).toBe('invalid');
+        expect(fixture.componentInstance.saveFailureInline()).toBe(true);
         expect(shown()).not.toContain('RUBRIC_UNKNOWN_VALUE');
       });
     });
@@ -1343,6 +1356,76 @@ describe('RubricAuthoringTabComponent', () => {
       });
     });
   });
+  describe('mandatory conditions', () => {
+    const panel = (): MandatoryConditionsPanelComponent | null =>
+      (
+        fixture.debugElement.query(By.directive(MandatoryConditionsPanelComponent)) as {
+          componentInstance: MandatoryConditionsPanelComponent;
+        } | null
+      )?.componentInstance ?? null;
+
+    const withType = (type: string | undefined): void => {
+      render();
+      fixture.componentRef.setInput('challengeType', type);
+      fixture.detectChanges();
+    };
+
+    it('shows the panel for bug fixing and keeps every control of the rubric', () => {
+      withType('BUG_FIXING');
+
+      expect(panel()?.kind()).toBe('BUG_FIXING');
+      expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+    });
+
+    it('shows the panel for refactoring', () => {
+      withType('REFACTORING');
+
+      expect(panel()?.kind()).toBe('REFACTORING');
+    });
+
+    it('shows no panel for any other type, nor when the type is unknown', () => {
+      for (const type of ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'SQL', 'refactoring', undefined]) {
+        withType(type);
+        expect(panel()).toBeNull();
+        expect(host().querySelector('app-mandatory-conditions-panel')).toBeNull();
+      }
+    });
+
+    it('places the panel above the rubric editor', () => {
+      withType('BUG_FIXING');
+
+      const panelNode = host().querySelector('app-mandatory-conditions-panel');
+      const editorNode = host().querySelector('app-rubric-editor');
+      expect(panelNode).not.toBeNull();
+      expect(editorNode).not.toBeNull();
+      expect(
+        panelNode!.compareDocumentPosition(editorNode!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('forwards the reference run and the thresholds the page reports', () => {
+      withType('REFACTORING');
+      fixture.componentRef.setInput('referenceRun', 'stale');
+      fixture.componentRef.setInput('minComplexityImprovementPct', 10);
+      fixture.componentRef.setInput('maxStyleRegressionPct', 0);
+      fixture.detectChanges();
+
+      expect(panel()?.referenceRun()).toBe('stale');
+      expect(panel()?.minComplexityImprovementPct()).toBe(10);
+      expect(panel()?.maxStyleRegressionPct()).toBe(0);
+    });
+
+    it('asks the page to open the policy editor', () => {
+      let opened = 0;
+      withType('REFACTORING');
+      fixture.componentInstance.editPolicy.subscribe(() => (opened += 1));
+
+      host().querySelector<HTMLButtonElement>('app-mandatory-conditions-panel button')!.click();
+
+      expect(opened).toBe(1);
+    });
+  });
+
   describe('evaluation plan layout', () => {
     it('keeps the evaluator switch above the editor, outside its sidebar', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
@@ -1475,6 +1558,25 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
       .componentInstance as GradingPlanTabComponent;
 
     expect(planTab.challengeType()).toBe('REFACTORING');
+  });
+
+  it('shows the mandatory conditions above the plan for the two types that have them', () => {
+    const panelOf = (): MandatoryConditionsPanelComponent | undefined =>
+      fixture.debugElement.query(By.directive(MandatoryConditionsPanelComponent))
+        ?.componentInstance as MandatoryConditionsPanelComponent | undefined;
+
+    for (const type of ['BUG_FIXING', 'REFACTORING'] as const) {
+      fixture.componentRef.setInput('challengeType', type);
+      fixture.detectChanges();
+      expect(panelOf()?.kind()).toBe(type);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-plan-tab'),
+      ).not.toBeNull();
+    }
+
+    fixture.componentRef.setInput('challengeType', 'SQL');
+    fixture.detectChanges();
+    expect(panelOf()).toBeUndefined();
   });
 
   it('keeps the public API the page header uses, answered by the plan', () => {

@@ -74,12 +74,19 @@ export class QuizScoreFooterComponent {
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
+  /**
+   * Question pool: each student gets some of the questions, in their own order. The order switch and
+   * the even split have nothing left to do, so they go away.
+   */
+  readonly drawMode = input(false);
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);
   /** The question the reason talks about, to jump to it; null when it is about the whole quiz. */
   readonly blockedPosition = input<number | null>(null);
   readonly submitError = input<string | null>(null);
+  /** Leaves out «Revisar y guardar»: a page that embeds the composer reviews and saves it itself. */
+  readonly reviewHidden = input(false);
 
   /**
    * The bar's colour follows how much of the full score is given out: under half it is red, up to

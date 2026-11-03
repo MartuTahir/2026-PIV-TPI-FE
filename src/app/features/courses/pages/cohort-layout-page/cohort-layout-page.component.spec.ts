@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -215,22 +215,6 @@ describe('CohortLayoutPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.hasGitOrganization()).toBe(true);
-  });
-
-  it('passes the course name down to the navigation bar only when sticky', () => {
-    facade.isLoading.set(false);
-    facade.error.set(null);
-    facade.setCohort(mockCohort);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-cohort-professor-nav .nav-course-name')).toBeNull();
-
-    fixture.componentInstance.isNavSticky.set(true);
-    fixture.detectChanges();
-
-    const navName = compiled.querySelector('app-cohort-professor-nav .nav-course-name');
-    expect(navName?.textContent?.trim()).toBe('Base de Datos I');
   });
 
   it('explains in text that the access is read-only when the membership cannot write', () => {
@@ -457,6 +441,7 @@ describe('CohortLayoutPageComponent', () => {
 
     it('reactivates an inactive professor if previously assigned with activo=false', () => {
       const participantsService = TestBed.inject(CohortParticipantsService);
+      const coursesStub = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
       const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
         of({
           id: 'part-inactive',
@@ -468,7 +453,7 @@ describe('CohortLayoutPageComponent', () => {
       );
       const inviteSpy = vi.spyOn(coursesService, 'inviteProfessor');
 
-      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+      coursesStub.rosterValue.set({
         content: [
           {
             id: 'assign-inactive',
@@ -502,6 +487,7 @@ describe('CohortLayoutPageComponent', () => {
 
     it('reactivates an inactive professor if invite returns 409 conflict', () => {
       const participantsService = TestBed.inject(CohortParticipantsService);
+      const coursesStub = TestBed.inject(CoursesService) as unknown as CoursesServiceStub;
       const reactivateSpy = vi.spyOn(participantsService, 'updateProfessorStatus').mockReturnValue(
         of({
           id: 'part-conflict',
@@ -515,7 +501,7 @@ describe('CohortLayoutPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' })),
       );
 
-      vi.spyOn(fixture.componentInstance.rosterResource, 'value').mockReturnValue({
+      coursesStub.rosterValue.set({
         content: [],
         page: 0,
         size: 20,

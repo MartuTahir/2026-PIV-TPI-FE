@@ -29,8 +29,19 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <generic-card padding="sm" class="course-card-wrapper" [class.is-active-cohort]="active()">
-      <article class="sidebar-course-card" [attr.aria-current]="active() ? 'true' : null">
+    <generic-card
+      padding="sm"
+      class="course-card-wrapper"
+      [class.is-active-cohort]="active()"
+      (click)="onCardClick($event)"
+    >
+      <article
+        class="sidebar-course-card"
+        [attr.aria-current]="active() ? 'true' : null"
+        tabindex="0"
+        (keydown.enter)="onCardEnter($event)"
+        (keydown.space)="onCardEnter($event)"
+      >
         <header class="card-header">
           <div class="card-title-wrap">
             @if (course().color) {
@@ -121,7 +132,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
             genericButton
             variant="secondary"
             size="sm"
-            [routerLink]="['/ranking', course().id]"
+            [routerLink]="['/courses', course().id, 'ranking']"
             [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
           >
             <generic-icon name="trophy" [size]="16" />
@@ -156,5 +167,23 @@ export class HarborCourseCardComponent {
 
   formatCoins(coins?: number): string {
     return new Intl.NumberFormat().format(coins ?? 0);
+  }
+
+  /** The whole card opens the roadmap, except clicks on its own controls. */
+  protected onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    this.opened.emit(this.course().id);
+  }
+
+  protected onCardEnter(event: Event): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    event.preventDefault();
+    this.opened.emit(this.course().id);
   }
 }

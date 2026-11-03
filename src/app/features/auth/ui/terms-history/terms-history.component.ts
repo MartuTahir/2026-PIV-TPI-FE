@@ -26,6 +26,7 @@ import { Role } from '../../../../core/models/auth.model';
 import { TermsSectionChangeComponent } from '../terms-section-change/terms-section-change.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
 import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -53,6 +54,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     GenericSpinner,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
+    LegalTextComponent,
     TermsSectionChangeComponent,
     TPipe,
   ],

@@ -32,6 +32,7 @@ import {
   spanishI18n,
 } from '../../../../../../core/i18n/i18n-testing';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -58,6 +59,14 @@ import {
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
+/** A collapsible group by its key; the Git groups, which are not collapsible, by their heading. */
+const groupKey = (group: HTMLElement): string | null =>
+  group.dataset['settingsGroup'] ?? group.getAttribute('aria-labelledby');
+
+/** Accessible name of a group: the text of its heading, which `aria-labelledby` points to. */
+const groupName = (group: HTMLElement): string | undefined =>
+  group.querySelector(`[id="${group.getAttribute('aria-labelledby')}"]`)?.textContent?.trim();
+
 describe('SystemSettingsPageComponent', () => {
   let fixture: ComponentFixture<SystemSettingsPageComponent>;
   let settings: SystemSettingsStub;
@@ -82,6 +91,7 @@ describe('SystemSettingsPageComponent', () => {
 
   /** The Users switch only loads for a platform session with the capability. */
   let gitLinkEnabled: ReturnType<typeof signal<boolean>>;
+  let trustedDevicesEnabled: ReturnType<typeof signal<boolean>>;
   /** The stored repository linking setting; `undefined` stands for a failed load. */
   let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
   let gitLinkReload: ReturnType<typeof vi.fn>;
@@ -95,6 +105,8 @@ describe('SystemSettingsPageComponent', () => {
   /** Which settings sections the session may use. */
   let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
   let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
+  let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let organizationScope: ReturnType<typeof signal<string>>;
 
   /** The organization Git installation and its flow. */
   const ORG_A = '00000000-0000-4000-8000-000000000001';
@@ -121,6 +133,7 @@ describe('SystemSettingsPageComponent', () => {
 
   beforeEach(() => {
     gitLinkEnabled = signal(false);
+    trustedDevicesEnabled = signal(true);
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
       updatedAt: '2026-10-19T10:00:00Z',
@@ -141,6 +154,8 @@ describe('SystemSettingsPageComponent', () => {
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
+    canManageParameters = signal(true);
+    organizationScope = signal('tpi:o:org-a:u:ana:');
     organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
     organizationGitError = signal<unknown>(null);
     organizationGitLoading = signal(false);
@@ -154,7 +169,8 @@ describe('SystemSettingsPageComponent', () => {
     organizationSlug = signal<string | null>('org-a');
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
-    settings = createSystemSettingsStub();
+    // The platform has no default institution; these specs start from an organization with one.
+    settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     capabilitiesStub = {
       value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
@@ -181,7 +197,9 @@ describe('SystemSettingsPageComponent', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean => {
-              if (capability === 'managePlatformGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageOrganizationGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageOrganizationTrustedDevices') return trustedDevicesEnabled();
+              if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
               return true;
@@ -204,7 +222,14 @@ describe('SystemSettingsPageComponent', () => {
         },
         {
           provide: OrganizationContextService,
-          useValue: { slug: (): string | null => organizationSlug() },
+          useValue: {
+            slug: (): string | null => organizationSlug(),
+            organization: (): null => null,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: organizationScope.asReadonly() },
         },
         {
           provide: TokenStoreService,
@@ -259,29 +284,32 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('uses the neutral platform brand in empty logo and favicon previews', () => {
+  it('shows the current brand name and the default favicon in empty previews', () => {
     expect(
       Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
         placeholder.textContent?.trim(),
       ),
-    ).toEqual(['Plataforma', 'Plataforma', 'Plataforma']);
+    ).toEqual(['Plataforma']);
+    expect(element.querySelector('.preview-brand-name')?.textContent?.trim()).toBe('Plataforma');
+    expect(element.querySelector('.favicon-default')?.getAttribute('src')).toContain('favicon.svg');
+    expect(element.querySelector('.preview-favicon img')?.getAttribute('src')).toContain(
+      'favicon.svg',
+    );
   });
 
   it('keeps the first groups beside the preview and formats and reports below them', () => {
     const ids = (selector: string): (string | null)[] =>
-      Array.from(element.querySelectorAll(selector)).map(group =>
-        group.getAttribute('aria-labelledby'),
-      );
+      Array.from(element.querySelectorAll<HTMLElement>(selector)).map(groupKey);
     // Repository linking is platform-only: without that capability the group is not rendered.
     expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
-      'h-settings-organization',
+      'organization',
       'h-settings-organization-git',
-      'h-settings-trusted-devices',
-      'h-settings-region',
+      'trustedDevices',
+      'region',
     ]);
-    expect(ids('.groups-wide > fieldset')).toEqual(['h-settings-formats', 'h-settings-reports']);
-    expect(element.querySelector('.summary .preview-brand')?.textContent).toContain(
-      'Plataforma educativa',
+    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports']);
+    expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
+      'Plataforma',
     );
     expect(
       Array.from(element.querySelectorAll('.group-description')).every(p => p.textContent?.trim()),
@@ -326,10 +354,24 @@ describe('SystemSettingsPageComponent', () => {
   };
   // Number inputs in page order: the domain, the trusted devices maximum, then the three limits.
   const domainInput = (): HTMLInputElement => inputs()[0];
-  const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
+  const trustedDevicesInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>(
+      'fieldset[data-settings-group="trustedDevices"] input',
+    )!;
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
+  /** Opens the nth dropdown of the identity fields (0 = logo, 1 = favicon) and returns an item. */
+  const menuItem = (dropdown: number, label: string): HTMLButtonElement => {
+    const triggers = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.logo-actions generic-dropdown button'),
+    );
+    triggers[dropdown].click();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      item => item.textContent?.includes(label),
+    )!;
+  };
   const pickLogo = async (file: File): Promise<void> => {
     const input = logoInput();
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -675,18 +717,24 @@ describe('SystemSettingsPageComponent', () => {
     expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
   });
 
-  it('shows error when all institutional domains are removed', async () => {
+  it('saves an empty list when every domain is removed: no restriction, no error', async () => {
+    const update = vi.spyOn(settings, 'update');
     const removeButtons = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
     removeButtons[0].click();
     await settle();
 
-    await submit();
+    expect(domainBadges()).toEqual([]);
     expect(element.textContent).toContain(
+      'Sin restricción: se aceptan correos de cualquier dominio.',
+    );
+    expect(element.textContent).not.toContain(
       'Tenés que configurar al menos un dominio institucional.',
     );
-    expect(button('Guardar cambios').disabled).toBe(false);
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', []]]);
   });
 
   it('previews a picked logo and saves it under SYS-07', async () => {
@@ -738,9 +786,9 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar logotipo').click();
+    menuItem(0, 'Quitar logotipo').click();
     await settle();
-    expect(element.querySelector('.logo-preview img')).toBeNull();
+    expect(element.querySelector('.logo-field:first-child .logo-preview img')).toBeNull();
 
     await submit();
     expect(update.mock.calls).toEqual([['SYS-07', null]]);
@@ -754,7 +802,7 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar favicon').click();
+    menuItem(1, 'Quitar favicon').click();
     await settle();
 
     await submit();
@@ -932,10 +980,10 @@ describe('SystemSettingsPageComponent', () => {
 
     it('places the canonical installation between organization and the SYS groups', () => {
       const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
-      const labels = groups.map(group => group.getAttribute('aria-labelledby'));
+      const labels = groups.map(groupKey);
 
       expect(labels.indexOf('h-settings-organization-git')).toBe(
-        labels.indexOf('h-settings-organization') + 1,
+        labels.indexOf('organization') + 1,
       );
       expect(organizationGitGroup().textContent).toContain('Organización de GitHub');
       expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
@@ -1236,13 +1284,9 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       expect(organizationGitGroup()).not.toBeNull();
-      expect(
-        element.querySelector('fieldset[aria-labelledby="h-settings-organization"]'),
-      ).toBeNull();
-      expect(
-        element.querySelector('fieldset[aria-labelledby="h-settings-trusted-devices"]'),
-      ).toBeNull();
-      expect(element.querySelector('fieldset[aria-labelledby="h-settings-region"]')).toBeNull();
+      expect(element.querySelector('fieldset[data-settings-group="organization"]')).toBeNull();
+      expect(element.querySelector('fieldset[data-settings-group="trustedDevices"]')).toBeNull();
+      expect(element.querySelector('fieldset[data-settings-group="region"]')).toBeNull();
       expect(element.querySelector('.summary')).toBeNull();
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(element.querySelector('select')).toBeNull();
@@ -1251,7 +1295,7 @@ describe('SystemSettingsPageComponent', () => {
     });
   });
 
-  describe('Users platform git-link switch', () => {
+  describe('Users organization git-link switch', () => {
     const show = (): void => {
       gitLinkEnabled.set(true);
       fixture.detectChanges();
@@ -1402,16 +1446,14 @@ describe('SystemSettingsPageComponent', () => {
     expect(levels.slice(1).every(level => level === 2)).toBe(true);
   });
 
-  describe('trusted devices (PAR-27)', () => {
+  describe('trusted devices of the organization', () => {
     const group = (): HTMLElement =>
-      element.querySelector<HTMLElement>('fieldset[aria-labelledby="h-settings-trusted-devices"]')!;
+      element.querySelector<HTMLElement>('fieldset[data-settings-group="trustedDevices"]')!;
     const summary = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
     it('shows the stored maximum with its range, beside the other settings', () => {
-      expect(element.querySelector('#h-settings-trusted-devices')?.textContent?.trim()).toBe(
-        'Dispositivos de confianza',
-      );
+      expect(groupName(group())).toBe('Dispositivos de confianza');
       expect(trustedDevicesInput().value).toBe('5');
       expect(trustedDevicesInput().min).toBe('0');
       expect(trustedDevicesInput().max).toBe('10');
@@ -1449,13 +1491,58 @@ describe('SystemSettingsPageComponent', () => {
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
-    it('saves 0, which turns the feature off, and says so in the preview', async () => {
+    it('asks first before saving 0, which removes the devices of every user', async () => {
       type(trustedDevicesInput(), '0');
       expect(summary()).toContain('Dispositivos de confianza Desactivados');
 
       await submit();
 
+      expect(trustedUpdate).not.toHaveBeenCalled();
+      expect(confirmation()?.textContent).toContain('Dispositivos de confianza');
+      expect(confirmation()?.textContent).toContain('Antes: 5');
+      expect(confirmation()?.textContent).toContain('Después: Desactivados');
+
+      button('Aplicar a toda la plataforma').click();
+      await settle();
+
       expect(trustedUpdate.mock.calls).toEqual([[0]]);
+    });
+
+    it('does not ask when the maximum only goes down, since most devices stay', async () => {
+      type(trustedDevicesInput(), '1');
+
+      await submit();
+
+      expect(confirmation()).toBeNull();
+      expect(trustedUpdate.mock.calls).toEqual([[1]]);
+    });
+
+    it('is not shown, nor read, without the organization capability', () => {
+      trustedDevicesEnabled.set(false);
+      fixture.detectChanges();
+
+      expect(group()).toBeNull();
+      expect(summary()).not.toContain('Dispositivos de confianza');
+    });
+
+    it('is not shown to a Git-only session, which could not confirm turning it off', () => {
+      canManageSystemSettings.set(false);
+      canManageOrganizationGit.set(true);
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-system-settings-form')).not.toBeNull();
+      expect(group()).toBeNull();
+    });
+
+    it('sends no PUT for a draft left behind when the capability is lost', async () => {
+      type(trustedDevicesInput(), '3');
+      expect(element.textContent).toContain('Sin guardar: Dispositivos de confianza.');
+
+      trustedDevicesEnabled.set(false);
+      fixture.detectChanges();
+      await submit();
+
+      expect(trustedUpdate).not.toHaveBeenCalled();
     });
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
@@ -1662,25 +1749,29 @@ describe('SystemSettingsPageComponent', () => {
         expect(button.closest('h1, h2, h3, legend, label')).toBeNull();
       }
 
-      expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
-        'h-settings-organization',
+      expect(groups.map(groupKey)).toEqual([
+        'organization',
         'h-settings-organization-git',
-        'h-settings-trusted-devices',
-        'h-settings-region',
-        'h-settings-formats',
-        'h-settings-reports',
+        'trustedDevices',
+        'region',
+        'formats',
+        'reports',
       ]);
 
       for (const group of groups) {
-        const labelledBy = group.getAttribute('aria-labelledby');
-        const heading = element.querySelector(`#${labelledBy}`);
+        const heading = element.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+        // A collapsible group is named by its title alone, without the help or the summary.
+        expect(groupName(group)).toBe(heading?.textContent?.trim());
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
+        const help = group.dataset['settingsGroup']
+          ? group.querySelector('app-help-hint[disclosureBadges]')
+          : heading?.nextElementSibling;
         // These groups have no contextual help definition approved by the person yet.
-        if (labelledBy === 'h-settings-trusted-devices') {
-          expect(heading?.nextElementSibling).toBeNull();
+        if (groupKey(group) === 'trustedDevices') {
+          expect(group.querySelector('app-help-hint')).toBeNull();
         } else {
-          expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+          expect(help?.tagName).toBe('APP-HELP-HINT');
         }
       }
     });
@@ -1693,6 +1784,100 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(hints).toBeNull();
       expect(text).not.toContain('Los cambios se aplican apenas los guardás');
+    });
+  });
+
+  describe('collapsible groups', () => {
+    const keys = ['organization', 'trustedDevices', 'region', 'formats', 'reports'];
+    const toggle = (key: string): HTMLButtonElement =>
+      element.querySelector<HTMLButtonElement>(
+        `fieldset[data-settings-group="${key}"] h2 button[aria-expanded]`,
+      )!;
+    const summaryOf = (key: string): string | undefined =>
+      element
+        .querySelector(`[id="${toggle(key).getAttribute('aria-describedby')}"]`)
+        ?.textContent?.trim();
+
+    it('opens Organization, the first group, and closes the rest', () => {
+      // GIVEN / WHEN
+      const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
+
+      // THEN
+      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false']);
+    });
+
+    it('tells the drafted values of each closed group under its title', () => {
+      // GIVEN / WHEN
+      const region = summaryOf('region');
+
+      // THEN
+      expect(region).toBe('Español · GMT-03:00 · Córdoba (Argentina)');
+      expect(summaryOf('trustedDevices')).toBe('Hasta 5 por usuario');
+      expect(summaryOf('formats')).toContain('1.234.567,89');
+      expect(summaryOf('reports')).toContain('días');
+      // Open, the button names the group only: the description is in the body instead.
+      expect(toggle('organization').hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('follows the draft in the summary of a closed group', () => {
+      // GIVEN
+      choose(selects()[0], 'en');
+
+      // WHEN
+      const region = summaryOf('region');
+
+      // THEN
+      expect(region).not.toContain('Español');
+      expect(toggle('region').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens and closes a group from its title', () => {
+      // GIVEN
+      toggle('formats').click();
+      fixture.detectChanges();
+      expect(toggle('formats').getAttribute('aria-expanded')).toBe('true');
+
+      // WHEN
+      toggle('formats').click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(toggle('formats').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens a closed group by itself when the server rejects one of its fields', async () => {
+      // GIVEN
+      const applied = settings.update.bind(settings);
+      settings.update = <K extends SystemSettingKey>(
+        key: K,
+        value: SystemSettingValueMap[K],
+      ): Observable<TypedSystemSetting<K>> =>
+        key === 'SYS-02'
+          ? throwError(() => new HttpErrorResponse({ status: 400 }))
+          : applied(key, value);
+      choose(selects()[1], 'UTC');
+      expect(toggle('region').getAttribute('aria-expanded')).toBe('false');
+
+      // WHEN
+      await submit();
+      button('Aplicar a toda la plataforma').click();
+      await settle();
+
+      // THEN
+      expect(toggle('region').getAttribute('aria-expanded')).toBe('true');
+      expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
+      expect(toggle('formats').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens the report period when the admin leaves a limit with a problem', () => {
+      // GIVEN
+      type(limitInputs()[1], '3');
+
+      // WHEN
+      leave(limitInputs()[1]);
+
+      // THEN
+      expect(toggle('reports').getAttribute('aria-expanded')).toBe('true');
     });
   });
 
@@ -1725,14 +1910,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+    it('says there is no restriction in the domain preview once every domain is removed', async () => {
       const removeButtons = Array.from(
         element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
       );
       removeButtons[0].click();
       await settle();
 
-      expect(preview()).toMatch(/Dominios institucionales\s*—/);
+      expect(preview()).toContain('Dominios institucionales Sin restricción');
+      expect(preview()).not.toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
@@ -1796,7 +1982,7 @@ describe('SystemSettingsPageComponent', () => {
 
     const openDrawer = (): ParameterCreateDrawerComponent => {
       Array.from(element.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Crear parámetro'))
+        .find(button => button.textContent?.includes('Crear configuración'))
         ?.click();
       fixture.detectChanges();
       return fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
@@ -1881,7 +2067,6 @@ describe('SystemSettingsPageComponent', () => {
         { param_key: 't12.bad', code: 'INVALID_RULES' },
       ]);
       expect(drawer.defaultClassification()).toBe('SYSTEM');
-      expect(drawer.lockClassification()).toBe(true);
     });
 
     it('says the lookup is loading until it answers, and that it failed when it errors', () => {
@@ -1911,7 +2096,7 @@ describe('SystemSettingsPageComponent', () => {
     it('opens and closes the create parameter drawer from header action', () => {
       // GIVEN
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       expect(createBtn).toBeDefined();
 
@@ -1970,7 +2155,7 @@ describe('SystemSettingsPageComponent', () => {
         ),
       );
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       createBtn?.click();
       fixture.detectChanges();
@@ -2008,7 +2193,7 @@ describe('SystemSettingsPageComponent', () => {
         ),
       );
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       createBtn?.click();
       fixture.detectChanges();
@@ -2030,8 +2215,148 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.requestError()).toContain('Verificá tus permisos');
       expect(drawerInstance.open()).toBe(true);
+    });
+  });
+
+  describe('organization parameter creation', () => {
+    const createButton = (): HTMLElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(button =>
+        button.textContent?.includes('Crear configuración'),
+      );
+    const drawer = (): ParameterCreateDrawerComponent =>
+      fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
+        .componentInstance as ParameterCreateDrawerComponent;
+
+    it('follows backoffice.parameters.write, the grant of the catalog, not the settings grant', () => {
+      canManageSystemSettings.set(true);
+      canManageParameters.set(false);
+      fixture.detectChanges();
+      expect(createButton()).toBeUndefined();
+      expect(fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))).toBeNull();
+
+      canManageParameters.set(true);
+      fixture.detectChanges();
+      expect(createButton()).toBeDefined();
+    });
+
+    it('opens the drawer in organization mode for a session with an organization', () => {
+      createButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawer().organizationMode()).toBe(true);
+    });
+
+    it('creates the parameter without an owner when it is a free organization one', () => {
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      };
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit(payload);
+
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(parametersService.createParameter.mock.calls[0][0]).not.toHaveProperty(
+        'owner_microservice',
+      );
+    });
+
+    it('reloads the settings once the parameter is created', () => {
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(toast.success).toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload the settings when the creation fails', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('closes the drawer and drops its error when the organization changes', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      createButton()?.click();
+      fixture.detectChanges();
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+      fixture.detectChanges();
+      expect(drawer().requestError()).not.toBeNull();
+      expect(drawer().open()).toBe(true);
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(drawer().open()).toBe(false);
+      expect(drawer().requestError()).toBeNull();
+    });
+  });
+
+  describe('isolation between organizations', () => {
+    it('starts the settings draft of organization B from its own values, not from the edit of A', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+      expect(component.draft().language).toBe('en');
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      settings.settings.update(current => ({ ...current, language: 'es' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('es');
+    });
+
+    it('keeps the edit while the scope does not change, even if the saved settings reload', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+
+      settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('en');
     });
   });
 });

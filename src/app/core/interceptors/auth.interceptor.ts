@@ -26,16 +26,23 @@ import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 import { announceGate } from '../guards/gates.guard';
-import { organizationLoginTree } from '../organization/organization-route.util';
+import {
+  organizationLoginTree,
+  organizationPathPrefix,
+} from '../organization/organization-route.util';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
 import { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
 export { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
-/** Types the component itself is expected to show inline (form errors, countdowns). */
+/**
+ * Types only the screen that asked can explain (a specific flow's codes). The generic ones that any
+ * request can get (`validation`, `access-denied`, `too-many-attempts`) are not here: they are
+ * toasted unless the request carries `skipErrorToast()`, so a screen that shows them itself says so
+ * and one that does not still tells the person something.
+ */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
-  'validation',
   'whitelist-request-expired',
   'invalid-code',
   'invalid-credentials',
@@ -45,13 +52,11 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'already-registered-other-role',
   'last-admin',
   'invalid-transition',
-  'too-many-attempts',
   'duplicate-legajo',
   'duplicate-roster-entry',
   'invalid-invitation',
   'invitation-locked',
   'course-unavailable',
-  'access-denied',
   'invalid-audience',
   'route-not-found',
   'email-not-whitelisted',
@@ -67,6 +72,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'provider-invalid-identity',
   'secondary-email-taken',
   'institutional-email',
+  'same-as-main-email',
   'secondary-already-verified',
   'secondary-not-found',
   'pending-mismatch',
@@ -167,7 +173,11 @@ const SIGN_IN_FLOW_PATHS: readonly string[] = [
 ];
 
 function onSignInFlowPage(url: string): boolean {
-  const path = url.split(/[?#]/)[0];
+  const fullPath = url.split(/[?#]/)[0] ?? '';
+  // The same screens live under `/o/<slug>` and `/platform`: compare them without that prefix.
+  const prefix =
+    organizationPathPrefix(fullPath) || (fullPath.startsWith('/platform/') ? '/platform' : '');
+  const path = fullPath.slice(prefix.length);
   return SIGN_IN_FLOW_PATHS.some(base => path === base || path.startsWith(`${base}/`));
 }
 
@@ -228,6 +238,9 @@ function readProblemBody(body: unknown): unknown {
  * uncertain state the caller must present, never a silent second POST.
  */
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
+
+/** Longest wait the automatic 503 retry will honour, in seconds. */
+export const MAX_RETRY_AFTER_SECONDS = 30;
 
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
@@ -349,7 +362,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     switch (slug) {
       case 'session-closed':
       case 'session-superseded':
-      case 'not-authenticated': {
+      case 'not-authenticated':
+      case 'account-suspended': {
+        // A suspension ends the session like a closed one: straight to the login with its own
+        // notice, never through the account-pending screen. On the login page itself the screen
+        // shows the refusal inline.
         const url = currentUrl();
         const organizationSlug = activeOrganizationSlug();
         const loginTree = organizationLoginTree(router, url, organizationSlug, slug);
@@ -403,13 +420,23 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           !isPlatformNamespace(router) &&
           !currentPath.includes('/onboarding') &&
           !currentPath.endsWith('/accept-terms') &&
+          // The session is not loaded yet (a hard reload fires the shell's first calls before
+          // /me answers) or the person is still signing in: whether the terms or the onboarding
+          // come first is not known, so nothing is guessed here. gatesGuard decides once the
+          // claims are in hand.
+          tokenStore.claims() !== null &&
+          !isLoginPath(currentPath) &&
+          !onSignInFlowPage(currentPath) &&
           !onLinkCallback
         ) {
-          announceGate('/onboarding', toast, i18n);
+          // The gateway refuses everything while the onboarding is open, terms included, so the
+          // first refused call of an account that also owes the terms lands here: send it to the
+          // terms, which come first, not to the onboarding.
+          const screen = tokenStore.termsReacceptanceRequired() ? 'accept-terms' : 'onboarding';
+          const gate = `/${screen}` as const;
+          announceGate(gate, toast, i18n);
           void router.navigateByUrl(
-            activeOrganizationSlug() || isPlatformNamespace(router)
-              ? gateTree('onboarding')
-              : '/onboarding',
+            activeOrganizationSlug() || isPlatformNamespace(router) ? gateTree(screen) : gate,
           );
         }
         return throwError(() => apiError);
@@ -442,9 +469,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           return throwError(() => apiError);
         }
-        const rawRetry = error.headers.get('Retry-After');
-        const retryAfterSeconds =
-          rawRetry !== null && !isNaN(Number(rawRetry)) ? Math.max(0, Number(rawRetry)) : 1;
+        // The contract puts the wait in the body (`params.retryAfterSeconds`); the header is the
+        // fallback. The wait is capped: a service asking for an hour is retried after the cap
+        // instead of leaving the request hanging for an hour.
+        const bodyParam = apiError.params['retryAfterSeconds'];
+        const headerRaw = error.headers.get('Retry-After');
+        const bodyRetry = bodyParam === undefined ? Number.NaN : Number(bodyParam);
+        const headerRetry = headerRaw === null ? Number.NaN : Number(headerRaw);
+        const asked = Number.isFinite(bodyRetry)
+          ? Math.max(0, bodyRetry)
+          : Number.isFinite(headerRetry)
+            ? Math.max(0, headerRetry)
+            : 1;
+        const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
         const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>

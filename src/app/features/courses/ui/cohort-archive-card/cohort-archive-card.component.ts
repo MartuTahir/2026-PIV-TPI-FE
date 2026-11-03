@@ -19,7 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortStatus } from '../../data-access/course-cohort.models';
@@ -50,6 +50,7 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 })
 export class CohortArchiveCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Current lifecycle status of the cohort. */
   readonly status = input.required<CohortStatus>();
@@ -94,7 +95,7 @@ export class CohortArchiveCardComponent {
     return this.i18n.t('courses.archive.earlyWarning', { date: this.endDateLabel() });
   });
   readonly endDateLabel = computed(() => {
-    return formatIsoDay(this.endDate(), this.i18n.locale()) ?? this.endDate();
+    return this.regionalFormat.date(this.endDate(), 'UTC') || this.endDate();
   });
 
   openConfirmation(): void {

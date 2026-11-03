@@ -28,7 +28,7 @@ export const CHEST_RARITY_ORDER: readonly ChestRarity[] = CHEST_RARITIES;
 /** Period for the optional per-student purchase limit (ChestLimitPeriod). */
 export type ChestLimitPeriod = 'DAY' | 'WEEK' | 'COHORT';
 
-/** Kind of prize a chest can award (ChestRewardKind). Phase 1 only supports ITEM. */
+/** Kind of prize a chest can award (ChestRewardKind). `ITEM` and `COINS` (DEC-035 H6); `XP` is still rejected. */
 export type ChestRewardKind = 'ITEM' | 'COINS' | 'XP';
 
 /** Non-blocking warning codes emitted during chest evaluation (ChestWarningCode). */
@@ -73,14 +73,27 @@ export interface ChestWarning {
   readonly rarity?: ChestRarity | null;
 }
 
-/** Prize in a chest creation or update request (ChestPrizeRequestDto). */
+/**
+ * Prize in a chest creation or update request (ChestPrizeRequestDto).
+ * An `ITEM` prize names its `sourceOfferId`; a `COINS` prize carries `coinAmount` (1 to
+ * `MAX_CHEST_COIN_PRIZE` of `market-input-limits.ts`) and no offer (DEC-031, DEC-035 H6).
+ * `rewardKind` defaults to `ITEM`.
+ */
 export interface ChestPrizeRequest {
   readonly rewardKind?: ChestRewardKind;
   readonly sourceOfferId?: number;
+  readonly coinAmount?: number;
   readonly rarity?: ChestRarity;
 }
 
-/** Prize of a chest in the professor management view (ChestPrizeResponseDto). */
+/**
+ * Prize of a chest in the professor management view (ChestPrizeResponseDto).
+ * A `COINS` prize has no source offer nor item copy: `coinAmount` carries the amount and
+ * `itemValue` repeats it, while `sourceOfferId`, `itemType` and the item fields come as `null` and
+ * `name` is a Spanish label built by the backend (screens name it with `chestPrizeLabel`).
+ * `sourceOfferId` stays typed as an item's until the forms get their coins branch; check
+ * {@link isCoinsPrize} before reading it.
+ */
 export interface ChestPrizeResponse {
   readonly prizeId: number;
   readonly rewardKind: ChestRewardKind;
@@ -90,7 +103,9 @@ export interface ChestPrizeResponse {
   readonly probability: number;
   readonly sourceOfferId: number;
   readonly itemValue: number;
-  readonly itemType: ItemType;
+  /** Coins a `COINS` prize gives; `null` for an item prize. */
+  readonly coinAmount?: number | null;
+  readonly itemType?: ItemType | null;
   readonly name: string;
   readonly description?: string | null;
   readonly charges?: number | null;
@@ -113,6 +128,10 @@ export interface ChestRequest {
   readonly showProbabilities?: boolean;
   readonly rarityWeights?: ChestRarityWeights;
   readonly purchaseLimit?: ChestPurchaseLimit | null;
+  /** 1-based position in the kit's chest drawings; omitted keeps the stored one on edit. */
+  readonly iconShape?: number;
+  /** Omitted keeps the stored one on edit. */
+  readonly iconVariant?: string;
   readonly prizes: readonly ChestPrizeRequest[];
   /** Version read before editing; omitted when creating. */
   readonly version?: number;
@@ -129,6 +148,8 @@ export interface ChestResponse {
   readonly showProbabilities: boolean;
   readonly rarityWeights: ChestRarityWeights;
   readonly purchaseLimit?: ChestPurchaseLimit | null;
+  readonly iconShape?: number | null;
+  readonly iconVariant?: string | null;
   readonly prizes: readonly ChestPrizeResponse[];
   readonly warnings: readonly ChestWarning[];
   readonly createdAt: string;
@@ -149,14 +170,20 @@ export interface ChestStudentLimit {
   readonly remainingInPeriod: number;
 }
 
-/** Prize in a published chest as seen by a student (ChestStudentPrizeDto). */
+/**
+ * Prize in a published chest as seen by a student (ChestStudentPrizeDto).
+ * A `COINS` prize carries `coinAmount`, a `null` `itemType` and no `configuration` (see
+ * {@link isCoinsPrize}).
+ */
 export interface ChestStudentPrize {
   readonly prizeId: number;
   readonly rewardKind: ChestRewardKind;
   readonly rarity: ChestRarity;
   /** Probability percentage; absent when the professor chose to hide probabilities. */
   readonly probability?: number | null;
-  readonly itemType: ItemType;
+  /** Coins a `COINS` prize gives; `null` for an item prize. */
+  readonly coinAmount?: number | null;
+  readonly itemType?: ItemType | null;
   readonly name: string;
   readonly description?: string | null;
   readonly configuration?: BaseTemplateDefaultConfiguration | null;
@@ -173,6 +200,8 @@ export interface ChestStudentView {
   readonly coinPrice: number;
   readonly showProbabilities: boolean;
   readonly purchaseLimit?: ChestStudentLimit | null;
+  readonly iconShape?: number | null;
+  readonly iconVariant?: string | null;
   readonly prizes: readonly ChestStudentPrize[];
 }
 
@@ -196,14 +225,21 @@ export interface ChestPurchaseOrderResponse {
   readonly createdAt: string;
 }
 
-/** Drawn and awarded item prize for a chest purchase order (OrderChestRewardDto). */
+/**
+ * Prize drawn for a chest purchase order (OrderChestRewardDto). The backend omits null fields, so
+ * a `COINS` draw has no `itemType` nor item fields, and draws stored before coins prizes existed
+ * have no `rewardKind` and are items (see {@link isCoinsPrize}).
+ */
 export interface OrderChestReward {
   readonly rewardId: number;
   readonly chestId: number;
   readonly chestName: string;
   readonly rewardName: string;
   readonly rarity: ChestRarity;
-  readonly itemType: ItemType;
+  readonly rewardKind?: ChestRewardKind;
+  /** Coins of a `COINS` draw; absent for an item. */
+  readonly coinAmount?: number;
+  readonly itemType?: ItemType;
   readonly itemValue: number;
   readonly charges?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
@@ -250,6 +286,15 @@ export interface ChestOrderStatusEvent extends OrderStatusEvent {
   readonly params?: Readonly<Record<string, unknown>>;
   /** True when order is confirmed but reading the drawn prize failed after bounded retries. */
   readonly prizePending?: boolean;
+}
+
+/**
+ * Tells whether a chest prize gives coins instead of an item (DEC-031, DEC-035 H6). A prize
+ * without `rewardKind` is an item: that is the backend default and the shape of draws stored
+ * before coins prizes existed. Every screen decides between the item and the coins view with it.
+ */
+export function isCoinsPrize(prize: { readonly rewardKind?: ChestRewardKind | null }): boolean {
+  return prize.rewardKind === 'COINS';
 }
 
 /**

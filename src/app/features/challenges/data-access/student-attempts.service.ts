@@ -12,11 +12,12 @@ import {
   toArray,
 } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { courseAttemptsEndpoint } from './submission-tracking.models';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { paginateAll } from './paginate-all';
 import {
@@ -203,43 +204,47 @@ export class StudentAttemptsService {
    */
   getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
     const encodedId = encodeURIComponent(challengeId);
-    return this.httpService.get<unknown>(`/roadmap/challenges/${encodedId}/courses`).pipe(
-      switchMap(res => {
-        if (!Array.isArray(res)) {
-          throw new Error('Invalid challenge course assignments response');
-        }
-
-        const parsed: ChallengeCourseAssignment[] = [];
-        for (const item of res) {
-          const courseId = extractCourseId(item);
-          if (courseId !== '') {
-            parsed.push({ courseId });
+    // The attempts page shows a failed read itself (assignmentError); the course names are an
+    // extra whose failure leaves the bare ids, so neither raises a toast.
+    return this.httpService
+      .get<unknown>(`/roadmap/challenges/${encodedId}/courses`, { context: skipErrorToast() })
+      .pipe(
+        switchMap(res => {
+          if (!Array.isArray(res)) {
+            throw new Error('Invalid challenge course assignments response');
           }
-        }
 
-        if (parsed.length === 0) {
-          return of<ChallengeCourseAssignment[]>(parsed);
-        }
-
-        return this.coursesService.getMyCohorts().pipe(
-          map(cohorts => {
-            const nameMap = new Map<string, string>();
-            for (const cohort of cohorts) {
-              const baseName = cohort.courseBaseName?.trim();
-              if (baseName) {
-                nameMap.set(cohort.id, baseName);
-              }
+          const parsed: ChallengeCourseAssignment[] = [];
+          for (const item of res) {
+            const courseId = extractCourseId(item);
+            if (courseId !== '') {
+              parsed.push({ courseId });
             }
-            return parsed.map(assignment => {
-              const courseName = nameMap.get(assignment.courseId);
-              return courseName ? { ...assignment, courseName } : assignment;
-            });
-          }),
-          // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
-          catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
-        );
-      }),
-    );
+          }
+
+          if (parsed.length === 0) {
+            return of<ChallengeCourseAssignment[]>(parsed);
+          }
+
+          return this.coursesService.getMyCohorts(undefined, undefined, { quiet: true }).pipe(
+            map(cohorts => {
+              const nameMap = new Map<string, string>();
+              for (const cohort of cohorts) {
+                const baseName = cohort.courseBaseName?.trim();
+                if (baseName) {
+                  nameMap.set(cohort.id, baseName);
+                }
+              }
+              return parsed.map(assignment => {
+                const courseName = nameMap.get(assignment.courseId);
+                return courseName ? { ...assignment, courseName } : assignment;
+              });
+            }),
+            // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
+            catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
+          );
+        }),
+      );
   }
 
   /**
@@ -274,7 +279,7 @@ export class StudentAttemptsService {
           params.set('search', search);
         }
 
-        const endpoint = `/engine-challenge/courses/${encodeURIComponent(cId)}/challenges/${encodeURIComponent(chId)}/attempts`;
+        const endpoint = courseAttemptsEndpoint(cId, chId);
         return { url: `${endpoint}?${params.toString()}`, context };
       },
       { parse: parseAttemptsPage },
@@ -333,7 +338,8 @@ export class StudentAttemptsService {
     return from(studentIds).pipe(
       mergeMap(
         studentId =>
-          this.profileService.getPublicProfile(studentId).pipe(
+          // A missing profile only leaves the student unnamed: no toast per student.
+          this.profileService.getPublicProfile(studentId, { quiet: true }).pipe(
             map((profile): [string, PublicProfile | null] => [studentId, profile]),
             catchError((): Observable<[string, PublicProfile | null]> => of([studentId, null])),
           ),

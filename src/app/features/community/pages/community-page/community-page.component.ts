@@ -40,6 +40,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -50,7 +51,6 @@ import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-fo
 import { Forum, UpdateForumRequest, VoteValue } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/feed-filters';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
@@ -77,6 +77,7 @@ import {
   PostModerationPanelComponent,
 } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
+import { columnStickyTop } from './community-sticky-top';
 
 /** Width (rem) below which the page is one column. */
 const NARROW_REM = 48;
@@ -211,7 +212,6 @@ export class CommunityPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    bindCohortCrumb();
     afterNextRender(() => {
       // jsdom and old browsers: keep the wide layout.
       if (typeof ResizeObserver === 'undefined') return;
@@ -228,19 +228,26 @@ export class CommunityPageComponent {
         ),
       );
       const scrollport = scrollportOf(this.host.nativeElement);
+      // The community is a tab of the course: its tabs stick under the shell header, so the
+      // columns have to stick below them.
+      const courseNav = this.host.nativeElement
+        .closest('app-cohort-layout-page')
+        ?.querySelector<HTMLElement>('app-cohort-professor-nav');
       const updateStickyTops = (): void => {
         const view =
           scrollport === scrollport.ownerDocument.documentElement
             ? (scrollport.ownerDocument.defaultView?.innerHeight ?? 0)
             : scrollport.clientHeight;
+        const inset = stickyInsetOf(courseNav ?? null);
         for (const column of columns) {
-          const top = Math.min(rem, view - column.offsetHeight - rem);
+          const top = columnStickyTop({ view, columnHeight: column.offsetHeight, rem, inset });
           column.style.setProperty('--sticky-top', `${Math.round(top)}px`);
         }
       };
       const stickyObserver = new ResizeObserver(updateStickyTops);
       stickyObserver.observe(scrollport);
       for (const column of columns) stickyObserver.observe(column);
+      if (courseNav) stickyObserver.observe(courseNav);
       updateStickyTops();
       const observer = new ResizeObserver(([entry]) => {
         const width = entry.contentRect.width / rem;
@@ -291,7 +298,7 @@ export class CommunityPageComponent {
   /** A chip of the hero: drops that one filter and keeps the others. */
   removeFilter(filter: ActiveFilter): void {
     if (filter.kind === 'q') this.feed.setSearch('');
-    else if (filter.kind === 'tag') this.feed.clearTag();
+    else if (filter.kind === 'tag') this.feed.removeTag(filter.value);
     else this.feed.setStatus('all');
   }
 

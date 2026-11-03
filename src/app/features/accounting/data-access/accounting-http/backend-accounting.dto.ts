@@ -28,6 +28,16 @@ export type BackendChallengeScope = 'NO_EXAMS' | 'ALL' | 'PRACTICAL_ONLY' | 'THE
 export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUMED';
 
 /**
+ * Rows of the backpack (`EquipmentRow`, tpi-accounting#395). The row a unit is equipped in
+ * decides which challenges use it, so it is part of the contract and not a choice of this screen.
+ * This is the one place the third row is named.
+ */
+export const BACKEND_EQUIPMENT_ROWS = ['PRACTICAL', 'THEORETICAL', 'EXERCISES_ONLY'] as const;
+
+/** Row a unit is equipped in. */
+export type BackendEquipmentRow = (typeof BACKEND_EQUIPMENT_ROWS)[number];
+
+/**
  * One owned item instance (`InventoryItemResponse`). Each purchased unit is its own row.
  * `itemType` is an open catalog value such as `SHIELD`, `BOOST_XP`, `LIFE` or `LOOT_CHEST`.
  */
@@ -48,6 +58,8 @@ export interface BackendInventoryItem {
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
   remainingUses?: number;
+  /** Row the instance is equipped in; `null` when it is not equipped (tpi-accounting#395). */
+  equippedRow?: BackendEquipmentRow | null;
   // Sent by Accounting since tpi-accounting#390; null on items bought before it or without a choice.
   /** Icon shape the professor chose in Mercado (1 to 4 on a shield, 1 to 3 on a boost). */
   iconShape?: number | null;
@@ -82,6 +94,9 @@ export type BackendCoinMovementType =
   | 'AUCTION_WIN_DEBIT'
   | 'COLLECTIVE_PURCHASE_DEBIT'
   | 'COLLECTIVE_FORFEIT_DEBIT'
+  | 'CHALLENGE_ADJUSTMENT_CREDIT'
+  | 'CHALLENGE_ADJUSTMENT_DEBIT'
+  | 'CHEST_REWARD_CREDIT'
   | 'COINS_REVERSAL';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
@@ -104,7 +119,23 @@ export type BackendLifeMovementType =
   | 'CHALLENGE_DEDUCT'
   | 'CHALLENGE_RECOVERY_CREDIT'
   | 'LIFE_PURCHASE_CREDIT'
+  | 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT'
+  | 'CHALLENGE_LOSS_ADJUSTMENT_CREDIT'
+  | 'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT'
+  | 'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT'
   | 'LIFE_REVERSAL';
+
+/** Entries Accounting writes when a professor rectifies a grade, in either ledger. */
+export const GRADE_CORRECTION_TYPES: ReadonlySet<
+  BackendCoinMovementType | BackendLifeMovementType
+> = new Set<BackendCoinMovementType | BackendLifeMovementType>([
+  'CHALLENGE_ADJUSTMENT_CREDIT',
+  'CHALLENGE_ADJUSTMENT_DEBIT',
+  'CHALLENGE_LOSS_ADJUSTMENT_DEBIT',
+  'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
+  'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT',
+  'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT',
+]);
 
 /** One immutable lives ledger entry (`LivesLedgerEntryView`). */
 export interface BackendLivesMovement {
@@ -156,17 +187,24 @@ export interface BackendItemHistoryEntry {
   createdDatetime: string;
 }
 
+/** One instance of the selection and the row it goes in (`EquipSelectionItem`). */
+export interface BackendEquipSelectionItem {
+  itemInstanceId: string;
+  row: BackendEquipmentRow;
+}
+
 /**
  * Body of the equipment selection (`EquipSelectionRequest`): the complete selection, so what
- * is listed ends up EQUIPPED and what is equipped and not listed is unequipped. At most 50 ids.
+ * is listed ends up EQUIPPED in its row and what is equipped and not listed is unequipped. An
+ * equipped instance listed in another row moves without being unequipped. At most 50 items.
  */
 export interface BackendEquipSelectionRequest {
-  itemInstanceIds: string[];
+  items: BackendEquipSelectionItem[];
 }
 
 /** Why one selected instance could not be equipped (`ItemRejectionReason`). */
 export type BackendItemRejectionReason =
-  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED';
+  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED' | 'ROW_NOT_ALLOWED';
 
 /** One selected instance that could not be equipped (`RejectedItemView`). */
 export interface BackendRejectedItem {
@@ -181,6 +219,8 @@ export interface BackendRejectedItem {
 export interface BackendEquipSelection {
   /** Every instance that is EQUIPPED now, not only what this request turned on. */
   equipped: string[];
+  /** Row of every instance that is EQUIPPED now. */
+  items: BackendEquipSelectionItem[];
   /** Instances this request unequipped. */
   unequipped: string[];
   /** Selected instances that could not be equipped. */

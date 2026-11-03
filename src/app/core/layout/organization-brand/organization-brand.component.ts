@@ -51,10 +51,18 @@ export class OrganizationBrandComponent {
 
   /** The current logo to draw, or null when none is configured or it failed to load. */
   protected readonly logoUrl = computed(() => {
-    const logo = this.customBrand()
-      ? this.organizationLogoUrl()
-      : this.settings.settings().organizationLogo;
+    const logo = this.currentLogo();
     return logo && logo !== this.failedLogo() ? logo : null;
+  });
+
+  /** An organization's own logo wins; without one, the system-wide logo (SYS-07) applies. */
+  private readonly currentLogo = computed(() => {
+    const systemLogo = this.settings.settings().organizationLogo;
+    if (!this.customBrand()) return systemLogo;
+    // An empty string is "no logo of its own" too, so the system logo still applies.
+    const ownLogo = this.organizationLogoUrl()?.trim();
+    if (ownLogo) return ownLogo;
+    return systemLogo;
   });
 
   /** The name accompanies tenant logos; the system logo keeps its existing image-only treatment. */
@@ -65,8 +73,6 @@ export class OrganizationBrandComponent {
   );
 
   protected onLogoError(): void {
-    this.failedLogo.set(
-      this.customBrand() ? this.organizationLogoUrl() : this.settings.settings().organizationLogo,
-    );
+    this.failedLogo.set(this.currentLogo());
   }
 }

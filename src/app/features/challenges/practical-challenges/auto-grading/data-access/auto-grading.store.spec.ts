@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
@@ -228,6 +229,35 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfileId()).toBe('node22-vitest');
   });
 
+  it('keeps only the .NET profile for a C# challenge', () => {
+    const dotnet_profile = {
+      ...SAMPLE_WIRE_PAYLOAD.profiles[0],
+      id: 'dotnet10-mstest',
+      display_name: '.NET 10 + MSTest',
+    };
+    const node_profile = { ...SAMPLE_WIRE_PAYLOAD.profiles[0], id: 'node22-vitest' };
+    fakeHttp.setResponse(
+      of({ profiles: [...SAMPLE_WIRE_PAYLOAD.profiles, node_profile, dotnet_profile] }),
+    );
+    store.setLanguage('CSHARP');
+    store.loadProfiles();
+    expect(store.profilesStatus()).toBe('loaded');
+    expect(store.profiles().map(profile => profile.id)).toEqual(['dotnet10-mstest']);
+    expect(store.selectedProfileId()).toBe('dotnet10-mstest');
+  });
+
+  it('keeps every profile for a Java challenge', () => {
+    const dotnet_profile = { ...SAMPLE_WIRE_PAYLOAD.profiles[0], id: 'dotnet10-mstest' };
+    fakeHttp.setResponse(of({ profiles: [...SAMPLE_WIRE_PAYLOAD.profiles, dotnet_profile] }));
+    store.setLanguage('JAVA');
+    store.loadProfiles();
+    expect(store.profiles().map(profile => profile.id)).toEqual([
+      'java21-junit',
+      'python3-pytest',
+      'dotnet10-mstest',
+    ]);
+  });
+
   it('1. happy load: loads profiles and picks the first profile with its defaults', () => {
     fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
 
@@ -238,6 +268,8 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(fakeHttp.lastEndpoint).toBe(gradingProfilesEndpoint());
     expect(gradingProfilesEndpoint()).toBe(`${SANDBOX_API_PATH}/grading/profiles`);
     expect(fakeHttp.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The page explains a failure in its callout: the interceptor must not toast it too.
+    expect(fakeHttp.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
 
     expect(store.profiles().length).toBe(2);
     expect(store.selectedProfileId()).toBe('java21-junit');
@@ -1000,6 +1032,33 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toBeNull();
     });
 
+    it('allows saving when cards have decimal points summing to 100', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      store.addCard('methods', 'Prueba 1');
+      store.addCard('methods', 'Prueba 2');
+      store.addCard('methods', 'Prueba 3');
+      const [c1, c2, c3] = store.cards();
+      store.updateCard(c1.uid, {
+        points: 33.33,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      store.updateCard(c2.uid, {
+        points: 33.33,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testB'],
+      });
+      store.updateCard(c3.uid, {
+        points: 33.34,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testC'],
+      });
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
     it('does not ask for a profile when the profiles cannot be loaded', () => {
       store.reset();
       store.addCard('methods', 'Prueba 1');
@@ -1103,6 +1162,7 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
 
       store.updateCard(uid1, { points: 100 });
       expect(store.canSaveGradingConfig()).toBe(true);
+
       expect(store.saveDisabledReason()).toBeNull();
     });
 

@@ -5,5 +5,11 @@ node_modules/
 .husky/
 package-lock.json
 .skill-hub/
+# Vendored agent skills, installed by `npx skills add`: their formatting is not ours to change.
+.agents/
+skills-lock.json
 # Local-only nginx configs, kept out of git via .git/info/exclude: prettier infers HTML for them.
 templates/
+nginx/
+# Animation clips baked by the scripts next to them: data, kept compact on purpose.
+src/assets/ranking/animations/*.json

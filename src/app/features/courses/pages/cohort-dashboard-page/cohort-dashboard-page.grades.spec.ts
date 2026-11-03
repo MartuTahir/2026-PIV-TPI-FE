@@ -1,0 +1,258 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { GradebookContext, GradebookSnapshot } from '../../data-access/cohort-grades.models';
+import { CohortParticipant } from '../../data-access/cohort-participant.models';
+import { CohortRosterService } from '../../data-access/cohort-roster.service';
+import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
+
+/**
+ * The grades and practical blocks of the summary (module D). They live in their own spec so the
+ * big one of the page keeps its reads as they are: here only these two blocks are asked about, and
+ * every other read of the page is let through.
+ */
+
+const GRADES = 'readCohortGradesSummary';
+const PRACTICAL = 'readCohortPracticalSummary';
+const practicalUrl = (cohortId: string): string =>
+  `/api/practical-challenge/courses/${cohortId}/attempts/summary`;
+
+const wirePractical = (courseId: string): Record<string, unknown> => ({
+  course_id: courseId,
+  generated_at: '2026-10-31T12:00:00Z',
+  status: 'AVAILABLE',
+  attempts: { total: 120, submitted: 96, in_progress: 18, late: 9, pending_review: 14 },
+  time_to_submit_minutes: { average: 142, median: 130 },
+  tutor: { students_using: 31, interactions_total: 540, average_per_attempt: 4.5 },
+  challenges: [{ challenge_id: 'c1', title: null, submitted: 30, late: 3, average_score: 72.1 }],
+});
+
+const snapshot: GradebookSnapshot = {
+  columns: [
+    {
+      challengeId: 'c1',
+      title: 'Quiz 1',
+      sectionId: 's1',
+      sectionName: 'Unit 1',
+      mandatory: true,
+      approvalThreshold: null,
+    },
+  ],
+  students: [
+    { userId: 'ana', fullName: 'Ana', studentNumber: null, groupIds: [] },
+    { userId: 'bruno', fullName: 'Bruno', studentNumber: null, groupIds: [] },
+  ],
+  matrix: {
+    courseId: 'cohort-a',
+    calculatedAt: '2026-10-31T10:00:00',
+    rule: 'AVERAGE_MANDATORY',
+    approvalThreshold: 60,
+    challenges: [],
+    rows: [
+      {
+        studentId: 'ana',
+        finalScore: 80,
+        status: 'APPROVED',
+        cells: [
+          {
+            challengeId: 'c1',
+            countedScore: 80,
+            countedAttemptId: 'a1',
+            verdict: 'PASSED',
+            status: 'COMPLETED',
+            attemptsUsed: 1,
+            pendingCorrection: false,
+          },
+        ],
+      },
+    ],
+  },
+};
+
+describe('CohortDashboardPageComponent · grades and practical blocks', () => {
+  let fixture: ComponentFixture<CohortDashboardPageComponent>;
+  let http: HttpTestingController;
+  let capabilities: WritableSignal<ReadonlySet<string>>;
+  let loadGradebook: ReturnType<
+    typeof vi.fn<(context: GradebookContext) => Observable<GradebookSnapshot>>
+  >;
+
+  const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const grades = (): HTMLElement | null => el().querySelector('app-cohort-grades-summary');
+  const practical = (): HTMLElement | null => el().querySelector('app-cohort-practical-summary');
+  const summaryLine = (block: HTMLElement | null): string =>
+    (block?.querySelector('.tpi-disc-sum')?.textContent ?? '').trim();
+
+  async function settle(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  /** Lets every read the page makes for other blocks through, and returns the practical one. */
+  function practicalRead(): ReturnType<HttpTestingController['expectOne']> {
+    return http.expectOne(practicalUrl('cohort-a'));
+  }
+
+  beforeEach(async () => {
+    capabilities = signal(new Set([GRADES, PRACTICAL]));
+    loadGradebook = vi.fn((_context: GradebookContext) => of(snapshot));
+
+    await TestBed.configureTestingModule({
+      imports: [CohortDashboardPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            parent: { paramMap: new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-a' })) },
+            queryParamMap: new BehaviorSubject(convertToParamMap({})),
+          },
+        },
+        {
+          provide: CohortRosterService,
+          useValue: { students: (): Observable<CohortParticipant[]> => of([]) },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'cohort-a' }), canViewDashboard: signal(true) },
+        },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => capabilities().has(capability) },
+        },
+        { provide: CohortGradesService, useValue: { loadGradebook } },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CohortDashboardPageComponent);
+  });
+
+  afterEach(() => {
+    // The other blocks read on their own; only the practical read is looked at here.
+    http.match(req => !req.url.includes('/practical-challenge/'));
+  });
+
+  it('withoutTheCapabilities_neitherBlockIsDrawnNorRead', async () => {
+    capabilities.set(new Set());
+
+    fixture.detectChanges();
+    await settle();
+
+    expect(grades()).toBeNull();
+    expect(practical()).toBeNull();
+    expect(loadGradebook).not.toHaveBeenCalled();
+    http.expectNone(practicalUrl('cohort-a'));
+  });
+
+  it('withTheGradesCapability_readsTheGradebookOfTheCohortAndDrawsTheSummary', async () => {
+    capabilities.set(new Set([GRADES]));
+
+    fixture.detectChanges();
+    await settle();
+
+    expect(loadGradebook).toHaveBeenCalledWith({ cohortId: 'cohort-a' });
+    expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
+    http.expectNone(practicalUrl('cohort-a'));
+  });
+
+  it('gradesBlock_offersTheHeatmapWithALinkToTheGradebook', async () => {
+    capabilities.set(new Set([GRADES]));
+
+    fixture.detectChanges();
+    await settle();
+
+    const link = grades()?.querySelector('app-cohort-grades-heatmap a');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-a/grades');
+  });
+
+  it('withThePracticalCapability_readsPracticalsAndDrawsTheSummary', async () => {
+    capabilities.set(new Set([PRACTICAL]));
+
+    fixture.detectChanges();
+    practicalRead().flush(wirePractical('cohort-a'));
+    await settle();
+
+    expect(summaryLine(practical())).toBe('Entregados: 96 de 120 · Tardías: 9');
+    expect(loadGradebook).not.toHaveBeenCalled();
+  });
+
+  it('practicalBlock_namesAChallengeWithTheTitleOfTheGradebookWhenPracticalsSendsNone', async () => {
+    fixture.detectChanges();
+    practicalRead().flush(wirePractical('cohort-a'));
+    await settle();
+
+    expect(practical()?.querySelector('tbody')?.textContent).toContain('Quiz 1');
+  });
+
+  it('practicalBlock_refused_explainsItAndLeavesTheGradesBlockAlone', async () => {
+    fixture.detectChanges();
+    practicalRead().flush({}, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    expect(practical()?.textContent).toContain('No tenés acceso a los prácticos');
+    expect(practical()?.querySelector('app-error-state button')).toBeNull();
+    expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
+  });
+
+  it('practicalBlock_failsWithAServerError_offersARetryAndLeavesTheGradesBlockAlone', async () => {
+    fixture.detectChanges();
+    practicalRead().flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(practical()?.querySelector('app-error-state button')).not.toBeNull();
+    expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
+  });
+
+  it('practicalBlock_answerOfAnotherCohort_isNeverDrawn', async () => {
+    fixture.detectChanges();
+    practicalRead().flush(wirePractical('cohort-b'));
+    await settle();
+
+    expect(practical()?.querySelector('generic-stat')).toBeNull();
+    expect(practical()?.querySelector('app-error-state')).not.toBeNull();
+  });
+
+  it('gradesBlock_readFails_offersARetryThatReadsAgain', async () => {
+    loadGradebook.mockReturnValue(throwError(() => new Error('boom')));
+    capabilities.set(new Set([GRADES]));
+
+    fixture.detectChanges();
+    await settle();
+    const retry = grades()?.querySelector<HTMLButtonElement>('app-error-state button');
+    expect(retry).not.toBeNull();
+
+    loadGradebook.mockReturnValue(of(snapshot));
+    retry?.click();
+    await settle();
+
+    expect(loadGradebook).toHaveBeenCalledTimes(2);
+    expect(summaryLine(grades())).toBe('Aprobados: 1 de 2 · A corregir: 0');
+  });
+
+  it('gradesBlock_losesTheCapability_isHiddenAtOnce', async () => {
+    capabilities.set(new Set([GRADES]));
+    fixture.detectChanges();
+    await settle();
+    expect(grades()).not.toBeNull();
+
+    capabilities.set(new Set());
+    await settle();
+
+    expect(grades()).toBeNull();
+  });
+});

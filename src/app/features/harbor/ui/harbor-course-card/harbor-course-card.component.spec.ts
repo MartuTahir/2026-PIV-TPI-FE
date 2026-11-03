@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
@@ -72,14 +72,62 @@ describe('HarborCourseCardComponent', () => {
     expect(openedSpy).toHaveBeenCalledWith('c-1');
   });
 
-  it('renders a ranking link with /ranking/:id and accessible label (T-45.9)', () => {
+  it('renders a ranking link with /courses/:id/ranking and accessible label (T-45.9)', () => {
     fixture.detectChanges();
 
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'a[href="/ranking/c-1"]',
+      'a[href="/courses/c-1/ranking"]',
     );
     expect(link).not.toBeNull();
     expect(link?.getAttribute('aria-label')).toBe('Ver el ranking de Programación IV');
     expect(link?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+  });
+
+  it('emits opened with the course id when the card itself is clicked', () => {
+    fixture.detectChanges();
+
+    const openedSpy = vi.fn();
+    fixture.componentInstance.opened.subscribe(openedSpy);
+
+    const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.course-name',
+    )!;
+    title.click();
+
+    expect(openedSpy).toHaveBeenCalledWith('c-1');
+  });
+
+  it('does not emit opened when the ranking link is clicked', () => {
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const openedSpy = vi.fn();
+    fixture.componentInstance.opened.subscribe(openedSpy);
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'a[href="/courses/c-1/ranking"]',
+    )!;
+    link.click();
+
+    expect(openedSpy).not.toHaveBeenCalled();
+  });
+
+  it('emits opened on Enter and Space keydown on the card article', () => {
+    fixture.detectChanges();
+
+    const openedSpy = vi.fn();
+    fixture.componentInstance.opened.subscribe(openedSpy);
+
+    const article = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.sidebar-course-card',
+    )!;
+    article.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(openedSpy).toHaveBeenCalledTimes(1);
+    expect(openedSpy).toHaveBeenCalledWith('c-1');
+
+    article.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(openedSpy).toHaveBeenCalledTimes(2);
   });
 });

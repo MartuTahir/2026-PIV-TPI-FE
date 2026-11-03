@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericTable } from '@2026-p4-fe/ui';
 
 import en from '../../../../../../../assets/i18n/en.json';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -78,8 +81,10 @@ describe('AdminAuditTableComponent', () => {
     expect(component.rows()).toEqual([
       {
         eventId: 'evt-1',
-        // SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
-        occurredAt: '26/09/2026 12:00',
+        // The cell holds the instant, so the table's own sort agrees with the backend's.
+        occurredAt: '2026-09-26T15:00:00Z',
+        // Fixed audit format (24h, same as the exports) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
+        occurredAtText: '2026-09-26 12:00:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
         action: 'Actualización de parámetro',
@@ -203,7 +208,7 @@ describe('AdminAuditTableComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(component.rows()[0]['occurredAt']).toBe('not-a-date');
+    expect(component.rows()[0]['occurredAtText']).toBe('not-a-date');
   });
 
   it('template_knownCodes_showsTheirNamesInsteadOfTheBackendCodes', () => {
@@ -277,12 +282,52 @@ describe('AdminAuditTableComponent', () => {
     ]);
   });
 
-  it('columns_onePageOfTheServer_noColumnIsSortable', () => {
+  it('columns_everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: sorting in memory would only reorder the visible page
-    expect(component.columns().some(column => column.sortable)).toBe(false);
+    // THEN: the backend orders some of them; the rest are ordered on the page on screen
+    expect(
+      component
+        .columns()
+        .filter(column => column.sortable)
+        .map(column => column.key),
+    ).toEqual(['occurredAt', 'actor', 'action', 'resource', 'resourceKey', 'change']);
+  });
+
+  it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
+    // GIVEN
+    const requested: string[] = [];
+    component.changeRequested.subscribe((id: string) => requested.push(id));
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('li.audit-card').length).toBe(1);
+    expect(element.querySelector('generic-table')).toBeNull();
+    element.querySelector<HTMLButtonElement>('li.audit-card button')?.click();
+    expect(requested).toEqual([entry.eventId]);
+  });
+
+  it('sortChange_sortableColumn_asksTheBackendOrderByItsWireField', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [entry]);
+    fixture.detectChanges();
+    const requested: string[] = [];
+    component.sortRequested.subscribe(sort => requested.push(sort));
+    const table = fixture.debugElement.query(By.directive(GenericTable));
+
+    // WHEN
+    table.triggerEventHandler('sortChange', { key: 'resourceKey', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'occurredAt', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'actor', direction: 'asc' });
+
+    // THEN: a column the backend cannot order asks nothing
+    expect(requested).toEqual(['entity_key,asc', 'occurred_at,desc']);
   });
 
   it('template_anyEntry_leavesTheTraceOutOfTheGrid', () => {
@@ -518,7 +563,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     render([undated]);
 
     // THEN
-    expect(fixture.componentInstance.rows()[0]['occurredAt']).toBe(MISSING_VALUE);
+    expect(fixture.componentInstance.rows()[0]['occurredAtText']).toBe(MISSING_VALUE);
   });
 
   it('nullFieldPresenceChange_countsOneChangedFieldInEitherDirection', () => {

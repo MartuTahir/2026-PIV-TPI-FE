@@ -31,6 +31,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -103,6 +104,7 @@ import {
               #motiveControl
               [options]="motiveOptions()"
               [value]="motive()"
+              [error]="motiveError()"
               (valueChange)="setMotive($event)"
             />
           </div>
@@ -120,6 +122,7 @@ import {
               #severityControl
               [options]="severityOptions()"
               [value]="severity()"
+              [error]="severityError()"
               (valueChange)="setSeverity($event)"
             />
           </div>
@@ -139,6 +142,7 @@ import {
               [rows]="4"
               [showCount]="true"
               [maxLength]="2000"
+              [error]="rationaleError()"
               [(value)]="rationale"
             />
           </div>
@@ -158,19 +162,25 @@ import {
           <p class="marks__hint" role="status" aria-live="polite">
             {{ 'evidencePanel.review.marks.selectedCount' | t: { count: cited().length } }}
           </p>
+          @if (citationsError(); as message) {
+            <p class="marks__error">{{ message }}</p>
+          }
           <p class="marks__hint">{{ 'evidencePanel.review.marks.validationHint' | t }}</p>
           <div class="marks__submit">
+            <!-- Enabled while the form is incomplete: pressing it shows what is missing. -->
             <generic-button
               variant="primary"
               size="sm"
-              [disabled]="!canSubmit()"
+              [disabled]="submitting()"
               (click)="submit()"
             >
-              {{ 'evidencePanel.review.marks.submit' | t }}
+              {{
+                (submitting()
+                  ? 'evidencePanel.review.marks.saving'
+                  : 'evidencePanel.review.marks.submit'
+                ) | t
+              }}
             </generic-button>
-            @if (submitting()) {
-              <generic-spinner size="sm" [label]="'evidencePanel.review.marks.saving' | t" />
-            }
           </div>
         </div>
       </section>
@@ -470,6 +480,11 @@ import {
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
+    .marks__error {
+      margin: 0;
+      color: var(--tpi-danger);
+      font-size: var(--fs-small);
+    }
     .marks__list {
       display: grid;
       gap: var(--space-3);
@@ -562,6 +577,7 @@ import {
 export class EvidenceReviewMarksComponent {
   protected readonly help = EVIDENCE_HELP_TOPICS;
   protected readonly fieldHelp = EVIDENCE_REVIEW_FIELD_HELP;
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly destroyRef = inject(DestroyRef);
@@ -647,6 +663,30 @@ export class EvidenceReviewMarksComponent {
   });
   readonly submitting = signal(false);
   readonly failed = signal(false);
+  /** Set by the first press of "Mark and affirm": from then on the fields say what is missing. */
+  readonly attempted = linkedSignal(() => {
+    this.attemptId();
+    return false;
+  });
+  readonly motiveError = computed(() =>
+    this.fieldError(this.motive() === '', 'evidencePanel.review.marks.fieldErrors.motive'),
+  );
+  readonly severityError = computed(() =>
+    this.fieldError(this.severity() === '', 'evidencePanel.review.marks.fieldErrors.severity'),
+  );
+  readonly rationaleError = computed(() => {
+    const length = this.rationale().trim().length;
+    return this.fieldError(
+      length < 20 || length > 2000,
+      'evidencePanel.review.marks.fieldErrors.rationale',
+    );
+  });
+  readonly citationsError = computed(() =>
+    this.fieldError(
+      this.severity() !== '' && this.severity() !== 'OBSERVATION' && this.cited().length < 2,
+      'evidencePanel.review.marks.fieldErrors.citations',
+    ),
+  );
 
   readonly canSubmit = computed(
     () =>
@@ -726,24 +766,36 @@ export class EvidenceReviewMarksComponent {
     this.marksResource.reload();
   }
 
+  private fieldError(invalid: boolean, key: string): string {
+    this.i18n.lang();
+    return this.attempted() && invalid ? this.i18n.t(key) : '';
+  }
+
   /** Writes and affirms the mark, then reloads the list. */
   submit(): void {
     const attemptId = this.attemptId();
     const motive = this.motive();
     const severity = this.severity();
+    if (this.submitting()) return;
     if (!this.canSubmit() || attemptId === '' || motive === '' || severity === '') {
+      this.attempted.set(true);
       return;
     }
     this.submitting.set(true);
     this.failed.set(false);
+    // ownError: the "could not save the mark" callout is the one message of a failure.
     this.reviewMarks
-      .create(attemptId, {
-        motive,
-        severity,
-        rationale: this.rationale().trim(),
-        evidenceEventIds: this.cited().map(fact => fact.eventId),
-        confirm: true,
-      })
+      .create(
+        attemptId,
+        {
+          motive,
+          severity,
+          rationale: this.rationale().trim(),
+          evidenceEventIds: this.cited().map(fact => fact.eventId),
+          confirm: true,
+        },
+        true,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -823,6 +875,6 @@ export class EvidenceReviewMarksComponent {
   }
 
   timestamp(value: string | null): string {
-    return value ? formatEvidenceTimestamp(value, this.i18n.locale()) : '';
+    return value ? formatEvidenceTimestamp(value, this.regionalFormat) : '';
   }
 }

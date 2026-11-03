@@ -49,6 +49,59 @@ describe('language registry', () => {
     expect(monacoLanguageForPath('Main.java')).toBe('java');
   });
 
+  it('owns the C# layout, MSTest scaffolding and file-based tests', () => {
+    const csharp = languageDefinition('CSHARP');
+    expect(csharp.label).toBe('C#');
+    expect(csharp.monacoId).toBe('csharp');
+    expect(csharp.gradingProfile).toBe('dotnet10-mstest');
+    expect(csharp.javaTestSelectors).toBe(false);
+    expect(csharp.mainSource).toBe('src/Exercise/Solution.cs');
+    expect(csharp.descriptor).toBe('src/Exercise/Exercise.csproj');
+    expect(csharp.scaffolding.map(file => file.path)).toEqual([
+      'src/Exercise/Exercise.csproj',
+      'src/Exercise/Solution.cs',
+      'README.md',
+      'visible/VisibleTests.csproj',
+      'visible/AdditionTests.cs',
+      'tests/hidden/HiddenTests.csproj',
+      'tests/hidden/AdditionTests.cs',
+    ]);
+    expect(csharp.setupPath('test-public', 'Sum')).toBe('visible/SumTests.cs');
+    expect(csharp.setupPath('test-private', 'SumTest.cs')).toBe('tests/hidden/SumTest.cs');
+    expect(csharp.setupContent('test-public')).toContain('namespace Exercise.Visible;');
+    expect(csharp.setupContent('test-private')).toContain('namespace Exercise.Hidden;');
+    expect(csharp.setupContent('test-private')).toContain('AddingTwoNumbersReturnsTheirSum');
+    expect(csharp.setupContent('main')).toContain('Add(int left, int right) => left + right');
+    expect(csharp.setupContent('pom')).toContain('<TargetFramework>net10.0</TargetFramework>');
+    const hidden = csharp.scaffolding.find(file => file.path === 'tests/hidden/HiddenTests.csproj');
+    expect(hidden?.content).toContain('"../../src/Exercise/Exercise.csproj"');
+    expect(authoringTemplatePaths(csharp)['public-test']).toBe('visible/AdditionTests.cs');
+    expect(monacoLanguageForPath('src/Exercise/Solution.cs')).toBe('csharp');
+    expect(validLanguageTestPath('visible/AdditionTests.cs', csharp)).toBe(true);
+    expect(validLanguageTestPath('visible/Helper.cs', csharp)).toBe(false);
+    expect(validLanguageTestPath('src/Exercise/LeakTests.cs', csharp)).toBe(false);
+    expect(validLanguageTestPath('visible/VisibleTests.csproj', csharp)).toBe(true);
+  });
+
+  it('authors plain TypeScript with trusted Vitest test paths', () => {
+    const typescript = languageDefinition('TYPESCRIPT');
+    expect(typescript.mainSource).toBe('src/index.ts');
+    expect(typescript.gradingProfile).toBe('node22-vitest');
+    expect(typescript.monacoId).toBe('typescript');
+    expect(typescript.setupPath('test-public', 'sum')).toBe('visible/sum.test.ts');
+    expect(typescript.setupPath('test-private', 'sum.spec.ts')).toBe('tests/hidden/sum.spec.ts');
+    expect(typescript.setupContent('test-private')).toContain("'../src/index.js'");
+    expect(
+      buildAuthoringTemplate('private-test', 'tests/hidden/index.test.ts', typescript),
+    ).toContain("'../src/index.js'");
+    expect(typescript.setupContent('pom')).toContain('"typescript": "5.9.3"');
+    expect(validLanguageTestPath('visible/sum.test.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/hidden/sum.spec.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('visible/helper.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('src/leak.test.ts', typescript)).toBe(false);
+    expect(monacoLanguageForPath('src/index.ts')).toBe('typescript');
+  });
+
   it('resolves frontend paths to their Monaco language identifiers', () => {
     const frontendLanguages = [
       ['frontend/src/Main.java', 'java'],

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   TermsAuditEntry,
@@ -45,13 +46,18 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
   fixture: ComponentFixture<TermsAuditComponent>;
   asked: () => Asked | undefined;
   value: ReturnType<typeof signal<TermsAuditPage | undefined>>;
+  failure: ReturnType<typeof signal<unknown>>;
+  reload: ReturnType<typeof vi.fn>;
 }> {
   const value = signal<TermsAuditPage | undefined>(initial);
   let query: () => Asked | undefined = () => undefined;
+  const failure = signal<unknown>(undefined);
+  const reload = vi.fn(() => true);
   await TestBed.configureTestingModule({
     imports: [TermsAuditComponent],
     providers: [
       provideFakeI18n(),
+      provideSystemSettingsTesting(),
       {
         provide: AdminTermsService,
         useValue: {
@@ -62,7 +68,8 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
             return {
               value: () => (q() ? value() : undefined),
               isLoading: () => false,
-              error: () => undefined,
+              error: () => failure(),
+              reload,
             } as unknown as HttpResourceRef<TermsAuditPage | undefined>;
           },
         },
@@ -71,12 +78,13 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
   }).compileComponents();
   const fixture = TestBed.createComponent(TermsAuditComponent);
   fixture.detectChanges();
-  return { fixture, asked: () => query(), value };
+  return { fixture, asked: () => query(), value, failure, reload };
 }
 
 function page(fixture: ComponentFixture<TermsAuditComponent>): {
   open: { set: (open: boolean) => void };
   setAction: (value: string) => void;
+  setRole: (value: string) => void;
   setText: (key: 'version' | 'user', value: string) => void;
   setDate: (key: 'from' | 'to', value: string) => void;
   clearFilters: () => void;
@@ -92,6 +100,25 @@ function open(fixture: ComponentFixture<TermsAuditComponent>): void {
 describe('TermsAuditComponent', () => {
   afterEach(() => vi.useRealTimers());
 
+  it('offers a retry when the audit cannot be loaded, and reads it again', async () => {
+    const { fixture, failure, reload } = await create();
+    open(fixture);
+
+    failure.set(new Error('down'));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('admin.legalTerms.audit.loadError');
+    const retry = Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'common.actions.retry',
+    );
+    expect(retry).toBeDefined();
+
+    retry!.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('asks for nothing while it is closed, and for the first page once opened', async () => {
     const { fixture, asked } = await create();
     expect(asked()).toBeUndefined();
@@ -99,7 +126,7 @@ describe('TermsAuditComponent', () => {
     open(fixture);
 
     expect(asked()).toEqual({
-      filters: { action: '', version: '', user: '', from: '', to: '' },
+      filters: { action: '', version: '', user: '', role: '', from: '', to: '' },
       page: 0,
       size: 10,
     });
@@ -190,6 +217,66 @@ describe('TermsAuditComponent', () => {
     expect(asked()?.page).toBe(0);
   });
 
+  it('filters by role at once, and the clear button takes the role away too', async () => {
+    const { fixture, asked } = await create(pageOf([entry()], 35));
+    open(fixture);
+
+    page(fixture).setRole('GESTOR');
+    fixture.detectChanges();
+
+    expect(asked()?.filters.role).toBe('GESTOR');
+    expect(asked()?.page).toBe(0);
+
+    page(fixture).clearFilters();
+    fixture.detectChanges();
+
+    expect(asked()?.filters.role).toBe('');
+  });
+
+  it('offers every role next to the action, with an option for all of them', async () => {
+    const { fixture } = await create(pageOf([entry()]));
+    open(fixture);
+
+    const selects = Array.from(elementOf(fixture).querySelectorAll('.filters generic-select'));
+    expect(selects).toHaveLength(2);
+    expect(Array.from(selects[1].querySelectorAll('option')).map(option => option.value)).toEqual([
+      '',
+      'STUDENT',
+      'PROFESSOR',
+      'GESTOR',
+      'ADMIN',
+    ]);
+  });
+
+  it('reads the open log again on its own, and asks nothing while it is closed', async () => {
+    vi.useFakeTimers();
+    const { fixture, reload } = await create();
+
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    open(fixture);
+    vi.advanceTimersByTime(10_000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a later page and a filter being typed alone, so no row shifts under the reader', async () => {
+    vi.useFakeTimers();
+    const { fixture, reload } = await create();
+    open(fixture);
+
+    (fixture.componentInstance as unknown as { page: { set: (page: number) => void } }).page.set(1);
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    // Back on the first page, a filter typed right before the next tick is still resting at it.
+    (fixture.componentInstance as unknown as { page: { set: (page: number) => void } }).page.set(0);
+    vi.advanceTimersByTime(9_900);
+    page(fixture).setText('user', 'so');
+    vi.advanceTimersByTime(200);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('waits for the typing to rest before filtering by version or person', async () => {
     vi.useFakeTimers();
     const { fixture, asked } = await create();
@@ -218,7 +305,14 @@ describe('TermsAuditComponent', () => {
     elementOf(fixture).querySelector<HTMLButtonElement>('.clear button')?.click();
     fixture.detectChanges();
 
-    expect(asked()?.filters).toEqual({ action: '', version: '', user: '', from: '', to: '' });
+    expect(asked()?.filters).toEqual({
+      action: '',
+      version: '',
+      user: '',
+      role: '',
+      from: '',
+      to: '',
+    });
     expect(elementOf(fixture).querySelector('.clear')).toBeNull();
   });
 

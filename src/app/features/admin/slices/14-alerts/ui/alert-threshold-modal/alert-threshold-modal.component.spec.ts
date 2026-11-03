@@ -245,6 +245,25 @@ describe('AlertThresholdModalComponent', () => {
       // THEN
       expect(component.courseId()).toBe('c-redes');
       expect(component.showErrors()).toBe(true);
+      expect(component.globalError()).toBeNull();
+    });
+
+    it('noLimitError_isOnlyShownAfterAttemptingSave', () => {
+      // GIVEN
+      component.minValue.set(null);
+      component.maxValue.set(null);
+      component.onCourseIdChange('c-redes');
+
+      // WHEN - before saving
+      expect(component.globalError()).toBeNull();
+
+      // WHEN - after saving attempt
+      component.onSave();
+
+      // THEN
+      expect(component.globalError()).toBe(
+        'Debés especificar al menos un límite (mínimo o máximo).',
+      );
     });
 
     it('course_pickingTheWholePlatformSavesAGlobalThreshold', () => {
@@ -505,7 +524,7 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.durationMinutes()).toBe(45);
   });
 
-  describe('duration on edit (backend ignores a null duration on update)', () => {
+  describe('duration on edit (an explicit null clears it, tpi-backoffice#303)', () => {
     const withDuration = (durationMinutes: number | null): AlertThreshold => ({
       id: 'th-1',
       indicator: 'INACTIVITY_DAYS',
@@ -524,30 +543,34 @@ describe('AlertThresholdModalComponent', () => {
       fixture.detectChanges();
     }
 
-    it('edit_clearingAnExistingDuration_isInvalidWithAHintAndCannotSave', () => {
+    it('edit_clearingAnExistingDuration_sendsAnExplicitNull', () => {
       // GIVEN a threshold that has a 45 minute duration
       openEditing(withDuration(45));
-      const emitted = vi.fn();
-      component.save.subscribe(emitted);
+      let payload: unknown;
+      component.save.subscribe(p => {
+        payload = p;
+      });
 
-      // WHEN the duration is emptied
+      // WHEN the duration is emptied and saved
       component.onDurationChange('');
       fixture.detectChanges();
-
-      // THEN the form explains why it cannot be saved and nothing is emitted
-      expect(component.durationError()).toBe(
-        'No se puede quitar la duración de un umbral existente; ingresá un valor en minutos.',
-      );
-      expect(component.validationError()).not.toBeNull();
       const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '[footer] generic-button[variant="primary"] button',
       );
-      expect(saveButton?.disabled).toBe(true);
+      expect(saveButton?.disabled).toBe(false);
       component.onSave();
-      expect(emitted).not.toHaveBeenCalled();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'No se puede quitar la duración de un umbral existente',
-      );
+
+      // THEN the form stays valid and the payload carries the null that clears the duration
+      expect(component.durationError()).toBe('');
+      expect(component.validationError()).toBeNull();
+      expect(payload).toEqual({
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-1',
+        minValue: 1,
+        maxValue: 10,
+        durationMinutes: null,
+        enabled: true,
+      });
     });
 
     it('edit_changingTheDuration_sendsTheNewValue', () => {
@@ -589,7 +612,7 @@ describe('AlertThresholdModalComponent', () => {
     });
 
     it('edit_thresholdThatNeverHadADuration_emptyDurationStaysValid', () => {
-      // GIVEN a threshold without duration: sending null on update is a harmless no-op
+      // GIVEN a threshold without duration: sending null on update keeps it without one
       openEditing(withDuration(null));
       let payload: { durationMinutes?: number | null } | undefined;
       component.save.subscribe(p => {
@@ -761,6 +784,122 @@ describe('AlertThresholdModalComponent', () => {
     expect(error).toBe(
       'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso "Programación IV".',
     );
+  });
+
+  it('duplicateError_courseWithoutNameInCatalog_fallsBackToGenericDuplicatePickedCourse', () => {
+    // GIVEN
+    const existing: AlertThreshold[] = [
+      {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: 'CURS-UNKNOWN',
+        minValue: 0,
+        maxValue: 30,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ];
+    fixture.componentRef.setInput('existingThresholds', existing);
+    fixture.componentRef.setInput('initialThreshold', null);
+    fixture.componentRef.setInput('courseNames', new Map());
+    component.indicator.set('FAILURE_RATE');
+    component.courseId.set('curs-unknown');
+    component.minValue.set(5);
+
+    // WHEN
+    const error = component.duplicateError();
+
+    // THEN
+    expect(error).toBe(
+      'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso elegido.',
+    );
+  });
+
+  it('durationError_nonIntegerDuration_returnsInvalidNumber', () => {
+    // GIVEN
+    component.durationMinutes.set(15.5);
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('Ingresá un número válido.');
+  });
+
+  it('durationError_durationBelow15_returnsDurationMinMultiple', () => {
+    // GIVEN
+    component.durationMinutes.set(10);
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('durationError_durationNotMultipleOf15_returnsDurationMinMultiple', () => {
+    // GIVEN
+    component.durationMinutes.set(20);
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('onMinChange_emptyString_clearsMinValueAndKeepsText', () => {
+    // GIVEN
+    component.minValue.set(25);
+    component.minText.set('25');
+
+    // WHEN
+    component.onMinChange('   ');
+
+    // THEN
+    expect(component.minValue()).toBeNull();
+    expect(component.minText()).toBe('   ');
+    expect(component.showErrors()).toBe(true);
+  });
+
+  it('onMaxChange_emptyString_clearsMaxValueAndKeepsText', () => {
+    // GIVEN
+    component.maxValue.set(80);
+    component.maxText.set('80');
+
+    // WHEN
+    component.onMaxChange('   ');
+
+    // THEN
+    expect(component.maxValue()).toBeNull();
+    expect(component.maxText()).toBe('   ');
+    expect(component.showErrors()).toBe(true);
+  });
+
+  it('onDurationChange_emptyString_clearsDurationAndKeepsText', () => {
+    // GIVEN
+    component.durationMinutes.set(30);
+    component.durationText.set('30');
+
+    // WHEN
+    component.onDurationChange('   ');
+
+    // THEN
+    expect(component.durationMinutes()).toBeNull();
+    expect(component.durationText()).toBe('   ');
+    expect(component.showErrors()).toBe(true);
+  });
+
+  it('onIndicatorChange_withUnknownIndicator_doesNotUpdateIndicator', () => {
+    // GIVEN
+    component.indicator.set('FAILURE_RATE');
+
+    // WHEN
+    component.onIndicatorChange('UNKNOWN_INDICATOR_XYZ');
+
+    // THEN
+    expect(component.indicator()).toBe('FAILURE_RATE');
   });
 
   it('showErrors_initiallyFalseOnModalOpen_calloutNotRendered', () => {

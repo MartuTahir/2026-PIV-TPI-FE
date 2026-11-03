@@ -13,6 +13,7 @@ import {
 import {
   GenericButton,
   GenericEmptyState,
+  GenericCallout,
   GenericInput,
   GenericSectionCard,
   GenericSkeleton,
@@ -35,7 +36,7 @@ import {
   courseAiRangeError,
 } from '../../data-access/course-ai-consumption.models';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activity.component';
 
 /** Read-only spending and activity for the selected course and period. */
@@ -44,10 +45,11 @@ import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activ
   imports: [
     CourseTabHeaderComponent,
     CourseAiSectionNavComponent,
-    CourseAiSettingsComponent,
+    CourseAiHeaderComponent,
     CourseAiActivityComponent,
     GenericButton,
     GenericEmptyState,
+    GenericCallout,
     GenericSectionCard,
     GenericInput,
     GenericSkeleton,
@@ -95,6 +97,17 @@ export class CohortAiConsumptionPageComponent {
           .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
           .filter(student => student.name !== '—'),
   );
+  /**
+   * Whether the roster that names the students is missing (it failed) or partial (some pages did).
+   * Either way names are absent below, so the page says so instead of listing nameless students.
+   * While pages are still arriving the roster is not complete yet, but nothing is missing: it only
+   * counts as partial once every page was tried.
+   */
+  readonly rosterProblem = computed<'failed' | 'incomplete' | null>(() => {
+    if (this.roster.error()) return 'failed';
+    const roster = this.roster.value();
+    return roster?.pendingPages === 0 && !roster.complete ? 'incomplete' : null;
+  });
   readonly rosterNames = computed<Record<string, string>>(() =>
     Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
   );
@@ -167,6 +180,9 @@ export class CohortAiConsumptionPageComponent {
     }
     this.invalidRangeField.set(null);
     this.range.set({ from: this.from(), to: this.to() });
+  }
+  retryRoster(): void {
+    this.roster.reload();
   }
   retryAnalytics(): void {
     this.summary.reload();

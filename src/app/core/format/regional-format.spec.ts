@@ -6,11 +6,14 @@ import {
   FALLBACK_DATE_PATTERN,
   FALLBACK_TIME_PATTERN,
   datePartOf,
+  dayKeyOf,
   formatAmount,
   formatInstant,
   offsetAt,
+  previousDayKey,
   supportedLocale,
   timePartOf,
+  withSeconds,
 } from './regional-format';
 
 const CORDOBA = 'America/Argentina/Cordoba';
@@ -50,6 +53,17 @@ describe('regional-format', () => {
     });
   });
 
+  describe('withSeconds', () => {
+    it('adds the seconds after the minutes of a 24-hour and a 12-hour time', () => {
+      expect(withSeconds('HH:mm')).toBe('HH:mm:ss');
+      expect(withSeconds('hh:mm a')).toBe('hh:mm:ss a');
+    });
+
+    it('keeps a time that already has seconds', () => {
+      expect(withSeconds('HH:mm:ss')).toBe('HH:mm:ss');
+    });
+  });
+
   describe('timePartOf', () => {
     it('takes the time part of the pattern', () => {
       expect(timePartOf('dd/MM/yyyy HH:mm')).toBe('HH:mm');
@@ -58,6 +72,44 @@ describe('regional-format', () => {
 
     it('answers HH:mm for a pattern without hour and minute', () => {
       expect(timePartOf('dd/MM/yyyy')).toBe(FALLBACK_TIME_PATTERN);
+    });
+  });
+
+  describe('dayKeyOf', () => {
+    it('reads the calendar day in the given zone, not in the browser one', () => {
+      // 00:30 UTC is still the 19th in Buenos Aires and already the 20th in Madrid.
+      expect(dayKeyOf('2026-10-20T00:30:00Z', 'America/Argentina/Buenos_Aires')).toBe('2026-10-19');
+      expect(dayKeyOf('2026-10-20T00:30:00Z', 'Europe/Madrid')).toBe('2026-10-20');
+      expect(dayKeyOf('2026-10-20T12:00:00Z', 'America/Argentina/Buenos_Aires')).toBe('2026-10-20');
+    });
+
+    it('accepts epoch milliseconds and dates', () => {
+      const instant = new Date('2026-10-20T12:00:00Z');
+      expect(dayKeyOf(instant, 'UTC')).toBe('2026-10-20');
+      expect(dayKeyOf(instant.getTime(), 'UTC')).toBe('2026-10-20');
+    });
+
+    it('keeps a calendar day as it is and answers an empty text for nothing readable', () => {
+      expect(dayKeyOf('2026-10-20', 'America/Argentina/Buenos_Aires')).toBe('2026-10-20');
+      expect(dayKeyOf(null, 'UTC')).toBe('');
+      expect(dayKeyOf('not a date', 'UTC')).toBe('');
+    });
+
+    it('does not throw for an unknown zone', () => {
+      expect(dayKeyOf('2026-10-20T12:00:00Z', 'Nowhere/Zone')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+  });
+
+  describe('previousDayKey', () => {
+    it('steps over month, year and leap-day boundaries', () => {
+      expect(previousDayKey('2026-10-20')).toBe('2026-10-19');
+      expect(previousDayKey('2026-03-01')).toBe('2026-02-28');
+      expect(previousDayKey('2024-03-01')).toBe('2024-02-29');
+      expect(previousDayKey('2026-01-01')).toBe('2025-12-31');
+    });
+
+    it('answers an empty text for something that is not a day key', () => {
+      expect(previousDayKey('20/10/2026')).toBe('');
     });
   });
 

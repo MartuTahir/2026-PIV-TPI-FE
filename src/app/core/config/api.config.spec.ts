@@ -9,8 +9,12 @@ describe('Organization Git integration API path', () => {
     );
   });
 
-  it('keeps the Users platform git-link switch apart from the organization contract', () => {
-    expect(API.adminGitLinkSettings).toBe('/api/users/admin/settings/git-link');
+  it('reads the git-link switch from the organization route of Users, not from the platform-wide one', () => {
+    expect(API.myOrganizationGitLinkSettings).toBe('/api/users/me/organization/settings/git-link');
+    expect(API.myOrganizationTrustedDevicesSettings).toBe(
+      '/api/users/me/organization/settings/trusted-devices',
+    );
+    expect(Object.values(API)).not.toContain('/api/users/admin/settings/git-link');
   });
 
   it('keeps the legacy global repository path deleted', () => {

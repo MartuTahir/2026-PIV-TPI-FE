@@ -552,6 +552,21 @@ describe('TheoryItemFormComponent authoring operations', () => {
       expect(form.buildRequest().criterion).toEqual({ rubric: 'Old rubric' });
     });
 
+    // The service answers rubric_ref_requires_grading_instructions to a reference without text (D24).
+    it.each([
+      ['with the old rubric', { rubric: 'Old rubric' }, { rubric: 'Old rubric' }],
+      ['with nothing else', {}, undefined],
+    ])(
+      'does not send again the reference of an old question without instructions (%s)',
+      (_label, saved, sent) => {
+        const form = open({ ...saved, rubricRef: { id: 'comparison', version: 1 } });
+
+        expect(form.openRubricRef()).toBeNull();
+        expect(form.dirty()).toBe(false);
+        expect(form.buildRequest().criterion).toEqual(sent);
+      },
+    );
+
     it('sends no criterion when both texts are cleared, and no reference without text', () => {
       const form = open({
         rubric: 'Look at the example',
@@ -596,6 +611,8 @@ describe('TheoryItemFormComponent authoring operations', () => {
       });
       const fixture = TestBed.createComponent(TheoryItemFormComponent);
       fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      // The criterion, and so its default rubric, is there only when the AI corrects the question.
+      fixture.componentRef.setInput('courseHasAi', true);
       fixture.detectChanges();
       const form = fixture.componentInstance;
 

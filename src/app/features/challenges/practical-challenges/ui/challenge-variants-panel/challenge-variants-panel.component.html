@@ -104,6 +104,9 @@
           <generic-badge size="sm" [tone]="badgeTone(row['status'])">
             {{ row['statusLabel'] }}
           </generic-badge>
+          @if (row['reason']) {
+            <p class="variant-reason">{{ row['reason'] }}</p>
+          }
         </ng-template>
         <ng-template genericTableCell="created" let-row>
           <span>{{ row['created'] }}</span>
@@ -132,17 +135,6 @@
                 (click)="requestRetry(row['id'])"
               >
                 {{ 'challengeVariants.retry' | t }}
-              </generic-button>
-            }
-            @if (canRecalculate() && row['status'] === 'READY') {
-              <generic-button
-                variant="secondary"
-                size="sm"
-                type="button"
-                [ariaLabel]="textOf(row['recalculateLabel'])"
-                (click)="requestRecalculate(row['id'])"
-              >
-                {{ 'challengeVariants.recalculation.open' | t }}
               </generic-button>
             }
           </div>

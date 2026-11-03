@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   type Observable,
@@ -33,9 +33,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericCheckbox,
   GenericModal,
-  GenericTypeCard,
   GenericCombobox,
   type GenericComboboxOption,
   GenericConfirmModal,
@@ -55,13 +54,10 @@ import {
   GenericTextarea,
   GenericTitle,
   GenericViewToggle,
-  ThemeService as UiThemeService,
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { VisionService } from '../../../../core/a11y/vision.service';
-import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -70,6 +66,7 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -79,6 +76,7 @@ import {
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
   isBadgeEditable,
+  isBuiltDescription,
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
@@ -98,7 +96,6 @@ import {
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
-import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
@@ -114,6 +111,7 @@ import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../../ui/badge-icons/insignia-theme-key';
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
@@ -178,6 +176,8 @@ const TOP_PERCENT_MAX = 50;
 /** Most levels a course can have (PAR-09 allows 200); used while the real count is not known. */
 const LEVELS_MAX = 200;
 const VIEW_KEY = 'tpi.view.roadmap.badges';
+/** Where the student's choice of cards or list in «Mis insignias» is remembered. */
+const MINE_VIEW_KEY = 'tpi.view.roadmap.mybadges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
 
@@ -269,9 +269,8 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
+    GenericCheckbox,
     GenericModal,
-    GenericTypeCard,
     GenericCombobox,
     GenericConfirmModal,
     GenericDisclosure,
@@ -295,10 +294,8 @@ function createErrorKey(err: unknown, editing = false): string {
 export class BadgesCatalogPageComponent {
   protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -357,6 +354,14 @@ export class BadgesCatalogPageComponent {
   // ── layout (cards or list) ─────────────────────────────────
   protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   protected readonly isTeacher = computed(() => this.roles.role() === 'TEACHER');
+
+  /** Cards or list of «Mis insignias»; the toggle sits in the header, next to the title. */
+  protected readonly mineView = signal<ViewMode>(readPersistedViewMode(MINE_VIEW_KEY, 'cards'));
+
+  protected onMineViewChange(mode: ViewMode): void {
+    this.mineView.set(mode);
+    persistViewMode(MINE_VIEW_KEY, mode);
+  }
 
   protected onViewChange(mode: ViewMode): void {
     this.view.set(mode);
@@ -574,8 +579,25 @@ export class BadgesCatalogPageComponent {
     if (id) untracked(() => this.store.open(id));
   }
 
-  /** The course the student goes back to from «Mis insignias». */
-  protected readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
+  private readonly router = inject(Router);
+
+  /** Where the student came from, when the celebration sent them here (only a local path). */
+  private readonly returnUrl = toSignal(
+    this.route.queryParamMap.pipe(map(params => safeReturnUrl(params.get('returnUrl')))),
+    { initialValue: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')) },
+  );
+
+  /** The place the student goes back to from «Mis insignias»: where they came from, or the course. */
+  protected readonly courseLink = computed(() => {
+    const returnUrl = this.returnUrl();
+    return returnUrl
+      ? this.router.parseUrl(returnUrl)
+      : ['/courses', this.courseCohortId(), 'general'];
+  });
+
+  protected readonly backLabelKey = computed(() =>
+    this.returnUrl() ? 'badges.mine.backToRoadmap' : 'badges.mine.backLabel',
+  );
 
   /** Every node of the roadmap with its unit, by id, for the badges that are tied to a node. */
   protected readonly nodes = computed(
@@ -913,7 +935,11 @@ export class BadgesCatalogPageComponent {
     this.cancelForm();
     this.editing.set(badge);
     this.name.set(badge.name);
-    this.description.set(badge.description ?? '');
+    // A description built from the rule is not the teacher's text: left blank, it is built again
+    // on save, so a teacher reading another language is not handed the stored Spanish to keep.
+    const stored = badge.description ?? '';
+    const description = stored !== '' && isBuiltDescription(stored, badge) ? '' : stored;
+    this.description.set(description);
     // The backend stores the icon code in upper case; the picker's keys are lower case. A code
     // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
     const icon = badge.code?.toLowerCase();
@@ -924,7 +950,7 @@ export class BadgesCatalogPageComponent {
     );
     this.editBaseline.set({
       name: badge.name,
-      description: badge.description ?? '',
+      description,
       icon: this.iconSel(),
       tier: badge.iconTier ?? null,
       type: badge.type,
@@ -1006,26 +1032,13 @@ export class BadgesCatalogPageComponent {
   /** How the last creation ended: what was made and what already existed, or the failure. */
   protected readonly suggestedOutcome = signal<{
     tone: 'success' | 'danger';
-    titleKey: string;
+    title: string;
     message: string;
   } | null>(null);
 
-  /**
-   * The offer shows while the course has no badge of XP, level or streak: the platform no longer
-   * brings them, so a new course would otherwise start without any.
-   */
-  protected readonly canSuggest = computed(
-    () =>
-      this.isTeacher() &&
-      // An empty list from a catalog that did not load is not a course without those badges.
-      this.catalog.hasValue() &&
-      !this.loadError() &&
-      !this.badges().some(
-        b =>
-          b.criterion === 'MIN_XP' ||
-          b.criterion === 'LEVEL_REACHED' ||
-          b.criterion === 'MAX_STREAK',
-      ),
+  /** Raw input stays as text so an empty or fractional number can show a field error. */
+  protected readonly suggestedValues = signal<Readonly<Record<string, string>>>(
+    Object.fromEntries(SUGGESTED_BADGES.map(badge => [badge.key, String(badge.value)])),
   );
 
   /**
@@ -1035,19 +1048,70 @@ export class BadgesCatalogPageComponent {
   protected readonly suggestedItems = computed(() => {
     this.i18n.lang();
     const existing = this.badges();
-    return SUGGESTED_BADGES.map(s => {
-      const name = this.i18n.t(`badges.suggested.items.${s.key}`);
+    const values = this.suggestedValues();
+    const picked = this.suggestedPicked();
+    const prepared = SUGGESTED_BADGES.map(s => {
+      const defaultName = this.i18n.t(`badges.suggested.items.${s.key}`);
+      const savedBadge =
+        existing.find(
+          b => b.criterion === s.criterion && b.name.toLowerCase() === defaultName.toLowerCase(),
+        ) ??
+        existing.find(b => b.criterion === s.criterion && b.valueCriterion === s.value) ??
+        existing.find(b => b.name.toLowerCase() === defaultName.toLowerCase());
+      const rawValue =
+        savedBadge?.criterion === s.criterion && savedBadge.valueCriterion != null
+          ? String(savedBadge.valueCriterion)
+          : (values[s.key] ?? String(s.value));
+      const parsed = this.toPositiveNumber(rawValue);
+      const value = parsed !== null && Number.isInteger(parsed) ? parsed : null;
+      const max =
+        s.criterion === 'MIN_XP'
+          ? XP_MAX
+          : s.criterion === 'MAX_STREAK'
+            ? STREAK_MAX
+            : (this.levelCount() ?? LEVELS_MAX);
+      const name =
+        savedBadge?.name ??
+        (s.criterion === 'MAX_STREAK' && value !== null
+          ? this.i18n.t('badges.suggested.streakName', { value })
+          : defaultName);
       return {
         key: s.key,
         name,
         icon: s.icon,
-        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: s.value, node: '' }),
-        exists: existing.some(
-          b =>
-            b.name.toLowerCase() === name.toLowerCase() ||
-            (b.criterion === s.criterion && b.valueCriterion === s.value),
-        ),
+        criterion: s.criterion,
+        rawValue,
+        value,
+        max,
+        valueLabel: this.i18n.t(`badges.suggested.valueLabel.${s.criterion}`),
+        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: value ?? '…', node: '' }),
+        exists: savedBadge !== undefined,
       };
+    });
+    return prepared.map(item => {
+      const repeated =
+        item.value !== null &&
+        (existing.some(
+          badge =>
+            badge.name.toLowerCase() === item.name.toLowerCase() ||
+            (badge.criterion === item.criterion && badge.valueCriterion === item.value),
+        ) ||
+          prepared.some(
+            other =>
+              other.key !== item.key &&
+              !other.exists &&
+              picked.has(other.key) &&
+              other.criterion === item.criterion &&
+              other.value === item.value,
+          ));
+      const error = item.exists
+        ? ''
+        : item.value === null || item.value > item.max
+          ? this.i18n.t('badges.suggested.valueInvalid', { max: item.max })
+          : repeated
+            ? this.i18n.t('badges.suggested.duplicateValue')
+            : '';
+      return { ...item, error };
     });
   });
 
@@ -1058,10 +1122,16 @@ export class BadgesCatalogPageComponent {
   protected readonly suggestedCount = computed(
     () => this.suggestedItems().filter(i => !i.exists && this.suggestedPicked().has(i.key)).length,
   );
+  protected readonly suggestedSelectionValid = computed(() =>
+    this.suggestedItems().every(item => !this.suggestedPicked().has(item.key) || !item.error),
+  );
 
   /** Opens the modal with every badge that can be created already picked. */
   protected openSuggested(): void {
     this.suggestedOutcome.set(null);
+    this.suggestedValues.set(
+      Object.fromEntries(SUGGESTED_BADGES.map(badge => [badge.key, String(badge.value)])),
+    );
     this.suggestedPicked.set(
       new Set(
         this.suggestedItems()
@@ -1087,6 +1157,11 @@ export class BadgesCatalogPageComponent {
     });
   }
 
+  protected setSuggestedValue(key: string, value: string): void {
+    if (this.suggestedRunning()) return;
+    this.suggestedValues.update(current => ({ ...current, [key]: value }));
+  }
+
   /** Ticks every badge that can be created, or none. */
   protected pickAllSuggested(all: boolean): void {
     this.suggestedPicked.set(
@@ -1107,13 +1182,9 @@ export class BadgesCatalogPageComponent {
    */
   protected createSuggested(): void {
     if (this.suggestedRunning()) return;
-    const free = new Set(
-      this.suggestedItems()
-        .filter(i => !i.exists)
-        .map(i => i.key),
-    );
-    const chosen = SUGGESTED_BADGES.filter(
-      s => free.has(s.key) && this.suggestedPicked().has(s.key),
+    if (!this.suggestedSelectionValid()) return;
+    const chosen = this.suggestedItems().filter(
+      item => !item.exists && this.suggestedPicked().has(item.key),
     );
     if (chosen.length === 0) return;
     this.suggestedRunning.set(true);
@@ -1121,14 +1192,14 @@ export class BadgesCatalogPageComponent {
     const cohortId = this.courseCohortId();
     from(chosen)
       .pipe(
-        concatMap(s =>
+        concatMap(item =>
           this.data
             .create(cohortId, {
-              name: this.i18n.t(`badges.suggested.items.${s.key}`),
-              icon: s.icon,
+              name: item.name,
+              icon: item.icon,
               type: 'CROSS_CUTTING',
-              criterion: s.criterion,
-              valueCriterion: s.value,
+              criterion: item.criterion,
+              valueCriterion: item.value!,
             })
             .pipe(
               map(() => 'created' as const),
@@ -1145,15 +1216,28 @@ export class BadgesCatalogPageComponent {
       .subscribe({
         next: results => {
           const created = results.filter(r => r === 'created').length;
+          const existing = results.length - created;
           this.suggestedRunning.set(false);
           this.suggestedPanelOpen.set(false);
           this.suggestedOutcome.set({
             tone: 'success',
-            titleKey: 'badges.suggested.doneTitle',
-            message: this.i18n.t('badges.suggested.done', {
-              created,
-              existing: results.length - created,
-            }),
+            title: this.i18n.t(
+              created === 0
+                ? 'badges.suggested.doneNone'
+                : created === 1
+                  ? 'badges.suggested.doneOne'
+                  : 'badges.suggested.doneMany',
+              { created },
+            ),
+            message:
+              created === 0 || existing === 0
+                ? ''
+                : this.i18n.t(
+                    existing === 1
+                      ? 'badges.suggested.existingOne'
+                      : 'badges.suggested.existingMany',
+                    { existing },
+                  ),
           });
           this.load();
         },
@@ -1161,7 +1245,7 @@ export class BadgesCatalogPageComponent {
           this.suggestedRunning.set(false);
           this.suggestedOutcome.set({
             tone: 'danger',
-            titleKey: 'badges.suggested.failedTitle',
+            title: this.i18n.t('badges.suggested.failedTitle'),
             message: this.i18n.t(createErrorKey(err)),
           });
           // Some may have been created before the failure: show them.
@@ -1395,12 +1479,7 @@ export class BadgesCatalogPageComponent {
   });
 
   protected insigniaImage(code: string, tier?: BadgeIconTier | null): string | undefined {
-    const themeKey = [
-      this.uiTheme.theme(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
+    const themeKey = this.insigniaThemeKey();
     return insignia3dImageOf(code, themeKey, tier);
   }
 

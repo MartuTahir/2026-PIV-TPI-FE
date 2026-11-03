@@ -35,9 +35,13 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
+import { organizationBrandName } from '../../../../../../core/organization/organization.models';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -80,7 +84,6 @@ import {
   zoneOffset,
 } from '../../data-access/system-settings-form';
 import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
-import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,
@@ -205,6 +208,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly organizationGitService = inject(OrganizationGitIntegrationService);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly organizationScope = inject(OrganizationScopedStorageService).scope;
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
   /** Dictionary loads are serialized so an older selection cannot finish last. */
@@ -218,16 +222,27 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly parametersService = inject(ParametersService);
 
   /**
-   * The Users git-link switch is a platform policy: only a platform session whose validated
-   * snapshot holds `users.platform-settings.write` may read or write it.
+   * The Users git-link switch belongs to the organization: only a session of that organization
+   * whose validated snapshot holds `users.organization.write` may read or write it.
    */
-  protected readonly canManagePlatformGitLink = computed(() =>
-    this.permissions.can('managePlatformGitLinkSettings'),
+  protected readonly canManageOrganizationGitLink = computed(() =>
+    this.permissions.can('manageOrganizationGitLinkSettings'),
   );
 
   /** The SYS write owns every settings section; the Git grant only sees its own fieldset. */
   protected readonly canManageSystemSettings = computed(() =>
     this.permissions.can('manageSystemSettings'),
+  );
+
+  /**
+   * The maximum of trusted devices is an organization setting of Users. It also needs the SYS
+   * write: the field lives in that section, and turning it off asks through the save
+   * confirmation, which only that section renders. Without both, the field is not shown and
+   * nothing is requested, instead of a field that could not be saved.
+   */
+  protected readonly canManageTrustedDevices = computed(
+    () =>
+      this.permissions.can('manageOrganizationTrustedDevices') && this.canManageSystemSettings(),
   );
   protected readonly canManageOrganizationGit = computed(() =>
     this.permissions.can('manageOrganizationGit'),
@@ -247,11 +262,37 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.systemSettings()?.settings() ?? DEFAULT_SYSTEM_SETTINGS,
   );
 
+  /** What the platform shows today as its name and logo; the form previews them as the default. */
+  protected readonly currentBrandName = computed(() =>
+    organizationBrandName(this.organizationContext.organization()),
+  );
+  protected readonly currentLogoUrl = computed(() => {
+    const logo = this.organizationContext.organization()?.logoUrl?.trim();
+    if (!logo) return null;
+    return logo;
+  });
+
+  /**
+   * Creating a parameter is `backoffice.parameters.write`, the same grant as in the parameter
+   * catalog, and not the settings grant: the button and drawer follow it on both screens.
+   */
+  protected readonly canCreateParameters = computed(() => this.permissions.can('manageParameters'));
+
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() => !this.canManageSystemSettings());
+  protected readonly isReadOnly = computed(() => !this.canCreateParameters());
+  /** The drawer offers only catalog definitions allowed in the active organization scope. */
+  protected readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);
+
+  /** Another organization or account: no open drawer or typed value of the previous one survives. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.isCreateDrawerOpen.set(false);
+    this.isCreatingParameter.set(false);
+    this.createParameterError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
+  });
   protected readonly capabilityOwner = signal('T12_BACKOFFICE');
   protected readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
     this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
@@ -334,6 +375,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
               key: payload.param_key,
             }),
           );
+          // This screen lists nothing the new parameter could join, but a created setting can
+          // change what the settings show: read them again, as the catalog reloads its list.
+          this.reloadSettings();
         },
         error: (err: unknown) => {
           this.isCreatingParameter.set(false);
@@ -350,8 +394,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = computed(() => [
     'organization',
-    ...(this.canManagePlatformGitLink() ? ['gitLink'] : []),
-    'trustedDevices',
+    ...(this.canManageOrganizationGitLink() ? ['gitLink'] : []),
+    ...(this.canManageTrustedDevices() ? ['trustedDevices'] : []),
     'region',
     'formats',
     'reports',
@@ -366,12 +410,18 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /**
    * What the admin is editing. When the saved settings change, the fields the admin edited keep
    * the edit and the rest follow the new values: a reload must neither wipe an edit nor bring
-   * back a value someone else replaced.
+   * back a value someone else replaced. That only holds inside one organization and account: a
+   * new scope starts from its own values, so an edit made for organization A never reaches B.
    */
-  protected readonly draft = linkedSignal<SystemSettings, SystemSettingsDraft>({
-    source: this.settingsValues,
-    computation: (settings, previous) =>
-      previous ? rebaseDraft(previous.value, previous.source, settings) : toDraft(settings),
+  protected readonly draft = linkedSignal<
+    { settings: SystemSettings; scope: string },
+    SystemSettingsDraft
+  >({
+    source: () => ({ settings: this.settingsValues(), scope: this.organizationScope() }),
+    computation: (source, previous) =>
+      previous?.source.scope === source.scope
+        ? rebaseDraft(previous.value, previous.source.settings, source.settings)
+        : toDraft(source.settings),
   });
 
   /**
@@ -381,7 +431,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    * read goes through hasValue().
    */
   private readonly gitLinkSettings = this.gitLinkService.settingsResource(
-    this.canManagePlatformGitLink,
+    this.canManageOrganizationGitLink,
   );
 
   /** What the switch shows; null until the stored value arrives. A reload resets it. */
@@ -391,7 +441,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly gitLinkDirty = computed(
     () =>
-      this.canManagePlatformGitLink() &&
+      this.canManageOrganizationGitLink() &&
       this.gitLinkSettings.hasValue() &&
       this.gitLinkDraft() !== this.gitLinkSettings.value().gitLinkRequired,
   );
@@ -458,12 +508,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * The maximum of trusted devices lives in the parameters registry (PAR-27), apart from the
-   * system settings, but is drafted and saved with them. value() throws once its load failed, so
-   * every read goes through hasValue().
+   * The maximum of trusted devices is an organization setting of users-service, apart from the
+   * system settings, but is drafted and saved with them. The resource only exists with the
+   * organization capability, and value() throws once its load failed, so every read goes through
+   * hasValue().
    */
   private readonly trustedDevicesSetting = this.trustedDevicesService.settingResource(
-    this.canManageSystemSettings,
+    this.canManageTrustedDevices,
   );
 
   /** What the field shows, as text; null until the stored value arrives. A reload resets it. */
@@ -479,10 +530,14 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** Translation key of the last failed save of the maximum. */
   private readonly trustedDevicesSaveError = signal<string | null>(null);
 
-  /** Whether the typed maximum is not the stored one; a value that is not a number counts. */
+  /**
+   * Whether the typed maximum is not the stored one; a value that is not a number counts. A
+   * session that lost the capability has nothing pending, so a leftover draft never sends a PUT.
+   */
   private readonly trustedDevicesDirty = computed(() => {
     const draft = this.trustedDevicesDraft();
     return (
+      this.canManageTrustedDevices() &&
       this.trustedDevicesSetting.hasValue() &&
       draft !== null &&
       !sameTrustedDevices(draft, this.trustedDevicesSetting.value().devices)
@@ -628,7 +683,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           : null,
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
-      gitLinkRequired: this.canManagePlatformGitLink() ? this.gitLinkDraft() : null,
+      gitLinkRequired: this.canManageOrganizationGitLink() ? this.gitLinkDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
     };
@@ -673,15 +728,35 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }),
   );
 
-  /** Language and time zone changes, as the confirmation lists them. */
+  /**
+   * Language and time zone changes, as the confirmation lists them, and turning trusted devices
+   * off: it removes the devices of every user of the organization, who cannot get them back.
+   */
   protected readonly sensitiveChanges = computed<SensitiveChange[]>(() => {
     const saved = toDraft(this.settingsValues());
     const draft = this.draft();
-    return SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
+    const changes = SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
       label: this.i18n.t(FIELD_LABEL_KEYS[field]),
       from: this.optionLabel(field, saved[field] as string),
       to: this.optionLabel(field, draft[field] as string),
     }));
+    // Dirty already implies a loaded value; reading it through hasValue() keeps the text honest
+    // even if that ever changes.
+    const stored = this.trustedDevicesSetting.hasValue()
+      ? this.trustedDevicesSetting.value().devices
+      : null;
+    if (
+      stored !== null &&
+      this.trustedDevicesDirty() &&
+      parseTrustedDevices(this.trustedDevicesDraft() ?? '') === 0
+    ) {
+      changes.push({
+        label: this.i18n.t(TRUSTED_DEVICES_LABEL_KEY),
+        from: String(stored),
+        to: this.i18n.t('admin.settings.preview.trustedDevicesOff'),
+      });
+    }
+    return changes;
   });
 
   constructor() {
@@ -837,7 +912,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onGitLinkChange(required: boolean): void {
-    if (!this.canManagePlatformGitLink()) return;
+    if (!this.canManageOrganizationGitLink()) return;
     this.gitLinkDraft.set(required);
     this.gitLinkError.set(null);
   }
@@ -847,6 +922,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onTrustedDevicesChange(text: string): void {
+    if (!this.canManageTrustedDevices() || !this.trustedDevicesSetting.hasValue()) return;
     this.trustedDevicesDraft.set(text);
     this.trustedDevicesSaveError.set(null);
   }
@@ -1025,7 +1101,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       ),
     );
     const gitLinkRequired = this.gitLinkDraft();
-    if (this.canManagePlatformGitLink() && this.gitLinkDirty() && gitLinkRequired !== null) {
+    if (this.canManageOrganizationGitLink() && this.gitLinkDirty() && gitLinkRequired !== null) {
       requests.push(
         this.gitLinkService.update(gitLinkRequired).pipe(
           // The answer carries who changed it and when, so it replaces the stored value as is.
@@ -1041,7 +1117,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (this.trustedDevicesDirty() && trustedDevices !== null) {
       requests.push(
         this.trustedDevicesService.update(trustedDevices).pipe(
-          // The saved value is the one sent, so it replaces the stored value as is.
+          // The answer carries the value in force, so it replaces the stored value as is.
           tap(saved => this.trustedDevicesSetting.set(saved)),
           map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),
           catchError((error: unknown) =>

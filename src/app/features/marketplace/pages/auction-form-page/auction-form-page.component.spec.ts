@@ -56,6 +56,11 @@ describe('AuctionFormPageComponent', () => {
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
 
+  const readOnly = signal(false);
+  const contextFailed = signal(false);
+  const contextResolved = signal(true);
+  const retryCourse = vi.fn();
+
   async function render(auctionId?: string, flushTemplates = true): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionFormPageComponent],
@@ -64,7 +69,13 @@ describe('AuctionFormPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        courseMarketContextDouble(signal(false), { name: signal('Programación II') }),
+        courseMarketContextDouble(signal(false), {
+          name: signal('Programación II'),
+          readOnly,
+          failed: contextFailed,
+          resolved: contextResolved,
+          retry: retryCourse,
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -88,12 +99,43 @@ describe('AuctionFormPageComponent', () => {
       .componentInstance as AuctionFormComponent;
   }
 
+  beforeEach(() => {
+    readOnly.set(false);
+    contextFailed.set(false);
+    contextResolved.set(true);
+    retryCourse.mockClear();
+  });
+
   afterEach(() => {
     try {
       http.verify();
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+
+  it('tells a read-only professor that they cannot create auctions here, instead of a blank page', async () => {
+    readOnly.set(true);
+    await render();
+    await settle();
+
+    expect(textOf(fixture)).toContain('Solo lectura');
+    expect(textOf(fixture)).toContain('Nueva subasta');
+    expect(fixture.debugElement.query(By.directive(AuctionFormComponent))).toBeNull();
+  });
+
+  it('says the course lookup failed and retries it, instead of a blank page', async () => {
+    contextFailed.set(true);
+    contextResolved.set(false);
+    await render();
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos cargar el curso');
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
   it('heads the form with a way back to Subastas and offers no life template', async () => {

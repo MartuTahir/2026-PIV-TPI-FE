@@ -1,6 +1,6 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n/i18n.port';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -250,12 +250,13 @@ export const AutoGradingStore = signalStore(
     const _enabled = signal(false);
     const _language = signal('JAVA');
     const _gradingYaml = signal<string | null>(null);
+    // The page shows a failure in its own callout with Retry, so the toast is skipped.
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
         ? {
             url: gradingProfilesEndpoint(),
             // SKIP_CASE_CONVERSION: profiles wire keys are snake_case and mapped by mapGradingProfiles
-            context: skipCaseConversion(),
+            context: skipErrorToast(skipCaseConversion()),
           }
         : undefined,
     );
@@ -400,7 +401,8 @@ export const AutoGradingStore = signalStore(
         if (hasLocalErrors()) {
           return 'cardErrors';
         }
-        if (computeTotals(store.cards()).points !== 100) {
+        const total = computeTotals(store.cards()).points;
+        if (Math.abs(total - 100) > 0.005) {
           return 'points';
         }
       }
@@ -433,7 +435,8 @@ export const AutoGradingStore = signalStore(
           );
         case 'points': {
           const points = computeTotals(store.cards()).points;
-          const diff = Math.abs(100 - points);
+          // Rounded to avoid a raw float artifact (100 - 93.33 === 6.670000000000002) in the message.
+          const diff = Math.round(Math.abs(100 - points) * 100) / 100;
           const missing = points < 100;
           const key = `autoGrading.totals.${missing ? 'missing' : 'over'}${diff === 1 ? 'One' : ''}`;
           const verb = missing ? 'Sumá' : 'Reducí';

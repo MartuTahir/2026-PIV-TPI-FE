@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type {
@@ -30,8 +30,8 @@ class ActivityStub {
   readonly rosterStudents = input<unknown>();
 }
 
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {}
 
 describe('CohortAiConsumptionPageComponent read-only spending', () => {
   let fixture: ComponentFixture<CohortAiConsumptionPageComponent>;
@@ -91,8 +91,8 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
       ],
     })
       .overrideComponent(CohortAiConsumptionPageComponent, {
-        remove: { imports: [CourseAiSettingsComponent] },
-        add: { imports: [SettingsStub] },
+        remove: { imports: [CourseAiHeaderComponent] },
+        add: { imports: [HeaderStub] },
       })
       .overrideComponent(CohortAiConsumptionPageComponent, {
         remove: { imports: [CourseAiActivityComponent] },
@@ -129,8 +129,8 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     cohort.set({ id: 'c1', aiEnabled: false });
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(7);
-    expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
+    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
+    expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(service.summaryResource.mock.calls[0][0]()).toBeUndefined();
     expect(service.domainsResource.mock.calls[0][0]()).toBeUndefined();
@@ -151,6 +151,50 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     expect(summary.reload).toHaveBeenCalled();
     expect(domains.reload).toHaveBeenCalled();
   });
+  describe('the student roster that names the spending', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.roster-notice');
+
+    it('says nothing while the roster is complete', () => {
+      expect(notice()).toBeNull();
+    });
+
+    it('says the roster could not load and reloads it, instead of leaving nameless students', () => {
+      roster.error.set(new Error('Unavailable'));
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('No pudimos cargar la lista de alumnos');
+      notice()?.querySelector('button')?.click();
+      expect(roster.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns that the names are incomplete when only some roster pages arrived', () => {
+      roster.value.set({
+        students: [],
+        complete: false,
+        pendingPages: 0,
+        failedPages: [2],
+        expectedCount: 40,
+      });
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('lista de alumnos está incompleta');
+    });
+
+    it('does not warn about an incomplete list while the other roster pages are still arriving', () => {
+      roster.value.set({
+        students: [],
+        complete: false,
+        pendingPages: 2,
+        failedPages: [],
+        expectedCount: 250,
+      });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+  });
+
   it('does not read a throwing roster value after failure', () => {
     roster.error.set(new Error('Unavailable'));
     const spy = vi.spyOn(roster, 'value').mockImplementation(() => {
@@ -177,8 +221,8 @@ describe('CohortAiConsumptionPageComponent with disabled AI', () => {
       ],
     })
       .overrideComponent(CohortAiConsumptionPageComponent, {
-        remove: { imports: [CourseAiSettingsComponent] },
-        add: { imports: [SettingsStub] },
+        remove: { imports: [CourseAiHeaderComponent] },
+        add: { imports: [HeaderStub] },
       })
       .compileComponents();
     const fixture = TestBed.createComponent(CohortAiConsumptionPageComponent);

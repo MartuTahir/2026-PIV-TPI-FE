@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { describe, expect, it } from 'vitest';
 
+import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import {
   Correction,
@@ -206,6 +208,28 @@ describe('failures', () => {
     expect(status(413)).toBe('tooLarge');
     expect(status(503)).toBe('serviceDown');
     expect(status(500)).toBe('generic');
+  });
+
+  it('reads the status of the ApiError the interceptor makes of a problem+json answer', () => {
+    const problem = (status: number, slug: ErrorTypeSlug): ApiError =>
+      new ApiError(
+        {
+          type: `/problems/${slug}`,
+          title: 'Problem',
+          status,
+          detail: 'Backend detail.',
+          instance: '/practical-challenge/attempts/a1',
+          requestId: 'request-1',
+        },
+        slug,
+      );
+    expect(readFailure(problem(404, 'attempt-not-found'))).toBe('unavailable');
+    expect(readFailure(problem(403, 'attempt-ownership-forbidden'))).toBe('unavailable');
+    expect(readFailure(problem(409, 'conflict'))).toBe('conflict');
+    expect(readFailure(problem(503, 'service-unavailable'))).toBe('serviceDown');
+    // A resource in error wraps the ApiError as its cause.
+    expect(readFailure({ cause: problem(404, 'resource-not-found') })).toBe('unavailable');
+    expect(readFailure(new Error('network'))).toBe('generic');
   });
 });
 

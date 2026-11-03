@@ -26,16 +26,6 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
           <p>{{ 'attemptPreparing.openedLateBody' | t }}</p>
           <generic-button
             action
-            variant="primary"
-            size="sm"
-            [disabled]="openingAttemptId() !== null"
-            (click)="open()"
-            data-testid="late-attempt-open"
-          >
-            {{ 'attemptPreparing.openedLateAction' | t }}
-          </generic-button>
-          <generic-button
-            action
             variant="ghost"
             size="sm"
             [disabled]="openingAttemptId() !== null"
@@ -43,6 +33,16 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
             data-testid="late-attempt-dismiss"
           >
             {{ 'attemptPreparing.openedLateDismiss' | t }}
+          </generic-button>
+          <generic-button
+            action
+            variant="primary"
+            size="sm"
+            [disabled]="openingAttemptId() !== null"
+            (click)="open()"
+            data-testid="late-attempt-open"
+          >
+            {{ 'attemptPreparing.openedLateAction' | t }}
           </generic-button>
         </generic-callout>
       </div>

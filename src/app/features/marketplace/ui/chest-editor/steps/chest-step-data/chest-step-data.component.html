@@ -20,8 +20,13 @@
 
     <div class="field-price">
       <generic-input
-        type="number"
+        type="text"
+        inputmode="numeric"
+        class="tpi-num"
+        [appCodeField]="digitChar"
+        [maxlength]="fieldLength.chestPrice"
         [label]="'marketplace.chests.editor.data.priceLabel' | t"
+        [hint]="'marketplace.chests.manage.form.priceHint' | t"
         [placeholder]="'marketplace.chests.editor.data.pricePlaceholder' | t"
         [value]="form().coinPrice"
         [required]="true"
@@ -29,6 +34,19 @@
         (valueChange)="onPriceChange($event)"
       />
     </div>
+
+    <app-item-icon-picker
+      class="field-icon"
+      kind="chest"
+      noteKey="marketplace.chests.iconNote"
+      [shapeKinds]="iconKinds"
+      [shapeNameKeys]="iconNameKeys"
+      [variants]="iconVariants()"
+      [shape]="form().iconShape"
+      [variant]="form().iconVariant"
+      (shapeSelect)="onIconShapeChange($event)"
+      (variantSelect)="onIconVariantChange($event)"
+    />
   </div>
 
   <div class="field-desc">
@@ -68,8 +86,13 @@
         <div class="limit-controls">
           <div class="limit-max-wrap">
             <generic-input
-              type="number"
+              type="text"
+              inputmode="numeric"
+              class="tpi-num"
+              [appCodeField]="digitChar"
+              [maxlength]="fieldLength.chestPurchaseLimit"
               [label]="'marketplace.chests.editor.data.limitMaxLabel' | t"
+              [hint]="'marketplace.chests.manage.form.limitMaxHint' | t"
               [placeholder]="'marketplace.chests.editor.data.limitMaxPlaceholder' | t"
               [value]="form().limitMax"
               [required]="true"

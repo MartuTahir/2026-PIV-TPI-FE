@@ -8,6 +8,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -197,6 +198,7 @@ describe('AdminDashboardHomeComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         BackofficeStatusService,
         {
           provide: AdminDashboardsService,

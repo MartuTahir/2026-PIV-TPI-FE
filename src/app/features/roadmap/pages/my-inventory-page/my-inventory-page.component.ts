@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
@@ -27,6 +28,7 @@ import {
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { roadmapFailureStatus } from '../../data-access/load-failure';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   equippedIds,
   onTopOfEquipped,
@@ -119,6 +121,21 @@ export class MyInventoryPageComponent {
   protected scopePath(path: string): string {
     return scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), path);
   }
+  /** Vidas retenidas por intentos abiertos: el contador del inventario las nombra. */
+  private readonly reservedLives = inject(ReservedLivesService);
+  // The tally says how many lives are reserved; this names the attempts holding them.
+  private readonly reservedNamesEffect = effect(() => {
+    const view = this.view();
+    const courseId = this.courseId();
+    if (!view || !courseId) return;
+    void this.reservedLives.load(courseId, view.reservedLives, view.freeLives);
+  });
+  protected readonly reservedIn = computed(() =>
+    this.reservedLives
+      .holders()
+      .map(holder => holder.title)
+      .filter(title => title.length > 0),
+  );
   private readonly inventory = this.data.inventoryResource(() =>
     this.blocked() ? undefined : this.courseId(),
   );
@@ -188,7 +205,7 @@ export class MyInventoryPageComponent {
           const next = onTopOfEquipped(fresh.items, shown, selection);
           return next.fits
             ? this.accounting
-                .replaceMyEquipment(courseId, next.ids)
+                .replaceMyEquipment(courseId, next.items)
                 .pipe(map(result => ({ result, gone: next.gone })))
             : of(null);
         }),
@@ -214,7 +231,7 @@ export class MyInventoryPageComponent {
           }
           this.inventory.update(current =>
             current
-              ? { ...current, items: withEquipped(current.items, saved.result.equipped) }
+              ? { ...current, items: withEquipped(current.items, saved.result.items) }
               : current,
           );
         },

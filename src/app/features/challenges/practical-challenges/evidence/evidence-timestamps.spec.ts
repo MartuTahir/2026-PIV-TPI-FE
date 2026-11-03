@@ -1,34 +1,32 @@
-import { formatDate } from '@angular/common';
-
-import { spanishI18n } from '../../../../core/i18n/i18n-testing';
-
 import {
-  EVIDENCE_TICK_FORMAT,
-  EVIDENCE_TIMESTAMP_FORMAT,
   formatEvidenceTick,
+  formatEvidenceTime,
   formatEvidenceTimestamp,
 } from './evidence-timestamps';
 
 describe('evidence timestamps', () => {
-  const locale = spanishI18n().locale();
+  const formatter = {
+    dateTime: (value: string): string => `date-time:${value}`,
+    time: (value: string): string => `time:${value}`,
+    timeWithSeconds: (value: string): string => `time-with-seconds:${value}`,
+  };
 
-  it('formats an instant with the medium format of the active locale', () => {
+  it('formats an instant with the active regional date-time settings', () => {
     const value = '2026-01-01T10:00:00Z';
 
-    expect(formatEvidenceTimestamp(value, locale)).toBe(
-      formatDate(value, EVIDENCE_TIMESTAMP_FORMAT, locale),
-    );
+    expect(formatEvidenceTimestamp(value, formatter)).toBe(`date-time:${value}`);
   });
 
   it('falls back to a placeholder when there is nothing to format', () => {
-    expect(formatEvidenceTimestamp(null, locale)).toBe('?');
-    expect(formatEvidenceTimestamp(undefined, locale)).toBe('?');
-    expect(formatEvidenceTimestamp('', locale)).toBe('?');
+    expect(formatEvidenceTimestamp(null, formatter)).toBe('?');
+    expect(formatEvidenceTimestamp(undefined, formatter)).toBe('?');
+    expect(formatEvidenceTimestamp('', formatter)).toBe('?');
   });
 
-  it('formats a tick as a short time of the active locale', () => {
+  it('formats a trail time with seconds and a chart tick as a time', () => {
     const value = '2026-01-01T10:00:00Z';
 
-    expect(formatEvidenceTick(value, locale)).toBe(formatDate(value, EVIDENCE_TICK_FORMAT, locale));
+    expect(formatEvidenceTime(value, formatter)).toBe(`time-with-seconds:${value}`);
+    expect(formatEvidenceTick(value, formatter)).toBe(`time:${value}`);
   });
 });

@@ -1,0 +1,744 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericSegmented,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericStep,
+  GenericStepper,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  criteriaSignature,
+  criterionKeys,
+  toDimensionInputs,
+} from '../../data-access/authoring-criteria';
+import {
+  AUTHORING_STEPS,
+  AuthoringFlowStore,
+  AuthoringMode,
+  AuthoringStep,
+  RubricStart,
+} from '../../data-access/authoring-flow.store';
+import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
+import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
+import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
+import { describeBundleError } from '../../data-access/bundle-errors';
+import { failureAnswer } from '../../data-access/calibration.models';
+import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
+import { PlatformAiRequest } from '../../data-access/platform-ai-request';
+import {
+  authoringErrorCode,
+  bundleErrorsOf,
+  RubricAuthoringService,
+} from '../../data-access/rubric-authoring-api';
+import {
+  AUTHORING_LIMITS,
+  AuthoringErrorCode,
+  RubricBundleConfirmation,
+  RubricBundleConfirmationInput,
+} from '../../data-access/rubric-authoring.models';
+import { rubricStartOf } from '../../data-access/rubric-start';
+import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
+import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
+import {
+  CriteriaEditorComponent,
+  CriterionEdit,
+} from '../../ui/criteria-editor/criteria-editor.component';
+import {
+  ExternalAiPanelComponent,
+  PasteCheck,
+} from '../../ui/external-ai-panel/external-ai-panel.component';
+import { LevelEdit, LevelsEditorComponent } from '../../ui/levels-editor/levels-editor.component';
+import { PromptDialogComponent } from '../../ui/prompt-dialog/prompt-dialog.component';
+import { RubricNameFieldComponent } from '../../ui/rubric-name-field/rubric-name-field.component';
+
+const PLATFORM_TEMPLATE = 'platform:';
+const COURSE_TEMPLATE = 'course:';
+/** Title and help of each step. */
+const STEP_TEXT: Record<AuthoringStep, { title: string; help: CalibrationHelpId }> = {
+  criteria: { title: 'calibrationFlow.criteria.title', help: 'criteria' },
+  request: { title: 'calibrationFlow.external.title', help: 'external' },
+  levels: { title: 'calibrationFlow.levels.title', help: 'levels' },
+  cases: { title: 'calibrationFlow.cases.title', help: 'cases' },
+};
+/** How many problems the bottom bar names before "y N más". */
+const SHOWN_PROBLEMS = 2;
+
+/** What the teacher reads when the confirmation is refused with a known code. */
+const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
+  AUTHORING_CALIBRATION_UNAVAILABLE: 'calibrationFlow.confirm.unavailable',
+  EVALUATION_AUTHORING_BLOCKED: 'calibrationFlow.confirm.blocked',
+  LLM_RUBRIC_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+  LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
+  LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+};
+
+/**
+ * Creating a rubric with the platform AI or with another AI, in focused mode (the course tabs step
+ * aside): criteria → request (prompt dialog or copy and paste) → levels → test cases → start the
+ * calibration. Everything lives in `AuthoringFlowStore`, so going back loses nothing; nothing is
+ * saved until "Iniciar calibración", which saves the rubric, the cases and the run in one go.
+ */
+@Component({
+  selector: 'app-authoring-flow-page',
+  imports: [
+    CasesEditorComponent,
+    CriteriaEditorComponent,
+    ExternalAiPanelComponent,
+    ErrorStateComponent,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericSegmented,
+    GenericSelect,
+    GenericSkeleton,
+    GenericStepper,
+    HelpHintComponent,
+    LevelsEditorComponent,
+    PageComponent,
+    PromptDialogComponent,
+    RouterLink,
+    RubricNameFieldComponent,
+    TPipe,
+  ],
+  providers: [AuthoringFlowStore, PlatformAiRequest],
+  templateUrl: './authoring-flow-page.component.html',
+  styleUrl: './authoring-flow-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // The course header and tabs step aside while a rubric is being created.
+  host: { 'data-focus-task': '', '(window:beforeunload)': 'onBeforeUnload($event)' },
+})
+export class AuthoringFlowPageComponent {
+  readonly store = inject(AuthoringFlowStore);
+  readonly request = inject(PlatformAiRequest);
+  private readonly api = inject(RubricAuthoringService);
+  /** The course, or the platform for the admin: same screens, other endpoints. */
+  readonly scope = inject(AUTHORING_SCOPE);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
+
+  protected readonly help = CALIBRATION_HELP;
+  protected readonly limits = AUTHORING_LIMITS;
+  protected readonly shownProblems = SHOWN_PROBLEMS;
+  readonly courseId = this.scope.id;
+  readonly mode = computed<AuthoringMode>(() => {
+    const mode = this.query().get('mode');
+    return mode === 'external' || mode === 'manual' ? mode : 'ai';
+  });
+
+  private readonly packs = this.scope.rubrics;
+  /** Platform templates a new course rubric may start from; the admin has none. */
+  private readonly templates = this.scope.templates;
+  private readonly publishedPacks = computed(() =>
+    (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
+  );
+
+  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates?.error());
+
+  retryCatalogs(): void {
+    if (this.packs.error()) this.packs.reload();
+    if (this.templates?.error()) this.templates.reload();
+  }
+
+  /** Ready once the course and its rubrics are known and the flow has started. */
+  readonly ready = signal(false);
+  private initialSignature = '';
+  private finished = false;
+
+  readonly leaveOpen = signal(false);
+  private resolveLeave: ((allow: boolean) => void) | null = null;
+  readonly changesOpen = signal(false);
+
+  /** The copy-and-paste step. */
+  readonly copyText = signal<string | null>(null);
+  readonly copyError = signal('');
+  readonly pasted = signal('');
+  readonly checking = signal(false);
+  readonly pasteCheck = signal<PasteCheck>(null);
+  private externalFor = '';
+
+  readonly confirming = signal(false);
+  readonly confirmError = signal('');
+  readonly confirmUncertain = signal(false);
+  readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
+  private pendingConfirmation: RubricBundleConfirmationInput | null = null;
+
+  /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
+  readonly now = signal(Date.now());
+
+  constructor() {
+    effect(() => {
+      const courseId = this.courseId();
+      if (
+        !courseId ||
+        !this.packs.value() ||
+        (this.templates && !this.templates.value()) ||
+        this.catalogError() ||
+        untracked(this.ready)
+      ) {
+        return;
+      }
+      untracked(() => this.begin(courseId));
+    });
+    const tick = interval(1000).subscribe(() => {
+      if (this.request.phase() !== 'closed') this.now.set(Date.now());
+    });
+    this.destroyRef.onDestroy(() => tick.unsubscribe());
+  }
+
+  private begin(courseId: string): void {
+    const packs = this.publishedPacks();
+    const fromId = this.query().get('from');
+    const base =
+      AUTHORING_SERVER_SUPPORT.nextVersion && fromId
+        ? (packs.find(item => item.id === fromId) ?? null)
+        : null;
+    this.store.start(this.mode(), base ? rubricStartOf(base) : null);
+    this.store.takenNames.set(
+      [...new Set((this.packs.value()?.items ?? []).map(item => item.name))].filter(
+        name => name !== base?.name,
+      ),
+    );
+    this.store.courseRubrics.set(packs.map(rubricStartOf));
+    const pending =
+      this.query().get('resume') && this.mode() === 'ai' ? this.request.resume(courseId) : null;
+    if (pending) this.store.restore(pending);
+    this.initialSignature = this.snapshot();
+    this.ready.set(true);
+    if (!base && !pending && this.proposal()) this.proposalOpen.set(true);
+  }
+
+  // ---- Platform template proposal --------------------------------------------------------
+
+  /** The latest published platform template: the admin proposes it to every new rubric. */
+  readonly proposal = computed(
+    () =>
+      [...(this.templates?.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
+  );
+  readonly proposalOpen = signal(false);
+
+  /** Loads the proposed template, to use it as it is or to change it; it is not a change yet. */
+  acceptProposal(): void {
+    const proposal = this.proposal();
+    this.proposalOpen.set(false);
+    if (!proposal) return;
+    this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
+    this.initialSignature = this.snapshot();
+  }
+
+  private snapshot(): string {
+    return JSON.stringify([
+      this.store.rubricName(),
+      criteriaSignature(this.store.criteria()),
+      this.store.caseCount(),
+      this.pasted(),
+    ]);
+  }
+
+  // ---- Steps -----------------------------------------------------------------------------
+
+  /** By hand there is nothing to ask an AI: the flow goes from the criteria to the levels. */
+  private readonly visibleSteps = computed(() =>
+    AUTHORING_STEPS.filter(step => step !== 'request' || this.mode() !== 'manual'),
+  );
+  readonly stepIndex = computed(() => this.visibleSteps().indexOf(this.store.step()));
+
+  readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    const current = this.stepIndex();
+    const reachable = (step: AuthoringStep): boolean => {
+      if (step === 'criteria') return true;
+      if (step === 'request') return this.mode() === 'external' && !this.store.block();
+      return this.store.draftReady();
+    };
+    return this.visibleSteps().map((step, index) => ({
+      id: step,
+      label: this.i18n.t(
+        step === 'request'
+          ? `calibrationFlow.steps.request.${this.mode()}`
+          : `calibrationFlow.steps.${step}`,
+      ),
+      locked: index > current && !reachable(step),
+    }));
+  });
+
+  goToStep(event: { step: GenericStep; index: number }): void {
+    if (event.step.locked || this.confirmationLocked()) return;
+    const step = event.step.id as AuthoringStep;
+    if (step === 'request') {
+      // With the platform AI the "Prompt" step is its dialog: the copy-and-paste template would
+      // start an EXTERNAL_AI draft inside an AI_ASSISTED flow.
+      if (this.mode() === 'ai') this.next();
+      else this.openExternal();
+      return;
+    }
+    this.store.step.set(step);
+  }
+
+  /** The `h1` of the screen: the title of the step on display. */
+  readonly stepTitle = computed(() => STEP_TEXT[this.store.step()].title);
+  readonly stepHelp = computed(() => this.help[STEP_TEXT[this.store.step()].help]);
+
+  readonly hubLink = this.scope.hubLink;
+
+  // ---- Criteria --------------------------------------------------------------------------
+
+  readonly templateOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const platform = (this.templates?.value()?.items ?? []).map(item => ({
+      value: PLATFORM_TEMPLATE + item.id,
+      label: this.i18n.t('calibrationFlow.criteria.platformTemplate', {
+        name: item.name,
+        n: item.dimensions?.length ?? 0,
+      }),
+    }));
+    const course = this.publishedPacks().map(item => ({
+      value: COURSE_TEMPLATE + item.id,
+      label: this.i18n.t('calibrationFlow.criteria.courseTemplate', {
+        name: item.name,
+        version: item.version,
+      }),
+    }));
+    return [
+      { value: '', label: this.i18n.t('calibrationFlow.criteria.blankTemplate') },
+      ...platform,
+      ...course,
+    ];
+  });
+
+  pickTemplate(value: string): void {
+    let start: RubricStart | null = null;
+    const platform = value.startsWith(PLATFORM_TEMPLATE);
+    if (platform) {
+      const found = this.templates
+        ?.value()
+        ?.items.find(item => item.id === value.slice(PLATFORM_TEMPLATE.length));
+      start = found ? rubricStartOf(found) : null;
+    } else if (value.startsWith(COURSE_TEMPLATE)) {
+      const found = this.publishedPacks().find(
+        item => item.id === value.slice(COURSE_TEMPLATE.length),
+      );
+      start = found ? rubricStartOf(found) : null;
+    }
+    this.store.applyTemplate(start ? { ...start, id: value } : null, platform);
+  }
+
+  readonly caseCountOptions = computed(() =>
+    [3, 4, 5].map(n => ({ value: String(n), label: String(n) })),
+  );
+
+  readonly nameError = computed(() => {
+    this.i18n.lang();
+    const problem = this.store.nameProblem();
+    return this.store.nameTried() && problem
+      ? this.i18n.t(`calibrationFlow.name.problem.${problem}`, {
+          max: AUTHORING_LIMITS.rubricNameMax,
+        })
+      : '';
+  });
+
+  readonly sameWarning = computed<{ key: string; params: Record<string, string> } | null>(() => {
+    const templateId = this.store.templateId();
+    if (this.store.templateBlocks()) {
+      const label = this.templateOptions().find(item => item.value === templateId)?.label ?? '';
+      return { key: 'calibrationFlow.criteria.templateUnchanged', params: { name: label } };
+    }
+    const duplicate = this.store.duplicateOf();
+    return duplicate
+      ? {
+          key: 'calibrationFlow.criteria.duplicate',
+          params: { name: `${duplicate.name} · v${duplicate.version}` },
+        }
+      : null;
+  });
+
+  readonly undoTitle = computed(() => {
+    this.i18n.lang();
+    const label = this.store.undoLabel();
+    if (!label) return '';
+    return this.i18n.t('calibrationFlow.criteria.undoTitle', {
+      change: this.i18n.t(label.key, label.params ?? {}),
+    });
+  });
+
+  readonly criteriaIntro = computed<{ key: string; params: Record<string, string | number> }>(
+    () => {
+      const base = this.store.base();
+      return base
+        ? { key: 'calibrationFlow.criteria.introNext', params: { version: base.version + 1 } }
+        : { key: 'calibrationFlow.criteria.intro', params: { version: '' } };
+    },
+  );
+
+  editCriterion(edit: CriterionEdit): void {
+    this.store.editCriterion(edit.index, edit.field, edit.value);
+  }
+
+  /** "Crear prompt" / "Generar texto para copiar". */
+  next(): void {
+    if (this.store.block()) return;
+    if (this.store.changes().length && !this.store.changesAccepted()) {
+      this.changesOpen.set(true);
+      return;
+    }
+    if (this.mode() === 'manual') {
+      this.store.startManualDraft();
+      this.store.step.set('levels');
+      return;
+    }
+    if (this.mode() === 'ai') {
+      const courseId = this.courseId();
+      if (!courseId) return;
+      this.now.set(Date.now());
+      this.request.open({
+        courseId,
+        rubricName: this.store.rubricName(),
+        criteria: this.store.criteria(),
+        caseCount: this.store.caseCount(),
+        templateId: this.store.templateId(),
+      });
+      return;
+    }
+    this.openExternal();
+  }
+
+  readonly changesMessage = computed(() => {
+    this.i18n.lang();
+    const base = this.store.base();
+    if (!base) return '';
+    const list = this.store.changes().map(change =>
+      this.i18n.t(`calibrationFlow.changes.${change.kind}`, {
+        name: change.name,
+        from: 'from' in change ? change.from : '',
+        to: 'to' in change ? change.to : '',
+      }),
+    );
+    return [
+      this.i18n.t('calibrationFlow.changes.body', {
+        version: base.version,
+        next: base.version + 1,
+      }),
+      ...list,
+    ].join(' · ');
+  });
+
+  acceptChanges(): void {
+    this.store.changesAccepted.set(true);
+    this.changesOpen.set(false);
+    this.next();
+  }
+
+  // ---- Platform AI -----------------------------------------------------------------------
+
+  readonly missingNamed = computed(() => {
+    const keys = criterionKeys(this.store.criteria().map(item => item.name));
+    return this.request.missing().map(item => ({
+      name: this.store.criteria()[keys.indexOf(item.key)]?.name ?? item.key,
+      reason: item.reason,
+    }));
+  });
+
+  fixCriteria(): void {
+    const keys = criterionKeys(this.store.criteria().map(item => item.name));
+    const first = this.request.missing()[0];
+    this.request.close();
+    this.store.step.set('criteria');
+    if (first) this.store.selectCriterion(Math.max(0, keys.indexOf(first.key)));
+  }
+
+  reviewProposal(): void {
+    const bundle = this.request.proposal();
+    if (!bundle) return;
+    this.store.setDraft(bundle, this.request.prompt().trim());
+    this.request.finish();
+    this.store.step.set('levels');
+  }
+
+  // ---- Another AI ------------------------------------------------------------------------
+
+  openExternal(): void {
+    this.store.step.set('request');
+    const signature = this.store.signature();
+    if (this.externalFor === signature && this.copyText()) return;
+    this.externalFor = signature;
+    this.loadExternal();
+  }
+
+  loadExternal(): void {
+    const courseId = this.courseId();
+    if (!courseId) return;
+    const dimensions = toDimensionInputs(this.store.criteria());
+    const caseCount = this.store.caseCount();
+    this.copyText.set(null);
+    this.copyError.set('');
+    this.pasteCheck.set(null);
+    this.api.previewPrompt(courseId, dimensions, caseCount).subscribe({
+      next: preview => {
+        this.store.userPrompt.set(preview.user_prompt);
+        this.api
+          .externalTemplate(courseId, { dimensions, userPrompt: preview.user_prompt, caseCount })
+          .subscribe({
+            next: template =>
+              this.copyText.set(
+                `${template.instructions_text.trim()}\n\n${this.i18n.t(
+                  'calibrationFlow.external.templateHeading',
+                )}\n${JSON.stringify(template.json_template, null, 2)}`,
+              ),
+            error: (failure: unknown) => this.copyError.set(this.failureText(failure)),
+          });
+      },
+      error: (failure: unknown) => this.copyError.set(this.failureText(failure)),
+    });
+  }
+
+  setPasted(text: string): void {
+    this.pasted.set(text.slice(0, AUTHORING_LIMITS.pastedMax));
+    this.pasteCheck.set(null);
+  }
+
+  validatePasted(): void {
+    const courseId = this.courseId();
+    if (!courseId || !this.pasted().trim()) return;
+    this.checking.set(true);
+    const criteria = structuredClone(this.store.criteria());
+    const text = this.pasted();
+    const isCurrent = (): boolean =>
+      text === this.pasted() && JSON.stringify(criteria) === JSON.stringify(this.store.criteria());
+    this.api
+      .validateExternal(courseId, toDimensionInputs(criteria), text)
+      .pipe(finalize(() => this.checking.set(false)))
+      .subscribe({
+        next: result => {
+          if (!isCurrent()) return;
+          if (result.valid && result.bundle) {
+            this.store.setDraft(result.bundle, this.store.userPrompt());
+            this.pasteCheck.set({ valid: true });
+            return;
+          }
+          this.pasteCheck.set({
+            valid: false,
+            problems: result.errors.map(error =>
+              this.problemText(describeBundleError(error, criteria)),
+            ),
+          });
+        },
+        error: (failure: unknown) => {
+          if (isCurrent())
+            this.pasteCheck.set({ valid: false, problems: [this.failureText(failure)] });
+        },
+      });
+  }
+
+  // ---- Levels and cases ------------------------------------------------------------------
+
+  moveCriterion(delta: number): void {
+    const count = this.store.criteria().length;
+    this.store.levelIndex.update(index => (index + delta + count) % count);
+  }
+
+  changeLevel(edit: LevelEdit): void {
+    this.store.updateLevel(this.store.levelIndex(), edit.level, edit.patch);
+  }
+
+  readonly problemTexts = computed(() =>
+    this.store.problems().map(problem => ({ problem, text: this.problemText(problem) })),
+  );
+
+  readonly levelProblemCount = computed(
+    () => this.store.problems().filter(problem => problem.step === 'levels').length,
+  );
+
+  goToProblem(problem: DraftProblem): void {
+    if (problem.step === 'criteria') {
+      this.store.step.set('criteria');
+      this.store.selectCriterion(problem.index);
+    } else if (problem.step === 'levels') {
+      this.store.levelIndex.set(problem.index);
+      this.store.step.set('levels');
+    } else {
+      this.store.caseIndex.set(problem.index);
+      this.store.step.set('cases');
+    }
+  }
+
+  /** @returns "Corrección técnica · nivel medio: falta el ejemplo" */
+  problemText(problem: DraftProblem): string {
+    this.i18n.lang();
+    return `${this.text(problem.where)}: ${this.text(problem.what)}`;
+  }
+
+  private text(value: I18nText): string {
+    const params = { ...(value.params ?? {}) };
+    if (typeof params['level'] === 'string') {
+      params['level'] = this.i18n.t(`calibrationFlow.levels.levelLower.${params['level']}`);
+    }
+    return this.i18n.t(value.key, params);
+  }
+
+  // ---- Confirmation ----------------------------------------------------------------------
+
+  /** Saves the rubric and its cases and starts the calibration, in one request. */
+  start(): void {
+    const courseId = this.courseId();
+    const draft = this.store.draft();
+    if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
+    if (this.confirming()) return;
+    this.confirming.set(true);
+    this.confirmError.set('');
+    const base = this.store.base();
+    const prompt = this.store.userPrompt().trim();
+    const body: RubricBundleConfirmationInput = this.pendingConfirmation ?? {
+      origin: this.store.origin(),
+      // A next version (P2) keeps the family's name; a new rubric names itself.
+      ...(base
+        ? { base_rubric_version_id: base.id }
+        : { rubric_name: this.store.rubricName().trim() }),
+      // By hand there may be no prompt: the server takes MANUAL without one.
+      ...(prompt ? { user_prompt: prompt } : {}),
+      bundle: bundleFromDraft(this.store.criteria(), draft),
+    };
+    this.pendingConfirmation = body;
+    this.confirmRequest(courseId, body, this.store.confirmKey())
+      .pipe(finalize(() => this.confirming.set(false)))
+      .subscribe({
+        next: confirmation => {
+          this.pendingConfirmation = null;
+          this.confirmUncertain.set(false);
+          this.finished = true;
+          clearPendingJob(courseId, this.storage);
+          this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
+          void this.router.navigate([...this.hubLink(), 'launch'], {
+            queryParams: { run: confirmation.calibration_run_id },
+          });
+        },
+        error: (failure: unknown) => this.confirmFailed(failure),
+      });
+  }
+
+  /**
+   * Confirms once, or again with a fresh key when the server saw the same key for another body.
+   * The retry stays inside the request, so `confirming` keeps covering it.
+   */
+  private confirmRequest(
+    courseId: string,
+    body: RubricBundleConfirmationInput,
+    key: string,
+    retried = false,
+  ): Observable<RubricBundleConfirmation> {
+    return this.api.confirm(courseId, body, key).pipe(
+      catchError((failure: unknown) => {
+        if (authoringErrorCode(failure) !== 'LLM_IDEMPOTENCY_KEY_REUSED' || retried) {
+          return throwError(() => failure);
+        }
+        const next = crypto.randomUUID();
+        this.store.confirmKey.set(next);
+        return this.confirmRequest(courseId, body, next, true);
+      }),
+    );
+  }
+
+  private confirmFailed(failure: unknown): void {
+    const status = failureAnswer(failure)?.status;
+    if (status === undefined || status === 0 || status === 408 || status >= 500) {
+      this.confirmUncertain.set(true);
+      this.confirmError.set(this.i18n.t('calibrationFlow.confirm.uncertain'));
+      return;
+    }
+    this.pendingConfirmation = null;
+    this.confirmUncertain.set(false);
+    this.store.confirmKey.set(crypto.randomUUID());
+    const code = authoringErrorCode(failure);
+    const errors = bundleErrorsOf(failure);
+    if (errors.length) {
+      const criteria = this.store.criteria();
+      this.store.serverProblems.set(errors.map(error => describeBundleError(error, criteria)));
+      this.confirmError.set(this.i18n.t('calibrationFlow.confirm.invalid'));
+      return;
+    }
+    this.confirmError.set(
+      this.i18n.t(
+        code && CONFIRM_ERRORS[code] ? CONFIRM_ERRORS[code] : 'calibrationFlow.confirm.failed',
+      ) +
+        ' ' +
+        this.i18n.t('calibrationFlow.confirm.nothingSaved'),
+    );
+  }
+
+  private failureText(failure: unknown): string {
+    const status = failureAnswer(failure)?.status;
+    return this.i18n.t(
+      status === 403
+        ? 'calibrationFlow.common.forbidden'
+        : status === 404
+          ? 'calibrationFlow.common.notEnabled'
+          : 'calibrationFlow.common.failed',
+    );
+  }
+
+  // ---- Leaving ---------------------------------------------------------------------------
+
+  private dirty(): boolean {
+    return !!this.store.draft() || this.snapshot() !== this.initialSignature;
+  }
+
+  /** Leaving in the middle asks first, unless all that is on screen can be resumed from the hub. */
+  private losesWork(): boolean {
+    if (this.finished || !this.dirty()) return false;
+    return !!this.store.draft() || !!this.pasted() || !this.request.canResumeLater();
+  }
+
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.losesWork()) return true;
+    this.leaveOpen.set(true);
+    return new Promise<boolean>(resolve => (this.resolveLeave = resolve));
+  }
+
+  finishLeave(allow: boolean): void {
+    this.leaveOpen.set(false);
+    const resolve = this.resolveLeave;
+    this.resolveLeave = null;
+    resolve?.(allow);
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.losesWork()) event.preventDefault();
+  }
+
+  readonly leaveMessage = computed<{ key: string; params: Record<string, string | number> }>(() => {
+    const base = this.store.base();
+    return base
+      ? { key: 'calibrationFlow.leave.messageNext', params: { name: base.name } }
+      : { key: 'calibrationFlow.leave.message', params: { name: '' } };
+  });
+}

@@ -4,6 +4,8 @@
 // the dictionary through the translation port.
 
 import type { I18nPort } from '../../../../core/i18n';
+import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
+import type { LivesPolicy } from '../../data-access/roadmap/roadmap.models';
 
 /**
  * Model family: decides scale and clip names in the 3D engine. The kit ones come from the space
@@ -14,10 +16,6 @@ export type NpcKind = 'alien' | 'astronaut' | 'mech' | 'adventurer';
 export interface NpcCharacter {
   /** Dictionary key of its name. */
   name: string;
-  /**
-   * Name the teacher gave it, shown as typed instead of the dictionary one (T-69.2: the course's
-   * guide, e.g. «Marta» instead of Hernán). Read it through `npcName`.
-   */
   displayName?: string;
   kind: NpcKind;
   /** File in the space decoration folder (gltf/decoration/space/); empty for an adventurer. */
@@ -169,12 +167,12 @@ export interface NpcChallengeContext {
   attemptState?: string | null;
   attemptVerdict?: string | null;
   attemptsLeft?: number | null;
+  /** Node lives policy; only STANDARD (absent) attempts risk a life. */
+  livesPolicy?: LivesPolicy;
   countedAttemptId?: string | null;
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
   unit: NpcUnitProgress;
-  /** The course's librarian, named by the keepers (T-69.2); Hernán when not given. */
-  librarian?: NpcCharacter;
 }
 
 /** What picking an option does: continue, go to the challenge, leave, or open an annex. */
@@ -188,16 +186,6 @@ export interface NpcLine {
 
 const t = (i18n: I18nPort, key: string, params?: Record<string, string | number>): string =>
   i18n.t(`npc.talk.${key}`, params);
-
-/**
- * Name to show of a character: the one the teacher gave it, or its dictionary name.
- * @param i18n translation port
- * @param character the character
- * @returns its name, ready to show
- */
-export function npcName(i18n: I18nPort, character: NpcCharacter): string {
-  return character.displayName ?? i18n.t(character.name);
-}
 
 const next = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'next', label: t(i18n, 'next') });
 const bye = (i18n: I18nPort): NpcLine['options'][0] => ({
@@ -269,11 +257,11 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
     };
   }
   if (ctx.hasRealChallenge && ctx.attemptState === 'COUNTED' && ctx.attemptVerdict === 'FAILED') {
-    const noAttempts = ctx.attemptsLeft === 0;
+    const risksLife = nextAttemptRisksLife(ctx.attemptsLeft, ctx.livesPolicy);
     return {
-      text: t(i18n, noAttempts ? 'quizFailedNoAttempts' : 'quizFailed', { title }),
+      text: t(i18n, risksLife ? 'quizFailedRisksLife' : 'quizFailed', { title }),
       options: [
-        ...(noAttempts ? [] : [{ id: 'go' as const, label: t(i18n, 'toQuiz') }]),
+        { id: 'go' as const, label: t(i18n, 'toQuiz') },
         { id: 'attempts', label: t(i18n, 'viewAttempts') },
         bye(i18n),
       ],
@@ -303,7 +291,12 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
   }
   return ctx.passed
     ? {
-        text: t(i18n, 'quizPassed'),
+        text: t(
+          i18n,
+          ctx.hasRealChallenge && nextAttemptRisksLife(ctx.attemptsLeft, ctx.livesPolicy)
+            ? 'quizPassedRisksLife'
+            : 'quizPassed',
+        ),
         options: [
           ...(ctx.hasRealChallenge && ctx.countedAttemptId
             ? [{ id: 'review' as const, label: t(i18n, 'viewReview') }]
@@ -311,7 +304,7 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
           ...(ctx.hasRealChallenge
             ? [{ id: 'attempts' as const, label: t(i18n, 'viewAttempts') }]
             : []),
-          ...(ctx.attemptsLeft === 0 ? [] : [{ id: 'go' as const, label: t(i18n, 'retry') }]),
+          { id: 'go' as const, label: t(i18n, 'retry') },
           bye(i18n),
         ],
       }
@@ -335,7 +328,7 @@ export function challengeTalk(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine
   const intro: NpcLine = {
     text: t(i18n, 'intro', {
       greeting: i18n.t(ctx.character.greeting),
-      name: npcName(i18n, ctx.character),
+      name: i18n.t(ctx.character.name),
       kind: t(i18n, ctx.challenge === 'theoretical' ? 'kindTheoretical' : 'kindPractical'),
       title: ctx.challengeTitle,
     }),
@@ -354,7 +347,7 @@ export function afterReadingLine(
   return {
     text: t(i18n, 'afterReading', {
       annex: annexTitle,
-      librarian: npcName(i18n, ctx.librarian ?? LIBRARIAN),
+      librarian: i18n.t(LIBRARIAN.name),
       next: step.text,
     }),
     options: step.options,
@@ -392,7 +385,7 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
   const intro: NpcLine = {
     text: t(i18n, 'libraryIntro', {
       greeting: i18n.t(character.greeting),
-      name: npcName(i18n, character),
+      name: i18n.t(character.name),
       section: ctx.sectionTitle,
     }),
     options: [next(i18n)],

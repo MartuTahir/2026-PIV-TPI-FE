@@ -44,6 +44,7 @@
           <generic-card>
             <div class="fields">
               <generic-input
+                class="wide"
                 name="permissionPackName"
                 [label]="'organization.permissions.nameLabel' | t"
                 [value]="packNameInput()"
@@ -54,18 +55,8 @@
                 [required]="true"
               />
               <generic-input
-                name="permissionPackKey"
-                [label]="'organization.permissions.keyLabel' | t"
-                [value]="packKey()"
-                (valueChange)="packKey.set($event)"
-                [error]="shows('permissionPackKey') ? keyError() : ''"
-                (focusout)="touch('permissionPackKey')"
-                [disabled]="savingPack() || !!editingPackId()"
-                [required]="true"
-              />
-              <generic-input
-                [class.desc]="!editingPackId()"
-                [class.desc-edit]="!!editingPackId()"
+                [class.desc]="!editingPackId() || !!editingFactoryPack()"
+                [class.desc-edit]="!!editingPackId() && !editingFactoryPack()"
                 name="permissionPackDescription"
                 [label]="'organization.permissions.descriptionLabel' | t"
                 [value]="packDescriptionInput()"
@@ -243,10 +234,7 @@
         [caption]="'organization.permissions.packTableCaption' | t"
       >
         <ng-template genericTableCell="name" let-row>
-          <span class="pack-name">
-            <strong>{{ row['name'] }}</strong>
-            <code class="pack-key">{{ row['key'] }}</code>
-          </span>
+          <strong>{{ row['name'] }}</strong>
         </ng-template>
         <ng-template genericTableCell="description" let-row>
           <span class="pack-desc">{{ row['description'] || '—' }}</span>
@@ -294,7 +282,6 @@
       [open]="true"
       (openChange)="$event || closeDetail()"
       [title]="packName(pack)"
-      [subtitle]="pack.key"
       [closeLabel]="'organization.permissions.view.detailClose' | t"
     >
       <div class="detail">
@@ -372,7 +359,6 @@
           [label]="roleLabel(defaultTargetRole())"
           [menuLabel]="'organization.permissions.defaultRoleLabel' | t"
           [items]="roleMenuItems()"
-          [matchTriggerWidth]="true"
           (itemSelect)="chooseDefaultRole($event.id)"
         />
       </div>

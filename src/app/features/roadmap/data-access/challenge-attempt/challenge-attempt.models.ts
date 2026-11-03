@@ -2,19 +2,33 @@ import { LivesPolicy } from '../roadmap/roadmap.models';
 
 /**
  * Attempt kind the Motor creates for a node (mirror of the backend's `GateDtos.AttemptType`,
- * HU-48 T6): derived from the node's lives policy — STANDARD -> NORMAL, RECOVERY -> LIVES,
- * LLM -> LLM.
+ * HU-48 T6): the node type decides first — an exam is `EXAM` — and otherwise the lives policy:
+ * STANDARD -> NORMAL, RECOVERY -> LIVES, LLM -> LLM.
  */
-export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM';
+export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 /**
- * Attempt kind of a node's lives policy (same rule as the backend's `GateDtos.AttemptType.from`):
+ * Attempt kind of a node (same rule as the backend's `GateDtos.AttemptType.of`): an exam is `EXAM`
+ * because it is taken without putting a life at stake; the rest follow their lives policy —
  * RECOVERY -> LIVES, LLM -> LLM, anything else (absent included) -> NORMAL.
  */
-export function attemptKindOf(livesPolicy: LivesPolicy | undefined): AttemptKind {
+export function attemptKindOf(livesPolicy: LivesPolicy | undefined, isExam = false): AttemptKind {
+  if (isExam) return 'EXAM';
   if (livesPolicy === 'RECOVERY') return 'LIVES';
   if (livesPolicy === 'LLM') return 'LLM';
   return 'NORMAL';
+}
+
+/**
+ * Whether the next attempt puts a life at stake (same rule as the Motor's `lifeAtStake`: the
+ * attempt number reaches `1 + retries`, i.e. one attempt is left). Only NORMAL attempts risk a
+ * life; RECOVERY and LLM nodes never do.
+ */
+export function nextAttemptRisksLife(
+  attemptsLeft: number | null | undefined,
+  livesPolicy: LivesPolicy | undefined,
+): boolean {
+  return attemptKindOf(livesPolicy) === 'NORMAL' && attemptsLeft != null && attemptsLeft <= 1;
 }
 
 /**
@@ -29,6 +43,7 @@ export type GateReason =
   // A required unit (all its mandatory nodes) is still to be completed.
   | 'unit_prerequisite_pending'
   | 'no_lives'
+  | 'lives_available'
   | 'group_restricted'
   | 'date_restricted'
   // Accounting or Courses did not answer and there is no fresh data (gate v1.4, HT-31 T-31.1).
@@ -48,6 +63,12 @@ export interface ChallengeEligibility {
   /** Challenge of the Motor linked to the node; null when the node has none. */
   challengeId: string | null;
   attemptType: AttemptKind;
+  /**
+   * Effective AI permission of the node (gate `ai_allowed`): the course cohort allows the AI and
+   * the node does not forbid it. False means the attempt opens without the assistant; the Motor
+   * is still the one that decides the workspace, so this only explains the screen.
+   */
+  aiAllowed: boolean;
 }
 
 /** Node types that open a Motor attempt through the roadmap. */
@@ -67,4 +88,14 @@ export interface OpenAttemptCommand {
    * what types the attempt when the gate cannot be consulted with the student's session.
    */
   livesPolicy: LivesPolicy | undefined;
+  /** Whether the node is an exam: it is typed `EXAM` and never puts a life at stake. */
+  isExam?: boolean;
+  /**
+   * Runs once the attempt is really asked for: when the student confirms the entry question, or
+   * right away when an open attempt is resumed. What a screen records for an attempt (the lives at
+   * stake, the way back) goes here, so a declined question leaves nothing behind.
+   */
+  entering?: () => void;
+  /** Runs once the Motor answers with the attempt, before the screen goes to it. */
+  opened?: (attemptId: string) => void;
 }

@@ -56,9 +56,7 @@ import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
 import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
-import { EvidenceDefensePointsComponent } from '../../ui/evidence-defense-points/evidence-defense-points.component';
 import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
-import { EvidenceReplayComponent } from '../../ui/evidence-replay/evidence-replay.component';
 import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
 import { evidenceDefaultRange } from '../../data-access/evidence-default-range';
 import { EVIDENCE_UUID } from '../../data-access/evidence-telemetry-query';
@@ -66,6 +64,7 @@ import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
 import { evidenceSignalSections } from '../../data-access/evidence-review-signals';
@@ -125,8 +124,6 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceTelemetryComponent,
     EvidenceSimilarityComponent,
     EvidenceProvenanceComponent,
-    EvidenceReplayComponent,
-    EvidenceDefensePointsComponent,
     EvidenceWorkProfileComponent,
   ],
   template: `
@@ -309,6 +306,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <app-evidence-timeline
                   [items]="items()"
                   [gaps]="visibleGaps()"
+                  [sessions]="summary()?.sessions ?? []"
                   [typeFilter]="typeFilter()"
                   [typeSelections]="typeSelections()"
                   [groupSelections]="groupSelections()"
@@ -338,8 +336,9 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 [context]="markContext()"
                 [saving]="markSaving()"
                 [failed]="markFailed()"
+                [draft]="markDraft()"
                 (saved)="saveQuickMark($event)"
-                (closed)="closeQuickMark()"
+                (closed)="closeQuickMark($event)"
               />
             </section>
             @if (!embedded()) {
@@ -393,30 +392,9 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               [hidden]="activeTab() !== 'origin'"
               tabindex="0"
             >
-              <header class="tab-intro">
-                <h2>{{ 'evidencePanel.tabs.origin.title' | t }}</h2>
-                <p>{{ 'evidencePanel.tabs.origin.description' | t }}</p>
-              </header>
               @if (activeTab() === 'origin') {
                 <app-evidence-provenance [attemptId]="data.attemptId" />
-                <app-evidence-work-profile [attemptId]="data.attemptId" />
-                <app-evidence-replay [attemptId]="data.attemptId" />
-              }
-            </section>
-            <section
-              class="evidence-tab"
-              role="tabpanel"
-              id="professor-review-panel-defense"
-              aria-labelledby="professor-review-tab-defense"
-              [hidden]="activeTab() !== 'defense'"
-              tabindex="0"
-            >
-              <header class="tab-intro">
-                <h2>{{ 'evidencePanel.tabs.defense.title' | t }}</h2>
-                <p>{{ 'evidencePanel.tabs.defense.description' | t }}</p>
-              </header>
-              @if (activeTab() === 'defense') {
-                <app-evidence-defense-points
+                <app-evidence-work-profile
                   [attemptId]="data.attemptId"
                   (eventSelected)="onTelemetryReference($event)"
                 />
@@ -607,8 +585,8 @@ export class EvidencePanelPageComponent {
     this.i18n.lang();
     // Inside the teacher review the challenge and the delivery are already the tab above.
     const ids = this.embedded()
-      ? ['summary', 'similarity', 'origin', 'defense', 'marks']
-      : ['summary', 'challenge', 'similarity', 'origin', 'defense', 'marks'];
+      ? ['summary', 'similarity', 'origin', 'marks']
+      : ['summary', 'challenge', 'similarity', 'origin', 'marks'];
     return ids.map(id => ({
       id,
       label: this.i18n.t(`evidencePanel.tabs.${id}.tab`),
@@ -724,9 +702,7 @@ export class EvidencePanelPageComponent {
       .map(session => Date.parse(session.startedAt))
       .filter(Number.isFinite);
     if (!starts.length) return '';
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-      Math.min(...starts),
-    );
+    const date = this.regionalFormat.date(Math.min(...starts));
     return this.i18n.t('evidencePanel.process.trail.scope', { date });
   });
   readonly challengeInfoRequested = linkedSignal({
@@ -748,6 +724,7 @@ export class EvidencePanelPageComponent {
   private readonly service = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
   private readonly snapshot = inject(EvidenceTimelineSnapshot);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly grades = inject(CohortGradesService);
   private readonly breadcrumbs = inject(BreadcrumbService);
@@ -842,6 +819,16 @@ export class EvidencePanelPageComponent {
   readonly markFact = signal<TimelineItem | null>(null);
   readonly markSaving = signal(false);
   readonly markFailed = signal(false);
+  /**
+   * Observations written and left without saving, by fact: closing the dialog (Cancel, X or
+   * Escape) keeps the text, and marking the same fact again gives it back.
+   */
+  private readonly markDrafts = new Map<string, string>();
+  /** What was written before for the fact being marked. */
+  readonly markDraft = computed(() => {
+    const fact = this.markFact();
+    return fact ? (this.markDrafts.get(fact.eventId) ?? '') : '';
+  });
   /** How many marks the attempt has, shown on the "Mis marcas" tab. */
   readonly markCount = signal(0);
   /** What the dialog is about, as the inspector names it: the subject and its time. */
@@ -850,7 +837,7 @@ export class EvidencePanelPageComponent {
     const fact = this.markFact();
     if (!fact) return '';
     const name = fact.preview?.subject ?? evidenceEventText(this.i18n, fact.type);
-    return `${name} · ${formatEvidenceTime(fact.serverTs, this.i18n.locale())}`;
+    return `${name} · ${formatEvidenceTime(fact.serverTs, this.regionalFormat)}`;
   });
 
   /** The accumulated timeline items. */
@@ -1014,18 +1001,12 @@ export class EvidencePanelPageComponent {
             (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
             (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
     );
-    const clock = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
     return ordered.map((attempt, index) => {
       let title: string;
       if (repeated) {
         title = t('attempt', { number: index + 1 });
         const at = Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '');
-        if (!Number.isNaN(at)) title = `${title} · ${clock.format(at)}`;
+        if (!Number.isNaN(at)) title = `${title} · ${this.regionalFormat.dateTime(at)}`;
       } else {
         title =
           attempt.attemptNumber === null
@@ -1449,8 +1430,13 @@ export class EvidencePanelPageComponent {
     this.markFact.set(item);
   }
 
-  closeQuickMark(): void {
+  closeQuickMark(written = ''): void {
     if (this.markSaving()) return;
+    const fact = this.markFact();
+    if (fact) {
+      if (written.trim()) this.markDrafts.set(fact.eventId, written);
+      else this.markDrafts.delete(fact.eventId);
+    }
     this.markFact.set(null);
     this.markFailed.set(false);
   }
@@ -1481,6 +1467,7 @@ export class EvidencePanelPageComponent {
       .subscribe({
         next: () => {
           this.markSaving.set(false);
+          this.markDrafts.delete(fact.eventId);
           this.markFact.set(null);
           this.reviewMarks()?.reload();
           this.toast.success(

@@ -1,4 +1,5 @@
 import { formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
@@ -98,7 +99,13 @@ export interface StudentCourse {
   readonly sections?: readonly StudentSectionPreview[];
 }
 
-function formatDate(value: string, locale: string): string {
+function formatDate(
+  value: string,
+  locale: string,
+  regionalFormat?: Pick<RegionalFormatService, 'date'>,
+): string {
+  const formatted = regionalFormat?.date(value, 'UTC');
+  if (formatted) return formatted;
   return formatIsoDay(value, locale) ?? value;
 }
 
@@ -106,6 +113,7 @@ function formatDate(value: string, locale: string): string {
 export interface CourseStatsSource {
   readonly lives: number;
   readonly maxLives: number;
+  readonly reservedLives?: number;
   readonly coins: number;
   readonly xp?: number | null;
   readonly level?: number;
@@ -121,6 +129,7 @@ export function toStudentCourse(
   sections?: readonly StudentSectionPreview[],
   currentUser?: CurrentUserIdentity | null,
   locale = 'es-AR',
+  regionalFormat?: Pick<RegionalFormatService, 'date'>,
 ): StudentCourse {
   const parsedSettings = readCohortSettings(cohort.settings);
   const rawCohort: Record<string, unknown> = cohort;
@@ -153,6 +162,9 @@ export function toStudentCourse(
     ? {
         lives: accounting.lives,
         maxLives: accounting.maxLives,
+        ...(accounting.reservedLives === undefined
+          ? {}
+          : { reservedLives: accounting.reservedLives }),
         coins: accounting.coins,
         xp: accounting.xp ?? null,
         ...(accounting.level !== undefined ? { level: accounting.level } : {}),
@@ -184,7 +196,7 @@ export function toStudentCourse(
     id: cohort.id,
     name: displayName,
     description,
-    period: `${formatDate(cohort.startDate, locale)} – ${formatDate(cohort.endDate, locale)}`,
+    period: `${formatDate(cohort.startDate, locale, regionalFormat)} – ${formatDate(cohort.endDate, locale, regionalFormat)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
     color,
@@ -200,28 +212,21 @@ export function toStudentCourse(
 }
 
 /**
- * Applies the toolbar state (tab, sort, free-text search) to a list of
- * student courses. Pure function so it stays unit-testable without a
- * component fixture.
+ * Applies the toolbar state (tab and sort) to the server-filtered student
+ * courses. Pure function so it stays unit-testable without a component fixture.
  */
 export function filterStudentCourses(
   courses: readonly StudentCourse[],
   tab: StudentCourseTab,
   sort: StudentCourseSort,
-  query: string,
   accessTimestamps?: Record<string, number>,
   locale?: string,
 ): StudentCourse[] {
-  let visible = courses.filter(course => {
+  const visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
     if (tab === 'history' && course.active) return false;
     return true;
   });
-
-  const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length > 0) {
-    visible = visible.filter(course => course.name.toLowerCase().includes(normalizedQuery));
-  }
 
   if (sort === 'name') {
     return [...visible].sort((left, right) => compareText(left.name, right.name, locale));

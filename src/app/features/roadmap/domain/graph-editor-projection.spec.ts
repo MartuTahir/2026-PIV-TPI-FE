@@ -12,6 +12,13 @@ import {
   EDITOR_COLUMN_GAP,
   EDITOR_ROW_GAP,
   EDITOR_UNIT_GAP,
+  editorActivitiesByIdOf,
+  editorCanvasRelationsOf,
+  editorCanvasUnitsOf,
+  editorNodesByIdOf,
+  editorOwnerRelationRowsOf,
+  editorRegionLinksOf,
+  editorSelectedUnitOf,
   editorGraphEdgesOf,
   editorNodesOf,
   editorRelationsOf,
@@ -358,6 +365,8 @@ describe('editorRelationsOf', () => {
       type: 'REQUIRES',
       sourceId: 'a',
       targetId: 'd',
+      sourceKind: 'node',
+      targetKind: 'node',
       visible: true,
     });
   });
@@ -456,6 +465,8 @@ describe('editorRelationsOf', () => {
         type: 'RECOMMENDS',
         sourceId: 'a',
         targetId: 'b',
+        sourceKind: 'node',
+        targetKind: 'node',
         label: 'Repaso',
         visible: false,
         relationId: 'r1',
@@ -466,6 +477,8 @@ describe('editorRelationsOf', () => {
         type: 'RELATED_TO',
         sourceId: 'a',
         targetId: 'b',
+        sourceKind: 'node',
+        targetKind: 'node',
         label: undefined,
         visible: true,
         relationId: 'r2',
@@ -594,5 +607,148 @@ describe('editorGraphEdgesOf', () => {
   // Then there are none
   it('draws nothing for no relations', () => {
     expect(editorGraphEdgesOf([])).toEqual([]);
+  });
+});
+
+describe('editor canvas projections', () => {
+  it('indexes activities and editable nodes, including subsection activities', () => {
+    const zone = section('z', [node('b'), boundary('end')]);
+    const sections = [section('u', [node('a')], { subsections: [zone] })];
+    expect([...editorActivitiesByIdOf(sections).keys()]).toEqual(['a', 'b', 'end']);
+    expect([...editorNodesByIdOf(editorNodesOf(sections)).keys()]).toEqual(['a', 'b']);
+  });
+
+  it('projects bands in order, including empty units and missing indexed nodes', () => {
+    const sections = [section('u', [node('a'), node('b')]), section('empty')];
+    const nodes = editorNodesByIdOf(editorNodesOf(sections).slice(0, 1));
+    expect(
+      editorCanvasUnitsOf(
+        sections,
+        nodes,
+        () => ({ icon: 'icon' }),
+        n => n.id,
+      ),
+    ).toEqual([
+      { id: 'u', name: 'Unidad u', parentId: null, depth: 0, icon: 'icon', nodes: ['a'] },
+      { id: 'empty', name: 'Unidad empty', parentId: null, depth: 0, icon: 'icon', nodes: [] },
+    ]);
+  });
+
+  it('projects relation labels, hidden state and symmetric direction without collapsing edges', () => {
+    const relations = editorRelationsOf(
+      [section('u', [node('a'), node('b')])],
+      [],
+      [
+        relation('1', 'a', 'b', { label: 'Custom' }),
+        relation('2', 'a', 'b', { relationType: 'RELATED_TO', visible: false, label: '  ' }),
+      ],
+    );
+    const result = editorCanvasRelationsOf(
+      relations,
+      () => 'solid',
+      () => 'fallback',
+      r => r.key,
+      label => `hidden ${label}`,
+    );
+    expect(result.map(r => [r.label, r.directed, r.hidden, r.sentence])).toEqual([
+      ['Custom', true, false, 'RECOMMENDS:1'],
+      ['hidden fallback', false, true, 'RELATED_TO:2'],
+    ]);
+    expect(
+      editorOwnerRelationRowsOf(
+        relations.map(relation => ({ relation })),
+        'a',
+      ),
+    ).toHaveLength(2);
+    expect(
+      editorOwnerRelationRowsOf(
+        relations.map(relation => ({ relation })),
+        null,
+      ),
+    ).toEqual([]);
+  });
+
+  it('projects unit rule links and selected units with legacy and missing values', () => {
+    const sections = [
+      section('a', [node('n')], { biome: 'Forest' }),
+      section('b', [], { prerequisiteSectionIds: ['a'] }),
+    ];
+    expect(editorRegionLinksOf(sections)).toEqual([{ source: 'a', target: 'b' }]);
+    const theme = (): { icon: string } => ({ icon: 'tree' });
+    expect(editorSelectedUnitOf(sections, 'a', theme, biome => biome)).toEqual({
+      id: 'a',
+      name: 'Unidad a',
+      icon: 'tree',
+      biome: 'Forest',
+      order: 1,
+      nodeCount: 1,
+    });
+    expect(editorSelectedUnitOf(sections, 'b', theme, biome => biome)?.biome).toBe('');
+    expect(editorSelectedUnitOf(sections, 'missing', theme, biome => biome)).toBeNull();
+  });
+});
+
+describe('mixed prerequisite projection', () => {
+  it('keeps same-id node and section endpoints as distinct prerequisite identities', () => {
+    const sections = [
+      section('same'),
+      section('other', [
+        node('same'),
+        node('target', {
+          rule: {
+            op: 'OR',
+            operands: [
+              { elementId: 'same', elementType: 'NODE' },
+              { elementId: 'same', elementType: 'SECTION' },
+            ],
+          },
+        }),
+      ]),
+    ];
+    const projected = editorRelationsOf(sections, []);
+    expect(projected.map(item => item.sourceKind)).toEqual(['node', 'section']);
+    expect(new Set(projected.map(item => item.key)).size).toBe(2);
+  });
+
+  it('projects NODE to section and SECTION to node through to the canvas', () => {
+    const sections = [
+      section('one', [node('a')]),
+      section(
+        'two',
+        [
+          node('b', {
+            rule: { op: 'AND', operands: [{ elementId: 'one', elementType: 'SECTION' }] },
+          }),
+        ],
+        {
+          rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+        },
+      ),
+    ];
+    const projected = editorRelationsOf(sections, []);
+    expect(projected.map(item => [item.sourceKind, item.targetKind])).toEqual([
+      ['section', 'node'],
+      ['node', 'section'],
+    ]);
+    expect(projected.map(item => [item.sourceId, item.targetId])).toEqual([
+      ['one', 'b'],
+      ['a', 'two'],
+    ]);
+    expect(editorRegionLinksOf(sections)).toEqual([]);
+    const canvas = editorCanvasRelationsOf(
+      projected,
+      () => 'solid',
+      () => 'Requires',
+      () => 'Requires',
+      value => value,
+    );
+    expect(canvas.map(item => [item.sourceKind, item.targetKind])).toEqual([
+      ['section', 'node'],
+      ['node', 'section'],
+    ]);
+    expect(canvas.map(item => [item.sourceId, item.targetId])).toEqual([
+      ['one', 'b'],
+      ['a', 'two'],
+    ]);
   });
 });

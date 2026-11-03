@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -18,9 +19,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   archiveErrorMessage,
   endsAfter,
@@ -45,19 +48,31 @@ import {
   CourseCohortResponse,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { SectionsService } from '../../data-access/sections.service';
+import {
+  cloneCourseRoadmap,
+  clonedRoadmapSectionIds,
+  prepareClonedRoadmap,
+  selectedCourseSectionIds,
+  type CourseRoadmapClonePort,
+} from '../../data-access/course-roadmap-clone.orchestrator';
 import { courseCodeMessage, errorStatus } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import {
   CohortGitIntegrationComponent,
   GitLinkResult,
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
-import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -223,6 +238,11 @@ function deleteCohortErrorKey(status: number): string {
           [initialStartDate]="current.startDate"
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
+          [initialCourseBaseId]="current.courseBaseId"
+          [courseBases]="subjects()"
+          [courseBasesUnavailable]="!!subjectsResource.error()"
+          [courseBasesLoading]="subjectsResource.isLoading()"
+          (subjectsRetry)="subjectsResource.reload()"
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
@@ -408,11 +428,16 @@ function deleteCohortErrorKey(status: number): string {
           [professors]="availableProfessors()"
           [existingCohorts]="cohortAsItem() ? [cohortAsItem()!] : []"
           [cloneOriginCohort]="cohortAsItem()"
+          [originRoadmap]="cloneOriginRoadmap()"
+          [originMaterials]="cloneOriginContents.value() ?? []"
+          [originRoadmapLoading]="cloneOriginRoadmapLoading() || cloneOriginContents.isLoading()"
+          [originRoadmapError]="cloneOriginRoadmapError() || cloneOriginContentError()"
           [submitting]="isCloning()"
           [requestError]="cloneError()"
           [loadError]="cloneOptionsError()"
-          (loadRetried)="reloadCloneOptions()"
+          (loadRetried)="retryCloneOriginLoad()"
           (cloneSubmitted)="onCloneSubmitted($event)"
+          (originCohortSelected)="loadCloneOriginRoadmap($event)"
           (cancelled)="closeCloneModal()"
         />
       }
@@ -425,10 +450,16 @@ function deleteCohortErrorKey(status: number): string {
 export class CohortSettingsPageComponent implements LeaveConfirmable {
   protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
+  private readonly roadmap = inject(RoadmapDataPort) as CourseRoadmapClonePort &
+    Pick<RoadmapDataPort, 'syncSections'>;
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
+  private readonly sectionsService = inject(SectionsService);
+  private readonly courseContentService = inject(CourseContentService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
 
@@ -448,6 +479,24 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+  /**
+   * Active subjects the course can move to. They are only read while the form can be edited,
+   * and quietly: a failure leaves the current subject as the only option until the form retries.
+   */
+  readonly subjectsResource = rxResource({
+    params: () => (this.cohort() && !this.readOnlyReason() ? DEFAULT_INSTITUTION_NAME : undefined),
+    stream: ({ params: institutionName }) =>
+      this.service
+        .getInstitutionByName(institutionName, { quiet: true })
+        .pipe(
+          switchMap(institution =>
+            this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+          ),
+        ),
+  });
+  readonly subjects = computed<CourseBaseResponse[]>(() =>
+    this.subjectsResource.hasValue() ? this.subjectsResource.value() : [],
+  );
   /** Git link outcome from the callback redirect, shown once and then removed from the URL. */
   readonly gitLinkResult = signal<GitLinkResult | null>(null);
   /** Canonical linked state published by the Git panel, counted in the integrations summary. */
@@ -489,6 +538,18 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   // Clone modal state
   readonly isCloneModalOpen = signal(false);
+  readonly cloneOriginRoadmap = signal<Roadmap | null>(null);
+  readonly cloneOriginRoadmapLoading = signal(false);
+  readonly cloneOriginRoadmapError = signal('');
+  readonly cloneOriginContents = this.courseContentService?.listContents(
+    () => (this.isCloneModalOpen() ? this.cohort()?.id : undefined),
+    () => undefined,
+    () => true,
+    { quiet: true },
+  );
+  readonly cloneOriginContentError = computed(() =>
+    this.cloneOriginContents.error() ? this.i18n.t('courses.cohortForm.cloneContentError') : '',
+  );
   readonly isCloning = signal(false);
   readonly cloneError = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
@@ -764,7 +825,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(true);
-          const message = archiveErrorMessage(error, this.i18n.locale());
+          const message = archiveErrorMessage(error, this.regionalFormat);
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });
@@ -775,6 +836,31 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (!current) return;
     this.cloneError.set('');
     this.loadCloneOptions().subscribe(() => this.isCloneModalOpen.set(true));
+  }
+
+  loadCloneOriginRoadmap(originCohortId: string): void {
+    this.cloneOriginRoadmap.set(null);
+    this.cloneOriginRoadmapError.set('');
+    if (!originCohortId) {
+      this.cloneOriginRoadmapLoading.set(false);
+      return;
+    }
+    this.cloneOriginRoadmapLoading.set(true);
+    this.roadmap
+      .getRoadmap(originCohortId)
+      .pipe(finalize(() => this.cloneOriginRoadmapLoading.set(false)))
+      .subscribe({
+        next: roadmap => this.cloneOriginRoadmap.set(roadmap),
+        error: () =>
+          this.cloneOriginRoadmapError.set(this.i18n.t('courses.cohortForm.cloneContentError')),
+      });
+  }
+
+  retryCloneOriginLoad(): void {
+    this.reloadCloneOptions();
+    this.cloneOriginContents.reload();
+    const originId = this.cohort()?.id;
+    if (originId) this.loadCloneOriginRoadmap(originId);
   }
 
   /** Asks for the clone form options again; the form stays open. */
@@ -818,11 +904,78 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     }
   }
 
-  onCloneSubmitted(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
+  onCloneSubmitted(event: {
+    originCohortId: string;
+    payload: CloneCourseCohortRequest;
+    selection?: CloneCourseContentSelection;
+  }): void {
     this.isCloning.set(true);
     this.cloneError.set('');
-    this.service
-      .cloneCourseCohort(event.originCohortId, event.payload)
+    const payload = event.selection
+      ? {
+          ...event.payload,
+          inheritSections: event.selection.sectionIds.length > 0,
+          inheritMaterials: event.selection.materialIds.length > 0,
+        }
+      : event.payload;
+    const originRoadmap$: Observable<Roadmap | null> = payload.inheritSections
+      ? this.roadmap.getRoadmap(event.originCohortId)
+      : of(null);
+    originRoadmap$
+      .pipe(
+        switchMap(originRoadmap =>
+          this.service.cloneCourseCohort(event.originCohortId, payload).pipe(
+            switchMap(cloned => {
+              const selection =
+                event.selection && originRoadmap
+                  ? {
+                      ...event.selection,
+                      sectionIds: [
+                        ...selectedCourseSectionIds(
+                          originRoadmap,
+                          new Set(event.selection.sectionIds),
+                        ),
+                      ],
+                    }
+                  : event.selection;
+              return this.removeUnselectedCloneElements(cloned, selection).pipe(
+                switchMap(() => {
+                  if (!originRoadmap || !payload.inheritSections) return of(cloned);
+                  return prepareClonedRoadmap(
+                    this.roadmap,
+                    this.courseRoadmaps,
+                    cloned.id,
+                    originRoadmap.name,
+                  ).pipe(
+                    switchMap(destinationRoadmap =>
+                      cloneCourseRoadmap(
+                        this.roadmap,
+                        {
+                          originCohortId: event.originCohortId,
+                          destinationCohortId: cloned.id,
+                          sectionIds: clonedRoadmapSectionIds(
+                            cloned.sectionIdMap,
+                            destinationRoadmap,
+                          ),
+                          materialIds: new Map(Object.entries(cloned.materialIdMap)),
+                          ...(selection
+                            ? {
+                                selectedSectionIds: new Set(selection.sectionIds),
+                                selectedMaterialIds: new Set(selection.materialIds),
+                                selectedActivityIds: new Set(selection.activityIds),
+                              }
+                            : {}),
+                        },
+                        originRoadmap,
+                      ).pipe(map(() => cloned)),
+                    ),
+                  );
+                }),
+              );
+            }),
+          ),
+        ),
+      )
       .pipe(finalize(() => this.isCloning.set(false)))
       .subscribe({
         next: cloned => {
@@ -840,6 +993,30 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.cloneError.set(cloneErrorMessage(error, this.i18n));
         },
       });
+  }
+
+  private removeUnselectedCloneElements(
+    cloned: {
+      id: string;
+      sectionIdMap: Readonly<Record<string, string>>;
+      materialIdMap: Readonly<Record<string, string>>;
+    },
+    selection: CloneCourseContentSelection | undefined,
+  ): Observable<void> {
+    if (!selection) return of(undefined);
+    const selectedSections = new Set(selection.sectionIds);
+    const selectedMaterials = new Set(selection.materialIds);
+    const removals: Observable<void>[] = [
+      ...Object.entries(cloned.materialIdMap)
+        .filter(([sourceId]) => !selectedMaterials.has(sourceId))
+        .map(([, destinationId]) =>
+          this.courseContentService.deleteContent(destinationId, { quiet: true }),
+        ),
+      ...Object.entries(cloned.sectionIdMap)
+        .filter(([sourceId]) => !selectedSections.has(sourceId))
+        .map(([, destinationId]) => this.sectionsService.deleteSection(destinationId)),
+    ];
+    return removals.length > 0 ? forkJoin(removals).pipe(map(() => undefined)) : of(undefined);
   }
 
   openDeleteModal(): void {

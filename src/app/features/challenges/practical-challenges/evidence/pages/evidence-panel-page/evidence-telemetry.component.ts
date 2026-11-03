@@ -29,7 +29,9 @@ import {
   GenericText,
 } from '@2026-p4-fe/ui';
 
-import { HttpGenericService } from '../../../../../../core/http';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { HttpGenericService, skipErrorToast } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
@@ -80,6 +82,8 @@ import { EvidenceTelemetryChartsComponent } from '../../ui/evidence-telemetry-ch
 })
 export class EvidenceTelemetryComponent {
   readonly config = inject(EVIDENCE_TELEMETRY_CONFIG);
+  private readonly systemSettings = inject(SystemSettingsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly http = this.config.enabled ? inject(HttpGenericService) : null;
@@ -175,16 +179,13 @@ export class EvidenceTelemetryComponent {
     evidenceReviewSignalTone(this.reviewSignals()?.count ?? 0),
   );
   readonly rangeLabel = computed(() => {
-    const format = new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
     const range = this.range();
-    return isEvidenceTelemetryRange(range.fromTs, range.toTs)
-      ? format.formatRange(new Date(range.fromTs), new Date(range.toTs))
-      : this.i18n.t('evidencePanel.telemetry.unknownTime');
+    if (!isEvidenceTelemetryRange(range.fromTs, range.toTs)) {
+      return this.i18n.t('evidencePanel.telemetry.unknownTime');
+    }
+    return `${this.regionalFormat.dateTime(range.fromTs)} – ${this.regionalFormat.dateTime(range.toTs)}`;
   });
-  readonly localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  readonly localTimeZone = computed(() => this.systemSettings.settings().timeZone);
   readonly state = computed(() => {
     if (!this.config.enabled) return 'disabled';
     if (!this.actor()) return 'denied';
@@ -240,9 +241,12 @@ export class EvidenceTelemetryComponent {
       }
       const http = this.http;
       const resource = untracked(() =>
-        http.resource<EvidenceSummary>(() => ({ url: evidenceSummaryEndpoint(id) }), {
-          injector: this.injector,
-        }),
+        // Both reads are quiet: the charts show their own "could not load" state, and the 30 s
+        // refresh must not toast every time a failing backend answers.
+        http.resource<EvidenceSummary>(
+          () => ({ url: evidenceSummaryEndpoint(id), context: skipErrorToast() }),
+          { injector: this.injector },
+        ),
       );
       this.summary.set(resource);
       this.summaryContext.set(context);
@@ -276,6 +280,7 @@ export class EvidenceTelemetryComponent {
               ...range,
               bucketSeconds: evidenceTelemetryBucketSeconds(range.fromTs, range.toTs),
             }),
+            context: skipErrorToast(),
           }),
           { injector: this.injector },
         ),

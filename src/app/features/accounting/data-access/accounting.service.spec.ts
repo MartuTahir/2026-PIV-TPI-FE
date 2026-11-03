@@ -11,26 +11,25 @@ import { User } from '../../auth/data-access/auth.models';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { BackendAccountState } from './accounting-http/backend-accounting.dto';
 import { AccountingService } from './accounting.service';
-import {
-  BackendCourseEnrollment,
-  CourseEnrollmentsApiService,
-} from './course-http/course-enrollments-api.service';
+import { BackendMyCohort, CourseCohortsApiService } from './course-http/course-cohorts-api.service';
 
 const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'student' };
 
 const unavailable = (): Observable<never> =>
   throwError(() => new HttpErrorResponse({ status: 503 }));
 
-const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnrollment => ({
-  enrollmentId: `e-${cohortId}`,
-  cohortId,
+const cohort = (
+  id: string,
+  courseBaseName: string,
+  settings: Record<string, unknown> = {},
+  status = 'ACTIVE',
+): BackendMyCohort => ({
+  id,
   courseBaseName,
-  courseBaseDescription: null,
-  cohortStatus: 'ACTIVE',
+  status,
   startDate: '2026-03-01',
   endDate: '2026-07-31',
-  enrollmentStatus: 'VALIDATED',
-  enrolledDatetime: '2026-09-27T21:49:41.804Z',
+  settings,
 });
 
 /** Only `c-1` has an account; any other course answers 404. */
@@ -54,14 +53,14 @@ describe('AccountingService', () => {
   const logger = { warn: vi.fn() };
 
   const load = async (
-    getMyEnrollments: () => Observable<BackendCourseEnrollment[]>,
+    getMyCohorts: () => Observable<BackendMyCohort[]>,
   ): Promise<AccountingService> => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AccountingApiService, useValue: { getMyAccount } },
         { provide: AuthService, useValue: { currentUser } },
         { provide: LoggerService, useValue: logger },
-        { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments } },
+        { provide: CourseCohortsApiService, useValue: { getMyCohorts } },
       ],
     });
     const service = TestBed.inject(AccountingService);
@@ -78,10 +77,10 @@ describe('AccountingService', () => {
 
   it('stays idle while nobody is signed in', async () => {
     currentUser.set(null);
-    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
-    const service = await load(getMyEnrollments);
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
 
-    expect(getMyEnrollments).not.toHaveBeenCalled();
+    expect(getMyCohorts).not.toHaveBeenCalled();
     expect(service.userAccounting.value()).toBeUndefined();
     expect(service.userAccounting.error()).toBeUndefined();
   });
@@ -94,24 +93,70 @@ describe('AccountingService', () => {
       lastName: 'Docente',
       role: 'teacher',
     });
-    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
-    const service = await load(getMyEnrollments);
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
 
-    expect(getMyEnrollments).not.toHaveBeenCalled();
+    expect(getMyCohorts).not.toHaveBeenCalled();
     expect(service.userAccounting.value()).toBeUndefined();
   });
 
-  it('reads the balance of every enrolled course', async () => {
-    const service = await load(() => of([enrollment('c-1', 'MSI')]));
+  it('reads the balances again on refresh, so a screen mounted after playing shows the new lives', async () => {
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
+    expect(getMyCohorts).toHaveBeenCalledTimes(1);
+
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not ask again on refresh while nothing is loaded', async () => {
+    currentUser.set(null);
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
+
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyCohorts).not.toHaveBeenCalled();
+  });
+
+  it('reads the balance of every active cohort', async () => {
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
 
     expect(service.userAccounting.value()).toEqual({
       userId: 's-1',
-      courses: [{ courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3 }],
+      courses: [
+        { courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3, reservedLives: 0 },
+      ],
     });
   });
 
+  it('names each balance after its cohort', async () => {
+    const service = await load(() =>
+      of([cohort('c-1', 'Arquitectura de Sistemas Operativos', { displayName: 'Programacion 5' })]),
+    );
+
+    expect(service.userAccounting.value()?.courses.map(c => c.courseName)).toEqual([
+      'Programacion 5',
+    ]);
+  });
+
+  it('never asks Accounting for an archived cohort, whose account it closed', async () => {
+    const service = await load(() =>
+      of([cohort('c-1', 'MSI'), cohort('c-2', 'Java', {}, 'ARCHIVED')]),
+    );
+
+    expect(getMyAccount).toHaveBeenCalledTimes(1);
+    expect(getMyAccount).toHaveBeenCalledWith('c-1');
+    expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
+  });
+
   it('leaves out a course whose account cannot be read, never inventing its balance', async () => {
-    const service = await load(() => of([enrollment('c-1', 'MSI'), enrollment('c-2', 'Java')]));
+    const service = await load(() => of([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]));
 
     expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
     expect(logger.warn).toHaveBeenCalledWith('Accounting account unavailable, course left out', {
@@ -121,31 +166,31 @@ describe('AccountingService', () => {
   });
 
   it('reads again when the signed in user changes', async () => {
-    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
-    const service = await load(getMyEnrollments);
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
     expect(service.userAccounting.value()?.userId).toBe('s-1');
 
     currentUser.set({ ...STUDENT, id: 's-2' });
     TestBed.tick();
     await new Promise(resolve => setTimeout(resolve));
 
-    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
     expect(service.userAccounting.value()?.userId).toBe('s-2');
   });
 
   it('reads again on reload', async () => {
-    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
-    const service = await load(getMyEnrollments);
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
 
     service.userAccounting.reload();
     TestBed.tick();
     await new Promise(resolve => setTimeout(resolve));
 
-    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
     expect(service.userAccounting.hasValue()).toBe(true);
   });
 
-  it('shows no courses when the student has no enrollments', async () => {
+  it('shows no courses when the student has no cohorts', async () => {
     const service = await load(() => of([]));
 
     expect(service.userAccounting.value()?.courses).toEqual([]);

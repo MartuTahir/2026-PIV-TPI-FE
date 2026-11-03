@@ -59,6 +59,10 @@
   gap: var(--space-3);
 }
 
+.worlds-ranking {
+  gap: var(--space-2);
+}
+
 .worlds-status {
   display: flex;
   flex: 1 1 auto;
@@ -484,4 +488,15 @@
 .worlds-zone-controls-3d:focus-within {
   clip-path: none;
   background: var(--tpi-bg);
+}
+
+.worlds-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tpi-bg);
+  pointer-events: auto;
 }

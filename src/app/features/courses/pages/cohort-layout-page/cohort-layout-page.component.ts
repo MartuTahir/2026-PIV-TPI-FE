@@ -1,14 +1,13 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
   input,
   linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
@@ -36,6 +35,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /**
@@ -67,6 +67,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    EditedChallengeNoticeComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -111,18 +112,14 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
-        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
-          [courseName]="courseDisplayName()"
-          [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
-          [canViewIntegrity]="canViewIntegrity()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -136,6 +133,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
+            <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
         </main>
@@ -157,6 +155,9 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
   `,
   styles: `
     :host {
+      /* Inside a course only the shell header stays in view: read by the page header. */
+      --page-head-position: static;
+
       display: block;
       min-height: 100vh;
       background: var(--tpi-bg);
@@ -181,12 +182,18 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       display: none;
     }
 
-    .sticky-nav-sentinel {
-      height: 1px;
-      width: 100%;
-      margin-bottom: -1px;
-      opacity: 0;
-      pointer-events: none;
+    /* Creating a rubric takes the whole window (focused mode): the course header and its tabs
+       step aside, and the page keeps its own way back. */
+    :host:has([data-focus-task]) app-cohort-professor-header,
+    :host:has([data-focus-task]) app-cohort-professor-nav,
+    :host:has([data-focus-task]) .sticky-nav-sentinel {
+      display: none;
+    }
+
+    /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
+       breadcrumb and its back link already say where it belongs and how to go back. */
+    :host:has([data-hide-course-nav]) app-cohort-professor-nav {
+      display: none;
     }
 
     .state-container {
@@ -209,6 +216,37 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       width: 100%;
       max-width: 100%;
       margin: 0;
+    }
+
+    /* A tab that is a full-window scene (the ranking's 3D podium) takes all the height under the
+       course tabs: the shell is fullbleed, so each level passes its height down. */
+    :host:has([data-shell-fullbleed]) {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-layout-wrapper,
+    :host:has([data-shell-fullbleed]) .cohort-main-body,
+    :host:has([data-shell-fullbleed]) .cohort-inner-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+    /* The shell drops its padding for the scene; the course header and tabs keep theirs, so the
+       course looks the same on every tab and only the scene goes edge to edge. */
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header,
+    :host:has([data-shell-fullbleed]) app-cohort-professor-nav {
+      box-sizing: border-box;
+      width: min(100% - 2 * var(--shell-pad-inline), 1600px - 2 * var(--shell-pad-inline));
+      margin-inline: auto;
+    }
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header {
+      margin-block-start: var(--shell-pad-top);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -233,10 +271,6 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The integrity board is the evidence of the attempts of the course: teachers only. */
-  readonly canViewIntegrity = computed(
-    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
-  );
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
@@ -334,16 +368,15 @@ export class CohortLayoutPageComponent {
     return {
       lives: balance.lives,
       maxLives: balance.maxLives,
+      ...(balance.reservedLives === undefined ? {} : { reservedLives: balance.reservedLives }),
       coins: balance.coins,
       xp: null,
     };
   });
 
-  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
-  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
-  readonly isNavSticky = signal(false);
-
   constructor() {
+    // The panel of this page shows the lives: returning from the world must not show the old ones.
+    afterNextRender(() => this.accounting.refresh());
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const cohort = this.cohort();
       return cohort
@@ -355,28 +388,6 @@ export class CohortLayoutPageComponent {
       if (id) {
         this.facade.loadCohort(id);
       }
-    });
-
-    effect(onCleanup => {
-      const sentinel = this.navSentinel()?.nativeElement;
-      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
-      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
-      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
-      const observer = new IntersectionObserver(
-        entries => {
-          for (const entry of entries) {
-            this.isNavSticky.set(
-              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
-            );
-          }
-        },
-        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
-      );
-
-      observer.observe(sentinel);
-      onCleanup(() => observer.disconnect());
     });
   }
 

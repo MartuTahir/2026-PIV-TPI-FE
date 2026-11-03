@@ -5,13 +5,14 @@ import { TestBed } from '@angular/core/testing';
 import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 
-import { INGESTION_PAGE_SIZE } from './ingestion-monitor.model';
+import { ALL_HISTORY_FROM, INGESTION_PAGE_SIZE, NO_SEARCH } from './ingestion-monitor.model';
 import {
   buildFailuresRequest,
   buildHistoryRequest,
   buildOverviewRequest,
   IngestionMonitorService,
 } from './ingestion-monitor.service';
+import { sortOf } from './ingestion-paging';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -58,10 +59,11 @@ describe('IngestionMonitorService', () => {
     from.set('2026-10-27T12:00:10.000Z');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/reports/ingestion/overview',
-      params: { from: '2026-10-27T12:00:10.000Z' },
-    });
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/ingestion/overview');
+    expect(request.params).toEqual({ from: '2026-10-27T12:00:10.000Z' });
+    // The monitor shows a failed read in its own error state: no global toast.
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('eventDetailResource_emptyId_requestsNothing', () => {
@@ -77,7 +79,9 @@ describe('IngestionMonitorService', () => {
     service.eventDetailResource(() => 'a1b2');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/ingestion/history/a1b2');
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/ingestion/history/a1b2');
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 
@@ -88,16 +92,55 @@ describe('buildOverviewRequest', () => {
       params: { from: FROM },
     });
   });
+
+  it('asks for the whole history with all=true instead of a start', () => {
+    expect(buildOverviewRequest(ALL_HISTORY_FROM)).toEqual({
+      url: '/backoffice/reports/ingestion/overview',
+      params: { all: true },
+    });
+  });
 });
 
 describe('buildFailuresRequest', () => {
+  it('sends the search text with the sources, events and reasons it named, and the page size', () => {
+    // WHEN
+    const request = buildFailuresRequest({
+      from: ALL_HISTORY_FROM,
+      to: TO,
+      page: 0,
+      size: 50,
+      filters: {
+        sourceTeam: '',
+        status: '',
+        stage: '',
+        search: {
+          text: 'desafíos',
+          sourceTeams: ['T03'],
+          eventTypes: [],
+          reasons: ['INVALID_PAYLOAD'],
+        },
+      },
+    });
+
+    // THEN: an empty list is left out like any empty filter
+    expect(request.params).toEqual({
+      all: true,
+      to: TO,
+      page: 0,
+      size: 50,
+      q: 'desafíos',
+      searchSourceTeams: ['T03'],
+      searchReasons: ['INVALID_PAYLOAD'],
+    });
+  });
+
   it('leaves out every empty filter, so it means "any"', () => {
     // WHEN
     const request = buildFailuresRequest({
       from: FROM,
       to: TO,
       page: 0,
-      filters: { sourceTeam: '', status: '', stage: '' },
+      filters: { sourceTeam: '', status: '', stage: '', search: NO_SEARCH },
     });
 
     // THEN
@@ -113,7 +156,7 @@ describe('buildFailuresRequest', () => {
       from: FROM,
       to: TO,
       page: 2,
-      filters: { sourceTeam: 'T03', status: 'FAILED', stage: 'PAYLOAD' },
+      filters: { sourceTeam: 'T03', status: 'FAILED', stage: 'PAYLOAD', search: NO_SEARCH },
     });
 
     // THEN
@@ -130,13 +173,49 @@ describe('buildFailuresRequest', () => {
 });
 
 describe('buildHistoryRequest', () => {
-  it('sends the type, the text and the order of the history', () => {
+  it('sends the search with the sources and events it named, never the reasons', () => {
     // WHEN
     const request = buildHistoryRequest({
       from: FROM,
       to: TO,
+      page: 0,
+      size: 10,
+      filters: {
+        sourceTeam: '',
+        eventType: '',
+        search: {
+          text: 'curso',
+          sourceTeams: ['T02'],
+          eventTypes: ['COURSE_CREATED'],
+          reasons: ['INVALID_PAYLOAD'],
+        },
+      },
+    });
+
+    // THEN: no sort, so the backend's own (newest first)
+    expect(request.params).toEqual({
+      from: FROM,
+      to: TO,
+      page: 0,
+      size: 10,
+      q: 'curso',
+      searchSourceTeams: ['T02'],
+      searchEventTypes: ['COURSE_CREATED'],
+    });
+  });
+
+  it('sends the type and the column the history is sorted by', () => {
+    // WHEN: the arrow of "Recibido", oldest first
+    const request = buildHistoryRequest({
+      from: FROM,
+      to: TO,
       page: 1,
-      filters: { sourceTeam: 'T02', eventType: 'COURSE_CREATED', order: 'ASC' },
+      sort: { column: 'receivedAt', direction: 'ASC' },
+      filters: {
+        sourceTeam: 'T02',
+        eventType: 'COURSE_CREATED',
+        search: NO_SEARCH,
+      },
     });
 
     // THEN
@@ -149,8 +228,32 @@ describe('buildHistoryRequest', () => {
         size: INGESTION_PAGE_SIZE,
         sourceTeam: 'T02',
         eventType: 'COURSE_CREATED',
+        sort: 'receivedAt',
         order: 'ASC',
       },
+    });
+  });
+});
+
+describe('sorting the failures', () => {
+  it('sends the column of the arrow and its direction', () => {
+    // WHEN
+    const request = buildFailuresRequest({
+      from: FROM,
+      to: TO,
+      page: 0,
+      sort: sortOf({ key: 'reasonCode', direction: 'desc' }),
+      filters: { sourceTeam: '', status: '', stage: '', search: NO_SEARCH },
+    });
+
+    // THEN
+    expect(request.params).toEqual({
+      from: FROM,
+      to: TO,
+      page: 0,
+      size: INGESTION_PAGE_SIZE,
+      sort: 'reasonCode',
+      order: 'DESC',
     });
   });
 });

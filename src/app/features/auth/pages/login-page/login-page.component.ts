@@ -19,7 +19,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import {
   authScopedPath,
   defaultAuthenticatedPath,
-  isPlatformNamespace,
   safeAuthReturnUrl,
 } from '../../../../core/auth/auth-navigation.util';
 import { SessionNoticeService } from '../../../../core/auth/session-notice.service';
@@ -39,6 +38,7 @@ import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 const REASON_KEYS: Record<string, string> = {
   'session-superseded': 'auth.login.reasons.sessionSuperseded',
   'session-closed': 'auth.login.reasons.sessionClosed',
+  'account-suspended': 'auth.login.reasons.accountSuspended',
   'not-authenticated': 'auth.login.reasons.notAuthenticated',
   'password-changed': 'auth.login.reasons.passwordChanged',
   onboarded: 'auth.login.reasons.onboarded',
@@ -87,7 +87,6 @@ export class LoginPageComponent {
   /** i18n key of the error to show. */
   protected readonly errorKey = signal<string | null>(null);
   protected readonly retryAfter = signal<number | null>(null);
-  protected readonly showPlatformOrganizationHelp = isPlatformNamespace(this.router);
   protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
@@ -188,6 +187,9 @@ export class LoginPageComponent {
           switch (error.slug) {
             case 'invalid-credentials':
               this.errorKey.set('auth.login.errors.invalidCredentials');
+              break;
+            case 'account-suspended':
+              this.errorKey.set('auth.login.errors.accountSuspended');
               break;
             case 'too-many-attempts':
               this.retryAfter.set(error.problem.retryAfterSeconds ?? 60);
