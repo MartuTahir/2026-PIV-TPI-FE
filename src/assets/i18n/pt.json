@@ -15116,18 +15116,16 @@
         },
         "marketOverview": {
           "title": "Métricas de mercado",
-          "step1": "Consolida o volume de vendas, receita bruta e ofertas ativas no mercado institucional.",
+          "step1": "Mostra as moedas gastas em compras confirmadas, quantos pedidos foram confirmados ou falharam e quantos cursos venderam algo no período.",
           "step2": "Permite monitorar a taxa de sucesso entre pedidos confirmados e falhos para detectar anomalias.",
           "step3": "Os dados vêm do serviço central de mercado e são atualizados com o período selecionado."
         }
       },
       "market": {
         "title": "Métricas de Mercado",
-        "caption": "Resumo de vendas, pedidos e ofertas do mercado institucional",
+        "caption": "Resumo de vendas e pedidos do mercado institucional",
         "coursesWithSales": "Cursos com vendas",
-        "totalSales": "Vendas totais",
-        "grossRevenue": "Receita bruta",
-        "activeOffers": "Ofertas ativas",
+        "coinsSpent": "Moedas gastas",
         "orderStatusChart": "Distribuição por status de pedidos",
         "error": "Não foi possível carregar as métricas de mercado.",
         "avgTicket": "Valor médio por venda",
