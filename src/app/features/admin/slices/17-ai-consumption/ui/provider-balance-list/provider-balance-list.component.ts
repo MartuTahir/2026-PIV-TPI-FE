@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { SortDirection, SortHeaderComponent } from '../sort-header/sort-header.component';
@@ -40,7 +40,7 @@ export type ProviderSortField =
  */
 @Component({
   selector: 'app-provider-balance-list',
-  imports: [GenericBadge, SortHeaderComponent, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, SortHeaderComponent, TPipe],
   template: `
     <div class="balance">
       <div
@@ -145,8 +145,11 @@ export type ProviderSortField =
                 >
                   @for (key of item.keys; track key.id) {
                     <button
+                      genericButton
+                      size="sm"
                       type="button"
                       class="chip"
+                      [variant]="activeKey() === key.id ? 'primary' : 'secondary'"
                       [attr.aria-pressed]="activeKey() === key.id"
                       [attr.aria-label]="
                         'admin.aiConsumption.providers.filterByKey' | t: { name: key.name }
