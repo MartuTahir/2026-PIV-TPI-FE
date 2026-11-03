@@ -190,14 +190,15 @@ function supportsWebgl(): boolean {
             </div>
             <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
             <a
-              genericButton
-              variant="secondary"
-              class="worlds-ranking"
+              genericIconButton
+              size="sm"
+              class="worlds-action"
               [routerLink]="rankingLink()"
+              [attr.aria-label]="'courses.nav.ranking' | t"
+              [attr.title]="'courses.nav.ranking' | t"
               (click)="requestRankingScene()"
             >
-              <generic-icon name="trophy" [size]="16" aria-hidden="true" />
-              {{ 'courses.nav.ranking' | t }}
+              <generic-icon name="trophy" [size]="18" rendering="line" />
             </a>
             <generic-button
               variant="secondary"

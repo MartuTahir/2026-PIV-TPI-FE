@@ -179,9 +179,10 @@ describe('WorldsComponent (island map)', () => {
   it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
-    const rankingLink = root.querySelector<HTMLAnchorElement>('.worlds-hud-right a.worlds-ranking');
+    const rankingLink = root.querySelector<HTMLAnchorElement>('.worlds-hud-right a.worlds-action');
     expect(rankingLink).not.toBeNull();
-    expect(rankingLink?.textContent?.trim()).toBe('Ranking');
+    expect(rankingLink?.getAttribute('aria-label')).toBe('Ranking');
+    expect(rankingLink?.querySelector('svg')).not.toBeNull();
     const button = root.querySelector<HTMLButtonElement>(
       '.worlds-hud-right button[aria-label="Menú"]',
     );
