@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -257,7 +258,7 @@ describe('ChestGameComponent', () => {
         cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
       }),
       begin: vi.fn().mockResolvedValue({ cardCount: 28 }),
-      pick: vi.fn().mockRejectedValue(new Error('Network error on pick')),
+      pick: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 400 })),
       getAttempt: vi.fn(),
       getStatus: vi.fn(),
       close: vi.fn(),
@@ -281,6 +282,47 @@ describe('ChestGameComponent', () => {
         'Volvé a la isla y abrí el cofre para intentarlo de nuevo.',
       );
       expect(root.textContent).toContain('Volver a la isla');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the card pickable after a transient pick() failure', async () => {
+    const pick = vi
+      .fn()
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }))
+      .mockResolvedValueOnce({
+        state: 'FIRST',
+        symbol: 'kotlin',
+        reward: { status: 'NONE', amount: null },
+      });
+    const stubGame: ChestGame = {
+      ...createDefaultStub(),
+      open: vi.fn().mockResolvedValue({
+        attemptId: 'att-retry',
+        cards: Array.from({ length: 28 }, (_, i) => ({ id: `c-${i}`, symbol: 'kotlin' })),
+      }),
+      pick,
+    };
+    const retryFixture = await mountWithStub(stubGame);
+
+    vi.useFakeTimers();
+    try {
+      const root = retryFixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('[data-action="begin"]')!.click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+
+      root.querySelectorAll<HTMLButtonElement>('.chest-card')[0].click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+      expect(root.textContent).toContain('No pudimos registrar tu carta');
+      expect(root.textContent).not.toContain('Volver a la isla');
+
+      root.querySelectorAll<HTMLButtonElement>('.chest-card')[0].click();
+      await vi.runAllTimersAsync();
+      retryFixture.detectChanges();
+      expect(pick).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

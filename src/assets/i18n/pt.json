@@ -36089,6 +36089,7 @@
     "dealing": "Distribuindo as cartas…",
     "playing": "Escolha a primeira carta.",
     "chooseSecond": "Agora escolha a segunda carta. Você tem apenas esta chance.",
+    "pickRetry": "Não foi possível registrar sua carta. Tente novamente.",
     "revealing": "Conferindo seu par…",
     "won": "Você encontrou um par!",
     "lost": "As cartas não são iguais.",

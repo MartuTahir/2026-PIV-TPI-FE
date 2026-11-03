@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -153,8 +154,12 @@ export class ChestGameComponent implements OnInit {
       } else {
         this.setPhase('lost');
       }
-    } catch {
-      if (this.alive()) this.setPhase('error');
+    } catch (error) {
+      if (!this.alive()) return;
+      // A dropped request or a 5xx leaves the card unselected so the student can pick it again;
+      // `error` (back to the island only) is for failures a retry cannot fix.
+      if (this.isTransient(error)) this.statusKey.set('chestGame.pickRetry');
+      else this.setPhase('error');
     } finally {
       if (this.alive()) this.pending.set(false);
     }
@@ -199,7 +204,7 @@ export class ChestGameComponent implements OnInit {
   private async pollReward(): Promise<void> {
     this.pollExhausted.set(false);
     for (let attempt = 0; attempt < 8; attempt++) {
-      await this.wait(1500);
+      await this.wait(1500, false);
       if (!this.alive() || !this.attemptId || this.reward()?.status !== 'PENDING') return;
       try {
         const details = await this.game.getAttempt(this.courseId(), this.attemptId);
@@ -215,6 +220,10 @@ export class ChestGameComponent implements OnInit {
     }
   }
 
+  private isTransient(error: unknown): boolean {
+    return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
+  }
+
   private setPhase(phase: Phase): void {
     this.phase.set(phase);
     this.statusKey.set('chestGame.' + phase);
@@ -224,14 +233,15 @@ export class ChestGameComponent implements OnInit {
     return !this.destroyRef.destroyed && this.open();
   }
 
-  private wait(ms: number): Promise<void> {
+  /** Pauses `ms`; animation pauses collapse under reduced motion, network intervals (`animated = false`) do not. */
+  private wait(ms: number, animated = true): Promise<void> {
     return new Promise(resolve => {
       const timer = setTimeout(
         () => {
           this.timers.delete(timer);
           resolve();
         },
-        this.reducedMotion ? 0 : ms,
+        animated && this.reducedMotion ? 0 : ms,
       );
       this.timers.add(timer);
     });

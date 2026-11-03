@@ -36089,6 +36089,7 @@
     "dealing": "Repartiendo las cartas…",
     "playing": "Elegí tu primera carta.",
     "chooseSecond": "Ahora elegí una segunda carta. Solo tenés esta oportunidad.",
+    "pickRetry": "No pudimos registrar tu carta. Volvé a intentar.",
     "revealing": "Comprobando tu pareja…",
     "won": "¡Encontraste una pareja!",
     "lost": "Las cartas no coinciden.",

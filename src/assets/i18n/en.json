@@ -36089,6 +36089,7 @@
     "dealing": "Dealing the cards…",
     "playing": "Choose your first card.",
     "chooseSecond": "Now choose a second card. This is your only chance.",
+    "pickRetry": "We couldn't register your card. Try again.",
     "revealing": "Checking your pair…",
     "won": "You found a matching pair!",
     "lost": "The cards do not match.",
