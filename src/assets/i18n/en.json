@@ -1529,6 +1529,8 @@
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
     "backToCourse": "Back to course",
+    "backToNode": "Back to node",
+    "cancelToNode": "Cancel and return to node",
     "courseCrumb": "Course",
     "backToList": "Back to list",
     "close": "Close",
@@ -8022,25 +8024,13 @@
         "hearts": "Life Chest"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Can be picked",
-          "blocked": "Cannot be picked"
-        },
         "state": {
           "INACTIVE": "paused",
           "EXPIRED": "expired"
         },
-        "soldOut": "sold out",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — unavailable: {{ reason }}",
-        "keptOption": "{{ name }} — the saved copy is kept",
         "blocked": {
           "TTL_BOOST": "boost by duration",
           "INCOMPLETE": "incomplete configuration"
-        },
-        "rowError": {
-          "blocked": "This offer cannot be a prize ({{ reason }}). Pick another one.",
-          "rejected": "The market did not accept this offer as a prize. Pick another one."
         },
         "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
         "createOffer": "Create an offer",
@@ -8076,8 +8066,6 @@
         "editTitle": "Edit chest",
         "editSubtitle": "Modify the chest configuration.",
         "backToSection": "Back to chests",
-        "createFailedTitle": "Could not create chest",
-        "editFailedTitle": "Could not update chest",
         "loadFailedTitle": "Could not load chests",
         "readOnlyTitle": "Read-only mode",
         "readOnlyCreate": "You do not have permission to create chests in this course.",
@@ -8144,54 +8132,18 @@
         },
         "form": {
           "nameLabel": "Chest name",
-          "namePlaceholder": "e.g. Fortune Chest",
-          "descriptionLabel": "Description",
-          "descriptionPlaceholder": "Briefly explain what this chest offers...",
           "priceLabel": "Price in coins",
           "pricePlaceholder": "e.g. 150",
           "showProbabilitiesLabel": "Show probabilities to students",
-          "showProbabilitiesHint": "Students will be able to see the probability of each prize before opening the chest.",
-          "weightsSectionTitle": "Rarity weights",
-          "weightsSectionDescription": "Distribute weights for each rarity category (default 60/25/12/3).",
-          "weightCommon": "Common",
-          "weightRare": "Rare",
-          "weightEpic": "Epic",
-          "weightLegendary": "Legendary",
-          "limitSectionTitle": "Purchase limit",
-          "limitEnable": "Set purchase limit per student",
-          "limitMaxLabel": "Maximum amount",
           "limitMaxError": "Enter a whole number from 1 to 999.",
-          "limitPeriodLabel": "Period",
-          "prizesSectionTitle": "Available prizes",
-          "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",
-          "addPrize": "Add prize",
-          "selectOfferPlaceholder": "Select offer...",
-          "noOffersAvailable": "No equipment or life offers available in this course.",
-          "prizeOffer": "Offer",
-          "offerOption": "{{ name }} ({{ price }} coins)",
-          "prizeRarity": "Rarity",
           "prizeSuggestedRarity": "Suggested: {{ rarity }}",
-          "prizeProbability": "Probability",
-          "removePrize": "Remove prize",
-          "saveDraft": "Save draft",
-          "saveChanges": "Save changes",
           "publishNow": "Save and publish",
           "warningsTitle": "Configuration warnings",
-          "conflictTitle": "Version conflict",
-          "conflictMessage": "The chest was modified by another user.",
-          "reload": "Reload",
-          "cancel": "Cancel",
-          "saveSuccess": "Chest saved successfully.",
-          "noPrizesError": "The chest needs at least one prize.",
-          "weightRangeError": "Enter a number from 0 to 1000.",
           "priceHint": "From 1 to 999,999 coins.",
           "limitMaxHint": "From 1 to 999.",
-          "addCoinsPrize": "Add coins prize",
-          "prizeColumn": "Prize",
           "coinAmountLabel": "Coin amount",
           "coinAmountHint": "From 1 to 999,999 coins.",
-          "coinAmountError": "Enter a whole number from 1 to 999,999.",
-          "coinsUnavailable": "Coins prizes are not enabled yet. Remove this prize or pick an offer."
+          "coinAmountError": "Enter a whole number from 1 to 999,999."
         },
         "list": {
           "countOne": "1 chest",
@@ -8339,10 +8291,6 @@
           "rarities": "Rarities",
           "review": "Review"
         },
-        "pending": {
-          "rarities": "Here you will set the weight of each rarity. This step is not available yet.",
-          "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
-        },
         "frozenNotice": "Prizes and rarity weights are locked because this chest was already published.",
         "data": {
           "title": "Chest details",
@@ -8397,6 +8345,31 @@
             "add": "Add coins"
           }
         },
+        "rarities": {
+          "description": "Opening the chest first draws a rarity by its weight, then a prize of that rarity, all equally likely.",
+          "moveHint": "Move a prize with the arrows or by dragging it.",
+          "weightLabel": "Weight",
+          "weightAria": "{{ rarity }} weight",
+          "weightError": "Enter a whole number from 0 to {{ max }}.",
+          "nothingToDraw": "No rarity with prizes has weight: the chest cannot be drawn. Give weight to a rarity with prizes or move a prize to a rarity with weight.",
+          "resetWeights": "Reset weights",
+          "weightsReset": "Weights reset to 60, 25, 12 and 3.",
+          "resuggestAll": "Back to suggested",
+          "allResuggested": "Every prize is back in its suggested rarity.",
+          "suggested": "Suggested",
+          "picked": "Picked · suggested: {{ rarity }}",
+          "pickedNoSuggestion": "Picked",
+          "resetPrize": "Move {{ name }} back to its suggested rarity, {{ rarity }}",
+          "moveDown": "Move {{ name }} down to {{ rarity }}",
+          "moveUp": "Move {{ name }} up to {{ rarity }}",
+          "moved": "{{ name }} moved to {{ rarity }}: {{ probability }}.",
+          "movedNoDraw": "{{ name }} moved to {{ rarity }}.",
+          "share": "{{ share }} of the draw",
+          "empty": "No prizes: this weight is left out of the draw",
+          "countNone": "No prizes",
+          "dropHint": "Drop a prize here",
+          "probabilityLabel": "Probability:"
+        },
         "help": {
           "showProbabilities": {
             "title": "Show probabilities",
@@ -8430,6 +8403,55 @@
           "prizesRequired": "Pick at least one prize for the chest.",
           "prizesTooMany": "A chest can have up to {{ max }} prizes.",
           "prizesBlocked": "Remove {{ names }}: boosts by duration cannot be prizes."
+        },
+        "review": {
+          "hint": "Check the chest before you save or publish it. To change something, go back to its step with the steps above.",
+          "hintFrozen": "Check the chest before you save the changes. To change something, go back to its step with the steps above.",
+          "statusNew": "Not saved",
+          "probabilitiesLabel": "Probabilities",
+          "probabilitiesShown": "Shown to students",
+          "probabilitiesHidden": "Hidden from students",
+          "warningsTitle": "Warnings",
+          "warningsHint": "They do not stop you from saving or publishing the chest.",
+          "noWarnings": "No warnings",
+          "publishConfirmMessage": "The chest will show up in the course store. From then on its prizes and weights are fixed.",
+          "actions": {
+            "saveDraft": "Save draft",
+            "saveChanges": "Save changes",
+            "publish": "Publish chest",
+            "deactivate": "Deactivate",
+            "reactivate": "Reactivate",
+            "saving": "Saving…",
+            "publishing": "Publishing…",
+            "deactivating": "Deactivating…",
+            "reactivating": "Reactivating…",
+            "reloading": "Reloading…"
+          },
+          "reload": "Reload chest",
+          "failedTitle": {
+            "saveDraft": "We could not save the draft",
+            "saveChanges": "We could not save the changes",
+            "publish": "We could not publish the chest",
+            "deactivate": "We could not deactivate the chest",
+            "reactivate": "We could not reactivate the chest",
+            "reload": "We could not reload the chest"
+          },
+          "failed": {
+            "saveDraft": "The draft was not saved. Try again in a few seconds.",
+            "saveChanges": "The changes were not saved. Try again in a few seconds."
+          },
+          "versionConflict": "Someone saved changes to this chest while you were editing it. Reload it to see the current version: what you changed here was not saved.",
+          "stateConflict": "Someone published, deactivated or reactivated the chest while you had it open. Reload it to see how it is now: if you had changed something here, it was not saved.",
+          "savedNote": "The changes were saved, though.",
+          "fieldsRejected": "The Market did not accept some of the data. We marked it on its step: fix it and try again.",
+          "fieldRejected": "The Market did not accept this value. Check it and try again.",
+          "refusedPrizes": "Prizes that cannot be given: {{ names }}.",
+          "reloadedTitle": "We loaded the saved version of the chest",
+          "reloadedMessage": "What you had changed was not saved. Check the chest and save it again.",
+          "saved": {
+            "saveDraft": "You saved “{{ name }}” as a draft.",
+            "saveChanges": "You saved the changes to “{{ name }}”."
+          }
         }
       }
     }
@@ -10991,7 +11013,15 @@
       "distribution": {
         "title": "Distribution by stars",
         "oneStar": "1 star",
-        "stars": "{{ count }} stars"
+        "stars": "{{ count }} stars",
+        "chartCaption": "Number of answers per star rating"
+      },
+      "npsChart": {
+        "title": "NPS breakdown",
+        "caption": "Number of answers from promoters, passives and detractors",
+        "promoters": "Promoters",
+        "passives": "Passives",
+        "detractors": "Detractors"
       },
       "empty": {
         "title": "No KPIs",
@@ -11989,6 +12019,8 @@
         "retry": "Retry",
         "topUpToast": "Funds added to {{ key }}.",
         "correctToast": "Balance of {{ key }} corrected.",
+        "previewTopUp": "It will be {{ amount }}",
+        "previewCorrect": "Difference from the estimate: {{ amount }}",
         "errors": {
           "amountRequired": "The amount is required.",
           "amountInvalid": "The amount must be a positive number with up to 4 decimals.",
@@ -12796,7 +12828,6 @@
         },
         "create": {
           "button": "Create parameter",
-          "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
@@ -13650,7 +13681,6 @@
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
-        "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
         "add": "Add provider",
         "insideService": "inside llm-service",
         "notConfigured": "not configured",
@@ -13658,19 +13688,33 @@
         "loadError": "The providers could not be loaded",
         "protocolsLoadFailedTitle": "Could not load available providers",
         "protocolsLoadFailedBody": "You cannot add a provider until the list is available. Try loading it again.",
-        "vaultStatusLoadFailedTitle": "Could not check Vault status",
+        "vaultStatusLoadFailedTitle": "We could not check the protected keys",
         "vaultStatusLoadFailedBody": "You can still view providers, but we could not confirm whether the key service is available. Try the check again.",
         "emptyTitle": "No providers yet",
         "empty": "Add a provider with its key so the AI functions have models to choose from.",
         "emptyCourseTitle": "This course uses the platform keys",
         "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
         "vault": {
-          "up": "Vault connected",
-          "upBody": "Keys are stored in the vault.",
-          "down": "The vault is not responding",
-          "downBody": "You can see the providers, but you cannot add or rotate keys until it is back.",
-          "downShort": "The vault is not responding",
+          "up": "Keys active",
+          "down": "Keys inactive",
+          "downBody": "You can see the providers, but you cannot add or change keys until it is back.",
+          "downShort": "We cannot reach the protected keys",
           "counts": "Providers: {{ providers }} · Keys: {{ keys }}"
+        },
+        "secure": {
+          "label": "Your keys are stored securely"
+        },
+        "help": {
+          "global": {
+            "step1": "A provider is the company that offers the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+            "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
+            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings."
+          },
+          "vault": {
+            "step1": "Provider keys are kept in a secure store of the platform, separate from the rest of the data.",
+            "step2": "They are entered only once. After that nobody can see them in full again, not even you: only a part is shown, for example gsk_…a91f.",
+            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back."
+          }
         },
         "view": {
           "label": "Providers view",
@@ -13693,6 +13737,7 @@
           "custom": "Ollama or another compatible server. You provide the base URL and key."
         },
         "card": {
+          "move": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
           "actions": "Actions",
           "createdAt": "Loaded on {{ date }}",
           "rotatedAt": "Rotated on {{ date }}",
@@ -13729,7 +13774,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Used by",
           "inCourse": "(in a course)",
-          "noUsage": "No function uses this provider."
+          "noUsage": "No function uses this provider.",
+          "consumption": "Usage",
+          "connection": "Connection",
+          "ofFunded": "of {{ funded }}"
         },
         "drawer": {
           "addTitle": "Add provider",
@@ -13745,6 +13793,7 @@
           "continue": "Continue",
           "whichPreset": "Which one do you connect to?",
           "presetHint": "It fills the name and the URL. You can change them.",
+          "optionInfo": "More information",
           "customPreset": "Other",
           "protocol": "Protocol",
           "protocolFixed": "{{ name }} · cannot be changed",
@@ -13798,7 +13847,7 @@
           "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
-          "vaultDownTitle": "The vault is not responding",
+          "vaultDownTitle": "We cannot reach the protected keys",
           "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
           "vaultDownRotate": "The current key stays active. Try again in a few minutes.",
           "saveFailed": "We couldn't save the provider. Check the data you entered and try again.",
@@ -13908,6 +13957,14 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "inUseTitle": "In use",
+        "moveCard": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
+        "view": {
+          "label": "Models view",
+          "cards": "Cards",
+          "list": "List"
+        },
+        "moveSlot": "Move {{ slot }}. Drag it or use the up and down arrows to change the order.",
         "remove": "Remove",
         "pipelineTitle": "Execution chain",
         "failoverStep": "if fails or quota exhausted",
@@ -13935,6 +13992,8 @@
         "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
         "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
         "keyAction": "Use my key",
+        "byMyKey": "Your key",
+        "byOtherKey": "Another teacher's key",
         "platformTest": "Tested by the administration",
         "chat": {
           "heading": "Test chat",
@@ -19420,14 +19479,16 @@
           "body": "Body",
           "back": "Back",
           "hands": "Hands",
-          "pet": "Pet"
+          "pet": "Pet",
+          "dialogue": "Dialogue"
         },
         "categoryHint": {
           "head": "Face, hair, beard and accessories",
           "body": "Armor, class, pants and boots",
           "back": "Backpack, cape and guitar",
           "hands": "Weapons, peripherals and hand accessories",
-          "pet": "Flying and ground companions"
+          "pet": "Flying and ground companions",
+          "dialogue": "Phrases spoken by your character when interacting with students"
         },
         "subtab": {
           "headStyle": "Face / Class",
@@ -19628,7 +19689,17 @@
           "skeletonRogue": "Skeleton Rogue",
           "skeletonMinion": "Skeleton Minion",
           "mannequin": "Mannequin"
-        }
+        },
+        "dialogueTitle": "Character dialogues",
+        "dialogueSubtitle": "Configure up to 3 phrases. When students talk to your character on the map, one will be chosen at random.",
+        "dialogueLabel1": "Dialogue 1 (default)",
+        "dialogueLabel2": "Dialogue 2 (optional)",
+        "dialogueLabel3": "Dialogue 3 (optional)",
+        "dialoguePlaceholder": "Write a phrase here (max 200 characters)...",
+        "defaultGreeting": "Hello!",
+        "defaultGreetingWithName": "Hello, I am {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Failed to save character. Check your connection and try again."
       },
       "backToCourse": "Back to course",
       "sceneAria": "Interactive 3D harbor stage",
@@ -19694,7 +19765,11 @@
       },
       "personal": {
         "title": "Your key in this course",
-        "fallbackTitle": "If your key fails before answering, the course continues with:",
+        "fallbackTitle": "If your key fails, the administration's models are used",
+        "optPlatform": "Platform AI",
+        "optMine": "My key",
+        "inUse": "In use",
+        "changeModel": "Change model",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
@@ -22244,6 +22319,7 @@
     "saveContent": "Save content",
     "saveAndReturn": "Save content and return to the catalog",
     "saveAndReturnToCourse": "Save and return to the course",
+    "saveAndReturnToNode": "Save and return to the node",
     "saveAndReturnToCatalog": "Save and return to the catalog",
     "addFileTitle": "Add file",
     "addProjectFileTitle": "Add file to the project",
@@ -25070,7 +25146,7 @@
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
-      "preparing": "This challenge is still being prepared. Try again in a minute or two."
+      "preparing": "This challenge is not available to start an attempt yet. If it stays that way, ask your teacher to publish it."
     }
   },
   "workspaceStatus": {
@@ -27419,8 +27495,10 @@
     },
     "resizeCopilot": "Resize the authoring copilot panel",
     "exitCourse": "Back to course",
+    "exitNode": "Back to node",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
+    "exitNodeHint": "Closes the editor and returns to the roadmap node. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to editing",
     "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first.",
     "exitContent": "Back to «Content»",

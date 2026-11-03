@@ -45,7 +45,7 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
     id: 'ai-consumption',
     label: 'courses.nav.aiConsumption',
     path: 'ai-consumption/providers',
-    icon: 'star',
+    icon: 'bot',
   },
 ];
 

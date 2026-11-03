@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CourseAiSettingsComponent } from '../../../courses/pages/course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -16,8 +16,8 @@ import {
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {}
 
 const resource = <T>(value: T | undefined, error?: unknown) => ({
   value: signal(value),
@@ -61,8 +61,8 @@ describe('CalibrationHubPageComponent', () => {
         },
       ],
     }).overrideComponent(CalibrationHubPageComponent, {
-      remove: { imports: [CourseAiSettingsComponent] },
-      add: { imports: [SettingsStub] },
+      remove: { imports: [CourseAiHeaderComponent] },
+      add: { imports: [HeaderStub] },
     });
     fixture = TestBed.createComponent(CalibrationHubPageComponent);
     fixture.detectChanges();

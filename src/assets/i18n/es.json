@@ -1529,6 +1529,8 @@
     "basicInformation": "Datos básicos",
     "optionalDetails": "Descripción y fecha límite",
     "backToCourse": "Volver al curso",
+    "backToNode": "Volver al nodo",
+    "cancelToNode": "Cancelar y volver al nodo",
     "courseCrumb": "Curso",
     "backToList": "Volver a la lista",
     "close": "Cerrar",
@@ -8022,25 +8024,13 @@
         "hearts": "Cofre de Vidas"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Se pueden elegir",
-          "blocked": "No se pueden elegir"
-        },
         "state": {
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "soldOut": "agotada",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — no disponible: {{ reason }}",
-        "keptOption": "{{ name }} — se mantiene la copia guardada",
         "blocked": {
           "TTL_BOOST": "boost por tiempo",
           "INCOMPLETE": "configuración incompleta"
-        },
-        "rowError": {
-          "blocked": "Esta oferta no se puede dar como premio ({{ reason }}). Elegí otra.",
-          "rejected": "El mercado no aceptó esta oferta como premio. Elegí otra."
         },
         "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por examen, no boosts por tiempo.",
         "createOffer": "Crear una oferta",
@@ -8076,8 +8066,6 @@
         "editTitle": "Editar cofre",
         "editSubtitle": "Modificá la configuración del cofre.",
         "backToSection": "Volver a cofres",
-        "createFailedTitle": "No se pudo crear el cofre",
-        "editFailedTitle": "No se pudo actualizar el cofre",
         "loadFailedTitle": "No se pudieron cargar los cofres",
         "readOnlyTitle": "Modo de solo lectura",
         "readOnlyCreate": "No tenés permisos para crear cofres en este curso.",
@@ -8144,54 +8132,18 @@
         },
         "form": {
           "nameLabel": "Nombre del cofre",
-          "namePlaceholder": "Ej. Cofre de la Fortuna",
-          "descriptionLabel": "Descripción",
-          "descriptionPlaceholder": "Explicá brevemente qué ofrece este cofre...",
           "priceLabel": "Precio en monedas",
           "pricePlaceholder": "Ej. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
-          "showProbabilitiesHint": "Los estudiantes podrán ver las probabilidades de cada premio antes de abrir el cofre.",
-          "weightsSectionTitle": "Pesos de rareza",
-          "weightsSectionDescription": "Distribuí los pesos para cada categoría de rareza (predeterminado 60/25/12/3).",
-          "weightCommon": "Común",
-          "weightRare": "Rara",
-          "weightEpic": "Épica",
-          "weightLegendary": "Legendaria",
-          "limitSectionTitle": "Límite de compra",
-          "limitEnable": "Establecer límite de compra por estudiante",
-          "limitMaxLabel": "Cantidad máxima",
           "limitMaxError": "Ingresá un número entero de 1 a 999.",
-          "limitPeriodLabel": "Período",
-          "prizesSectionTitle": "Premios disponibles",
-          "prizesSectionDescription": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios.",
-          "addPrize": "Agregar premio",
-          "selectOfferPlaceholder": "Seleccionar oferta...",
-          "noOffersAvailable": "No hay ofertas de equipamiento o vida disponibles en este curso.",
-          "prizeOffer": "Oferta",
-          "offerOption": "{{ name }} ({{ price }} monedas)",
-          "prizeRarity": "Rareza",
           "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
-          "prizeProbability": "Probabilidad",
-          "removePrize": "Quitar premio",
-          "saveDraft": "Guardar borrador",
-          "saveChanges": "Guardar cambios",
           "publishNow": "Guardar y publicar",
           "warningsTitle": "Advertencias de configuración",
-          "conflictTitle": "Conflicto de versión",
-          "conflictMessage": "El cofre fue modificado por otro usuario.",
-          "reload": "Recargar",
-          "cancel": "Cancelar",
-          "saveSuccess": "El cofre se guardó correctamente.",
-          "noPrizesError": "El cofre necesita al menos un premio.",
-          "weightRangeError": "Ingresá un número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 monedas.",
           "limitMaxHint": "De 1 a 999.",
-          "addCoinsPrize": "Agregar premio de monedas",
-          "prizeColumn": "Premio",
           "coinAmountLabel": "Cantidad de monedas",
           "coinAmountHint": "De 1 a 999.999 monedas.",
-          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
-          "coinsUnavailable": "Los premios de monedas todavía no están habilitados. Quitá este premio o elegí una oferta."
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999."
         },
         "list": {
           "countOne": "1 cofre",
@@ -8339,10 +8291,6 @@
           "rarities": "Rarezas",
           "review": "Revisar"
         },
-        "pending": {
-          "rarities": "Acá vas a definir el peso de cada rareza. Este paso todavía no está disponible.",
-          "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
-        },
         "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
         "data": {
           "title": "Datos del cofre",
@@ -8397,6 +8345,31 @@
             "add": "Agregar monedas"
           }
         },
+        "rarities": {
+          "description": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
+          "moveHint": "Mové un premio con las flechas o arrastrándolo.",
+          "weightLabel": "Peso",
+          "weightAria": "Peso de {{ rarity }}",
+          "weightError": "Ingresá un número entero de 0 a {{ max }}.",
+          "nothingToDraw": "Ninguna rareza con premios tiene peso: el cofre no se puede sortear. Dale peso a una rareza con premios o mové un premio a una rareza con peso.",
+          "resetWeights": "Restablecer pesos",
+          "weightsReset": "Pesos restablecidos a 60, 25, 12 y 3.",
+          "resuggestAll": "Volver a lo sugerido",
+          "allResuggested": "Todos los premios volvieron a su rareza sugerida.",
+          "suggested": "Sugerida",
+          "picked": "Elegida · sugerida: {{ rarity }}",
+          "pickedNoSuggestion": "Elegida",
+          "resetPrize": "Volver {{ name }} a su rareza sugerida, {{ rarity }}",
+          "moveDown": "Bajar {{ name }} a {{ rarity }}",
+          "moveUp": "Subir {{ name }} a {{ rarity }}",
+          "moved": "{{ name }} pasó a {{ rarity }}: {{ probability }}.",
+          "movedNoDraw": "{{ name }} pasó a {{ rarity }}.",
+          "share": "{{ share }} del sorteo",
+          "empty": "Sin premios: este peso no entra en el sorteo",
+          "countNone": "Sin premios",
+          "dropHint": "Soltá un premio acá",
+          "probabilityLabel": "Probabilidad:"
+        },
         "help": {
           "showProbabilities": {
             "title": "Mostrar probabilidades",
@@ -8430,6 +8403,55 @@
           "prizesRequired": "Elegí al menos un premio para el cofre.",
           "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios.",
           "prizesBlocked": "Quitá {{ names }}: los boosts por tiempo no pueden ser premio."
+        },
+        "review": {
+          "hint": "Revisá el cofre antes de guardarlo o publicarlo. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "hintFrozen": "Revisá el cofre antes de guardar los cambios. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "statusNew": "Sin guardar",
+          "probabilitiesLabel": "Probabilidades",
+          "probabilitiesShown": "Visibles para los estudiantes",
+          "probabilitiesHidden": "Ocultas para los estudiantes",
+          "warningsTitle": "Avisos",
+          "warningsHint": "No impiden guardar ni publicar el cofre.",
+          "noWarnings": "Sin avisos",
+          "publishConfirmMessage": "El cofre va a aparecer en la tienda del curso. Desde ese momento sus premios y pesos quedan fijos.",
+          "actions": {
+            "saveDraft": "Guardar borrador",
+            "saveChanges": "Guardar cambios",
+            "publish": "Publicar cofre",
+            "deactivate": "Desactivar",
+            "reactivate": "Reactivar",
+            "saving": "Guardando…",
+            "publishing": "Publicando…",
+            "deactivating": "Desactivando…",
+            "reactivating": "Reactivando…",
+            "reloading": "Recargando…"
+          },
+          "reload": "Recargar cofre",
+          "failedTitle": {
+            "saveDraft": "No pudimos guardar el borrador",
+            "saveChanges": "No pudimos guardar los cambios",
+            "publish": "No pudimos publicar el cofre",
+            "deactivate": "No pudimos desactivar el cofre",
+            "reactivate": "No pudimos reactivar el cofre",
+            "reload": "No pudimos recargar el cofre"
+          },
+          "failed": {
+            "saveDraft": "El borrador no se guardó. Probá de nuevo en unos segundos.",
+            "saveChanges": "Los cambios no se guardaron. Probá de nuevo en unos segundos."
+          },
+          "versionConflict": "Alguien guardó cambios en este cofre mientras lo editabas. Recargalo para ver la versión actual: lo que cambiaste acá no se guardó.",
+          "stateConflict": "Alguien publicó, desactivó o reactivó el cofre mientras lo tenías abierto. Recargalo para ver cómo quedó: si habías cambiado algo acá, no se guardó.",
+          "savedNote": "Los cambios sí quedaron guardados.",
+          "fieldsRejected": "El Mercado no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
+          "fieldRejected": "El Mercado no aceptó este valor. Revisalo y probá de nuevo.",
+          "refusedPrizes": "Premios que no se pueden dar: {{ names }}.",
+          "reloadedTitle": "Cargamos la versión guardada del cofre",
+          "reloadedMessage": "Lo que habías cambiado no se guardó. Revisá el cofre y volvé a guardarlo.",
+          "saved": {
+            "saveDraft": "Guardaste «{{ name }}» como borrador.",
+            "saveChanges": "Guardaste los cambios de «{{ name }}»."
+          }
         }
       }
     }
@@ -10991,7 +11013,15 @@
       "distribution": {
         "title": "Distribución por estrellas",
         "oneStar": "1 estrella",
-        "stars": "{{ count }} estrellas"
+        "stars": "{{ count }} estrellas",
+        "chartCaption": "Cantidad de respuestas por estrellas"
+      },
+      "npsChart": {
+        "title": "Distribución del NPS",
+        "caption": "Cantidad de respuestas de promotores, pasivos y detractores",
+        "promoters": "Promotores",
+        "passives": "Pasivos",
+        "detractors": "Detractores"
       },
       "empty": {
         "title": "Sin KPIs",
@@ -11989,6 +12019,8 @@
         "retry": "Reintentar",
         "topUpToast": "Se agregó saldo a {{ key }}.",
         "correctToast": "Se corrigió el saldo de {{ key }}.",
+        "previewTopUp": "Quedará en {{ amount }}",
+        "previewCorrect": "Diferencia con el estimado: {{ amount }}",
         "errors": {
           "amountRequired": "El monto es obligatorio.",
           "amountInvalid": "El monto debe ser un número positivo con hasta 4 decimales.",
@@ -12796,7 +12828,6 @@
         },
         "create": {
           "button": "Crear parámetro",
-          "courseDisabledHint": "La creación de parámetros solo está permitida en Parámetros de sistema.",
           "title": "Nuevo parámetro",
           "subtitle": "Seleccioná y configurá un ajuste de la plataforma.",
           "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",
@@ -13650,7 +13681,6 @@
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
-        "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
         "add": "Agregar proveedor",
         "insideService": "dentro de llm-service",
         "notConfigured": "sin configurar",
@@ -13658,19 +13688,33 @@
         "loadError": "No se pudieron cargar los proveedores",
         "protocolsLoadFailedTitle": "No se pudieron cargar los proveedores disponibles",
         "protocolsLoadFailedBody": "No podés agregar un proveedor hasta que se recupere la lista. Reintentá la consulta.",
-        "vaultStatusLoadFailedTitle": "No se pudo verificar el estado del Vault",
+        "vaultStatusLoadFailedTitle": "No pudimos verificar las claves protegidas",
         "vaultStatusLoadFailedBody": "Podés seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves está disponible. Reintentá la consulta.",
         "emptyTitle": "Todavía no hay proveedores",
         "empty": "Agregá un proveedor con su clave para que las funciones de IA tengan modelos para elegir.",
         "emptyCourseTitle": "Este curso usa las claves de la plataforma",
         "emptyCourse": "Cargá una clave propia si querés que el proveedor le cobre a la cuenta del curso.",
         "vault": {
-          "up": "Vault conectado",
-          "upBody": "Las claves se guardan en el vault.",
-          "down": "El vault no responde",
-          "downBody": "Podés ver los proveedores, pero no agregar ni rotar claves hasta que vuelva.",
-          "downShort": "El vault no responde",
+          "up": "Claves activas",
+          "down": "Claves inactivas",
+          "downBody": "Podés ver los proveedores, pero no agregar ni cambiar claves hasta que vuelva.",
+          "downShort": "No podemos acceder a las claves protegidas",
           "counts": "Proveedores: {{ providers }} · Claves: {{ keys }}"
+        },
+        "secure": {
+          "label": "Tus claves se guardan de forma segura"
+        },
+        "help": {
+          "global": {
+            "step1": "Un proveedor es la empresa que ofrece los modelos de IA que usa la plataforma, como OpenAI, Anthropic o Groq.",
+            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Modelos LLM, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
+            "step3": "Lo que configurás acá vale para toda la plataforma. Cada curso puede cargar sus propias claves desde su configuración."
+          },
+          "vault": {
+            "step1": "Las claves de los proveedores se guardan en un depósito seguro de la plataforma, separado del resto de los datos.",
+            "step2": "Se cargan una sola vez. Después nadie puede volver a verlas completas, ni siquiera vos: solo se muestra una parte, por ejemplo gsk_…a91f.",
+            "step3": "Si el depósito no responde, podés seguir viendo los proveedores, pero no vas a poder agregar ni cambiar claves hasta que vuelva."
+          }
         },
         "view": {
           "label": "Vista de proveedores",
@@ -13693,6 +13737,7 @@
           "custom": "Ollama u otro servidor compatible. Pedís la URL base y la clave."
         },
         "card": {
+          "move": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
           "actions": "Acciones",
           "createdAt": "Cargada el {{ date }}",
           "rotatedAt": "Rotada el {{ date }}",
@@ -13729,7 +13774,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Usado por",
           "inCourse": "(en un curso)",
-          "noUsage": "Ninguna función usa este proveedor."
+          "noUsage": "Ninguna función usa este proveedor.",
+          "consumption": "Consumo",
+          "connection": "Conexión",
+          "ofFunded": "de {{ funded }}"
         },
         "drawer": {
           "addTitle": "Agregar proveedor",
@@ -13745,6 +13793,7 @@
           "continue": "Continuar",
           "whichPreset": "¿A cuál te conectás?",
           "presetHint": "Completa el nombre y la URL. Los podés cambiar.",
+          "optionInfo": "Más información",
           "customPreset": "Otro",
           "protocol": "Protocolo",
           "protocolFixed": "{{ name }} · no se puede cambiar",
@@ -13798,7 +13847,7 @@
           "providerNotFound": "El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.",
           "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
           "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
-          "vaultDownTitle": "El vault no responde",
+          "vaultDownTitle": "No podemos acceder a las claves protegidas",
           "vaultDownBody": "No se guardó nada. Probá de nuevo en unos minutos.",
           "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos.",
           "saveFailed": "No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.",
@@ -13908,6 +13957,14 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "inUseTitle": "En uso",
+        "moveCard": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
+        "view": {
+          "label": "Vista de modelos",
+          "cards": "Tarjetas",
+          "list": "Lista"
+        },
+        "moveSlot": "Mover {{ slot }}. Arrastralo o usá las flechas arriba y abajo para cambiar el orden.",
         "remove": "Quitar",
         "pipelineTitle": "Cadena de ejecución",
         "failoverStep": "si falla o agota cuota",
@@ -13935,6 +13992,8 @@
         "readOnlyNote": "Este modelo lo define la administración de la plataforma. Por ahora no se puede cambiar desde el curso.",
         "readOnlyNoteWithKey": "El modelo de la plataforma lo define la administración. Si querés, podés usar tu propia key en este curso.",
         "keyAction": "Usar mi key",
+        "byMyKey": "Tu key",
+        "byOtherKey": "Key de otro docente",
         "platformTest": "Lo prueba la administración",
         "chat": {
           "heading": "Prueba de chat",
@@ -19420,14 +19479,16 @@
           "body": "Cuerpo",
           "back": "Espalda",
           "hands": "Manos",
-          "pet": "Mascota"
+          "pet": "Mascota",
+          "dialogue": "Diálogo"
         },
         "categoryHint": {
           "head": "Rostro, cabello, barba y accesorios",
           "body": "Armadura, clase, pantalones y botas",
           "back": "Mochila, capa y guitarra",
           "hands": "Armas, periféricos y accesorios en mano",
-          "pet": "Compañeros voladores y terrestres"
+          "pet": "Compañeros voladores y terrestres",
+          "dialogue": "Frases que dice tu personaje al interactuar con los alumnos"
         },
         "subtab": {
           "headStyle": "Rostro / Clase",
@@ -19628,7 +19689,17 @@
           "skeletonRogue": "Esqueleto pícaro",
           "skeletonMinion": "Esqueleto minion",
           "mannequin": "Maniquí"
-        }
+        },
+        "dialogueTitle": "Frases de tu personaje",
+        "dialogueSubtitle": "Configurá hasta 3 frases. Cuando los alumnos hablen con tu personaje en el mapa, dirá una de ellas al azar.",
+        "dialogueLabel1": "Diálogo 1 (por defecto)",
+        "dialogueLabel2": "Diálogo 2 (opcional)",
+        "dialogueLabel3": "Diálogo 3 (opcional)",
+        "dialoguePlaceholder": "Escribí una frase aquí (máximo 200 caracteres)...",
+        "defaultGreeting": "¡Hola!",
+        "defaultGreetingWithName": "Hola, soy {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Error al guardar el personaje. Revisá tu conexión e intentá de nuevo."
       },
       "backToCourse": "Volver al curso",
       "sceneAria": "Escenario 3D interactivo del muelle",
@@ -19694,7 +19765,11 @@
       },
       "personal": {
         "title": "Tu key en este curso",
-        "fallbackTitle": "Si tu key falla sin llegar a responder, el curso sigue con:",
+        "fallbackTitle": "Si tu key falla, se usan las de la administración",
+        "optPlatform": "IA de la plataforma",
+        "optMine": "Mi key",
+        "inUse": "En uso",
+        "changeModel": "Cambiar modelo",
         "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
         "model": "Modelo de tu key",
@@ -22244,6 +22319,7 @@
     "saveContent": "Guardar contenido",
     "saveAndReturn": "Guardar contenido y volver al catálogo",
     "saveAndReturnToCourse": "Guardar y volver al curso",
+    "saveAndReturnToNode": "Guardar y volver al nodo",
     "saveAndReturnToCatalog": "Guardar y volver al catálogo",
     "addFileTitle": "Agregar archivo",
     "addProjectFileTitle": "Agregar archivo al proyecto",
@@ -25070,7 +25146,7 @@
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
       "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
       "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar.",
-      "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
+      "preparing": "Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique."
     }
   },
   "workspaceStatus": {
@@ -27419,8 +27495,10 @@
     },
     "resizeCopilot": "Redimensionar el copiloto de autoría",
     "exitCourse": "Volver al curso",
+    "exitNode": "Volver al nodo",
     "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
+    "exitNodeHint": "Cierra la edición y vuelve al nodo del roadmap. Si hay cambios sin guardar, te pregunta antes.",
     "exitChallenges": "Volver a la edición",
     "exitChallengesHint": "Cierra el editor y vuelve a los datos básicos del desafío. Si hay cambios sin guardar, te pregunta antes.",
     "exitContent": "Volver a «Contenido»",

@@ -1,14 +1,14 @@
 <!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
 <section class="page">
+  @if (context.cohortId(); as cohort) {
+    <app-course-ai-header />
+    <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
+  }
   <app-course-tab-header
     headingId="credits-title"
     [heading]="'courseAiCredits.title' | t"
     [description]="'courseAiCredits.description' | t"
   />
-  @if (context.cohortId(); as cohort) {
-    <app-course-ai-settings />
-    <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
-  }
   @if (!context.aiEnabled()) {
     <generic-empty-state
       [title]="'aiCredits.disabled.title' | t"
