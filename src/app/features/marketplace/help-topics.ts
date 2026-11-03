@@ -12,7 +12,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     | 'communityGoals'
     | 'chests'
     | 'manageOffers'
-    | 'manageChests'
     | 'manageAuctions'
     | 'manageGoals'
     | 'offerPick'
@@ -23,9 +22,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     | 'auctionInfo'
     | 'auctionRules'
     | 'auctionLaunch'
-    | 'chestPrizes'
-    | 'chestWeights'
-    | 'chestLimits'
     | 'goalInfo'
     | 'goalBenefit',
     HelpTopic
@@ -74,15 +70,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.manageOffers.step1',
       'marketplace.help.manageOffers.step2',
       'marketplace.help.manageOffers.step3',
-    ],
-  },
-  manageChests: {
-    id: 'manageChests',
-    titleKey: 'marketplace.help.manageChests.title',
-    stepKeys: [
-      'marketplace.help.manageChests.step1',
-      'marketplace.help.manageChests.step2',
-      'marketplace.help.manageChests.step3',
     ],
   },
   manageAuctions: {
@@ -142,21 +129,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     id: 'auctionLaunch',
     titleKey: 'marketplace.help.auctionLaunch.title',
     stepKeys: ['marketplace.help.auctionLaunch.step1'],
-  },
-  chestPrizes: {
-    id: 'chestPrizes',
-    titleKey: 'marketplace.help.chestPrizes.title',
-    stepKeys: ['marketplace.help.chestPrizes.step1'],
-  },
-  chestWeights: {
-    id: 'chestWeights',
-    titleKey: 'marketplace.help.chestWeights.title',
-    stepKeys: ['marketplace.help.chestWeights.step1'],
-  },
-  chestLimits: {
-    id: 'chestLimits',
-    titleKey: 'marketplace.help.chestLimits.title',
-    stepKeys: ['marketplace.help.chestLimits.step1'],
   },
   goalInfo: {
     id: 'goalInfo',

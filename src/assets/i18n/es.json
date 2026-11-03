@@ -8052,25 +8052,13 @@
         "hearts": "Cofre de Vidas"
       },
       "prizeOffers": {
-        "groups": {
-          "available": "Se pueden elegir",
-          "blocked": "No se pueden elegir"
-        },
         "state": {
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "soldOut": "agotada",
-        "optionWithNotes": "{{ option }} · {{ notes }}",
-        "blockedOption": "{{ option }} — no disponible: {{ reason }}",
-        "keptOption": "{{ name }} — se mantiene la copia guardada",
         "blocked": {
           "TTL_BOOST": "boost por tiempo",
           "INCOMPLETE": "configuración incompleta"
-        },
-        "rowError": {
-          "blocked": "Esta oferta no se puede dar como premio ({{ reason }}). Elegí otra.",
-          "rejected": "El mercado no aceptó esta oferta como premio. Elegí otra."
         },
         "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por examen, no boosts por tiempo.",
         "createOffer": "Crear una oferta",
@@ -8105,8 +8093,6 @@
         "createSubtitle": "Configurá un cofre con premios del catálogo y sus probabilidades.",
         "editTitle": "Editar cofre",
         "backToSection": "Volver a cofres",
-        "createFailedTitle": "No se pudo crear el cofre",
-        "editFailedTitle": "No se pudo actualizar el cofre",
         "loadFailedTitle": "No se pudieron cargar los cofres",
         "readOnlyTitle": "Modo de solo lectura",
         "readOnlyCreate": "No tenés permisos para crear cofres en este curso.",
@@ -8173,52 +8159,18 @@
         },
         "form": {
           "nameLabel": "Nombre del cofre",
-          "namePlaceholder": "Ej. Cofre de la Fortuna",
-          "descriptionLabel": "Descripción",
-          "descriptionPlaceholder": "Explicá brevemente qué ofrece este cofre...",
           "priceLabel": "Precio en monedas",
           "pricePlaceholder": "Ej. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
-          "showProbabilitiesHint": "Los estudiantes podrán ver las probabilidades de cada premio antes de abrir el cofre.",
-          "weightsSectionTitle": "Pesos de rareza",
-          "weightCommon": "Común",
-          "weightRare": "Rara",
-          "weightEpic": "Épica",
-          "weightLegendary": "Legendaria",
-          "limitSectionTitle": "Límite de compra",
-          "limitEnable": "Establecer límite de compra por estudiante",
-          "limitMaxLabel": "Cantidad máxima",
           "limitMaxError": "Ingresá un número entero de 1 a 999.",
-          "limitPeriodLabel": "Período",
-          "prizesSectionTitle": "Premios disponibles",
-          "addPrize": "Agregar premio",
-          "selectOfferPlaceholder": "Seleccionar oferta...",
-          "noOffersAvailable": "No hay ofertas de equipamiento o vida disponibles en este curso.",
-          "prizeOffer": "Oferta",
-          "offerOption": "{{ name }} ({{ price }} monedas)",
-          "prizeRarity": "Rareza",
           "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
-          "prizeProbability": "Probabilidad",
-          "removePrize": "Quitar premio",
-          "saveDraft": "Guardar borrador",
-          "saveChanges": "Guardar cambios",
           "publishNow": "Guardar y publicar",
           "warningsTitle": "Advertencias de configuración",
-          "conflictTitle": "Conflicto de versión",
-          "conflictMessage": "El cofre fue modificado por otro usuario.",
-          "reload": "Recargar",
-          "cancel": "Cancelar",
-          "saveSuccess": "El cofre se guardó correctamente.",
-          "noPrizesError": "El cofre necesita al menos un premio.",
-          "weightRangeError": "Ingresá un número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 monedas.",
           "limitMaxHint": "De 1 a 999.",
-          "addCoinsPrize": "Agregar premio de monedas",
-          "prizeColumn": "Premio",
           "coinAmountLabel": "Cantidad de monedas",
           "coinAmountHint": "De 1 a 999.999 monedas.",
-          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
-          "coinsUnavailable": "Los premios de monedas todavía no están habilitados. Quitá este premio o elegí una oferta."
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999."
         },
         "list": {
           "countOne": "1 cofre",
@@ -8366,10 +8318,6 @@
           "rarities": "Rarezas",
           "review": "Revisar"
         },
-        "pending": {
-          "rarities": "Acá vas a definir el peso de cada rareza. Este paso todavía no está disponible.",
-          "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
-        },
         "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
         "data": {
           "title": "Datos del cofre",
@@ -8424,6 +8372,31 @@
             "add": "Agregar monedas"
           }
         },
+        "rarities": {
+          "description": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
+          "moveHint": "Mové un premio con las flechas o arrastrándolo.",
+          "weightLabel": "Peso",
+          "weightAria": "Peso de {{ rarity }}",
+          "weightError": "Ingresá un número entero de 0 a {{ max }}.",
+          "nothingToDraw": "Ninguna rareza con premios tiene peso: el cofre no se puede sortear. Dale peso a una rareza con premios o mové un premio a una rareza con peso.",
+          "resetWeights": "Restablecer pesos",
+          "weightsReset": "Pesos restablecidos a 60, 25, 12 y 3.",
+          "resuggestAll": "Volver a lo sugerido",
+          "allResuggested": "Todos los premios volvieron a su rareza sugerida.",
+          "suggested": "Sugerida",
+          "picked": "Elegida · sugerida: {{ rarity }}",
+          "pickedNoSuggestion": "Elegida",
+          "resetPrize": "Volver {{ name }} a su rareza sugerida, {{ rarity }}",
+          "moveDown": "Bajar {{ name }} a {{ rarity }}",
+          "moveUp": "Subir {{ name }} a {{ rarity }}",
+          "moved": "{{ name }} pasó a {{ rarity }}: {{ probability }}.",
+          "movedNoDraw": "{{ name }} pasó a {{ rarity }}.",
+          "share": "{{ share }} del sorteo",
+          "empty": "Sin premios: este peso no entra en el sorteo",
+          "countNone": "Sin premios",
+          "dropHint": "Soltá un premio acá",
+          "probabilityLabel": "Probabilidad:"
+        },
         "help": {
           "showProbabilities": {
             "title": "Mostrar probabilidades",
@@ -8457,6 +8430,55 @@
           "prizesRequired": "Elegí al menos un premio para el cofre.",
           "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios.",
           "prizesBlocked": "Quitá {{ names }}: los boosts por tiempo no pueden ser premio."
+        },
+        "review": {
+          "hint": "Revisá el cofre antes de guardarlo o publicarlo. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "hintFrozen": "Revisá el cofre antes de guardar los cambios. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "statusNew": "Sin guardar",
+          "probabilitiesLabel": "Probabilidades",
+          "probabilitiesShown": "Visibles para los estudiantes",
+          "probabilitiesHidden": "Ocultas para los estudiantes",
+          "warningsTitle": "Avisos",
+          "warningsHint": "No impiden guardar ni publicar el cofre.",
+          "noWarnings": "Sin avisos",
+          "publishConfirmMessage": "El cofre va a aparecer en la tienda del curso. Desde ese momento sus premios y pesos quedan fijos.",
+          "actions": {
+            "saveDraft": "Guardar borrador",
+            "saveChanges": "Guardar cambios",
+            "publish": "Publicar cofre",
+            "deactivate": "Desactivar",
+            "reactivate": "Reactivar",
+            "saving": "Guardando…",
+            "publishing": "Publicando…",
+            "deactivating": "Desactivando…",
+            "reactivating": "Reactivando…",
+            "reloading": "Recargando…"
+          },
+          "reload": "Recargar cofre",
+          "failedTitle": {
+            "saveDraft": "No pudimos guardar el borrador",
+            "saveChanges": "No pudimos guardar los cambios",
+            "publish": "No pudimos publicar el cofre",
+            "deactivate": "No pudimos desactivar el cofre",
+            "reactivate": "No pudimos reactivar el cofre",
+            "reload": "No pudimos recargar el cofre"
+          },
+          "failed": {
+            "saveDraft": "El borrador no se guardó. Probá de nuevo en unos segundos.",
+            "saveChanges": "Los cambios no se guardaron. Probá de nuevo en unos segundos."
+          },
+          "versionConflict": "Alguien guardó cambios en este cofre mientras lo editabas. Recargalo para ver la versión actual: lo que cambiaste acá no se guardó.",
+          "stateConflict": "Alguien publicó, desactivó o reactivó el cofre mientras lo tenías abierto. Recargalo para ver cómo quedó: si habías cambiado algo acá, no se guardó.",
+          "savedNote": "Los cambios sí quedaron guardados.",
+          "fieldsRejected": "El Mercado no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
+          "fieldRejected": "El Mercado no aceptó este valor. Revisalo y probá de nuevo.",
+          "refusedPrizes": "Premios que no se pueden dar: {{ names }}.",
+          "reloadedTitle": "Cargamos la versión guardada del cofre",
+          "reloadedMessage": "Lo que habías cambiado no se guardó. Revisá el cofre y volvé a guardarlo.",
+          "saved": {
+            "saveDraft": "Guardaste «{{ name }}» como borrador.",
+            "saveChanges": "Guardaste los cambios de «{{ name }}»."
+          }
         }
       }
     },
@@ -8490,12 +8512,6 @@
         "step1": "Configurá el precio en monedas y el stock disponible para los estudiantes de la comisión.",
         "step2": "Podés definir límites de compra por alumno y períodos de reposición automática.",
         "step3": "Al publicarla, la oferta aparecerá inmediatamente disponible en la tienda del curso."
-      },
-      "manageChests": {
-        "title": "Crear cofre de recompensas",
-        "step1": "Agrupá ítems del catálogo como premios asignándoles distintas probabilidades y rarezas.",
-        "step2": "Fijá el precio en monedas y la cantidad máxima de aperturas permitidas por período.",
-        "step3": "Una vez publicado el cofre, los premios y sus pesos quedan congelados para garantizar transparencia."
       },
       "manageAuctions": {
         "title": "Crear subastas de curso",
@@ -8540,18 +8556,6 @@
       "auctionLaunch": {
         "title": "Cuándo se abre",
         "step1": "Podés dejarla como borrador, programar la apertura o abrirla ahora."
-      },
-      "chestPrizes": {
-        "title": "Premios disponibles",
-        "step1": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios."
-      },
-      "chestWeights": {
-        "title": "Pesos de rareza",
-        "step1": "Distribuí los pesos para cada categoría de rareza (predeterminado 60/25/12/3)."
-      },
-      "chestLimits": {
-        "title": "Límite de compra",
-        "step1": "Restringí cuántos cofres puede comprar cada alumno por día, semana o en toda la cursada."
       },
       "goalInfo": {
         "title": "Información de la meta",
@@ -11121,7 +11125,15 @@
       "distribution": {
         "title": "Distribución por estrellas",
         "oneStar": "1 estrella",
-        "stars": "{{ count }} estrellas"
+        "stars": "{{ count }} estrellas",
+        "chartCaption": "Cantidad de respuestas por estrellas"
+      },
+      "npsChart": {
+        "title": "Distribución del NPS",
+        "caption": "Cantidad de respuestas de promotores, pasivos y detractores",
+        "promoters": "Promotores",
+        "passives": "Pasivos",
+        "detractors": "Detractores"
       },
       "empty": {
         "title": "Sin KPIs",
@@ -12927,7 +12939,6 @@
         },
         "create": {
           "button": "Crear parámetro",
-          "courseDisabledHint": "La creación de parámetros solo está permitida en Parámetros de sistema.",
           "title": "Nuevo parámetro",
           "subtitle": "Seleccioná y configurá un ajuste de la plataforma.",
           "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",

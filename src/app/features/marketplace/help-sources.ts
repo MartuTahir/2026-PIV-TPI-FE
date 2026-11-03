@@ -28,11 +28,6 @@ export const MARKETPLACE_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.manage.form.priceLabel)',
     OWNER,
   ],
-  manageChests: [
-    '2026-PIV-TPI-FE:src/app/features/marketplace/pages/chest-publish-manage-page/chest-publish-manage-page.component.ts',
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.chests.manage.createSubtitle)',
-    OWNER,
-  ],
   manageAuctions: [
     '2026-PIV-TPI-FE:src/app/features/marketplace/pages/auction-form-page/auction-form-page.component.ts',
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.auctions.manage.form.startingPriceLabel)',
@@ -70,18 +65,6 @@ export const MARKETPLACE_HELP_SOURCES: Readonly<
   ],
   auctionLaunch: [
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.auctionLaunch.step1)',
-    OWNER,
-  ],
-  chestPrizes: [
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.chestPrizes.step1)',
-    OWNER,
-  ],
-  chestWeights: [
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.chestWeights.step1)',
-    OWNER,
-  ],
-  chestLimits: [
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.chestLimits.step1)',
     OWNER,
   ],
   goalInfo: ['2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.goalInfo.step1)', OWNER],
