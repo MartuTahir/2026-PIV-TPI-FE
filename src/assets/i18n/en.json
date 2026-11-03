@@ -32480,9 +32480,8 @@
       "retriesLabel": "Retries",
       "timeHours": "Hours",
       "timeMinutes": "Minutes",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
     },
     "ui": {

@@ -32587,9 +32587,8 @@
       "retriesLabel": "Novas tentativas",
       "timeHours": "Horas",
       "timeMinutes": "Minutos",
-      "timeHoursOption": "{{ count }} h",
-      "timeMinutesOption": "{{ count }} min",
-      "timeLimitMax": "Máximo {{ hours }} h {{ minutes }} min",
+      "timeHoursUnit": "h",
+      "timeMinutesUnit": "min",
       "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto."
     },
     "ui": {

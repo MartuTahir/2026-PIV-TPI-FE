@@ -37,7 +37,7 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .card > .
 
 /*
  * The order of the rules here, three per row. The first column, top to bottom: the passing grade,
- * the time per attempt and the retries; beside them the rounding and the grading, the coins and
+ * the retries and the time per attempt; beside them the rounding and the grading, the coins and
  * the XP, then what happens when the time runs out and the AI.
  */
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-threshold {
@@ -53,7 +53,7 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > 
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time {
-  order: 4;
+  order: 7;
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-coins {
@@ -65,7 +65,7 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > 
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-retries {
-  order: 7;
+  order: 4;
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time-action {

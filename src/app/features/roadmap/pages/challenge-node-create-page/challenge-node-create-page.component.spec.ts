@@ -620,7 +620,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('offers none to three retries and the XP of each difficulty up to 1000', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
-    expect(page.timeLimitMax).toBe(599);
+    expect(page.timeLimitMax).toBe(1440);
 
     page.form.difficulty.set('BASIC');
     expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });

@@ -274,8 +274,8 @@ const NODE_DESCRIPTION_MAX_LENGTH = 2000;
 
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
-/** Most time per attempt a course challenge allows: 9 h 59 min (the engine accepts more). */
-const TIME_LIMIT_MAX = 9 * 60 + 59;
+/** Most time per attempt a course challenge allows: 24 h (the engine accepts more). */
+const TIME_LIMIT_MAX = 24 * 60;
 /** Lives a student starts with: a node that takes more is flagged, some may not have them. */
 const STARTING_LIVES = 3;
 /** Lives a node can take, to choose from. */
