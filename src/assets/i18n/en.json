@@ -11960,7 +11960,17 @@
           }
         },
         "auditErrorTitle": "Could not read the consumption",
-        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again."
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
+        "tabHelp": {
+          "students": {
+            "step1": "Adds up what the students of each course spent: no student is listed on their own.",
+            "step2": "Only the courses where a student used the AI appear. What professors spend is in the Professors tab."
+          },
+          "professors": {
+            "step1": "Lists what each professor spent in each course, with their cost, calls and tokens.",
+            "step2": "A course can appear here and not in Courses: Courses only counts the students."
+          }
+        }
       },
       "providers": {
         "tableCaption": "Balance by provider",

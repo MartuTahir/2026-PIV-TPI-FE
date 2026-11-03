@@ -7,6 +7,9 @@
 
 /* The course filter sits in the shared head; the roles are the tabs under it, from the left edge. */
 .role-tabs {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   justify-self: start;
   max-inline-size: 100%;
   min-width: 0;

@@ -101,6 +101,8 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
         [activeId]="role()"
         (tabChange)="selectRole($event.id)"
       />
+      <!-- What the open tab counts, and what only the other one does. -->
+      <app-help-hint [title]="tabHelpTitle()" [steps]="tabHelpSteps()" />
     </div>
 
     <app-consumption-state
@@ -197,6 +199,22 @@ export class AiConsumptionUsersPageComponent {
 
   /** Role of the tab on display: `STUDENT` is the courses tab. The query always sends it. */
   readonly role = signal<ConsumptionRole>('STUDENT');
+
+  /** Help of the open tab: what its rows add up, and what only the other tab counts. */
+  readonly tabHelpTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.role() === 'PROFESSOR'
+        ? 'admin.aiConsumption.users.professorsTab'
+        : 'admin.aiConsumption.users.coursesTab',
+    );
+  });
+
+  readonly tabHelpSteps = computed(() => {
+    this.i18n.lang();
+    const tab = this.role() === 'PROFESSOR' ? 'professors' : 'students';
+    return [1, 2].map(step => this.i18n.t(`admin.aiConsumption.users.tabHelp.${tab}.step${step}`));
+  });
 
   /** Id of the course the admin picked; null for every course. */
   readonly courseCohortId = signal<string | null>(null);

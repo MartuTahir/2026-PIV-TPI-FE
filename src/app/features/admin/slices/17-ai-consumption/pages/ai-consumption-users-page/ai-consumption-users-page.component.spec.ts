@@ -203,6 +203,24 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
   });
 
+  it('help_tabs_eachOneSaysWhatItCountsAndWhatOnlyTheOtherDoes', async () => {
+    // GIVEN: the courses tab
+    await render(answer());
+
+    // THEN: its help is beside the tabs and says that only students count here
+    expect(component.tabHelpTitle()).toBe('Cursos');
+    expect(component.tabHelpSteps()[0]).toContain('alumnos');
+    expect(host().querySelector('.role-tabs app-help-hint')).not.toBeNull();
+
+    // WHEN: the professors tab opens
+    showProfessors();
+
+    // THEN: its help says what a professor row is and why a course may be only here
+    expect(component.tabHelpTitle()).toBe('Profesores');
+    expect(component.tabHelpSteps()[0]).toContain('cada profesor');
+    expect(component.tabHelpSteps()[1]).toContain('en Cursos solo cuentan los alumnos');
+  });
+
   it('help_open_explainsTheScreenAndThatTheAmountsAreEstimated', async () => {
     // GIVEN
     await render(answer());

@@ -12116,7 +12116,17 @@
           }
         },
         "auditErrorTitle": "Não foi possível ler o consumo",
-        "auditErrorHint": "O serviço não pôde auditar a consulta e, portanto, não retornou os dados. Tente novamente."
+        "auditErrorHint": "O serviço não pôde auditar a consulta e, portanto, não retornou os dados. Tente novamente.",
+        "tabHelp": {
+          "students": {
+            "step1": "Soma o que os alunos de cada curso gastaram: nenhum aluno é listado separadamente.",
+            "step2": "Só aparecem os cursos em que algum aluno usou a IA. O que os professores gastam está na aba Professores."
+          },
+          "professors": {
+            "step1": "Lista o que cada professor gastou em cada curso, com seu custo, suas chamadas e seus tokens.",
+            "step2": "Um curso pode aparecer aqui e não em Cursos: em Cursos só contam os alunos."
+          }
+        }
       },
       "providers": {
         "tableCaption": "Saldo por fornecedor",
