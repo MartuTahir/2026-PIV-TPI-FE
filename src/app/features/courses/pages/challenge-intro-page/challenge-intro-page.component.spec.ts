@@ -345,6 +345,8 @@ describe('ChallengeIntroPageComponent', () => {
 
   describe('start', () => {
     it('opens the attempt exactly as the roadmap node did', () => {
+      fixture.componentRef.setInput('itemEffects', '*');
+      fixture.detectChanges();
       startButton().click();
 
       const { entering, ...command } = open.mock.calls[0][0];
@@ -371,6 +373,14 @@ describe('ChallengeIntroPageComponent', () => {
       setIntro({ itemsAllowed: false });
       startButton().click();
       expect(open.mock.calls[0][0].itemsAllowed).toBe(false);
+    });
+
+    it('lets the entry question read the node effects when the link did not bring them', () => {
+      fixture.componentRef.setInput('itemEffects', undefined);
+      fixture.detectChanges();
+      startButton().click();
+      expect(open.mock.calls[0][0].nodeEffectsUnknown).toBe(true);
+      expect(open.mock.calls[0][0].allowedItemEffects).toBeUndefined();
     });
 
     it('reads an empty item effects value as a node that allows no item', () => {

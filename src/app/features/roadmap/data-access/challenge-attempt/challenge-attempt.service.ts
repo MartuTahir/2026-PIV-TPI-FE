@@ -9,7 +9,6 @@ import {
   catchError,
   defer,
   finalize,
-  forkJoin,
   map,
   of,
   retry,
@@ -332,15 +331,23 @@ export class ChallengeAttemptService {
     }
     this._checkingEntry.set(true);
     this.entryCommand = command;
-    this.entryCheck = forkJoin({
-      entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
-        exam: command.isExam === true,
-        nodeEffects: command.allowedItemEffects,
-        itemsAllowed: command.itemsAllowed,
-      }),
-      resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
-    })
+    // An open attempt is resumed with the items it already reserved: the inventory and the
+    // rules are read only when there is a question to ask.
+    this.entryCheck = this.entryItems
+      .hasOpenAttempt(command.courseId, command.challengeId)
       .pipe(
+        switchMap(resuming =>
+          resuming
+            ? of({ resuming, entry: null })
+            : this.entryItems
+                .forChallenge(command.courseId, command.challengeId, command.nodeType, {
+                  exam: command.isExam === true,
+                  nodeEffects: command.allowedItemEffects,
+                  itemsAllowed: command.itemsAllowed,
+                  ...(command.nodeEffectsUnknown ? { lookupNodeId: command.nodeId } : {}),
+                })
+                .pipe(map(entry => ({ resuming, entry }))),
+        ),
         finalize(() => {
           this._checkingEntry.set(false);
           this.entryCheck = undefined;

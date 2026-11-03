@@ -4,6 +4,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap, timeout } from 'r
 
 import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import type { BackendInventoryItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { type ItemArt, itemArt } from '../../../accounting/data-access/item-art';
@@ -13,14 +14,18 @@ import {
   unitsForChallenge,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
+import type { BackendSectionResponse } from '../roadmap-http/backend-roadmap.dto';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import type { AttemptNodeType } from './challenge-attempt.models';
 
 /** Longest wait for the inventory before an attempt; past it the attempt opens as before. */
 export const ENTRY_ITEMS_TIMEOUT_MS = 3000;
 
-/** Longest wait for the challenge intro: shorter, so a slow intro never drops the inventory. */
-const INTRO_TIMEOUT_MS = 2000;
+/**
+ * Longest wait for each rule read (the intro, the node): shorter, so a slow one never drops the
+ * inventory.
+ */
+const RULE_TIMEOUT_MS = 2000;
 
 /** Statuses of an attempt the Motor resumes instead of opening a new one. */
 const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
@@ -62,6 +67,19 @@ export interface EntryItemsOptions {
   nodeEffects?: readonly string[];
   /** Whether the challenge takes items, when the caller already read its intro. */
   itemsAllowed?: boolean;
+  /**
+   * Node whose allowed effects are read from the course roadmap, for a caller that does not know
+   * them (an intro opened from a link without them). Ignored when `nodeEffects` is given.
+   */
+  lookupNodeId?: string;
+}
+
+/** The fields of a roadmap unit read to find a node's allowed effects. */
+type SectionNodes = Pick<BackendSectionResponse, 'nodes' | 'subsections'>;
+
+/** The fields of `GET /roadmap/courses/{courseId}` read to find a node's allowed effects. */
+interface RoadmapSections {
+  sections?: SectionNodes[];
 }
 
 /** The fields of `GET /engine-challenge/attempts/me` read to find an open attempt. */
@@ -102,8 +120,8 @@ export class ChallengeEntryItemsService {
     return this.accounting.getMyItems(courseId).pipe(
       switchMap(inventory => {
         const units = inventory.items ?? [];
-        // The intro only matters when some equipped unit would go in by its row; a screen that
-        // already shows it passes its answer, so it is never read twice.
+        // The rules only matter when some equipped unit would go in by its row; what the caller
+        // already knows is passed in, so nothing is read twice.
         const applies = unitsForChallenge(units, content, exam).length > 0;
         const itemsAllowed$ =
           options.itemsAllowed !== undefined
@@ -111,14 +129,19 @@ export class ChallengeEntryItemsService {
             : applies
               ? this.itemsAllowed(courseId, challengeId)
               : of(null);
-        return itemsAllowed$.pipe(map(itemsAllowed => ({ units, itemsAllowed })));
+        const nodeEffects$ =
+          options.nodeEffects !== undefined
+            ? of(options.nodeEffects)
+            : applies && options.lookupNodeId
+              ? this.nodeEffects(courseId, options.lookupNodeId)
+              : of(null);
+        return forkJoin({ itemsAllowed: itemsAllowed$, nodeEffects: nodeEffects$ }).pipe(
+          map(({ itemsAllowed, nodeEffects }) => ({ units, itemsAllowed, nodeEffects })),
+        );
       }),
       timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
-      map(({ units, itemsAllowed }) => {
-        const rules: ChallengeItemRules = {
-          itemsAllowed,
-          allowedEffects: options.nodeEffects ?? null,
-        };
+      map(({ units, itemsAllowed, nodeEffects }) => {
+        const rules: ChallengeItemRules = { itemsAllowed, allowedEffects: nodeEffects };
         return {
           items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
           blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
@@ -136,10 +159,32 @@ export class ChallengeEntryItemsService {
   private itemsAllowed(courseId: string, challengeId: string): Observable<boolean | null> {
     // A courtesy read: a failure leaves the rule unknown (the intro read raises no toast).
     return this.intro.read(courseId, challengeId).pipe(
-      timeout({ first: INTRO_TIMEOUT_MS }),
+      timeout({ first: RULE_TIMEOUT_MS }),
       map(intro => (typeof intro?.itemsAllowed === 'boolean' ? intro.itemsAllowed : null)),
       catchError(() => of(null)),
     );
+  }
+
+  /**
+   * Effects a node allows, read from the course roadmap; null when it does not restrict them or
+   * they cannot be read, so a failed read never blocks an item the node may take.
+   * @param courseId course-cohort whose roadmap holds the node
+   * @param nodeId node of the challenge
+   */
+  private nodeEffects(courseId: string, nodeId: string): Observable<readonly string[] | null> {
+    // A courtesy read, like the intro's: a failure leaves the rule unknown, without a toast.
+    return this.http
+      .get<ApiResponse<RoadmapSections>>(`/roadmap/courses/${encodeURIComponent(courseId)}`, {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        timeout({ first: RULE_TIMEOUT_MS }),
+        map(response => {
+          const effects = findNode(response.data?.sections ?? [], nodeId)?.allowedItemEffects;
+          return Array.isArray(effects) ? effects : null;
+        }),
+        catchError(() => of(null)),
+      );
   }
 
   /**
@@ -173,6 +218,20 @@ export class ChallengeEntryItemsService {
       catchError(() => of(false)),
     );
   }
+}
+
+/** A node of the roadmap by id, searched through the units and their subsections. */
+function findNode(
+  sections: readonly SectionNodes[],
+  nodeId: string,
+): { allowedItemEffects?: string[] | null } | undefined {
+  for (const section of sections) {
+    const node =
+      section.nodes?.find(candidate => candidate.id === nodeId) ??
+      findNode(section.subsections ?? [], nodeId);
+    if (node) return node;
+  }
+  return undefined;
 }
 
 function toEntryItem(item: BackendInventoryItem): EntryItem {

@@ -180,6 +180,79 @@ describe('ChallengeEntryItemsService', () => {
     expect((await entry)?.acceptsItems).toBe(false);
   });
 
+  describe('a node whose effects the screen does not know', () => {
+    const ROADMAP_URL = '/roadmap/courses/c-1';
+    const roadmapRead = (): ReturnType<HttpTestingController['expectOne']> =>
+      TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith(ROADMAP_URL));
+    const shieldAndXp = {
+      items: [
+        { ...unit('s', 'THEORETICAL'), itemEffect: 'ABSORB_FAILURE' },
+        { ...unit('x', 'THEORETICAL'), itemEffect: 'BOOST_XP' },
+      ],
+    };
+
+    it('reads them from the course roadmap, in a subsection too', async () => {
+      getMyItems.mockReturnValue(of(shieldAndXp));
+
+      const entry = firstValueFrom(
+        service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', {
+          itemsAllowed: true,
+          lookupNodeId: 'n-1',
+        }),
+      );
+      roadmapRead().flush({
+        data: {
+          sections: [
+            {
+              nodes: [{ id: 'other', allowedItemEffects: [] }],
+              subsections: [{ nodes: [{ id: 'n-1', allowedItemEffects: ['SHIELD'] }] }],
+            },
+          ],
+        },
+      });
+
+      expect(await entry).toEqual({
+        items: [entryOf('s', 'ABSORB_FAILURE')],
+        blocked: [entryOf('x', 'BOOST_XP')],
+        acceptsItems: true,
+      });
+    });
+
+    it('blocks none when the roadmap cannot be read', async () => {
+      getMyItems.mockReturnValue(of(shieldAndXp));
+
+      const entry = firstValueFrom(
+        service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', {
+          itemsAllowed: true,
+          lookupNodeId: 'n-1',
+        }),
+      );
+      roadmapRead().flush(null, { status: 409, statusText: 'Conflict' });
+
+      expect((await entry)?.blocked).toEqual([]);
+    });
+
+    it('is not read when the screen passes the effects, nor when no unit would go in', async () => {
+      getMyItems.mockReturnValue(of(shieldAndXp));
+      await firstValueFrom(
+        service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', {
+          itemsAllowed: true,
+          nodeEffects: ['SHIELD'],
+          lookupNodeId: 'n-1',
+        }),
+      );
+      getMyItems.mockReturnValue(of({ items: [unit('p', 'PRACTICAL')] }));
+      await firstValueFrom(
+        service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', {
+          itemsAllowed: true,
+          lookupNodeId: 'n-1',
+        }),
+      );
+
+      TestBed.inject(HttpTestingController).expectNone(req => req.url.endsWith(ROADMAP_URL));
+    });
+  });
+
   it('keeps the items when the intro cannot be read, without blocking any', async () => {
     getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
 

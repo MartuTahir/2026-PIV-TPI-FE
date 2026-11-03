@@ -23,6 +23,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
+  ANY_ITEM_EFFECT,
   AttemptNodeType,
   OpenAttemptCommand,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
@@ -103,7 +104,10 @@ export class ChallengeIntroPageComponent {
   readonly nodeType = input<string>();
   readonly sectionId = input<string>();
   readonly livesPolicy = input<string>();
-  /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
+  /**
+   * Item effects the node allows, comma-separated; {@link ANY_ITEM_EFFECT} when the node does not
+   * restrict them, and absent when the link did not bring them (the entry question reads them).
+   */
   readonly itemEffects = input<string>();
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
@@ -337,11 +341,15 @@ export class ChallengeIntroPageComponent {
 }
 
 /**
- * The node's allowed item effects from the `itemEffects` query parameter: absent when the node
- * does not restrict them, and an empty value when it allows none.
+ * The node's allowed item effects from the `itemEffects` query parameter: {@link ANY_ITEM_EFFECT}
+ * when the node does not restrict them, and an empty value when it allows none. A link without the
+ * parameter leaves them unknown, so the entry question reads them from the roadmap.
  */
-function nodeItemEffects(value: string | undefined): { allowedItemEffects?: readonly string[] } {
-  if (value === undefined) return {};
+function nodeItemEffects(
+  value: string | undefined,
+): Pick<OpenAttemptCommand, 'allowedItemEffects' | 'nodeEffectsUnknown'> {
+  if (value === undefined) return { nodeEffectsUnknown: true };
+  if (value === ANY_ITEM_EFFECT) return {};
   return {
     allowedItemEffects: value
       .split(',')
