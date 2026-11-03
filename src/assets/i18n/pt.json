@@ -22142,7 +22142,7 @@
     "statementRequired": "Escreva o enunciado antes de salvar: é a primeira coisa que o aluno lê.",
     "comingSoon": "(em breve)",
     "backToContent": "Voltar a «Conteúdo»",
-    "saveAndReturnToContent": "Salvar e voltar a «Conteúdo»"
+    "saveAndReturnToUnit": "Salvar e voltar à unidade"
   },
   "arcadeWalkway": {
     "true": "Verdadeiro",
@@ -27695,6 +27695,184 @@
     "reload": "Recarregar",
     "timeUpTitle": "O tempo acabou",
     "timeUpBody": "Será entregue o que foi salvo por último."
+  },
+  "inlineWorkbench": {
+    "lineCount": "Linhas: {{ count }}",
+    "markedCount": "Linhas marcadas: {{ count }}",
+    "lineLabel": "Linha {{ line }}",
+    "blockLabel": "Linhas {{ from }}–{{ to }}",
+    "removeBlock": "Remover a marca: {{ lines }}",
+    "marksCleared": "Você removeu todas as marcas.",
+    "undo": "Desfazer",
+    "tabs": {
+      "statement": "Enunciado",
+      "answer": "Resposta",
+      "marks": "Suas marcas",
+      "progress": "Seu progresso"
+    },
+    "tools": {
+      "editCode": "Editar código",
+      "clearMarks": "Limpar marcas",
+      "focus": "Expandir",
+      "exitFocus": "Sair do modo foco"
+    },
+    "statement": {
+      "title": "Enunciado",
+      "region": "Texto do enunciado",
+      "empty": "Este desafio não tem enunciado.",
+      "emptyTeacher": "Você ainda não escreveu o enunciado. Use «Editar» para adicioná-lo.",
+      "openReading": "Abrir leitura confortável",
+      "closeReading": "Voltar ao editor"
+    },
+    "marker": {
+      "keyboardHint": "Use as setas para mover-se entre as linhas. Para marcar um bloco, pressione Espaço na primeira linha e depois na última. Para marcar uma única linha, pressione Espaço duas vezes nela. Esc cancela o bloco que você começou.",
+      "marked": "Você marcou a linha {{ line }}.",
+      "unmarked": "Você desmarcou a linha {{ line }}.",
+      "markedSpan": "Você marcou as linhas {{ from }} a {{ to }}.",
+      "unmarkedSpan": "Você desmarcou as linhas {{ from }} a {{ to }}.",
+      "blockStarted": "Você começou um bloco na linha {{ line }}. Escolha a última linha, ou a mesma para marcar só essa.",
+      "blockCancelled": "Você cancelou o bloco.",
+      "startTag": "Início do bloco",
+      "pending": "Bloco a partir da linha {{ line }}: clique na última linha.",
+      "teacherTag": "Referência",
+      "studentTag": "Sua marca"
+    },
+    "authoring": {
+      "eyebrow": "{{ kind }} · Configuração",
+      "stepsLabel": "Etapas da configuração",
+      "steps": {
+        "code": "Código",
+        "answer": "Resposta"
+      },
+      "stepHint": {
+        "code": "Prepare o código que o aluno vai ler.",
+        "answer": "Defina a resposta diretamente no código."
+      },
+      "instruction": {
+        "codeBugs": "Escreva o código com os bugs. As linhas já marcadas acompanham o código enquanto você edita.",
+        "codeBlanks": "Escreva o código completo e correto. Para criar uma lacuna, selecione um trecho e pressione Alt+M ou escolha «Marcar trecho».",
+        "answerBugs": "Marque as linhas onde está o bug. Para marcar um bloco, clique na primeira linha e depois na última. Para marcar uma única linha, dê um clique duplo nela.",
+        "answerBlanks": "Selecione um trecho de uma linha e escolha «Marcar trecho» (ou Alt+M). Clique em uma lacuna para configurá-la."
+      },
+      "codeLabel": "Código do desafio",
+      "codeEditorLabel": "Editor do código do desafio",
+      "markFragment": "Marcar trecho",
+      "markInvalid": "Esse trecho não pode ser uma lacuna: escolha texto de uma só linha que não toque outra lacuna.",
+      "blankCreated": "Você criou a lacuna {{ n }}.",
+      "blankToken": "Configurar a lacuna {{ n }}: {{ answer }}",
+      "bugsTitle": "Linhas de referência",
+      "bugsEmpty": "Ainda não há linhas marcadas. Marque-as no editor.",
+      "blanksTitle": "Trechos a completar",
+      "blanksCount": "Lacunas: {{ count }}",
+      "blanksEmpty": "Ainda não há lacunas. Selecione um trecho do código para criar a primeira.",
+      "configure": "Configurar",
+      "configureNamed": "Configurar a lacuna {{ n }}",
+      "tipBugs": "Para tirar marcas, faça o mesmo sobre as linhas marcadas. Se você começou um bloco por engano, pressione Esc ou «Cancelar».",
+      "tipBlanks": "Selecione texto no código e escolha «Marcar trecho».",
+      "sideLabel": "Enunciado e resposta",
+      "ready": "Pronto para salvar",
+      "readySaved": "Salvo",
+      "unsaved": "Você tem alterações não salvas.",
+      "savedState": "Alterações salvas.",
+      "clean": "Sem alterações pendentes."
+    },
+    "settings": {
+      "answerMode": "Como o aluno responde",
+      "options": "Escolhe entre opções",
+      "written": "Escreve cada trecho",
+      "scoring": "Como é avaliado",
+      "allOrNothing": "Tudo ou nada",
+      "proportional": "Proporcional aos acertos",
+      "note": "Na correção, espaços extras são ignorados; maiúsculas e minúsculas contam."
+    },
+    "actions": {
+      "toAnswer": "Definir resposta",
+      "save": "Salvar desafio"
+    },
+    "warnings": {
+      "trigger": "Pendências: {{ count }}",
+      "title": "Antes de salvar",
+      "blocked": "Ainda há pendências: revise-as antes de salvar."
+    },
+    "issues": {
+      "statement": "Complete o enunciado.",
+      "code": "Adicione o código do desafio.",
+      "noBugs": "Marque pelo menos uma linha com um bug.",
+      "bugOutside": "Há marcas fora do código.",
+      "bugOverlap": "Há bugs que compartilham linhas: marque-os de novo.",
+      "noBlanks": "Marque pelo menos um trecho como lacuna.",
+      "duplicateBlank": "Há uma lacuna repetida no código: apague o marcador a mais.",
+      "blankAnswer": "Lacuna {{ n }}: escreva a resposta correta.",
+      "blankOptions": "Lacuna {{ n }}: adicione pelo menos uma opção incorreta."
+    },
+    "statementModal": {
+      "title": "O que o aluno tem que resolver",
+      "label": "Enunciado",
+      "hint": "É o texto que o aluno vai ler. Você pode usar Markdown.",
+      "save": "Salvar enunciado",
+      "saved": "Você salvou o enunciado."
+    },
+    "blankModal": {
+      "title": "Configurar a lacuna {{ n }}",
+      "subtitle": "Só você vê isto · linha {{ line }}",
+      "correct": "Resposta correta",
+      "correctHint": "É o trecho que você marcou no código.",
+      "correctRequired": "Escreva a resposta correta.",
+      "wrong": "Opções incorretas",
+      "wrongHint": "Uma por linha. O aluno as vê misturadas com a correta.",
+      "wrongRequired": "Adicione pelo menos uma opção incorreta diferente da correta.",
+      "accepted": "Outras respostas aceitas",
+      "acceptedHint": "Opcional, uma por linha. Espaços extras são ignorados; maiúsculas contam.",
+      "remove": "Excluir lacuna",
+      "removeTitle": "Excluir a lacuna {{ n }}?",
+      "removeMessage": "O trecho volta a fazer parte do código e a configuração da lacuna se perde.",
+      "removeConfirm": "Sim, excluir",
+      "saved": "Você salvou a lacuna {{ n }}.",
+      "removed": "Você excluiu a lacuna {{ n }}."
+    },
+    "attempt": {
+      "eyebrow": "{{ kind }} · Resolução",
+      "stepsLabel": "Etapas do desafio",
+      "steps": {
+        "read": "Leia o enunciado",
+        "answer": "Responda",
+        "submit": "Entregue"
+      },
+      "stepHint": "Trabalhe no editor: o enunciado fica à mão.",
+      "statusInProgress": "Em andamento",
+      "statusSubmitted": "Entregue",
+      "fileLabel": "Código do desafio",
+      "codeLabel": "Código do desafio",
+      "sideLabel": "Enunciado e resposta",
+      "instructionBugs": "Marque as linhas com erros. Para marcar um bloco, clique na primeira linha e depois na última. Para marcar uma única linha, dê um clique duplo nela.",
+      "instructionOptions": "Escolha uma opção em cada lacuna do código. Tab leva à próxima.",
+      "instructionWritten": "Escreva o trecho que falta em cada lacuna. Tab leva à próxima.",
+      "tipBugs": "Para tirar marcas, faça o mesmo sobre as linhas marcadas. Se você começou um bloco por engano, pressione Esc ou «Cancelar».",
+      "tipBlanks": "Complete cada lacuna diretamente no código.",
+      "marksTitle": "Suas linhas marcadas",
+      "marksEmpty": "Você ainda não marcou linhas. Marque-as no editor.",
+      "progressTitle": "Seu progresso",
+      "progressCount": "{{ done }} de {{ total }} lacunas",
+      "blankDone": "Completa",
+      "blankPending": "Pendente",
+      "choose": "Lacuna {{ n }}",
+      "blankRight": "Correta",
+      "blankWrong": "Incorreta",
+      "review": "Revisar e entregar",
+      "back": "Voltar à unidade",
+      "needsMarks": "Marque pelo menos uma linha antes de entregar.",
+      "needsBlanks": "Complete todas as lacunas antes de entregar. Lacunas sem resposta: {{ count }}.",
+      "result": "Resposta entregue: {{ quality }}/100",
+      "blanksScore": "Você acertou {{ correct }} de {{ total }} lacunas."
+    },
+    "submitModal": {
+      "title": "Revise sua resposta",
+      "bugs": "Linhas marcadas ({{ count }}): {{ lines }}.",
+      "blank": "Lacuna {{ n }}: {{ answer }}",
+      "warning": "Depois de entregar você não poderá alterá-la. A nota é calculada ao confirmar.",
+      "keepEditing": "Continuar editando",
+      "confirm": "Sim, entregar"
+    }
   },
   "sqlAttempt": {
     "loading": "Carregando o desafio…",
