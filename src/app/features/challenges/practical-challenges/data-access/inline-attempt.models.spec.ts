@@ -10,6 +10,7 @@ import {
   toInlineAnswerWire,
   toInlineAttemptView,
   toInlineResult,
+  toInlineReview,
 } from './inline-attempt.models';
 import { ChallengeType } from './practical-challenges.models';
 
@@ -109,5 +110,45 @@ describe('inline attempt models', () => {
   it('labels a range', () => {
     expect(rangeLabel({ from: 4, to: 4 })).toBe('4');
     expect(rangeLabel({ from: 4, to: 6 })).toBe('4–6');
+  });
+
+  it('maps the teacher review, dropping empty descriptions and blank answers', () => {
+    const review = toInlineReview({
+      attempt_id: 'a-1',
+      challenge_type: ChallengeType.CodeCompletion,
+      scoring_mode: 'PROPORTIONAL',
+      source: 'x = [[1]];',
+      marked_ranges: [{ from: 2, to: 3, correct: true }],
+      bugs: [{ id: 'b1', lines: { from: 2, to: 3 }, description: '  ' }],
+      blanks: [
+        {
+          blank_id: 'my_Blank',
+          number: 1,
+          kind: 'FREE_TEXT',
+          answer: ' ',
+          correct: false,
+          expected: 'y',
+        },
+      ],
+    });
+
+    expect(review.scoringMode).toBe('PROPORTIONAL');
+    expect(
+      toInlineReview({ attempt_id: 'a-2', challenge_type: ChallengeType.BugHunting, source: '' })
+        .scoringMode,
+    ).toBe('ALL_OR_NOTHING');
+    expect(review.markedRanges).toEqual([{ from: 2, to: 3, correct: true }]);
+    expect(review.bugs).toEqual([{ id: 'b1', lines: { from: 2, to: 3 }, description: null }]);
+    expect(review.blanks).toEqual([
+      {
+        blankId: 'my_Blank',
+        number: 1,
+        kind: 'FREE_TEXT',
+        answer: null,
+        correct: false,
+        expected: 'y',
+        accepted: [],
+      },
+    ]);
   });
 });

@@ -1490,6 +1490,34 @@
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
       "xpBoostMarketLink": "Get more in the marketplace"
+    },
+    "inline": {
+      "title": "Student answer",
+      "failed": "We could not load the student answer",
+      "failedBody": "Try again in a few seconds.",
+      "bugs": {
+        "hint": "The lines the student marked: underlined in green when they match a bug and in red when they do not. Press and hold the eye to see the correct answers.",
+        "revealHint": "You are seeing the bugs you marked when you created the challenge. Release the button to go back to the student answer.",
+        "reveal": "Press and hold to see the correct answers",
+        "revealing": "Showing the correct answers",
+        "summary": "Marked ranges: {{ marked }}. Right: {{ right }}. Wrong: {{ wrong }}. Bugs in the challenge: {{ bugs }}.",
+        "none": "The student did not mark any line.",
+        "keySummary": "Bugs in the challenge: {{ bugs }}.",
+        "codeLabel": "Code with the lines the student marked",
+        "keyCodeLabel": "Code with the bugs of the challenge",
+        "rightTag": "Right",
+        "wrongTag": "Wrong",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Hover over a blank or focus it to see whether the answer is right.",
+        "summary": "Right blanks: {{ right }} of {{ total }}.",
+        "right": "The answer is right",
+        "wrong": "The right answer was {{ expected }}",
+        "empty": "No answer",
+        "blankRight": "Blank {{ n }}: {{ answer }}. The answer is right.",
+        "blankWrong": "Blank {{ n }}: {{ answer }}. The right answer was {{ expected }}."
+      }
     }
   },
   "challengeForm": {
@@ -13267,6 +13295,8 @@
           "share": "{{ share }} % of students with a computed risk",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
+          "noCourseDataTitle": "No data for this course yet",
+          "noCourseDataDescription": "The teacher panel fills in once the course has students or teachers and starts recording activity.",
           "approval": "Course approval {{ rate }}%",
           "computedAt": "Computed {{ when }}",
           "worsenedOne": "1 got worse",
@@ -15800,6 +15830,8 @@
     },
     "cinematic": {
       "title": "Podium presentation",
+      "sound": "Enable music",
+      "mute": "Mute music",
       "skip": "Skip presentation",
       "replay": "Watch podium presentation",
       "level": "Level {{ level }}",
@@ -21552,6 +21584,12 @@
         "attempts": "Attempts",
         "attemptsOf": "{{ used }} of {{ total }} used",
         "attemptsTotal": "{{ total }} in total",
+        "attemptsFreeOf": "No life is spent: {{ used }} of {{ total }} times",
+        "attemptsFreeTotal": "No life is spent: {{ total }} times",
+        "attemptsFreeUsed": "No life is spent: 0; the next attempt spends a life",
+        "attemptsFreeNone": "No life is spent: 0; every attempt spends a life",
+        "recoveryAttempts": "Opens with no lives; passing it recovers one",
+        "lives": "Lives",
         "unlimited": "Unlimited",
         "time": "Time",
         "minutes": "{{ minutes }} min",
@@ -23190,6 +23228,16 @@
     "coinsBoostApplied": "The boost was applied to the coins you earned."
   },
   "hexWorld": {
+    "emotes": {
+      "title": "Dances",
+      "open": "Open the dances",
+      "help": "Hold B, pick with the mouse and release to dance",
+      "wheel": "Dance wheel",
+      "none": "Release to cancel",
+      "page": "{{ page }} / {{ pages }}",
+      "chosen": "Dance chosen: {{ name }}",
+      "noneChosen": "No dance chosen"
+    },
     "readingFailed": "We could not read your reading progress. Try again to see its current state.",
     "zoneLinks": "Zones of this island",
     "zoneLinkBack": "Back to {{ name }}",
@@ -23366,9 +23414,9 @@
       "milestone": "Milestone"
     },
     "difficulty": {
-      "easy": "Basic",
+      "easy": "Easy",
       "medium": "Medium",
-      "hard": "Advanced"
+      "hard": "Hard"
     },
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
@@ -23848,9 +23896,9 @@
       "noTimeLimit": "No time limit",
       "inheritedMinutes": "{{ minutes }} min · set by the challenge",
       "ownMinutes": "{{ minutes }} min · this node only",
-      "unlimitedRetries": "Unlimited attempts",
-      "inheritedRetries": "{{ retries }} attempts · set by the challenge",
-      "ownRetries": "{{ retries }} attempts · this node only",
+      "unlimitedRetries": "Unlimited attempts without spending a life",
+      "inheritedRetries": "No life is spent: {{ retries }} · set by the challenge",
+      "ownRetries": "No life is spent: {{ retries }} · this node only",
       "inheritedDifficulty": "{{ value }} · {{ xp }} XP · set by the challenge",
       "ownDifficulty": "{{ value }} · {{ xp }} XP · this node only",
       "livesSummary": "Consumes a life: {{ consume }} · Recovery: {{ recovery }}",
@@ -24138,7 +24186,7 @@
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
     "allowedRetries": "Allowed attempts",
-    "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no retries.",
+    "allowedRetriesHint": "Empty = uses the chosen challenge's. 0 = no attempt without spending a life: every attempt spends a life.",
     "timeLimit": "Time limit (minutes)",
     "timeLimitHint": "Empty = no time limit.",
     "countInvalid": "Enter a whole number of 0 or more.",
@@ -24184,7 +24232,7 @@
     "resourceRemovalErrorTitle": "The resource could not be removed",
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again.",
     "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
-    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
+    "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no attempt without spending a life: every attempt spends a life; empty time = no limit.",
     "help": "Help",
     "helpAbout": "Help about: {{ topic }}",
     "rulesPicker": {
@@ -26257,9 +26305,9 @@
       "SQL_QUERY": "SQL query"
     },
     "difficulty": {
-      "BASIC": "Basic",
+      "BASIC": "Easy",
       "MEDIUM": "Medium",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Hard"
     },
     "contextTitle": "Statement",
     "modalityTerm": "Modality",
@@ -27983,7 +28031,15 @@
       "blankRight": "Blank {{ n }}: right",
       "blankWrong": "Blank {{ n }}: wrong",
       "loading": "Loading the result…",
-      "failed": "The result could not be loaded."
+      "failed": "The result could not be loaded.",
+      "rightCount": "Right: {{ n }}",
+      "wrongCount": "Wrong: {{ n }}",
+      "ruleAllOrNothingBugs": "All-or-nothing grading: the grade is 100 only when the marked ranges match the bugs of the challenge exactly. With one range too many or too few, the grade is 0.",
+      "ruleAllOrNothingBlanks": "All-or-nothing grading: the grade is 100 only when every blank is right. With one wrong blank, the grade is 0.",
+      "ruleProportional": "Proportional grading: the grade is the percentage of right blanks.",
+      "answerOptions": "Block answers: the student picked each blank from the code blocks the teacher defined.",
+      "answerWritten": "Written answers: the student wrote the code of each blank.",
+      "answerMixed": "Mixed answers: some blanks were filled with blocks the teacher defined and others were written."
     },
     "submit": {
       "title": "Submission",
@@ -31233,6 +31289,16 @@
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
   },
+  "challengeRubricPage": {
+    "title": "Corrector rubric",
+    "subtitle": "Criteria the AI uses to grade this challenge's submissions.",
+    "leave": {
+      "title": "Unsaved changes",
+      "message": "Leaving now discards the rubric changes. Leave anyway?",
+      "confirm": "Leave without saving",
+      "stay": "Keep editing"
+    }
+  },
   "llmGradingRubric": {
     "title": "LLM evaluator rubric",
     "intro": "Define the public criteria with their weight and the private instructions that guide the evaluator. Weights add up to exactly 100, and the criteria are pinned to each attempt when it starts.",
@@ -33889,9 +33955,9 @@
       "PRACTICAL": "Practical"
     },
     "difficulty": {
-      "BASIC": "Basic",
+      "BASIC": "Easy",
       "MEDIUM": "Medium",
-      "ADVANCED": "Advanced"
+      "ADVANCED": "Hard"
     },
     "status": {
       "DRAFT": "Draft",
