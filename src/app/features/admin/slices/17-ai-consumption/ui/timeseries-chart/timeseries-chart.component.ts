@@ -105,6 +105,7 @@ let nextChartId = 0;
             [class.is-incomplete]="bar.isIncomplete"
             [class.is-selected]="isOpen"
           >
+            <!-- ui-kit#84: custom column trigger; GenericChart bars cannot select a period. -->
             <button
               type="button"
               class="col-button"
