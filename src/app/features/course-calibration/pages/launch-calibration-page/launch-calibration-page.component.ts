@@ -170,7 +170,7 @@ export class LaunchCalibrationPageComponent {
   private readonly sets = inject(CourseGoldenSetsService).goldenSetsResource(this.courseId);
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
 
-  readonly page = signal(1);
+  readonly page = signal(0);
   /** Every start runs 3 times: the history shows one row per start, with its 3 runs inside. */
   readonly groups = this.runs.groupsResource(this.courseId, QUIET_WIRE);
 
@@ -241,7 +241,7 @@ export class LaunchCalibrationPageComponent {
       .subscribe({
         next: run => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
-          this.page.set(1);
+          this.page.set(0);
           this.groups.reload();
           this.waitForRun(run.id);
         },
@@ -310,7 +310,7 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const page = this.allGroups().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE);
+    const page = this.allGroups().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE);
     return page.map(group => {
       const lead = leadRun(group);
       const difference = averageDifference(group);

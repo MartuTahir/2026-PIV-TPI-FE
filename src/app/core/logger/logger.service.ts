@@ -82,6 +82,15 @@ export class LoggerService {
       return describeHttpError(data);
     }
 
+    if (data instanceof Error) {
+      return {
+        name: data.name,
+        message: data.message,
+        stack: data.stack,
+        ...(data.cause ? { cause: this.sanitizeData(data.cause) } : {}),
+      };
+    }
+
     if (Array.isArray(data)) {
       return data.map(item => this.sanitizeData(item));
     }

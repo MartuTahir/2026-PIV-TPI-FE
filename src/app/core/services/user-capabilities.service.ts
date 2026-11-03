@@ -102,7 +102,7 @@ export class UserCapabilitiesService {
 
   private readonly currentValue = computed<UserCapabilities | null>(() => {
     const identity = this.identity();
-    if (!identity || this.resource.status() !== 'resolved') return null;
+    if (!identity || !this.resource.hasValue()) return null;
     const value = this.resource.value();
     return value?.userId === identity.userId && value.organizationId === identity.organizationId
       ? value

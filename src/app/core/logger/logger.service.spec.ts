@@ -103,4 +103,15 @@ describe('LoggerService', () => {
 
     expect(debugLines).toHaveLength(0);
   });
+
+  it('serializes standard JavaScript error properties instead of empty data', () => {
+    const error = new TypeError('Cannot read properties of undefined');
+    logger.error('Unhandled application error', error);
+
+    const entry = lastEntry(errorLines);
+    const data = entry['data'] as Record<string, unknown>;
+    expect(data['name']).toBe('TypeError');
+    expect(data['message']).toBe('Cannot read properties of undefined');
+    expect(typeof data['stack']).toBe('string');
+  });
 });

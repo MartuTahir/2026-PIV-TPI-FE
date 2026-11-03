@@ -203,6 +203,11 @@ describe('InstitutionalLaunchPageComponent', () => {
     );
     render(history);
 
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(5);
+    page.page.set(1);
+    expect(page.rows()).toHaveLength(2);
+    page.page.set(0);
     expect(page.rows()).toHaveLength(5);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
     page.openRun('r1');

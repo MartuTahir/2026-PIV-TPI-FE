@@ -36,8 +36,10 @@ export function profilePairOf(value: unknown): ProfilePair | null {
 export function historyRunsOf(value: unknown): HistoryRun[] {
   return toCalibrationRuns(value).flatMap(run => {
     const record = run as unknown as Record<string, unknown>;
-    return typeof record['id'] === 'string' && typeof record['state'] === 'string'
-      ? [record as unknown as HistoryRun]
+    const id = record['id'] ?? record['run_id'] ?? record['runId'];
+    const state = record['state'] ?? record['status'] ?? record['verdict'];
+    return typeof id === 'string' && typeof state === 'string'
+      ? [{ ...record, id, state } as unknown as HistoryRun]
       : [];
   });
 }
@@ -49,7 +51,8 @@ export function versionLabel(item: NamedVersion | undefined): string {
 
 /** @returns "Anthropic · claude-sonnet-5-5": the key and the model of a candidate */
 export function candidateLabel(candidate: EvaluatorCandidate): string {
-  const parts = [candidate.credential_name ?? candidate.provider_key, candidate.model_id];
+  const name = candidate.display_name ?? candidate.credential_name ?? candidate.provider_key;
+  const parts = [name, candidate.model_id];
   return parts.filter(part => !!part).join(' · ') || candidate.id;
 }
 
