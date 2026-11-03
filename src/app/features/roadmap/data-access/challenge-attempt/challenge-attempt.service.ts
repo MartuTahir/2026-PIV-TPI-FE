@@ -54,6 +54,10 @@ export interface EntryConfirmation {
   command: OpenAttemptCommand;
   /** The items the challenge would reserve; null when the inventory could not be read. */
   items: EntryItem[] | null;
+  /** Equipped items the challenge's rules leave out: they stay equipped and are not spent. */
+  blocked: EntryItem[];
+  /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
+  acceptsItems?: boolean;
 }
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
@@ -250,6 +254,8 @@ export class ChallengeAttemptService {
     const pending = this._entryConfirmation();
     return pending ? pending.items : [];
   });
+  /** The equipped items the open question marks as blocked by the challenge. */
+  readonly entryConfirmationBlocked = computed(() => this._entryConfirmation()?.blocked ?? []);
   /**
    * True once the student left the preparing screen: the attempt is then announced, not opened.
    * A signal so the controls can tell a request they may re-enter from one they must not repeat.
@@ -327,11 +333,11 @@ export class ChallengeAttemptService {
     this._checkingEntry.set(true);
     this.entryCommand = command;
     this.entryCheck = forkJoin({
-      items: this.entryItems.forChallenge(
-        command.courseId,
-        command.nodeType,
-        command.isExam === true,
-      ),
+      entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
+        exam: command.isExam === true,
+        nodeEffects: command.allowedItemEffects,
+        itemsAllowed: command.itemsAllowed,
+      }),
       resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
     })
       .pipe(
@@ -340,11 +346,17 @@ export class ChallengeAttemptService {
           this.entryCheck = undefined;
         }),
       )
-      .subscribe(({ items, resuming }) => {
+      .subscribe(({ entry, resuming }) => {
         if (resuming) {
           this.entryCommand = undefined;
           this.begin(command, studentId);
-        } else this._entryConfirmation.set({ command, items });
+        } else
+          this._entryConfirmation.set({
+            command,
+            items: entry?.items ?? null,
+            blocked: entry?.blocked ?? [],
+            acceptsItems: entry?.acceptsItems ?? true,
+          });
       });
   }
 

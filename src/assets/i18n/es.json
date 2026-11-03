@@ -18237,6 +18237,8 @@
       "moved": "«{{ title }}» movida a la posición {{ position }} de {{ total }}"
     },
     "resourceList": {
+      "markRead": "Marcar como leído",
+      "markReadAria": "Marcar {{ title }} como leído",
       "loading": "Cargando recursos...",
       "aria": "Recursos de la sección",
       "title": "Recursos",
@@ -25205,6 +25207,12 @@
     "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
+    "blocked": {
+      "message": "Tus ítems equipados no entran en este desafío, así que entrás sin ítems.",
+      "listLabel": "Ítems bloqueados por el desafío",
+      "badge": "Bloqueado por el desafío",
+      "note": "El desafío no permite estos ítems: siguen equipados y no se gastan."
+    },
     "unknown": {
       "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva en este desafío, se reserva igual al entrar y se gasta según el resultado."
     },
