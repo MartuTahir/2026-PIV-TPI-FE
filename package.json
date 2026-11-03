@@ -37,6 +37,7 @@
     "check:ui-kit:update": "node scripts/harness/check-ui-kit-usage.mjs --update",
     "check:i18n": "node scripts/harness/check-i18n-literals.mjs",
     "check:i18n:update": "node scripts/harness/check-i18n-literals.mjs --update",
+    "check:i18n-keys": "node scripts/harness/check-i18n-keys.mjs",
     "check:error-toasts": "node scripts/harness/check-error-toasts.mjs",
     "check:error-toasts:update": "node scripts/harness/check-error-toasts.mjs --update",
     "ui-kit:issue": "node scripts/harness/ui-kit-issue.mjs",

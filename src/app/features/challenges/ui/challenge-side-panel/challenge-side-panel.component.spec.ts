@@ -389,11 +389,17 @@ describe('ChallengeSidePanelComponent', () => {
     expect(payload?.baseVersion).toBe(mockChallenge.currentVersion);
   });
 
-  it('blocks a description longer than 500 characters', () => {
+  it('accepts a 600 character description, like the create form', () => {
+    component.startEdit();
+    component.description.set('x'.repeat(600));
+    expect(component.descriptionError()).toBe('');
+  });
+
+  it('blocks a description longer than the create form accepts', () => {
     let emitted = false;
     component.save.subscribe(() => (emitted = true));
     component.startEdit();
-    component.description.set('x'.repeat(501));
+    component.description.set('x'.repeat(20001));
     component.submitEdit();
     expect(emitted).toBe(false);
     expect(component.descriptionError()).not.toBe('');

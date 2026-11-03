@@ -457,6 +457,7 @@ const PROFESSOR_PERMISSIONS = [
   'market.goal-contributors.read',
   'notifications.ia-governance.read',
   'community.audit.read',
+  'backoffice.alerts.write',
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',

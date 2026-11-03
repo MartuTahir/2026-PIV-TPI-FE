@@ -24,7 +24,7 @@ describe('SectionFormModalComponent', () => {
   function submit(): SectionFormValue | undefined {
     let emitted: SectionFormValue | undefined;
     component.submitted.subscribe(value => (emitted = value));
-    component.submit(new Event('submit') as SubmitEvent);
+    component.submit(new Event('submit'));
     return emitted;
   }
 

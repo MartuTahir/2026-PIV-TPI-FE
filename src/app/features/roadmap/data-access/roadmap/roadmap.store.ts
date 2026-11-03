@@ -44,7 +44,13 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  flatRule,
+  needsRuleTree,
+  replaceElement,
+  ruleLeaves,
+} from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -538,23 +544,29 @@ export class RoadmapStore {
     });
   }
 
-  markContentRead(nodeId: string, onOk: () => void = noop): void {
+  markContentRead(nodeId: string, onOk: () => void = noop, onError: () => void = noop): void {
     const studentId = this.studentId;
     if (!studentId) {
       this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
       void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      onError();
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.markContentRead(studentId, courseCohortId, nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
         this.feedback.ok(this.i18n.t('roadmapStore.readingOk'));
         onOk();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed')));
+        onError();
+      },
     });
   }
 
@@ -1130,14 +1142,14 @@ export class RoadmapStore {
    * `__end` or the id of the node it goes after. The new node requires the node before it and the
    * node that now follows requires the new one (preserving its prerequisite mode and any other
    * prerequisites, replacing the previous node), so the unit still unlocks in order unless the
-   * teacher sets other rules. The node is appended first and then moved to its index. If a rule
-   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
-   * saving again does not duplicate it.
+   * teacher sets other rules. The node is appended first and then moved to its index. If the rule
+   * of the node that follows cannot be saved the new node stays (it is shown and the form closes)
+   * and the teacher is told, so saving again does not duplicate it.
    *
-   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
-   * node has no id until the backend answers, so the rule is saved right after the create, in the
-   * same chain, instead of the default «requires the node before it». The node that follows is
-   * re-chained either way. `onOk` receives the created node.
+   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»),
+   * instead of the default «requires the node before it». Either one travels in the create with
+   * `dto.available`, so the node is born with its rule and its availability or not at all. The node
+   * that follows is re-chained either way. `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
@@ -1183,27 +1195,24 @@ export class RoadmapStore {
     const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
     const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
+    // The teacher's own rule replaces the unit-order default; an empty one sends nothing, since a
+    // new node starts without rules. It travels in the create with `available`, in one
+    // transaction: a node that has to wait is never startable without its prerequisites.
+    const ownRule = rule
+      ? needsRuleTree(rule) || rule.operands.length > 0
+        ? rule
+        : undefined
+      : previousId
+        ? flatRule('AND', [previousId])
+        : undefined;
+
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(courseCohortId, sectionId, dto, targetOrder)
+      .addActivity(courseCohortId, sectionId, dto, targetOrder, ownRule)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (rule) {
-            // The teacher's own rule replaces the unit-order default. A tree (groups or a minimum
-            // XP) goes through the tree endpoint, so it is never flattened; an empty one sends
-            // nothing, since a new node starts without rules.
-            if (needsRuleTree(rule)) {
-              rules.push(this.port.updateRuleTree(courseCohortId, created.id, rule));
-            } else if (rule.operands.length > 0) {
-              rules.push(
-                this.port.updateRules(courseCohortId, created.id, rule.op, ruleLeaves(rule)),
-              );
-            }
-          } else if (previousId) {
-            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
-          }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);
           if (nextId && nextCombined) {
             // A rule with groups is never flattened: the new node takes the place of the previous

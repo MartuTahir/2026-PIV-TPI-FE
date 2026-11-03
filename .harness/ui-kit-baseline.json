@@ -94,9 +94,6 @@
   "src/app/features/profile/ui/profile-details-card/profile-details-card.component.html": {
     "input": 3
   },
-  "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
-    "table": 1
-  },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1
   },

@@ -52,6 +52,7 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
 import {
   ConfidenceLabel,
   ErasureAuditPayload,
+  EvidenceFlag,
   EvidenceGap,
   EvidenceSession,
   TimelineItem,
@@ -582,6 +583,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     [state]="detailState()"
                     [payload]="detailPayload()"
                     [audit]="detailAudit()"
+                    [flags]="flags()"
                     (closed)="closeDetail()"
                     (retry)="detailRetry.emit()"
                   />
@@ -1588,6 +1590,9 @@ export class EvidenceTimelineComponent {
 
   /** The permitted erasure audit of the open fact, or null when absent. */
   readonly detailAudit = input<ErasureAuditPayload | null>(null);
+
+  /** The signals of the attempt, so the open event can say why it was flagged. */
+  readonly flags = input<readonly EvidenceFlag[]>([]);
 
   /** Emitted when the detail beside the list is closed. */
   readonly detailClosed = output<void>();
