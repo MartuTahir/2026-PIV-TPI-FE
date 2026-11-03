@@ -76,6 +76,12 @@ const CHALLENGE_POOL: ChallengePoolCatalog = {
 const PUBLISHED_CONTENT = { id: 'content-1', title: 'Lectura propia' } as CourseContent;
 const publishContent = vi.fn(() => of(PUBLISHED_CONTENT));
 const publishHtml = vi.fn(() => of(PUBLISHED_CONTENT));
+const replaceHtml = vi.fn(() =>
+  of({ content: PUBLISHED_CONTENT, relinkedNodes: 1, previousRemoved: true }),
+);
+const replaceFile = vi.fn(() => of(PUBLISHED_CONTENT));
+const sourceHtml = vi.fn(() => of('<p>Contenido existente</p>'));
+const deleteContent = vi.fn(() => of(undefined));
 
 describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
@@ -90,6 +96,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     fixture.componentRef.setInput('materials', materials);
     fixture.componentRef.setInput('initialContentId', initialContentId);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -109,13 +116,23 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   beforeEach(() => {
     publishContent.mockClear();
     publishHtml.mockClear();
+    replaceHtml.mockClear();
+    replaceFile.mockClear();
+    sourceHtml.mockClear();
+    deleteContent.mockClear();
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
       providers: [
         provideSpanishI18n(),
         RUBRIC_PROVIDER,
-        { provide: CourseContentService, useValue: { publish: publishContent } },
-        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishContent, replaceFile, deleteContent },
+        },
+        {
+          provide: CourseHtmlPageService,
+          useValue: { publish: publishHtml, replace: replaceHtml, source: sourceHtml },
+        },
       ],
     });
   });
@@ -178,6 +195,67 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Lectura propia',
       '<p>Contenido propio</p>',
     );
+  });
+
+  it('replaces an existing material with a new HTML page without attempting to load the old material as rich content', async () => {
+    await open(READY, 'mat-1');
+    fixture.componentRef.setInput('canAddResource', true);
+
+    component.setMaterialSource('html');
+    fixture.detectChanges();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(sourceHtml).not.toHaveBeenCalled();
+    expect(component.htmlSaveError()).toBe('');
+
+    component.setRichContentSource('<p>Nueva página</p>');
+    fixture.detectChanges();
+
+    component.saveHtmlEditor();
+
+    expect(publishHtml).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'Lectura 1',
+      '<p>Nueva página</p>',
+    );
+    expect(replaceHtml).not.toHaveBeenCalled();
+    expect(deleteContent).toHaveBeenCalledWith('mat-1');
+    expect(component.htmlEditorOpen()).toBe(false);
+    expect(component.contentId()).toBe('content-1');
+  });
+
+  it('edits an existing rich content page in place without deleting anything', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura rica');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('initialContentId', 'rich-1');
+    fixture.componentRef.setInput('openRichContentFormat', 'html');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(sourceHtml).toHaveBeenCalledWith('rich-1');
+
+    component.setRichContentSource('<p>Contenido modificado</p>');
+    fixture.detectChanges();
+
+    component.saveHtmlEditor();
+
+    expect(replaceHtml).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'rich-1',
+      'Lectura rica',
+      '<p>Contenido modificado</p>',
+    );
+    expect(publishHtml).not.toHaveBeenCalled();
+    expect(deleteContent).not.toHaveBeenCalled();
+    expect(component.htmlEditorOpen()).toBe(false);
   });
 
   it('keeps reading names editable with node-name help', async () => {

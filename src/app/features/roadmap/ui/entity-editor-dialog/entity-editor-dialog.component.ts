@@ -1325,7 +1325,14 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.formBaseline.set(this.formFingerprint());
     const richContentFormat = this.openRichContentFormat();
-    if (richContentFormat) this.openHtmlEditor(richContentFormat);
+    if (richContentFormat) {
+      if (this.contentId() && this.contentId() !== NO_MATERIAL) {
+        this.editingResource.set(
+          this.visibleResources()[0] ?? { id: this.contentId(), title: this.title() },
+        );
+      }
+      this.openHtmlEditor(richContentFormat, 'edit');
+    }
   }
 
   constructor() {
@@ -1458,7 +1465,8 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
     if (value === 'html') {
-      this.openHtmlEditor('html');
+      this.editingResource.set(null);
+      this.openHtmlEditor('html', 'create');
       return;
     }
     if (value === 'link' || value === 'video') {
@@ -1513,20 +1521,32 @@ export class EntityEditorDialogComponent implements OnInit {
       this.onExternalUrlChange(this.url().trim());
       return;
     }
-    this.openHtmlEditor(this.richContentFormat());
+    this.editingResource.set(resource);
+    this.openHtmlEditor(this.richContentFormat(), 'edit');
   }
 
   /** Replaces the drawer body with the HTML authoring workspace, preserving the node draft. */
-  openHtmlEditor(format: RichContentFormat): void {
+  openHtmlEditor(
+    format: RichContentFormat,
+    mode: 'edit' | 'create' = this.richContentMode(),
+  ): void {
     this.htmlSaveError.set('');
     this.htmlFileError.set('');
-    this.richContentBaseline.set({ ...this.richContentSources() });
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
-    const contentId = this.contentId();
+
+    if (mode === 'create') {
+      this.editingResource.set(null);
+      this.richContentSources.set({ html: '', markdown: '' });
+      this.richContentBaseline.set({ html: '', markdown: '' });
+      return;
+    }
+
+    this.richContentBaseline.set({ ...this.richContentSources() });
+    const contentId = this.editingResource()?.id ?? this.contentId();
     const service = this.courseHtmlPageService;
-    if (!contentId || !service) return;
+    if (!contentId || contentId === NO_MATERIAL || !service) return;
     this.htmlLoading.set(true);
     service
       .source(contentId)
@@ -1535,6 +1555,18 @@ export class EntityEditorDialogComponent implements OnInit {
         next: source => this.loadRichContentSource(source, format),
         error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.loadPageErrorBody')),
       });
+  }
+
+  private richContentMode(): 'edit' | 'create' {
+    if (this.replacingResource()) return 'create';
+    if (
+      (this.editingResource() !== null || this.openRichContentFormat() !== null) &&
+      this.contentId() &&
+      this.contentId() !== NO_MATERIAL
+    ) {
+      return 'edit';
+    }
+    return 'create';
   }
 
   /** Sets the syntax and publication format chosen explicitly by the teacher. */
@@ -1614,6 +1646,7 @@ export class EntityEditorDialogComponent implements OnInit {
   private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
     this.replacingResource.set(null);
+    this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
@@ -1659,11 +1692,17 @@ export class EntityEditorDialogComponent implements OnInit {
     this.htmlSaveError.set('');
     const title = this.title().trim();
     const source = this.richContentSource();
-    const previousContentId = this.contentId();
+    const replaced = this.replacingResource();
+    const isEdit =
+      !replaced && (this.editingResource() !== null || this.openRichContentFormat() !== null);
+    const targetContentId = isEdit
+      ? (this.editingResource()?.id ??
+        (this.contentId() !== NO_MATERIAL ? this.contentId() : undefined))
+      : undefined;
     const publication =
       this.richContentFormat() === 'markdown'
-        ? previousContentId
-          ? contentService!.replaceFile(cohortId, sectionId, previousContentId, {
+        ? targetContentId
+          ? contentService!.replaceFile(cohortId, sectionId, targetContentId, {
               type: 'FILE',
               title,
               file: new File([source], `${title}.md`, { type: 'text/markdown' }),
@@ -1677,16 +1716,31 @@ export class EntityEditorDialogComponent implements OnInit {
               },
               sectionId,
             )
-        : previousContentId
+        : targetContentId
           ? htmlService!
-              .replace(cohortId, sectionId, previousContentId, title, source)
+              .replace(cohortId, sectionId, targetContentId, title, source)
               .pipe(map(replacement => replacement.content))
           : htmlService!.publish(cohortId, sectionId, title, source);
     publication.pipe(finalize(() => this.htmlSaving.set(false))).subscribe({
       next: content => {
         this.contentId.set(content.id);
+        this.url.set('');
         this.recordPublishedResource(content.id, content.title);
         this.richContentBaseline.set({ ...this.richContentSources() });
+        if (replaced && replaced.id !== content.id) {
+          const deleteService = this.courseContentService;
+          if (deleteService) {
+            deleteService.deleteContent(replaced.id).subscribe({
+              next: () => {
+                this.publishedResources.update(list =>
+                  list.filter(item => item.id !== replaced.id),
+                );
+                this.resourceUploaded.emit(content.title);
+              },
+              error: () => undefined,
+            });
+          }
+        }
         this.closeHtmlEditor();
       },
       error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.errors.generic')),
