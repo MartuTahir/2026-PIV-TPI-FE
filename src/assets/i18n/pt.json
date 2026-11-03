@@ -15994,7 +15994,8 @@
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
       "movements": "Movimentos",
       "auctions": "Leilões",
-      "backToWallet": "Retornar ao inventário"
+      "backToWallet": "Retornar ao inventário",
+      "backToChallenge": "Voltar ao desafio"
     },
     "recent": {
       "movementsTitle": "Últimos movimentos",
@@ -25169,7 +25170,8 @@
     "noItems": {
       "title": "Entrar no desafio?",
       "message": "Você não tem itens equipados que sirvam neste desafio, então entra sem itens.",
-      "confirm": "Entrar no desafio"
+      "confirm": "Entrar no desafio",
+      "inventoryHint": "Se quiser usar itens, equipe-os no seu inventário: ao abri-lo você ainda não entra no desafio."
     }
   },
   "attemptItems": {

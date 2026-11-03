@@ -226,7 +226,7 @@ describe('SectionResourcesContainerComponent', () => {
       // Each item shows its sprite, as in the inventory.
       expect(dialog()?.querySelectorAll('li generic-item-icon')).toHaveLength(2);
       expect(
-        dialog()?.querySelector('a[href*="/roadmap/student/inventory"]')?.getAttribute('href'),
+        dialog()?.querySelector('a[href*="/accounting/inventory"]')?.getAttribute('href'),
       ).toContain('course=cohort-1');
     });
 

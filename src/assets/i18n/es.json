@@ -15993,7 +15993,8 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "backToWallet": "Volver al inventario"
+      "backToWallet": "Volver al inventario",
+      "backToChallenge": "Volver al desafío"
     },
     "recent": {
       "movementsTitle": "Últimos movimientos",
@@ -25194,7 +25195,8 @@
     "noItems": {
       "title": "¿Entrás al desafío?",
       "message": "No tenés ítems equipados que sirvan en este desafío, así que entrás sin ítems.",
-      "confirm": "Entrar al desafío"
+      "confirm": "Entrar al desafío",
+      "inventoryHint": "Si querés usar ítems, equipalos en tu inventario: al abrirlo no entrás todavía al desafío."
     }
   },
   "attemptItems": {

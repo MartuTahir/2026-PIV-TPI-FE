@@ -15993,7 +15993,8 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to the inventory"
+      "backToWallet": "Back to the inventory",
+      "backToChallenge": "Back to the challenge"
     },
     "recent": {
       "movementsTitle": "Latest movements",
@@ -25194,7 +25195,8 @@
     "noItems": {
       "title": "Enter the challenge?",
       "message": "You have no equipped items that work in this challenge, so you enter without items.",
-      "confirm": "Enter the challenge"
+      "confirm": "Enter the challenge",
+      "inventoryHint": "If you want to use items, equip them in your inventory: opening it does not enter the challenge yet."
     }
   },
   "attemptItems": {
