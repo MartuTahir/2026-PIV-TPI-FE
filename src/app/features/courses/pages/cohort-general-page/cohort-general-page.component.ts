@@ -1010,6 +1010,20 @@ export class CohortGeneralPageComponent {
 
   constructor() {
     effect(() => {
+      if (!this.isStudent()) {
+        this.sectionLoads.markSettled();
+        return;
+      }
+      if (
+        (this.sectionsResource.hasValue() || this.sectionsResource.error()) &&
+        !this.roadmapsResource.isLoading() &&
+        !this.isContentLoading() &&
+        !this.studentWaiting()
+      ) {
+        this.sectionLoads.markSettled();
+      }
+    });
+    effect(() => {
       const id = this.currentSectionId();
       if (!id || !this.isStudent() || this.landedOnCurrentSection) return;
       this.landedOnCurrentSection = true;

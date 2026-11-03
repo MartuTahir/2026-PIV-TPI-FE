@@ -7,7 +7,12 @@ import { computed, Injectable, signal } from '@angular/core';
 @Injectable()
 export class SectionLoadTracker {
   private readonly loading = signal<ReadonlySet<object>>(new Set());
+  readonly settled = signal(false);
   readonly busy = computed(() => this.loading().size > 0);
+
+  markSettled(): void {
+    this.settled.set(true);
+  }
 
   set(card: object, isLoading: boolean): void {
     if (this.loading().has(card) === isLoading) return;

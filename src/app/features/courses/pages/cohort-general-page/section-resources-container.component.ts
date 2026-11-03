@@ -269,7 +269,10 @@ export class SectionResourcesContainerComponent {
     }),
   );
 
+  private readonly sectionLoadTracker = inject(SectionLoadTracker, { optional: true });
+
   private readonly loadCountedAttemptsEffect = effect(() => {
+    if (!(this.sectionLoadTracker?.settled() ?? true)) return;
     const service = this.nodeFeedback;
     const courseId = this.courseCohortId();
     const nodes = this.unblockedChallengeNodes();
@@ -839,7 +842,7 @@ export class SectionResourcesContainerComponent {
 
   constructor() {
     // The page's loading screen waits for this card's files too.
-    const loads = inject(SectionLoadTracker, { optional: true });
+    const loads = this.sectionLoadTracker;
     if (loads) {
       // Only the first read: a later reload keeps the course on screen.
       effect(() => {
