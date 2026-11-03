@@ -96,7 +96,7 @@
   flex: none;
   width: 0.625rem;
   height: 0.625rem;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--chest-rarity-color);
   transform: rotate(45deg);
 }
@@ -262,7 +262,7 @@
   position: relative;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'icon text probability';
-  padding-block: 2px;
+  padding-block: var(--space-1);
 }
 
 /* With a mouse, the arrows of a compact prize show over its probability while the pointer or the
