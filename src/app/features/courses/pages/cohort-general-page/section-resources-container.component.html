@@ -203,24 +203,6 @@
         {{ 'common.actions.retry' | t }}
       </generic-button>
     </generic-callout>
-  } @else {
-    <app-section-resource-list
-      [contents]="contents()"
-      [isLoading]="contentsResource.isLoading()"
-      [entries]="resourceEntries()"
-      [resourceRoles]="resourceRoles()"
-      (rowFocused)="onResourceFocus($event)"
-      [showCompletion]="showCompletion()"
-      [completionLabel]="completionLabel()"
-      [completionDescription]="completionDescription()"
-      [completionChecked]="completionChecked()"
-      [completionDisabled]="completionDisabled()"
-      [extraDetails]="resourceRequirements()"
-      (openFileRequested)="openFile($event)"
-      (markDone)="onMarkDone($event)"
-      (prerequisiteChosen)="goToPrerequisite($event)"
-      (completionRequested)="completionRequested.emit()"
-    />
   }
 }
 

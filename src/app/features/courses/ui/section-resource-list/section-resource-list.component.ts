@@ -139,27 +139,6 @@ export interface ResourceEntry {
                   } @else {
                     <span class="resource-title">{{ titleOf(row) }}</span>
                   }
-                  @if (info?.state === 'blocked') {
-                    <generic-badge tone="gold" size="sm" class="resource-status-badge">
-                      {{ 'courses.resourceList.blocked' | t }}
-                    </generic-badge>
-                  } @else if (info?.state === 'resolved') {
-                    <generic-badge tone="success" size="sm" class="resource-status-badge">
-                      {{ 'studentNodeStatus.read' | t }}
-                    </generic-badge>
-                  } @else if (info?.state === 'available') {
-                    <generic-badge tone="neutral" size="sm" class="resource-status-badge">
-                      {{ 'studentNodeStatus.pendingReading' | t }}
-                    </generic-badge>
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      class="mark-done-btn"
-                      (click)="markDone.emit(row.key)"
-                    >
-                      {{ 'courses.resourceList.markDone' | t }}
-                    </generic-button>
-                  }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
                 @if (info && info.chips.length) {
@@ -382,7 +361,6 @@ export class SectionResourceListComponent {
     () => this.entries() ?? this.contents().map(content => ({ key: content.id, content })),
   );
   /** Id of the prerequisite node the student chose to go to. */
-  readonly markDone = output<string>();
   readonly prerequisiteChosen = output<string>();
   /** Role of each row, by its key, while a node's prerequisites are marked; null at rest. */
   readonly resourceRoles = input<ReadonlyMap<string, DependencyRole>>(new Map());
