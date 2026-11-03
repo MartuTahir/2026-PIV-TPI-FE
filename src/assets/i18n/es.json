@@ -18498,6 +18498,7 @@
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
       "design": "Diseño",
       "accentColor": "Color de la sección",
+      "accentColorReset": "Quitar el color de la sección",
       "icon": "Ícono",
       "collapsible": "Permitir plegar la sección",
       "collapsedByDefault": "Iniciar plegada",
@@ -18519,7 +18520,8 @@
       "displayOptions": {
         "CARD": "Tarjeta",
         "BANNER": "Banner destacado",
-        "COMPACT": "Compacta"
+        "COMPACT": "Compacta",
+        "PAINTED": "Pintada"
       },
       "editorMode": "Modo de edición",
       "modeVisual": "Visual",
