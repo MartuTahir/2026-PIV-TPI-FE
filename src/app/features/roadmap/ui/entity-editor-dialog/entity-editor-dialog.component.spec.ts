@@ -2632,7 +2632,9 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
     await openChallenge({ retriesFromMotor: 2 });
 
-    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
+    expect(component.retriesHint()).toBe(
+      'Vacío = usa los del desafío (2 intentos que no consumen vidas).',
+    );
 
     component.challengeId.set('');
 
