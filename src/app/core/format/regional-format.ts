@@ -38,14 +38,35 @@ export function supportedLocale(locale: string | null | undefined): SystemNumber
 }
 
 /**
+ * Splits a SYS-03 pattern into its time and its date, wherever the time sits. The time runs from
+ * the first to the last time letter (`H`, `h`, `m`, `s`, `a`), so `HH:mm:ss` and `hh:mm a` stay
+ * whole; what is left around it is the date, without the separators that joined the two.
+ */
+function splitPattern(pattern: string): { date: string; time: string } {
+  const first = pattern.search(TIME_LETTERS);
+  if (first < 0) return { date: pattern.trim(), time: '' };
+  let last = first;
+  for (let index = pattern.length - 1; index > first; index--) {
+    if (TIME_LETTERS.test(pattern.charAt(index))) {
+      last = index;
+      break;
+    }
+  }
+  const joiners = /^[\s,:.\-/]+|[\s,:.\-/]+$/g;
+  return {
+    time: pattern.slice(first, last + 1).trim(),
+    date: (pattern.slice(0, first) + ' ' + pattern.slice(last + 1)).replace(joiners, ''),
+  };
+}
+
+/**
  * Date part of a SYS-03 pattern, for screens that show a day and not a moment:
- * `dd/MM/yyyy HH:mm` → `dd/MM/yyyy`. The pattern is cut where its time part starts
- * (the first `H`, `h`, `m`, `s` or `a`) and trailing separators are dropped; without
- * a day, month and year left, it answers {@link FALLBACK_DATE_PATTERN}.
+ * `dd/MM/yyyy HH:mm` → `dd/MM/yyyy`, and also `HH:mm dd/MM/yyyy` → `dd/MM/yyyy`. The time is
+ * taken out wherever it is and the separators around it are dropped; without a day, month and
+ * year left, it answers {@link FALLBACK_DATE_PATTERN}.
  */
 export function datePartOf(pattern: string): string {
-  const start = pattern.search(TIME_LETTERS);
-  const datePart = (start < 0 ? pattern : pattern.slice(0, start)).replace(/[\s,:.\-/]+$/, '');
+  const datePart = splitPattern(pattern).date;
   return datePart.includes('d') && datePart.includes('M') && datePart.includes('y')
     ? datePart
     : FALLBACK_DATE_PATTERN;
@@ -56,8 +77,7 @@ export function datePartOf(pattern: string): string {
  * `hh:mm a`. A pattern without hour and minute answers {@link FALLBACK_TIME_PATTERN}.
  */
 export function timePartOf(pattern: string): string {
-  const start = pattern.search(TIME_LETTERS);
-  const timePart = start < 0 ? '' : pattern.slice(start).trim();
+  const timePart = splitPattern(pattern).time;
   return /[Hh]/.test(timePart) && timePart.includes('m') ? timePart : FALLBACK_TIME_PATTERN;
 }
 

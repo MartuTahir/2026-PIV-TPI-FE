@@ -51,6 +51,12 @@ describe('regional-format', () => {
       expect(datePartOf('HH:mm')).toBe(FALLBACK_DATE_PATTERN);
       expect(datePartOf('')).toBe(FALLBACK_DATE_PATTERN);
     });
+
+    it('finds the date when the time comes first', () => {
+      expect(datePartOf('HH:mm dd/MM/yyyy')).toBe('dd/MM/yyyy');
+      expect(datePartOf('hh:mm a, dd.MM.yyyy')).toBe('dd.MM.yyyy');
+      expect(datePartOf('HH:mm:ss - yyyy-MM-dd')).toBe('yyyy-MM-dd');
+    });
   });
 
   describe('withSeconds', () => {
@@ -68,6 +74,12 @@ describe('regional-format', () => {
     it('takes the time part of the pattern', () => {
       expect(timePartOf('dd/MM/yyyy HH:mm')).toBe('HH:mm');
       expect(timePartOf('dd/MM/yyyy hh:mm a')).toBe('hh:mm a');
+    });
+
+    it('takes only the time when the date comes after it', () => {
+      expect(timePartOf('HH:mm dd/MM/yyyy')).toBe('HH:mm');
+      expect(timePartOf('hh:mm a, dd.MM.yyyy')).toBe('hh:mm a');
+      expect(timePartOf('HH:mm:ss - yyyy-MM-dd')).toBe('HH:mm:ss');
     });
 
     it('answers HH:mm for a pattern without hour and minute', () => {
