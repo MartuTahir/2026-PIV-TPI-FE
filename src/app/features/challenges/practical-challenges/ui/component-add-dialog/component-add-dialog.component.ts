@@ -283,9 +283,7 @@ export class ComponentAddDialogComponent {
     const fn = this.selectedFunction();
     if (fn !== 'BACKEND') return [];
     const offered = new Set(this.candidates(fn).map(technology => technology.id));
-    return this.componentAdd
-      .stackOptions()
-      .filter(stack => offered.has(stack.technologyId));
+    return this.componentAdd.stackOptions().filter(stack => offered.has(stack.technologyId));
   });
 
   /**

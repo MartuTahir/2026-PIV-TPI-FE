@@ -282,11 +282,7 @@ describe('ComponentAddDialogComponent', () => {
 
     // Every framework the platform can create right now stays offered; the one that no longer
     // backs the chosen technology is simply no longer selected.
-    expect(stackRadios().map(radio => radio.value)).toEqual([
-      NO_STACK_VALUE,
-      SPRING.id,
-      ASPNET.id,
-    ]);
+    expect(stackRadios().map(radio => radio.value)).toEqual([NO_STACK_VALUE, SPRING.id, ASPNET.id]);
     button('Agregar').click();
     expect(intents[0]).toEqual({
       technologyId: 'csharp',
