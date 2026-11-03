@@ -8250,7 +8250,7 @@
           "pricePlaceholder": "e.g. 150",
           "showProbabilitiesLabel": "Show probabilities to students",
           "limitMaxError": "Enter a whole number from 1 to 999.",
-          "prizeSuggestedRarity": "Suggested: {{ rarity }}",
+          "prizeSuggestedRarity": "Suggested rarity: {{ rarity }}",
           "publishNow": "Save and publish",
           "warningsTitle": "Configuration warnings",
           "priceHint": "From 1 to 999,999 coins.",
@@ -8330,7 +8330,8 @@
           },
           "LIFE_PRIZE_AT_CAP": {
             "named": "A student already at the life cap loses {{ prize }} if it is drawn.",
-            "generic": "A student already at the life cap loses the life prize if it is drawn."
+            "generic": "A student already at the life cap loses the life prize if it is drawn.",
+            "many": "A student already at the life cap gets no extra lives if one of them is drawn."
           },
           "EMPTY_RARITY_WITH_WEIGHT": {
             "named": "The {{ rarity }} rarity has weight but no prizes: it takes no part in the draw.",

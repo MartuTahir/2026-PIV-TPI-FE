@@ -8250,7 +8250,7 @@
           "pricePlaceholder": "Ej. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
           "limitMaxError": "Ingresá un número entero de 1 a 999.",
-          "prizeSuggestedRarity": "Sugerida: {{ rarity }}",
+          "prizeSuggestedRarity": "Rareza sugerida: {{ rarity }}",
           "publishNow": "Guardar y publicar",
           "warningsTitle": "Advertencias de configuración",
           "priceHint": "De 1 a 999.999 monedas.",
@@ -8330,7 +8330,8 @@
           },
           "LIFE_PRIZE_AT_CAP": {
             "named": "Un alumno que ya tiene el tope de vidas pierde {{ prize }} si le sale.",
-            "generic": "Un alumno que ya tiene el tope de vidas pierde el premio de vida si le sale."
+            "generic": "Un alumno que ya tiene el tope de vidas pierde el premio de vida si le sale.",
+            "many": "Un alumno que ya tiene el tope de vidas no recibe vidas adicionales si le sale."
           },
           "EMPTY_RARITY_WITH_WEIGHT": {
             "named": "La rareza {{ rarity }} tiene peso pero ningún premio: no entra en el sorteo.",
