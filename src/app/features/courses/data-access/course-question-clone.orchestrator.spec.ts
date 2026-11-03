@@ -36,6 +36,8 @@ function detail(itemId: number): TheoryItem {
 describe('cloneSelectedCourseQuestions', () => {
   it('copies only selected questions, preserving their content and categories', async () => {
     const getItem = vi.fn((itemId: number) => of(detail(itemId)));
+    const reload = vi.fn();
+    const progress: { completed: number; total: number }[] = [];
     const createItem = vi.fn(
       (request: Parameters<CourseQuestionClonePort['createItem']>[0], _cohortId: string) =>
         of({ ...detail(1), ...request }),
@@ -43,10 +45,11 @@ describe('cloneSelectedCourseQuestions', () => {
 
     const copied = await firstValueFrom(
       cloneSelectedCourseQuestions(
-        { getItem, createItem },
+        { getItem, createItem, reload },
         sourceQuestions,
         new Set([1, 3]),
         'destination',
+        value => progress.push(value),
       ),
     );
 
@@ -63,7 +66,14 @@ describe('cloneSelectedCourseQuestions', () => {
         categoryIds: [7],
       },
       'destination',
+      false,
     ]);
+    expect(progress).toEqual([
+      { completed: 0, total: 2 },
+      { completed: 1, total: 2 },
+      { completed: 2, total: 2 },
+    ]);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('makes no requests when every question is excluded', async () => {
@@ -127,6 +137,7 @@ describe('cloneSelectedCourseQuestions', () => {
     expect(createItem).toHaveBeenCalledWith(
       { statement: item.statement, type: item.type, payload: item.payload },
       'copy',
+      false,
     );
   });
 

@@ -172,6 +172,17 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.endTime()).toBe('14:00');
   });
 
+  it('shows question-copy progress while a cohort clone is being submitted', () => {
+    component.setCreationMode('CLONE');
+    fixture.componentRef.setInput('submitting', true);
+    fixture.componentRef.setInput('cloneQuestionsProgress', { completed: 2, total: 5 });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-progress')).not.toBeNull();
+    expect(host.textContent).toContain('Copiando preguntas: 2 de 5');
+  });
+
   it('hides the new subject action unless the parent allows it', () => {
     const findAction = (): HTMLButtonElement | undefined =>
       Array.from(
@@ -428,6 +439,31 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.selectedCloneQuestionIds()).toEqual(new Set());
     component.selectAllCloneQuestions();
     expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2]));
+  });
+
+  it('allows cloning without questions when the source question bank failed to load', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('Programación IV - copia');
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.currentStep.set(1);
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('originQuestionsError', 'No se pudo cargar el banco.');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(false);
+    expect(host.textContent).toContain('Podés continuar sin copiar preguntas.');
+
+    let submittedSelection: CloneCourseContentSelection | undefined;
+    component.cloneSubmitted.subscribe(event => (submittedSelection = event.selection));
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submittedSelection?.questionIds).toEqual([]);
   });
 
   it('filters and paginates source questions without changing selections on other pages', () => {

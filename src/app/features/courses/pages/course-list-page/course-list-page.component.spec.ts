@@ -1136,6 +1136,7 @@ describe('CourseListPageComponent', () => {
           criterion: { correctValue: true },
         },
         'cohort-cloned-1',
+        false,
       );
     });
 

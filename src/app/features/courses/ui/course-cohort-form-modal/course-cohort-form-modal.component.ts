@@ -25,6 +25,7 @@ import {
   GenericInput,
   GenericDrawer,
   GenericPagination,
+  GenericProgress,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSegmented,
@@ -134,6 +135,7 @@ function cohortYear(startDate: string): number {
     GenericInput,
     GenericDrawer,
     GenericPagination,
+    GenericProgress,
     GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
@@ -461,6 +463,7 @@ function cohortYear(startDate: string): number {
                         [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
                       >
                         <p>{{ originQuestionsError() }}</p>
+                        <p>{{ 'courses.cohortForm.cloneQuestionsUnavailable' | t }}</p>
                         <generic-button
                           action
                           variant="ghost"
@@ -1114,6 +1117,23 @@ function cohortYear(startDate: string): number {
         }
 
         <!-- Botones de Acción -->
+        @if (creationMode() === 'CLONE' && submitting() && cloneQuestionsProgress(); as progress) {
+          <div class="clone-progress" role="status" aria-live="polite">
+            <p>
+              {{
+                'courses.cohortForm.cloneQuestionsProgress'
+                  | t: { completed: progress.completed, total: progress.total }
+              }}
+            </p>
+            <generic-progress
+              [value]="progress.completed"
+              [max]="progress.total"
+              [label]="'courses.cohortForm.cloneQuestionsProgressLabel' | t"
+              [showValue]="true"
+              size="sm"
+            />
+          </div>
+        }
         <div class="modal-actions">
           <generic-button
             type="button"
@@ -1145,7 +1165,7 @@ function cohortYear(startDate: string): number {
                 (creationMode() === 'CLONE' &&
                   (originRoadmapLoading() || !!originRoadmapError() || !originRoadmap())) ||
                 (creationMode() === 'CLONE' &&
-                  (originQuestionsLoading() || !!originQuestionsError()))
+                  originQuestionsLoading())
               "
             >
               {{
@@ -1358,6 +1378,12 @@ function cohortYear(startDate: string): number {
       padding-top: 0.75rem;
       border-top: var(--line);
     }
+    .clone-progress {
+      margin-block: 0.75rem;
+    }
+    .clone-progress p {
+      margin: 0 0 0.5rem;
+    }
     .assigned-chips-container {
       flex-wrap: wrap;
     }
@@ -1500,6 +1526,10 @@ export class CourseCohortFormModalComponent {
   readonly originQuestions = input<TheoryItemSummary[]>([]);
   readonly originQuestionsLoading = input(false);
   readonly originQuestionsError = input('');
+  readonly cloneQuestionsProgress = input<{
+    readonly completed: number;
+    readonly total: number;
+  } | null>(null);
   readonly courseBases = input<CourseBaseResponse[]>([]);
   readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
@@ -2709,7 +2739,7 @@ export class CourseCohortFormModalComponent {
           sectionIds: [...this.selectedCloneSectionIds()],
           materialIds: [...this.selectedCloneMaterialIds()],
           activityIds: [...this.selectedCloneActivityIds()],
-          questionIds: [...this.selectedCloneQuestionIds()],
+          questionIds: this.originQuestionsError() ? [] : [...this.selectedCloneQuestionIds()],
         },
         payload: {
           startDate: this.startDate().trim(),

@@ -1,4 +1,4 @@
-import { Observable, concatMap, from, map, reduce, switchMap } from 'rxjs';
+import { Observable, concatMap, finalize, from, map, of, reduce, switchMap, tap } from 'rxjs';
 
 import type {
   TheoryItem,
@@ -9,7 +9,18 @@ import type {
 /** Only the bank operations needed to copy selected questions into a new cohort. */
 export interface CourseQuestionClonePort {
   getItem(itemId: number): Observable<TheoryItem>;
-  createItem(request: TheoryItemRequest, cohortId: string): Observable<TheoryItem>;
+  createItem(
+    request: TheoryItemRequest,
+    cohortId: string,
+    reloadAfterCreate?: boolean,
+  ): Observable<TheoryItem>;
+  reload?(): void;
+}
+
+/** Number of successfully copied questions and the total selected for this operation. */
+export interface CourseQuestionCloneProgress {
+  readonly completed: number;
+  readonly total: number;
 }
 
 /** Creates independent copies of selected source-bank questions in their original order. */
@@ -18,8 +29,14 @@ export function cloneSelectedCourseQuestions(
   sourceQuestions: readonly TheoryItemSummary[],
   selectedIds: ReadonlySet<number>,
   destinationCohortId: string,
+  onProgress?: (progress: CourseQuestionCloneProgress) => void,
 ): Observable<number> {
-  return from(sourceQuestions.filter(question => selectedIds.has(question.itemId))).pipe(
+  const selected = sourceQuestions.filter(question => selectedIds.has(question.itemId));
+  if (selected.length === 0) return of(0);
+
+  let completed = 0;
+  onProgress?.({ completed, total: selected.length });
+  return from(selected).pipe(
     concatMap(question =>
       bank.getItem(question.itemId).pipe(
         switchMap(item =>
@@ -35,11 +52,17 @@ export function cloneSelectedCourseQuestions(
                 : {}),
             },
             destinationCohortId,
+            false,
           ),
         ),
       ),
     ),
+    tap(() => {
+      completed += 1;
+      onProgress?.({ completed, total: selected.length });
+    }),
     map(() => 1),
     reduce((count, copied) => count + copied, 0),
+    finalize(() => bank.reload?.()),
   );
 }

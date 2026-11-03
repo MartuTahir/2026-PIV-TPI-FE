@@ -51,7 +51,10 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { cloneSelectedCourseQuestions } from '../../data-access/course-question-clone.orchestrator';
+import {
+  cloneSelectedCourseQuestions,
+  type CourseQuestionCloneProgress,
+} from '../../data-access/course-question-clone.orchestrator';
 import { SectionsService } from '../../data-access/sections.service';
 import {
   cloneCourseRoadmap,
@@ -377,6 +380,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           [originQuestions]="cloneOriginQuestions.value() ?? []"
           [originQuestionsLoading]="cloneOriginQuestions.isLoading()"
           [originQuestionsError]="cloneOriginQuestionError()"
+          [cloneQuestionsProgress]="cloneQuestionsProgress()"
           [originRoadmapLoading]="cloneOriginRoadmapLoading() || cloneOriginContents.isLoading()"
           [originRoadmapError]="cloneOriginRoadmapError() || cloneOriginContentError()"
           [submitting]="isSubmittingCohort()"
@@ -881,6 +885,8 @@ export class CourseListPageComponent {
   );
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
+  /** Progress of the selected question copies, null until their source bank is being read. */
+  readonly cloneQuestionsProgress = signal<CourseQuestionCloneProgress | null>(null);
 
   /**
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
@@ -1144,6 +1150,7 @@ export class CourseListPageComponent {
       return;
     }
     let questionCloneFailed = false;
+    this.cloneQuestionsProgress.set(null);
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -1220,30 +1227,32 @@ export class CourseListPageComponent {
                     );
                     return of(cloned);
                   }),
-                  switchMap(cloned =>
-                    !event.selection?.questionIds.length
-                      ? of(cloned)
-                      : this.questionBank.fetchAll({ cohortId: event.originCohortId }).pipe(
-                          switchMap(questions =>
-                            cloneSelectedCourseQuestions(
-                              this.questionBank,
-                              questions,
-                              new Set(event.selection?.questionIds ?? []),
-                              cloned.id,
-                            ),
-                          ),
-                          map(copied => {
-                            if (copied !== new Set(event.selection?.questionIds ?? []).size) {
-                              questionCloneFailed = true;
-                            }
-                            return cloned;
-                          }),
-                          catchError(() => {
-                            questionCloneFailed = true;
-                            return of(cloned);
-                          }),
+                  switchMap(cloned => {
+                    const questionIds = event.selection?.questionIds ?? [];
+                    if (questionIds.length === 0) return of(cloned);
+                    this.cloneQuestionsProgress.set({ completed: 0, total: questionIds.length });
+                    return this.questionBank.fetchAll({ cohortId: event.originCohortId }).pipe(
+                      switchMap(questions =>
+                        cloneSelectedCourseQuestions(
+                          this.questionBank,
+                          questions,
+                          new Set(questionIds),
+                          cloned.id,
+                          progress => this.cloneQuestionsProgress.set(progress),
                         ),
-                  ),
+                      ),
+                      map(copied => {
+                        if (copied !== new Set(questionIds).size) {
+                          questionCloneFailed = true;
+                        }
+                        return cloned;
+                      }),
+                      catchError(() => {
+                        questionCloneFailed = true;
+                        return of(cloned);
+                      }),
+                    );
+                  }),
                 );
             }),
           ),
