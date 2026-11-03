@@ -15734,7 +15734,6 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
-      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
