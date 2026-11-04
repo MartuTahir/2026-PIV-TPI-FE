@@ -377,6 +377,11 @@ export class SectionResourcesEditorComponent {
   readonly creationOnly = input(false);
   /** HTML pages require a Courses section and are unavailable for cohort-level materials. */
   readonly allowHtmlPage = input(true);
+  /**
+   * Offers «Repositorio de GitHub» as a type. Off where nobody can open the repository board: those
+   * screens reach it from their own «Añadir contenido → Repositorio de GitHub» entry.
+   */
+  readonly allowRepository = input(true);
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
@@ -399,8 +404,11 @@ export class SectionResourcesEditorComponent {
   private autoSwitched = false;
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    const kinds: readonly Exclude<ResourceKind, 'HTML_PAGE'>[] = this.allowRepository()
+      ? ['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO']
+      : ['FILE', 'LINK', 'VIDEO_EXTERNAL'];
     return [
-      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'] as const).map(value => ({
+      ...kinds.map(value => ({
         value,
         label: this.i18n.t(
           value === 'VIDEO_EXTERNAL'

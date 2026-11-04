@@ -1711,14 +1711,13 @@ export class CohortGeneralPageComponent {
 
   openSectionResources(section: SectionResponse): void {
     // OWN-roadmap sections are not Courses sections; their add-resource action is handled by the
-    // roadmap node editor in the card and must never fall through to Courses' settings route.
+    // roadmap node editor in the card and must never fall through to the Courses section's resource page.
     if (this.isNonPrimaryRoadmap()) return;
     const cohortId = this.cohortId();
     if (!cohortId) return;
-    void this.router.navigate(
-      ['/courses', cohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
-    );
+    void this.router.navigate(['/courses', cohortId, 'general', 'resources', 'new'], {
+      queryParams: { sectionId: section.id, returnUrl: this.router.url },
+    });
   }
 
   /**

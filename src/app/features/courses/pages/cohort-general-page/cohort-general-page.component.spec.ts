@@ -1103,7 +1103,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(component.isCreateSectionOpen()).toBe(false);
   });
 
-  it('opens the resources tab for a subsection', () => {
+  it('opens the page that publishes a material in the subsection, coming back here', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const subsection: SectionResponse = {
@@ -1115,8 +1115,8 @@ describe('CohortGeneralPageComponent', () => {
     fixture.componentInstance.openSectionResources(subsection);
 
     expect(navigateSpy).toHaveBeenCalledWith(
-      ['/courses', 'cohort-200', 'general', 'sections', 'subsection-1', 'settings'],
-      { queryParams: { tab: 'resources' } },
+      ['/courses', 'cohort-200', 'general', 'resources', 'new'],
+      { queryParams: { sectionId: 'subsection-1', returnUrl: router.url } },
     );
   });
 
