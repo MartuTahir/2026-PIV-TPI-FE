@@ -479,6 +479,7 @@ const PROFESSOR_PERMISSIONS = [
 const STUDENT_PERMISSIONS = [
   'theoretical-challenge.attempt.write',
   'theoretical-challenge.attempt.read',
+  'engine-challenge.my-attempt.read',
 ];
 
 // GET /me/capabilities: the snapshot of the organization session. A platform or legacy session

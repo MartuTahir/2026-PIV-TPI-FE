@@ -788,7 +788,7 @@
         "description": "Consultá los archivos que enviaste y los datos de ejecución disponibles. Este código corresponde a la entrega guardada, no a cambios posteriores del espacio de trabajo."
       },
       "openReview": "Ver devolución",
-      "openTechnical": "Ver tu entrega",
+      "openTechnical": "Ver revisión",
       "markNotice": "Hay una marca docente para consultar",
       "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
       "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",
@@ -26247,6 +26247,8 @@
       "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "hm": "{{ hours }} h {{ minutes }} min",
+        "m": "{{ minutes }} min",
         "ms": "{{ minutes }} min {{ seconds }} s",
         "s": "{{ seconds }} s"
       }

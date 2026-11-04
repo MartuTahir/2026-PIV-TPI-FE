@@ -885,6 +885,20 @@ describe('AttemptPageComponent', () => {
 
       beforeEach(() => {
         vi.setSystemTime(new Date('2026-10-30T12:00:00Z'));
+        vi.spyOn(TestBed.inject(AccountingApiService), 'myItemsMovementsResource').mockReturnValue({
+          hasValue: () => true,
+          value: () => ({
+            content: [
+              {
+                itemInstanceId: 'shield-1',
+                challengeId: ATTEMPT,
+                movementType: 'RESOLVED',
+                chargeSpent: true,
+              },
+            ],
+            totalElements: 1,
+          }),
+        } as unknown as ReturnType<AccountingApiService['myItemsMovementsResource']>);
         settle().mockReturnValue(of(nothing()));
         feedback().summary.mockReturnValue(of(WITH_SHIELD));
         feedback().settledSummary.mockReturnValue(of(WITH_SHIELD));

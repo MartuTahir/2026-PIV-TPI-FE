@@ -21,12 +21,15 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
+  GenericItemIcon,
+  GenericIcon,
   GenericCodeBlock,
   GenericEmptyState,
   GenericSectionCard,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTitle,
+  GenericSubtitle,
   GenericTabs,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
@@ -44,8 +47,13 @@ import { cohortDisplayName } from '../../../../courses/data-access/cohort-settin
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
+import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
+import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
+import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
+import { durationParts } from '../../../theoretical-challenges/data-access/attempt-summary';
 import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
 import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
 import { variantsEndpoint } from '../../../practical-challenges/data-access/challenge-variants.service';
@@ -237,12 +245,15 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericItemIcon,
+    GenericIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSectionCard,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTitle,
+    GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
     CountedAttemptCardComponent,
@@ -1431,6 +1442,74 @@ export class PracticalReviewPageComponent {
     else this.studentReviews.reload();
     this.reloadCorrection();
   }
+  private readonly accountingApi = inject(AccountingApiService);
+  private readonly itemMovements = this.accountingApi.myItemsMovementsResource(() => {
+    const result = this.current();
+    return !this.isTeacher &&
+      result?.courseId &&
+      (result.reservedItems?.length || result.consumedItemIds?.length)
+      ? { courseId: result.courseId, size: 100 }
+      : undefined;
+  });
+  private readonly summaryInventory = this.accountingApi.myItemsResource(() => {
+    const result = this.current();
+    return !this.isTeacher && (result?.reservedItems?.length || result?.consumedItemIds?.length)
+      ? (result?.courseId ?? undefined)
+      : undefined;
+  });
+  readonly consumedItems = computed(() => {
+    const result = this.current();
+    if (result?.consumedItemIds == null) return null;
+    if (result.reservedItems?.length === 0 && result.consumedItemIds.length === 0) return [];
+    if (this.isTeacher || !this.itemMovements.hasValue()) return null;
+    const ledger = this.itemMovements.value();
+    if (!ledger || ledger.content.length < ledger.totalElements) return null;
+    const movements = consumedItemsFromLedger(ledger.content, result.attemptId);
+    if (movements.length === 0) return null;
+    const inventory = this.summaryInventory.hasValue()
+      ? (this.summaryInventory.value()?.items ?? [])
+      : [];
+    return movements.map(movement => {
+      const id = movement.itemInstanceId;
+      const reserved = result.reservedItems?.find(item => item.itemInstanceId === id);
+      const owned = inventory.find(item => item.itemInstanceId === id);
+      const effect = reserved?.itemEffect ?? owned?.itemEffect ?? null;
+      const art = owned
+        ? itemArt(owned.itemType, owned.maxCharges, {
+            shape: owned.iconShape,
+            variant: owned.iconVariant,
+          })
+        : itemArt(movement.itemType, movement.maxCharges);
+      return {
+        id,
+        art,
+        name: owned?.itemName ?? movement.itemName ?? null,
+        nameKey:
+          effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
+            ? 'challengeItemRecap.itemNames.' + effect
+            : 'challengeItemRecap.itemUsed',
+      };
+    });
+  });
+  readonly summaryDuration = computed(() => {
+    this.i18n.lang();
+    const parts = durationParts(this.current()?.resolutionDurationSeconds);
+    if (!parts) return null;
+    const kind = parts.hours > 0 ? 'hms' : parts.minutes > 0 ? 'ms' : 's';
+    return this.i18n.t('attemptResult.attempt.durationFormat.' + kind, { ...parts });
+  });
+  readonly summaryLimit = computed(() => {
+    this.i18n.lang();
+    const minutes = this.current()?.timeLimitMinutes;
+    if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return null;
+    const rounded = Math.ceil(minutes);
+    return this.i18n.t(
+      rounded >= 60
+        ? 'attemptResult.attempt.durationFormat.hm'
+        : 'attemptResult.attempt.durationFormat.m',
+      { hours: Math.floor(rounded / 60), minutes: rounded % 60 },
+    );
+  });
   readonly coins = computed(() => toNumber(this.current()?.coins));
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {

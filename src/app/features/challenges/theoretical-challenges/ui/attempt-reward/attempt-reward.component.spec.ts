@@ -549,8 +549,10 @@ describe('AttemptRewardComponent', () => {
     it('shows the base row alone and a bar with a single part', () => {
       const el = show(withBreakdown({ ...boosted, modifiers: [] }));
 
-      expect(lines(el)).toEqual([i18n.t('attemptResult.reward.xpBase') + ' +85']);
-      expect(el.querySelectorAll('.xp-bar-part').length).toBe(1);
+      expect(el.querySelectorAll('app-result-summary .xp-journey-segment').length).toBe(1);
+      expect(el.querySelector('app-result-summary .xp-journey-label')?.textContent).toContain(
+        '+85',
+      );
     });
 
     it('colours the parts by what they are: base, market boost and streak boost', () => {

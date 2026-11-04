@@ -106,6 +106,34 @@ const criteria = [
 ];
 
 const scenarios = {
+  'passed-streak': {
+    score: 83,
+    verdict: 'PASSED',
+    experience: 84,
+    baseRowExperience: [40, 20, 10],
+    criteriaScores: [88, 82, 70],
+    modifiers: [
+      { type: 'DAILY_STREAK_BOOST', bonus_xp: 7, streak_length: 5, boost_percent: 10 },
+      { type: 'CHALLENGE_STREAK_BOOST', bonus_xp: 7, streak_length: 2, boost_percent: 10 },
+    ],
+  },
+  'passed-multiple-items': {
+    score: 90,
+    verdict: 'PASSED',
+    experience: 90,
+    baseRowExperience: [40, 25, 15],
+    criteriaScores: [90, 90, 90],
+    modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 10 }],
+    extraItems: [{ item_instance_id: 'demo-coins-boost', item_effect: 'BOOST_COINS' }],
+  },
+  'passed-perfect-boost': {
+    score: 100,
+    verdict: 'PASSED',
+    experience: 100,
+    baseRowExperience: [50, 30, 20],
+    criteriaScores: [100, 100, 100],
+    modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 0 }],
+  },
   'passed-boost-80': {
     score: 83,
     verdict: 'PASSED',
@@ -200,6 +228,16 @@ const resultFor = attemptId => {
     closure_reason: null,
     correction_id: CORRECTION_ID,
     node_id: null,
+    reserved_items: [
+      ...(scenario.modifiers.some(item => item.type === 'ITEM_XP_BOOST')
+        ? [{ item_instance_id: 'demo-xp-boost', item_effect: 'BOOST_XP' }]
+        : []),
+      ...(scenario.extraItems ?? []),
+    ],
+    consumed_item_ids: [
+      ...(scenario.modifiers.some(item => item.type === 'ITEM_XP_BOOST') ? ['demo-xp-boost'] : []),
+      ...(scenario.extraItems ?? []).map(item => item.item_instance_id),
+    ],
     experience: scenario.experience,
     experience_breakdown: {
       total_awarded: scenario.experience,
@@ -311,6 +349,34 @@ export function registerPracticalReviewMock(app, { requireSession }) {
       page: Number(req.query.page ?? 0),
       size: Number(req.query.size ?? 48),
       total_elements: 1,
+      total_pages: 1,
+    });
+  });
+
+  // Accounting's ledger, not the Motor prediction, confirms which item charges were spent.
+  app.get(`${ACCOUNTING}/courses/:courseId/accounts/me/items-movements`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const content = Object.entries(scenarios).flatMap(([name]) => {
+      const attemptId = `${ATTEMPT_ID}-${name}`;
+      return resultFor(attemptId).reserved_items.map((item, index) => ({
+        id: `${attemptId}-movement-${index}`,
+        item_instance_id: item.item_instance_id,
+        item_name: item.item_effect === 'BOOST_COINS' ? 'Boost de monedas' : 'Boost de XP',
+        item_type: item.item_effect,
+        movement_type: 'RESOLVED',
+        charge_spent: true,
+        remaining_uses_after: 0,
+        max_charges: 1,
+        challenge_id: attemptId,
+        order_id: 'demo-order',
+        created_datetime: SUBMITTED_AT,
+      }));
+    });
+    res.json({
+      content,
+      page: 0,
+      size: content.length,
+      total_elements: content.length,
       total_pages: 1,
     });
   });

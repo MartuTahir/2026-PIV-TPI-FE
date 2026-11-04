@@ -246,7 +246,13 @@ describe('PracticalReviewPageComponent', () => {
       );
     await tick();
     http
-      .match(req => req.url.includes('/courses/') && !req.url.endsWith(LIVES))
+      .match(
+        req =>
+          req.url.includes('/courses/') &&
+          !req.url.endsWith(LIVES) &&
+          !req.url.endsWith('/accounts/me/items') &&
+          !req.url.endsWith('/accounts/me/items-movements'),
+      )
       .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
     // The review-mark warning reads the attempt's mark; most attempts have none.
     http
@@ -663,21 +669,83 @@ describe('PracticalReviewPageComponent', () => {
     expect(root.querySelector('app-evidence-panel-page')).toBeNull();
   });
 
-  it('opens Delivery review when the compact result card is activated', async () => {
-    await openReady();
-
-    const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
-    await tick();
+  it('renders every consumed item using Motor effects and inventory icon choices', async () => {
+    await openReady(
+      [],
+      review({
+        reserved_items: [
+          { item_instance_id: 'xp-1', item_effect: 'BOOST_XP' },
+          { item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' },
+        ],
+        consumed_item_ids: ['xp-1', 'coin-1', 'unknown-1'],
+      }),
+    );
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
-    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({});
-    http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
     await tick();
+    expect(fixture.componentInstance.current()?.consumedItemIds).toEqual([
+      'xp-1',
+      'coin-1',
+      'unknown-1',
+    ]);
+    fixture.componentInstance.consumedItems();
+    await tick();
+    http
+      .expectOne(req => req.url === '/api/accounting/courses/course/accounts/me/items-movements')
+      .flush({
+        content: ['xp-1', 'coin-1', 'unknown-1'].map((id, index) => ({
+          id: 'move-' + index,
+          item_instance_id: id,
+          item_name: id === 'coin-1' ? 'Golden boost' : id,
+          item_type: id === 'xp-1' ? 'BOOST_XP' : id === 'coin-1' ? 'BOOST_COINS' : 'UNKNOWN',
+          movement_type: 'RESOLVED',
+          charge_spent: true,
+          remaining_uses_after: 0,
+          max_charges: 1,
+          challenge_id: 'a1',
+          order_id: 'order',
+          created_datetime: '2026-01-01',
+        })),
+        page: 0,
+        size: 100,
+        total_elements: 3,
+        total_pages: 1,
+      });
+    http.expectOne('/api/accounting/courses/course/accounts/me/items').flush({
+      items: [
+        {
+          item_instance_id: 'coin-1',
+          item_name: 'Golden boost',
+          item_type: 'BOOST_COINS',
+          icon_shape: 2,
+          icon_variant: 'azure',
+          status: 'CONSUMED',
+          created_datetime: '2026-01-01',
+        },
+      ],
+    });
+    await tick();
+    const items = fixture.componentInstance.consumedItems();
+    expect(items?.map(item => item.id)).toEqual(['xp-1', 'coin-1', 'unknown-1']);
+    expect(items?.[0].art.kind).toBe('xp-boost');
+    expect(items?.[1].name).toBe('Golden boost');
+    expect(items?.[1].art).toMatchObject({ kind: 'coins-boost', tier: 2, variant: 'azure' });
+    expect(items?.[2].art.kind).toBe('chest');
+  });
 
-    expect(fixture.componentInstance.activeTab()).toBe('review');
-    expect(root.querySelector<HTMLElement>('#student-review-panel-review')?.hidden).toBe(false);
+  it('shows the result and verdict together without a card overlay', async () => {
+    await openReady();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const root = fixture.nativeElement as HTMLElement;
+    const card = root.querySelector('.summary-card');
+    expect(card?.querySelector('.summary-heading h3')).not.toBeNull();
+    expect(card?.querySelector('.summary-heading generic-badge')).not.toBeNull();
+    expect(card?.querySelector('.summary-review-action')).toBeNull();
+    expect(card?.querySelector('.summary-action-hint')).toBeNull();
   });
 
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {

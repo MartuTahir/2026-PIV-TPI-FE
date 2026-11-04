@@ -8,7 +8,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
@@ -37,45 +37,69 @@ const SETTLE_WINDOW_MS = 10 * 60 * 1000;
  */
 @Component({
   selector: 'app-attempt-life',
-  imports: [GenericSkeleton, GenericStat, TPipe],
+  imports: [GenericItemIcon, GenericSkeleton, GenericStat, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @switch (life()) {
-      @case ('lost') {
-        <generic-stat
-          layout="inline"
-          itemKind="heart"
-          tone="danger"
-          [label]="'attemptRewards.lives' | t"
-          value="−1"
-          [hint]="'attemptRewards.lifeLost' | t"
-        />
-      }
-      @case ('kept') {
-        <generic-stat
-          layout="inline"
-          itemKind="heart"
-          tone="success"
-          [label]="'attemptRewards.lives' | t"
-          value="0"
-          [hint]="'attemptRewards.lifeKept' | t"
-        />
-      }
-      @case ('unknown') {
-        <generic-stat
-          layout="inline"
-          itemKind="heart"
-          tone="neutral"
-          [label]="'attemptRewards.lives' | t"
-          value="—"
-          [hint]="'attemptRewards.lifeUnknown' | t"
-        />
-      }
-      @default {
-        @if (ready() && courseId()) {
-          <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
-            <generic-skeleton class="placeholder" variant="text" [lines]="2" />
-          </div>
+    @if (summary() && life(); as outcome) {
+      <div class="life-summary">
+        <span class="life-icon" aria-hidden="true">
+          <generic-item-icon kind="heart" [size]="26" />
+        </span>
+        <div>
+          <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
+          <strong class="life-value">
+            {{ outcome === 'lost' ? '-1' : outcome === 'kept' ? '0' : '—' }}
+          </strong>
+          <span class="life-hint">
+            {{
+              (outcome === 'lost'
+                ? 'attemptRewards.lifeLost'
+                : outcome === 'kept'
+                  ? 'attemptRewards.lifeKept'
+                  : 'attemptRewards.lifeUnknown'
+              ) | t
+            }}
+          </span>
+        </div>
+      </div>
+    } @else {
+      @switch (life()) {
+        @case ('lost') {
+          <generic-stat
+            layout="inline"
+            itemKind="heart"
+            tone="danger"
+            [label]="'attemptRewards.lives' | t"
+            value="−1"
+            [hint]="'attemptRewards.lifeLost' | t"
+          />
+        }
+        @case ('kept') {
+          <generic-stat
+            layout="inline"
+            itemKind="heart"
+            tone="success"
+            [label]="'attemptRewards.lives' | t"
+            value="0"
+            [hint]="'attemptRewards.lifeKept' | t"
+          />
+        }
+        @case ('unknown') {
+          <generic-stat
+            layout="inline"
+            itemKind="heart"
+            tone="neutral"
+            [label]="'attemptRewards.lives' | t"
+            value="—"
+            [hint]="'attemptRewards.lifeUnknown' | t"
+          />
+        }
+        @default {
+          @if (ready() && courseId()) {
+            <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
+              <generic-skeleton class="placeholder" variant="text" [lines]="2" />
+            </div>
+          }
         }
       }
     }
@@ -88,6 +112,7 @@ export class AttemptLifeComponent {
   readonly attemptId = input.required<string>();
   /** True once Accounting may have settled the attempt: its result is there. */
   readonly ready = input(false);
+  readonly summary = input(false);
   /** When the attempt started (ISO-8601): the ledger is read from then. */
   readonly startedAt = input<string | null>(null);
   /** When the attempt was finished (ISO-8601): only a recent one may still be settling. */

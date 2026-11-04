@@ -31,9 +31,9 @@ import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
 const KEY = 'practicalReview.resultSummary';
-const TEXT_COUNT_DURATION_MS = 800;
-const XP_SEGMENT_FILL_DURATION_MS = 1050;
-const XP_ADJUSTMENT_DURATION_MS = 150;
+const TEXT_COUNT_DURATION_MS = 650;
+const XP_SEGMENT_FILL_DURATION_MS = 800;
+const XP_ADJUSTMENT_DURATION_MS = 120;
 
 /** Tells apart the summaries of the two tabs, which are both in the page. */
 let nextSummaryId = 0;
@@ -334,8 +334,8 @@ export class ResultSummaryComponent {
         xpText: this.regional.number(row.xpAwarded, '1.0-1'),
         width,
         center: offset + width / 2,
-        delay: index * 1200,
-        color: criterionIndex >= 0 ? breakdownColor(criterionIndex) : 'var(--tpi-text-secondary)',
+        delay: index * 900,
+        color: criterionIndex >= 0 ? breakdownColor(criterionIndex) : 'var(--accent-primary-fill)',
       };
       offset += width;
       return segment;
@@ -353,7 +353,7 @@ export class ResultSummaryComponent {
         xpText: this.regional.number(boost.bonusXp, '1.0-1'),
         width,
         center: offset + width / 2,
-        delay: segments.length * 1200,
+        delay: segments.length * 900,
         color: 'var(--accent-gold-fill)',
       });
       offset += width;
@@ -370,8 +370,8 @@ export class ResultSummaryComponent {
         xpText: this.regional.number(streak.bonusXp, '1.0-1'),
         width,
         center: offset + width / 2,
-        delay: segments.length * 1200,
-        color: streak.type === 'DAILY_STREAK_BOOST' ? 'var(--tpi-primary)' : 'var(--tpi-success)',
+        delay: segments.length * 900,
+        color: 'var(--category-4)',
       });
       offset += width;
     }
@@ -401,6 +401,7 @@ export class ResultSummaryComponent {
     };
   });
   readonly xpHighlightColor = computed(() => {
+    if (this.runningAnimationKey()) return this.animatedXpColor();
     const activeId = this.activeCriterionId();
     if (!activeId) return this.animatedXpColor();
     return (
@@ -508,6 +509,7 @@ export class ResultSummaryComponent {
   });
   /** Only the verdict, the two numbers and the bar, for the summary tab; no reasons, no notes. */
   readonly compact = input(false);
+  readonly barOnly = input(false);
 
   readonly verdictId = `result-summary-verdict-${nextSummaryId++}`;
 

@@ -9,6 +9,7 @@ import {
   LifeOutcome,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
+import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
@@ -22,7 +23,7 @@ import {
 let nextBreakdownId = 0;
 
 /** How long the XP bar takes to fill from end to end. */
-const XP_BAR_FILL_MS = 1200;
+const XP_BAR_FILL_MS = 900;
 
 /** One part of the XP bar: its share of the total, when it fills and what it stands for. */
 interface XpBarPart {
@@ -76,7 +77,7 @@ interface ItemRow {
  */
 @Component({
   selector: 'app-attempt-reward',
-  imports: [GenericIcon, GenericItemIcon, GenericProgress, TPipe],
+  imports: [GenericIcon, GenericItemIcon, GenericProgress, ResultSummaryComponent, TPipe],
   template: `
     @if (step(); as current) {
       <section
@@ -160,49 +161,70 @@ interface ItemRow {
                   <dd class="hint">{{ 'attemptResult.reward.coins.none' | t }}</dd>
                 }
               </div>
-              <div class="res xp">
-                <dt class="res-k">
-                  <span class="res-ico" aria-hidden="true">
-                    <generic-icon name="star" [size]="22" />
-                  </span>
-                  {{ 'attemptResult.reward.xpLabel' | t }}
-                </dt>
-                @if (v.xp === null) {
-                  <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
-                } @else if (v.xp > 0) {
-                  <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
-                  @if (v.xpLines.length > 0) {
-                    <dd class="breakdown">
-                      <p class="hint breakdown-title" [id]="breakdownId">
-                        {{ 'attemptResult.reward.xpBreakdown' | t }}
-                      </p>
-                      <!-- Filled in order: each part of the XP takes its share of the total, in the colour of what it is. -->
-                      <div class="xp-bar" aria-hidden="true">
-                        @for (part of v.xpBar; track $index) {
-                          <span
-                            class="xp-bar-part"
-                            [attr.data-kind]="part.kind"
-                            [style.--xp-width.%]="part.width"
-                            [style.--part-delay.ms]="part.delay"
-                            [style.--part-duration.ms]="part.duration"
-                          ></span>
+              @if (
+                showSharedBar() ||
+                current.kind !== 'settled' ||
+                !current.experienceBreakdown ||
+                !canUseSharedBar(current.experienceBreakdown)
+              ) {
+                <div class="res xp">
+                  <dt class="res-k">
+                    <span class="res-ico" aria-hidden="true">
+                      <generic-icon name="star" [size]="22" />
+                    </span>
+                    {{ 'attemptResult.reward.xpLabel' | t }}
+                  </dt>
+                  @if (v.xp === null) {
+                    <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
+                  } @else if (v.xp > 0) {
+                    <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
+                    @if (v.xpLines.length > 0) {
+                      <dd class="breakdown">
+                        @if (
+                          current.kind === 'settled' &&
+                          current.experienceBreakdown &&
+                          canUseSharedBar(current.experienceBreakdown)
+                        ) {
+                          <app-result-summary
+                            [barOnly]="true"
+                            [experience]="v.xp"
+                            [experienceBreakdown]="current.experienceBreakdown"
+                            [textAnimationActive]="true"
+                            [textAnimationKey]="breakdownId"
+                          />
+                        } @else {
+                          <p class="hint breakdown-title" [id]="breakdownId">
+                            {{ 'attemptResult.reward.xpBreakdown' | t }}
+                          </p>
+                          <!-- Filled in order: each part of the XP takes its share of the total, in the colour of what it is. -->
+                          <div class="xp-bar" aria-hidden="true">
+                            @for (part of v.xpBar; track $index) {
+                              <span
+                                class="xp-bar-part"
+                                [attr.data-kind]="part.kind"
+                                [style.--xp-width.%]="part.width"
+                                [style.--part-delay.ms]="part.delay"
+                                [style.--part-duration.ms]="part.duration"
+                              ></span>
+                            }
+                          </div>
+                          <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
+                            @for (line of v.xpLines; track $index) {
+                              <li class="xp-line" [attr.data-kind]="line.kind">
+                                <span class="xp-line-swatch" aria-hidden="true"></span>
+                                <span class="xp-line-label">{{ line.label }}</span>
+                                <span class="xp-line-value">{{ signed(line.xp) }}</span>
+                              </li>
+                            }
+                          </ul>
                         }
-                      </div>
-                      <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
-                        @for (line of v.xpLines; track $index) {
-                          <li class="xp-line" [attr.data-kind]="line.kind">
-                            <span class="xp-line-swatch" aria-hidden="true"></span>
-                            <span class="xp-line-label">{{ line.label }}</span>
-                            <span class="xp-line-value">{{ signed(line.xp) }}</span>
-                          </li>
-                        }
-                      </ul>
-                    </dd>
+                      </dd>
+                    }
+                  } @else {
+                    <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
                   }
-                } @else {
-                  <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
-                }
-              </div>
+                </div>
+              }
             </dl>
             <div class="items-col">
               <h3 class="items-heading">{{ 'attemptResult.reward.items.heading' | t }}</h3>
@@ -321,8 +343,7 @@ interface ItemRow {
 
       .res-num {
         color: var(--c);
-        font-family: var(--font-display);
-        font-size: var(--fs-h3);
+        font-size: var(--fs-body);
         font-variant-numeric: tabular-nums;
         line-height: 1.3;
       }
@@ -345,7 +366,7 @@ interface ItemRow {
       .res-k {
         margin: 0;
         color: var(--text-muted);
-        font-size: var(--fs-micro);
+        font-size: var(--fs-body);
         font-weight: 600;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -362,11 +383,10 @@ interface ItemRow {
       /* The resources (lives, coins, XP) one under the other, and the consumed items in a column beside them. */
       .groups {
         display: grid;
-        /* The items column has a fixed width, with or without items, so the blocks never move. */
-        grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
         /* 3.4rem: the scale ends at space-7, so two tokens are added (3.5rem). */
-        gap: var(--space-5) calc(var(--space-7) + var(--space-2));
+        gap: var(--space-7);
       }
 
       /* Room between the lives, the coins and the XP. */
@@ -374,16 +394,16 @@ interface ItemRow {
         /* 2.25rem: no token between space-6 and space-7, so they are added. */
         gap: calc(var(--space-6) + var(--space-1));
         /* Against the items: the resources hug the block on their right, which keeps its place. */
-        justify-self: end;
+        justify-self: start;
         /* A fixed width too, so the gap to the items looks the same whatever the sentences say. */
         inline-size: min(100%, 15rem);
       }
 
       .items-col {
         /* On the right, with a fixed width: a long name breaks into two lines instead of widening the block. */
-        justify-self: end;
+        justify-self: start;
         inline-size: 100%;
-        margin-block-start: calc(-1 * (var(--space-5) + var(--space-1)));
+        margin-block-start: 0;
         display: grid;
         gap: calc(var(--space-4) + var(--space-1));
         align-content: start;
@@ -395,13 +415,6 @@ interface ItemRow {
        * the resources start about half a centimetre (1.25rem) above the grade's line. Stacked under
        * the attempt, or on their own, they keep their place so they never crowd the text above.
        */
-      @media (width >= 60rem) {
-        :host(.earned) .lines.resources {
-          /* No token for 1.25rem, so two are added. */
-          margin-block-start: calc(-1 * (var(--space-4) + var(--space-1)));
-        }
-      }
-
       @media (width <= 40rem) {
         .groups {
           grid-template-columns: minmax(0, 1fr);
@@ -468,7 +481,7 @@ interface ItemRow {
       .xp-bar-part[data-kind='streak-bonus'],
       .xp-line[data-kind='streak-boost'],
       .xp-line[data-kind='streak-bonus'] {
-        --xp-part-color: var(--accent-gold-fill);
+        --xp-part-color: var(--category-4);
       }
 
       .xp-bar-part:first-child {
@@ -557,6 +570,21 @@ interface ItemRow {
 export class AttemptRewardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  readonly showSharedBar = input(true);
+
+  /** The shared bar covers the row and boost types it can represent exactly. */
+  protected canUseSharedBar(breakdown: MotorExperienceBreakdown): boolean {
+    return (
+      breakdown.rows.some(row => row.xpAwarded > 0) &&
+      breakdown.modifiers.every(
+        modifier =>
+          modifier.bonusXp === 0 ||
+          modifier.type === 'ITEM_XP_BOOST' ||
+          modifier.type === 'DAILY_STREAK_BOOST' ||
+          modifier.type === 'CHALLENGE_STREAK_BOOST',
+      )
+    );
+  }
 
   /** Names the title of the breakdown for the list under it. */
   protected readonly breakdownId = `xp-breakdown-${nextBreakdownId++}`;

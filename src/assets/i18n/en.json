@@ -788,7 +788,7 @@
         "description": "Inspect submitted files and available execution data. This is the saved submission, not later workspace changes."
       },
       "openReview": "Read feedback",
-      "openTechnical": "View your submission",
+      "openTechnical": "View review",
       "markNotice": "A teacher mark is available",
       "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
       "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
@@ -26247,6 +26247,8 @@
       "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "hm": "{{ hours }} h {{ minutes }} min",
+        "m": "{{ minutes }} min",
         "ms": "{{ minutes }} min {{ seconds }} s",
         "s": "{{ seconds }} s"
       }
