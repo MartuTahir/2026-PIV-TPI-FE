@@ -92,7 +92,17 @@ const STATUS_TONE: Readonly<Record<CourseImportElementStatus, GenericStatusTone 
 };
 
 /** Suggested action per kind of element, as keys under `courses.import.run.actions`. */
-type ActionKey = 'practical' | 'practicalInvalid' | 'github' | 'roadmap' | 'blocked' | 'retry';
+type ActionKey =
+  | 'practical'
+  | 'practicalInvalid'
+  | 'github'
+  | 'githubRateLimited'
+  | 'roadmap'
+  | 'blocked'
+  | 'retry';
+
+/** Code of a GitHub material that GitHub kept limiting after the retries: another run may work. */
+const GITHUB_RATE_LIMITED_CODE = 'COURSE_IMPORT_GITHUB_RATE_LIMITED';
 
 /** One element of the report, with its texts already resolved. */
 interface ElementView {
@@ -468,6 +478,10 @@ export class CourseImportRunComponent implements OnInit {
   private messageOfElement(element: CourseImportElementState): string {
     if (element.status === 'blocked') return this.i18n.t(`${RUN_KEYS}.blockedMessage`);
     if (!element.errorCode) return '';
+    // The shared text of the code asks for a number of seconds the element does not carry.
+    if (element.errorCode === GITHUB_RATE_LIMITED_CODE) {
+      return this.i18n.t(`${RUN_KEYS}.githubRateLimited`);
+    }
     return this.messageOf(element.errorCode) || this.i18n.t(`${RUN_KEYS}.unknownError`);
   }
 
@@ -498,6 +512,7 @@ function actionKeyOf(element: CourseImportElementState): ActionKey {
   if (element.status === 'blocked') return 'blocked';
   if (element.errorCode === 'COURSE_IMPORT_PRACTICAL_INVALID') return 'practicalInvalid';
   if (element.kind === 'practical') return 'practical';
+  if (element.errorCode === GITHUB_RATE_LIMITED_CODE) return 'githubRateLimited';
   if (element.kind === 'github') return 'github';
   if (element.kind === 'roadmap-node' || element.kind === 'roadmap-sync') return 'roadmap';
   return 'retry';

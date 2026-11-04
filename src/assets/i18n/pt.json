@@ -17048,11 +17048,13 @@
           "failed": "Falhou"
         },
         "blockedMessage": "Não foi criado porque depende de um elemento que falhou ou ainda está pendente.",
+        "githubRateLimited": "O GitHub limitou as solicitações, então o repositório ainda não foi criado.",
         "unknownError": "Aconteceu algo inesperado. Tente de novo ou verifique o elemento no curso.",
         "detailLabel": "Detalhe do servidor",
         "codeLabel": "Código",
         "actionLabel": "O que fazer",
         "actions": {
+          "githubRateLimited": "O GitHub limitou as solicitações; tente de novo em alguns minutos. O que já foi criado é mantido.",
           "practical": "Escreva os testes e ajuste o starter no editor de modelos e, se for preciso, tente de novo.",
           "github": "Crie o repositório pela seção do curso.",
           "roadmap": "Posicione o desafio no roadmap pelo editor do curso.",

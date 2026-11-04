@@ -17048,11 +17048,13 @@
           "failed": "Failed"
         },
         "blockedMessage": "Not created because it depends on an element that failed or is still pending.",
+        "githubRateLimited": "GitHub limited the requests, so the repository was not created yet.",
         "unknownError": "Something unexpected happened. Retry or check the element in the course.",
         "detailLabel": "Server detail",
         "codeLabel": "Code",
         "actionLabel": "What to do",
         "actions": {
+          "githubRateLimited": "GitHub limited the requests; retry in a few minutes. What was already created is kept.",
           "practical": "Write the tests and adjust the starter in the template editor, then retry if needed.",
           "github": "Create the repository from the course section.",
           "roadmap": "Place the challenge in the roadmap from the course editor.",

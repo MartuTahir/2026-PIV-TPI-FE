@@ -299,14 +299,35 @@ function isTransient(error: unknown): boolean {
   return status === 0 || status >= 500;
 }
 
-/** Wait before the next attempt: the `Retry-After` of a 429 when it is a number of seconds. */
+/**
+ * Seconds a 429 asks to wait: its `Retry-After` header, or else the body's
+ * `params.retry_after_seconds` (`retryAfterSeconds` once the case converter read it). Undefined
+ * when neither is a usable number.
+ */
+function retryAfterSeconds(error: unknown): number | undefined {
+  if (!(error instanceof HttpErrorResponse)) return undefined;
+  const usable = (value: unknown): number | undefined => {
+    if (value === null || value === undefined || value === '') return undefined;
+    const seconds = Number(value);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
+  };
+  const fromHeader = usable(error.headers.get('Retry-After'));
+  if (fromHeader !== undefined) return fromHeader;
+  const body: unknown = error.error;
+  const params =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)['params']
+      : undefined;
+  if (typeof params !== 'object' || params === null) return undefined;
+  const record = params as Record<string, unknown>;
+  return usable(record['retry_after_seconds'] ?? record['retryAfterSeconds']);
+}
+
+/** Wait before the next attempt of a 429: the seconds it asks for, or a growing fallback. */
 function retryDelayMs(error: unknown, retryNumber: number): number {
   if (errorStatus(error) !== 429) return 0;
-  const header = error instanceof HttpErrorResponse ? error.headers.get('Retry-After') : null;
-  const seconds = header === null ? Number.NaN : Number(header);
-  return Number.isFinite(seconds) && seconds >= 0
-    ? seconds * 1000
-    : RETRY_AFTER_FALLBACK_MS * retryNumber;
+  const seconds = retryAfterSeconds(error);
+  return seconds !== undefined ? seconds * 1000 : RETRY_AFTER_FALLBACK_MS * retryNumber;
 }
 
 /**
@@ -834,7 +855,12 @@ export class CourseImportOrchestrator {
               elementChange(stepKey, 'done', resourceId),
             );
           }
-          const conflict = errorStatus(result.error) === 409;
+          const status = errorStatus(result.error);
+          const conflict = status === 409;
+          // GitHub still limiting after the retries is worth another run, not a missing material.
+          if (status === 429 && spec.kind === 'github') {
+            return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_GITHUB_RATE_LIMITED');
+          }
           const failed = conflict || spec.failure.status === 'failed';
           const code = conflict ? conflictCode(ctx, spec) : spec.failure.code;
           const detail = errorDetail(result.error) ?? undefined;

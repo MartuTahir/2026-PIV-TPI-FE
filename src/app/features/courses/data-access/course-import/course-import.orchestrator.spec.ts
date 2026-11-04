@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import type { Observable } from 'rxjs';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API_BASE_URL } from '../../../../core/http';
 import { ChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
@@ -147,6 +147,7 @@ interface Reply {
   /** HTTP status; 0 is a network failure. */
   readonly status: number;
   readonly body?: unknown;
+  readonly headers?: Record<string, string>;
 }
 
 type Route = (request: HttpRequest<unknown>) => Reply;
@@ -289,6 +290,7 @@ describe('CourseImportOrchestrator', () => {
         testRequest.flush(reply.body ?? null, {
           status: reply.status,
           statusText: reply.status === 0 ? 'Unknown Error' : 'Reply',
+          ...(reply.headers ? { headers: reply.headers } : {}),
         });
       }
     }
@@ -632,7 +634,10 @@ describe('CourseImportOrchestrator', () => {
   });
 
   it('reads the section refs verbatim, so a_b and aB are different sections', () => {
-    const section = (ref: string, materialRef: string) => ({
+    const section = (
+      ref: string,
+      materialRef: string,
+    ): CourseImportDocument['units'][number]['sections'][number] => ({
       ref,
       name: `Seccion ${ref}`,
       isVisible: true,
@@ -684,6 +689,61 @@ describe('CourseImportOrchestrator', () => {
         ['Repo g2', 'cs-camel'],
       ]),
     );
+  });
+
+  describe('a GitHub material that stays rate limited', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const contentsLine = `POST /course/course-cohorts/${COHORT_ID}/contents`;
+    const contentsCalls = (): number => log.filter(entry => entry.line === contentsLine).length;
+
+    /** Runs the material doc with GitHub answering 429, and returns its last state. */
+    function runLimited(limited: Reply, waitMs: number): CourseImportRunState {
+      vi.useFakeTimers();
+      const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
+      const route: Route = request =>
+        request.method === 'POST' && pathOf(request).endsWith('/contents')
+          ? limited
+          : happyRoute(request);
+      serve(route);
+      expect(contentsCalls()).toBe(1);
+      for (let retry = 2; retry <= 3; retry++) {
+        vi.advanceTimersByTime(waitMs - 1);
+        serve(route);
+        expect(contentsCalls()).toBe(retry - 1);
+        vi.advanceTimersByTime(1);
+        serve(route);
+        expect(contentsCalls()).toBe(retry);
+      }
+      return lastOf(states);
+    }
+
+    const expectRateLimited = (last: CourseImportRunState): void => {
+      expect(statusOf(last, 'github:g1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_GITHUB_RATE_LIMITED',
+      });
+    };
+
+    it('waits the Retry-After header between attempts and records a retryable pending step', () => {
+      const last = runLimited(
+        {
+          status: 429,
+          body: { params: { retryAfterSeconds: 9 } },
+          headers: { 'Retry-After': '2' },
+        },
+        2000,
+      );
+      expectRateLimited(last);
+    });
+
+    it('waits the body retry_after_seconds when the header is missing', () => {
+      expectRateLimited(runLimited(refused(429, { params: { retry_after_seconds: 3 } }), 3000));
+    });
+
+    it('reads the body retryAfterSeconds the case converter camel-cased', () => {
+      expectRateLimited(runLimited(refused(429, { params: { retryAfterSeconds: 4 } }), 4000));
+    });
   });
 
   it('reports a 409 on the first attempt of a GitHub material as a failed step', () => {

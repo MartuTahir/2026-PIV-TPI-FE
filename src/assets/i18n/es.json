@@ -17048,11 +17048,13 @@
           "failed": "Falló"
         },
         "blockedMessage": "No se creó porque depende de un elemento que falló o quedó pendiente.",
+        "githubRateLimited": "GitHub limitó las solicitudes, así que el repositorio todavía no se creó.",
         "unknownError": "Pasó algo que no esperábamos. Reintentá o revisá el elemento en el curso.",
         "detailLabel": "Detalle del servidor",
         "codeLabel": "Código",
         "actionLabel": "Qué hacer",
         "actions": {
+          "githubRateLimited": "GitHub limitó las solicitudes; reintentá en unos minutos. Lo que ya se creó se conserva.",
           "practical": "Escribí los tests y ajustá el starter en el editor de plantillas, y después reintentá si hace falta.",
           "github": "Creá el repositorio desde la sección del curso.",
           "roadmap": "Ubicá el desafío en el roadmap desde el editor del curso.",

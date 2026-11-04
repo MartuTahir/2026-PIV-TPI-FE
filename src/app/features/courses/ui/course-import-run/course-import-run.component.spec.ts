@@ -374,4 +374,27 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.detailLabel');
     expect(textOf()).toContain('courses.import.run.actions.practicalInvalid');
   });
+
+  it('tells a rate limited GitHub material to retry in a few minutes', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(
+      stateOf('completed', [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+        {
+          stepKey: 'github:g1',
+          ref: 'g1',
+          kind: 'github',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_GITHUB_RATE_LIMITED',
+        },
+      ]),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('courses.import.run.githubRateLimited');
+    expect(textOf()).toContain('courses.import.run.actions.githubRateLimited');
+    expect(textOf()).not.toContain('retryAfterSeconds');
+  });
 });
