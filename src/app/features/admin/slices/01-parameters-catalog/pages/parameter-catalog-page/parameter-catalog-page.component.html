@@ -50,11 +50,13 @@
   </header>
 
   <div class="table-area">
+    <p class="tpi-sr-only" role="status">
+      @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
+        {{ 'admin.backoffice.parameters.catalog.loading' | t }}
+      }
+    </p>
     @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
       <div class="loading-state" aria-busy="true">
-        <p class="tpi-sr-only" role="status">
-          {{ 'admin.backoffice.parameters.catalog.loading' | t }}
-        </p>
         <generic-skeleton variant="text" [lines]="pageSize()" />
       </div>
     } @else if (errorMessage()) {
