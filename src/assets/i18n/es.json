@@ -17769,6 +17769,7 @@
       "myAttempts": "Mis intentos",
       "general": "General",
       "dashboard": "Resumen",
+      "teacherPanel": "Panel docente",
       "chat": "Chat",
       "participants": "Participantes",
       "attendance": "Asistencias",
@@ -17957,6 +17958,10 @@
       "reviewQueue": {
         "title": "Entregas a revisar",
         "description": "Qué entregas de un desafío conviene mirar primero."
+      },
+      "teacherPanel": {
+        "title": "Panel docente",
+        "description": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero."
       }
     },
     "archiveErrors": {

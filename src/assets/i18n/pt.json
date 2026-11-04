@@ -17845,6 +17845,7 @@
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
       "dashboard": "Resumo",
+      "teacherPanel": "Painel docente",
       "chat": "Bate-papo",
       "participants": "Participantes",
       "attendance": "Presenças",
@@ -18033,6 +18034,10 @@
       "reviewQueue": {
         "title": "Entregas a revisar",
         "description": "Quais entregas de um desafio olhar primeiro."
+      },
+      "teacherPanel": {
+        "title": "Painel docente",
+        "description": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro."
       }
     },
     "archiveErrors": {

@@ -861,6 +861,56 @@ describe('TeacherPanelPageComponent', () => {
     );
   });
 
+  it('should come back to the tab of the course from the progress when the panel is that tab', async () => {
+    // GIVEN: the panel as the teacher-panel tab of the course of a professor
+    fixture.componentRef.setInput('inCourse', true);
+    openCourse();
+    await answer(
+      panel({
+        students: [student({ studentId: 'red-0001', riskLevel: 'RED' })],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+    openDetailOf(0);
+    navigate.mockClear();
+
+    // WHEN
+    fixture.componentInstance.openSelectedProgress();
+
+    // THEN: "back" returns to the tab, not to the Backoffice
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
+      { queryParams: { returnTo: '/courses/CURS-1/teacher-panel' } },
+    );
+  });
+
+  it('should show no course picker and an h2 heading when the panel is the tab of a course', async () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('inCourse', true);
+    openCourse();
+    await answer(panel());
+
+    // THEN: the course is the one of the tab, named by the course layout, which owns the h1
+    expect(element().querySelector('.course-selection-bar')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-course-form')).toBeNull();
+    const heading = element().querySelector('.title-row generic-title [role="heading"]');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+    expect(heading?.textContent).toContain('Panel docente');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(0);
+    expect(fixture.componentInstance.isPlatform()).toBe(false);
+  });
+
+  it('should open the tab of the course a professor picks', () => {
+    // GIVEN: the picker of `/admin/reports/teacher` for a professor
+    fixture.componentRef.setInput('pickerOpensCourseTab', true);
+
+    // WHEN
+    fixture.componentInstance.onCourseSelected('CURS-9');
+
+    // THEN: their panel lives in the course
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'CURS-9', 'teacher-panel']);
+  });
+
   it('should not go anywhere when no student is open', async () => {
     openCourse();
     await answer(panel());

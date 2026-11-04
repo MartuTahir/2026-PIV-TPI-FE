@@ -17769,6 +17769,7 @@
       "myAttempts": "My attempts",
       "general": "General",
       "dashboard": "Summary",
+      "teacherPanel": "Teacher panel",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -17957,6 +17958,10 @@
       "reviewQueue": {
         "title": "Submissions to review",
         "description": "Which submissions of a challenge to look at first."
+      },
+      "teacherPanel": {
+        "title": "Teacher panel",
+        "description": "The students of the course with their risk level, to know who to support first."
       }
     },
     "archiveErrors": {
