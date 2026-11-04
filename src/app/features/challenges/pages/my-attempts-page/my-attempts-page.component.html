@@ -1,10 +1,11 @@
-<section class="attempts" aria-labelledby="attempts-heading">
-  <div class="title-row">
-    <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
-      {{ 'myAttempts.title' | t }}
-    </generic-title>
-    <app-help-hint [topic]="help.myAttempts" />
-  </div>
+<app-page
+  class="attempts"
+  focusTitle
+  [title]="'myAttempts.title' | t"
+  [backLink]="roadmapReturn.target()?.tree"
+  [backLabel]="'navbar.items.roadmap' | t"
+>
+  <app-help-hint titleAside [topic]="help.myAttempts" />
 
   <div class="toolbar">
     <div class="search">
@@ -126,9 +127,7 @@
               <a
                 genericButton
                 [routerLink]="row.actionUrl"
-                [queryParams]="
-                  row.actionChallengeId ? { challengeId: row.actionChallengeId } : null
-                "
+                [queryParams]="roadmapReturn.actionQuery(row.actionChallengeId, row.actionCourseId)"
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="row.actionLabel"
@@ -181,7 +180,10 @@
                     genericButton
                     [routerLink]="row['actionUrl']?.toString()"
                     [queryParams]="
-                      row['actionChallengeId'] ? { challengeId: row['actionChallengeId'] } : null
+                      roadmapReturn.actionQuery(
+                        row['actionChallengeId']?.toString() ?? null,
+                        row['actionCourseId']?.toString() ?? null
+                      )
                     "
                     variant="secondary"
                     size="sm"
@@ -219,4 +221,4 @@
       />
     </div>
   }
-</section>
+</app-page>

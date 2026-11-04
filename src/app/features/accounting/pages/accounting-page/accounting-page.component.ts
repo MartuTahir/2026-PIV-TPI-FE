@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   viewChild,
@@ -73,11 +74,15 @@ import { MovementChallengeService, toChallengeTitles } from '../../data-access/m
 import { MovementItemService, toMovementItem } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
+import {
+  EconomyNavComponent,
+  economyPath,
+} from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -86,6 +91,7 @@ import {
   CourseSwitcherComponent,
   SwitchableCourse,
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
@@ -190,12 +196,26 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
 
-  /** Enrollments of the student in Course: the list of courses the page offers. */
-  protected readonly enrollments = this.data.enrollments;
+  /**
+   * The course, when the page is embedded in a course (`/courses/:id/inventory`):
+   * it wins over `?course=`, and the course picker is hidden.
+   */
+  readonly embeddedCourseId = input<string>();
+  /** Root of the embedded hub; `null` for the global `/accounting`. */
+  protected readonly base = computed(() => {
+    const id = this.embeddedCourseId();
+    return id ? `/courses/${encodeURIComponent(id)}/inventory` : null;
+  });
+  protected readonly movementsPath = computed(() => economyPath(this.base(), 'movements'));
+  protected readonly walletPath = computed(() => economyPath(this.base(), 'wallet'));
+
+  /** Cohorts of the student in Course: the list of courses the page offers. */
+  protected readonly cohorts = this.data.cohorts;
 
   /**
    * Section of the route: the wallet, the full list of movements or the inventory. One route
@@ -234,20 +254,25 @@ export class AccountingPageComponent {
   protected readonly section = computed(() => {
     switch (this.view()) {
       case 'inventory':
-        return { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' };
+        return {
+          label: this.label('accounting.page.inventory'),
+          href: economyPath(this.base(), 'inventory'),
+        };
       case 'movements':
         return {
           label: this.label(
             this.scope() === 'auctions' ? 'accounting.page.auctions' : 'accounting.page.movements',
           ),
-          href: '/accounting/movements',
+          href: this.movementsPath(),
         };
       default:
-        return { label: this.label('accounting.page.wallet'), href: '/accounting' };
+        return { label: this.label('accounting.page.wallet'), href: this.walletPath() };
     }
   });
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
+      // Inside a course, the course header already names it.
+      if (this.embeddedCourseId()) return [];
       // The picker's name, so two cohorts of the same subject also read apart in the crumb.
       const course = this.switcherName();
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
@@ -258,7 +283,7 @@ export class AccountingPageComponent {
     effect(() => this.logLoadError('course', this.courseError()));
     // Coming back without `?course=` (the menu, a reload of the bare page) reopens this course.
     effect(() => {
-      const courseId = this.courseId();
+      const courseId = this.activeCourseId();
       if (!courseId) return;
       this.rememberedCourse.set(courseId);
       this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
@@ -354,6 +379,31 @@ export class AccountingPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
     { initialValue: null },
   );
+  /** Screen the backpack was opened from (`?returnTo=`): the challenge's entry question sends it. */
+  private readonly returnParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('returnTo'))),
+    { initialValue: null },
+  );
+  /**
+   * The way back to the challenge the student left to equip items, in the inventory only. The
+   * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
+   */
+  protected readonly returnTo = computed(() => {
+    // Only for the course it was opened for: another course is not the challenge's.
+    const asked = this.embeddedCourseId() ?? this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
+    return url ? this.router.parseUrl(url) : null;
+  });
+
+  /**
+   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
+   * detour through the movements does not lose the way back; only an internal path goes on.
+   */
+  private returnQuery(): { returnTo?: string } {
+    const url = safeReturnUrl(this.returnParam());
+    return url ? { returnTo: url } : {};
+  }
 
   /**
    * Course last seen on this page in the tab, kept per organization and account. A signal, not a
@@ -365,10 +415,13 @@ export class AccountingPageComponent {
 
   /**
    * The course named by the URL; without one (or if it disappeared), the one last seen in the tab,
-   * and only then the first one.
+   * and only then the first one. Embedded in a course there is no fallback: the page never reads
+   * or writes the wallet of a course other than the one in the URL.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
+    const embedded = this.embeddedCourseId();
+    if (embedded) return courses.find(c => c.courseId === embedded);
     return (
       courses.find(c => c.courseId === this.courseParam()) ??
       courses.find(c => c.courseId === this.rememberedCourse()) ??
@@ -377,10 +430,10 @@ export class AccountingPageComponent {
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
-  private readonly courseId = computed(() => this.selected()?.courseId);
+  private readonly activeCourseId = computed(() => this.selected()?.courseId);
 
   /** Accounting of the picked course, read from Accounting and Roadmap. */
-  protected readonly accounting = this.data.courseAccounting(() => this.courseId());
+  protected readonly accounting = this.data.courseAccounting(() => this.activeCourseId());
   protected readonly course = this.accounting.value;
 
   /** True while the last equipment selection is being saved. */
@@ -390,18 +443,18 @@ export class AccountingPageComponent {
     { courseId: string | undefined; view: AccountingView },
     string | null
   >({
-    source: () => ({ courseId: this.courseId(), view: this.view() }),
+    source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
     computation: () => null,
   });
 
   /** Why the list of courses could not be read, explained without the backend message. */
   protected readonly coursesError = computed(() => {
-    const error = this.enrollments.error();
+    const error = this.cohorts.error();
     return error ? toAccountingLoadError(error) : undefined;
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    // Course cohorts failures are already logged through `coursesError`; do not log them twice.
     const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
@@ -414,14 +467,14 @@ export class AccountingPageComponent {
     { courseId: string | undefined; resource: MovementResourceFilter },
     MovementResourceFilter
   >({
-    source: () => ({ courseId: this.courseId(), resource: this.resourceParam() }),
+    source: () => ({ courseId: this.activeCourseId(), resource: this.resourceParam() }),
     computation: ({ resource }) => resource,
   });
 
   /** Courses of the picker, with the dates of the cohorts that share a subject name. */
   protected readonly switchableCourses = computed((): SwitchableCourse[] => {
     this.i18n.lang();
-    return courseSwitcherNames(this.i18n, this.data.courses());
+    return courseSwitcherNames(this.i18n, this.format, this.data.courses());
   });
 
   /** Name of the picked course in the picker: the same one its menu entry shows. */
@@ -452,7 +505,7 @@ export class AccountingPageComponent {
   });
 
   private readonly movementsQuery = computed(() => {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     const window = this.movementsWindow();
     return courseId && window ? { courseId, size: MOVEMENTS_PAGE_SIZE, ...window } : undefined;
   });
@@ -465,7 +518,7 @@ export class AccountingPageComponent {
    * in the full list. Auctions are coins only, so that list does not ask for it.
    */
   protected readonly itemMovements = this.api.myItemsMovementsResource(() => {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
     return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
   });
@@ -479,7 +532,7 @@ export class AccountingPageComponent {
    * it: the two ledgers are Accounting's.
    */
   private readonly xpResource = this.roadmapXp.myXpHistoryResource(() => {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     return courseId ? { courseId, size: XP_PAGE_SIZE } : undefined;
   });
 
@@ -501,16 +554,32 @@ export class AccountingPageComponent {
   });
 
   /**
-   * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
-   * and the XP history keep the attempt id and no name. Its failure answers an empty page, so the
+   * Whether the titles of the challenges are needed. It is decided once both ledgers and the XP
+   * history answered, and it stays true once it was: they clear while they read again (another
+   * course or period), and a flip to false would restart the read of the attempts and cancel the
+   * one in flight. The attempts are the student's own, not of a course, so one read per visit to
+   * the page serves every course and period.
+   */
+  private readonly needsChallengeTitles = linkedSignal<boolean, boolean>({
+    source: () =>
+      !this.coinsResource.isLoading() &&
+      !this.livesResource.isLoading() &&
+      !this.xpResource.isLoading() &&
+      hasChallengeMovements(
+        valueOr(this.coinsResource, undefined)?.content ?? [],
+        valueOr(this.livesResource, undefined)?.content ?? [],
+        this.xpMovements(),
+      ),
+    computation: (needed, previous) => needed || (previous?.value ?? false),
+  });
+
+  /**
+   * The own attempts of Motor, read only when a challenge movement was seen: the ledgers and the
+   * XP history keep the attempt id and no name. Its failure answers an empty page, so the
    * movements keep the name of their kind.
    */
   private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
-    hasChallengeMovements(
-      valueOr(this.coinsResource, undefined)?.content ?? [],
-      valueOr(this.livesResource, undefined)?.content ?? [],
-      this.xpMovements(),
-    ),
+    this.needsChallengeTitles(),
   );
   private readonly challengeTitles = computed(() =>
     toChallengeTitles(this.attemptsResource.value()?.content ?? []),
@@ -538,18 +607,6 @@ export class AccountingPageComponent {
   protected readonly recentAuctions = computed(() =>
     scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
   );
-  private readonly shortDate = computed(
-    () =>
-      new Intl.DateTimeFormat(this.i18n.locale(), {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        // A 24-hour clock in every language: no AM/PM anywhere in the app.
-        hour12: false,
-      }),
-  );
-
   /**
    * The count received when a ledger or the XP history was cut, so the list states how many were
    * shown. The XP page says its total in the envelope instead of a `totalElements`.
@@ -620,16 +677,17 @@ export class AccountingPageComponent {
 
   /** Query params of the full list of movements, keeping the course. */
   protected movementsParams(scope: MovementScope): Record<string, string> {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     return {
-      ...(courseId ? { course: courseId } : {}),
+      ...(courseId && !this.base() ? { course: courseId } : {}),
       ...(scope === 'auctions' ? { scope } : {}),
+      ...this.returnQuery(),
     };
   }
 
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
   protected movementMeta(movement: WalletMovement): string {
-    return this.shortDate().format(movement.occurredAt);
+    return this.format.dateTime(movement.occurredAt);
   }
 
   /** Unit written after the amount of a movement, in singular or plural. */
@@ -644,26 +702,30 @@ export class AccountingPageComponent {
   }
 
   protected goToInventory(): void {
-    const courseId = this.courseId();
-    void this.router.navigate(['/accounting/inventory'], {
-      queryParams: courseId ? { course: courseId } : undefined,
+    const courseId = this.activeCourseId();
+    void this.router.navigate([economyPath(this.base(), 'inventory')], {
+      queryParams: {
+        ...(courseId && !this.base() ? { course: courseId } : {}),
+        ...this.returnQuery(),
+      },
     });
   }
 
   protected goToMarket(): void {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     if (courseId) {
       void this.router.navigate(['/courses', courseId, 'market']);
     }
   }
 
   protected onCourseChange(courseId: string): void {
-    if (courseId === this.courseId()) {
+    if (courseId === this.activeCourseId()) {
       return;
     }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: courseId },
+      // Another course is no longer the one of the challenge the student came from.
+      queryParams: { course: courseId, returnTo: null },
       queryParamsHandling: 'merge',
     });
   }
@@ -678,7 +740,7 @@ export class AccountingPageComponent {
    * through their signals: rejected ones go back to their group. A failed save asks for the inventory again, keeping the page on screen.
    */
   protected saveEquipment(items: BackendEquipSelectionItem[]): void {
-    const courseId = this.courseId();
+    const courseId = this.activeCourseId();
     if (!courseId) return;
     this.savingEquipment.set(true);
     this.equipmentError.set(null);
@@ -703,7 +765,7 @@ export class AccountingPageComponent {
 
   /** Shortcut of the stats strip of the wallet: opens the full list filtered by the resource. */
   protected filterBy(resource: MovementResourceFilter): void {
-    void this.router.navigate(['/accounting/movements'], {
+    void this.router.navigate([this.movementsPath()], {
       queryParams: {
         ...this.movementsParams('all'),
         ...(resource === 'all' ? {} : { resource }),

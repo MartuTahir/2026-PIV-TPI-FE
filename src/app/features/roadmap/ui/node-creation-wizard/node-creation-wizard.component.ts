@@ -1,9 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   ChangeDetectionStrategy,
   computed,
   effect,
   inject,
+  Injector,
   input,
   OnInit,
   output,
@@ -14,31 +17,36 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericCheckbox,
-  GenericDateTimeField,
+  GenericConfirmModal,
   GenericInput,
+  GenericListItem,
+  GenericRadioList,
+  GenericIcon,
+  GenericIconButton,
   GenericDrawer,
-  GenericRadioGroup,
-  GenericSegmented,
   type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
-  GenericStepper,
-  GenericSwitch,
+  GenericOptionCards,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import {
+  EntityEditorDialogComponent,
+  type EditorResult,
+} from '../entity-editor-dialog/entity-editor-dialog.component';
+import { ruleLeavesTyped } from '../../domain/rule-tree';
+import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options';
 import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   countIsInvalid,
   countOf,
   dateTimeFieldValue,
   localDateTimeToIso,
+  isoToLocalDateTime,
   windowClosesBeforeItOpens,
 } from '../entity-editor-dialog/editor-mappers';
 import {
@@ -64,6 +72,7 @@ import {
   BASE_DIFFICULTIES,
   FALLBACK_XP_BY_DIFFICULTY,
   isEditableActivity,
+  withSubsections,
 } from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
@@ -71,6 +80,7 @@ import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-poo
 import {
   canvasVerdictOf,
   draftToRule,
+  draftLeafIds,
   emptyRequirementDraft,
   invalidDraftLeafIds,
   invalidMinXpGroupIds,
@@ -82,10 +92,8 @@ import {
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { type RuleCandidate } from '../../domain/unlock-rules';
+import { prerequisitePolicy } from '../../domain/prerequisite-policy';
 import { BIOME_LABEL } from '../labels';
-import { PrerequisitesStepComponent } from '../prerequisites-step/prerequisites-step.component';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
 import type {
   CourseContent,
   CourseContentDraft,
@@ -95,6 +103,7 @@ import {
   CREATABLE_NODE_TYPES,
   insertionNodesOf,
   isCreatableNodeType,
+  nodeResultFromEditor,
 } from './node-creation-wizard.selection';
 
 export type NodeWizardStepId =
@@ -144,7 +153,7 @@ interface WizardStep {
 
 /** Steps of each kind: a node goes through unit/type/detail/review, a unit has its own form. */
 const STEP_ORDER: Record<WizardKind, readonly NodeWizardStepId[]> = {
-  node: ['kind', 'section', 'type', 'detail', 'prerequisites', 'review'],
+  node: ['kind', 'section', 'detail'],
   section: ['kind', 'sectionForm'],
 };
 
@@ -197,601 +206,326 @@ const NODE_NAME_MIN = 2;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     OverlayFocusDirective,
+    EntityEditorDialogComponent,
+    NgTemplateOutlet,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericCheckbox,
-    GenericDateTimeField,
+    GenericConfirmModal,
     GenericInput,
+    GenericListItem,
+    GenericRadioList,
+    GenericIcon,
+    GenericIconButton,
     GenericDrawer,
-    GenericRadioGroup,
-    GenericSegmented,
     GenericSelect,
-    GenericSpinner,
-    GenericStepper,
-    GenericSwitch,
+    GenericOptionCards,
     GenericTextarea,
-    HelpHintComponent,
-    PrerequisitesStepComponent,
-    SectionContentUploaderComponent,
     TPipe,
   ],
   template: `
-    <generic-drawer
-      [closeLabel]="'common.actions.close' | t"
-      [open]="true"
-      size="lg"
-      [title]="'nodeWizard.title' | t"
-      [subtitle]="'nodeWizard.subtitle' | t"
-      (closed)="cancelled.emit()"
-    >
+    @if (presentation() === 'editor') {
+      <ng-container [ngTemplateOutlet]="detailEditor" />
+    } @else if (presentation() === 'drawer') {
+      <generic-drawer
+        [closeLabel]="'common.actions.close' | t"
+        [open]="true"
+        size="lg"
+        [title]="'nodeWizard.title' | t"
+        [subtitle]="'nodeWizard.subtitle' | t"
+        [confirmClose]="true"
+        (closeRequested)="requestCancel()"
+      >
+        <ng-container [ngTemplateOutlet]="wizardContent" />
+      </generic-drawer>
+    } @else {
+      <section class="inline-wizard" aria-labelledby="inline-wizard-title">
+        <header class="panel-head">
+          <div>
+            <p class="kicker">{{ 'nodeWizard.subtitle' | t }}</p>
+            <h3 id="inline-wizard-title" tabindex="-1">{{ 'nodeWizard.title' | t }}</h3>
+          </div>
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            [attr.aria-label]="'common.actions.close' | t"
+            (click)="requestCancel()"
+          >
+            <generic-icon name="close" />
+          </button>
+        </header>
+        <ng-container [ngTemplateOutlet]="wizardContent" />
+      </section>
+    }
+    <ng-template #wizardContent>
       <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
       <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
-      <generic-stepper
-        [steps]="steps()"
-        [currentIndex]="activeIndex()"
-        (stepClick)="onStepClick($event.index)"
-      />
-
-      <!-- Step 1: what to create (node or unit) -->
-      @if (activeStepId() === 'kind') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
-          <generic-radio-group
-            name="wizard-kind"
-            [label]="'nodeWizard.kindLabel' | t"
-            [options]="kindOptions()"
-            [(value)]="kindValue"
-          />
-          <div class="actions">
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep(kind() === 'section' ? 'sectionForm' : 'section')"
+      <div class="wizard-layout">
+        <ol class="stepper">
+          @for (step of steps(); track step.id; let index = $index) {
+            <li
+              [class.is-done]="index < activeIndex()"
+              [class.is-current]="index === activeIndex()"
             >
-              {{ 'nodeWizard.next' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 2 (unit): destination unit -->
-      @if (activeStepId() === 'section') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
-          @if (sections().length === 0) {
-            <generic-callout tone="warning" [title]="'nodeWizard.noSectionsTitle' | t">
-              {{ 'nodeWizard.noSectionsBody' | t }}
-            </generic-callout>
-          } @else {
-            <generic-select
-              [label]="'nodeWizard.section' | t"
-              [placeholder]="'nodeWizard.sectionPlaceholder' | t"
-              [options]="sectionOptions()"
-              [(value)]="sectionId"
-              [error]="sectionError()"
-            />
-            <!-- Where the node goes: asked with the unit, the student walks it in this order -->
-            @if (sectionId()) {
-              @if (unitNodes().length === 0) {
-                <p class="field-hint">
-                  {{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}
-                </p>
-              } @else {
-                <generic-select
-                  [label]="'nodeWizard.position' | t: { unit: sectionName() }"
-                  [hint]="'nodeWizard.positionHint' | t"
-                  [options]="positionOptions()"
-                  [(value)]="position"
-                />
-              }
-            }
-          }
-          <div class="actions">
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep('type')"
-              [disabled]="!canLeaveSection()"
-            >
-              {{ 'nodeWizard.nextType' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 2 (unit): unit details -->
-      @if (activeStepId() === 'sectionForm') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
-          <generic-input
-            [label]="'nodeWizard.sectionName' | t"
-            [placeholder]="'nodeWizard.sectionNamePlaceholder' | t"
-            [(value)]="newSectionName"
-            [error]="sectionNameError()"
-          />
-          <generic-textarea
-            [label]="'nodeWizard.sectionDescription' | t"
-            [placeholder]="'nodeWizard.sectionDescriptionPlaceholder' | t"
-            [rows]="2"
-            [(value)]="newSectionDescription"
-          />
-          <generic-select
-            [label]="'nodeWizard.sectionBiome' | t"
-            [options]="biomeOptions()"
-            [(value)]="sectionBiomeValue"
-          />
-          <generic-input
-            [label]="'nodeWizard.sectionXp' | t"
-            type="number"
-            [(value)]="sectionXpValue"
-          />
-          @if (sections().length > 0) {
-            <generic-select
-              [label]="'nodeWizard.sectionPosition' | t"
-              [hint]="'nodeWizard.sectionPositionHint' | t"
-              [options]="sectionPositionOptions()"
-              [(value)]="sectionPositionValue"
-            />
-          }
-          <fieldset class="rules-field">
-            <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
-            <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
-            @for (candidate of sectionRuleCandidates(); track candidate.id) {
-              <generic-checkbox
-                [label]="candidate.name"
-                [disabled]="candidate.blocked"
-                [checked]="ruleSelected(candidate.id)"
-                (checkedChange)="toggleRule(candidate.id, $event)"
-              />
-            }
-            @if (ruleModeApplies()) {
-              <generic-select
-                [label]="'rulesWizard.modeQuestion' | t"
-                [options]="ruleModeOptions()"
-                [(value)]="ruleModeValue"
-              />
-            }
-          </fieldset>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('kind')">
-              {{ 'nodeWizard.back' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="success"
-              (click)="createSection()"
-              [disabled]="!canCreateSection() || saving()"
-            >
-              {{ 'nodeWizard.createSection' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 3: node type -->
-      @if (activeStepId() === 'type') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
-          <generic-radio-group
-            name="node-type"
-            [label]="'nodeWizard.typeLabel' | t"
-            [options]="typeOptions()"
-            [(value)]="nodeTypeValue"
-          />
-          <generic-callout tone="info" [title]="TYPE_LABEL[nodeType()] | t">
-            {{ TYPE_DESCRIPTION[nodeType()] | t }}
-          </generic-callout>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('section')">
-              {{ 'nodeWizard.backSection' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button variant="primary" (click)="goToStep('detail')">
-              {{ 'nodeWizard.nextDetail' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 3: details by node type -->
-      @if (activeStepId() === 'detail') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
-          <!-- Scope of what is created here: the node of this course, not the Motor's challenge. -->
-          <generic-callout tone="info" [title]="'entityEditor.scopeTitle' | t">
-            {{ 'entityEditor.scopeBody' | t }}
-          </generic-callout>
-          <div class="name-help-row">
-            <generic-input
-              [label]="'nodeWizard.name' | t"
-              [placeholder]="'nodeWizard.namePlaceholder' | t"
-              [value]="name()"
-              (valueChange)="onNameInput($event)"
-              [hint]="nameHint()"
-              [error]="nameError()"
-            />
-            <app-help-hint [topic]="help.nodeName" />
-          </div>
-          <generic-textarea
-            [label]="'nodeWizard.descriptionOptional' | t"
-            [placeholder]="'nodeWizard.descriptionPlaceholder' | t"
-            [rows]="2"
-            [(value)]="description"
-          />
-          @if (isTheory()) {
-            @if (canUploadDirectly()) {
-              <div class="theory-source-toggle">
-                <generic-segmented
-                  size="sm"
-                  [label]="'courses.resourcesEditor.type' | t"
-                  [options]="theorySourceOptions()"
-                  [value]="theorySource()"
-                  (valueChange)="onTheorySourceChange($event)"
-                />
-              </div>
-            }
-
-            @if (theorySource() === 'upload' && canUploadDirectly()) {
-              <div class="theory-uploader-panel">
-                @if (uploadedContent(); as uploaded) {
-                  <generic-callout
-                    tone="success"
-                    [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
-                  >
-                    <p>{{ uploaded.fileName || uploaded.title }}</p>
-                  </generic-callout>
-                }
-                <app-section-content-uploader
-                  [publishing]="contentUploading()"
-                  [publishError]="contentUploadError()"
-                  [publishedContent]="uploadedContent()"
-                  (publishRequested)="onContentUploadRequested($event)"
-                />
-              </div>
-            } @else {
-              @switch (materials().status) {
-                @case ('loading') {
-                  <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
-                }
-                @case ('error') {
-                  <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                    {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryMaterials.emit()"
-                    >
-                      {{ 'entityEditor.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @case ('unmatched') {
-                  <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
-                    {{ 'entityEditor.unmatchedBody' | t }}
-                  </generic-callout>
-                }
-                @default {
-                  <generic-select
-                    [label]="'entityEditor.material' | t"
-                    [placeholder]="'entityEditor.materialPlaceholder' | t"
-                    [options]="materialOptions()"
-                    [hint]="materialHint()"
-                    [error]="materialError()"
-                    [(value)]="contentId"
-                  />
-                }
-              }
-            }
-            <generic-checkbox
-              [label]="'nodeWizard.mandatoryLabel' | t"
-              [description]="'nodeWizard.mandatoryHint' | t"
-              [(checked)]="isMandatory"
-            />
-          } @else {
-            @if (challengeCreatedNotice()) {
-              <generic-callout
-                class="created-notice"
-                tone="success"
-                [live]="false"
-                [title]="'entityEditor.challengeCreatedTitle' | t"
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                type="button"
+                [disabled]="index > activeIndex()"
+                [attr.aria-current]="index === activeIndex() ? 'step' : null"
+                (click)="onStepClick(index)"
               >
-                {{ 'entityEditor.challengeCreatedBody' | t }}
-              </generic-callout>
-            }
-            <generic-segmented
-              [label]="'entityEditor.challengeSource' | t"
-              [options]="challengeTabOptions()"
-              [value]="challengeTab()"
-              (valueChange)="setChallengeTab($event)"
-            />
-            @if (challengeTab() === 'new') {
-              <generic-callout
-                tone="info"
-                [live]="false"
-                [title]="'entityEditor.newChallengeTitle' | t"
-              >
-                {{ 'entityEditor.newChallengeBody' | t }}
-                @if (canCreateChallenge()) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    [disabled]="challengeAuthoring()"
-                    (click)="requestNewChallenge()"
-                  >
-                    {{
-                      (challengeAuthoring()
-                        ? 'entityEditor.challengeOpening'
-                        : 'entityEditor.createChallenge'
-                      ) | t
-                    }}
-                  </generic-button>
-                } @else {
-                  <p>{{ 'entityEditor.challengeAuthoringUnavailable' | t }}</p>
-                }
-              </generic-callout>
-            } @else {
-              @switch (challengePoolChoices().status) {
-                @case ('loading') {
-                  <div aria-live="polite" role="status">
-                    <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
-                  </div>
-                }
-                @case ('error') {
-                  <generic-callout
-                    tone="danger"
-                    [live]="false"
-                    [title]="'challengePool.errorTitle' | t"
-                  >
-                    {{ 'challengePool.errorRetry' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @case ('empty') {
-                  <generic-callout
-                    tone="warning"
-                    [live]="false"
-                    [title]="'challengePool.emptyTitle' | t"
-                  >
-                    {{ 'challengePool.emptyBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.reload' | t }}
-                    </generic-button>
-                  </generic-callout>
-                }
-                @default {
-                  <generic-select
-                    [label]="'challengePool.label' | t"
-                    [placeholder]="'challengePool.placeholder' | t"
-                    [options]="challengeOptions()"
-                    [value]="challengeId()"
-                    (valueChange)="onChallengeSelect($event)"
-                    [error]="challengeError()"
-                  />
-                }
-              }
-            }
-            <generic-select
-              [label]="'nodeWizard.difficultyLabel' | t"
-              [options]="difficultyOptions()"
-              [(value)]="difficultyValue"
-            />
-            <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
-              {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
-            </generic-callout>
-            <generic-segmented
-              [label]="'entityEditor.livesPolicy' | t"
-              [options]="livesOptions()"
-              [value]="livesPolicyValue"
-              (valueChange)="livesPolicyValue = $event"
-            />
-            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
-            <generic-checkbox
-              [label]="'nodeWizard.challengeMandatoryLabel' | t"
-              [description]="'nodeWizard.challengeMandatoryHint' | t"
-              [(checked)]="isMandatory"
-            />
+                <span class="tpi-sr-only">{{ step.label }}</span>
+                <span aria-hidden="true">{{ step.label }}</span>
+              </button>
+            </li>
           }
-          <generic-switch
-            [label]="'entityEditor.usesAi' | t"
-            [hint]="usesAiHint()"
-            [disabled]="!aiAllowed()"
-            [(checked)]="usesAi"
-          />
-          <div class="availability">
-            <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
-            <div class="grid-2">
-              <generic-date-time-field
-                [label]="'entityEditor.availableFrom' | t"
-                [hint]="'entityEditor.windowHint' | t"
-                [dateLabel]="'entityEditor.date' | t"
-                [(value)]="availableFromField"
-              />
-              <generic-date-time-field
-                [label]="'entityEditor.availableUntil' | t"
-                [dateLabel]="'entityEditor.date' | t"
-                [min]="availableFromField()"
-                [error]="windowError()"
-                [(value)]="availableUntilField"
+        </ol>
+        <div class="panel-body" [class.editor-body]="activeStepId() === 'detail'">
+          <!-- Step 1: what to create (node or unit) -->
+          @if (activeStepId() === 'kind') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
+              <generic-option-cards
+                density="compact"
+                name="wizard-kind"
+                [label]="'nodeWizard.kindLabel' | t"
+                [options]="kindOptions()"
+                [(value)]="kindValue"
               />
             </div>
-            @if (isChallenge()) {
-              <div class="grid-2">
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [label]="'entityEditor.allowedRetries' | t"
-                  [error]="retriesError()"
-                  [(value)]="allowedRetriesField"
+          }
+
+          <!-- Step 2 (unit): destination unit -->
+          @if (activeStepId() === 'section') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
+              @if (sections().length === 0) {
+                <generic-callout tone="warning" [title]="'nodeWizard.noSectionsTitle' | t">
+                  {{ 'nodeWizard.noSectionsBody' | t }}
+                </generic-callout>
+              } @else {
+                <div genericRadioList class="place" [attr.aria-label]="'nodeWizard.section' | t">
+                  @for (place of places(); track place.section.id) {
+                    <generic-list-item
+                      [style.padding-left]="
+                        'calc(var(--space-2) + ' + place.depth + ' * var(--space-4))'
+                      "
+                      [title]="place.section.name"
+                      [clickable]="true"
+                      [selected]="sectionId() === place.section.id"
+                      (itemClick)="sectionId.set(place.section.id)"
+                    >
+                      <span trailing class="place-count">
+                        {{ 'courseEditor.nodesBadge' | t: { n: place.nodeCount } }}
+                      </span>
+                    </generic-list-item>
+                  }
+                </div>
+                <!-- Where the node goes: asked with the unit, the student walks it in this order -->
+                @if (sectionId() && !isSubsection()) {
+                  @if (unitNodes().length === 0) {
+                    <p class="field-hint">
+                      {{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}
+                    </p>
+                  } @else {
+                    <generic-select
+                      [label]="'nodeWizard.position' | t: { unit: sectionName() }"
+                      [hint]="'nodeWizard.positionHint' | t"
+                      [options]="positionOptions()"
+                      [(value)]="position"
+                    />
+                  }
+                }
+              }
+            </div>
+          }
+
+          <!-- Step 2 (unit): unit details -->
+          @if (activeStepId() === 'sectionForm') {
+            <div class="pane">
+              <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
+              <generic-input
+                [label]="'nodeWizard.sectionName' | t"
+                [placeholder]="'nodeWizard.sectionNamePlaceholder' | t"
+                [(value)]="newSectionName"
+                [error]="sectionNameError()"
+              />
+              @if (!isSubsection()) {
+                <generic-textarea
+                  [label]="'nodeWizard.sectionDescription' | t"
+                  [placeholder]="'nodeWizard.sectionDescriptionPlaceholder' | t"
+                  [rows]="2"
+                  [(value)]="newSectionDescription"
+                />
+                <generic-select
+                  [label]="'nodeWizard.sectionBiome' | t"
+                  [options]="biomeOptions()"
+                  [(value)]="sectionBiomeValue"
                 />
                 <generic-input
+                  [label]="'nodeWizard.sectionXp' | t"
                   type="number"
                   inputmode="numeric"
-                  [label]="'entityEditor.timeLimit' | t"
-                  [error]="timeLimitError()"
-                  [(value)]="timeLimitField"
+                  [(value)]="sectionXpValue"
                 />
+                @if (sections().length > 0) {
+                  <generic-select
+                    [label]="'nodeWizard.sectionPosition' | t"
+                    [hint]="'nodeWizard.sectionPositionHint' | t"
+                    [options]="sectionPositionOptions()"
+                    [(value)]="sectionPositionValue"
+                  />
+                }
+                <fieldset class="rules-field">
+                  <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
+                  <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
+                  @for (candidate of sectionRuleCandidates(); track candidate.id) {
+                    <generic-checkbox
+                      [label]="candidate.name"
+                      [disabled]="candidate.blocked"
+                      [checked]="ruleSelected(candidate.id)"
+                      (checkedChange)="toggleRule(candidate.id, $event)"
+                    />
+                  }
+                  @if (ruleModeApplies()) {
+                    <generic-select
+                      [label]="'rulesWizard.modeQuestion' | t"
+                      [options]="ruleModeOptions()"
+                      [(value)]="ruleModeValue"
+                    />
+                  }
+                </fieldset>
+              }
+            </div>
+          }
+
+          @if (activeStepId() === 'detail') {
+            <ng-container [ngTemplateOutlet]="detailEditor" />
+          }
+        </div>
+        @if (activeStepId() !== 'detail') {
+          <footer class="panel-foot">
+            @if (activeStepId() === 'kind') {
+              <div class="actions">
+                <generic-button variant="quiet" (click)="cancelled.emit()">
+                  {{ 'common.actions.close' | t }}
+                </generic-button>
+                <span class="spacer"></span>
+                <generic-button variant="primary" (click)="advanceFromKind()">
+                  {{ 'nodeWizard.next' | t }}
+                </generic-button>
               </div>
             }
-          </div>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('type')">
-              {{ 'nodeWizard.backType' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep('prerequisites')"
-              [disabled]="!canLeaveDetail()"
-            >
-              {{ 'nodeWizard.nextPrerequisites' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
+            @if (activeStepId() === 'section') {
+              <div class="actions">
+                <generic-button variant="quiet" (click)="goToStep('kind')">
+                  {{ 'nodeWizard.back' | t }}
+                </generic-button>
+                <span class="spacer"></span>
+                <generic-button
+                  variant="primary"
+                  (click)="advanceFromLocation()"
+                  [disabled]="!canLeaveSection()"
+                >
+                  {{ 'nodeWizard.next' | t }}
+                </generic-button>
+              </div>
+            }
+            @if (activeStepId() === 'sectionForm') {
+              <div class="actions">
+                <generic-button variant="quiet" (click)="goToStep('kind')">
+                  {{ 'nodeWizard.back' | t }}
+                </generic-button>
+                <span class="spacer"></span>
+                <generic-button
+                  variant="primary"
+                  (click)="createSection()"
+                  [disabled]="!canCreateSection() || saving()"
+                >
+                  {{ 'nodeWizard.createSection' | t }}
+                </generic-button>
+              </div>
+            }
+          </footer>
+        }
+      </div>
+    </ng-template>
+    <ng-template #detailEditor>
+      <app-entity-editor-dialog
+        [presentation]="presentation() === 'editor' ? 'drawer' : 'inline'"
+        kind="node"
+        [heading]="
+          (nodeType() === 'theory'
+            ? 'roadmapNodes.newContentHeading'
+            : 'roadmapNodes.newChallengeHeading'
+          ) | t
+        "
+        [isNew]="true"
+        [saving]="saving()"
+        [initialNodeType]="nodeType()"
+        [hideNodeType]="true"
+        [lockChallengeType]="true"
+        [initialTitle]="initialDraft()?.name ?? ''"
+        [initialDescription]="initialDraft()?.description ?? ''"
+        [initialChallengeId]="initialDraft()?.challengeId ?? ''"
+        [initialChallengeTitle]="initialDraft()?.challengeTitle ?? ''"
+        [initialChallengeCreatedNotice]="initialDraft()?.challengeCreatedNotice ?? false"
+        [initialContentId]="initialDraft()?.contentId || undefined"
+        [initialDifficulty]="initialDraft()?.difficulty"
+        [initialIconKey]="initialDraft()?.iconKey"
+        [initialItemEffects]="initialDraft()?.allowedItemEffects"
+        [initialIsMandatory]="initialDraft()?.isMandatory ?? true"
+        [initialLivesPolicy]="initialDraft()?.livesPolicy ?? 'STANDARD'"
+        [initialAvailable]="initialDraft()?.available ?? true"
+        [initialUsesAi]="initialDraft()?.usesAi ?? null"
+        [initialAiRoles]="initialDraft()?.aiRoles"
+        [initialAvailableFrom]="localDateTimeToIso(initialDraft()?.availableFromField ?? '')"
+        [initialAvailableUntil]="localDateTimeToIso(initialDraft()?.availableUntilField ?? '')"
+        [initialAllowedRetries]="countOf(initialDraft()?.allowedRetriesField ?? '') ?? undefined"
+        [initialTimeLimitMinutes]="countOf(initialDraft()?.timeLimitField ?? '') ?? undefined"
+        [initialRule]="initialDraft()?.rule ?? prerequisiteRule()"
+        [initialRuleIds]="editorInitialRuleIds()"
+        [initialRuleMode]="initialDraft()?.ruleMode ?? 'AND'"
+        [ruleOptions]="editorRuleOptions()"
+        [materials]="materials()"
+        [challengePool]="challengePool()"
+        [canCreateChallenge]="canCreateChallenge()"
+        [challengeAuthoring]="challengeAuthoring()"
+        [aiEnabled]="aiEnabled()"
+        [difficultyOptionsInput]="difficultyOptionsInput()"
+        [maxRetries]="maxRetries()"
+        [defaultExamTimeLimitMinutes]="defaultExamTimeLimitMinutes()"
+        [canAddResource]="
+          !!courseCohortId() && (!requireLinkedCourseSection() || !!effectiveCourseSectionId())
+        "
+        [courseCohortId]="courseCohortId() || null"
+        [courseSectionId]="effectiveCourseSectionId() || undefined"
+        (cancelled)="cancelled.emit()"
+        (saveResult)="saveEditorResult($event)"
+        (createChallenge)="authorEditorChallenge($event)"
+        (retryMaterials)="retryMaterials.emit()"
+        (retryChallengePool)="retryChallengePool.emit()"
+        (resourceUploaded)="retryMaterials.emit()"
+      />
+    </ng-template>
 
-      <!-- Paso 5: prerrequisitos del nodo nuevo -->
-      @if (activeStepId() === 'prerequisites') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.prerequisites.title' | t: { name: newNodeName() } }}</h3>
-          @if (prerequisiteCanvas(); as canvas) {
-            <app-prerequisites-step [canvas]="canvas" [(draft)]="prerequisiteDraftValue" />
-          } @else {
-            <generic-callout
-              tone="info"
-              [live]="false"
-              [title]="'requirementsPicker.noneTitle' | t"
-            >
-              {{ 'nodeWizard.prerequisites.noneBody' | t }}
-            </generic-callout>
-          }
-          @if (prerequisitesBlocked()) {
-            <generic-callout
-              tone="danger"
-              [live]="false"
-              [title]="'nodeWizard.prerequisites.blockedTitle' | t"
-            >
-              {{ prerequisitesBlocked() }}
-            </generic-callout>
-          }
-          <p class="tpi-sr-only" aria-live="polite">{{ prerequisitesBlocked() }}</p>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('detail')">
-              {{ 'nodeWizard.backDetail' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="primary"
-              (click)="goToStep('review')"
-              [disabled]="!canCreate()"
-            >
-              {{ 'nodeWizard.nextReview' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Step 4: review and save -->
-      @if (activeStepId() === 'review') {
-        <div class="pane">
-          <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
-          <generic-card padding="md">
-            <dl class="review">
-              <div>
-                <dt>{{ 'nodeWizard.reviewSection' | t }}</dt>
-                <dd>{{ sectionName() }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'nodeWizard.reviewType' | t }}</dt>
-                <dd>{{ TYPE_LABEL[nodeType()] | t }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'nodeWizard.reviewName' | t }}</dt>
-                <dd>{{ name().trim() }}</dd>
-              </div>
-              @if (description().trim()) {
-                <div>
-                  <dt>{{ 'nodeWizard.reviewDescription' | t }}</dt>
-                  <dd>{{ description().trim() }}</dd>
-                </div>
-              }
-              @if (isTheory()) {
-                <div>
-                  <dt>{{ 'nodeWizard.reviewMaterial' | t }}</dt>
-                  <dd>{{ materialTitle() }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
-                  <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
-                </div>
-              } @else {
-                <div>
-                  <dt>{{ 'nodeWizard.reviewChallenge' | t }}</dt>
-                  <dd>{{ challengeTitle() }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'nodeWizard.reviewDifficulty' | t }}</dt>
-                  <dd>
-                    {{
-                      'nodeWizard.reviewDifficultyValue'
-                        | t: { label: difficultyLabel(difficulty()), xp: xpPreview() }
-                    }}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
-                  <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
-                </div>
-              }
-              <div>
-                <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
-                <dd>{{ positionLabel() }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'graphEditor.rule.unlocksWith' | t }}</dt>
-                <dd>{{ prerequisiteSummary() || ('requirementsPicker.summaryEmpty' | t) }}</dd>
-              </div>
-            </dl>
-          </generic-card>
-          @if (!canCreate()) {
-            <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
-              {{ prerequisitesBlocked() || ('nodeWizard.missingBody' | t) }}
-            </generic-callout>
-          }
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('prerequisites')">
-              {{ 'nodeWizard.backPrerequisites' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button
-              variant="success"
-              (click)="create()"
-              [disabled]="!canCreate() || saving()"
-            >
-              {{ 'nodeWizard.create' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-    </generic-drawer>
+    <generic-confirm-modal
+      [destructive]="true"
+      [open]="discardConfirmationOpen()"
+      [title]="'nodeWizard.discard.title' | t"
+      [message]="'nodeWizard.discard.message' | t"
+      [confirmLabel]="'nodeWizard.discard.confirm' | t"
+      [cancelLabel]="'nodeWizard.discard.cancel' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmationOpen.set(false)"
+    />
   `,
   styleUrl: './node-creation-wizard.component.css',
 })
 export class NodeCreationWizardComponent implements OnInit {
-  protected readonly help = ROADMAP_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
@@ -799,6 +533,7 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
   readonly courseCohortId = input<string>('');
   readonly courseSectionId = input<string>('');
+  readonly requireLinkedCourseSection = input(false);
   readonly contentUploading = input(false);
   readonly contentUploadError = input<string | null>(null);
   readonly uploadedContent = input<CourseContent | null>(null);
@@ -808,13 +543,35 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly sections = input.required<Section[]>();
 
   /** Preselected unit (the one that opened the assistant). */
+  /** `editor`: only the shared editor drawer, for a node whose type and unit are already known. */
+  readonly presentation = input<'drawer' | 'inline' | 'editor'>('drawer');
+  /** Kind picked outside (a node type, `section` or `subsection`): skips the first step. */
+  readonly initialKind = input('');
   readonly initialSectionId = input<string>('');
+  readonly initialPrerequisiteId = input<string>('');
+  readonly initialPrerequisiteKind = input<'node' | 'section'>('node');
+  readonly contextPrerequisiteId = computed(() =>
+    this.initialDraft()
+      ? (this.initialDraft()?.prerequisiteId ?? '')
+      : this.initialPrerequisiteId(),
+  );
+  readonly contextPrerequisiteKind = computed(() =>
+    this.initialDraft()
+      ? (this.initialDraft()?.prerequisiteKind ?? 'node')
+      : this.initialPrerequisiteKind(),
+  );
+  readonly initialSectionRequired = signal(true);
+  readonly initialSectionName = computed(
+    () =>
+      withSubsections(this.sections()).find(section => section.id === this.contextPrerequisiteId())
+        ?.name ?? this.contextPrerequisiteId(),
+  );
+  readonly allowSectionCreation = input(true);
   readonly initialDraft = input<NodeWizardDraft | null>(null);
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
   readonly createChallenge = output<NodeWizardDraft>();
   readonly challengeTab = signal<'existing' | 'new'>('existing');
-  readonly challengeCreatedNotice = signal(false);
   readonly available = signal(true);
   readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -825,15 +582,7 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') {
-      this.challengeTab.set(value);
-      if (value === 'new') this.challengeCreatedNotice.set(false);
-    }
-  }
-
-  onChallengeSelect(id: string): void {
-    this.challengeId.set(id);
-    this.challengeCreatedNotice.set(false);
+    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
   }
 
   private lastHandledChallengeId = '';
@@ -890,7 +639,15 @@ export class NodeCreationWizardComponent implements OnInit {
       !this.sectionId()
     )
       return;
+    const prerequisiteId = this.contextPrerequisiteId();
+    const prerequisiteKind = this.contextPrerequisiteKind();
+    const kept =
+      prerequisiteId &&
+      (prerequisiteKind === 'section'
+        ? this.initialSectionRequired()
+        : draftLeafIds(this.prerequisiteDraft()).includes(prerequisiteId));
     this.createChallenge.emit({
+      ...(kept ? { prerequisiteId, prerequisiteKind } : {}),
       sectionId: this.sectionId(),
       nodeType: this.nodeType(),
       position: this.position(),
@@ -925,8 +682,8 @@ export class NodeCreationWizardComponent implements OnInit {
     this.lastHandledChallengeId = draft.challengeId;
     this.difficulty.set(toNodeDifficulty(draft.difficulty));
     this.isMandatory.set(draft.isMandatory);
-    this.livesPolicy.set(draft.livesPolicy);
-    this.usesAi.set(draft.usesAi);
+    this.livesPolicy.set(draft.livesPolicy === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+    this.usesAi.set(draft.usesAi ?? null);
     this.available.set(draft.available);
     this.availableFromField.set(draft.availableFromField);
     this.availableUntilField.set(draft.availableUntilField);
@@ -934,8 +691,13 @@ export class NodeCreationWizardComponent implements OnInit {
     this.timeLimitField.set(draft.timeLimitField);
     this.ruleIds.set([...draft.ruleIds]);
     this.ruleMode.set(draft.ruleMode);
+    if (draft.prerequisiteId && (draft.prerequisiteKind ?? 'node') === 'node') {
+      this.editedPrerequisites.set({
+        ...emptyRequirementDraft(),
+        operands: [requirementLeaf(draft.prerequisiteId)],
+      });
+    }
     this.challengeTab.set('existing');
-    this.challengeCreatedNotice.set(draft.challengeCreatedNotice ?? false);
     this.activeStep.set('detail');
   }
 
@@ -996,6 +758,10 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** What the assistant creates: a node of a unit, or a whole unit (section). */
   readonly kind = signal<WizardKind>('node');
+  readonly isSubsection = signal(false);
+  readonly subsectionCompleted = output<{ parentId: string; name: string }>();
+  protected readonly localDateTimeToIso = localDateTimeToIso;
+  protected readonly countOf = countOf;
   /** Unit form (when `kind` is 'section'): name, description, biome, order and its unit rules. */
   readonly newSectionName = signal('');
   readonly newSectionDescription = signal('');
@@ -1027,8 +793,12 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isMandatory = signal(true);
   /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
   readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
-  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
-  readonly usesAi = signal(false);
+  /**
+   * Whether the new node uses the platform AI: `null` is the untouched default and means the node
+   * sets no override, so the challenge's own setting decides. `create()` forces `null` while the
+   * course has the AI disabled, so such a course cannot pin the node off for good.
+   */
+  readonly usesAi = signal<boolean | null>(null);
   /**
    * Availability window and challenge limits, as the node editor asks them (T-41.2). A new node is
    * available from today; emptying the field leaves it without a start bound.
@@ -1090,28 +860,116 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Options of the first step: create a node or a unit. */
   readonly kindOptions = computed(() => {
     this.i18n.lang();
+    const nodeOptions = CREATABLE_NODE_TYPES.map(type => ({
+      value: type,
+      title: this.i18n.t(TYPE_LABEL[type]),
+      description: this.i18n.t(TYPE_DESCRIPTION[type]),
+      icon: 'book' as const,
+    }));
     return [
-      {
-        value: 'node',
-        label: this.i18n.t('nodeWizard.kind.node'),
-        description: this.i18n.t('nodeWizard.kindDesc.node'),
-      },
-      {
-        value: 'section',
-        label: this.i18n.t('nodeWizard.kind.section'),
-        description: this.i18n.t('nodeWizard.kindDesc.section'),
-      },
+      ...nodeOptions,
+      ...(this.presentation() === 'inline' && this.sections().length
+        ? [
+            {
+              value: 'subsection',
+              title: this.i18n.t('nodeWizard.kind.subsection'),
+              icon: 'folder' as const,
+            },
+          ]
+        : []),
+      ...(this.allowSectionCreation()
+        ? [
+            {
+              value: 'section',
+              title: this.i18n.t('nodeWizard.kind.section'),
+              icon: 'folder' as const,
+            },
+          ]
+        : []),
     ];
   });
 
   /** String bridge of the kind radio with the union. */
   get kindValue(): string {
-    return this.kind();
+    return this.isSubsection()
+      ? 'subsection'
+      : this.kind() === 'section'
+        ? 'section'
+        : this.nodeType();
   }
   set kindValue(value: string | undefined) {
-    if (value !== 'node' && value !== 'section') return;
-    if (value !== this.kind()) this.activeStep.set('kind');
-    this.kind.set(value);
+    this.isSubsection.set(value === 'subsection');
+    if (value === 'section' || value === 'subsection') this.kind.set('section');
+    else if (isCreatableNodeType(value)) {
+      this.kind.set('node');
+      this.nodeType.set(value);
+    }
+  }
+
+  advanceFromKind(): void {
+    if (this.isSubsection()) this.activeStep.set(this.sectionId() ? 'sectionForm' : 'section');
+    else if (this.kind() === 'section') this.activeStep.set('sectionForm');
+    else this.activeStep.set(this.sectionId() ? 'detail' : 'section');
+  }
+
+  advanceFromLocation(): void {
+    this.activeStep.set(this.isSubsection() ? 'sectionForm' : 'detail');
+  }
+
+  readonly editorInitialRuleIds = computed(() =>
+    ruleLeavesTyped(this.initialDraft()?.rule ?? this.prerequisiteRule(), 'node').map(
+      leaf => leaf.id,
+    ),
+  );
+
+  readonly editorRuleOptions = computed(() =>
+    prerequisiteOptionsForNewNode(this.sections(), this.connections(), this.sectionId()),
+  );
+
+  saveEditorResult(result: EditorResult): void {
+    if (this.saving()) return;
+    this.completed.emit(
+      nodeResultFromEditor(
+        result,
+        this.sectionId(),
+        this.effectivePosition(),
+        this.prerequisiteRule(),
+      ),
+    );
+  }
+
+  authorEditorChallenge(result: EditorResult): void {
+    if (!this.canCreateChallenge() || this.challengeAuthoring() || this.saving()) return;
+    this.createChallenge.emit({
+      sectionId: this.sectionId(),
+      nodeType: result.nodeType ?? this.nodeType(),
+      position: this.effectivePosition(),
+      name: result.title,
+      description: result.description,
+      contentId: result.contentId ?? '',
+      challengeId: result.challengeId ?? '',
+      difficulty: result.difficulty ?? 'MEDIUM',
+      isMandatory: result.isMandatory ?? true,
+      livesPolicy: result.livesPolicy ?? 'STANDARD',
+      usesAi: result.usesAi ?? null,
+      aiRoles: result.aiRoles,
+      available: result.available ?? true,
+      availableFromField: isoToLocalDateTime(result.availableFrom),
+      availableUntilField: isoToLocalDateTime(result.availableUntil),
+      allowedRetriesField: result.allowedRetries == null ? '' : String(result.allowedRetries),
+      timeLimitField: result.timeLimitMinutes == null ? '' : String(result.timeLimitMinutes),
+      iconKey: result.iconKey,
+      allowedItemEffects: result.allowedItemEffects,
+      ruleIds: result.ruleIds ?? [],
+      ruleMode: result.ruleMode ?? 'AND',
+      rule: result.rule,
+      ...(this.contextPrerequisiteId()
+        ? {
+            prerequisiteId: this.contextPrerequisiteId(),
+            prerequisiteKind: this.contextPrerequisiteKind(),
+          }
+        : {}),
+    });
   }
 
   /** Biomes the new unit can choose, with their icon. */
@@ -1119,7 +977,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
       value: biome,
-      label: `${BIOME_LABEL[biome].icon} ${this.i18n.t(BIOME_LABEL[biome].label)}`,
+      label: this.i18n.t(BIOME_LABEL[biome].label),
     }));
   });
 
@@ -1222,12 +1080,31 @@ export class NodeCreationWizardComponent implements OnInit {
     return length >= NAME_MIN && length <= NAME_MAX;
   });
 
+  readonly places = computed(() => {
+    const flatten = (
+      sections: readonly Section[],
+      depth: number,
+    ): { section: Section; depth: number; nodeCount: number }[] =>
+      sections.flatMap(section => [
+        {
+          section,
+          depth,
+          nodeCount: withSubsections([section]).reduce(
+            (count, item) => count + insertionNodesOf(item).length,
+            0,
+          ),
+        },
+        ...flatten(section.subsections ?? [], depth + 1),
+      ]);
+    return flatten(this.sections(), 0);
+  });
+
   readonly sectionOptions = computed(() =>
-    this.sections().map(s => ({ value: s.id, label: s.name })),
+    withSubsections(this.sections()).map(s => ({ value: s.id, label: s.name })),
   );
 
   readonly sectionName = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.name ?? '—',
+    () => withSubsections(this.sections()).find(s => s.id === this.sectionId())?.name ?? '—',
   );
 
   /** Positions the assistant offers: start, after each existing node, or the end of the unit. */
@@ -1250,7 +1127,7 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Nodes already in the chosen unit, in the order the student walks them. */
   readonly unitNodes = computed(() =>
-    insertionNodesOf(this.sections().find(s => s.id === this.sectionId())),
+    insertionNodesOf(withSubsections(this.sections()).find(s => s.id === this.sectionId())),
   );
 
   /**
@@ -1294,10 +1171,7 @@ export class NodeCreationWizardComponent implements OnInit {
   set nodeTypeValue(value: string | undefined) {
     if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
-      if (value !== this.nodeType()) {
-        this.challengeId.set('');
-        this.challengeCreatedNotice.set(false);
-      }
+      if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);
       if (value === 'boss') {
         this.livesPolicy.set('STANDARD');
@@ -1316,13 +1190,31 @@ export class NodeCreationWizardComponent implements OnInit {
   private readonly selectUploadedContent = effect(() => {
     const content = this.uploadedContent();
     if (!content) return;
+    const wrongSection =
+      this.requireLinkedCourseSection() &&
+      content.courseSectionId !== this.effectiveCourseSectionId();
     untracked(() => {
+      if (wrongSection) {
+        if (this.contentId() === content.id) this.contentId.set('');
+        return;
+      }
       this.contentId.set(content.id);
       if (!this.name().trim()) this.name.set(content.title);
     });
   });
 
-  readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
+  readonly effectiveCourseSectionId = computed(() => {
+    if (!this.requireLinkedCourseSection()) return this.courseSectionId() || this.sectionId();
+    const find = (sections: readonly Section[]): string => {
+      for (const section of sections) {
+        if (section.id === this.sectionId()) return section.courseSectionId ?? '';
+        const nested = find(section.subsections ?? []);
+        if (nested) return nested;
+      }
+      return '';
+    };
+    return find(this.sections());
+  });
   readonly canUploadDirectly = computed(
     () => !!this.courseCohortId() && !!this.effectiveCourseSectionId(),
   );
@@ -1450,9 +1342,6 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly poolNotice = computed(() => {
     this.i18n.lang();
     if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
-    if (this.challengeCreatedNotice()) {
-      return `${this.i18n.t('entityEditor.challengeCreatedTitle')} ${this.i18n.t('entityEditor.challengeCreatedBody')}`;
-    }
     switch (this.challengePoolChoices().status) {
       case 'error':
         return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
@@ -1505,12 +1394,16 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
   });
 
-  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  /** Label of a PAR-01 key: base keys share the challenge labels, custom ones read as saved. */
   difficultyLabel(key: string): string {
     const normalized =
       key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
     const base: readonly string[] = BASE_DIFFICULTIES;
-    if (base.includes(normalized)) return this.i18n.t(`nodeWizard.difficulty.${normalized}`);
+    if (base.includes(normalized)) {
+      const challengeKey =
+        normalized === 'easy' ? 'BASIC' : normalized === 'hard' ? 'ADVANCED' : 'MEDIUM';
+      return this.i18n.t(`teacherCatalog.difficulties.${challengeKey}`);
+    }
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
@@ -1613,9 +1506,13 @@ export class NodeCreationWizardComponent implements OnInit {
       }
       return [...activities.slice(0, index), stand, ...activities.slice(index)];
     };
-    const sections = this.sections().map(section =>
-      section.id === sectionId ? { ...section, activities: place(section.activities) } : section,
-    );
+    const placeInSection = (items: readonly Section[]): Section[] =>
+      items.map(section => ({
+        ...section,
+        activities: section.id === sectionId ? place(section.activities) : section.activities,
+        subsections: placeInSection(section.subsections ?? []),
+      }));
+    const sections = placeInSection(this.sections());
     return requirementCanvasOf(sections, 'node', NEW_NODE_ID, this.connections());
   });
 
@@ -1625,27 +1522,12 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /**
-   * The rule the step starts from while the teacher has not touched it: the node before the new
-   * one, as the unit order would chain it, when the policy allows it; otherwise nothing.
+   * The rule the step starts from while the teacher has not touched it: empty, so a new node opens
+   * as soon as it exists. The teacher adds the prerequisites it needs.
    */
-  private readonly defaultPrerequisiteDraft = computed<RequirementDraft>(() => {
-    const nodes = this.unitNodes();
-    const position = this.effectivePosition();
-    const previous =
-      position === '__start'
-        ? undefined
-        : position === '__end'
-          ? nodes.at(-1)
-          : nodes.find(node => node.id === position);
-    const verdictOf = this.prerequisiteVerdictOf();
-    if (!previous || !verdictOf?.(previous.id).allowed) return emptyRequirementDraft();
-    return { ...emptyRequirementDraft(), operands: [requirementLeaf(previous.id)] };
-  });
-
-  /** What the teacher built; `null` while the step still shows the default. */
   private readonly editedPrerequisites = signal<RequirementDraft | null>(null);
   readonly prerequisiteDraft = computed(
-    () => this.editedPrerequisites() ?? this.defaultPrerequisiteDraft(),
+    () => this.editedPrerequisites() ?? emptyRequirementDraft(),
   );
 
   /** Two-way bridge of the step with the draft: any edit makes it the teacher's own. */
@@ -1656,10 +1538,47 @@ export class NodeCreationWizardComponent implements OnInit {
     this.editedPrerequisites.set(draft);
   }
 
+  private readonly initialSectionVerdict = computed(() => {
+    const prerequisite = this.contextPrerequisiteId();
+    const sectionId = this.sectionId();
+    if (
+      !this.initialSectionRequired() ||
+      this.contextPrerequisiteKind() !== 'section' ||
+      !prerequisite ||
+      !sectionId
+    )
+      return null;
+    const insert = (sections: readonly Section[]): Section[] =>
+      sections.map(section => ({
+        ...section,
+        activities:
+          section.id === sectionId
+            ? [
+                ...section.activities,
+                {
+                  id: NEW_NODE_ID,
+                  name: this.newNodeName(),
+                  type: this.nodeType(),
+                  isMandatory: this.isMandatory(),
+                  positionX: 0,
+                  positionY: 0,
+                },
+              ]
+            : section.activities,
+        subsections: insert(section.subsections ?? []),
+      }));
+    return prerequisitePolicy(insert(this.sections()), this.connections())(
+      { id: NEW_NODE_ID, kind: 'node' },
+      { id: prerequisite, kind: 'section' },
+    );
+  });
+
   /** Why the rule cannot be saved yet, in words; empty when it can. */
   readonly prerequisitesBlocked = computed(() => {
     this.i18n.lang();
     const draft = this.prerequisiteDraft();
+    if (this.initialSectionVerdict() && !this.initialSectionVerdict()?.allowed)
+      return this.i18n.t('requirementsPicker.invalidBlock');
     if (invalidMinXpGroupIds(draft).length > 0) return this.i18n.t('requirementsPicker.xpInvalid');
     const verdictOf = this.prerequisiteVerdictOf();
     if (verdictOf && invalidDraftLeafIds(draft, verdictOf).length > 0) {
@@ -1674,7 +1593,16 @@ export class NodeCreationWizardComponent implements OnInit {
     const order = new Map(
       canvas ? requirementItemsOf(canvas).map(item => [item.id, item.index]) : [],
     );
-    return draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
+    const rule = draftToRule(this.prerequisiteDraft(), id => order.get(id) ?? 0);
+    const prerequisite = this.contextPrerequisiteId();
+    return this.initialSectionRequired() &&
+      this.contextPrerequisiteKind() === 'section' &&
+      prerequisite
+      ? {
+          ...rule,
+          operands: [...rule.operands, { elementId: prerequisite, elementType: 'SECTION' }],
+        }
+      : rule;
   });
 
   /** «Se desbloquea con», for the review step. */
@@ -1684,11 +1612,19 @@ export class NodeCreationWizardComponent implements OnInit {
     const names = new Map(
       canvas ? requirementItemsOf(canvas).map(item => [item.id, item.name]) : [],
     );
-    return requirementSummary(this.prerequisiteDraft(), id => names.get(id) ?? id, {
+    const summary = requirementSummary(this.prerequisiteDraft(), id => names.get(id) ?? id, {
       and: this.i18n.t('rulesWizard.group.and'),
       or: this.i18n.t('rulesWizard.group.or'),
       xp: minXp => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
     });
+    if (this.contextPrerequisiteKind() !== 'section' || !this.contextPrerequisiteId())
+      return summary;
+    const section = withSubsections(this.sections()).find(
+      item => item.id === this.contextPrerequisiteId(),
+    );
+    return [summary, section?.name ?? this.contextPrerequisiteId()]
+      .filter(Boolean)
+      .join(` ${this.i18n.t('rulesWizard.group.and')} `);
   });
 
   readonly canCreate = computed(
@@ -1702,6 +1638,78 @@ export class NodeCreationWizardComponent implements OnInit {
   ngOnInit(): void {
     if (!this.initialDraft() && this.initialSectionId())
       this.sectionId.set(this.initialSectionId());
+    const initialKind = this.initialKind();
+    if (initialKind && !this.initialDraft()) {
+      this.kindValue = initialKind;
+      this.advanceFromKind();
+    }
+    const prerequisite = this.contextPrerequisiteId();
+    if (prerequisite && this.contextPrerequisiteKind() === 'node' && !this.initialDraft()) {
+      this.editedPrerequisites.set({
+        ...emptyRequirementDraft(),
+        operands: [requirementLeaf(prerequisite)],
+      });
+    }
+    // A restored draft is the teacher's work: closing asks. Otherwise the defaults settle first (the
+    // difficulty effect turns «MEDIUM» into a key PAR-01 offers), so the baseline waits for the
+    // first render; taken here, an untouched assistant would read as changed.
+    if (this.initialDraft()) this.baseline.set('');
+    else afterNextRender(() => this.baseline.set(this.fingerprint()), { injector: this.injector });
+  }
+
+  private readonly injector = inject(Injector);
+  /** What the assistant held once its defaults settled; null until then, '' with a draft. */
+  private readonly baseline = signal<string | null>(null);
+  /** Something was chosen or typed: closing the assistant asks before discarding it. */
+  readonly dirty = computed(() => {
+    const baseline = this.baseline();
+    return baseline !== null && baseline !== this.fingerprint();
+  });
+  readonly discardConfirmationOpen = signal(false);
+
+  /** X, Escape, the backdrop: with something chosen or typed it asks first; while saving it waits. */
+  requestCancel(): void {
+    if (this.saving()) return;
+    if (this.dirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmationOpen.set(false);
+    this.cancelled.emit();
+  }
+
+  /** The node or unit as far as it was filled in; the unit it goes to is not a choice of its own. */
+  private fingerprint(): string {
+    return JSON.stringify([
+      this.kind(),
+      this.nodeType(),
+      this.position(),
+      this.name(),
+      this.description(),
+      this.contentId(),
+      this.challengeId(),
+      this.difficulty(),
+      this.isMandatory(),
+      this.livesPolicy(),
+      this.usesAi(),
+      this.available(),
+      this.availableFromField(),
+      this.availableUntilField(),
+      this.allowedRetriesField(),
+      this.timeLimitField(),
+      this.ruleIds(),
+      this.ruleMode(),
+      this.editedPrerequisites(),
+      this.newSectionName(),
+      this.newSectionDescription(),
+      this.sectionBiome(),
+      this.sectionXp(),
+      this.sectionPosition(),
+    ]);
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */
@@ -1738,6 +1746,14 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Emits the unit (section) to create, when the assistant is in section mode. */
   createSection(): void {
     if (!this.canCreateSection() || this.saving()) return;
+    if (this.isSubsection()) {
+      // TODO: subsection description, biome and rules depend on backend support (T-23).
+      this.subsectionCompleted.emit({
+        parentId: this.sectionId(),
+        name: this.newSectionName().trim(),
+      });
+      return;
+    }
     this.sectionCompleted.emit({
       section: {
         name: this.newSectionName().trim(),
@@ -1772,8 +1788,12 @@ export class NodeCreationWizardComponent implements OnInit {
         : this.nodeType() === 'boss'
           ? 'STANDARD'
           : this.livesPolicy(),
-      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      // The AI flag is saved on its own endpoint by the store; a course with the AI off leaves the
+      // decision to the challenge (`null`) instead of pinning the node off for good. A theoretical
+      // challenge sends no AI field: its correction is configured per open-answer question.
+      ...(type === 'practical-challenge' || type === 'boss'
+        ? { usesAi: this.aiAllowed() ? this.usesAi() : null }
+        : {}),
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,

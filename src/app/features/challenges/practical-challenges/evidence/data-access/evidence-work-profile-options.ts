@@ -8,12 +8,18 @@ export interface WorkProfileLabels {
   readonly paste: string;
   readonly insertion: string;
   readonly absence: string;
+  /** Hour and minute of an instant, in the regional format of the user. */
+  readonly time: (atMs: number) => string;
 }
 
+const MIN_BUBBLE = 12;
+const MAX_BUBBLE = 44;
+
 /**
- * The code of the attempt as a running line count over time, with each paste and block inserted at once
- * marked by a vertical line and each absence from the app shaded. The marks and the shading are also
- * listed as text next to the chart, so nothing is readable by color alone.
+ * The code of the attempt as an area that grows over time. Each paste and each block inserted at once is a
+ * bubble on the area, as big as the lines it brought, so a single huge paste stands out from the typing; each
+ * absence from the app is a shaded band. The marks and the bands are also listed as text next to the chart,
+ * so nothing is readable by color alone.
  */
 export function workProfileOptions(
   points: readonly CodePoint[],
@@ -22,51 +28,116 @@ export function workProfileOptions(
   labels: WorkProfileLabels,
 ): EChartsOption {
   const lastMs = points.length ? points[points.length - 1].atMs : 0;
+  const instants = lastPerInstant(points);
+  const biggest = Math.max(1, ...insertions.map(mark => mark.lines ?? 0));
   return {
     animation: false,
-    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+    grid: { left: 8, right: 24, top: 24, bottom: 8, containLabel: true },
     tooltip: {
       trigger: 'axis',
       confine: true,
+      formatter: (params: unknown): string => {
+        const first = (Array.isArray(params) ? params[0] : params) as { value: number[] };
+        const point = instants[Math.round(first.value[0])];
+        return point ? `${clock(point.atMs, labels.time)}<br/>${labels.lines}: ${point.lines}` : '';
+      },
       backgroundColor: 'var(--tpi-surface)',
       borderColor: 'var(--tpi-border)',
       textStyle: { color: 'var(--tpi-text)' },
     },
-    xAxis: { type: 'time', axisLabel: { color: 'var(--tpi-text-secondary)' } },
+    // The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a
+    // block that arrives at once is a steep climb. The time of each change is on the labels and the tooltip.
+    xAxis: {
+      type: 'value',
+      min: 0,
+      max: Math.max(1, instants.length - 1),
+      minInterval: 1,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { show: false },
+      axisLabel: {
+        color: 'var(--tpi-text-secondary)',
+        formatter: (value: number) => clock(instants[Math.round(value)]?.atMs, labels.time),
+      },
+    },
     yAxis: {
       type: 'value',
       min: 0,
       name: labels.lines,
+      nameTextStyle: { color: 'var(--tpi-text-secondary)', align: 'left' },
       axisLabel: { color: 'var(--tpi-text-secondary)' },
+      splitLine: { lineStyle: { color: 'var(--tpi-border)', type: 'dashed', opacity: 0.5 } },
     },
     series: [
       {
         id: 'work-profile-code',
         name: labels.lines,
         type: 'line',
-        step: 'end',
+        smooth: 0.2,
         showSymbol: false,
-        data: points.map(point => [point.atMs, point.lines]),
-        itemStyle: { color: 'var(--evidence-sky)' },
-        markLine: {
-          silent: true,
-          symbol: 'none',
-          label: { show: false },
-          lineStyle: { type: 'dashed', color: 'var(--evidence-pink)' },
-          data: insertions.map(mark => ({
-            xAxis: mark.atMs,
-            name: mark.type === 'EDITOR_PASTE' ? labels.paste : labels.insertion,
-          })),
-        },
+        lineStyle: { width: 2.5, color: 'var(--evidence-sky)' },
+        areaStyle: { color: 'var(--evidence-sky)', opacity: 0.18 },
+        emphasis: { focus: 'series' },
+        data: instants.map((point, index) => ({
+          value: [index, point.lines],
+          eventId: point.eventId,
+        })),
         markArea: {
           silent: true,
           itemStyle: { color: 'var(--evidence-orange)', opacity: 0.18 },
           data: absences.map(absence => [
-            { xAxis: absence.fromMs, name: labels.absence },
-            { xAxis: absence.toMs ?? Math.max(lastMs, absence.fromMs) },
+            { xAxis: indexAfter(instants, absence.fromMs), name: labels.absence },
+            { xAxis: indexAt(instants, absence.toMs ?? Math.max(lastMs, absence.fromMs)) },
           ]),
         },
       },
+      {
+        id: 'work-profile-insertions',
+        type: 'scatter',
+        name: labels.paste,
+        itemStyle: {
+          color: 'var(--evidence-pink)',
+          opacity: 0.85,
+          borderColor: 'var(--tpi-surface)',
+          borderWidth: 2,
+        },
+        data: insertions.map(mark => ({
+          value: [indexAt(instants, mark.atMs), linesAt(instants, mark.atMs)],
+          eventId: mark.eventId,
+          name: mark.type === 'EDITOR_PASTE' ? labels.paste : labels.insertion,
+          symbolSize: MIN_BUBBLE + ((MAX_BUBBLE - MIN_BUBBLE) * (mark.lines ?? 0)) / biggest,
+        })),
+      },
     ],
   };
+}
+
+/** Index of the last point at or before an instant, or the first one. */
+function indexAt(points: readonly CodePoint[], atMs: number): number {
+  let index = 0;
+  points.forEach((point, position) => {
+    if (point.atMs <= atMs) index = position;
+  });
+  return index;
+}
+
+/** Index of the first point at or after an instant, or the last one. */
+function indexAfter(points: readonly CodePoint[], atMs: number): number {
+  const found = points.findIndex(point => point.atMs >= atMs);
+  return found < 0 ? Math.max(0, points.length - 1) : found;
+}
+
+/** The line count at an instant: the last point at or before it, or the first one. */
+function linesAt(points: readonly CodePoint[], atMs: number): number {
+  return points[indexAt(points, atMs)]?.lines ?? 0;
+}
+
+/** Hour and minute of an instant, for an axis label or the tooltip. */
+function clock(atMs: number | undefined, time: (atMs: number) => string): string {
+  return atMs === undefined ? '' : time(atMs);
+}
+
+/** One point per instant, the last of each: edits in the same millisecond would stack in the tooltip. */
+function lastPerInstant(points: readonly CodePoint[]): readonly CodePoint[] {
+  return points.filter((point, index) => points[index + 1]?.atMs !== point.atMs);
 }

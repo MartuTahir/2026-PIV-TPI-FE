@@ -1,88 +1,62 @@
-/* No box of its own: the toggle and the list stay two rows of the inspector head. */
 :host {
   display: contents;
 }
 
-/* No button grows to a second line: short labels, never wrapped. */
-:host [genericButton] {
-  white-space: nowrap;
+.connection-groups,
+.connection-group,
+.connection-list {
+  display: grid;
+  gap: var(--space-2);
 }
 
-/* Secondary micro text. */
-.connections-count,
-.connection-type,
-.section-label {
+.connection-groups {
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--space-3);
+  background: var(--tpi-surface);
+}
+
+.connections-title,
+.section-label,
+.empty {
+  margin: 0;
+}
+
+.section-label,
+.empty,
+.connection-type {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
 }
 
-.section-label {
-  margin: 0;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.connections-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  margin-top: var(--space-1);
-  padding-inline: 0;
-}
-
-.connections-title {
-  flex: 1;
-  text-align: start;
-}
-
-.connection-groups {
-  display: grid;
-  gap: var(--space-1);
-  max-height: 9rem;
-  overflow-y: auto;
-}
-
-.connection-group {
-  display: grid;
-}
-
 .connection-list {
-  display: grid;
-  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .connection {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  justify-content: stretch;
-  align-items: center;
+  display: flex;
+  justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
-  height: 1.75rem;
-  padding-inline: var(--space-1);
-  font-weight: 400;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--space-3);
   text-align: start;
 }
 
-.connection-dir {
-  color: var(--tpi-text-secondary);
-}
-
 .connection-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.connection[data-kind='requires'] .connection-type {
-  color: var(--tpi-primary);
+  overflow-wrap: anywhere;
 }
 
 .connection.is-hidden {
   color: var(--tpi-text-secondary);
   font-style: italic;
+}
+
+.xp-pill {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--space-3);
+  color: var(--tpi-primary);
 }

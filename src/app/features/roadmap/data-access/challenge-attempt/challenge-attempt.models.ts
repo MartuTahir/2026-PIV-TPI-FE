@@ -63,6 +63,12 @@ export interface ChallengeEligibility {
   /** Challenge of the Motor linked to the node; null when the node has none. */
   challengeId: string | null;
   attemptType: AttemptKind;
+  /**
+   * Effective AI permission of the node (gate `ai_allowed`): the course cohort allows the AI and
+   * the node does not forbid it. False means the attempt opens without the assistant; the Motor
+   * is still the one that decides the workspace, so this only explains the screen.
+   */
+  aiAllowed: boolean;
 }
 
 /** Node types that open a Motor attempt through the roadmap. */
@@ -84,4 +90,23 @@ export interface OpenAttemptCommand {
   livesPolicy: LivesPolicy | undefined;
   /** Whether the node is an exam: it is typed `EXAM` and never puts a life at stake. */
   isExam?: boolean;
+  /**
+   * Item effects the node allows (`allowedItemEffects` of the roadmap node). Absent when the node
+   * does not restrict them; an empty list means none. The entry question marks the equipped items
+   * it leaves out.
+   */
+  allowedItemEffects?: readonly string[];
+  /**
+   * Whether the challenge takes items, when the screen already read its intro; absent when it
+   * did not, and the entry question reads it.
+   */
+  itemsAllowed?: boolean;
+  /**
+   * Runs once the attempt is really asked for: when the student confirms the entry question, or
+   * right away when an open attempt is resumed. What a screen records for an attempt (the lives at
+   * stake, the way back) goes here, so a declined question leaves nothing behind.
+   */
+  entering?: () => void;
+  /** Runs once the Motor answers with the attempt, before the screen goes to it. */
+  opened?: (attemptId: string) => void;
 }

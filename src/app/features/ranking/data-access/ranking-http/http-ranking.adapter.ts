@@ -139,14 +139,20 @@ export class HttpRankingAdapter extends RankingDataPort {
             this.profiles(ids),
             this.fileNumbers(courseCohortId),
           ]).pipe(
-            map(([students, profiles, fileNumbers]): StaffRankingView => ({
-              ...(toRankingView(
-                view,
-                this.self(),
-                merge(students.people, profiles, fileNumbers),
-              ) as StaffRankingView),
-              groupMembers: students.groups,
-            })),
+            map(([students, profiles, fileNumbers]): StaffRankingView => {
+              const identities = merge(students.people, profiles, fileNumbers.byId);
+              return {
+                ...(toRankingView(view, this.self(), identities) as StaffRankingView),
+                groupMembers: students.groups,
+                // A failed read only matters when some row ended up without its name or file number.
+                identityIncomplete:
+                  (students.failed || fileNumbers.failed) &&
+                  ids.some(id => {
+                    const identity = identities.get(id);
+                    return !identity?.name || !identity.fileNumber;
+                  }),
+              };
+            }),
           );
         }),
         catchError((error: unknown) =>
@@ -181,6 +187,7 @@ export class HttpRankingAdapter extends RankingDataPort {
   private students(courseCohortId: string): Observable<{
     people: ReadonlyMap<string, StudentIdentity>;
     groups: RankingGroupMembers[];
+    failed: boolean;
   }> {
     return this.studentsPage(courseCohortId, 0).pipe(
       // Every page of the cohort, so no row of a big course is left without its name.
@@ -203,10 +210,14 @@ export class HttpRankingAdapter extends RankingDataPort {
             groups.set(g.id, group);
           }
         }
-        return { people, groups: [...groups.values()] };
+        return { people, groups: [...groups.values()], failed: false };
       }),
       catchError(() =>
-        of({ people: new Map<string, StudentIdentity>(), groups: [] as RankingGroupMembers[] }),
+        of({
+          people: new Map<string, StudentIdentity>(),
+          groups: [] as RankingGroupMembers[],
+          failed: true,
+        }),
       ),
     );
   }
@@ -214,9 +225,11 @@ export class HttpRankingAdapter extends RankingDataPort {
   /**
    * File number of each enrolled student, by student id, from the cohort enrolments of Courses
    * (`GET /course/course-cohorts/{id}/enrollments`): the legajo declared when enrolling, keyed by
-   * the same `studentId` the ranking sends. Every page is read; on failure the map is empty.
+   * the same `studentId` the ranking sends. Every page is read; on failure the map is empty and `failed` says so.
    */
-  private fileNumbers(courseCohortId: string): Observable<ReadonlyMap<string, string>> {
+  private fileNumbers(
+    courseCohortId: string,
+  ): Observable<{ byId: ReadonlyMap<string, string>; failed: boolean }> {
     const page = (n: number): Observable<EnrollmentPageResponse> =>
       this.http.get<EnrollmentPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseCohortId)}/enrollments?page=${n}&size=${PARTICIPANTS_PAGE_SIZE}`,
@@ -234,9 +247,9 @@ export class HttpRankingAdapter extends RankingDataPort {
         for (const e of pages.flatMap(p => p?.content ?? [])) {
           if (e.studentId && e.studentNumber?.trim()) byId.set(e.studentId, e.studentNumber.trim());
         }
-        return byId;
+        return { byId, failed: false };
       }),
-      catchError(() => of(new Map<string, string>())),
+      catchError(() => of({ byId: new Map<string, string>(), failed: true })),
     );
   }
 

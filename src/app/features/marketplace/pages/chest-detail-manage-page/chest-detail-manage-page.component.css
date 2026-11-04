@@ -57,6 +57,12 @@
   padding: var(--space-4);
 }
 
+.summary-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .card-title {
   margin: 0;
   font-size: var(--fs-h3);
@@ -261,6 +267,12 @@
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-muted);
+}
+
+/* Weight and share sit at the right edge, over the probability column. */
+.group-share {
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 .prize-info {

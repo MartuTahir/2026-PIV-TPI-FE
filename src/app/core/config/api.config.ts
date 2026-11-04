@@ -87,7 +87,10 @@ export const API = {
   adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
   adminOrganizationGitIntegration: `${API_BASE}/api/backoffice/git-integrations/organization-repository`,
-  adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
+  // `git_link_required` of the signed-in organization (Users). The organization comes from the
+  // session; there is no platform-wide switch any more.
+  myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
+  myOrganizationTrustedDevicesSettings: `${API_BASE}/api/users/me/organization/settings/trusted-devices`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -113,9 +116,10 @@ export const API = {
   otherProfileDetails: (id: string) =>
     `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/details`,
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
+  // POST up to 200 ids at once; only active accounts are found, the rest answer `found: false`.
+  miniProfilesByIds: `${API_BASE}/api/users/profile/mini/by-ids`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
-  myOrganizationEmailDomains: `${API_BASE}/api/users/me/organization/allowed-email-domains`,
   myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,
   platformOrganizations: `${API_BASE}/api/users/platform/organizations`,
   platformOrganization: (id: string) =>
@@ -124,11 +128,19 @@ export const API = {
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
   platformOrganizationBranding: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
+  platformOrganizationLogoUploadUrl: `${API_BASE}/api/users/platform/organizations/logo/upload-url`,
+  platformOrganizationLogo: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/logo`,
   suspendPlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/suspend`,
   reactivatePlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/reactivate`,
   platformAccounts: `${API_BASE}/api/users/platform/accounts`,
+  platformAccountInvitations: `${API_BASE}/api/users/platform/accounts/invitations`,
+  platformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}`,
+  resendPlatformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}/resend`,
   platformAccount: (id: string) =>
     `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}`,
   suspendPlatformAccount: (id: string) =>
@@ -245,4 +257,6 @@ export const API = {
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
+  marketCourseSalesSummary: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
 } as const;

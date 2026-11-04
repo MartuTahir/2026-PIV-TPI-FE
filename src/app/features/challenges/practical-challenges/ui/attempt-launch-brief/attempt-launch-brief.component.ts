@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { MandatoryConditionKind } from '../../data-access/mandatory-conditions';
+import { AttemptRequirementNoticeComponent } from '../attempt-requirement-notice/attempt-requirement-notice.component';
 import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 
 /**
@@ -14,7 +16,13 @@ import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.comp
  */
 @Component({
   selector: 'app-attempt-launch-brief',
-  imports: [GenericCallout, GenericSkeleton, MarkdownViewerComponent, TPipe],
+  imports: [
+    AttemptRequirementNoticeComponent,
+    GenericCallout,
+    GenericSkeleton,
+    MarkdownViewerComponent,
+    TPipe,
+  ],
   template: `
     <section class="brief" aria-labelledby="launch-brief-title">
       <h2 id="launch-brief-title" class="brief-eyebrow">
@@ -39,6 +47,9 @@ import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.comp
           <p class="brief-statement" data-testid="statement">{{ statement() }}</p>
         }
       }
+      @if (mandatoryKind(); as kind) {
+        <app-attempt-requirement-notice [kind]="kind" />
+      }
       @if (deadlineText(); as deadline) {
         <!-- Plain text on purpose: it is never inside a live region. -->
         <p class="brief-deadline">
@@ -62,4 +73,6 @@ export class AttemptLaunchBriefComponent {
   readonly loading = input(false);
   /** The statement could not be read. */
   readonly failed = input(false);
+  /** The mandatory condition of the challenge, shown as the requirement a new attempt will be pinned to. */
+  readonly mandatoryKind = input<MandatoryConditionKind | null>(null);
 }

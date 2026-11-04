@@ -1,175 +1,344 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
+  GenericFitPage,
+  type GenericPageCapacity,
   GenericPagination,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
+import {
+  IntegrityReviewRow,
+  IntegrityReviewTableComponent,
+} from '../../ui/integrity-review-table/integrity-review-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { windowFitHeight } from '../../ui/window-fit';
+
+/** UI preference: the view of the integrity queue the professor chose last (`list-views` skill). */
+export const INTEGRITY_VIEW_KEY = 'tpi.view.challenges.integrityReview';
+
+/** How one attempt card is measured: as many columns as fit, the pager below them. */
+export const CARDS_FIT = {
+  itemWidth: 352,
+  itemHeight: 190,
+  gap: 12,
+  // The pager below the cards, with its gap and a little slack.
+  footerHeight: 76,
+  maxColumns: 4,
+} as const;
+
+/** How one attempt row is measured: one per line, under the header row of the table. */
+export const LIST_FIT = {
+  itemWidth: 1,
+  // A row measures 59 px with the title and the names on one line.
+  itemHeight: 60,
+  gap: 0,
+  // The header row of the table, and the pager below it.
+  footerHeight: 52 + 76,
+  maxColumns: 1,
+} as const;
+
+/** The view saved last; cards by default, since each attempt reads as a unit to open. */
+const savedViewMode = (): ViewMode => {
+  try {
+    return localStorage.getItem(INTEGRITY_VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+};
 
 @Component({
   selector: 'app-integrity-review-page',
   standalone: true,
   imports: [
+    HelpHintComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
+    GenericFitPage,
     GenericPagination,
     GenericSelect,
     GenericSpinner,
-    GenericTitle,
+    GenericViewToggle,
+    IntegrityReviewTableComponent,
+    PageComponent,
     TheoryNavComponent,
     TPipe,
   ],
+  host: { 'data-fit-viewport': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="review-page">
-      @if (cohortId(); as cohort) {
-        <!-- Inside a course the review is that course's: the global tabs would leave it. -->
-        <a class="back-link" [routerLink]="['/courses', cohort, 'grades']">
-          {{ 'submissionTracking.backToCourse' | t }}
-        </a>
-      } @else {
+    <section class="review-page" [style.height.px]="frameHeight()">
+      <!-- Inside a course the review is that course's: the global tabs would leave it. -->
+      @if (!cohortId()) {
         <app-theory-nav />
       }
-      <header>
-        <generic-title [level]="2">{{ 'integrity.title' | t }}</generic-title>
-        <p>{{ 'integrity.subtitle' | t }}</p>
-      </header>
-      <div class="filter">
+      <!-- The same header as the correction list: the page title, the way back and the view on one line. -->
+      <app-page
+        focusTitle
+        [title]="'integrity.title' | t"
+        [backLink]="backLink()"
+        [backLabel]="backLabel()"
+      >
+        <!-- What the queue is, behind the "i" beside the title, as in the correction list. -->
+        <app-help-hint titleAside [topic]="helpTopic" />
+        <generic-view-toggle
+          actions
+          size="control"
+          [mode]="viewMode()"
+          (modeChange)="setViewMode($event)"
+          [groupLabel]="'integrity.view.label' | t"
+          [cardsLabel]="'integrity.view.cards' | t"
+          [cardsTitle]="'integrity.view.cardsTitle' | t"
+          [listLabel]="'integrity.view.list' | t"
+          [listTitle]="'integrity.view.listTitle' | t"
+        />
+      </app-page>
+      <div class="toolbar">
         <generic-select
+          class="filter"
           [label]="'integrity.challengeFilter' | t"
           [options]="challengeOptions()"
           [value]="service.challengeId()"
           (valueChange)="setChallenge($event)"
         />
       </div>
-      @if (service.list.isLoading() && !service.list.value()) {
-        <generic-spinner [label]="'integrity.loading' | t" />
-      } @else if (service.list.error()) {
-        <generic-empty-state
-          [title]="'integrity.errorTitle' | t"
-          [description]="'integrity.errorDescription' | t"
-        >
-          <generic-button variant="ghost" (click)="service.list.reload()">
-            {{ 'integrity.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
-      } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
-        <generic-empty-state
-          [title]="'integrity.emptyTitle' | t"
-          [description]="'integrity.emptyDescription' | t"
-        />
-      } @else {
-        <ul
-          class="reviews"
-          aria-label="{{ 'integrity.listLabel' | t }}"
-          aria-busy="{{ service.list.isLoading() }}"
-        >
-          @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
-            <li>
-              <generic-card padding="md">
-                <article>
-                  <div class="review-head">
-                    <h3>{{ challengeTitle(item.challengeId) }}</h3>
-                    <generic-badge tone="neutral" appearance="outline">
-                      {{ item.attemptLabel }}
-                    </generic-badge>
-                  </div>
-                  <p class="student-name">
-                    <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
-                    {{ studentDisplayName(item.studentName) }}
-                  </p>
-                  <p>
-                    {{ countLabel('integrity.openAlerts', item.openFlags) }} ·
-                    {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
-                  </p>
-                  <footer class="review-foot">
-                    <time [attr.datetime]="item.submittedAt">
-                      {{ formatDate(item.submittedAt) }}
-                    </time>
-                    <a
-                      class="detail-link"
-                      [routerLink]="[item.evaluationId]"
-                      queryParamsHandling="preserve"
-                    >
-                      {{ 'integrity.viewDetail' | t }}
-                    </a>
-                  </footer>
-                </article>
-              </generic-card>
-            </li>
+      <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
+      <div
+        class="results"
+        genericFitPage
+        [itemWidth]="fit().itemWidth"
+        [itemHeight]="fit().itemHeight"
+        [gap]="fit().gap"
+        [footerHeight]="fit().footerHeight"
+        [maxColumns]="fit().maxColumns"
+        (capacityChange)="onCapacity($event)"
+      >
+        @if (service.list.isLoading() && !service.list.value()) {
+          <generic-spinner [label]="'integrity.loading' | t" />
+        } @else if (service.list.error()) {
+          <generic-empty-state
+            [title]="'integrity.errorTitle' | t"
+            [description]="'integrity.errorDescription' | t"
+          >
+            <generic-button variant="ghost" (click)="service.list.reload()">
+              {{ 'integrity.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
+          <generic-empty-state
+            [title]="'integrity.emptyTitle' | t"
+            [description]="'integrity.emptyDescription' | t"
+          />
+        } @else {
+          <div class="results-list" [attr.aria-busy]="service.list.isLoading()">
+            @if (viewMode() === 'list') {
+              <app-integrity-review-table [caption]="'integrity.listLabel' | t" [items]="rows()" />
+            } @else {
+              <ul
+                class="reviews"
+                [attr.aria-label]="'integrity.listLabel' | t"
+                [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
+              >
+                @for (item of service.list.value()?.items ?? []; track item.evaluationId) {
+                  <li>
+                    <generic-card padding="md">
+                      <article class="review">
+                        <div class="review-head">
+                          <h3>{{ challengeTitle(item.challengeId) }}</h3>
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ item.attemptLabel }}
+                          </generic-badge>
+                        </div>
+                        <p class="student">
+                          <span class="student-label">{{ 'integrity.studentNameLabel' | t }}</span>
+                          @if (studentName(item.studentName); as name) {
+                            <span class="student-name">{{ name }}</span>
+                          } @else {
+                            <span class="student-missing">
+                              {{ 'integrity.studentUnavailable' | t }}
+                            </span>
+                          }
+                        </p>
+                        <div class="review-counts">
+                          <generic-badge tone="gold" appearance="soft" size="sm">
+                            {{ countLabel('integrity.openAlerts', item.openFlags) }}
+                          </generic-badge>
+                          <span>
+                            {{ countLabel('integrity.flaggedQuestions', item.flaggedQuestions) }}
+                          </span>
+                        </div>
+                        <footer class="review-foot">
+                          <time [attr.datetime]="item.submittedAt">
+                            {{ formatDate(item.submittedAt) }}
+                          </time>
+                          <a
+                            genericButton
+                            variant="secondary"
+                            size="sm"
+                            [routerLink]="[item.evaluationId]"
+                            queryParamsHandling="preserve"
+                            [attr.aria-label]="
+                              'integrityResolution.actionOn'
+                                | t
+                                  : {
+                                      action: ('integrity.viewDetail' | t),
+                                      subject:
+                                        studentName(item.studentName) ??
+                                        formatDate(item.submittedAt),
+                                    }
+                            "
+                          >
+                            {{ 'integrity.viewDetail' | t }}
+                          </a>
+                        </footer>
+                      </article>
+                    </generic-card>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          @if (service.list.value(); as result) {
+            <nav class="pagination" [attr.aria-label]="'integrity.pagination' | t">
+              <generic-pagination
+                [page]="service.page()"
+                (pageChange)="service.page.set($event)"
+                [pageSize]="service.size()"
+                [pageSizeOptions]="[]"
+                [total]="result.total"
+                [noun]="'integrity.attemptsNoun' | t"
+                [navLabel]="'integrity.pagination' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
+            </nav>
           }
-        </ul>
-        @if (service.list.value(); as result) {
-          <nav class="pagination" [attr.aria-label]="'integrity.pagination' | t">
-            <generic-pagination
-              [page]="service.page()"
-              (pageChange)="service.page.set($event)"
-              [pageSize]="service.size()"
-              [pageSizeOptions]="[]"
-              [total]="result.total"
-              [noun]="'integrity.attemptsNoun' | t"
-              [navLabel]="'integrity.pagination' | t"
-              [previousLabel]="'common.pagination.previous' | t"
-              [nextLabel]="'common.pagination.next' | t"
-              [pageLabel]="'common.pagination.page' | t"
-              [showingLabel]="'common.pagination.showing' | t"
-              [ofLabel]="'common.pagination.of' | t"
-              [pageSizeLabel]="'common.pagination.pageSize' | t"
-            />
-          </nav>
         }
-      }
+      </div>
     </section>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        min-width: 0;
+      }
+      /* Fixed to what the window leaves: tabs, title and filters on top, the results fill the rest. */
       .review-page {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(0, 1fr);
         gap: var(--space-4);
+        min-height: 24rem;
+        /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
+        overflow-y: auto;
+        /* The kit tabs bleed past the page edges; without this, overflow-y turns on a sideways scroll. */
+        overflow-x: hidden;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--space-3) var(--space-4);
       }
       .filter {
-        max-width: 32rem;
+        flex: 0 1 32rem;
+        min-width: 0;
+      }
+      /* The attempts that fit on top and the pager pinned to the bottom, whatever the page holds. */
+      .results {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        min-height: 0;
+      }
+      .results-list {
+        flex: none;
+      }
+      .pagination {
+        flex: none;
+        margin-top: auto;
+        padding-block: var(--space-2);
+        border-top: 1px solid var(--tpi-border);
+      }
+      .pagination > generic-pagination {
+        display: block;
+        width: 100%;
+        min-width: 0;
       }
       .reviews {
         display: grid;
         gap: var(--space-3);
+        /* Every card is as tall as the tallest one, whatever it holds. */
+        grid-auto-rows: 1fr;
         list-style: none;
         margin: 0;
         padding: 0;
       }
-      .review-head {
+      .reviews li {
+        display: grid;
+        min-width: 0;
+      }
+      /* A grid, not a percentage: the card box stretches to the row however tall its siblings are. */
+      .reviews generic-card {
+        display: grid;
+        min-width: 0;
+      }
+      .review {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        height: 100%;
+      }
+      .review-head,
+      .review-counts {
         display: flex;
         align-items: center;
-        gap: var(--space-3);
+        gap: var(--space-2);
         flex-wrap: wrap;
+      }
+      h3 {
+        margin: 0;
+        font-size: var(--fs-body);
+      }
+      p {
+        margin: 0;
+      }
+      .student-label {
+        margin-inline-end: var(--space-1);
+        color: var(--tpi-text-secondary);
       }
       .student-name {
         font-weight: 600;
       }
-      h3 {
-        margin: 0;
-      }
-      article {
-        display: grid;
-        gap: var(--space-2);
-      }
-      p {
-        margin: 0;
+      .student-missing,
+      .review-counts span {
+        color: var(--tpi-text-secondary);
       }
       .review-foot {
         display: flex;
@@ -177,49 +346,81 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         justify-content: space-between;
         gap: var(--space-2) var(--space-4);
         flex-wrap: wrap;
+        margin-top: auto;
+        padding-top: var(--space-2);
       }
       .review-foot time {
         color: var(--tpi-text-secondary);
-      }
-      .back-link {
-        justify-self: start;
-        color: var(--tpi-primary);
-        font-weight: 600;
-      }
-      .detail-link {
-        color: var(--tpi-primary);
-        font-weight: 600;
-        text-decoration: underline;
+        font-variant-numeric: tabular-nums;
       }
     `,
   ],
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
+  protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).queryParamMap;
   /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
   protected readonly cohortId = toSignal(
     this.query.pipe(map(params => params.get('cohortId') ?? '')),
-    {
-      initialValue: '',
-    },
+    { initialValue: '' },
   );
+  /**
+   * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
+   * filter only changes what the list holds, so the way back must not follow it.
+   */
+  private readonly originChallengeId = toSignal(
+    this.query.pipe(map(params => params.get('challengeId') ?? '')),
+    { initialValue: '' },
+  );
+  /**
+   * Back to where the professor came from: the tracking of the challenge in that course, or the
+   * gradebook of the course; opened on its own, the crumb above decides. A tree, not a path: the
+   * tracking carries its course in the query.
+   */
+  protected readonly backLink = computed(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return undefined;
+    const challengeId = this.originChallengeId();
+    return challengeId
+      ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
+          queryParams: { cohortId },
+        })
+      : this.router.createUrlTree(['/courses', cohortId, 'grades']);
+  });
+  protected readonly backLabel = computed(() => {
+    if (!this.cohortId()) return undefined;
+    return this.i18n.t(
+      this.originChallengeId() ? 'submissionTracking.title' : 'courses.routes.grades.title',
+    );
+  });
+  /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
+  protected readonly frameHeight = windowFitHeight();
+  /** Cards or table; the choice is remembered for the next visit. */
+  protected readonly viewMode = signal<ViewMode>(savedViewMode());
+  /** Size of one attempt in the current view, to measure how many fit. */
+  protected readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
+  /** Columns of the cards, as many as the measure fits. */
+  protected readonly columns = signal(1);
+
   constructor() {
     // Opened from a course, the crumb above the page goes back to where the professor came from: the
-    // tracking of the challenge in that course, or the corrections of the course.
+    // tracking of the challenge in that course, or the gradebook of the course.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
-      const challengeId = this.service.challengeId();
+      const challengeId = this.originChallengeId();
       return challengeId
         ? {
             label: this.i18n.t('submissionTracking.title'),
             path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
           }
         : {
-            label: this.i18n.t('manualCorrection.title'),
-            path: `/courses/${cohortId}/grades/corrections`,
+            label: this.i18n.t('courses.routes.grades.title'),
+            path: `/courses/${cohortId}/grades`,
           };
     });
     // The service outlives the page: every visit says which course and challenge it is about.
@@ -228,6 +429,55 @@ export class IntegrityReviewPageComponent {
       this.service.challengeId.set(params.get('challengeId') ?? '');
       this.service.page.set(0);
     });
+  }
+
+  /**
+   * Asks for as many attempts as fit the results area, keeping the first one on screen in view.
+   * @param capacity rows and columns that fit, measured by the area
+   */
+  protected onCapacity(capacity: GenericPageCapacity): void {
+    this.columns.set(capacity.columns);
+    const size = this.service.size();
+    if (capacity.pageSize === size) return;
+    const firstShown = this.service.page() * size;
+    this.service.size.set(capacity.pageSize);
+    this.service.page.set(Math.floor(firstShown / capacity.pageSize));
+  }
+
+  /** The attempts of the page as table rows, with their texts worked out. */
+  protected readonly rows = computed((): readonly IntegrityReviewRow[] => {
+    this.i18n.lang();
+    return (this.service.list.value()?.items ?? []).map(item => {
+      const student = this.studentName(item.studentName);
+      const submittedLabel = this.formatDate(item.submittedAt);
+      return {
+        evaluationId: item.evaluationId,
+        challenge: this.challengeTitle(item.challengeId),
+        attempt: item.attemptLabel,
+        student,
+        openAlerts: this.countLabel('integrity.openAlerts', item.openFlags),
+        flaggedQuestions: this.countLabel('integrity.flaggedQuestions', item.flaggedQuestions),
+        submittedAt: item.submittedAt,
+        submittedLabel,
+        reviewLabel: this.i18n.t('integrityResolution.actionOn', {
+          action: this.i18n.t('integrity.viewDetail'),
+          subject: student ?? submittedLabel,
+        }),
+      };
+    });
+  });
+
+  /**
+   * Shows the cards or the table, and remembers the choice.
+   * @param mode the chosen view
+   */
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(INTEGRITY_VIEW_KEY, mode);
+    } catch {
+      // The preference is a convenience: without storage the default view is used.
+    }
   }
   protected readonly challengeOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('integrity.challengeFilterAll') },
@@ -246,10 +496,11 @@ export class IntegrityReviewPageComponent {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
-  protected studentDisplayName(value: string | null): string {
+  /** The student's name, or `null` when the back could not resolve it. */
+  protected studentName(value: string | null): string | null {
     const name = value?.trim();
-    return name && name.length > 0 ? name : this.i18n.t('integrity.studentUnavailable');
+    return name && name.length > 0 ? name : null;
   }
 }

@@ -22,9 +22,8 @@ app-back-link {
 }
 
 .loading {
-  display: flex;
-  justify-content: center;
-  padding: 5rem 0;
+  display: grid;
+  gap: var(--space-3);
 }
 
 /* This device, pinned above the others: name and hint on the left, its facts on the right. */

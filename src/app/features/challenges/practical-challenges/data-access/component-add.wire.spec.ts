@@ -6,6 +6,7 @@ import {
   toInitialPreviewRequest,
   toScaffoldOutcome,
   toScaffoldPreviewRequest,
+  toWebStacks,
 } from './component-add.wire';
 
 const ZERO = '0'.repeat(40);
@@ -39,6 +40,91 @@ describe('component add wire', () => {
       { id: 'angular', name: 'Angular', functions: ['FRONTEND'], available: true, reason: null },
       { id: 'csharp', name: 'csharp', functions: [], available: false, reason: 'no runtime' },
     ]);
+  });
+
+  it('reads the web stacks of the capability model and tolerates their absence', () => {
+    const names = new Map([['java', 'Java']]);
+
+    expect(toWebStacks({ maxComponents: 4, capabilities: [] }, names)).toEqual([]);
+    expect(toWebStacks(undefined, names)).toEqual([]);
+    expect(
+      toWebStacks(
+        {
+          maxComponents: 4,
+          capabilities: [],
+          webStacks: [
+            {
+              stackId: 'java-spring-boot-h2',
+              technologyId: 'java',
+              framework: 'spring-boot',
+              persistence: 'h2',
+              mode: 'server',
+              available: true,
+            },
+            {
+              stackId: 'java-javalin-h2',
+              technologyId: 'java',
+              framework: 'javalin',
+              persistence: 'h2',
+              mode: 'server',
+              available: false,
+              unavailableReason: 'TEMPLATE_PIN_MISSING',
+            },
+            { stackId: '', technologyId: 'java', framework: 'none', available: true },
+          ],
+        },
+        names,
+      ),
+    ).toEqual([
+      {
+        id: 'java-spring-boot-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'h2',
+        available: true,
+        reasonCode: null,
+      },
+      {
+        id: 'java-javalin-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'javalin',
+        persistence: 'h2',
+        available: false,
+        reasonCode: 'TEMPLATE_PIN_MISSING',
+      },
+    ]);
+  });
+
+  it('reads a readable name for a stack whose technology the catalog does not name yet', () => {
+    const stacks = toWebStacks(
+      {
+        maxComponents: 4,
+        capabilities: [],
+        webStacks: [
+          { stackId: 'node-express', technologyId: 'node', framework: 'express', available: true },
+          {
+            stackId: 'sql-query-h2',
+            technologyId: 'sql-query',
+            framework: 'none',
+            available: true,
+          },
+        ],
+      },
+      new Map(),
+    );
+
+    expect(stacks[0]).toEqual({
+      id: 'node-express',
+      technologyId: 'node',
+      technology: 'Node',
+      framework: 'express',
+      persistence: null,
+      available: true,
+      reasonCode: null,
+    });
+    expect(stacks[1]?.technology).toBe('Sql Query');
   });
 
   it('sends the zero sha for an absent branch and the observed sha otherwise', () => {
@@ -78,6 +164,35 @@ describe('component add wire', () => {
       paths: [COMPOSITION_PATH, 'src/Main.java'],
     });
     expect(body.expectedRefs).toEqual([{ ref: 'refs/heads/main', sha: MAIN }]);
+  });
+
+  it('sends the chosen stack and the example endpoints flag with the preview body', () => {
+    const body = toScaffoldPreviewRequest(
+      {
+        technologyId: 'java',
+        function: 'BACKEND',
+        name: 'api',
+        rootPath: 'api',
+        stackId: 'java-spring-boot-h2',
+        includeExamples: true,
+      },
+      [{ ref: 'refs/heads/main', sha: MAIN }],
+      [{ path: COMPOSITION_PATH, content: '{}' }],
+    );
+
+    expect(body.stackId).toBe('java-spring-boot-h2');
+    expect(body.includeExamples).toBe(true);
+  });
+
+  it('leaves both members out when no stack is chosen and no examples are asked', () => {
+    const body = toScaffoldPreviewRequest(
+      { technologyId: 'java', function: 'BACKEND', name: 'api', rootPath: 'api' },
+      [{ ref: 'refs/heads/main', sha: MAIN }],
+      [{ path: COMPOSITION_PATH, content: '{}' }],
+    );
+
+    expect('stackId' in body).toBe(false);
+    expect('includeExamples' in body).toBe(false);
   });
 
   it('lists saved and unsaved components once', () => {

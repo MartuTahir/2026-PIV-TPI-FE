@@ -11,6 +11,7 @@ import {
   type IconKey,
   type LivesPolicy,
   type NodeType,
+  type RuleGroup,
 } from '../roadmap/roadmap.models';
 
 /** Why the node dialog was left: uploading a resource, or authoring the selected challenge. */
@@ -57,15 +58,27 @@ export interface NodeWizardDraft {
   readonly description: string;
   readonly contentId: string;
   readonly challengeId: string;
+  readonly challengeTitle?: string;
   readonly difficulty: Difficulty;
   readonly isMandatory: boolean;
-  readonly livesPolicy: 'STANDARD' | 'RECOVERY';
-  readonly usesAi: boolean;
+  readonly livesPolicy: LivesPolicy;
+  /**
+   * Whether the node uses the platform AI; `null` means the node sets no override and the
+   * challenge's own setting decides (the teacher never touched the switch).
+   */
+  readonly usesAi: boolean | null;
+  /** Assistants of the node; absent means the challenge's own. */
+  readonly aiRoles?: AiRole[] | null;
   readonly available: boolean;
   readonly availableFromField: string;
   readonly availableUntilField: string;
   readonly allowedRetriesField: string;
   readonly timeLimitField: string;
+  readonly prerequisiteId?: string;
+  readonly prerequisiteKind?: 'node' | 'section';
+  readonly iconKey?: IconKey;
+  readonly allowedItemEffects?: ItemEffect[];
+  readonly rule?: RuleGroup;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
   readonly challengeCreatedNotice?: boolean;
@@ -269,10 +282,16 @@ function isWizardDraft(value: unknown): value is NodeWizardDraft {
       'allowedRetriesField',
       'timeLimitField',
     ].every(key => typeof draft[key] === 'string') &&
+    optionalString(draft['prerequisiteId']) &&
+    (draft['prerequisiteKind'] === undefined ||
+      draft['prerequisiteKind'] === 'node' ||
+      draft['prerequisiteKind'] === 'section') &&
     isNodeType(draft['nodeType']) &&
     isDifficulty(draft['difficulty']) &&
     (draft['livesPolicy'] === 'STANDARD' || draft['livesPolicy'] === 'RECOVERY') &&
-    ['isMandatory', 'usesAi', 'available'].every(key => typeof draft[key] === 'boolean') &&
+    ['isMandatory', 'available'].every(key => typeof draft[key] === 'boolean') &&
+    // `null` is a real value here: the node inherits the challenge's AI setting.
+    (draft['usesAi'] === null || typeof draft['usesAi'] === 'boolean') &&
     Array.isArray(draft['ruleIds']) &&
     draft['ruleIds'].every(id => typeof id === 'string') &&
     (draft['ruleMode'] === 'AND' || draft['ruleMode'] === 'OR')

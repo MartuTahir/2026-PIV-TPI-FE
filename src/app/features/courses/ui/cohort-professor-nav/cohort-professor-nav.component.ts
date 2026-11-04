@@ -6,9 +6,13 @@ import { filter } from 'rxjs';
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { stripOrganizationRoutePrefix } from '../../../../core/organization/organization-route.util';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 
-interface NavTab {
+export interface NavTab {
   id: string;
   /** i18n key of the tab label. */
   label: string;
@@ -16,6 +20,48 @@ interface NavTab {
   icon: GenericIconName;
   exact?: boolean;
 }
+
+/** The course content: the first tab of both the professor and the student navigation. */
+const GENERAL_TAB: NavTab = {
+  id: 'general',
+  label: 'courses.nav.general',
+  path: 'general',
+  icon: 'folder',
+  exact: true,
+};
+
+/** Every tab a professor can get; `navTabs` applies the pack and the cohort state. */
+export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
+  GENERAL_TAB,
+  { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
+  {
+    id: 'participants',
+    label: 'courses.nav.participants',
+    path: 'participants',
+    icon: 'user',
+  },
+  { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
+  { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
+  { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
+  { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+  {
+    id: 'ai-consumption',
+    label: 'courses.nav.aiConsumption',
+    path: 'ai-consumption/providers',
+    icon: 'bot',
+  },
+];
+
+/** Tabs a student sees: Mi progreso holds their attempts, attendance and wellbeing. */
+export const STUDENT_COURSE_TABS: readonly NavTab[] = [
+  GENERAL_TAB,
+  { id: 'progress', label: 'courses.nav.myProgress', path: 'progress', icon: 'map' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
+  { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+  { id: 'inventory', label: 'courses.nav.inventory', path: 'inventory', icon: 'backpack' },
+  { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
+];
 
 /**
  * Presentational navigation bar for the professor and student cohort layout.
@@ -28,12 +74,6 @@ interface NavTab {
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
-        @if (isSticky() && courseName()) {
-          <div class="nav-course-identity">
-            <span class="nav-course-name" [title]="courseName()">{{ courseName() }}</span>
-            <span class="nav-separator" aria-hidden="true">|</span>
-          </div>
-        }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li
@@ -46,11 +86,7 @@ interface NavTab {
               <a
                 class="nav-link"
                 role="menuitem"
-                [routerLink]="
-                  tab.id === 'ai-consumption'
-                    ? ['/courses', cohortId(), 'ai-consumption', 'providers']
-                    : ['/courses', cohortId(), tab.path]
-                "
+                [routerLink]="tabLink(tab)"
                 [class.active]="tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive"
                 [attr.aria-current]="
                   (tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive)
@@ -87,13 +123,8 @@ interface NavTab {
     </nav>
   `,
   styles: `
-    /* Sticks right below the shell topbar and one level under it: the topbar is sticky at
-       --z-sticky too, and painting the tabs on top hid its account menu behind them. */
     :host {
       display: block;
-      position: sticky;
-      top: var(--shell-header-height, 3.5rem);
-      z-index: calc(var(--z-sticky) - 1);
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
       box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
@@ -118,48 +149,6 @@ interface NavTab {
 
     .nav-container::-webkit-scrollbar {
       display: none;
-    }
-
-    .nav-course-identity {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-right: 0.75rem;
-      flex-shrink: 0;
-      animation: nav-fade-in 0.18s ease-out;
-    }
-
-    @keyframes nav-fade-in {
-      from {
-        opacity: 0;
-        transform: translateX(-4px);
-      }
-      to {
-        opacity: 1;
-        transform: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .nav-course-identity {
-        animation: none;
-      }
-    }
-
-    .nav-course-name {
-      font-weight: 700;
-      font-size: var(--fs-small);
-      color: var(--tpi-text);
-      max-width: 18rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .nav-separator {
-      color: var(--tpi-border);
-      font-size: var(--fs-small);
-      user-select: none;
     }
 
     .nav-list {
@@ -208,7 +197,9 @@ interface NavTab {
     .nav-link.active {
       color: var(--tpi-primary);
       border-bottom-color: var(--tpi-primary);
-      font-weight: 600;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+      border-radius: var(--radius-sm, 4px) var(--radius-sm, 4px) 0 0;
     }
 
     .ai-status {
@@ -244,14 +235,25 @@ export class CohortProfessorNavComponent {
   private readonly navigation = toSignal(
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
   );
+  protected readonly scopedRoot = computed(() => {
+    this.navigation();
+    const prefix = organizationPathPrefix(this.router.url);
+    return scopeOrganizationPath(prefix, '/courses');
+  });
+
+  protected tabLink(tab: NavTab): string[] {
+    const root = this.scopedRoot();
+    return tab.id === 'ai-consumption'
+      ? [root, this.cohortId(), 'ai-consumption', 'providers']
+      : [root, this.cohortId(), tab.path];
+  }
+
   readonly aiAreaActive = computed(() => {
     this.navigation();
     const url = stripOrganizationRoutePrefix(this.router.url);
     return url.startsWith(`/courses/${this.cohortId()}/ai-consumption`);
   });
   readonly cohortId = input.required<string>();
-  readonly courseName = input<string>('');
-  readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
@@ -260,86 +262,28 @@ export class CohortProfessorNavComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
-  /** Whether the user may read attempt evidence, which the integrity board is made of. */
-  readonly canViewIntegrity = input<boolean>(false);
-
-  /** The course content: the first tab of both the professor and the student navigation. */
-  private readonly generalTab: NavTab = {
-    id: 'general',
-    label: 'courses.nav.general',
-    path: 'general',
-    icon: 'folder',
-    exact: true,
+  /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
+  private readonly myAiCreditsTab: NavTab = {
+    id: 'my-ai-credits',
+    label: 'courses.nav.myAiCredits',
+    path: 'my-ai-credits',
+    icon: 'star',
   };
-
-  private readonly allNavTabs: NavTab[] = [
-    this.generalTab,
-    { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
-    {
-      id: 'participants',
-      label: 'courses.nav.participants',
-      path: 'participants',
-      icon: 'user',
-    },
-    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
-    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-    { id: 'integrity', label: 'courses.nav.integrity', path: 'integrity', icon: 'eye' },
-    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
-    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-    {
-      id: 'ai-consumption',
-      label: 'courses.nav.aiConsumption',
-      path: 'ai-consumption/providers',
-      icon: 'star',
-    },
-  ];
-
-  /** Tabs a student sees, including their course market after progress. */
-  private readonly studentNavTabs: NavTab[] = [
-    this.generalTab,
-    {
-      id: 'progress',
-      label: 'courses.nav.myProgress',
-      path: 'progress',
-      icon: 'map',
-    },
-    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-    {
-      id: 'my-attempts',
-      label: 'courses.nav.myAttempts',
-      path: 'my-attempts',
-      icon: 'clock',
-    },
-    {
-      id: 'my-attendance',
-      label: 'courses.nav.attendance',
-      path: 'my-attendance',
-      icon: 'check',
-    },
-    {
-      id: 'community',
-      label: 'courses.nav.community',
-      path: 'community',
-      icon: 'chat',
-    },
-    {
-      id: 'wellbeing',
-      label: 'courses.nav.wellbeing',
-      path: 'wellbeing',
-      icon: 'heart',
-    },
-  ];
 
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return this.studentNavTabs.filter(tab => !hidden.includes(tab.id));
+      // The student's AI credits exist only in a course with AI enabled, so the tab joins here and
+      // not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+      const tabs = this.aiEnabled()
+        ? [...STUDENT_COURSE_TABS, this.myAiCreditsTab]
+        : STUDENT_COURSE_TABS;
+      return tabs.filter(tab => !hidden.includes(tab.id));
     }
-    return this.allNavTabs.filter(
+    return PROFESSOR_COURSE_TABS.filter(
       tab =>
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
-        (tab.id !== 'integrity' || this.canViewIntegrity()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

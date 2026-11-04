@@ -22,10 +22,17 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
-import { CourseCohortResponse } from '../../data-access/course-cohort.models';
+import {
+  CloneCourseCohortResult,
+  CourseCohortResponse,
+} from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import type { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
@@ -52,6 +59,7 @@ class ExternalGroupsServiceStub {
 
 class CoursesServiceStub {
   getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
+  getCohortByIdProgressively = this.getCohortById;
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
   archiveCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
@@ -60,8 +68,42 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
-  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
-    of({ id: 'cohort-2' }),
+  readonly rosterValue = signal<CohortRosterPageResponse | undefined>({
+    content: [],
+    page: 0,
+    size: 1,
+    totalElements: 1,
+    totalPages: 1,
+  });
+  readonly rosterLoading = signal(false);
+  readonly rosterError = signal<unknown>(null);
+  getCohortRosterResource = vi.fn(
+    (): HttpResourceRef<CohortRosterPageResponse | undefined> =>
+      ({
+        value: this.rosterValue,
+        isLoading: this.rosterLoading,
+        error: this.rosterError,
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>,
+  );
+  cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<CloneCourseCohortResult>>(
+    () =>
+      of({
+        id: 'cohort-2',
+        courseBaseId: 'base-1',
+        status: 'DRAFT',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        cohort: {
+          id: 'cohort-2',
+          courseBaseId: 'base-1',
+          status: 'DRAFT',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        sectionIdMap: {},
+        materialIdMap: {},
+      }),
   );
   getInstitutionByName = vi.fn<(name: string) => Observable<{ id: string; name: string }>>(() =>
     of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
@@ -108,6 +150,11 @@ describe('CohortSettingsPageComponent', () => {
   let component: CohortSettingsPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let questionBank: {
+    fetchAll: ReturnType<typeof vi.fn>;
+    getItem: ReturnType<typeof vi.fn>;
+    createItem: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
   let routeCohortId: string | null = 'cohort-1';
@@ -168,6 +215,11 @@ describe('CohortSettingsPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    questionBank = {
+      fetchAll: vi.fn(() => of([])),
+      getItem: vi.fn(),
+      createItem: vi.fn(),
+    };
     service.getCohortById.mockReturnValue(of(cohort));
     routeCohortId = 'cohort-1';
     cohortList.reload.mockClear();
@@ -196,6 +248,9 @@ describe('CohortSettingsPageComponent', () => {
         { provide: ActivatedRoute, useValue: activatedRouteStub },
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
+        { provide: RoadmapDataPort, useValue: {} },
+        { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
+        { provide: TheoryBankService, useValue: questionBank },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
@@ -220,6 +275,129 @@ describe('CohortSettingsPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-cohort-settings-form'),
     ).toBeTruthy();
+  });
+
+  describe('subject', () => {
+    function form(): CohortSettingsFormComponent {
+      return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    }
+
+    function recreate(): void {
+      fixture = TestBed.createComponent(CohortSettingsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('hands the active subjects and the current one to the form', async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(service.getInstitutionByName).toHaveBeenCalledWith(
+        'Universidad Tecnológica Nacional',
+        { quiet: true },
+      );
+      expect(service.getCourseBasesByInstitution).toHaveBeenCalledWith('institution-1', {
+        quiet: true,
+      });
+      expect(form().initialCourseBaseId()).toBe('base-1');
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+      expect(form().courseBasesUnavailable()).toBe(false);
+    });
+
+    it('does not read the subjects while the course is read only', async () => {
+      service.getCourseBasesByInstitution.mockClear();
+      service.getInstitutionByName.mockClear();
+      withMembership(false);
+      recreate();
+      await fixture.whenStable();
+
+      expect(service.getInstitutionByName).not.toHaveBeenCalled();
+      expect(service.getCourseBasesByInstitution).not.toHaveBeenCalled();
+      expect(component.subjects()).toEqual([]);
+    });
+
+    it('tells the form when the subjects could not be read', async () => {
+      service.getCourseBasesByInstitution.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(true);
+      expect(form().subjectOptions()).toEqual([{ value: 'base-1', label: 'Programación IV' }]);
+    });
+
+    it('reads the subjects again when the form retries', async () => {
+      service.getCourseBasesByInstitution.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(form().courseBasesUnavailable()).toBe(true);
+
+      form().subjectsRetry.emit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(false);
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+    });
+
+    it('tells the form while the subjects are being read', async () => {
+      const pending = new Subject<{ id: string; name: string }[]>();
+      service.getCourseBasesByInstitution.mockReturnValueOnce(pending.asObservable());
+      recreate();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(true);
+
+      pending.next([]);
+      pending.complete();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(false);
+    });
+
+    it('moves the course to the new subject and shows its name right away', () => {
+      const moved = { ...cohort, courseBaseId: 'base-2', courseBaseName: 'Inglés I' };
+      service.updateCohortConfiguration.mockReturnValueOnce(of(moved));
+      service.getCohortById.mockReturnValueOnce(of(moved));
+
+      component.save({ courseBaseId: 'base-2' });
+
+      expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+        courseBaseId: 'base-2',
+      });
+      expect(facade.cohort()?.courseBaseId).toBe('base-2');
+      expect(facade.cohort()?.courseBaseName).toBe('Inglés I');
+      expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+      expect(cohortList.reload).toHaveBeenCalled();
+      expect(component.saveSuccess()).toBe(true);
+    });
+
+    it('explains that the chosen subject is no longer available', () => {
+      service.updateCohortConfiguration.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { status: 404, code: 'COURSE_BASE_NOT_FOUND' },
+            }),
+        ),
+      );
+
+      component.save({ courseBaseId: 'base-gone' });
+      fixture.detectChanges();
+
+      expect(component.saveError()).toBe(
+        'La materia elegida ya no está disponible: puede que la hayan dado de baja. Elegí otra.',
+      );
+      expect(facade.cohort()?.courseBaseId).toBe('base-1');
+    });
   });
 
   it('shows the activate button only while the cohort is a draft', () => {
@@ -390,11 +568,10 @@ describe('CohortSettingsPageComponent', () => {
     it('explains the pending check in the modal and keeps confirmation disabled', () => {
       // Even a cached approval must not allow confirmation while it is being refreshed.
       facade.setCohort({ ...draft, calibrationStatus: 'APPROVED' });
+      component.openConfirmation();
       const response = new Subject<CourseCohortDetail>();
       service.getCohortById.mockReturnValueOnce(response.asObservable());
-
-      openAnotherInstance();
-      component.openConfirmation();
+      facade.reload();
       fixture.detectChanges();
 
       const requirement = document.querySelector(
@@ -639,7 +816,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('El curso está archivado');
+    expect(component.readOnlyReason()).toContain('El curso está archivado');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -649,7 +826,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('Tenés acceso de solo lectura');
+    expect(component.readOnlyReason()).toContain('Tenés acceso de solo lectura');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -1456,6 +1633,156 @@ describe('CohortSettingsPageComponent', () => {
       expect(component.cloneOptionsError()).toBe('');
       expect(text()).not.toContain(NOTICE);
       expect(component.isCloneModalOpen()).toBe(true);
+    });
+  });
+
+  describe('cohort cloning', () => {
+    it('copies a selected bank question before opening the cloned cohort', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+      questionBank.createItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(questionBank.fetchAll).toHaveBeenCalledWith({ cohortId: 'cohort-1' });
+      expect(questionBank.createItem).toHaveBeenCalledWith(
+        {
+          statement: 'Question seven',
+          type: 'TRUE_FALSE',
+          payload: {},
+          criterion: { correctValue: true },
+        },
+        'cohort-2',
+        false,
+      );
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+    });
+
+    it('opens the cloned cohort with a warning when a selected question cannot be copied', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(of({ ...question, payload: {} }));
+      questionBank.createItem.mockReturnValue(throwError(() => new Error('Creation failed')));
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: { name: 'Clonada', startDate: '2026-08-01', endDate: '2026-12-01' },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(toastMessages().join(' ')).toContain('preguntas');
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.isCloning()).toBe(false);
+    });
+
+    it('clones without roadmap inheritance and opens the new cohort', () => {
+      const payload = {
+        name: 'Clonada',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        inheritSections: false,
+      };
+
+      component.onCloneSubmitted({ originCohortId: 'cohort-1', payload });
+
+      expect(service.cloneCourseCohort).toHaveBeenCalledWith('cohort-1', payload);
+      expect(component.isCloneModalOpen()).toBe(false);
+      expect(component.isCloning()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(cohortList.reload).toHaveBeenCalled();
+      expect(toastMessages().join(' ')).toContain('Curso clonado');
+    });
+
+    it('shows the clone request failure and clears the submitting state', () => {
+      component.isCloneModalOpen.set(true);
+      service.cloneCourseCohort.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: false,
+        },
+      });
+
+      expect(component.cloneError()).not.toBe('');
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.isCloning()).toBe(false);
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('saves the origin roadmap before cloning and syncs the new cohort sections', () => {
+      const roadmap = TestBed.inject(RoadmapDataPort) as unknown as {
+        getRoadmap: (id: string) => Observable<{
+          courseCohortId: string;
+          name: string;
+          sections: [];
+          connections: [];
+        }>;
+        syncSections: (id: string) => Observable<unknown>;
+      };
+      const snapshot = {
+        courseCohortId: 'cohort-1',
+        name: 'Origin',
+        sections: [] as [],
+        connections: [] as [],
+      };
+      const getRoadmap = vi.fn(() => of(snapshot));
+      const syncSections = vi.fn(() => of(snapshot));
+      roadmap.getRoadmap = getRoadmap;
+      roadmap.syncSections = syncSections;
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: true,
+        },
+      });
+
+      expect(getRoadmap).toHaveBeenCalledWith('cohort-1');
+      expect(syncSections).toHaveBeenCalledWith('cohort-2');
+      expect(component.isCloning()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
     });
   });
 

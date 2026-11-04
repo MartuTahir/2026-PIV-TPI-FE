@@ -97,6 +97,18 @@
             <generic-button variant="primary" (click)="rectify()">
               {{ 'rectifyAnswers.title' | t }}
             </generic-button>
+            @if (correctionsTarget(); as target) {
+              <a
+                genericButton
+                variant="secondary"
+                class="corrections-link"
+                [routerLink]="target.commands"
+                [queryParams]="target.queryParams"
+              >
+                <generic-icon name="edit" [size]="14" label="" />
+                {{ 'courses.grades.toolbar.corrections' | t }}
+              </a>
+            }
           </div>
         </div>
         @if (rows().length) {
@@ -180,16 +192,18 @@
                 }
                 @if (showsTeacherReview()) {
                   @if (row.attempt; as attempt) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [ariaLabel]="
-                        'submissionTracking.viewDeliveryFor' | t: { label: studentLabel(row) }
-                      "
-                      (click)="openTeacherReview(attempt.attemptId, row.name)"
-                    >
-                      {{ 'submissionTracking.viewDelivery' | t }}
-                    </generic-button>
+                    @if (isDelivered(attempt)) {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [ariaLabel]="
+                          'submissionTracking.viewDeliveryFor' | t: { label: studentLabel(row) }
+                        "
+                        (click)="openTeacherReview(attempt.attemptId, row)"
+                      >
+                        {{ 'submissionTracking.viewDelivery' | t }}
+                      </generic-button>
+                    }
                   }
                 }
                 @if (annullable(row)) {

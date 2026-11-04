@@ -1,27 +1,30 @@
-<section class="quiz-page" [attr.aria-busy]="submitting()">
-  <header class="page-header">
-    <div class="page-title">
-      <!-- Back goes to the previous step; the first step has none. -->
-      @if (previousStepLabel(); as previous) {
-        <generic-button
-          class="back-button"
-          variant="ghost"
-          [title]="'myQuiz.composer.previousStep' | t"
-          (click)="goToStep(stepIndex() - 1)"
-        >
-          <span class="back-arrow" aria-hidden="true">←</span>
-          {{ previous }}
-        </generic-button>
-      }
-      <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
-      <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
-        {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
-      </generic-title>
-    </div>
+<section class="quiz-page" [class.is-embedded]="embedded()" [attr.aria-busy]="submitting()">
+  <!-- Embedded, the page that holds the composer has the heading, the steps and the review. -->
+  @if (!embedded()) {
+    <header class="page-header">
+      <div class="page-title">
+        <!-- Back goes to the previous step; the first step has none. -->
+        @if (previousStepLabel(); as previous) {
+          <generic-button
+            class="back-button"
+            variant="ghost"
+            [title]="'myQuiz.composer.previousStep' | t"
+            (click)="goToStep(stepIndex() - 1)"
+          >
+            <span class="back-arrow" aria-hidden="true">←</span>
+            {{ previous }}
+          </generic-button>
+        }
+        <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
+        <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
+          {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
+        </generic-title>
+      </div>
 
-    <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
+      <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
          view (classic or arcade) is the student's to pick when the attempt opens. -->
-  </header>
+    </header>
+  }
 
   @if (isEditing()) {
     @switch (editLoad()) {
@@ -101,7 +104,7 @@
         }
       } @else {
         <generic-button variant="secondary" (click)="leaveEdit()">
-          {{ 'myQuiz.edit.backToCatalog' | t }}
+          {{ 'myQuiz.edit.backToChallenge' | t }}
         </generic-button>
       }
     </generic-callout>
@@ -177,15 +180,17 @@
   }
 
   @if (showComposer()) {
-    <nav class="compose-stepper" [attr.aria-label]="'myQuiz.composer.steps.label' | t">
-      <generic-stepper
-        [steps]="stepperSteps()"
-        [currentIndex]="stepIndex()"
-        (stepClick)="goToStep($event.index)"
-      />
-    </nav>
+    @if (!embedded()) {
+      <nav class="compose-stepper" [attr.aria-label]="'myQuiz.composer.steps.label' | t">
+        <generic-stepper
+          [steps]="stepperSteps()"
+          [currentIndex]="stepIndex()"
+          (stepClick)="goToStep($event.index)"
+        />
+      </nav>
+    }
 
-    @if (step() === 'compose') {
+    @if (step() === 'compose' || embedded()) {
       <div class="workspace">
         <section class="quiz-panel" aria-labelledby="quiz-questions-title">
           <header class="quiz-head">
@@ -196,6 +201,45 @@
               </h2>
             </div>
             <div class="head-buttons">
+              @if (drawBlocked() !== 'wizard') {
+                <!-- Question pool: each student gets some of the questions; the detail lives in the "?". -->
+                <span class="draw-toggle">
+                  <generic-switch
+                    [label]="'myQuiz.draw.label' | t"
+                    [checked]="randomDraw()"
+                    [disabled]="drawBlocked() !== null"
+                    (checkedChange)="onRandomDrawChange($event)"
+                  />
+                  <generic-tooltip
+                    [text]="
+                      (drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t
+                    "
+                    position="bottom"
+                  >
+                    <button
+                      genericButton
+                      variant="quiet"
+                      size="sm"
+                      iconOnly
+                      type="button"
+                      class="help-dot"
+                      [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                    >
+                      ?
+                    </button>
+                  </generic-tooltip>
+                </span>
+              }
+
+              <generic-view-toggle
+                class="view-toggle"
+                [(mode)]="listView"
+                [groupLabel]="'myQuiz.composer.view.label' | t"
+                [cardsLabel]="'myQuiz.composer.view.cards' | t"
+                [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+                [listLabel]="'myQuiz.composer.view.list' | t"
+                [listTitle]="'myQuiz.composer.view.listTitle' | t"
+              />
               @if (isEditing()) {
                 @if (canDeactivate()) {
                   <generic-button
@@ -232,16 +276,29 @@
               </generic-button>
             </div>
           </header>
-          <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
-            <generic-view-toggle
-              [(mode)]="listView"
-              [groupLabel]="'myQuiz.composer.view.label' | t"
-              [cardsLabel]="'myQuiz.composer.view.cards' | t"
-              [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-              [listLabel]="'myQuiz.composer.view.list' | t"
-              [listTitle]="'myQuiz.composer.view.listTitle' | t"
-            />
-          </div>
+          @if (drawExcluded().length > 0) {
+            <generic-callout tone="warning" class="draw-open-notice">
+              <p>
+                {{ 'myQuiz.draw.openNotice' | t: { count: drawExcluded().length } }}
+                <generic-tooltip [text]="'myQuiz.draw.openHelp' | t" position="bottom">
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    type="button"
+                    class="help-dot"
+                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                  >
+                    ?
+                  </button>
+                </generic-tooltip>
+              </p>
+              <generic-button variant="ghost" size="sm" (click)="removeOpenQuestions()">
+                {{ 'myQuiz.draw.removeOpen' | t }}
+              </generic-button>
+            </generic-callout>
+          }
           <div class="quiz-list-frame">
             @if (selected().length === 0) {
               <generic-empty-state [title]="'myQuiz.empty.title' | t">
@@ -291,6 +348,60 @@
               </ol>
             }
           </div>
+          @if (randomDraw() && selected().length > 0) {
+            <!-- Question pool: how many of these questions each student gets, and what each is worth. -->
+            <div class="draw-panel" role="group" [attr.aria-label]="'myQuiz.draw.panelLabel' | t">
+              <span class="draw-line">
+                {{ 'myQuiz.draw.each' | t }}
+                <span class="draw-stepper">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="drawLess() === null"
+                    [ariaLabel]="'myQuiz.draw.fewer' | t"
+                    (click)="onDrawStep(-1)"
+                  >
+                    −
+                  </generic-button>
+                  <output class="draw-count" aria-live="polite">{{ drawAmount() }}</output>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="drawMore() === null"
+                    [ariaLabel]="'myQuiz.draw.more' | t"
+                    (click)="onDrawStep(1)"
+                  >
+                    +
+                  </generic-button>
+                </span>
+                {{ 'myQuiz.draw.of' | t: { total: selected().length } }}
+                <generic-tooltip
+                  [text]="
+                    (drawAmount() === selected().length
+                      ? 'myQuiz.draw.helpAll'
+                      : 'myQuiz.draw.helpSplit'
+                    ) | t
+                  "
+                  position="top"
+                >
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    type="button"
+                    class="help-dot"
+                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+                  >
+                    ?
+                  </button>
+                </generic-tooltip>
+              </span>
+              <span class="draw-share">
+                {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
+              </span>
+            </div>
+          }
         </section>
       </div>
 
@@ -307,10 +418,12 @@
         [navigationHint]="navigationHint()"
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
+        [drawMode]="randomDraw()"
         [canSave]="canSave()"
-        [blockedReason]="problem()?.text ?? null"
-        [blockedPosition]="problem()?.position ?? null"
+        [blockedReason]="(embedded() ? contentProblem() : problem())?.text ?? null"
+        [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"
         [submitError]="submitError()"
+        [reviewHidden]="embedded()"
         (split)="splitPointsEvenly()"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
@@ -356,7 +469,7 @@
 <!-- The bank, on demand: search, filter by type, look at a question and add it to the quiz. -->
 <generic-drawer
   side="right"
-  size="lg"
+  size="xl"
   class="bank-drawer"
   [(open)]="bankOpen"
   [title]="'myQuiz.composer.bankTitle' | t"
@@ -382,6 +495,13 @@
     [total]="bankTotal()"
     [checkedCount]="bankChecked().size"
     [gradeScale]="gradeScale()"
+    [creating]="bankCreating()"
+    [createError]="bankCreateError()"
+    [categoryBusy]="categoryBusy()"
+    [categoryError]="categoryError()"
+    [(categoryFormOpen)]="categoryFormOpen"
+    [(categoryName)]="categoryName"
+    (createCategory)="createCategory($event)"
     (searchChange)="onBankSearchInput($event)"
     (typeChange)="onTypeChange($event)"
     (categoryChange)="onCategoryChange($event)"
@@ -440,12 +560,38 @@
             <app-theory-item-form
               class="editor-form"
               [type]="type"
-              [item]="state.key === null ? null : editorItem()"
+              [item]="
+                state.key === null
+                  ? type === state.seed?.type
+                    ? editorSeed()
+                    : null
+                  : editorItem()
+              "
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
               [courseHasAi]="courseHasAi()"
             />
           </div>
+        }
+      }
+      @if (state.intoBank) {
+        @if (bankCreating() > 0) {
+          <p class="editor-status" role="status">
+            {{ 'myQuiz.bank.creatingQuestions' | t: { count: bankCreating() } }}
+          </p>
+        } @else if (bankAdded()) {
+          <p class="editor-status" role="status">
+            {{ 'myQuiz.composer.questionAdded' | t: { statement: bankAdded() } }}
+          </p>
+        }
+        @if (bankCreateError()) {
+          <generic-callout tone="danger" [title]="bankCreateError()">
+            @if (bankFailed()) {
+              <generic-button action variant="ghost" size="sm" (click)="recoverFailedQuestion()">
+                {{ 'myQuiz.bank.recoverQuestion' | t }}
+              </generic-button>
+            }
+          </generic-callout>
         }
       }
       @if (editorProblems().length) {

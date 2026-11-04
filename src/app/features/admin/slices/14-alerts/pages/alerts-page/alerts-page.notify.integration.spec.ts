@@ -413,7 +413,9 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       httpTesting
         .expectOne(
           req =>
-            req.url.startsWith(ALERTS_URL) && !queryParam(req, 'q') && !queryParam(req, 'status'),
+            req.url.startsWith(ALERTS_URL) &&
+            !queryParam(req, 'q') &&
+            queryParam(req, 'status') === 'ACTIVE',
         )
         .flush(pagePayload(WIRE_ALERTS));
       await settle();

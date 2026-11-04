@@ -20,6 +20,9 @@
           }
         </p>
         <div class="ready-actions">
+          <generic-button variant="ghost" size="sm" (click)="dismissReady()">
+            {{ 'admin.reportExport.ready.dismiss' | t }}
+          </generic-button>
           <generic-button
             variant="primary"
             size="sm"
@@ -36,9 +39,6 @@
                 ? ('admin.reportExport.jobs.downloading' | t)
                 : ('admin.reportExport.ready.download' | t)
             }}
-          </generic-button>
-          <generic-button variant="ghost" size="sm" (click)="dismissReady()">
-            {{ 'admin.reportExport.ready.dismiss' | t }}
           </generic-button>
         </div>
       </generic-callout>
@@ -62,6 +62,7 @@
       <app-course-picker
         [label]="'admin.reportExport.fields.course' | t"
         [allowAll]="!courseRequired()"
+        [allLabel]="platformOnly() ? ('admin.reportExport.wholePlatform' | t) : ''"
         [required]="courseRequired()"
         [disabled]="platformOnly() || definitionRequired()"
         [hint]="

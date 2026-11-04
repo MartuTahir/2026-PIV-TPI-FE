@@ -9,6 +9,7 @@ import {
 import { GradeScale, formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { TheoryItemBase } from '../../data-access/theory-bank.models';
 import { BankSelection } from './quiz-composer.models';
+import { editableDrawCount } from './quiz-pool-rules';
 
 /**
  * What the composer cannot change but has to send back as it read it. Composing a quiz again replaces
@@ -32,6 +33,11 @@ export interface QuizEditSeed {
   selections: BankSelection[];
   navigation: NavigationMode;
   randomOrder: boolean;
+  /**
+   * How many questions each student gets, when the quiz is exactly the draw the composer authors
+   * (one rule over every question); null otherwise. The composer then edits it as the draw switch.
+   */
+  drawCount: number | null;
   preserved: PreservedQuizSettings;
 }
 
@@ -60,6 +66,10 @@ export function quizEditSeed(content: TeacherContent): QuizEditSeed {
     })),
     navigation: content.navigation ?? 'FREE',
     randomOrder: content.shuffleQuestions ?? false,
+    drawCount: editableDrawCount(
+      content.drawRules,
+      content.questions.map(question => question.drawRule),
+    ),
     preserved: {
       presentationMode: content.presentationMode ?? 'CLASSIC',
       levelKind: content.levelKind ?? 'WALKWAY',

@@ -111,6 +111,7 @@ class ChatMessageRequestsServiceStub {
   });
   readonly pending = signal<ReadonlySet<string>>(new Set());
   readonly sent = signal<readonly never[]>([]);
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly loadSent = vi.fn();
   readonly accept = vi.fn((): Observable<string> => of('room-r-1'));
@@ -121,6 +122,7 @@ class ChatMessageRequestsServiceStub {
 class ChatGroupInvitationsServiceStub {
   readonly invitations = signal<readonly GroupInvitation[]>([]);
   readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly accept = vi.fn((): Observable<void> => of(undefined));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
@@ -179,9 +181,11 @@ class ChatPanelDataServiceStub {
   readonly refreshUnread = vi.fn((): void => undefined);
   readonly status = signal<ChatPanelDataStatus>('idle');
   readonly conversationsFailed = signal(false);
+  readonly coursesIncomplete = signal(false);
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
   readonly conversations = signal<readonly Conversation[]>([]);
+  readonly roomNames = signal<ReadonlyMap<string, string>>(new Map());
   readonly rosters = signal<ReadonlyMap<string, readonly PanelDirectoryPerson[]>>(new Map());
   readonly searchLoadingState = signal(false);
   readonly searchResults = signal<readonly PanelSearchResult[]>([]);
@@ -505,6 +509,23 @@ describe('ChatPanelPageComponent', () => {
 
     expect(element.querySelector('app-chat-panel-list')).toBeNull();
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
+  });
+
+  it('says the requests could not be read and reads both lists again on retry', async () => {
+    data.status.set('ready');
+    state.open();
+    state.selectTab('requests');
+    requests.failed.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const failed = element.querySelector('.requests-failed');
+
+    expect(failed?.textContent).toContain('No pudimos leer tus solicitudes');
+    const loadsBefore = [invitations.load.mock.calls.length, requests.load.mock.calls.length];
+    failed?.querySelector('button')?.click();
+    expect(invitations.load.mock.calls.length).toBe(loadsBefore[0] + 1);
+    expect(requests.load.mock.calls.length).toBe(loadsBefore[1] + 1);
   });
 
   it('keeps the requests tab on screen for someone without courses', async () => {
@@ -969,6 +990,18 @@ describe('ChatPanelPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Creaste Estudio e invitamos a 1 personas');
     });
 
+    it('closes the new group directory when the panel is closed, so it does not come back open', async () => {
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+      expect(fixture.componentInstance.newGroupOpen()).toBe(true);
+
+      state.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.newGroupOpen()).toBe(false);
+    });
+
     it('names a group left without a name "Grupo"', async () => {
       await openGroupTab();
 
@@ -1118,9 +1151,13 @@ describe('ChatPanelPageComponent', () => {
 
   describe('pending target from a notification', () => {
     const DIRECT_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
-    const conversation = (id: string, courseId: string | null): Conversation => ({
+    const conversation = (
+      id: string,
+      courseId: string | null,
+      kind: Conversation['kind'] = 'STUDENT_PAIR',
+    ): Conversation => ({
       id,
-      kind: 'STUDENT_PAIR',
+      kind,
       courseId,
       access: 'OPEN',
       canWrite: true,
@@ -1156,6 +1193,54 @@ describe('ChatPanelPageComponent', () => {
       expect(state.tab()).toBe('individual');
       expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
       expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a global direct chat, bound to no course, without changing the course', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, null, 'DIRECT')]);
+      data.status.set('ready');
+      state.selectCourse('c1');
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.courseId()).toBe('c1');
+      expect(state.tab()).toBe('individual');
+      expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
+      expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a friend group on the group tab with its name', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, null, 'FRIEND_GROUP')]);
+      data.roomNames.set(new Map([[DIRECT_ID, 'Estudio de Física']]));
+      data.status.set('ready');
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.tab()).toBe('group');
+      expect(state.target()).toEqual({
+        kind: 'friend',
+        conversationId: DIRECT_ID,
+        title: 'Estudio de Física',
+      });
+    });
+
+    it('shows the list, not the chat open before, when the target cannot be found', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation('other-room', 'c1')]);
+      data.status.set('ready');
+      state.openTarget({ kind: 'direct', conversationId: 'other-room' });
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      data.status.set('ready');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.pendingTarget()).toBeNull();
+      expect(state.target()).toBeNull();
     });
 
     it('opens a course room on the group tab', async () => {

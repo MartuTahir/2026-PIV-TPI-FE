@@ -1,9 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
   Activity,
@@ -12,6 +14,10 @@ import type {
   RoadmapRelation,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { GraphEditorPageComponent } from './graph-editor-page.component';
 
@@ -64,7 +70,7 @@ function fixture(): {
             minXp: 200,
             operands: [
               { elementId: 'A' },
-              { op: 'OR', minXp: 0, operands: [{ elementId: 'B' }, { elementId: 'C' }] },
+              { op: 'OR', operands: [{ elementId: 'B' }, { elementId: 'C' }] },
             ],
           },
         }),
@@ -104,14 +110,16 @@ interface Mounted {
   page: GraphEditorPageComponent;
   view: ComponentFixture<GraphEditorPageComponent>;
   saveRules: ReturnType<typeof vi.fn>;
+  saveUnitRules: ReturnType<typeof vi.fn>;
   addRelation: ReturnType<typeof vi.fn>;
   editActivity: ReturnType<typeof vi.fn>;
+  moveActivityToSection: ReturnType<typeof vi.fn>;
   updateRelation: ReturnType<typeof vi.fn>;
   removeRelation: ReturnType<typeof vi.fn>;
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
 }
 
-function mount(query: Record<string, string> = {}): Mounted {
+function mount(query: Record<string, string> = { node: 'E' }): Mounted {
   const { sections, connections, relations } = fixture();
   const roadmap: Roadmap = {
     courseCohortId: 'course-1',
@@ -123,16 +131,64 @@ function mount(query: Record<string, string> = {}): Mounted {
   const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
   const queryParams = new BehaviorSubject(convertToParamMap(query));
   const saveRules = vi.fn();
+  const saveUnitRules = vi.fn();
   const addRelation = vi.fn();
   const editActivity = vi.fn();
+  const moveActivityToSection = vi.fn();
   const updateRelation = vi.fn();
   const removeRelation = vi.fn();
   const sectionsSignal = signal(sections);
+  const roadmapStatus = signal<'ready' | 'missing' | 'error'>('ready');
+  const listReload = vi.fn();
+  const createRoadmap = vi.fn(() => of({}));
+  const createSection = vi.fn(() => of({ id: 'course-section-new' }));
   TestBed.configureTestingModule({
     imports: [GraphEditorPageComponent],
     providers: [
       provideRouter([]),
+      provideHttpClient(),
       provideSpanishI18n(),
+      {
+        provide: CourseRoadmapsService,
+        useValue: {
+          create: createRoadmap,
+          listResource: () => ({
+            reload: listReload,
+            value: signal([
+              { roadmapId: 'primary', name: 'Primary', isPrimary: true, sectionSource: 'COURSE' },
+              {
+                roadmapId: 'secondary',
+                name: 'Secondary',
+                isPrimary: false,
+                sectionSource: 'OWN',
+                visibleToAll: false,
+                groupIds: ['group-1'],
+              },
+            ]),
+            error: signal(null),
+            isLoading: signal(false),
+          }),
+        },
+      },
+      {
+        provide: CohortGroupsService,
+        useValue: {
+          listGroups: () => ({
+            value: signal([{ id: 'group-1', name: 'Group 1' }]),
+            error: signal(null),
+          }),
+        },
+      },
+      {
+        provide: CohortContextFacade,
+        useValue: {
+          cohort: signal({ id: 'course-1' }),
+          canWrite: signal(true),
+          loadCohort: vi.fn(),
+        },
+      },
+      { provide: SectionsService, useValue: { createSection } },
+      { provide: PermissionsService, useValue: { can: (): boolean => false } },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -146,17 +202,32 @@ function mount(query: Record<string, string> = {}): Mounted {
         provide: RoadmapStore,
         useValue: {
           roadmap: signal(roadmap),
-          roadmapStatus: signal('ready'),
+          roadmapStatus,
           sections: sectionsSignal,
           connections: signal(connections),
           courseCohortId: signal('course-1'),
+          roadmapId: signal(query['roadmap'] ?? null),
+          selectedGroupId: signal(null),
+          availableGroups: signal([]),
+          addZone: vi.fn(),
+          addSection: vi.fn(),
+          syncSections: vi.fn(),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
+          loadMaterials: vi.fn(),
+          materialChoicesOf: vi.fn(() => ({ status: 'unmatched', materials: [] })),
           saveRules,
+          saveUnitRules,
+          sectionById: (id: string): Section | undefined =>
+            sectionsSignal().find(section => section.id === id),
           addRelation,
           editActivity,
+          moveActivityToSection,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (err: unknown, fallback: string): string =>
+            (err as { reason?: string } | null)?.reason ?? fallback,
         },
       },
     ],
@@ -167,8 +238,10 @@ function mount(query: Record<string, string> = {}): Mounted {
     page: view.componentInstance,
     view,
     saveRules,
+    saveUnitRules,
     addRelation,
     editActivity,
+    moveActivityToSection,
     updateRelation,
     removeRelation,
     sectionsSignal,
@@ -188,64 +261,197 @@ function relationOf(
   return relation;
 }
 
-const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP';
+describe('GraphEditorPageComponent on a narrow viewport', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  it('moves focus into a drawer and returns it to its trigger after Escape', async () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    vi.stubGlobal('innerWidth', 360);
+    const { view } = mount({});
+    const host = view.nativeElement as HTMLElement;
+    const trigger = host.querySelector<HTMLButtonElement>('.mobile-actions button');
+    expect(trigger).toBeTruthy();
+    trigger?.focus();
+    trigger?.click();
+    view.detectChanges();
+    await view.whenStable();
+    const dialog = host.querySelector<HTMLElement>('generic-drawer#graph-structure [role=dialog]');
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    await view.whenStable();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('opens only one drawer and opens the inspector for a selected node', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    vi.stubGlobal('innerWidth', 360);
+    const { page, view } = mount({});
+    expect(page.isMobile()).toBe(true);
+    expect(page.mobilePanel()).toBeNull();
+    const host = view.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-dropdown')).toBeTruthy();
+    expect(host.querySelector('.topbar-search')).toBeTruthy();
+    const actions = host.querySelectorAll('.mobile-actions button');
+    expect(actions.length).toBe(2);
+    (actions[0] as HTMLButtonElement).click();
+    view.detectChanges();
+    expect(page.treeVisible()).toBe(true);
+    expect(page.inspectorOpen()).toBe(false);
+    page.selectTreeItem({ id: 'A', kind: 'node' });
+    view.detectChanges();
+    expect(page.treeVisible()).toBe(false);
+    expect(page.inspectorOpen()).toBe(true);
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('generic-drawer#graph-panel'),
+    ).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    expect(page.mobilePanel()).toBeNull();
+  });
+});
 
 describe('GraphEditorPageComponent (six-node fixture)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('rejects a cyclic REQUIRES connection without saving', () => {
+    const { page, saveRules } = mount();
+    page.onConnect({ from: 'F', to: 'E' });
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingError()).toContain('ciclo');
+    expect(saveRules).not.toHaveBeenCalled();
+  });
+
+  it('saves a REQUIRES connection immediately and closes it only after success', () => {
+    const { page, saveRules } = mount();
+    page.onConnect({ from: 'A', to: 'F' });
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+    expect(saveRules).toHaveBeenCalledWith(
+      'F',
+      { mode: 'AND', prerequisiteIds: ['A', 'E'] },
+      expect.any(Function),
+      expect.any(Function),
+      { inlineError: true },
+    );
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingBusy()).toBe(true);
+    (saveRules.mock.calls[0][2] as () => void)();
+    expect(page.pending()).toBeNull();
+    expect(page.pendingBusy()).toBe(false);
+    expect(page.selectedId()).toBe('F');
+    expect(page.drafts().size).toBe(0);
+  });
+
+  it('keeps the REQUIRES connection open when saving fails', () => {
+    const { page, saveRules } = mount();
+    page.onConnect({ from: 'A', to: 'F' });
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+    (saveRules.mock.calls[0][3] as (err: unknown) => void)({ reason: 'Cycle detected' });
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingBusy()).toBe(false);
+    expect(page.pendingError()).toBe('Cycle detected');
+    expect(page.liveAlert()).toBe('Cycle detected');
+  });
+
+  it('does not create a subsection without a valid section and name', () => {
+    const { page } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    page.selectedUnitId.set('u1');
+    page.zoneName.set('ab');
+    page.createZone();
+    expect(store.addZone).not.toHaveBeenCalled();
+    page.zoneName.set('New subsection');
+    page.createZone();
+    expect(store.addZone).toHaveBeenCalledWith(
+      'u1',
+      'New subsection',
+      expect.any(Function),
+      expect.any(Object),
+    );
+  });
+
+  it('blocks repeated subsection creation until its callback settles', () => {
+    const { page } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    page.selectedUnitId.set('u1');
+    page.zoneName.set('New subsection');
+    page.createZone();
+    page.createZone();
+    expect(store.addZone).toHaveBeenCalledTimes(1);
+    expect(page.zoneSaving()).toBe(true);
+  });
+
+  it('opens creation with the canvas section and prerequisite context', () => {
+    const { page } = mount();
+    page.openCreation({ sectionId: 'u1', prerequisiteId: 'A' });
+    expect(page.creationContext()).toEqual({ sectionId: 'u1', prerequisiteId: 'A' });
+  });
+
+  it('announces typed section prerequisites in the creation context', () => {
+    const { page } = mount();
+    page.openCreation({ sectionId: 'u2', prerequisiteId: 'u1', prerequisiteKind: 'section' });
+    expect(page.liveStatus()).toContain('Práctica');
+    expect(page.liveStatus()).toContain('Fundamentos');
+  });
+
+  it('opens creation instead of navigating when adding a node', () => {
+    const { page } = mount();
+    page.onAddNode();
+    expect(page.creationContext()).toEqual({});
+  });
+
+  it('toggles the structure panel with a shortcut and ignores modified shortcuts', () => {
+    const { page } = mount({});
+    page.onPanelKeydown(new KeyboardEvent('keydown', { key: '[' }));
+    expect(page.treeCollapsed()).toBe(true);
+    page.onPanelKeydown(new KeyboardEvent('keydown', { key: '[', ctrlKey: true }));
+    expect(page.treeCollapsed()).toBe(true);
+  });
+
+  it('keeps the inspector collapsed on selection without changing its preference', () => {
+    const { page } = mount({});
+    page.sidePanelCollapsed.set(true);
+    page.onSelectNode({ id: 'A' });
+    expect(page.inspectorOpen()).toBe(false);
+    expect(page.sidePanelCollapsed()).toBe(true);
+  });
+
+  it('starts with the overview when no node is requested', () => {
+    const { page, view } = mount({});
+    expect(page.selectedId()).toBeNull();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-graph-overview-panel'),
+    ).not.toBeNull();
+  });
+
+  it('selects a section from the structure tree', () => {
+    const { page } = mount({});
+    page.selectTreeItem({ id: 'u1', kind: 'section' });
+    expect(page.selectedUnitId()).toBe('u1');
+    expect(page.selectedId()).toBeNull();
+  });
+
   it('opens on the node an entry point asks for, and ignores an unknown one', () => {
     expect(mount({ node: 'F' }).page.selectedId()).toBe('F');
     TestBed.resetTestingModule();
-    expect(mount({ node: 'ghost' }).page.selectedId()).toBe('E');
+    expect(mount({ node: 'ghost' }).page.selectedId()).toBeNull();
   });
 
-  it('opens on E with its nested rule and draws every relation of the scene', () => {
-    const { page, view } = mount();
-
-    expect(page.selectedId()).toBe('E');
-    expect(page.summary()).toBe(INITIAL);
-    expect(page.groupViews().map(group => [group.id, group.op, group.minXpText])).toEqual([
-      [0, 'AND', '200'],
-      [1, 'OR', '0'],
-    ]);
-    expect(page.graphEdges()).toEqual([
-      { from: 'A', to: 'E' },
-      { from: 'B', to: 'E' },
-      { from: 'C', to: 'E' },
-      { from: 'E', to: 'F' },
-      { from: 'A', to: 'B' },
-      { from: 'D', to: 'C' },
-    ]);
-    const texts = page.relationRows().map(row => row.text);
-    expect(texts).toContain('«Entrega final» requiere «Introducción»');
-    expect(texts).toContain('«Lectura extra» y «Cuestionario»: Lectura de apoyo (oculta)');
-    // The inspector shows the node with its two tabs; the unlock tab is the default one.
-    expect((view.nativeElement as HTMLElement).textContent).toContain('Desbloqueo');
-  });
-
-  it('changes OR to AND in the draft without touching the confirmed arrows, and discards it', () => {
-    const { page } = mount();
-
-    page.setOp(1, 'AND');
-
-    expect(page.summary()).toBe('Introducción y (Práctica guiada y Cuestionario) · ≥ 200 XP');
-    expect(page.dirty()).toBe(true);
-    expect(page.graphEdges().filter(edge => edge.to === 'E')).toHaveLength(3);
-    page.discard();
-    expect(page.summary()).toBe(INITIAL);
-    expect(page.dirty()).toBe(false);
-  });
-
-  it('keeps each owner draft while the selection moves', () => {
-    const { page } = mount();
-    page.setOp(1, 'AND');
-
-    page.onSelectNode({ id: 'F' });
-    expect(page.dirty()).toBe(false);
-    page.onSelectNode({ id: 'E' });
-
-    expect(page.dirty()).toBe(true);
-    expect(page.summary()).toContain('Práctica guiada y Cuestionario');
+  it('uses section names in prerequisite relation sentences', () => {
+    const { page, sectionsSignal } = mount();
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u2' ? { ...section, prerequisiteSectionIds: ['u1'] } : section,
+      ),
+    );
+    expect(page.relationRows().map(row => row.text)).toContain('«Práctica» requiere «Fundamentos»');
   });
 
   it('refuses D because it is optional and F because it closes a cycle', () => {
@@ -257,158 +463,81 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(items.find(item => item.id === 'F')?.reasons).toEqual(['cycle']);
     expect(items.find(item => item.id === 'E')?.self).toBe(true);
   });
+});
 
-  it('rejects F → E as a prerequisite in the bar and adds nothing', () => {
+describe('GraphEditorPageComponent node shape', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('restores per-teacher preferences and falls back to cards when storage fails', () => {
     const { page } = mount();
-
-    page.onConnect({ from: 'F', to: 'E' });
-    // The drop preselects the first type that is allowed; the teacher insists on «Requiere».
-    page.setPendingType('REQUIRES');
-    page.confirmPending();
-
-    expect(page.pending()).not.toBeNull();
-    expect(page.pendingError()).toContain('ciclo');
-    expect(page.dirty()).toBe(false);
-  });
-
-  it('drafts a valid REQUIRES connection on the target and saves only on «Guardar regla»', () => {
-    const { page, saveRules } = mount();
-
-    page.onConnect({ from: 'A', to: 'F' });
-    page.confirmPending();
-
-    expect(page.pending()).toBeNull();
-    expect(page.selectedId()).toBe('F');
-    expect(page.leafIds()).toEqual(['E', 'A']);
-    expect(saveRules).not.toHaveBeenCalled();
-
-    page.save();
-    expect(saveRules).toHaveBeenCalledWith(
-      'F',
-      { mode: 'AND', prerequisiteIds: ['A', 'E'] },
-      expect.any(Function),
-      expect.any(Function),
-    );
-    const onOk = saveRules.mock.calls[0][2] as () => void;
-    onOk();
-    expect(page.dirty()).toBe(false);
-    expect(page.saveState()).toBe('saved');
-  });
-
-  it('keeps the draft when the save fails', () => {
-    const { page, saveRules } = mount();
-    page.setOp(1, 'AND');
-
-    page.save();
-    expect(saveRules.mock.calls[0][1]).toMatchObject({
-      prerequisiteIds: ['A', 'B', 'C'],
-      rule: {
-        op: 'AND',
-        minXp: 200,
-        operands: [{ elementId: 'A' }, { op: 'AND', minXp: 0 }],
-      },
+    const restore = (
+      page as unknown as { restorePanelPreferences(id: string): void }
+    ).restorePanelPreferences.bind(page);
+    const getItem = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockReturnValue('{"nodeShape":"circle"}');
+    restore('teacher-1');
+    expect(getItem).toHaveBeenCalledWith('roadmap.panels.teacher-1');
+    expect(page.nodeShape()).toBe('circle');
+    getItem.mockImplementation(() => {
+      throw new Error('storage unavailable');
     });
-    const onError = saveRules.mock.calls[0][3] as () => void;
-    onError();
-
-    expect(page.dirty()).toBe(true);
-    expect(page.saveState()).toBe('error');
+    restore('teacher-1');
+    expect(page.nodeShape()).toBe('card');
+    getItem.mockRestore();
   });
 
-  it('applies a batch to a new subgroup and filters relations without editing them', () => {
+  it('defaults to cards and announces changing to circles', () => {
     const { page } = mount();
-    page.addSubgroup();
-    expect(page.activeGroup()).toBe(2);
+    expect(page.nodeShape()).toBe('card');
+    page.setNodeShape('circle');
+    expect(page.nodeShape()).toBe('circle');
+    expect(page.liveStatus()).toContain('Círculo');
+    page.setNodeShape('invalid');
+    expect(page.nodeShape()).toBe('circle');
+  });
+});
 
-    page.setFilter('info');
-    expect(page.graphEdges()).toHaveLength(2);
-    page.showHidden.set(false);
-    expect(page.graphEdges()).toEqual([{ from: 'A', to: 'B' }]);
-    expect(page.relations()).toHaveLength(6);
+describe('GraphEditorPageComponent search', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('finds sections and nodes case- and accent-insensitively and cycles matches', () => {
+    const { page } = mount();
+    page.setSearchQuery('PRACTICA');
+    expect(page.searchResults()).toEqual([
+      { id: 'u2', kind: 'section' },
+      { id: 'B', kind: 'node' },
+    ]);
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(page.selectedUnitId()).toBe('u2');
+    expect(page.searchIndex()).toBe(0);
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(page.selectedId()).toBe('B');
+    expect(page.searchIndex()).toBe(1);
   });
 
-  it('saves an informational relation with its own command', () => {
-    const { page, addRelation } = mount();
-
-    page.onConnect({ from: 'B', to: 'F' });
-    page.setPendingType('RECOMMENDS');
-    page.confirmPending();
-
-    expect(addRelation).toHaveBeenCalledWith(
-      'B',
-      'F',
-      'RECOMMENDS',
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(page.dirty()).toBe(false);
+  it('announces no matches and ignores other keys', () => {
+    const { page } = mount();
+    page.setSearchQuery('no matching item');
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(page.searchResults()).toEqual([]);
+    expect(page.liveStatus()).toBe('No se encontraron resultados.');
+    page.searchNext(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(page.searchIndex()).toBe(-1);
   });
 });
 
 describe('GraphEditorPageComponent «Datos» tab', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('refuses a name shorter than three characters after trimming, with an inline error', () => {
-    const { page, view, editActivity } = mount();
-    page.setTab('data');
-    page.dataName.set('  ab  ');
+  it('does not submit an invalid destination', () => {
+    const { page, moveActivityToSection } = mount();
+    page.setMoveSection('missing-section');
 
-    page.saveData();
-    view.detectChanges();
+    page.moveSelectedToSection();
 
-    expect(editActivity).not.toHaveBeenCalled();
-    expect(page.nameError()).toBe('El nombre necesita al menos 3 caracteres.');
-    expect((view.nativeElement as HTMLElement).textContent).toContain(
-      'El nombre necesita al menos 3 caracteres.',
-    );
-  });
-
-  it('saves the trimmed name and mandatory flag through the node edit, keeping the rest', () => {
-    const { page, editActivity } = mount();
-    page.setTab('data');
-    page.dataName.set('  Entrega integradora ');
-    page.dataMandatory.set(false);
-
-    page.saveData();
-
-    expect(page.dataSaving()).toBe(true);
-    expect(editActivity).toHaveBeenCalledWith(
-      'u3',
-      'E',
-      expect.objectContaining({
-        name: 'Entrega integradora',
-        type: 'practical-challenge',
-        isMandatory: false,
-      }),
-      expect.any(Function),
-      expect.any(Function),
-    );
-    page.saveData();
-    expect(editActivity).toHaveBeenCalledTimes(1);
-
-    const onOk = editActivity.mock.calls[0][3] as () => void;
-    onOk();
-    expect(page.dataSaving()).toBe(false);
-    expect(page.liveStatus()).toBe('Datos de «Entrega integradora» guardados.');
-  });
-
-  it('keeps the typed values and shows a danger callout when the save fails', () => {
-    const { page, view, editActivity } = mount();
-    page.setTab('data');
-    page.dataName.set('Entrega integradora');
-
-    page.saveData();
-    const onError = editActivity.mock.calls[0][4] as () => void;
-    onError();
-    view.detectChanges();
-
-    expect(page.dataSaving()).toBe(false);
-    expect(page.dataName()).toBe('Entrega integradora');
-    expect(page.dataError()).toContain('Los datos no se guardaron');
-    // The error is a short line in the tab, read out by the alert region.
-    expect(
-      (view.nativeElement as HTMLElement).querySelector('.tab-body .is-error')?.textContent,
-    ).toContain('Los datos no se guardaron');
+    expect(moveActivityToSection).not.toHaveBeenCalled();
+    expect(page.moveSectionPreflight()).not.toBe('');
   });
 
   it('rederives prerequisite eligibility from the reloaded store when D becomes mandatory', () => {
@@ -469,9 +598,10 @@ describe('GraphEditorPageComponent edge editor', () => {
       { label: 'Conviene antes', visible: false },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
-    const onError = updateRelation.mock.calls[0][3] as () => void;
-    onError();
+    const onError = updateRelation.mock.calls[0][3] as (err: unknown) => void;
+    onError(new Error('save failed'));
     expect(page.edgeLabel()).toBe('  Conviene antes ');
     expect(page.edgeError()).toContain('La relación no se guardó');
   });
@@ -486,46 +616,11 @@ describe('GraphEditorPageComponent edge editor', () => {
     expect(removeRelation).not.toHaveBeenCalled();
 
     page.removeRelation();
-    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function));
+    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function), {
+      inlineError: true,
+    });
     const onOk = removeRelation.mock.calls[0][1] as () => void;
     onOk();
-    expect(page.selectedRelation()).toBeNull();
-  });
-
-  it('marks a REQUIRES relation as pending removal without saving, and undoes it exactly', () => {
-    const { page, saveRules, updateRelation } = mount();
-    page.onSelectNode({ id: 'F' });
-    page.selectRelation(relationOf(page, 'A', 'E'));
-    expect(page.requiresInDraft()).toBe(true);
-
-    // «Eliminar relación»: the leaf leaves E's draft; the view stays on the relation.
-    page.removeRequiresFromDraft();
-
-    expect(page.selectedRelation()?.key).toBe(relationOf(page, 'A', 'E').key);
-    expect(page.requiresInDraft()).toBe(false);
-    expect(page.drafts().has('E')).toBe(true);
-    expect(saveRules).not.toHaveBeenCalled();
-    expect(updateRelation).not.toHaveBeenCalled();
-    // The saved arrow stays until E's rule is saved.
-    expect(page.graphEdges()).toContainEqual({ from: 'A', to: 'E' });
-
-    // «Deshacer» restores the exact draft, which equals the saved rule, so nothing is pending.
-    page.undoRemoveRequires();
-
-    expect(page.requiresInDraft()).toBe(true);
-    expect(page.drafts().has('E')).toBe(false);
-  });
-
-  it('opens the full rule of the target from a REQUIRES relation', () => {
-    const { page } = mount();
-    page.onSelectNode({ id: 'F' });
-    page.setTab('data');
-    page.selectRelation(relationOf(page, 'E', 'F'));
-
-    page.editRequiresRule();
-
-    expect(page.selectedId()).toBe('F');
-    expect(page.tab()).toBe('rule');
     expect(page.selectedRelation()).toBeNull();
   });
 
@@ -569,21 +664,261 @@ describe('GraphEditorPageComponent leaving with drafts', () => {
     const { page } = mount();
     expect(page.canLeave()).toBe(true);
   });
+});
 
-  it('asks before leaving with drafts: stay keeps them, discard lets the navigation go', async () => {
+describe('graph connection requests', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('lists the selected node requirements with typed identities and names', () => {
     const { page } = mount();
-    page.setOp(1, 'AND');
+    expect(page.inspectorPrerequisites()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ownerId: 'E',
+          ownerKind: 'node',
+          leafId: 'A',
+          leafKind: 'node',
+          name: 'Introducción',
+        }),
+      ]),
+    );
+  });
 
-    const stay = page.canLeave();
-    expect(page.confirmLeave()).toBe(true);
-    expect(page.leaveMessage()).toContain('Entrega final');
-    page.resolveLeave(false);
-    await expect(stay).resolves.toBe(false);
-    expect(page.dirty()).toBe(true);
+  it('uses the shared pessimistic rule command for a canvas arrow', () => {
+    const { page, saveRules } = mount();
+    const before = page.graphEdges();
+    page.removeEdgeFromCanvas({ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' });
+    expect(saveRules).toHaveBeenCalled();
+    expect(page.graphEdges()).toEqual(before);
+  });
 
-    const leave = page.canLeave();
-    page.resolveLeave(true);
-    await expect(leave).resolves.toBe(true);
-    expect(page.drafts().size).toBe(0);
+  it('removes a saved leaf without flattening the rest of the rule', () => {
+    const { page, saveRules } = mount();
+    page.removeSavedConnection({ ownerId: 'E', ownerKind: 'node', leafId: 'A', leafKind: 'node' });
+    expect(saveRules).toHaveBeenCalledWith(
+      'E',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          minXp: 200,
+          operands: [{ op: 'OR', operands: [{ elementId: 'B' }, { elementId: 'C' }] }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('removes only the requested typed identity when node and section ids coincide', () => {
+    const { page, saveRules, sectionsSignal } = mount();
+    sectionsSignal.update(sections =>
+      sections.map(section => ({
+        ...section,
+        activities: section.activities.map(activity =>
+          activity.id === 'E'
+            ? {
+                ...activity,
+                rule: {
+                  op: 'AND' as const,
+                  operands: [
+                    { elementId: 'u1', elementType: 'NODE' as const },
+                    { elementId: 'u1', elementType: 'SECTION' as const },
+                  ],
+                },
+              }
+            : activity,
+        ),
+      })),
+    );
+    page.removeSavedConnection({ ownerId: 'E', ownerKind: 'node', leafId: 'u1', leafKind: 'node' });
+    expect(saveRules).toHaveBeenCalledWith(
+      'E',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          operands: [{ elementId: 'u1', elementType: 'SECTION' }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('closes and resets the batch panel from the view menu', () => {
+    const { page } = mount();
+    page.onViewMenu('batch');
+    expect(page.batchActive()).toBe(true);
+    expect(page.viewMenuItems().find(item => item.id === 'batch')?.disabled).toBe(false);
+    page.batchSources.set([{ id: 'A', kind: 'node' }]);
+    page.batchTarget.set({ id: 'u2', kind: 'section' });
+    page.onViewMenu('batch');
+    expect(page.batchActive()).toBe(false);
+    expect(page.batchSources()).toEqual([]);
+    expect(page.batchTarget()).toBeNull();
+  });
+
+  it('adds an external node as a typed leaf to a section rule', () => {
+    const { page, saveUnitRules } = mount();
+    page.onConnectionRequested({
+      sourceId: 'A',
+      sourceKind: 'node',
+      targetId: 'u2',
+      targetKind: 'section',
+    });
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'u2',
+      expect.objectContaining({
+        rule: { op: 'AND', operands: [{ elementId: 'A', elementType: 'NODE' }] },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('rejects a node contained by the target section and does not submit', () => {
+    const { page, saveUnitRules } = mount();
+    page.onConnectionRequested({
+      sourceId: 'B',
+      sourceKind: 'node',
+      targetId: 'u2',
+      targetKind: 'section',
+    });
+    expect(saveUnitRules).not.toHaveBeenCalled();
+  });
+});
+
+describe('GraphEditorPageComponent roadmap context', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('offers node rule editing in the menu and navigates with a node owner', () => {
+    const { page } = mount();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(
+      page
+        .nodeMenus()
+        .get('E')
+        ?.map(item => item.id),
+    ).toContain('rule');
+    page.nodeAction({ id: 'E', action: 'rule' });
+    expect(navigate).toHaveBeenCalledWith([page.unitRulesLink()], {
+      queryParams: { owner: 'node', id: 'E', returnUrl: TestBed.inject(Router).url },
+    });
+  });
+
+  it('navigates to the selected secondary roadmap', async () => {
+    const { page } = mount({});
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await page.onRoadmapChange('secondary');
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      group: null,
+      roadmap: 'secondary',
+      node: null,
+    });
+    expect(navigate.mock.calls[0][1]?.queryParamsHandling).toBe('merge');
+  });
+
+  it('removes the roadmap parameter for the primary roadmap', async () => {
+    const { page } = mount({ roadmap: 'secondary' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await page.onRoadmapChange('primary');
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      group: null,
+      roadmap: null,
+      node: null,
+    });
+  });
+
+  it('chooses a visible roadmap when the commission changes', async () => {
+    const { page } = mount({ roadmap: 'secondary' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await page.onCommissionChange('other-group');
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      group: 'other-group',
+      roadmap: null,
+      node: null,
+    });
+  });
+});
+
+describe('GraphEditorPageComponent creation entry points', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('creates a missing course roadmap from the empty state and reloads both resources', () => {
+    const { view } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    const api = TestBed.inject(CourseRoadmapsService);
+    (store.roadmapStatus as ReturnType<typeof signal<string>>).set('missing');
+    view.detectChanges();
+    const button = Array.from((view.nativeElement as HTMLElement).querySelectorAll('button')).find(
+      element => element.textContent?.includes('Crear mapa del curso'),
+    );
+    expect(button).toBeTruthy();
+    button?.click();
+    expect(api.create).toHaveBeenCalledWith('course-1', expect.any(String));
+    expect(store.reload).toHaveBeenCalled();
+    expect(api.listResource(() => 'course-1').reload).toHaveBeenCalled();
+  });
+
+  it('keeps the retry action for a failed roadmap load', () => {
+    const { view } = mount();
+    const store = TestBed.inject(RoadmapStore);
+    (store.roadmapStatus as ReturnType<typeof signal<string>>).set('error');
+    view.detectChanges();
+    const retry = (view.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-error-state button',
+    );
+    expect(retry).toBeTruthy();
+    retry?.click();
+    expect(store.reload).toHaveBeenCalled();
+  });
+
+  it.each<Record<string, string>>([{}, { roadmap: 'secondary' }])(
+    'offers section creation to writers for %o',
+    query => {
+      const { page, view } = mount(query);
+      page.onAddNode();
+      view.detectChanges();
+      expect(
+        (view.nativeElement as HTMLElement).querySelector('app-create-type-chooser')?.textContent,
+      ).toContain('Sección');
+    },
+  );
+
+  it('routes a course-managed section through the form, Courses and roadmap sync', () => {
+    const { page, view } = mount({});
+    const sections = TestBed.inject(SectionsService);
+    const store = TestBed.inject(RoadmapStore);
+    page.onAddNode();
+    page.onCreateChosen({ kind: 'section', sectionId: '' });
+    view.detectChanges();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-section-form-modal'),
+    ).toBeTruthy();
+    const value = { title: 'New section', description: 'Description', isVisible: true };
+    page.createManagedSection(value);
+    expect(sections.createSection).toHaveBeenCalledWith('course-1', value);
+    const options = vi.mocked(store.syncSections).mock.calls[0][0];
+    expect(options?.quiet).toBe(true);
+    expect(options?.includeSecondary).toBe(true);
+    expect(typeof options?.onOk).toBe('function');
+  });
+
+  it('routes an OWN roadmap section through the creation drawer and store', () => {
+    const { page, view } = mount({ roadmap: 'secondary' });
+    const store = TestBed.inject(RoadmapStore);
+    page.onAddNode();
+    page.onCreateChosen({ kind: 'section', sectionId: '' });
+    view.detectChanges();
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-node-creation-wizard'),
+    ).toBeTruthy();
+    const section = { name: 'New section', xpThreshold: 0 };
+    page.saveCreatedSection({ section, position: '__end', ruleIds: [], ruleMode: 'AND' });
+    expect(store.addSection).toHaveBeenCalledWith(
+      section,
+      '__end',
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 });

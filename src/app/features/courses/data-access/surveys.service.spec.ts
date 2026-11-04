@@ -2,6 +2,7 @@
 import '@angular/compiler';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -93,6 +94,19 @@ describe('SurveysService', () => {
     expect(service.pendingSurveys()[0].cohortId).toBe('c-202');
   });
 
+  it('reuses a pending survey response only within the same navigation', () => {
+    const results: PendingSurvey[][] = [];
+    service.refreshPendingSurveys(10).subscribe(value => results.push(value));
+    service.refreshPendingSurveys(10).subscribe(value => results.push(value));
+    httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+    service.refreshPendingSurveys(10).subscribe(value => results.push(value));
+    httpMock.expectNone('/api/course/students/me/pending-surveys');
+    expect(results).toEqual([[], [], []]);
+
+    service.refreshPendingSurveys(11).subscribe();
+    httpMock.expectOne('/api/course/students/me/pending-surveys').flush([]);
+  });
+
   it('refreshPendingSurveys propagates the error on failure', () => {
     let receivedError: unknown;
     service.refreshPendingSurveys().subscribe({
@@ -107,12 +121,9 @@ describe('SurveysService', () => {
     expect(receivedError).toBeDefined();
   });
 
-  it('fetches complete evaluation form for a cohort', () => {
-    let form: EvaluationFormResponse | undefined;
-
-    service.getSurveyForm('c-101').subscribe(res => {
-      form = res;
-    });
+  it('reads the complete evaluation form of a cohort', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.surveyForm(() => 'c-101'));
+    TestBed.tick();
 
     const req = httpMock.expectOne('/api/course/course-cohorts/c-101/survey');
     expect(req.request.method).toBe('GET');
@@ -157,7 +168,9 @@ describe('SurveysService', () => {
         },
       ],
     });
+    await TestBed.inject(ApplicationRef).whenStable();
 
+    const form: EvaluationFormResponse | undefined = resource.value();
     expect(form).toBeDefined();
     expect(form?.surveyId).toBe('s-1');
     expect(form?.professors.length).toBe(1);
@@ -214,7 +227,8 @@ describe('SurveysService', () => {
   });
 
   it('keeps the global error toast off when loading the survey form, because the screen shows its own error', () => {
-    service.getSurveyForm('c-101').subscribe();
+    TestBed.runInInjectionContext(() => service.surveyForm(() => 'c-101'));
+    TestBed.tick();
 
     const req = httpMock.expectOne('/api/course/course-cohorts/c-101/survey');
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);

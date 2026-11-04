@@ -5,7 +5,13 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
+import {
+  OpenAnswerCriterion,
+  OpenAnswerGradingCriterion,
+  TheoryItem,
+  TheoryItemType,
+} from '../../data-access/theory-bank.models';
+import { OpenAnswerCriteriaEditorComponent } from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
 import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
 
@@ -33,19 +39,58 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  // The criterion is shown only when the AI corrects the question, so the course has AI by default.
   const render = (
     type: TheoryItemType,
     item: TheoryItem | null = null,
+    courseHasAi = true,
   ): ComponentFixture<TheoryItemFormComponent> => {
     const fixture = TestBed.createComponent(TheoryItemFormComponent);
     fixture.componentRef.setInput('type', type);
     fixture.componentRef.setInput('item', item);
+    fixture.componentRef.setInput('courseHasAi', courseHasAi);
     fixture.detectChanges();
     return fixture;
   };
 
   const element = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement =>
     fixture.nativeElement as HTMLElement;
+
+  describe('only when the AI corrects the question', () => {
+    const criterionOf = (fixture: ComponentFixture<TheoryItemFormComponent>): Element | null =>
+      element(fixture).querySelector('app-open-answer-criterion');
+
+    it('hides the criterion and its library when the professor turns the AI correction off', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(criterionOf(fixture)).not.toBeNull();
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+
+      expect(criterionOf(fixture)).toBeNull();
+      expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
+    });
+
+    it('hides the criterion in a course without AI, where nothing corrects with AI', () => {
+      expect(criterionOf(render('OPEN_ANSWER', null, false))).toBeNull();
+    });
+
+    it('keeps the hidden criterion: turning the AI back on shows it, and it is still sent', () => {
+      const fixture = render('OPEN_ANSWER', aiOpenAnswer());
+      const form = fixture.componentInstance;
+      form.aiCorrection.set(false);
+      fixture.detectChanges();
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ gradingInstructions: 'Mentions abstractions' }),
+      );
+
+      form.aiCorrection.set(true);
+      fixture.detectChanges();
+      expect(criterionOf(fixture)).not.toBeNull();
+      expect(form.openGradingInstructions()).toBe('Mentions abstractions');
+    });
+  });
 
   describe('made by hand', () => {
     it('shows the statement as the only prompt: no folded corrector section, and the criterion stays', () => {
@@ -89,6 +134,66 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  describe('model answer', () => {
+    const MODEL_ANSWER_LABEL = 'Respuesta modelo (opcional)';
+
+    const hasModelAnswer = (fixture: ComponentFixture<TheoryItemFormComponent>): boolean =>
+      (element(fixture).textContent ?? '').includes(MODEL_ANSWER_LABEL);
+
+    it('is asked on a question made by hand, outside the folded corrector section', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+    });
+
+    it('is asked with the AI correction on and off, and in a course without AI', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(fixture.componentInstance.aiCorrection()).toBe(true);
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      expect(hasModelAnswer(render('OPEN_ANSWER', null, false))).toBe(true);
+    });
+
+    it('sends the text trimmed as the rubric of the criterion', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openRubric.set('  High-level modules depend on abstractions.  ');
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ rubric: 'High-level modules depend on abstractions.' }),
+      );
+    });
+
+    it('sends no criterion when it is left empty or blank', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+
+      form.openRubric.set('   ');
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+    });
+
+    it('does not fold a question that only has a model answer into the corrector section', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        payload: {},
+        criterion: { rubric: 'Look at the example' },
+      });
+
+      expect(fixture.componentInstance.hasCorrectorData()).toBe(false);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+      expect(element(fixture).querySelector('.open-hint')).not.toBeNull();
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(fixture.componentInstance.openRubric()).toBe('Look at the example');
+    });
+  });
+
   describe('made by AI or by an import', () => {
     it('shows the folded corrector section with the saved texts', () => {
       const fixture = render('OPEN_ANSWER', aiOpenAnswer());
@@ -123,6 +228,138 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       form.openInstructions.set('   ');
 
       expect(form.buildRequest().payload).toEqual({});
+    });
+  });
+
+  describe('weighted criteria of the rubric (D24)', () => {
+    const CRITERIA: OpenAnswerGradingCriterion[] = [
+      { key: 'concept', name: 'Concept', description: 'Explains the principle', weight: 33.3 },
+      { key: 'example', name: 'Example', description: 'Gives an example of its own', weight: 33.3 },
+      { key: 'clarity', name: 'Clarity', description: 'Writes clearly', weight: 33.4 },
+    ];
+
+    const withCriteria = (over: Partial<OpenAnswerCriterion> = {}): TheoryItem => ({
+      ...aiOpenAnswer(),
+      aiCorrection: true,
+      criterion: { criteria: CRITERIA.map(each => ({ ...each })), ...over },
+    });
+
+    it('sends the criteria in the criterion and keeps their decimals', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set(CRITERIA.map(each => ({ ...each, name: `  ${each.name}  ` })));
+
+      const criterion = form.buildRequest().criterion as OpenAnswerCriterion;
+
+      expect(criterion).toEqual({ criteria: CRITERIA });
+      expect(criterion.criteria?.map(each => each.weight)).toEqual([33.3, 33.3, 33.4]);
+      expect(criterion).not.toHaveProperty('savedRubricRef');
+    });
+
+    describe('course library references (T-R4)', () => {
+      const FROM_LIBRARY = CRITERIA.map((each, i) => ({
+        ...each,
+        savedCriterionRef: { id: `sc-${i}`, version: 1 },
+      }));
+
+      it('opens a question with where its criteria came from, and sends it back unchanged', () => {
+        const form = render(
+          'OPEN_ANSWER',
+          withCriteria({ criteria: FROM_LIBRARY, savedRubricRef: { id: 'r-1', version: 3 } }),
+        ).componentInstance;
+
+        expect(form.openSavedRubricRef()).toEqual({ id: 'r-1', version: 3 });
+        expect(form.dirty()).toBe(false);
+        expect(form.buildRequest().criterion).toEqual({
+          criteria: FROM_LIBRARY,
+          savedRubricRef: { id: 'r-1', version: 3 },
+        });
+      });
+
+      it('does not send the saved rubric once the question has no criteria', () => {
+        const form = render('OPEN_ANSWER').componentInstance;
+        form.statement.set('Explain dependency inversion');
+        form.openGradingInstructions.set('Mentions abstractions');
+        form.openSavedRubricRef.set({ id: 'r-1', version: 3 });
+
+        expect(form.buildRequest().criterion).toEqual({
+          gradingInstructions: 'Mentions abstractions',
+        });
+      });
+
+      it('counts loading another saved rubric as an edit', () => {
+        const form = render(
+          'OPEN_ANSWER',
+          withCriteria({ savedRubricRef: { id: 'r-1', version: 3 } }),
+        ).componentInstance;
+
+        form.openSavedRubricRef.set({ id: 'r-2', version: 1 });
+
+        expect(form.dirty()).toBe(true);
+      });
+    });
+
+    it('leaves the criteria key out when there are none, never an empty array', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openGradingInstructions.set('Mentions abstractions');
+
+      const criterion = form.buildRequest().criterion as OpenAnswerCriterion;
+
+      expect(criterion).toEqual({ gradingInstructions: 'Mentions abstractions' });
+      expect(criterion).not.toHaveProperty('criteria');
+    });
+
+    it('sends the criteria and the general instruction together', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set(CRITERIA);
+      form.openGradingInstructions.set('  Be lenient with spelling  ');
+
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Be lenient with spelling',
+        criteria: CRITERIA,
+      });
+    });
+
+    it('loads the criteria of a saved question and keeps their keys when they are renamed', () => {
+      const fixture = render('OPEN_ANSWER', withCriteria());
+      const form = fixture.componentInstance;
+      const editor = fixture.debugElement.query(By.directive(OpenAnswerCriteriaEditorComponent))
+        .componentInstance as OpenAnswerCriteriaEditorComponent;
+
+      expect(form.openCriteria()).toEqual(CRITERIA);
+      editor.rename(0, 'Main idea');
+      fixture.detectChanges();
+
+      const sent = (form.buildRequest().criterion as OpenAnswerCriterion).criteria;
+      expect(sent?.map(each => each.key)).toEqual(['concept', 'example', 'clarity']);
+      expect(sent?.[0].name).toBe('Main idea');
+    });
+
+    it('relabels the text as the optional general instruction while there are criteria', () => {
+      const fixture = render('OPEN_ANSWER', withCriteria());
+
+      expect(element(fixture).querySelector('app-open-answer-criterion')?.textContent).toContain(
+        'Instrucción general (opcional)',
+      );
+    });
+
+    it('shows a problem of one criterion on its row and a problem of all of them on the block', () => {
+      const fixture = render('OPEN_ANSWER', withCriteria());
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.criteria[1].weight': 'El peso tiene que ser mayor que 0 y hasta 100',
+        'criterion.criteria': 'Los pesos tienen que sumar 100',
+      });
+      fixture.detectChanges();
+
+      const rows = element(fixture).querySelectorAll('.criterion-row');
+      expect(rows[1].textContent).toContain('El peso tiene que ser mayor que 0 y hasta 100');
+      expect(rows[0].textContent).not.toContain('El peso tiene que ser mayor que 0 y hasta 100');
+      const textarea = element(fixture).querySelector(
+        'app-open-answer-criterion > generic-textarea',
+      );
+      expect(textarea?.textContent).toContain('Los pesos tienen que sumar 100');
     });
   });
 

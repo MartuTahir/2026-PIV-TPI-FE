@@ -2,19 +2,27 @@ import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 
-import { describePairingFailure, describeSessionStatus } from './assessment-pairing-messages';
+import {
+  compensationStillPending,
+  describeAttemptLifecycle,
+  describeCleanup,
+  describeCompensation,
+  describePairingFailure,
+  describeSessionStatus,
+  describeTechnicalAbort,
+} from './assessment-pairing-messages';
 import { AssessmentPairingError } from './assessment-pairing.service';
 
 const i18n = spanishI18n();
 
-it.each(['unsupported-language', 'workspace-not-configured'])(
-  'maps the backend %s problem slug',
-  slug => {
-    const view = describePairingFailure(i18n, failure(slug, 503));
-    expect(view.canRequestCode).toBe(false);
-    expect(view.message).toContain('equipo docente');
-  },
-);
+it.each([
+  ['unsupported-language', 'equipo docente'],
+  ['workspace-not-configured', 'administración del curso'],
+])('maps the backend %s problem slug', (slug, contact) => {
+  const view = describePairingFailure(i18n, failure(slug, 503));
+  expect(view.canRequestCode).toBe(false);
+  expect(view.message).toContain(contact);
+});
 
 const failure = (slug: string, status: number, retryAfter?: string): AssessmentPairingError =>
   new AssessmentPairingError(status, 'backend text', {
@@ -129,20 +137,227 @@ describe('describeSessionStatus (SWF-005)', () => {
       expect(describeSessionStatus(i18n, { session }).closed).toBe(false);
     },
   );
-  it.each(['PRACTICAL_LANGUAGE_UNSUPPORTED', 'PRACTICAL_WORKSPACE_NOT_CONFIGURED'])(
-    'maps %s to translated recovery copy',
-    code => {
-      const error = new AssessmentPairingError(503, 'raw backend message', {
-        code,
-        type: undefined,
-        title: undefined,
-        detail: undefined,
-        retryAfter: undefined,
-      });
-      const view = describePairingFailure(i18n, error);
-      expect(view.canRequestCode).toBe(false);
-      expect(view.message).toContain('equipo docente');
-      expect(view.message).not.toContain('raw backend');
-    },
-  );
+  it.each([
+    ['PRACTICAL_LANGUAGE_UNSUPPORTED', 'equipo docente'],
+    ['PRACTICAL_WORKSPACE_NOT_CONFIGURED', 'administración del curso'],
+  ])('maps %s to translated recovery copy', (code, contact) => {
+    const error = new AssessmentPairingError(503, 'raw backend message', {
+      code,
+      type: undefined,
+      title: undefined,
+      detail: undefined,
+      retryAfter: undefined,
+    });
+    const view = describePairingFailure(i18n, error);
+    expect(view.canRequestCode).toBe(false);
+    expect(view.message).toContain(contact);
+    expect(view.message).not.toContain('raw backend');
+  });
+});
+
+describe('describeAttemptLifecycle (activation contract revision 1)', () => {
+  it('keeps the previous screen for a peer or attempt without the activation fields', () => {
+    expect(describeAttemptLifecycle(i18n, { session: 'NONE' })).toMatchObject({
+      phase: 'legacy',
+      note: null,
+      timerStarted: false,
+      activationRequired: false,
+      aborted: false,
+    });
+    expect(
+      describeAttemptLifecycle(i18n, {
+        session: 'NONE',
+        activationSupported: true,
+        activationRequired: true,
+        activationState: 'NOT_REQUIRED',
+      }),
+    ).toMatchObject({ phase: 'legacy', note: null });
+  });
+
+  it('says the timer is not running while the repository is being prepared', () => {
+    const view = describeAttemptLifecycle(i18n, {
+      session: 'NONE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'PENDING',
+      workspaceStatus: 'PROVISIONING',
+    });
+
+    expect(view.phase).toBe('preparing');
+    expect(view.timerStarted).toBe(false);
+    expect(view.note).toContain('todavía no empezó');
+    expect(view.note).toContain('cronómetro académico no está corriendo');
+  });
+
+  it('waits for the app once the repository is READY, without starting the timer', () => {
+    const view = describeAttemptLifecycle(i18n, {
+      session: 'NONE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'PENDING',
+      workspaceStatus: 'READY',
+      workspaceReadyAt: '2026-11-02T12:00:00Z',
+    });
+
+    expect(view.phase).toBe('waitingDesktop');
+    expect(view.timerStarted).toBe(false);
+    expect(view.note).toContain('repositorio está listo');
+    expect(view.note).toContain('cuando la app de evaluación se conecte');
+  });
+
+  it('confirms the start once the app is connected but the server has not activated', () => {
+    const view = describeAttemptLifecycle(i18n, {
+      session: 'ACTIVE',
+      connection: 'ONLINE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'PENDING',
+      workspaceStatus: 'READY',
+    });
+
+    expect(view.phase).toBe('activating');
+    expect(view.timerStarted).toBe(false);
+    expect(view.note).toContain('confirmando el inicio');
+  });
+
+  it('declares the timer started only with ACTIVE and an applied activation instant', () => {
+    const view = describeAttemptLifecycle(i18n, {
+      session: 'ACTIVE',
+      connection: 'ONLINE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'ACTIVE',
+      activatedAt: '2026-11-02T12:00:00Z',
+      deadline: '2026-11-02T13:00:00Z',
+    });
+
+    expect(view.phase).toBe('active');
+    expect(view.timerStarted).toBe(true);
+    expect(view.note).toContain('cronómetro académico está corriendo');
+  });
+
+  it('does not claim the timer is running once the attempt closed', () => {
+    const view = describeAttemptLifecycle(i18n, {
+      session: 'ENDED',
+      closedAt: '2026-11-02T13:00:00Z',
+      closeReason: 'SUBMIT',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'ACTIVE',
+      activatedAt: '2026-11-02T12:00:00Z',
+    });
+
+    expect(view.phase).toBe('legacy');
+    expect(view.note).toBeNull();
+  });
+
+  it('does not claim the timer started on ACTIVE without the applied instant', () => {
+    const view = describeAttemptLifecycle(i18n, {
+      session: 'NONE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'ACTIVE',
+      activatedAt: null,
+    });
+
+    expect(view.phase).toBe('activating');
+    expect(view.timerStarted).toBe(false);
+  });
+
+  it('explains a technical abort with its reason and the cleanup outcome', () => {
+    const pending = describeAttemptLifecycle(i18n, {
+      session: 'NONE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'ABORTED',
+      technicalAbortReason: 'PREPARATION_TIMEOUT',
+      cleanupState: 'PENDING',
+    });
+
+    expect(pending.phase).toBe('aborted');
+    expect(pending.aborted).toBe(true);
+    expect(pending.timerStarted).toBe(false);
+    expect(pending.cleanupPending).toBe(true);
+    expect(pending.abortReason).toContain('2 minutos');
+    expect(pending.cleanup).toContain('pendiente de confirmación');
+
+    const preserved = describeAttemptLifecycle(i18n, {
+      session: 'NONE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'ABORTED',
+      technicalAbortReason: 'PROVIDER_TERMINAL_FAILURE',
+      cleanupState: 'PRESERVED',
+    });
+    expect(preserved.cleanupPending).toBe(false);
+    expect(preserved.cleanup).toContain('Conservamos el repositorio');
+  });
+});
+
+describe('technical abort copy', () => {
+  it.each([
+    ['PREPARATION_TIMEOUT', '2 minutos'],
+    ['PROVIDER_TERMINAL_FAILURE', 'proveedor de Git'],
+    ['ABSOLUTE_DEADLINE_BEFORE_ACTIVATION', 'fecha límite'],
+    ['ACTIVATION_REFUSED', 'no pudo empezar'],
+    ['ACTIVATION_IDENTITY_MISMATCH', 'no coincide con tu sesión'],
+    ['DESKTOP_WAIT_LIFETIME_EXPIRED', 'tiempo máximo de espera'],
+  ])('explains %s', (reason, text) => {
+    expect(describeTechnicalAbort(i18n, reason)).toContain(text);
+  });
+
+  it('never shows an unknown reason as sent', () => {
+    const text = describeTechnicalAbort(i18n, 'NEW_BACKEND_REASON');
+    expect(text).toContain('problema técnico');
+    expect(text).not.toContain('NEW_BACKEND_REASON');
+  });
+});
+
+describe('repository cleanup copy', () => {
+  it('says nothing when no repository was created', () => {
+    expect(describeCleanup(i18n, 'NOT_REQUIRED')).toBeNull();
+    expect(describeCleanup(i18n, null)).toBeNull();
+  });
+
+  it('distinguishes pending, confirmed and preserved cleanup', () => {
+    expect(describeCleanup(i18n, 'PENDING')).toContain('pendiente de confirmación');
+    expect(describeCleanup(i18n, 'CONFIRMED')).toContain('se confirmó');
+    expect(describeCleanup(i18n, 'PRESERVED')).toContain('por seguridad');
+  });
+
+  it('uses the cleanup reason Practical reports', () => {
+    expect(describeCleanup(i18n, 'PENDING', 'CLEANUP_RETRY_PENDING')).toContain('sigue pendiente');
+    expect(describeCleanup(i18n, 'PRESERVED', 'REPOSITORY_HAS_STUDENT_WORK')).toContain(
+      'contiene trabajo',
+    );
+    expect(describeCleanup(i18n, 'PRESERVED', 'OWNERSHIP_UNPROVEN')).toContain(
+      'no pudimos comprobar',
+    );
+  });
+});
+
+describe('technical compensation copy (Motor truth)', () => {
+  it.each([
+    ['COMPENSATION_NOT_REQUIRED', 'No hubo recursos reservados'],
+    ['COMPENSATION_PENDING', 'pendiente de confirmación'],
+    ['COMPENSATION_CONFIRMED', 'quedó confirmada'],
+    ['COMPENSATION_REJECTED', 'Queda pendiente de revisión técnica'],
+  ])('explains %s', (phase, text) => {
+    expect(describeCompensation(i18n, phase)).toContain(text);
+  });
+
+  it('says nothing for an unknown or missing phase, so it never invents a refund', () => {
+    expect(describeCompensation(i18n, null)).toBeNull();
+    expect(describeCompensation(i18n, undefined)).toBeNull();
+    expect(describeCompensation(i18n, 'SOMETHING_NEW')).toBeNull();
+  });
+
+  it('keeps reading only while the phase is unknown or pending', () => {
+    expect(compensationStillPending(null)).toBe(true);
+    expect(compensationStillPending(undefined)).toBe(true);
+    expect(compensationStillPending('COMPENSATION_PENDING')).toBe(true);
+    expect(compensationStillPending('COMPENSATION_CONFIRMED')).toBe(false);
+    expect(compensationStillPending('COMPENSATION_REJECTED')).toBe(false);
+    expect(compensationStillPending('COMPENSATION_NOT_REQUIRED')).toBe(false);
+  });
 });

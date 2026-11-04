@@ -4,6 +4,7 @@ import { GenericDataItem, GenericDataList, GenericDrawer, GenericEmptyState } fr
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { ConsumptionProblem } from '../../data-access/consumption-error';
@@ -116,6 +117,7 @@ interface CourseLine {
 })
 export class ProfessorDetailDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Whether the drawer is on display. */
   readonly open = input(false);
@@ -149,7 +151,7 @@ export class ProfessorDetailDrawerComponent {
       return [];
     }
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     return [
       {
         label: this.t('cost'),
@@ -165,7 +167,7 @@ export class ProfessorDetailDrawerComponent {
   readonly courseLines = computed<CourseLine[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     const names = this.courseNames();
     const unnamed = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
     return (this.detail()?.courses ?? []).map(course => ({

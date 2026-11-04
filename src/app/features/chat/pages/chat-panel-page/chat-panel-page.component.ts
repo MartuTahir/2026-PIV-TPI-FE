@@ -151,6 +151,15 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
   readonly requests = inject(ChatMessageRequestsService);
+
+  /** Something waiting for an answer could not be read: an empty list may not mean there is none. */
+  readonly requestsFailed = computed(() => this.requests.failed() || this.invitations.failed());
+
+  /** Reads the requests and the invitations again. */
+  retryRequests(): void {
+    this.invitations.load();
+    this.requests.load();
+  }
   private readonly notifications = inject(NotificationsService);
 
   private readonly presence = inject(PresenceService);
@@ -406,6 +415,13 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    // The directory of the "+" is a pass through: it must not be open again the next time the
+    // panel opens.
+    effect(() => {
+      if (this.state.isOpen()) return;
+      untracked(() => this.closeNewGroup());
+    });
+
     effect(() => {
       const query = this.trimmedQuery();
       untracked(() => this.directorySearch.setQuery(query));
@@ -422,8 +438,9 @@ export class ChatPanelPageComponent {
       });
     });
 
-    // A notification asked for a conversation: once the data is loaded, select its course and
-    // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
+    // A notification asked for a conversation: once the data is loaded, select its course (when it
+    // has one) and tab and open it. A chat the list does not know yet triggers one reload before
+    // giving up; giving up leaves the list on screen, never the conversation that was open before.
     effect(() => {
       const pending = this.state.pendingTarget();
       const status = this.data.status();
@@ -431,10 +448,15 @@ export class ChatPanelPageComponent {
         return;
       }
       const resolved =
-        status === 'ready' ? resolvePendingTarget(pending, this.data.conversations()) : null;
+        status === 'ready'
+          ? resolvePendingTarget(pending, this.data.conversations(), this.data.roomNames())
+          : null;
       untracked(() => {
         if (resolved !== null) {
-          this.state.selectCourse(resolved.courseId);
+          // A room bound to no course keeps the selected course, or takes the first one now: left
+          // for later, the automatic course selection would close the conversation just opened.
+          const courseId = resolved.courseId ?? this.courseForCourselessRoom();
+          if (courseId !== null) this.state.selectCourse(courseId);
           this.state.selectTab(resolved.tab);
           this.state.openTarget(resolved.target);
         } else if (status === 'ready' && !this.reloadedForPending) {
@@ -608,6 +630,17 @@ export class ChatPanelPageComponent {
     const scope = this.noteScope();
     this.pendingNoteScope = scope;
     this.noteOpen = this.openDirectoryChat(recipient, () => this.noteScope() === scope) ?? null;
+  }
+
+  /**
+   * Course to show behind a room bound to no course: the selected one while it is still listed,
+   * otherwise the first course, the same choice the automatic course selection makes.
+   */
+  private courseForCourselessRoom(): string | null {
+    const courses = this.data.courses();
+    const current = this.state.courseId();
+    if (current !== null && courses.some(course => course.id === current)) return current;
+    return courses[0]?.id ?? null;
   }
 
   private isNoteRole(role: string): role is ParticipantRole {

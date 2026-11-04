@@ -1,9 +1,10 @@
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { AccountingApiService } from '../../accounting/data-access/accounting-http/accounting-api.service';
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { AccountingService } from '../../accounting/data-access/accounting.service';
 import {
   CourseCohortPageResponse,
   MyCohortSummary,
@@ -26,6 +27,7 @@ export interface CourseWallet {
 export class MarketHeaderDataService {
   private readonly http = inject(HttpGenericService);
   private readonly auth = inject(AuthService);
+  private readonly accounting = inject(AccountingService);
   /** Course whose account is open; only the header sets it, and only for students. */
   private readonly accountCourse = signal<string | undefined>(undefined);
   private readonly account = inject(AccountingApiService).myAccountResource(this.accountCourse);
@@ -38,7 +40,10 @@ export class MarketHeaderDataService {
       do {
         const result = await firstValueFrom(
           this.http
-            .get<CourseCohortPageResponse>(`/course/course-cohorts/me?page=${page}&size=100`)
+            .get<CourseCohortPageResponse>(`/course/course-cohorts/me?page=${page}&size=100`, {
+              // The header sits on every market screen: a failure must not toast on each one.
+              context: skipErrorToast(),
+            })
             .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
         );
         courses.push(...result.content);
@@ -89,8 +94,14 @@ export class MarketHeaderDataService {
     return courseId !== undefined && courseId === this.accountCourse() && !!this.account.error();
   }
 
-  /** Reads the account again, e.g. after an order reached its final status. */
+  /** Reads the account and user balances again, e.g. after an order reached its final status. */
   reloadAccount(): void {
+    this.account.reload();
+    this.accounting.userAccounting.reload();
+  }
+
+  /** Reads only the open course's account again: cheap enough for the header's silent refresh. */
+  refreshOpenAccount(): void {
     this.account.reload();
   }
 }

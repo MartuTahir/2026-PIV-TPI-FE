@@ -18,8 +18,12 @@ import {
   type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { chatNotificationTitle, visibleNoticeBody } from '../../data-access/chat-bell-title';
+import {
+  resolveNotificationBody,
+  resolveNotificationTitle,
+} from '../../data-access/notification-localization';
 import {
   getAlertTone,
   isRetentionAlert,
@@ -295,6 +299,7 @@ const MENU_OPEN = 'open';
 })
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly notificationsService = inject(NotificationsService);
 
   /** Notification data item to render. */
@@ -329,28 +334,21 @@ export class NotificationCardComponent {
   /** The title as a sentence; a title that was only an id still gets a readable label. */
   readonly visibleTitle = computed(() => {
     this.i18n.lang();
-    const title = chatNotificationTitle(
-      this.item().title,
-      this.senderName(),
-      this.item().notificationType,
-      this.i18n,
-    );
+    const title = resolveNotificationTitle(this.item(), this.i18n, this.senderName());
     return title.length > 0 ? title : this.i18n.t('notifications.untitled');
   });
 
   readonly visibleBody = computed(() => {
-    const body = visibleNoticeBody(this.item().body);
-    if (body.length > 0) return body;
-    return this.detail()?.trim() ?? '';
+    return resolveNotificationBody(this.item(), this.i18n, this.detail());
   });
 
   /** How long ago it arrived: "Hace 4 minutos". */
   readonly relativeTime = computed(() =>
-    relativeTime(this.item().createdAt, this.now(), this.i18n.locale()),
+    relativeTime(this.item().createdAt, this.now(), this.i18n.locale(), this.format),
   );
 
   /** Full date and time, read after the relative one by screen readers. */
-  readonly absoluteTime = computed(() => absoluteTime(this.item().createdAt, this.i18n.locale()));
+  readonly absoluteTime = computed(() => absoluteTime(this.item().createdAt, this.format));
 
   /** Entries of the card menu: mark as read while unread, and open when it has a target. */
   readonly menuItems = computed<GenericMenuItem[]>(() => {
@@ -373,12 +371,36 @@ export class NotificationCardComponent {
 
   /** True if the notification is a final 5-year expiration notice. */
   readonly isFinalExpiration = computed(() => {
-    const text = (this.item().title + ' ' + this.item().body).toLowerCase();
-    // If it's a 90-day preaviso, it is an early warning, not final expiration
-    if (text.includes('preaviso') || text.includes('90 d') || text.includes('90d')) {
+    const type = (this.item().notificationType ?? '').toUpperCase();
+    if (type.includes('PREAVISO') || type.includes('90D') || type.includes('90_D')) {
       return false;
     }
-    return text.includes('vencimiento') || text.includes('5 años') || text.includes('5a');
+    if (
+      type.includes('VENCIMIENTO') ||
+      type.includes('5A') ||
+      type.includes('5Y') ||
+      type.includes('EXPIR')
+    ) {
+      return true;
+    }
+    const text = (this.item().title + ' ' + this.item().body).toLowerCase();
+    // If it's a 90-day preaviso, it is an early warning, not final expiration
+    if (
+      text.includes('preaviso') ||
+      text.includes('90 d') ||
+      text.includes('90d') ||
+      text.includes('90 day')
+    ) {
+      return false;
+    }
+    return (
+      text.includes('vencimiento') ||
+      text.includes('5 años') ||
+      text.includes('5a') ||
+      text.includes('5 years') ||
+      text.includes('5y') ||
+      text.includes('expiration')
+    );
   });
 
   /** Text label for the urgent badge. */

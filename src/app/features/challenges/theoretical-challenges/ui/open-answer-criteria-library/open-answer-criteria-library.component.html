@@ -1,0 +1,178 @@
+<app-open-answer-criteria-editor
+  [(criteria)]="criteria"
+  [errors]="errors()"
+  [generalInstructions]="generalInstructions()"
+  [library]="available()"
+  [savingRow]="savingRow()"
+  (saveRow)="saveRow($event)"
+/>
+
+@if (available()) {
+  <div class="library">
+    @if (savedRubricRef(); as origin) {
+      @if (criteria().length > 0) {
+        <p class="origin">
+          {{ 'theoretical.rubric.library.fromRubric' | t: { version: origin.version } }}
+        </p>
+      }
+    }
+    <div class="library-actions">
+      <button
+        genericButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        class="load-rubric"
+        (click)="openPicker('rubric')"
+      >
+        {{ 'theoretical.rubric.library.loadRubric' | t }}
+      </button>
+      <button
+        genericButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        class="add-saved-criterion"
+        [disabled]="full()"
+        (click)="openPicker('criterion')"
+      >
+        {{ 'theoretical.rubric.library.addCriterion' | t }}
+      </button>
+      @if (criteria().length > 0) {
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="save-rubric"
+          (click)="openSaveRubric()"
+        >
+          {{ 'theoretical.rubric.library.saveRubric' | t }}
+        </button>
+      }
+    </div>
+    @if (rowFailure()) {
+      <generic-callout tone="danger" density="compact">
+        <p>{{ rowFailure() }}</p>
+      </generic-callout>
+    }
+  </div>
+
+  <app-saved-library-picker
+    [(open)]="pickerOpen"
+    [kind]="pickerKind()"
+    [cohortId]="cohortId() ?? ''"
+    [takenIds]="takenIds()"
+    (pickedRubric)="pickRubric($event)"
+    (pickedCriterion)="pickCriterion($event)"
+  />
+
+  <generic-confirm-modal
+    [(open)]="replaceOpen"
+    [title]="'theoretical.rubric.library.replaceTitle' | t"
+    [message]="
+      'theoretical.rubric.library.replaceMessage'
+        | t: { name: pendingRubric()?.name ?? '', count: criteria().length }
+    "
+    [confirmLabel]="'theoretical.rubric.library.replaceConfirm' | t"
+    [cancelLabel]="'theoretical.rubric.library.cancel' | t"
+    (confirmed)="confirmReplace()"
+    (cancelled)="pendingRubric.set(null)"
+  />
+
+  <generic-modal
+    [(open)]="saveOpen"
+    size="md"
+    [title]="'theoretical.rubric.library.saveTitle' | t"
+    [subtitle]="'theoretical.rubric.library.saveHint' | t"
+    [closeLabel]="'theoretical.rubric.library.close' | t"
+    [dismissable]="!saving()"
+  >
+    <div class="save-form">
+      <generic-input
+        class="rubric-name"
+        [label]="'theoretical.rubric.library.nameLabel' | t"
+        [required]="true"
+        [maxlength]="maxName"
+        [value]="rubricName()"
+        [error]="rubricFieldErrors()['name'] ?? ''"
+        (valueChange)="rubricName.set($event)"
+      />
+      <generic-textarea
+        class="rubric-description"
+        [label]="'theoretical.rubric.library.descriptionLabel' | t"
+        [rows]="2"
+        [maxLength]="maxDescription"
+        [value]="rubricDescription()"
+        [error]="rubricFieldErrors()['description'] ?? ''"
+        (valueChange)="rubricDescription.set($event)"
+      />
+      @if (rubricProblems().length > 0) {
+        <generic-callout
+          tone="danger"
+          density="compact"
+          [title]="'theoretical.rubric.library.rubricFailed' | t"
+        >
+          <ul class="problems">
+            @for (problem of rubricProblems(); track problem.message) {
+              <li class="problem">
+                <span>{{ problem.message }}</span>
+                @if (problem.fix) {
+                  <button
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="fix(problem)"
+                  >
+                    {{ fixLabel(problem) }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        </generic-callout>
+      }
+    </div>
+    <div footer class="footer">
+      <!-- Saving as a new rubric is the main action: updating overwrites the one they came from. -->
+      @if (canUpdateOrigin()) {
+        <generic-button
+          variant="secondary"
+          class="update-rubric"
+          [disabled]="saving()"
+          (click)="saveRubric('update')"
+        >
+          {{ 'theoretical.rubric.library.update' | t: { name: originName() } }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          class="save-new"
+          [disabled]="saving()"
+          (click)="saveRubric('create')"
+        >
+          {{
+            (saving() ? 'theoretical.rubric.library.saving' : 'theoretical.rubric.library.saveNew')
+              | t
+          }}
+        </generic-button>
+      } @else {
+        <generic-button
+          variant="primary"
+          class="save-new"
+          [disabled]="saving()"
+          (click)="saveRubric('create')"
+        >
+          {{
+            (saving()
+              ? 'theoretical.rubric.library.saving'
+              : savedRubricRef()
+                ? 'theoretical.rubric.library.saveNew'
+                : 'theoretical.rubric.library.save'
+            ) | t
+          }}
+        </generic-button>
+      }
+    </div>
+  </generic-modal>
+}

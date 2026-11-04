@@ -93,20 +93,32 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
-            @if (node && prerequisiteChips().get(node.id); as dependencies) {
-              <app-prerequisite-chips
-                [prerequisites]="dependencies.chips"
-                [modeKey]="dependencies.modeKey"
-                (chosen)="goToPrerequisite($event)"
-              />
+            <!-- A file or link of the section that no node reads yet: not a node, so it says so. -->
+            @if (!node) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.resourceOnlyBadge' | t }}
+              </generic-badge>
+            }
+            @if (node && savedConnections().get(node.id); as connections) {
+              @if (!node.rule && prerequisiteChips().get(node.id); as dependencies) {
+                <app-prerequisite-chips
+                  [prerequisites]="dependencies.chips"
+                  [modeKey]="dependencies.modeKey"
+                  (chosen)="goToPrerequisite($event)"
+                />
+              } @else if (connections.ruleText) {
+                <generic-badge tone="neutral" size="sm">{{ connections.ruleText }}</generic-badge>
+              } @else if (connections.requirements.length) {
+                <generic-badge tone="neutral" size="sm">
+                  {{ 'roadmap.sectionNodes.requirements.label' | t }}:
+                  {{ connections.requirements.join(', ') }}
+                </generic-badge>
+              }
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
-            }
-            @if (node) {
-              <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
             }
           </div>
           @if (canWrite()) {
@@ -115,10 +127,11 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [iconOnly]="true"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
                   (click)="editRichContent(row, resource!.richContentFormat)"
                 >
-                  {{ 'roadmapNodes.editHtml' | t }}
+                  <generic-icon name="edit" [size]="16" />
                 </generic-button>
               }
               @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
@@ -203,6 +216,7 @@
       [isAdmin]="isAdmin()"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
+      [repositoryContentId]="e.repositoryContentId"
       [initialDifficulty]="e.difficulty"
       [difficultyOptionsInput]="courseParameters.difficultyOptions()"
       [maxRetries]="courseParameters.maxRetries()"
@@ -213,7 +227,8 @@
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
       [itemOffers]="itemOffers()"
-      [initialUsesAi]="e.usesAi ?? false"
+      [initialUsesAi]="e.usesAi ?? null"
+      [initialAiRoles]="e.aiRoles"
       [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
@@ -222,6 +237,7 @@
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
+      [offersNewChallenge]="false"
       [challengeAuthoring]="challengeAuthoring()"
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [ruleOptions]="editingRuleOptions()"
@@ -234,6 +250,7 @@
       [canAddResource]="canLeaveToCreate()"
       [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
+      [saving]="nodeSaving()"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="challengePoolStore.reload()"
@@ -266,6 +283,10 @@
       [courseCohortId]="store.courseCohortId() ?? ''"
       [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
+      [contentUploading]="contentUploading()"
+      [contentUploadError]="contentUploadError()"
+      [uploadedContent]="uploadedContent()"
+      (contentUploadRequested)="onWizardContentUpload($event)"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"
       (retryMaterials)="store.loadMaterials()"

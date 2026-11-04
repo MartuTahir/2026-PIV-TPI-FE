@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericDisclosure,
   GenericIcon,
@@ -30,6 +31,10 @@ import {
   MyAttemptAction,
 } from '../../../challenges/data-access/my-attempts.models';
 import {
+  canAnnulAttempt,
+  isDelivered,
+} from '../../../challenges/data-access/submission-tracking.models';
+import {
   AttemptCategory,
   CourseGradeAttempt,
   CourseGradeBreakdown,
@@ -44,6 +49,7 @@ import {
   gradeCellState,
   orderedBreakdown,
 } from '../../data-access/cohort-grades.view';
+import type { AttemptAnnulmentTarget } from '../attempt-annulment-modal/attempt-annulment-modal.component';
 
 /** Load state of the breakdown, decided by the page that owns the request. */
 export type BreakdownLoadState = 'loading' | 'error' | 'ready';
@@ -75,6 +81,10 @@ interface AttemptView {
   closureLabel: string | null;
   counted: boolean;
   pendingManual: boolean;
+  /** Whether the student delivered it: the teacher view answers 404 for an attempt in progress. */
+  delivered: boolean;
+  /** Whether the attempt is still open and the Motor can cancel it (not COMPLETED/FAILED). */
+  open: boolean;
   action: MyAttemptAction | null;
 }
 
@@ -167,6 +177,7 @@ function scrollBehavior(): ScrollBehavior {
   imports: [
     ErrorStateComponent,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericDisclosure,
     GenericIcon,
@@ -193,12 +204,18 @@ export class CohortGradeBreakdownComponent {
   readonly studentView = input(false);
   /** Whether the session may enter the manual correction queue this breakdown links to. */
   readonly canCorrectTheory = input(false);
+  /** Whether the session may cancel an open attempt for the student. */
+  readonly canAnnulAttempts = input(false);
   /** Cards view of the gradebook: the breakdown keeps the same vertical list there. */
   readonly cards = input(false);
   /** Challenge requested by the route (a deep link), highlighted instead of collapsed. */
   readonly expandedChallengeId = input<string | null>(null);
+  /** Course score banner; hidden when the page already shows it, e.g. inside a challenge drawer. */
+  readonly showSummary = input(true);
 
   readonly retry = output<void>();
+  /** The professor asked to cancel an open attempt; the page owns the request and its dialog. */
+  readonly annulAttempt = output<AttemptAnnulmentTarget>();
 
   /** Placeholder rows of the loading state; they mirror the challenge cards to avoid a jump. */
   protected readonly loadingRows = [0, 1, 2];
@@ -391,6 +408,8 @@ export class CohortGradeBreakdownComponent {
       closureLabel: attempt.closureReason ? t('closure.' + attempt.closureReason) : null,
       counted,
       pendingManual: attempt.status === 'PENDING_MANUAL',
+      delivered: isDelivered(attempt),
+      open: canAnnulAttempt(attempt),
       action: null,
     };
   }

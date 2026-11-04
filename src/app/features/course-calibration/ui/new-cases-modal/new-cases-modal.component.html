@@ -1,0 +1,43 @@
+<generic-modal
+  size="md"
+  [(open)]="open"
+  [title]="'calibrationFlow.newCases.title' | t"
+  [closeLabel]="'calibrationFlow.common.close' | t"
+>
+  <div class="body">
+    <div class="intro">
+      <p>{{ 'calibrationFlow.newCases.intro' | t: { name: rubricName() } }}</p>
+      <app-help-hint [topic]="help.newCases" placement="left" />
+    </div>
+    <div class="count">
+      <span class="label">{{ 'calibrationFlow.newCases.count' | t }}</span>
+      <generic-segmented
+        [label]="'calibrationFlow.newCases.count' | t"
+        [options]="counts"
+        [value]="count()"
+        (valueChange)="count.set($event)"
+      />
+    </div>
+    <generic-radio-group
+      name="new-cases-who"
+      orientation="horizontal"
+      [label]="'calibrationFlow.newCases.whoLabel' | t"
+      [options]="whoOptions()"
+      [value]="who()"
+      (valueChange)="who.set($event ?? 'manual')"
+    />
+    @if (!canBegin()) {
+      <generic-callout tone="info" density="compact">
+        {{ 'calibrationFlow.newCases.notYet' | t }}
+      </generic-callout>
+    }
+  </div>
+  <div class="footer">
+    <generic-button variant="ghost" (click)="open.set(false)">
+      {{ 'calibrationFlow.common.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" [disabled]="!canBegin()" (click)="start()">
+      {{ 'calibrationFlow.start.begin' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

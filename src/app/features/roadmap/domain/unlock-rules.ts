@@ -5,16 +5,18 @@ import type {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RuleNode,
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import {
+  freeLivesOf,
   isEditableActivity,
   prerequisiteModeOf,
   sectionPath,
   unitWithZoneNodes,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { flatRule, ruleLeaves } from './rule-tree';
+import { flatRule, isRuleGroup, ruleLeavesTyped } from './rule-tree';
 import { missingRuleOf } from './missing-rule';
 import { prerequisitePolicy, type PrerequisiteRejection } from './prerequisite-policy';
 
@@ -30,6 +32,16 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
     if (index >= 0) return editable.slice(0, index);
   }
   return [];
+}
+
+/** Names of everything a rule can require: nodes, units and zones, by id. */
+export function ruleElementNames(sections: readonly Section[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const section of withSubsections(sections)) {
+    names.set(section.id, section.name);
+    section.activities.forEach(activity => names.set(activity.id, activity.name));
+  }
+  return names;
 }
 
 /** Unit that owns the node, or undefined when no unit has it. */
@@ -82,7 +94,13 @@ export function nodeRuleCandidates(
   const owner = unitOfNode(sections, nodeId)?.activities.find(node => node.id === nodeId);
   if (!owner) return [];
   // A saved tree is authoritative; the incoming edges only stand in for a node saved without one.
-  const saved = new Set(owner.rule ? ruleLeaves(owner.rule) : prerequisitesOf(connections, nodeId));
+  const saved = new Set(
+    owner.rule
+      ? ruleLeavesTyped(owner.rule, 'node')
+          .filter(ref => ref.kind === 'node')
+          .map(ref => ref.id)
+      : prerequisitesOf(connections, nodeId),
+  );
   const validate = prerequisitePolicy(sections, connections);
   const all = [
     ...new Map(withSubsections(sections).map(section => [section.id, section])).values(),
@@ -156,7 +174,13 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
   ];
   const own = all.find(section => section.id === sectionId);
   if (!own) return [];
-  const saved = new Set(own.rule ? ruleLeaves(own.rule) : (own.prerequisiteSectionIds ?? []));
+  const saved = new Set(
+    own.rule
+      ? ruleLeavesTyped(own.rule, 'section')
+          .filter(ref => ref.kind === 'section')
+          .map(ref => ref.id)
+      : (own.prerequisiteSectionIds ?? []),
+  );
   // No connections: the cycle check here follows saved rules and containment, not legacy edges.
   const validate = prerequisitePolicy(sections, []);
   const candidates = all
@@ -177,8 +201,23 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
       };
     });
   const known = new Set(candidates.map(candidate => candidate.id));
+  // The legacy unit wizard is read-only for typed node rules, but still needs names for its summary.
+  const nodeNames = new Map(
+    all.flatMap(section => section.activities.map(node => [node.id, node.name] as const)),
+  );
+  const savedNodes = own.rule
+    ? ruleLeavesTyped(own.rule, 'section').filter(ref => ref.kind === 'node')
+    : [];
   return [
     ...candidates,
+    ...savedNodes
+      .filter(ref => !known.has(ref.id))
+      .map(ref => ({
+        id: ref.id,
+        name: nodeNames.get(ref.id) ?? ref.id,
+        blocked: true,
+        misplaced: false,
+      })),
     ...[...saved]
       .filter(id => id !== sectionId && !known.has(id))
       .map(id => ({
@@ -283,10 +322,13 @@ function nodeGateReason(
   const policy = activity.livesPolicy ?? 'STANDARD';
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
-  if (isChallenge && policy === 'RECOVERY' && progress.currentLives > 0) {
+  // Starting an attempt is decided with the lives the student can put in play: one held by an open
+  // attempt is still theirs, but it is already in play.
+  const freeLives = freeLivesOf(progress);
+  if (isChallenge && policy === 'RECOVERY' && freeLives > 0) {
     return 'lives_available';
   }
-  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && progress.currentLives <= 0) {
+  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && freeLives <= 0) {
     return 'no_lives';
   }
   // Without a saved tree, the edges (minus the boundary wiring) under the node's mode are its rule.
@@ -296,7 +338,12 @@ function nodeGateReason(
       prerequisiteModeOf(activity),
       prerequisitesOf(nodeConnectionsOf(roadmap), activity.id),
     );
-  if (missingRuleOf(rule, id => completed.has(id), progress.xpTotal) !== null) {
+  // A leaf may name a whole unit, which is met once the unit is complete.
+  const met = (id: string): boolean => {
+    const unit = unitsAndZones(roadmap.sections).find(section => section.id === id);
+    return completed.has(id) || (!!unit && unitComplete(unit, completed));
+  };
+  if (missingRuleOf(rule, met, progress.xpTotal) !== null) {
     return 'prerequisite_pending';
   }
   return null;
@@ -361,6 +408,51 @@ function unitsAndZones(sections: readonly Section[]): Section[] {
   return withSubsections(sections).filter(section => !seen.has(section.id) && seen.add(section.id));
 }
 
+/** Evaluate typed section rules without conflating node and section ids. */
+function pendingTypedUnitRule(
+  rule: RuleNode,
+  sections: readonly Section[],
+  completed: ReadonlySet<string>,
+  xp: number,
+): { met: boolean; names: string[]; missingXp: number } {
+  if (!isRuleGroup(rule)) {
+    const kind = rule.elementType === 'NODE' ? 'node' : 'section';
+    const unit =
+      kind === 'section' ? sections.find(section => section.id === rule.elementId) : undefined;
+    const node =
+      kind === 'node'
+        ? sections
+            .flatMap(section => section.activities)
+            .find(activity => activity.id === rule.elementId)
+        : undefined;
+    const met =
+      kind === 'node'
+        ? !!node && completed.has(rule.elementId)
+        : !!unit && unitComplete(unit, completed);
+    const name = node?.name ?? unit?.name;
+    return { met, names: !met && name ? [name] : [], missingXp: 0 };
+  }
+  const operands = rule.operands.map(operand =>
+    pendingTypedUnitRule(operand, sections, completed, xp),
+  );
+  const operandsMet =
+    operands.length === 0 ||
+    (rule.op === 'OR'
+      ? operands.some(operand => operand.met)
+      : operands.every(operand => operand.met));
+  const pending = operandsMet ? [] : operands.filter(operand => !operand.met);
+  const missingXp = Math.max(
+    0,
+    (rule.minXp ?? 0) - xp,
+    ...pending.map(operand => operand.missingXp),
+  );
+  return {
+    met: operandsMet && missingXp === 0,
+    names: pending.flatMap(operand => operand.names),
+    missingXp,
+  };
+}
+
 /**
  * What a unit still waits for, derived from its own rules (`prerequisiteSectionIds` and the
  * `min_xp` of its rule) and the progress, or null when the rule is met or the unit has none. `mode`
@@ -372,6 +464,21 @@ function pendingUnitPrerequisites(
   sections: readonly Section[],
   progress: Progress,
 ): UnitLock | null {
+  if (section.rule && ruleLeavesTyped(section.rule, 'section').length > 0) {
+    const result = pendingTypedUnitRule(
+      section.rule,
+      unitsAndZones(sections),
+      completedNodeIds(progress),
+      progress.xpTotal,
+    );
+    return result.met
+      ? null
+      : {
+          mode: section.rule.op,
+          pendingNames: [...new Set(result.names)],
+          missingXp: result.missingXp,
+        };
+  }
   const requiredIds = section.prerequisiteSectionIds ?? [];
   const missingXp = missingXpOf(section, progress);
   const mode = section.prerequisiteMode ?? 'AND';

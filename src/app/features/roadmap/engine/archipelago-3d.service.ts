@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import {
   ATMOSPHERE_PALETTES,
   type ArchipelagoAtmosphere,
@@ -19,7 +20,6 @@ import {
   type ZombieNpc,
 } from './archipelago-3d.models';
 import type { Biome } from '../domain/world-gen/world-gen';
-import { fogPuffsOf } from '../domain/world-gen/fog-spots';
 import {
   atmosphereBlendAt,
   type AtmosphereBlend,
@@ -67,6 +67,8 @@ export class Archipelago3dService {
   private canvas!: HTMLCanvasElement;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
+  /** Where the label of each island hangs, in the world: measured the first time it is needed. */
+  private readonly islandAnchors = new Map<string, THREE.Vector3>();
   private renderer!: THREE.WebGLRenderer;
   private animId = 0;
   private initFrameId = 0;
@@ -95,19 +97,13 @@ export class Archipelago3dService {
     baseScale: number;
   }[] = [];
 
-  // Route of the units: the number of each island over the path and the fog of the locked ones.
-  // The fog reuses the same puffs the hex world draws over its blocked nodes (`getFogTexture`), so
-  // a locked island reads exactly like a blocked node, and it leaves as soon as the unit unlocks.
+  // Route of the units: the number of each island over the path. The island of a locked unit is
+  // greyed out and a golden padlock floats over it; both go as soon as the unit unlocks (the
+  // islands are rebuilt on every update).
   private orderBadges: THREE.Sprite[] = [];
-  private islandFogPuffs: {
-    sprite: THREE.Sprite;
-    baseX: number;
-    baseY: number;
-    baseZ: number;
-    phase: number;
-    rotSpeed: number;
-    baseScale: number;
-  }[] = [];
+  private islandPadlocks: { group: THREE.Group; baseY: number; phase: number }[] = [];
+  /** Copies of the materials of the greyed islands: the shared ones are never changed. */
+  private dimmedMaterials: THREE.Material[] = [];
 
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
@@ -121,6 +117,8 @@ export class Archipelago3dService {
   private islandGroups: THREE.Group[] = [];
   private routesGroup!: THREE.Group;
   private currentHoveredId: string | null = null;
+  /** Where the label of the hovered island was last put, in client coordinates. */
+  private hoverLabel = { x: 0, y: 0 };
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
@@ -273,12 +271,14 @@ export class Archipelago3dService {
     this.callbacks = callbacks;
     this.islands = [];
     this.islandGroups = [];
+    this.islandAnchors.clear();
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.fogPuffs = [];
     this.orderBadges = [];
-    this.islandFogPuffs = [];
+    this.islandPadlocks = [];
+    this.dimmedMaterials = [];
     this.wakeParticles = [];
     this.wildlife?.dispose();
     this.wildlife = null;
@@ -392,7 +392,7 @@ export class Archipelago3dService {
             );
           });
         } catch (error: unknown) {
-          this.initResolve = undefined;
+          if (this.initResolve === resolve) this.initResolve = undefined;
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
@@ -424,8 +424,9 @@ export class Archipelago3dService {
     this.setupTreasureRoutes();
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
-    this.buildIslandFog(sections);
-    this.setupBoat();
+    this.buildIslandLocks(sections);
+    await this.setupBoat();
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.setupWildlife();
     this.setupEvents();
 
@@ -623,6 +624,7 @@ export class Archipelago3dService {
       this.scene?.remove(group);
     }
     this.islandGroups = [];
+    this.islandAnchors.clear();
     this.islands = [];
     this.islandColliders = [];
     this.zonePortalCores = [];
@@ -680,18 +682,25 @@ export class Archipelago3dService {
       }
     }
 
-    // The number badges and the island fog share cached textures (one per number, one puff for the
-    // whole world): dispose only their materials, so the cache stays valid for the next rebuild.
+    // The number badges share cached textures (one per number): dispose only their materials, so
+    // the cache stays valid for the next rebuild.
     for (const badge of this.orderBadges) {
       badge.material.dispose();
       this.scene?.remove(badge);
     }
     this.orderBadges = [];
-    for (const puff of this.islandFogPuffs) {
-      puff.sprite.material.dispose();
-      this.scene?.remove(puff.sprite);
+    for (const lock of this.islandPadlocks) {
+      this.scene?.remove(lock.group);
+      lock.group.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      });
     }
-    this.islandFogPuffs = [];
+    this.islandPadlocks = [];
+    for (const material of this.dimmedMaterials) material.dispose();
+    this.dimmedMaterials = [];
 
     this.lanternBuoys = [];
     if (this.questBeaconLight) {
@@ -737,11 +746,11 @@ export class Archipelago3dService {
     // 5. Rebuild nautical routes between islands
     this.setupTreasureRoutes();
 
-    // 5.1 Rebuild the route of the units: ends, island numbers and the fog of the locked ones, so
-    // the fog leaves the island the moment its unit unlocks.
+    // 5.1 Rebuild the route of the units: ends, island numbers and the padlock of the locked ones,
+    // so the padlock leaves the island the moment its unit unlocks.
     this.setupRouteEnds();
     this.buildIslandOrderBadges(newSections);
-    this.buildIslandFog(newSections);
+    this.buildIslandLocks(newSections);
 
     this.nearbyId = null;
     this.resolveBoatCollisions();
@@ -2944,8 +2953,8 @@ export class Archipelago3dService {
   }
 
   /**
-   * Number of each island over the route. `Section.order` is the position the course list edits,
-   * so the number matches the unit the student sees in the course, not the array index.
+   * Number of each island over the route: its place among the units, which the page numbers from 1
+   * in the order the course list edits, so a deleted or added unit never leaves a gap.
    */
   private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
@@ -2972,51 +2981,95 @@ export class Archipelago3dService {
   }
 
   /**
-   * Fog over the islands whose unit is still locked, with the same puffs the hex world draws over
-   * its blocked nodes (`fogPuffsOf`): a locked island reads exactly like a blocked node.
-   * `updateSections` rebuilds it, so it leaves the moment the unit unlocks.
+   * What a locked unit looks like on the map: its island greyed out and a golden padlock floating
+   * over it. `updateSections` rebuilds it, so both leave the moment the unit unlocks.
    */
-  private buildIslandFog(sections: ArchipelagoSection[]): void {
-    const texture = Archipelago3dService.getFogTexture();
+  private buildIslandLocks(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
       if (!section.locked) return;
       const island = this.islands[index];
       if (!island) return;
-      for (const cloud of fogPuffsOf({
-        x: island.x,
-        z: island.z,
-        dense: true,
-        count: 7,
-        seed: index,
-        spread: 5.5,
-        baseY: 1.8,
-        heightStep: 0.4,
-        scale: 3.2,
-        scaleStep: 0.4,
-      })) {
-        const sprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: texture,
-            transparent: true,
-            depthWrite: false,
-            opacity: cloud.opacity,
-            rotation: (cloud.phase * 1.618 * Math.PI) % (Math.PI * 2),
-          }),
-        );
-        sprite.position.set(cloud.bx, cloud.by, cloud.bz);
-        sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
-        this.scene.add(sprite);
-        this.islandFogPuffs.push({
-          sprite,
-          baseX: cloud.bx,
-          baseY: cloud.by,
-          baseZ: cloud.bz,
-          phase: cloud.phase,
-          rotSpeed: cloud.rotSpeed,
-          baseScale: cloud.scale,
-        });
-      }
+      this.dimIsland(island);
+      const group = Archipelago3dService.buildPadlock();
+      group.position.set(island.x, 5.8, island.z);
+      this.scene.add(group);
+      this.islandPadlocks.push({ group, baseY: 5.8, phase: index * 1.7 });
     });
+  }
+
+  /**
+   * Greys out an island: its meshes get their own copy of the material, which loses most of its
+   * colour and darkness, so the models other islands share are not touched. The ring of the
+   * selection keeps its colour.
+   */
+  private dimIsland(island: Island3dNode): void {
+    const dim = (material: THREE.Material): THREE.Material => {
+      const copy = Archipelago3dService.dimmedMaterial(material);
+      this.dimmedMaterials.push(copy);
+      return copy;
+    };
+    island.group.traverse((object): void => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (let up: THREE.Object3D | null = object; up; up = up.parent) {
+        if (up === island.selectionGroup) return;
+      }
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dim) : dim(mesh.material);
+    });
+  }
+
+  /** A copy of a material that is mostly grey and darker, whatever its colour or texture. */
+  private static dimmedMaterial(material: THREE.Material): THREE.Material {
+    const copy = material.clone();
+    if ((copy as THREE.MeshStandardMaterial).emissive) {
+      (copy as THREE.MeshStandardMaterial).emissive.setScalar(0);
+    }
+    copy.onBeforeCompile = (shader): void => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float lockedGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(lockedGrey), diffuseColor.rgb, 0.1) * 0.6;`,
+      );
+    };
+    copy.customProgramCacheKey = (): string => 'island-dimmed';
+    copy.needsUpdate = true;
+    return copy;
+  }
+
+  /** The golden padlock that floats over a locked island: a body, a steel shackle and a keyhole. */
+  private static buildPadlock(): THREE.Group {
+    const group = new THREE.Group();
+    const gold = new THREE.MeshStandardMaterial({
+      color: 0xf2b01e,
+      metalness: 0.6,
+      roughness: 0.3,
+      emissive: 0x6a4200,
+      emissiveIntensity: 0.3,
+    });
+    const steel = new THREE.MeshStandardMaterial({
+      color: 0xdfe5ee,
+      metalness: 0.85,
+      roughness: 0.25,
+    });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a1a05 });
+    const part = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      group.add(mesh);
+      return mesh;
+    };
+    part(new THREE.BoxGeometry(1.1, 0.9, 0.5), gold);
+    part(new THREE.BoxGeometry(1.2, 0.18, 0.56), gold).position.y = 0.4;
+    part(new THREE.TorusGeometry(0.36, 0.1, 12, 24, Math.PI), steel).position.y = 0.45;
+    for (const x of [-0.36, 0.36]) {
+      part(new THREE.CylinderGeometry(0.1, 0.1, 0.25, 12), steel).position.set(x, 0.4, 0);
+    }
+    const hole = part(new THREE.CylinderGeometry(0.1, 0.1, 0.52, 12), dark);
+    hole.rotation.x = Math.PI / 2;
+    hole.position.y = 0.05;
+    part(new THREE.BoxGeometry(0.1, 0.3, 0.52), dark).position.y = -0.15;
+    group.scale.setScalar(1.25);
+    return group;
   }
 
   /** Round badge with the unit number, cached per number (one texture per island, not per frame). */
@@ -3101,7 +3154,7 @@ export class Archipelago3dService {
     }
   }
 
-  private setupBoat(): void {
+  private async setupBoat(): Promise<void> {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
 
@@ -3110,7 +3163,7 @@ export class Archipelago3dService {
     this.boatGroup.add(this.boatPlaceholder);
 
     // Load 3D model ship-large.glb (src/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb)
-    void this.loadShipModel();
+    await this.loadShipModel();
   }
 
   private createBoatPlaceholder(): THREE.Group {
@@ -3211,39 +3264,45 @@ export class Archipelago3dService {
     const sceneGen = this.sceneGen;
     const boatGroup = this.boatGroup;
     try {
-      // Load or reuse the pirate fleet's specific colormap texture
-      let colormapTex = Archipelago3dService.cachedColormapTex;
-      if (!colormapTex) {
-        const textureLoader = new THREE.TextureLoader();
-        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-          textureLoader.load(
-            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-            tex => {
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.flipY = false;
-              resolve(tex);
-            },
-            undefined,
-            () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture and 3D ship scene in parallel
+      const [colormapTex, rawScene] = await Promise.all([
+        (async (): Promise<THREE.Texture | null> => {
+          if (Archipelago3dService.cachedColormapTex) {
+            return Archipelago3dService.cachedColormapTex;
+          }
+          const textureLoader = new THREE.TextureLoader();
+          const tex = await new Promise<THREE.Texture | null>(resolve => {
+            textureLoader.load(
+              '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+              t => {
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.flipY = false;
+                resolve(t);
+              },
+              undefined,
+              () => resolve(null),
+            );
+          });
+          if (tex) {
+            Archipelago3dService.cachedColormapTex = tex;
+          }
+          return tex;
+        })(),
+        (async (): Promise<THREE.Group | null> => {
+          if (Archipelago3dService.cachedShipScene) {
+            return Archipelago3dService.cachedShipScene;
+          }
+          const gltf = await this.loadGltfSafe(
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
           );
-        });
-        if (colormapTex) {
-          Archipelago3dService.cachedColormapTex = colormapTex;
-        }
-      }
-
-      // Load or reuse the parsed 3D ship scene
-      let rawScene = Archipelago3dService.cachedShipScene;
-      if (!rawScene) {
-        const gltf = await this.loadGltfSafe(
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        );
-        if (gltf.scene) {
-          Archipelago3dService.cachedShipScene = gltf.scene;
-          rawScene = gltf.scene;
-        }
-      }
+          if (gltf.scene) {
+            Archipelago3dService.cachedShipScene = gltf.scene;
+            return gltf.scene;
+          }
+          return null;
+        })(),
+      ]);
       if (sceneGen !== this.sceneGen || boatGroup !== this.boatGroup || !rawScene) return;
 
       const shipScene = this.cloneShipScene(rawScene);
@@ -3366,15 +3425,11 @@ export class Archipelago3dService {
         f.sprite.material.rotation += f.rotSpeed * animDt;
       }
 
-      // 2.1 Fog over the islands of the locked units: the same drift as the node fog, so a locked
-      // island breathes like a blocked node. Reduced motion keeps it still, never hides it.
-      for (const f of this.islandFogPuffs) {
-        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.55;
-        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.18;
-        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.35;
-        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
-        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
-        f.sprite.material.rotation += f.rotSpeed * animDt;
+      // 2.1 The padlocks of the locked islands: a slow bob and a little sway. Reduced motion keeps
+      // them still, never hides them.
+      for (const lock of this.islandPadlocks) {
+        lock.group.position.y = lock.baseY + Math.sin(t * 2 + lock.phase) * 0.18;
+        lock.group.rotation.y = Math.sin(t * 0.9 + lock.phase) * 0.35;
       }
 
       // 3. Windmill blades
@@ -3596,6 +3651,7 @@ export class Archipelago3dService {
 
     // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
     this.updateAtmosphereForLocalTime();
+    this.syncHoverLabel();
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
@@ -4112,6 +4168,64 @@ export class Archipelago3dService {
     this.raycaster.setFromCamera(this.mouse, this.camera);
   }
 
+  /**
+   * Where the top of an island, in the middle of it, falls on the screen.
+   * @param island the group of the island
+   * @returns the point in client coordinates, or null when the island is behind the camera
+   */
+  private islandTopOnScreen(island: THREE.Object3D): { x: number; y: number } | null {
+    // The anchor is measured once: the box of an island moves a little with everything that bobs
+    // or sways on it, and the label would shake with it.
+    let anchor = this.islandAnchors.get(island.uuid);
+    if (!anchor) {
+      const box = new THREE.Box3().setFromObject(island);
+      if (box.isEmpty()) return null;
+      anchor = new THREE.Vector3(
+        (box.min.x + box.max.x) / 2,
+        box.max.y,
+        (box.min.z + box.max.z) / 2,
+      );
+      this.islandAnchors.set(island.uuid, anchor);
+    }
+    const point = anchor.clone().project(this.camera);
+    if (point.z > 1) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + ((point.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - point.y) / 2) * rect.height,
+    };
+  }
+
+  /** Whether the boat is sailing (or being steered), so the camera is on the move. */
+  private boatIsMoving(): boolean {
+    return Math.abs(this.boatSpeed) > 0.3 || this.mouseTarget !== null;
+  }
+
+  /**
+   * Keeps the label of the island under the cursor on its island while the camera moves: the
+   * pointer events alone only tell it where the island was when the cursor last moved.
+   */
+  private syncHoverLabel(): void {
+    const id = this.currentHoveredId;
+    if (!id) return;
+    // While the boat sails the label goes away: the camera is moving, and it would only shake.
+    if (this.boatIsMoving()) {
+      this.currentHoveredId = null;
+      this.ngZone.run(() => {
+        this.callbacks?.onHover?.(null, 0, 0);
+      });
+      return;
+    }
+    const group = this.islandGroups.find(candidate => candidate.userData['sectionId'] === id);
+    const at = group ? this.islandTopOnScreen(group) : null;
+    if (!at) return;
+    if (Math.abs(at.x - this.hoverLabel.x) < 1 && Math.abs(at.y - this.hoverLabel.y) < 1) return;
+    this.hoverLabel = at;
+    this.ngZone.run(() => {
+      this.callbacks?.onHover?.(id, at.x, at.y);
+    });
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     this.isPointerDown = true;
     this.updateMouseCoords(e);
@@ -4172,6 +4286,9 @@ export class Archipelago3dService {
     } else {
       const hits = this.raycaster.intersectObjects(this.islandGroups, true);
       let hoveredId: string | null = null;
+      // The label sits over the middle of the island, not over the cursor.
+      let labelX = e.clientX;
+      let labelY = e.clientY;
       if (hits.length > 0) {
         let obj: THREE.Object3D | null = hits[0].object;
         while (obj && !obj.userData['sectionId'] && obj.parent) {
@@ -4179,19 +4296,27 @@ export class Archipelago3dService {
         }
         if (obj?.userData['sectionId']) {
           hoveredId = obj.userData['sectionId'] as string;
+          const top = this.islandTopOnScreen(obj);
+          if (top) {
+            labelX = top.x;
+            labelY = top.y;
+          }
         }
       }
+
+      // No label while the boat sails: it comes back when the boat has stopped and the cursor moves.
+      if (this.boatIsMoving()) hoveredId = null;
 
       this.canvas.style.cursor = hoveredId ? 'pointer' : 'crosshair';
 
       if (hoveredId !== this.currentHoveredId) {
         this.currentHoveredId = hoveredId;
         this.ngZone.run(() => {
-          this.callbacks?.onHover?.(hoveredId, e.clientX, e.clientY);
+          this.callbacks?.onHover?.(hoveredId, labelX, labelY);
         });
       } else if (hoveredId) {
         this.ngZone.run(() => {
-          this.callbacks?.onHover?.(hoveredId, e.clientX, e.clientY);
+          this.callbacks?.onHover?.(hoveredId, labelX, labelY);
         });
       }
     }
@@ -4267,9 +4392,7 @@ export class Archipelago3dService {
     }
     this.boatPlaceholder = null;
 
-    if (this.renderer) {
-      this.renderer.dispose();
-    }
+    releaseRenderer(this.renderer);
     if (this.scene) {
       this.scene.clear();
     }

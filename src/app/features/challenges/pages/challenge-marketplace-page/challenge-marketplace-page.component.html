@@ -135,6 +135,7 @@
                   [authorName]="authorName(item.authorId)"
                   [headingLevel]="2"
                   [copyPhase]="phaseFor(item.id)"
+                  [copyLocked]="copyInFlight()"
                   (copyRequested)="copyChallenge(item)"
                   (previewRequested)="openPreview($event)"
                 />
@@ -199,7 +200,7 @@
                   type="button"
                   variant="secondary"
                   size="sm"
-                  [attr.aria-disabled]="copying || null"
+                  [attr.aria-disabled]="copying || copyInFlight() || null"
                   (click)="copyChallenge(item)"
                   [attr.aria-label]="
                     ('challengeMarketplace.copy.ariaLabel' | t) + ': ' + item.title

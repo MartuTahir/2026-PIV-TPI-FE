@@ -7,7 +7,6 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericProgress,
-  GenericXpBar,
 } from '@2026-p4-fe/ui';
 
 import type {
@@ -16,6 +15,7 @@ import type {
 } from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
@@ -40,7 +40,6 @@ export type EconomyStatsParts = 'all' | 'balance';
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
-    GenericXpBar,
     HelpHintComponent,
   ],
   template: `
@@ -126,20 +125,27 @@ export type EconomyStatsParts = 'all' | 'balance';
               <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
             </div>
           } @else {
-            <div>
+            <!--
+              ui-review: GenericXpBar renders the amount, the bar and its caption as one block, so
+              the strip cannot place the amount beside the total and the level line beside the
+              name. GenericProgress draws the same bar, and the amount goes through i18n.
+            -->
+            <div class="xp-body">
               <div class="res-v">
                 <span class="res-num">{{ totalXp() }}</span>
-                <generic-xp-bar
-                  [levelLabel]="'kit.level' | t"
+                <span class="xp-amount">
+                  <b>{{ currentXp() }}</b>
+                  / {{ levelXp() }} {{ 'accounting.stats.xp' | t }}
+                </span>
+                <generic-progress
                   class="xp-bar"
-                  [currentXp]="course().currentXp"
-                  [levelXp]="course().levelXp"
-                  [level]="null"
-                  [xpLabel]="xpLabel()"
-                  [caption]="'accounting.stats.xp' | t"
+                  size="sm"
+                  [value]="course().currentXp"
+                  [max]="course().levelXp"
+                  [ariaLabel]="xpBarLabel()"
                 />
               </div>
-              <p class="res-sub">{{ levelLine() }}</p>
+              <p class="res-sub xp-level">{{ levelLine() }}</p>
             </div>
           }
         </article>
@@ -163,16 +169,16 @@ export class EconomyStatsComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** Numbers follow the language the user picked. */
-  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
 
-  protected readonly coins = computed(() => this.number().format(this.course().coins));
+  protected readonly coins = computed(() => this.regionalFormat.number(this.course().coins));
   protected readonly reservedCoins = computed(() =>
-    this.number().format(this.course().reservedCoins),
+    this.regionalFormat.number(this.course().reservedCoins),
   );
-  protected readonly totalXp = computed(() => this.number().format(this.course().totalXp));
+  protected readonly totalXp = computed(() => this.regionalFormat.number(this.course().totalXp));
   protected readonly missingXp = computed(() =>
-    this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),
+    this.regionalFormat.number(Math.max(this.course().levelXp - this.course().currentXp, 0)),
   );
 
   /**
@@ -191,12 +197,15 @@ export class EconomyStatsComponent {
       : this.i18n.t('accounting.stats.levelMax', { level });
   });
 
+  protected readonly currentXp = computed(() =>
+    this.regionalFormat.number(this.course().currentXp),
+  );
+  protected readonly levelXp = computed(() => this.regionalFormat.number(this.course().levelXp));
+
   /** Accessible name of the XP bar, in the active language. */
-  protected readonly xpLabel = computed(() => {
+  protected readonly xpBarLabel = computed(() => {
     this.i18n.lang();
-    const name = this.i18n.t('accounting.stats.xpBar');
-    return (current: number, required: number): string =>
-      `${name}: ${this.number().format(current)} / ${this.number().format(required)}`;
+    return `${this.i18n.t('accounting.stats.xpBar')}: ${this.currentXp()} / ${this.levelXp()}`;
   });
 
   protected filterLabel(resource: MovementResource): string {

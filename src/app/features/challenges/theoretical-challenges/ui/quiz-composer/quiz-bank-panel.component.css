@@ -7,6 +7,33 @@
   min-width: 0;
 }
 
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+.category-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+/* The buttons sit under the field, so its hint and error never push them out of line. */
+.category-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.creating {
+  margin: 0 0 0.75rem;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
 .panel-tools {
   display: flex;
   flex-wrap: wrap;
@@ -99,10 +126,24 @@
   font-weight: 700;
 }
 
-/* Already in the quiz: the card steps back. */
+/*
+ * A closed card has a fixed height: a long statement is cut at three lines with an ellipsis instead
+ * of spilling over the next card. "Ver" opens the whole question.
+ */
 .bank-row:not(.has-preview) {
   max-height: 8.5rem;
+  overflow: hidden;
 }
+
+.bank-row:not(.has-preview) .statement {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* Already in the quiz: the card steps back. */
 
 .bank-row.is-added .row-head,
 .bank-row.is-added .row-type {

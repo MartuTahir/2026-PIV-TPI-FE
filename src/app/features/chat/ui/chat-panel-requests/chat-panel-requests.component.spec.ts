@@ -92,6 +92,32 @@ describe('ChatPanelRequestsComponent', () => {
     expect(picked).toHaveBeenCalledWith('SPAM');
   });
 
+  it('says the requests could not be read, with a retry, instead of saying there are none', () => {
+    fixture.componentRef.setInput('invitations', []);
+    fixture.componentRef.setInput('requests', []);
+    fixture.componentRef.setInput('failed', true);
+    const retry = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No pudimos leer tus solicitudes');
+    expect(element().textContent).not.toContain('No tenés solicitudes');
+    element().querySelector<HTMLElement>('.requests-failed button')?.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps listing what it has when a later read failed', () => {
+    fixture.componentRef.setInput('failed', true);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No pudimos leer tus solicitudes');
+    expect(rows()).toHaveLength(3);
+  });
+
+  it('says nothing about failing when the requests were read', () => {
+    expect(element().textContent).not.toContain('No pudimos leer tus solicitudes');
+  });
+
   it('keeps the invitations out of SPAM', () => {
     fixture.componentRef.setInput('folder', 'SPAM');
     fixture.detectChanges();
@@ -111,6 +137,27 @@ describe('ChatPanelRequestsComponent', () => {
 
     expect(acceptedInvitation).toHaveBeenCalledWith(INVITATION);
     expect(declinedRequest).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'r-1' }));
+  });
+
+  it('puts decline before accept in every row', () => {
+    for (const row of rows()) {
+      const order = Array.from(row.querySelectorAll('.request-actions button')).map(item =>
+        item.classList.contains('request-decline') ? 'decline' : 'accept',
+      );
+
+      expect(order).toEqual(['decline', 'accept']);
+    }
+  });
+
+  it('names who is being answered in the accessible name of each button', () => {
+    const label = (row: HTMLElement, selector: string): string | null | undefined =>
+      button(row, selector)?.getAttribute('aria-label');
+
+    expect(label(rows()[0], '.request-accept')).toBe('Aceptar invitación de Bruno Díaz');
+    expect(label(rows()[0], '.request-decline')).toBe('Rechazar invitación de Bruno Díaz');
+    expect(label(rows()[1], '.request-accept')).toBe('Aceptar solicitud de Ana Gómez');
+    expect(label(rows()[1], '.request-decline')).toBe('Rechazar solicitud de Ana Gómez');
+    expect(label(rows()[2], '.request-accept')).toBe('Aceptar solicitud de Alguien');
   });
 
   it('holds the buttons of an answer in flight', () => {

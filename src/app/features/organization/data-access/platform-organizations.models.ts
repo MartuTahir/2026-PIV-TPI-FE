@@ -20,7 +20,7 @@ export interface PlatformOrganization {
   readonly updatedAt: string;
   readonly initialAdminInvitationId: string | null;
   readonly initialAdminInvitation: InitialAdminInvitation | null;
-  readonly allowedEmailDomains: readonly string[];
+  readonly allowedEmailDomains?: readonly string[];
   /** Branding fields are optional until Users ships them; consumers fall back to `name`. */
   readonly displayName?: string | null;
   readonly logoUrl?: string | null;
@@ -46,13 +46,26 @@ export interface CreatePlatformOrganizationRequest {
   readonly initialAdminEmail: string;
   readonly allowedEmailDomains?: readonly string[];
   readonly displayName?: string;
-  readonly logoUrl?: string;
+  /** Storage key of a logo already uploaded with a presigned url. */
+  readonly logoKey?: string;
+  /** Default accent as `#rrggbb`; without it the organization uses the theme's own. */
+  readonly primaryColor?: string;
 }
 
-/** Request body for PUT /platform/organizations/{id}/branding. Empty values clear the field. */
+/** Presigned upload target returned by users-service for an organization logo PUT. */
+export interface OrganizationLogoUploadUrl {
+  readonly url: string;
+  readonly key: string;
+  readonly expiresAt: string;
+}
+
+/**
+ * Request body for PUT /platform/organizations/{id}/branding. Empty display name or color clear the field.
+ * The logo is not part of it: omitting `logo_url` leaves the stored logo untouched (users-service keeps it),
+ * so the logo changes only through the logo endpoints (upload, confirm, delete).
+ */
 export interface UpdatePlatformOrganizationBrandingRequest {
   readonly displayName: string | null;
-  readonly logoUrl: string | null;
   readonly primaryColor: string | null;
 }
 

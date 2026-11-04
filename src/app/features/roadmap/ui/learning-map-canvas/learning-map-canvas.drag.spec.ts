@@ -5,7 +5,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { LayoutResult } from '../../domain/map-layout/map-layout';
 import {
   LearningMapCanvasComponent,
-  type LearningMapConnection,
+  type LearningMapConnectionRequest,
   type LearningMapNode,
 } from './learning-map-canvas.component';
 
@@ -13,7 +13,7 @@ const node = (id: string): LearningMapNode => ({
   id,
   name: id,
   typeLabel: 'Desafío',
-  glyph: '🧠',
+  glyph: 'quiz',
   landmark: false,
   optional: false,
   summary: '',
@@ -42,6 +42,9 @@ function pointer(
   });
   Object.defineProperty(event, 'pointerId', { value: pointerId });
   target.dispatchEvent(event);
+  if (type === 'pointermove') {
+    (fixture.componentInstance as unknown as { flushPointerMove(): void }).flushPointerMove();
+  }
 }
 
 // The drag auto-pans on animation frames. jsdom runs real frames (pretendToBeVisual) and reports
@@ -58,7 +61,7 @@ afterEach(() => {
 });
 
 let fixture: ComponentFixture<LearningMapCanvasComponent>;
-let emitted: LearningMapConnection[];
+let emitted: LearningMapConnectionRequest[];
 
 /** One region with the given cards, in connect mode, recording every `connect`. */
 function mount(ids: readonly string[], canConnect?: (from: string, to: string) => boolean): void {
@@ -68,9 +71,16 @@ function mount(ids: readonly string[], canConnect?: (from: string, to: string) =
     { id: 'u1', name: 'U1', icon: '🌲', accent: 'success', nodes: ids.map(node) },
   ]);
   fixture.componentRef.setInput('connectMode', true);
-  if (canConnect) fixture.componentRef.setInput('canConnect', canConnect);
+  if (canConnect)
+    fixture.componentRef.setInput(
+      'validateConnection',
+      (source: { id: string }, target: { id: string }) => ({
+        allowed: canConnect(source.id, target.id),
+        reason: '',
+      }),
+    );
   emitted = [];
-  fixture.componentInstance.connect.subscribe(value => emitted.push(value));
+  fixture.componentInstance.connectRequested.subscribe(value => emitted.push(value));
   fixture.detectChanges();
 }
 
@@ -132,11 +142,11 @@ describe('LearningMapCanvasComponent relation drag (stage by stage)', () => {
   // When the teacher presses A's handle, moves away, moves over B and releases there,
   // Then the drag shows a preview, marks B as a valid target and emits A → B on release.
   it('STEP 1–5: handle down, move off the handle, preview, target B, up returns A + B', () => {
-    const start = host().querySelector<HTMLElement>('[data-handle]');
+    const start = handle('A');
     // STEP 1: the handle exists in connect mode and pointerdown starts the drag.
     expect(start).not.toBeNull();
     const a = centre('A');
-    pointer(start!, 'pointerdown', a.x + 100, a.y);
+    pointer(start, 'pointerdown', a.x + 100, a.y);
     fixture.detectChanges();
     expect(viewport().classList.contains('is-linking')).toBe(true);
 
@@ -155,7 +165,9 @@ describe('LearningMapCanvasComponent relation drag (stage by stage)', () => {
     // STEP 5: pointerup emits A → B and ends the drag.
     pointer(viewport(), 'pointerup', b.x, b.y);
     fixture.detectChanges();
-    expect(emitted.map(({ from, to }) => ({ from, to }))).toEqual([{ from: 'A', to: 'B' }]);
+    expect(emitted.map(({ sourceId, targetId }) => ({ from: sourceId, to: targetId }))).toEqual([
+      { from: 'A', to: 'B' },
+    ]);
     expect(viewport().classList.contains('is-linking')).toBe(false);
   });
 
@@ -232,7 +244,7 @@ describe('LearningMapCanvasComponent relation drag feedback', () => {
 
     expect(emitted).toEqual([]);
     expect(viewport().classList.contains('is-linking')).toBe(false);
-    expect(announcement()).toBe('Relación cancelada');
+    expect(announcement()).toBe('No se puede conectar con este destino.');
   });
 
   // Rule: over a valid target the preview snaps to the target's left port, leaving room for the
@@ -265,7 +277,7 @@ describe('LearningMapCanvasComponent relation drag feedback', () => {
     fixture.detectChanges();
 
     expect(emitted).toEqual([]);
-    expect(announcement()).toBe('Relación cancelada');
+    expect(announcement()).toBe('Un elemento no puede depender de sí mismo.');
   });
 
   // Rule: «Pointer cancelled by the system: onPointerCancel ends the drag without creating
@@ -304,7 +316,9 @@ describe('LearningMapCanvasComponent relation drag feedback', () => {
     expect(viewport().classList.contains('is-linking')).toBe(true);
     pointer(viewport(), 'pointerup', b.x, b.y);
 
-    expect(emitted.map(({ from, to }) => ({ from, to }))).toEqual([{ from: 'A', to: 'B' }]);
+    expect(emitted.map(({ sourceId, targetId }) => ({ from: sourceId, to: targetId }))).toEqual([
+      { from: 'A', to: 'B' },
+    ]);
   });
 });
 
@@ -345,7 +359,7 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
   // Relate mode: toWorld + nodeAt).
   // Given the viewport placed at (100, 50) on the page and the map zoomed to 115 %,
   // When the teacher drags from A and releases on B's centre as seen on screen,
-  // Then A → B is emitted with the drop point relative to the viewport.
+  // Then a typed A → B request is emitted without a type-picker location.
   it('hit-tests through the viewport offset and zoom, and anchors the picker at the drop', () => {
     placeViewport(100, 50, 800, 600);
     host().querySelector<HTMLButtonElement>('button[aria-label="Acercar"]')!.click();
@@ -363,9 +377,12 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
     pointer(viewport(), 'pointerup', b.x, b.y);
 
     expect(emitted).toHaveLength(1);
-    expect(emitted[0]).toMatchObject({ from: 'A', to: 'B', viewportWidth: 0, viewportHeight: 0 });
-    expect(emitted[0].x).toBeCloseTo(b.x - 100, 6);
-    expect(emitted[0].y).toBeCloseTo(b.y - 50, 6);
+    expect(emitted[0]).toMatchObject({
+      sourceId: 'A',
+      sourceKind: 'node',
+      targetId: 'B',
+      targetKind: 'node',
+    });
   });
 
   // Rule: near a viewport edge the camera drifts towards it, faster the closer the pointer is,
@@ -407,6 +424,7 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
     viewport().dispatchEvent(
       new WheelEvent('wheel', { deltaY: -60, clientX: -400, clientY: -450, bubbles: true }),
     );
+    (fixture.componentInstance as unknown as { flushWheel(): void }).flushWheel();
     fixture.detectChanges();
 
     // zoomAt keeps the world point under Q fixed, so Q is the same in world coordinates.
@@ -419,23 +437,15 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
   // the handle is hidden from assistive tech (learning-map-editor.md › Relate mode).
   // Given connect mode, then select mode, then connect mode again,
   // When the cards render,
-  // Then each card has a titled, aria-hidden handle only while connecting.
-  it('shows a handle on every card only in connect mode', () => {
+  // Then each card and section has a named handle in either mode.
+  it('exposes accessible ports for every card and section in both modes', () => {
     const handles = (): HTMLElement[] =>
       Array.from(host().querySelectorAll<HTMLElement>('[data-handle]'));
-    expect(handles()).toHaveLength(3);
-
+    expect(handles()).toHaveLength(4);
+    expect(handles().every(handle => !!handle.getAttribute('aria-label'))).toBe(true);
     fixture.componentRef.setInput('connectMode', false);
     fixture.detectChanges();
-    expect(handles()).toHaveLength(0);
-
-    fixture.componentRef.setInput('connectMode', true);
-    fixture.detectChanges();
-    expect(handles()).toHaveLength(3);
-    expect(handles()[0].getAttribute('aria-hidden')).toBe('true');
-    expect(handles()[0].getAttribute('title')).toBe(
-      'Arrastrá desde acá hasta otro nodo para relacionarlos',
-    );
+    expect(handles()).toHaveLength(4);
   });
 
   // Rule: only the primary button starts a relation drag (component: startRelationDrag).
@@ -468,9 +478,7 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
 
     expect(card('A').classList.contains('is-source')).toBe(false);
     expect(card('B').getAttribute('data-drop')).toBe('source');
-    expect(announcement()).toBe(
-      'Relacionando desde «B»: soltá sobre otro nodo, o Escape para cancelar.',
-    );
+    expect(announcement()).toBe('Elegí un destino para el requisito; Escape cancela.');
     viewport().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   });
 
@@ -494,5 +502,159 @@ describe('LearningMapCanvasComponent relation drag mechanics', () => {
 
     expect(vi.getTimerCount()).toBe(0);
     expect(pan().x).toBe(panned);
+  });
+});
+
+describe('LearningMapCanvasComponent node movement', () => {
+  it('emits a reorder when a card body is dropped on another card in its section', () => {
+    mount(['A', 'B']);
+    fixture.componentRef.setInput('connectMode', false);
+    const requests: { nodeId: string; targetIndex: number }[] = [];
+    fixture.componentInstance.reorderRequested.subscribe(request => requests.push(request));
+    fixture.detectChanges();
+    const a = centre('A');
+    const b = centre('B');
+    pointer(card('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', b.x, b.y);
+    pointer(viewport(), 'pointerup', b.x, b.y);
+    expect(requests).toEqual([{ nodeId: 'A', targetIndex: 0 }]);
+  });
+
+  it('emits a move when a card is dropped in another section', () => {
+    mount(['A']);
+    fixture.componentRef.setInput('connectMode', false);
+    fixture.componentRef.setInput('units', [
+      { id: 'u1', name: 'U1', icon: '🌲', accent: 'success', nodes: [node('A')] },
+      { id: 'u2', name: 'U2', icon: '🌲', accent: 'success', nodes: [node('B')] },
+    ]);
+    const moved = vi.fn();
+    fixture.componentInstance.moveRequested.subscribe(moved);
+    fixture.detectChanges();
+    const a = centre('A');
+    const b = centre('B');
+    pointer(card('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', b.x, b.y);
+    pointer(viewport(), 'pointerup', b.x, b.y);
+    expect(moved).toHaveBeenCalledWith({ nodeId: 'A', targetSectionId: 'u2' });
+  });
+
+  it('cancels a body drag without emitting a move', () => {
+    mount(['A', 'B']);
+    fixture.componentRef.setInput('connectMode', false);
+    const moved = vi.fn();
+    fixture.componentInstance.moveRequested.subscribe(moved);
+    fixture.componentInstance.reorderRequested.subscribe(moved);
+    fixture.detectChanges();
+    const a = centre('A');
+    const b = centre('B');
+    pointer(card('A'), 'pointerdown', a.x, a.y);
+    pointer(viewport(), 'pointermove', b.x, b.y);
+    pointer(viewport(), 'pointercancel', b.x, b.y);
+    expect(moved).not.toHaveBeenCalled();
+  });
+});
+
+describe('manual region placement', () => {
+  beforeEach(() => {
+    localStorage.removeItem('roadmap.visual-layout.test');
+    mount(['A']);
+    fixture.componentRef.setInput('connectMode', false);
+    fixture.componentRef.setInput('manualEditing', true);
+    fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.test');
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('roadmap.visual-layout.test');
+    localStorage.removeItem('roadmap.visual-layout.test.routes');
+  });
+
+  it('moves the region and its node by pointer and saves a local visual preference', async () => {
+    const beforeRegion = layout().regions.get('u1')!;
+    const beforeNode = layout().nodes.get('A')!;
+    const move = host().querySelector<HTMLElement>('.region-name')!;
+    pointer(move, 'pointerdown', 100, 100);
+    pointer(move, 'pointermove', 150, 130);
+    pointer(move, 'pointerup', 150, 130);
+    vi.advanceTimersToNextFrame();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(beforeRegion.x + 50);
+    expect(layout().regions.get('u1')!.y).toBe(beforeRegion.y + 30);
+    expect(layout().nodes.get('A')!.x).toBe(beforeNode.x + 50);
+    expect(layout().nodes.get('A')!.y).toBe(beforeNode.y + 30);
+    expect(JSON.parse(localStorage.getItem('roadmap.visual-layout.test')!)).toEqual([
+      ['u1', { x: 50, y: 30 }],
+    ]);
+  });
+
+  it('moves with arrow keys and restores the automatic map on reset', () => {
+    const before = layout().regions.get('u1')!;
+    const move = host().querySelector<HTMLElement>('.region-name')!;
+    move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x + 10);
+    const reset = [
+      ...host().querySelectorAll<HTMLButtonElement>('app-learning-map-toolbar button'),
+    ].find(button => button.textContent?.includes('Restablecer mapa'));
+    expect(reset).toBeDefined();
+    reset!.click();
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x);
+    expect(localStorage.getItem('roadmap.visual-layout.test')).toBeNull();
+  });
+
+  it('does not move a region with the keyboard in read-only mode', () => {
+    fixture.componentRef.setInput('manualEditing', false);
+    fixture.detectChanges();
+    const before = layout().regions.get('u1')!;
+    const name = host().querySelector<HTMLElement>('.region-name')!;
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x);
+  });
+
+  it('restores offsets for the same layout key without leaking to another map', () => {
+    const before = layout().regions.get('u1')!;
+    const move = host().querySelector<HTMLElement>('.region-name')!;
+    move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.other');
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x);
+    fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.test');
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x + 10);
+  });
+
+  it('moves a selected relation using its separate drag handle', () => {
+    fixture.componentRef.setInput('units', [
+      { id: 'u1', name: 'U1', icon: '🌲', accent: 'success', nodes: [node('A')] },
+      { id: 'u2', name: 'U2', icon: '🌲', accent: 'success', nodes: [node('B')] },
+    ]);
+    fixture.componentRef.setInput('relations', [
+      {
+        key: 'a-b',
+        sourceId: 'A',
+        targetId: 'B',
+        kind: 'requires',
+        lineStyle: 'solid',
+        directed: true,
+        label: 'Requiere',
+        sentence: 'B requiere A',
+        hidden: false,
+      },
+    ]);
+    fixture.componentRef.setInput('selectedRelationKey', 'a-b');
+    fixture.detectChanges();
+    const move = host().querySelector<HTMLElement>('.route-handle')!;
+    expect(move).not.toBeNull();
+    const before = host().querySelector('path.edge')!.getAttribute('d');
+    pointer(move, 'pointerdown', 100, 100);
+    pointer(move, 'pointermove', 100, 90);
+    pointer(move, 'pointerup', 100, 90);
+    fixture.detectChanges();
+    expect(host().querySelector('path.edge')!.getAttribute('d')).not.toBe(before);
+    expect(localStorage.getItem('roadmap.visual-layout.test.routes')).toContain('a-b');
   });
 });

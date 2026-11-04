@@ -17,28 +17,12 @@ import {
   TrackingAttempt,
   TrackingChallenge,
   TrackingContext,
+  CourseAttemptItem,
   TrackingSnapshot,
+  courseAttemptsEndpoint,
   isVariantAttempt,
   trackingStudentIds,
 } from './submission-tracking.models';
-
-/** Item of Motor's professor view of a challenge in a course: it names the student of each attempt. */
-type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' | 'status'> &
-  Partial<
-    Pick<
-      TrackingAttempt,
-      | 'attemptNumber'
-      | 'startedAt'
-      | 'submittedAt'
-      | 'completedAt'
-      | 'score'
-      | 'effectiveScore'
-      | 'verdict'
-      | 'closureReason'
-      | 'late'
-      | 'variantId'
-    >
-  >;
 
 /** Composes existing APIs; no synthetic students or implicit cohort. Partial loads are flagged. */
 @Injectable({ providedIn: 'root' })
@@ -122,12 +106,7 @@ export class SubmissionTrackingService {
    * Only students that may own attempts in the cohort are kept, as with the per-student reads.
    */
   private attempts(context: TrackingContext, studentIds: string[]): Observable<TrackingAttempt[]> {
-    const endpoint =
-      '/engine-challenge/courses/' +
-      encodeURIComponent(context.cohortId) +
-      '/challenges/' +
-      encodeURIComponent(context.challengeId) +
-      '/attempts';
+    const endpoint = courseAttemptsEndpoint(context.cohortId, context.challengeId);
     const students = new Set(studentIds);
     if (!students.size) {
       return of([]);

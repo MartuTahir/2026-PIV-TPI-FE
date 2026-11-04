@@ -116,6 +116,35 @@ describe('quizEditSeed', () => {
     expect(seed.preserved.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
   });
 
+  it('reads how many questions each student gets when one rule covers every question', () => {
+    const [first, second] = saved.questions;
+    const seed = quizEditSeed({
+      ...saved,
+      questions: [
+        { ...first, drawRule: 1 },
+        { ...second, drawRule: 1 },
+      ],
+      drawRules: [{ rule: 1, drawCount: 1 }],
+    });
+
+    expect(seed.drawCount).toBe(1);
+  });
+
+  it('leaves the amount empty when a fixed question sits next to the drawn ones', () => {
+    const [first, second] = saved.questions;
+    const seed = quizEditSeed({
+      ...saved,
+      questions: [{ ...first, drawRule: 1 }, second],
+      drawRules: [{ rule: 1, drawCount: 1 }],
+    });
+
+    expect(seed.drawCount).toBeNull();
+  });
+
+  it('leaves the amount empty for a quiz without a pool', () => {
+    expect(quizEditSeed(saved).drawCount).toBeNull();
+  });
+
   it('refuses a saved question without its item, which no edit could target', () => {
     const [first] = saved.questions;
 

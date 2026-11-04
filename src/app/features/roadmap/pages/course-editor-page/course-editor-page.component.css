@@ -19,12 +19,6 @@
   vertical-align: middle;
 }
 
-.guide-loading {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-6) 0;
-}
-
 .editor-counts {
   display: flex;
   flex-wrap: wrap;
@@ -62,6 +56,11 @@
 /* Pushed to the right of the header; the HUD (students only) keeps its own auto margin. */
 .manage-units {
   margin-left: auto;
+}
+
+/* The learning map needs the height: its own top bar already has «Volver al curso». */
+.is-compact > app-back-link {
+  display: none;
 }
 
 /* The learning map needs the height: tighter spacing above it. */

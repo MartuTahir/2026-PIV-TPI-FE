@@ -49,13 +49,142 @@ function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
   }
 }
 
+/** What the selection order reads of a unit. */
+type SelectionKey = Pick<EquippedUnit, 'id' | 'bought' | 'usesLeft'>;
+
 /**
  * The order a challenge picks equipped units in: bought first, then fewer uses left, then id
  * (Accounting `ChallengeItemSelector.SELECTION_ORDER`). Accounting compares ids as UUIDs; two units
  * bought in the same millisecond with the same uses left are the only case this may read apart.
  */
-function pickedFirst(a: EquippedUnit, b: EquippedUnit): number {
+function pickedFirst(a: SelectionKey, b: SelectionKey): number {
   return a.bought - b.bought || a.usesLeft - b.usesLeft || a.id.localeCompare(b.id);
+}
+
+/** An owned instance as `GET /me/items` reports it, with what the reservation reads of it. */
+export interface OwnedUnit {
+  itemInstanceId: string;
+  status: string;
+  itemEffect?: string | null;
+  /** Row of the backpack the unit is equipped in (`equipped_row`); null when it is not. */
+  equippedRow?: BagRow | null;
+  createdDatetime?: string;
+  remainingUses?: number;
+}
+
+/**
+ * The item rules of a challenge that the front can know before entering it: whether the challenge
+ * takes items at all (its intro) and the effects its roadmap node allows. The challenge's own
+ * effect list and cap are only readable by staff, so the challenge may still take fewer items.
+ */
+export interface ChallengeItemRules {
+  /** False when the challenge takes no items; null or absent when unknown. */
+  itemsAllowed?: boolean | null;
+  /** Effects the node allows; absent means no restriction, an empty list means none. */
+  allowedEffects?: readonly string[] | null;
+}
+
+/** The Motor reads these names as the same effect (`AllowedItemEffect.canonicalAlias`). */
+const CANONICAL_EFFECT: Readonly<Record<string, string>> = {
+  ABSORB_FAILURE: 'SHIELD',
+  SHIELD: 'SHIELD',
+  XP_MULTIPLIER: 'BOOST_XP',
+  BOOST_XP: 'BOOST_XP',
+  COIN_MULTIPLIER: 'BOOST_COINS',
+  BOOST_COINS: 'BOOST_COINS',
+};
+
+const canonicalEffect = (effect: string): string =>
+  CANONICAL_EFFECT[effect.trim()] ?? effect.trim();
+
+/**
+ * Whether the rules let a unit with this effect into the challenge, as Accounting's
+ * `ItemSelectionFilter.allowsEffect` decides: with a list of effects, a unit without an effect
+ * does not go in either.
+ */
+export function challengeAllowsEffect(
+  rules: ChallengeItemRules,
+  effect: string | null | undefined,
+): boolean {
+  if (rules.itemsAllowed === false) return false;
+  const allowed = rules.allowedEffects;
+  if (allowed == null) return true;
+  if (!effect) return false;
+  const wanted = canonicalEffect(effect);
+  return allowed.some(candidate => canonicalEffect(candidate) === wanted);
+}
+
+/** Equipped units whose backpack row applies to the challenge. */
+function equippedFor<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam: boolean,
+): T[] {
+  return units.filter(
+    unit =>
+      unit.status === 'EQUIPPED' &&
+      unit.equippedRow != null &&
+      appliesTo(unit.equippedRow, { content, exam }),
+  );
+}
+
+/**
+ * Equipped units a challenge would reserve when the student enters it, as Accounting
+ * `ChallengeItemSelector` picks them: the ones whose backpack row applies and whose effect the
+ * rules allow, oldest first, one per effect (units with no effect are all taken). The challenge's
+ * own effect list and cap are not known here, so the challenge may still take fewer of them.
+ * @param units every instance of the student in the course
+ * @param content what the challenge is about
+ * @param exam whether the attempt is an exam; unknown here, so by default it is not
+ * @param rules what the front knows of the challenge's item rules
+ */
+export function unitsForChallenge<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam = false,
+  rules: ChallengeItemRules = {},
+): T[] {
+  // The same order the backpack uses to tell the spare units apart (pickedFirst).
+  const key = (unit: T): SelectionKey => {
+    const parsed = Date.parse(unit.createdDatetime ?? '');
+    return {
+      id: unit.itemInstanceId,
+      bought: Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed,
+      usesLeft: unit.remainingUses ?? 0,
+    };
+  };
+  const seen = new Set<string>();
+  return equippedFor(units, content, exam)
+    .filter(unit => challengeAllowsEffect(rules, unit.itemEffect))
+    .map(unit => ({ unit, order: key(unit) }))
+    .sort((a, b) => pickedFirst(a.order, b.order))
+    .map(({ unit }) => unit)
+    .filter(unit => {
+      if (!unit.itemEffect) return true;
+      // By the exact code, as Accounting's ChallengeItemSelector does (`seenEffects`).
+      if (seen.has(unit.itemEffect)) return false;
+      seen.add(unit.itemEffect);
+      return true;
+    });
+}
+
+/**
+ * Equipped units that would go into the challenge by their backpack row, but that its rules
+ * leave out: the challenge takes no items, or its node does not allow their effect.
+ * @param units every instance of the student in the course
+ * @param content what the challenge is about
+ * @param exam whether the attempt is an exam
+ * @param rules what the front knows of the challenge's item rules
+ */
+export function unitsBlockedByChallenge<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam: boolean,
+  rules: ChallengeItemRules,
+): T[] {
+  return equippedFor(units, content, exam).filter(
+    unit => !challengeAllowsEffect(rules, unit.itemEffect),
+  );
 }
 
 function boughtAt(item: AccountingItem, id: string): number {

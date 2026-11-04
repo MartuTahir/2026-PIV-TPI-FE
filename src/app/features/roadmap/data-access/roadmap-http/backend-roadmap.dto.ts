@@ -56,6 +56,7 @@ export type BackendResourceType = 'pdf' | 'video' | 'ppt';
 /** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
   id: string;
+  sectionId?: string;
   type: BackendNodeType;
   name: string;
   sortOrder: number;
@@ -180,6 +181,7 @@ export interface BackendSectionRequest {
 
 /** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
 export interface BackendNodeRequest {
+  rule?: BackendRuleNode;
   type: BackendNodeType;
   name: string;
   sortOrder: number;
@@ -204,6 +206,11 @@ export interface BackendNodeRequest {
   timeLimitMinutes?: number | null;
   /** Assistants of the node; null gives the challenge's own back, [] allows none. */
   aiRoles?: string[] | null;
+  /**
+   * Only read by the create: false makes the node visible but not startable from the start;
+   * absent means available. The full `PUT` ignores it (availability has its own endpoint).
+   */
+  available?: boolean;
 }
 
 /**
@@ -226,6 +233,8 @@ export interface BackendNodePatch {
   positionY?: number;
   biome?: Biome;
   allowedRetries?: number | null;
+  /** Assistants of the node; `null` gives the challenge's own back, `[]` allows none. */
+  aiRoles?: string[] | null;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
@@ -342,6 +351,13 @@ export interface BackendStudentProgress {
   xpTotal: number;
   currentLives: number;
   /**
+   * Lives held by open attempts (Accounting). Optional: an older backend omits it, and then the
+   * front reads the balance as the free amount instead of inventing a reservation.
+   */
+  reservedLives?: number;
+  /** Lives the student can still put in play (`currentLives - reservedLives`). */
+  freeLives?: number;
+  /**
    * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
    * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking
    * `undefined` to the screen.
@@ -416,4 +432,6 @@ export interface BackendContentRead {
   studentId: string;
   nodeId: string;
   readAt: string;
+  /** Badges this first reading granted; empty when the node was already read. */
+  awardedBadgeIds?: string[];
 }

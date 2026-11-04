@@ -41,7 +41,7 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
           [routerLink]="homePath()"
           [attr.aria-label]="'organization.platform.navigation.brand' | t"
         >
-          {{ 'organization.platform.navigation.brand' | t }}
+          <img class="brand-logo" src="assets/favicon.svg" width="24" height="24" alt="" />
         </a>
       } @else if (logoEnabled) {
         <app-organization-brand class="brand" [homePath]="homePath()" />

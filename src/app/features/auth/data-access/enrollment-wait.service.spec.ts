@@ -246,6 +246,54 @@ describe('EnrollmentWaitService', () => {
     expect(getMyEnrollments).toHaveBeenCalledTimes(queryCountAtTimeout);
   });
 
+  it('emits unreachable when no query ever answers, instead of a plain timeout', async () => {
+    getMyEnrollments.mockReturnValue(throwError(() => new Error('Service down')));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(getMyEnrollments.mock.calls.length).toBeGreaterThan(1);
+    expect(outcomes).toEqual(['unreachable']);
+  });
+
+  it('emits unreachable when the only query hangs until the deadline', async () => {
+    getMyEnrollments.mockReturnValue(new Subject<BackendCourseEnrollment[]>());
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(outcomes).toEqual(['unreachable']);
+  });
+
+  it('keeps emitting timeout when some query answered before the later ones failed', async () => {
+    getMyEnrollments
+      .mockReturnValueOnce(of([]))
+      .mockReturnValue(throwError(() => new Error('Service down')));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(outcomes).toEqual(['timeout']);
+  });
+
+  it('forgets that a query answered when the wait is subscribed again', async () => {
+    getMyEnrollments.mockReturnValueOnce(of([]));
+    const first: EnrollmentWaitOutcome[] = [];
+    service.waitForEnrollment({ timeoutMs: 1000 }).subscribe(outcome => first.push(outcome));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    getMyEnrollments.mockReturnValue(throwError(() => new Error('Service down')));
+    const second: EnrollmentWaitOutcome[] = [];
+    service.waitForEnrollment({ timeoutMs: 1000 }).subscribe(outcome => second.push(outcome));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(first).toEqual(['timeout']);
+    expect(second).toEqual(['unreachable']);
+  });
+
   it('continues polling after a transient query error', async () => {
     getMyEnrollments
       .mockReturnValueOnce(throwError(() => new Error('Temporary failure')))

@@ -17,7 +17,10 @@ describe('StudentCourseCardComponent', () => {
   const course: StudentCourse = {
     id: 'cohort-1',
     name: 'Metodología de Sistemas II',
+    subject: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   };
@@ -59,9 +62,11 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelectorAll('.row-action generic-button').length).toBe(0);
   });
 
-  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
+  it('renders a ranking link with /courses/:id/ranking and accessible label in both views (T-45.9)', () => {
     // Grid view (default)
-    const gridLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    const gridLink = element().querySelector<HTMLAnchorElement>(
+      'a[href="/courses/cohort-1/ranking"]',
+    );
     expect(gridLink).not.toBeNull();
     expect(gridLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
@@ -71,7 +76,9 @@ describe('StudentCourseCardComponent', () => {
     // List view
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
-    const rowLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    const rowLink = element().querySelector<HTMLAnchorElement>(
+      'a[href="/courses/cohort-1/ranking"]',
+    );
     expect(rowLink).not.toBeNull();
     expect(rowLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
@@ -93,7 +100,7 @@ describe('StudentCourseCardComponent', () => {
         const card = element().querySelector<HTMLElement>('.grid-card');
         expect(card?.classList).toContain('tile-card');
         expect(card?.classList).toContain('tpi-card');
-        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3b82f6');
+        expect(card?.style.getPropertyValue('--cohort-color')).toContain('var(--category-1)');
 
         fixture.componentRef.setInput('view', 'list');
         fixture.detectChanges();
@@ -162,7 +169,7 @@ describe('StudentCourseCardComponent', () => {
           fixture.componentInstance.opened.subscribe(id => opened.push(id));
           fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
-          element().querySelector<HTMLElement>('a[href="/ranking/cohort-1"]')!.click();
+          element().querySelector<HTMLElement>('a[href="/courses/cohort-1/ranking"]')!.click();
 
           expect(opened).toEqual([]);
           expect(roadmap).toEqual([]);
@@ -175,12 +182,15 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).not.toContain('Chat');
   });
 
-  it('renders gamification HUD and description when available', () => {
+  it('renders the gamification HUD but not the description in the card view', () => {
     const richCourse: StudentCourse = {
       id: 'cohort-2',
       name: 'Programación IV',
+      subject: 'Programación IV',
       description: 'Materia avanzada de desarrollo',
       period: '1/3/2026 – 30/6/2026',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
       active: true,
       status: 'ACTIVE',
       modality: 'VIRTUAL',
@@ -199,7 +209,7 @@ describe('StudentCourseCardComponent', () => {
     fixture.componentRef.setInput('course', richCourse);
     fixture.detectChanges();
 
-    expect(element().textContent).toContain('Materia avanzada de desarrollo');
+    expect(element().textContent).not.toContain('Materia avanzada de desarrollo');
     expect(element().textContent).toContain('Virtual');
     expect(element().querySelector('.gamification-hud')).not.toBeNull();
     expect(element().textContent).toContain('3/5');

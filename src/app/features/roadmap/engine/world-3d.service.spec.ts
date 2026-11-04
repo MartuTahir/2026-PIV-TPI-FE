@@ -32,6 +32,14 @@ interface ZombieInternals {
     owned: Set<Disposable>,
   ): Promise<void>;
   registerCampfire(g: THREE.Object3D, owner?: THREE.Object3D): void;
+  buildBrokenCar(
+    load: (model: string) => Promise<THREE.Group | null>,
+    rand: () => number,
+    burning: boolean,
+    withLight: boolean,
+    owned?: Set<Disposable>,
+    scale?: number,
+  ): Promise<THREE.Group>;
   decorSeed(d: { q: number; r: number; ox?: number; oz?: number; model: string }): number;
   updateZombies(dt: number, px: number, pz: number): void;
   updateCampfires(t: number, dt: number): void;
@@ -70,6 +78,21 @@ describe('World3dService zombie biome teardown', () => {
     state.createCharacterController();
     expect(setBlocked).toHaveBeenLastCalledWith(true);
     setBlocked.mockRestore();
+  });
+
+  it('releases the WebGL context of the map on destroy', () => {
+    const renderer = {
+      forceContextLoss: vi.fn(),
+      dispose: vi.fn(),
+    } as unknown as THREE.WebGLRenderer;
+    const target = world as unknown as { renderer: THREE.WebGLRenderer | null };
+    target.renderer = renderer;
+
+    world.destroy();
+
+    expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+    expect(renderer.dispose).toHaveBeenCalledOnce();
+    expect(target.renderer).toBeNull();
   });
 
   it('focuses a node location without unlocking it or starting a challenge', () => {
@@ -217,6 +240,52 @@ describe('World3dService zombie biome teardown', () => {
       await Promise.resolve();
 
       expect(logger.error).toHaveBeenCalledWith('Zombie skyline could not be built', boom);
+    });
+
+    it('restores the tabletop environment and room lighting on FX OFF and apocalyptic skyline on FX ON', () => {
+      const state = world as unknown as {
+        biome: string;
+        environmentGroup: THREE.Group | null;
+        applyZombieEffectsState(on: boolean): void;
+      };
+      state.biome = 'zombie';
+      state.environmentGroup = new THREE.Group();
+      internals.scene.add(state.environmentGroup);
+
+      internals.applyZombieBackdrop();
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+
+      world.setEffectsEnabled(false);
+      expect(state.environmentGroup.visible).toBe(true);
+      expect(internals.zombieSkyline?.visible).toBe(false);
+
+      world.setEffectsEnabled(true);
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+    });
+
+    it('defers building storm sky and ruined skyline when FX is OFF until FX is enabled', () => {
+      const state = world as unknown as {
+        biome: string;
+        environmentGroup: THREE.Group | null;
+      };
+      state.biome = 'zombie';
+      state.environmentGroup = new THREE.Group();
+      internals.scene.add(state.environmentGroup);
+      world.setEffectsEnabled(false);
+
+      internals.applyZombieBackdrop();
+      expect(state.environmentGroup.visible).toBe(true);
+      expect(internals.zombieSkyline).toBeNull();
+
+      world.setEffectsEnabled(true);
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline).not.toBeNull();
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
     });
   });
 
@@ -475,6 +544,69 @@ describe('World3dService zombie biome teardown', () => {
     });
   });
 
+  describe('broken car', () => {
+    const modelLoader = (): Promise<THREE.Group> => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.6, 0.9), new THREE.MeshBasicMaterial()));
+      return Promise.resolve(g);
+    };
+    const noModel = (): Promise<null> => Promise.resolve(null);
+    const flames = (g: THREE.Object3D): number => {
+      let n = 0;
+      g.traverse(o => {
+        if (o.userData['flame']) n++;
+      });
+      return n;
+    };
+
+    it('comes out at the same size with the model and with the fallback', async () => {
+      const withModel = await internals.buildBrokenCar(modelLoader, seededRand(1), false, false);
+      const fallback = await internals.buildBrokenCar(noModel, seededRand(1), false, false);
+      expect(withModel.scale.x).toBe(1);
+      expect(fallback.scale.x).toBe(1.5);
+    });
+
+    it('applies the requested scale exactly once on either path', async () => {
+      const owned = new Set<Disposable>();
+      const withModel = await internals.buildBrokenCar(
+        modelLoader,
+        seededRand(1),
+        false,
+        false,
+        owned,
+        2,
+      );
+      const fallback = await internals.buildBrokenCar(
+        noModel,
+        seededRand(1),
+        false,
+        false,
+        owned,
+        2,
+      );
+      expect(withModel.scale.x).toBe(2);
+      expect(fallback.scale.x).toBe(3);
+    });
+
+    it('puts the fire on the roof only when burning, and owns just the fire', async () => {
+      const calm = new Set<Disposable>();
+      const idle = await internals.buildBrokenCar(modelLoader, seededRand(1), false, false, calm);
+      expect(flames(idle)).toBe(0);
+      expect(calm.size).toBe(0);
+
+      const owned = new Set<Disposable>();
+      const burning = await internals.buildBrokenCar(
+        modelLoader,
+        seededRand(1),
+        true,
+        false,
+        owned,
+      );
+      expect(flames(burning)).toBeGreaterThan(0);
+      expect(owned.size).toBeGreaterThan(0);
+    });
+  });
+
   describe('destroy', () => {
     it('stops and uncaches the animation mixers of the zombies', () => {
       const root = new THREE.Group();
@@ -506,6 +638,32 @@ describe('World3dService zombie biome teardown', () => {
       expect(internals.zombieSkyline).toBeNull();
       expect(root.parent).toBeNull();
       expect(assets.dispose).toHaveBeenCalled();
+    });
+    it('does not let a delayed room texture overwrite the active zombie sky when FX is ON', () => {
+      const state = world as unknown as {
+        biome: string;
+        effectsOn: boolean;
+        loadBackground(theme: string): void;
+      };
+      state.biome = 'zombie';
+      internals.applyZombieBackdrop();
+      world.setEffectsEnabled(true);
+
+      let finishLoad: Parameters<THREE.TextureLoader['load']>[1];
+      vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+        finishLoad = onLoad;
+        return new THREE.Texture();
+      });
+
+      state.loadBackground('tabletop');
+      const loadedTexture = new THREE.Texture(document.createElement('img'));
+      expect(finishLoad).toBeDefined();
+      finishLoad!(loadedTexture);
+
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+
+      world.setEffectsEnabled(false);
+      expect(internals.scene.background).toBe(loadedTexture);
     });
   });
 });

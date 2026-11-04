@@ -62,16 +62,6 @@ describe('SidebarComponent', () => {
     expect(help?.getAttribute('aria-label')).toBe('Centro de ayuda');
   });
 
-  it('gives the wallet link a wallet icon and tooltip for students', () => {
-    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
-    fixture.detectChanges();
-
-    const wallet = railLinks().find(link => link.getAttribute('href') === '/accounting');
-    expect(wallet?.getAttribute('aria-label')).toBe('Billetera');
-    expect(wallet?.getAttribute('data-tooltip')).toBe('Billetera');
-    expect(wallet?.querySelector('use')?.getAttribute('href')).toBe('#nav-wallet');
-  });
-
   it('gives every icon-only link an accessible name and a tooltip', () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.PROFESSOR);
     fixture.detectChanges();
@@ -108,13 +98,15 @@ describe('SidebarComponent', () => {
     );
   });
 
-  it('uses a neutral platform brand on platform routes', async () => {
+  it('shows the product mark, named for screen readers, on platform routes', async () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
     await TestBed.inject(Router).navigateByUrl('/platform');
     fixture.detectChanges();
 
-    expect(host().querySelector('a.brand')?.textContent?.trim()).toBe('Plataforma');
-    expect(host().querySelector('a.brand')?.getAttribute('aria-label')).toBe('Plataforma');
+    const brand = host().querySelector('a.brand');
+    expect(brand?.getAttribute('aria-label')).toBe('Plataforma');
+    expect(brand?.querySelector('img')?.getAttribute('src')).toBe('assets/favicon.svg');
+    expect(brand?.querySelector('img')?.getAttribute('alt')).toBe('');
   });
 
   describe('with the organization logo disabled', () => {

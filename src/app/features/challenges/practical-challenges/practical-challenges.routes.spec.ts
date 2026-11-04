@@ -5,8 +5,8 @@ import { describe, beforeEach, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { fakeTokenStore, runCanMatchGuard as runGuard } from '../../../testing/route-guard.testing';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from './practical-challenges.routes';
 
@@ -151,6 +151,22 @@ describe('practical challenge authorization', () => {
     const guards = recalculationRoute?.canMatch ?? [];
     expect(guards).toHaveLength(1);
     expect(recalculationRoute?.loadComponent).toBeDefined();
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    role.set('STUDENT');
+    expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
+  });
+
+  it('restricts the challenge rubric page to the professors who author challenges and loads it lazily', () => {
+    const rubricRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'rubric/:challengeId',
+    );
+    const guards = rubricRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+    expect(rubricRoute?.loadComponent).toBeDefined();
+    expect(rubricRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
 
     role.set('PROFESSOR');
     expect(runGuard(guards[0])).toBe(true);

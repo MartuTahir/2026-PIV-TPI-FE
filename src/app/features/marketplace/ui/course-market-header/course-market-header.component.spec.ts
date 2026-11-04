@@ -66,57 +66,20 @@ describe('CourseMarketHeaderComponent', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
-  });
-
-  describe('under the market route, which is titled like the shell section', () => {
-    const marketRoutes = (): Route[] => [
-      {
-        path: 'marketplace',
-        title: 'Mercado',
-        children: [
-          { path: 'course/:courseId/catalog', component: BlankPageComponent },
-          {
-            path: 'course/:courseId/goals/:goalId',
-            title: 'Meta',
-            component: BlankPageComponent,
-          },
-        ],
-      },
-    ];
-
-    it('ends the trail at the section, without the market route coming back after it', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/catalog', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Tienda']);
-    });
-
-    it('ends the trail at the goal detail, with the market once', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual([
-        'Cursos',
-        'Programación IV',
-        'Mercado',
-        'Metas colaborativas',
-        'Meta',
-      ]);
-    });
+    expect(labels).toEqual([
+      'Mis cursos',
+      'Programación IV',
+      'Mercado',
+      'Metas colaborativas',
+      'Meta',
+    ]);
   });
 
   it('shows the course hierarchy in every market section', async () => {
     await render('Curso uno');
     const breadcrumb = TestBed.inject(BreadcrumbService);
     expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Curso uno',
       'Mercado',
       'Vitrina',
@@ -129,7 +92,7 @@ describe('CourseMarketHeaderComponent', () => {
           .items()
           .slice(0, 3)
           .map(item => item.label),
-      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
+      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
     }
   });
 
@@ -260,7 +223,61 @@ describe('CourseMarketHeaderComponent', () => {
     });
   });
 
+  describe('wallet that could not be read', () => {
+    const retried = vi.fn();
+
+    async function renderWithAccount(failed: boolean): Promise<void> {
+      await TestBed.configureTestingModule({
+        imports: [CourseMarketHeaderComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([{ path: '**', component: BlankPageComponent }]),
+        ],
+      }).compileComponents();
+      await TestBed.inject(Router).navigateByUrl('/courses/c-1/market');
+      fixture = TestBed.createComponent(CourseMarketHeaderComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.componentRef.setInput('courseName', 'Programación IV');
+      fixture.componentRef.setInput('walletFailed', failed);
+      fixture.componentInstance.retryWallet.subscribe(retried);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      retried.mockClear();
+    });
+
+    it('says the balance could not be read and offers a retry, instead of dropping the chip', async () => {
+      await renderWithAccount(true);
+
+      expect(element().querySelector('a.wallet')).toBeNull();
+      expect(element().textContent).toContain('No pudimos leer tu saldo');
+      Array.from(element().querySelectorAll('button'))
+        .find(button => button.textContent?.includes('Reintentar'))
+        ?.click();
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing while the balance is only loading', async () => {
+      await renderWithAccount(false);
+
+      expect(element().textContent).not.toContain('No pudimos leer tu saldo');
+    });
+  });
+
   describe('section tabs', () => {
+    it('uses the tab bar of the kit instead of a hand-made nav', async () => {
+      await render('Programación IV');
+
+      const bar = element().querySelector('generic-nav-tabs');
+
+      expect(bar?.querySelector('nav')?.getAttribute('aria-label')).toBe(
+        'Secciones del mercado del curso',
+      );
+      expect(bar?.querySelectorAll('a.tpi-tab').length).toBe(5);
+      expect(element().querySelector('nav.tpi-tabs:not(generic-nav-tabs nav)')).toBeNull();
+    });
+
     it('links every market section of the course inside a labelled nav', async () => {
       await render('Programación IV');
 
@@ -280,6 +297,14 @@ describe('CourseMarketHeaderComponent', () => {
       ]);
       expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
+    });
+
+    it('keeps the tabs centered, as before the kit tab bar', async () => {
+      await render('Programación IV');
+
+      expect(
+        element().querySelector('generic-nav-tabs nav')?.classList.contains('tpi-tabs-center'),
+      ).toBe(true);
     });
 
     it('marks only the current section with aria-current', async () => {
@@ -324,5 +349,25 @@ describe('CourseMarketHeaderComponent', () => {
         expect(hrefs.filter(href => /\/(orders|inventory)$/.test(href))).toEqual([]);
       },
     );
+  });
+  describe('way back to the 3D world (#1369)', () => {
+    function backLink(): HTMLAnchorElement | undefined {
+      return Array.from(element().querySelectorAll<HTMLAnchorElement>('a')).find(
+        link => link.textContent?.trim() === 'Volver a la unidad',
+      );
+    }
+
+    it('links back to the unit the market was opened from, query included', async () => {
+      await render('Programación IV', { returnTo: '/roadmap/play/c-1?unit=u2' });
+
+      expect(backLink()?.getAttribute('href')).toBe('/roadmap/play/c-1?unit=u2');
+      expect(backLink()?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('offers no way back when the market was not opened from the world', async () => {
+      await render('Programación IV');
+
+      expect(backLink()).toBeUndefined();
+    });
   });
 });

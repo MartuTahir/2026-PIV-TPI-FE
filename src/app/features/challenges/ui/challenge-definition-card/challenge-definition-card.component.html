@@ -7,27 +7,13 @@
       </h2>
     </generic-tooltip>
     <app-field-help placement="right" field="challengeCard" />
-    <span class="rt-plain" [hidden]="!editor.formatHidden()">
-      {{ 'challengeCreate.richText.hiddenFormat' | t }}
-      <app-field-help placement="right" field="hiddenFormat" />
-    </span>
-    <generic-segmented
-      class="rt-mode"
-      size="sm"
-      [label]="'challengeCreate.richText.modeLabel' | t"
-      [options]="modeOptions()"
-      [value]="mode()"
-      (valueChange)="onModeChange($event, editor)"
-    />
   </div>
   <div class="grid2">
     <app-challenge-rich-text-field
-      #editor
       [title]="title()"
       (titleChange)="title.set($event)"
       [description]="description()"
       (descriptionChange)="description.set($event)"
-      [(mode)]="mode"
       [disabled]="disabled()"
       [readOnly]="readOnly()"
       [titleError]="titleError()"
@@ -102,6 +88,7 @@
           [selection]="selection.selection()"
           [reasons]="reasons()"
           [unavailable]="selection.notStandaloneIds()"
+          [blocked]="selection.technologyBlocks()"
           [single]="selection.singleTechnology()"
           [disabled]="disabled() || readOnly()"
           (toggled)="onTechnologyToggled($event.id, $event.checked)"
@@ -125,31 +112,31 @@
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
           </generic-callout>
         }
+        @if (!selection.singleTechnology() && selection.stackOptions().length) {
+          <app-web-stack-selector
+            [stacks]="selection.stackOptions()"
+            [value]="selection.chosenStackId()"
+            [reasons]="selection.stackBlocks()"
+            [disabled]="disabled() || readOnly()"
+            (chosen)="selection.chooseStack($event)"
+          />
+        }
+        @if (offersStacks()) {
+          <app-web-stack-catalog-notice
+            [state]="selection.stacksState()"
+            [count]="selection.stackOptions().length"
+            (retry)="selection.retryStacks()"
+          />
+        }
         <app-language-catalog-notice
           [state]="languageCatalog.state()"
           [availableCount]="availableCount()"
           [unavailable]="[]"
           (retry)="languageCatalog.reload()"
         />
-        @if (pendingSql()) {
-          <generic-callout
-            role="alert"
-            tone="warning"
-            [title]="'technologySelector.sqlConfirm.title' | t"
-          >
-            <p>{{ 'technologySelector.sqlConfirm.body' | t }}</p>
-            <generic-button
-              action
-              type="button"
-              variant="secondary"
-              size="sm"
-              (click)="confirmSql()"
-            >
-              {{ 'technologySelector.sqlConfirm.confirm' | t }}
-            </generic-button>
-            <generic-button action type="button" variant="ghost" size="sm" (click)="cancelSql()">
-              {{ 'technologySelector.sqlConfirm.cancel' | t }}
-            </generic-button>
+        @if (selection.h2RemovedWithJava()) {
+          <generic-callout tone="info" density="compact" [live]="true">
+            <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
           </generic-callout>
         }
         <ng-content select="[technology-confirmation]" />

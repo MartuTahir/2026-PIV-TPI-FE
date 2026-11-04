@@ -48,10 +48,6 @@ import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/ale
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
-import {
-  NewAlertItemDrawerComponent,
-  NewAlertItemKind,
-} from '../../ui/new-item-drawer/new-item-drawer.component';
 import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /** How often the alerts page silently reads the visible window and counters (5 minutes). */
@@ -78,7 +74,6 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
     AlertThresholdTableComponent,
     ManualAlertDrawerComponent,
     ManualAlertsListComponent,
-    NewAlertItemDrawerComponent,
     TPipe,
   ],
   templateUrl: './alerts-page.component.html',
@@ -158,7 +153,7 @@ export class AlertsPageComponent {
     computed(() => this.canManageThresholds && this.thresholdsOpened()),
   );
   readonly alertQuery = signal<AlertPageQuery>(
-    { page: 0, size: 6 },
+    { page: 0, size: 6, status: 'ACTIVE' },
     {
       equal: (a, b) =>
         a.page === b.page &&
@@ -237,9 +232,6 @@ export class AlertsPageComponent {
 
   /** Mutation in progress */
   readonly isMutating = signal<boolean>(false);
-
-  /** "New" chooser drawer control */
-  readonly isNewItemOpen = signal<boolean>(false);
 
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
@@ -341,25 +333,6 @@ export class AlertsPageComponent {
       this.feedbackSuccess.set(null);
       this.activeTab.set(id);
       if (id === 'thresholds') this.thresholdsResource.reload();
-    }
-  }
-
-  /** Opens the drawer that asks what to create (the single "New" button). */
-  openNewItem(): void {
-    this.isNewItemOpen.set(true);
-  }
-
-  closeNewItem(): void {
-    this.isNewItemOpen.set(false);
-  }
-
-  /** Swaps the chooser for the form of the picked kind, which keeps its own behaviour. */
-  startNewItem(kind: NewAlertItemKind): void {
-    this.closeNewItem();
-    if (kind === 'alert') {
-      this.openManualAlert();
-    } else if (kind === 'threshold') {
-      this.openCreateModal();
     }
   }
 

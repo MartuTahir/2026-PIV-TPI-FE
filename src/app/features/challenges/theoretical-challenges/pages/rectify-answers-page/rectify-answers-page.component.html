@@ -5,10 +5,7 @@
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
-  <section
-    class="rectify-page"
-    [attr.aria-busy]="challenge.isLoading() || versions.isLoading() || resource.isLoading()"
-  >
+  <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
     <generic-button
       variant="secondary"
       size="sm"
@@ -43,19 +40,29 @@
     <div class="filters" [class.filters-appealed]="!showsAnswerFilters()">
       @if (showsAnswerFilters()) {
         <generic-select
+          [label]="'rectifyAnswers.filters.version' | t"
+          [disabled]="answersLoading()"
+          [options]="versionOptions()"
+          [value]="contentId() ?? ''"
+          (valueChange)="setVersion($event)"
+        />
+        <generic-select
           [label]="'rectifyAnswers.filters.question' | t"
+          [disabled]="answersLoading()"
           [options]="questionOptions()"
           [value]="filters().question"
           (valueChange)="setFilter('question', $event)"
         />
         <generic-select
           [label]="'rectifyAnswers.filters.result' | t"
+          [disabled]="answersLoading()"
           [options]="resultOptions()"
           [value]="filters().result"
           (valueChange)="setFilter('result', $event)"
         />
         <generic-select
           [label]="'rectifyAnswers.filters.gradedBy' | t"
+          [disabled]="answersLoading()"
           [options]="sourceOptions()"
           [value]="filters().gradedBy"
           (valueChange)="setFilter('gradedBy', $event)"
@@ -71,29 +78,35 @@
     @if (status() === 'appealed') {
       <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
       <app-appeal-queue-page [challengeId]="challengeId()" />
-    } @else if (challenge.isLoading() || versions.isLoading()) {
-      <generic-spinner [label]="'rectifyAnswers.loading' | t" />
-    } @else if (challenge.error() || versions.error()) {
-      <app-error-state
-        [title]="'rectifyAnswers.loadErrorTitle' | t"
-        [description]="'rectifyAnswers.contentError' | t"
-        [retryLabel]="'manualCorrection.retry' | t"
-        (retry)="reloadContent()"
-      />
+    } @else if (versions.isLoading()) {
+      <div class="loading">
+        <generic-spinner [label]="'rectifyAnswers.loading' | t" />
+      </div>
+    } @else if (versions.error()) {
+      <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
+      <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
+        <p>{{ 'rectifyAnswers.contentError' | t }}</p>
+        <generic-button variant="ghost" (click)="reloadContent()">
+          {{ 'manualCorrection.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (!contentId()) {
       <generic-empty-state
         [title]="'rectifyAnswers.emptyTitle' | t"
-        [description]="'rectifyAnswers.missingContent' | t"
+        [description]="'rectifyAnswers.noAttemptedVersions' | t"
       />
     } @else if (resource.isLoading()) {
-      <generic-spinner [label]="'rectifyAnswers.loading' | t" />
+      <div class="loading">
+        <generic-spinner [label]="'rectifyAnswers.loading' | t" />
+      </div>
     } @else if (resource.error()) {
-      <app-error-state
-        [title]="'rectifyAnswers.loadErrorTitle' | t"
-        [description]="'rectifyAnswers.loadError' | t"
-        [retryLabel]="'manualCorrection.retry' | t"
-        (retry)="resource.reload()"
-      />
+      <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
+      <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
+        <p>{{ 'rectifyAnswers.loadError' | t }}</p>
+        <generic-button variant="ghost" (click)="resource.reload()">
+          {{ 'manualCorrection.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else {
       <div class="actions-bar">
         <p role="status" aria-live="polite" aria-atomic="true">

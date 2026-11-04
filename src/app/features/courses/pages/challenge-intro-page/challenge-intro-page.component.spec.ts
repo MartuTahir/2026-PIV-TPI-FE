@@ -1,0 +1,862 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { computed, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
+import {
+  ChallengeAttemptService,
+  type EntryConfirmation,
+} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  CourseGradeBreakdown,
+  CourseGradeChallenge,
+  GradeAttemptStatus,
+} from '../../data-access/cohort-grades.models';
+import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { ChallengeIntroPageComponent } from './challenge-intro-page.component';
+
+const INTRO: ChallengeIntro = {
+  challengeId: 'challenge-1',
+  title: 'Búsqueda binaria',
+  description: '<p>Buscá un valor en un <strong>arreglo ordenado</strong>.</p>',
+  type: 'PRACTICAL',
+  difficulty: 'MEDIUM',
+  retries: 3,
+  timeLimitMinutes: 45,
+  dueDate: null,
+  approvalThreshold: 60,
+  thresholdInclusive: false,
+  xp: 120,
+  coins: 15,
+  itemsAllowed: true,
+  llmAllowed: false,
+};
+
+const own = (
+  changes: Partial<CourseGradeChallenge> = {},
+  statuses: GradeAttemptStatus[] = [],
+): CourseGradeChallenge => ({
+  challengeId: 'challenge-1',
+  title: 'Búsqueda binaria',
+  contentType: 'PRACTICAL',
+  mandatory: true,
+  weight: null,
+  approvalThreshold: null,
+  bestScore: null,
+  countedScore: null,
+  countedAttemptId: null,
+  verdict: null,
+  status: 'IN_PROGRESS',
+  attemptsUsed: statuses.length,
+  attemptsLeft: null,
+  pendingCorrection: false,
+  attempts: statuses.map((status, index) => ({
+    attemptId: `attempt-${index}`,
+    attemptNumber: index + 1,
+    category: 'NORMAL',
+    status,
+    score: null,
+    verdict: null,
+    late: false,
+    closureReason: null,
+    startedAt: null,
+    submittedAt: null,
+    completedAt: null,
+    evaluatedAt: null,
+    durationMinutes: null,
+    resolutionDurationSeconds: null,
+  })),
+  ...changes,
+});
+
+describe('ChallengeIntroPageComponent', () => {
+  let fixture: ComponentFixture<ChallengeIntroPageComponent>;
+  const intro = signal<ChallengeIntro | undefined>(INTRO);
+  const introError = signal<unknown>(undefined);
+  const reload = vi.fn();
+  const history = signal<CourseGradeBreakdown | undefined>(undefined);
+  const opening = signal(false);
+  /** Mirrors the service: open() starts the entry read, the answer or a cancel ends it. */
+  const checkingEntry = signal(false);
+  const open = vi.fn<(command: OpenAttemptCommand) => void>(() => checkingEntry.set(true));
+  const markAttemptOpened = vi.fn();
+  /** The question «enter with these items?» the shared attempt service keeps. */
+  const entryConfirmation = signal<EntryConfirmation | null>(null);
+  const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => {
+    entryConfirmation.set(null);
+    checkingEntry.set(false);
+  });
+  /** The service asks the question for the command the page sent. */
+  const askFor = (command: OpenAttemptCommand, items: EntryItem[] | null): void => {
+    checkingEntry.set(false);
+    entryConfirmation.set({ command, items, blocked: [] });
+    fixture.detectChanges();
+  };
+  /** The predicate the service answers `isLocked` with, minus the reattach it cannot model here. */
+  const isLocked = (): boolean => checkingEntry() || entryConfirmation() !== null || opening();
+
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const page = (): ChallengeIntroPageComponent => fixture.componentInstance;
+  const startButton = (): HTMLButtonElement => root().querySelector<HTMLButtonElement>('.start')!;
+  const fact = (key: string): string =>
+    root().querySelector(`[data-fact="${key}"] dd`)?.textContent?.trim() ?? '';
+
+  const setHistory = (challenges: CourseGradeChallenge[]): void => {
+    history.set({
+      studentId: 'student',
+      finalScore: null,
+      status: 'IN_PROGRESS',
+      rule: 'AVERAGE_ALL',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges,
+    });
+    fixture.detectChanges();
+  };
+
+  const setIntro = (changes: Partial<ChallengeIntro>): void => {
+    intro.set({ ...INTRO, ...changes });
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    intro.set(INTRO);
+    introError.set(undefined);
+    history.set(undefined);
+    opening.set(false);
+    open.mockClear();
+    reload.mockClear();
+    markAttemptOpened.mockClear();
+    entryConfirmation.set(null);
+    checkingEntry.set(false);
+    confirmEntry.mockClear();
+    cancelEntry.mockClear();
+    await TestBed.configureTestingModule({
+      imports: [ChallengeIntroPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'course-1' }) } },
+        {
+          provide: ChallengeIntroService,
+          useValue: {
+            intro: () => ({
+              hasValue: () => !introError() && intro() !== undefined,
+              value: intro,
+              error: introError,
+              isLoading: signal(false),
+              reload,
+            }),
+          },
+        },
+        {
+          provide: CohortGradesService,
+          useValue: {
+            ownBreakdown: () => ({
+              hasValue: () => history() !== undefined,
+              value: history,
+              error: signal(undefined),
+              isLoading: signal(false),
+              reload: vi.fn(),
+            }),
+          },
+        },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening,
+            checkingEntry,
+            isLocked,
+            open,
+            entryConfirmation,
+            entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
+            entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
+            confirmEntry,
+            cancelEntry,
+          },
+        },
+        { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ChallengeIntroPageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('nodeId', 'node-1');
+    fixture.componentRef.setInput('nodeType', 'practical-challenge');
+    fixture.componentRef.setInput('sectionId', 'unit-1');
+    fixture.componentRef.setInput('livesPolicy', 'STANDARD');
+    fixture.detectChanges();
+  });
+
+  describe('statement', () => {
+    it('shows the challenge title as the page heading', () => {
+      expect(root().querySelector('generic-title')?.textContent).toContain('Búsqueda binaria');
+    });
+
+    it('renders the HTML statement the professor wrote', () => {
+      const statement = root().querySelector('app-challenge-description')!;
+      expect(statement.querySelector('strong')?.textContent).toBe('arreglo ordenado');
+    });
+
+    it('never runs a script hidden in the statement', () => {
+      setIntro({
+        description: '<p>Hola</p><img src="x" onerror="alert(1)"><script>alert(2)</script>',
+      });
+      const statement = root().querySelector('app-challenge-description')!;
+      expect(statement.innerHTML).not.toContain('onerror');
+      expect(statement.innerHTML).not.toContain('<script');
+      expect(statement.textContent).toContain('Hola');
+    });
+
+    it('turns a plain text statement into readable paragraphs', () => {
+      setIntro({ description: 'Primera línea\n\nSegunda línea' });
+      expect(root().querySelector('app-challenge-description')?.textContent).toContain(
+        'Segunda línea',
+      );
+    });
+
+    it('says so when the professor wrote no statement', () => {
+      setIntro({ description: '   ' });
+      expect(root().querySelector('app-challenge-description')).toBeNull();
+      expect(root().textContent).toContain('no escribió una consigna');
+    });
+
+    it('labels the type and the difficulty', () => {
+      const badges = root().querySelector('.badges')!.textContent;
+      expect(badges).toContain('Práctico');
+      expect(badges).toContain('Medio');
+    });
+
+    it('labels a theoretical challenge as theoretical', () => {
+      setIntro({ type: 'THEORETICAL' });
+      expect(root().querySelector('.badges')!.textContent).toContain('Teórico');
+    });
+
+    it('never claims whether the challenge is mandatory: that belongs to the roadmap node', () => {
+      const badges = root().querySelector('.badges')!.textContent;
+      expect(badges).not.toContain('Obligatorio');
+      expect(badges).not.toContain('Optativo');
+      expect(root().querySelectorAll('.badges generic-badge')).toHaveLength(2);
+    });
+
+    it('offers a way back to the course', () => {
+      expect(page().backLink()).toBe('/courses/course-1/general');
+    });
+  });
+
+  describe('rules', () => {
+    it('lists the attempts, time, threshold and rewards', () => {
+      expect(fact('attempts')).toBe('3');
+      expect(fact('time')).toBe('45 min');
+      expect(fact('threshold')).toBe('Más de 60');
+      expect(fact('xp')).toBe('+120 XP');
+      expect(fact('coins')).toBe('+15 monedas');
+    });
+
+    it('shows only the total while the history is not read, never a made-up zero', () => {
+      expect(page().historyReady()).toBe(false);
+      expect(fact('attempts')).toBe('3');
+      expect(fact('attempts')).not.toContain('usados');
+    });
+
+    it('says zero used once the history confirms the challenge was never attempted', () => {
+      setHistory([]);
+      expect(page().historyReady()).toBe(true);
+      expect(fact('attempts')).toBe('0 de 3');
+    });
+
+    it('counts the used attempts of this challenge only, not of the others', () => {
+      setHistory([
+        own({ challengeId: 'other-challenge' }, ['FAILED', 'FAILED']),
+        own({}, ['COMPLETED']),
+      ]);
+      expect(fact('attempts')).toBe('1 de 3');
+    });
+
+    it('never blocks the start while the history is not read', () => {
+      setIntro({ retries: 0 });
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('allows a challenge with no free attempts: every attempt spends a life', () => {
+      setIntro({ retries: 0 });
+      setHistory([]);
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      expect(fact('attempts')).toBe('0');
+    });
+
+    it('updates the count when the history arrives after the challenge', () => {
+      expect(fact('attempts')).toBe('3');
+      setHistory([own({}, ['FAILED'])]);
+      expect(fact('attempts')).toBe('1 de 3');
+    });
+
+    it('counts the used attempts in this course', () => {
+      setHistory([own({}, ['COMPLETED', 'FAILED'])]);
+      expect(fact('attempts')).toBe('2 de 3');
+    });
+
+    it('reads unlimited attempts and no time limit in words', () => {
+      setIntro({ retries: null, timeLimitMinutes: null });
+      expect(fact('attempts')).toBe('Sin límite');
+      expect(fact('time')).toBe('Sin límite de tiempo');
+    });
+
+    it('uses the node free attempts instead of the challenge value', () => {
+      fixture.componentRef.setInput('nodeAllowedRetries', '0');
+      fixture.detectChanges();
+      setHistory([]);
+
+      expect(page().effectiveRetries()).toBe(0);
+      expect(fact('attempts')).toBe('0');
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('uses the node time limit and items instead of the challenge value', () => {
+      fixture.componentRef.setInput('nodeTimeLimitMinutes', '20');
+      fixture.componentRef.setInput('itemEffects', '');
+      fixture.componentRef.setInput('nodeUsesAi', 'true');
+      fixture.detectChanges();
+
+      expect(fact('time')).toBe('20 min');
+      expect(root().querySelector('[data-helper="items"]')).toBeNull();
+      expect(root().querySelector('[data-helper="llm"]')).not.toBeNull();
+    });
+
+    it('reads a node time limit of zero as no limit, not as the challenge value', () => {
+      fixture.componentRef.setInput('nodeTimeLimitMinutes', '0');
+      fixture.detectChanges();
+
+      expect(fact('time')).toBe('Sin límite de tiempo');
+    });
+
+    it('explains a recovery node without the normal free-attempt copy', () => {
+      fixture.componentRef.setInput('livesPolicy', 'RECOVERY');
+      fixture.detectChanges();
+      setHistory([]);
+
+      expect(fact('attempts')).toBe('Se abre sin vidas; al aprobar recupera una vida');
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('uses the node difficulty key for the badge', () => {
+      fixture.componentRef.setInput('nodeDifficulty', 'easy');
+      fixture.detectChanges();
+
+      expect(root().querySelector('.badges')!.textContent).toContain('Fácil');
+    });
+
+    it('keeps the challenge values when the node sets no overrides', () => {
+      expect(page().effectiveRetries()).toBe(3);
+      expect(fact('time')).toBe('45 min');
+      expect(root().querySelector('[data-helper="items"]')).not.toBeNull();
+      expect(root().querySelector('[data-helper="llm"]')).toBeNull();
+    });
+
+    it('says when the threshold itself passes', () => {
+      setIntro({ thresholdInclusive: true });
+      expect(fact('threshold')).toBe('60 o más');
+    });
+
+    it('leaves out the rules the challenge does not define', () => {
+      setIntro({ approvalThreshold: null, xp: null, coins: null });
+      expect(
+        page()
+          .facts()
+          .map(item => item.key),
+      ).toEqual(['attempts', 'time']);
+    });
+
+    it('shows the deadline when there is one', () => {
+      setIntro({ dueDate: '2026-11-30T23:59:00' });
+      expect(fact('due')).not.toBe('');
+      expect(fact('due')).toContain('2026');
+    });
+
+    it('says which helpers the attempt allows', () => {
+      expect(root().querySelector('[data-helper="items"]')).not.toBeNull();
+      expect(root().querySelector('[data-helper="llm"]')).toBeNull();
+      setIntro({ llmAllowed: true, itemsAllowed: false });
+      expect(root().querySelector('[data-helper="llm"]')).not.toBeNull();
+      expect(root().querySelector('[data-helper="items"]')).toBeNull();
+    });
+  });
+
+  describe('start', () => {
+    it('opens the attempt exactly as the roadmap node did', () => {
+      startButton().click();
+
+      const { entering, ...command } = open.mock.calls[0][0];
+      expect(command).toEqual({
+        courseId: 'course-1',
+        nodeId: 'node-1',
+        challengeId: 'challenge-1',
+        nodeType: 'practical-challenge',
+        sectionId: 'unit-1',
+        livesPolicy: 'STANDARD',
+        itemsAllowed: true,
+      });
+      expect(entering).toBeTypeOf('function');
+    });
+
+    it('passes on the item effects the node allows, and none when it allows none', () => {
+      fixture.componentRef.setInput('itemEffects', 'ABSORB_FAILURE,BOOST_XP');
+      fixture.detectChanges();
+      startButton().click();
+      expect(open.mock.calls[0][0].allowedItemEffects).toEqual(['ABSORB_FAILURE', 'BOOST_XP']);
+    });
+
+    it('passes whether the challenge takes items, so the entry question does not read the intro again', () => {
+      setIntro({ itemsAllowed: false });
+      startButton().click();
+      expect(open.mock.calls[0][0].itemsAllowed).toBe(false);
+    });
+
+    it('reads an empty item effects value as a node that allows no item', () => {
+      fixture.componentRef.setInput('itemEffects', '');
+      fixture.detectChanges();
+      startButton().click();
+      expect(open.mock.calls[0][0].allowedItemEffects).toEqual([]);
+    });
+
+    it('drops a lives policy it does not know', () => {
+      fixture.componentRef.setInput('livesPolicy', 'HACKED');
+      fixture.detectChanges();
+      startButton().click();
+
+      expect(open.mock.calls[0][0].livesPolicy).toBeUndefined();
+    });
+
+    it('says "Empezar desafío" for a new attempt', () => {
+      expect(startButton().textContent).toContain('Empezar desafío');
+    });
+
+    it('offers to resume an attempt that is still running', () => {
+      setHistory([own({}, ['STARTED'])]);
+      expect(page().running()).toBe(true);
+      expect(startButton().textContent).toContain('Continuar intento');
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('allows a normal attempt past its free ones, paying with a life', () => {
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      expect(root().textContent).toContain('Intentos que no consumen vidas');
+      expect(fact('attempts')).toBe('0');
+      startButton().click();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks an exam when every attempt is used: it never pays with a life', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED', 'FAILED'])]);
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+      expect(root().textContent).toContain('Ya usaste todos los intentos');
+      startButton().click();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('counts exam attempts when the Motor does not report the ones left', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      setIntro({ retries: 2 });
+      setHistory([own({ attemptsLeft: null }, ['FAILED', 'FAILED', 'FAILED'])]);
+      expect(page().exhausted()).toBe(true);
+    });
+
+    it('uses the node exam allowance over the challenge attempt count', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.componentRef.setInput('nodeAllowedRetries', '0');
+      fixture.detectChanges();
+      // The challenge gradebook still reports attempts left: the node's 0 override is the truth.
+      setHistory([own({ attemptsLeft: 5 }, ['FAILED'])]);
+
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('never blocks a challenge with unlimited attempts', () => {
+      setIntro({ retries: null });
+      setHistory([own({}, ['FAILED', 'FAILED', 'FAILED', 'FAILED'])]);
+      expect(page().exhausted()).toBe(false);
+    });
+
+    it('lets a running attempt resume even with no attempts left', () => {
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'STARTED'])]);
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('cannot start without the node it was opened from', () => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+      expect(page().canStart()).toBe(false);
+      expect(startButton().disabled).toBe(true);
+      expect(root().textContent).toContain('Abrí el desafío desde el mapa');
+    });
+
+    it('cannot start with a node type it does not know', () => {
+      fixture.componentRef.setInput('nodeType', 'reading');
+      fixture.detectChanges();
+      expect(page().canStart()).toBe(false);
+    });
+
+    it('never adds the exam flag to a regular challenge node', () => {
+      startButton().click();
+      expect(open.mock.calls[0][0]).not.toHaveProperty('isExam');
+    });
+
+    it.each([
+      ['PRACTICAL', 'practical-challenge'],
+      ['THEORETICAL', 'theoretical-challenge'],
+    ] as const)(
+      'opens an exam node of a %s challenge as an exam of that modality',
+      (type, nodeType) => {
+        setIntro({ type });
+        fixture.componentRef.setInput('nodeType', 'boss');
+        fixture.detectChanges();
+
+        expect(page().isExam()).toBe(true);
+        expect(page().canStart()).toBe(true);
+        startButton().click();
+
+        expect(open).toHaveBeenCalledWith(
+          expect.objectContaining({ nodeType, isExam: true, nodeId: 'node-1' }),
+        );
+      },
+    );
+
+    it('never guesses the modality of an exam whose type the Motor did not send', () => {
+      setIntro({ type: undefined });
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+
+      expect(page().attemptNodeType()).toBeNull();
+      expect(page().canStart()).toBe(false);
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('keeps an exam node closed while its introduction is still loading', () => {
+      intro.set(undefined);
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      expect(page().canStart()).toBe(false);
+      page().start();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it.each(['practical-challenge', 'theoretical-challenge'])(
+      'keeps the type a %s node carries, whatever the introduction says',
+      nodeType => {
+        setIntro({ type: 'PRACTICAL' });
+        fixture.componentRef.setInput('nodeType', nodeType);
+        fixture.detectChanges();
+        expect(page().attemptNodeType()).toBe(nodeType);
+      },
+    );
+
+    it.each(['reading', 'video', '', 'BOSS'])('refuses a %s node', nodeType => {
+      fixture.componentRef.setInput('nodeType', nodeType);
+      fixture.detectChanges();
+      expect(page().canStart()).toBe(false);
+    });
+
+    /** The student entered: the service runs what the page asked to record on entering. */
+    const enterAttempt = (): void => {
+      open.mock.calls[0][0].entering?.();
+    };
+
+    it('marks the lives only once the student really enters, never on the click alone', () => {
+      startButton().click();
+      expect(markAttemptOpened).not.toHaveBeenCalled();
+
+      enterAttempt();
+      expect(markAttemptOpened).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the lives unknown: outside the roadmap the notice uses the ones it saw last', () => {
+      startButton().click();
+      enterAttempt();
+
+      expect(markAttemptOpened).toHaveBeenCalledWith('course-1', 'unit-1', null);
+    });
+
+    it('marks the unit the node belongs to, so the notice returns the student there', () => {
+      fixture.componentRef.setInput('sectionId', 'unit-7');
+      fixture.detectChanges();
+      startButton().click();
+      enterAttempt();
+
+      expect(markAttemptOpened.mock.calls[0][1]).toBe('unit-7');
+    });
+
+    it('marks an exam attempt too', () => {
+      fixture.componentRef.setInput('nodeType', 'boss');
+      fixture.detectChanges();
+      startButton().click();
+      enterAttempt();
+      expect(markAttemptOpened).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks nothing when the attempt cannot be opened', () => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+      page().start();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+      page().start();
+
+      expect(markAttemptOpened).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('disables the button while the attempt is opening', () => {
+      opening.set(true);
+      fixture.detectChanges();
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().getAttribute('aria-busy')).toBe('true');
+    });
+  });
+
+  describe('entry with items', () => {
+    const SHIELD: EntryItem = {
+      itemInstanceId: 'item-1',
+      itemName: 'Escudo',
+      itemEffect: 'ABSORB_FAILURE',
+      art: { kind: 'shield', tier: 2, variant: 'amber' },
+    };
+    const modal = (): ChallengeEntryConfirmComponent =>
+      fixture.debugElement.query(By.directive(ChallengeEntryConfirmComponent))
+        .componentInstance as ChallengeEntryConfirmComponent;
+    const sent = (): OpenAttemptCommand => open.mock.calls[0][0];
+
+    it('keeps the items question closed until the student starts', () => {
+      expect(page().entryConfirmation()).toBeNull();
+      expect(modal().open()).toBe(false);
+    });
+
+    it('asks with the items the challenge would reserve, for the attempt it started', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      expect(page().entryConfirmation()?.command).toBe(sent());
+      expect(modal().open()).toBe(true);
+      expect(modal().items()).toEqual([SHIELD]);
+      expect(modal().courseId()).toBe('course-1');
+    });
+
+    it('asks with no items when the inventory could not be read', () => {
+      startButton().click();
+      askFor(sent(), null);
+
+      expect(modal().open()).toBe(true);
+      expect(page().entryItems()).toEqual([]);
+    });
+
+    it('never shows a question another screen asked', () => {
+      startButton().click();
+      askFor({ ...sent(), nodeId: 'other-node' }, [SHIELD]);
+
+      expect(page().entryConfirmation()).toBeNull();
+      expect(modal().open()).toBe(false);
+    });
+
+    it('enters with the items when the student confirms', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().confirmed.emit();
+
+      expect(confirmEntry).toHaveBeenCalledTimes(1);
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its own question when the student declines, and reserves nothing', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().cancelled.emit();
+
+      expect(cancelEntry).toHaveBeenCalledWith(sent());
+      expect(confirmEntry).not.toHaveBeenCalled();
+    });
+
+    it('does not confirm a question that is no longer open', () => {
+      startButton().click();
+      page().confirmEntry();
+      expect(confirmEntry).not.toHaveBeenCalled();
+    });
+
+    it('has nothing to drop before the student starts', () => {
+      page().cancelEntry();
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its question when the student leaves the page, so no challenge stays locked', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      fixture.destroy();
+
+      expect(cancelEntry).toHaveBeenCalledWith(sent());
+    });
+
+    it('asks again for the second start, with a fresh command', () => {
+      startButton().click();
+      page().cancelEntry();
+      startButton().click();
+
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(open.mock.calls[1][0]).not.toBe(open.mock.calls[0][0]);
+    });
+
+    it('refuses a second start while the entry is still being read', () => {
+      startButton().click();
+      // Before change detection runs (the real race: a double click lands here), the
+      // DOM button is not disabled yet — only the guard in start() can stop it.
+      startButton().click();
+
+      // One read, one command: the second click must not overwrite askedEntry, or the
+      // question the answer names would belong to no screen (no modal, uncancellable).
+      expect(open).toHaveBeenCalledTimes(1);
+
+      fixture.detectChanges();
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().getAttribute('aria-busy')).toBe('true');
+
+      askFor(open.mock.calls[0][0], [SHIELD]);
+      expect(page().entryConfirmation()).not.toBeNull();
+      expect(modal().open()).toBe(true);
+    });
+  });
+
+  describe('states', () => {
+    it('shows a loading state while the challenge is read', () => {
+      intro.set(undefined);
+      fixture.detectChanges();
+      expect(page().state()).toBe('loading');
+      expect(root().querySelector('[aria-busy="true"]')).not.toBeNull();
+      expect(root().querySelector('.start')).toBeNull();
+    });
+
+    /** The error the auth interceptor rethrows for a problem+json answer: status in `problem`. */
+    const apiError = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Error',
+          status,
+          detail: 'detail',
+          instance: '/api/engine-challenge/courses/course-1/challenges/challenge-1/intro',
+          requestId: 'request-1',
+        },
+        null,
+      );
+    /** The raw Angular error, for an answer without a problem+json body. */
+    const httpError = (status: number): HttpErrorResponse =>
+      new HttpErrorResponse({ status, url: '/api/engine-challenge/intro' });
+    /** A resource error that carries the HTTP failure as its cause. */
+    const wrapped = (cause: unknown): Error =>
+      Object.assign(new Error('resource failed'), { cause });
+
+    const showError = (error: unknown): void => {
+      introError.set(error);
+      fixture.detectChanges();
+    };
+    const retryButton = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>('app-error-state button');
+
+    it('offers a retry when the read fails', () => {
+      showError(apiError(503));
+      expect(page().state()).toBe('error');
+      expect(root().textContent).toContain('No pudimos cargar el desafío');
+      retryButton()?.click();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    describe.each([
+      ['an ApiError (problem+json, what the back sends)', apiError],
+      ['an HttpErrorResponse (no problem body)', httpError],
+      [
+        'a resource error with the ApiError as cause',
+        (status: number) => wrapped(apiError(status)),
+      ],
+      [
+        'a resource error with the HttpErrorResponse as cause',
+        (status: number) => wrapped(httpError(status)),
+      ],
+    ] as const)('read failed with %s', (_shape, make) => {
+      it('says the challenge is not available on a 404, without a useless retry', () => {
+        showError(make(404));
+        expect(page().missing()).toBe(true);
+        expect(root().textContent).toContain('Este desafío no está disponible');
+        expect(retryButton()).toBeNull();
+      });
+
+      it('says the challenge is not available on a 403, without a useless retry', () => {
+        showError(make(403));
+        expect(page().missing()).toBe(true);
+        expect(root().textContent).toContain('no esté disponible para vos');
+        expect(retryButton()).toBeNull();
+      });
+
+      it.each([0, 400, 401, 409, 429, 500, 502, 503, 504])(
+        'offers a retry on a %s, which may pass later',
+        status => {
+          showError(make(status));
+          expect(page().missing()).toBe(false);
+          expect(root().textContent).toContain('No pudimos cargar el desafío');
+          expect(retryButton()).not.toBeNull();
+        },
+      );
+    });
+
+    it('reads the 404 of an ApiError from the problem, never from a top-level status', () => {
+      const error = apiError(404);
+      expect((error as unknown as { status?: number }).status).toBeUndefined();
+      showError(error);
+      expect(page().missing()).toBe(true);
+    });
+
+    it('offers a retry on an error without status', () => {
+      showError(new Error('network'));
+      expect(page().missing()).toBe(false);
+      expect(retryButton()).not.toBeNull();
+    });
+
+    it('offers a retry on a plain object that only looks like an HTTP error', () => {
+      showError({ status: 404 });
+      expect(page().missing()).toBe(false);
+      expect(retryButton()).not.toBeNull();
+    });
+
+    it('goes back to the retry when a 404 is followed by a failure that may pass', () => {
+      showError(apiError(404));
+      expect(retryButton()).toBeNull();
+      showError(apiError(503));
+      expect(page().missing()).toBe(false);
+      expect(retryButton()).not.toBeNull();
+    });
+
+    it('titles the page with the generic name until the challenge is read', () => {
+      intro.set(undefined);
+      fixture.detectChanges();
+      expect(root().querySelector('generic-title')?.textContent).toContain('Antes de empezar');
+    });
+  });
+});

@@ -13,8 +13,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
+import { formatGoalDate } from '../../data-access/goal-student-display';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
@@ -147,6 +149,7 @@ interface CardBadge {
 export class GoalStudentCardComponent {
   readonly marketLink = injectStudentMarketLink();
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
@@ -270,10 +273,7 @@ export class GoalStudentCardComponent {
   readonly deadlineLabel = computed(() => {
     this.i18n.lang();
     const g = this.goal();
-    const closingDate = new Date(g.closesAt);
-    const date = Number.isNaN(closingDate.getTime())
-      ? g.closesAt
-      : closingDate.toLocaleDateString(this.i18n.locale(), { dateStyle: 'medium' });
+    const date = formatGoalDate(g.closesAt, this.format);
     if (g.status !== 'OPEN') {
       // A goal cancelled or funded before its date never closed on that day.
       const left = goalRemainingMs(g);

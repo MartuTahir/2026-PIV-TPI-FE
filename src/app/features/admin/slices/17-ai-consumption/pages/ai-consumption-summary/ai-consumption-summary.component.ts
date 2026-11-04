@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -10,12 +16,15 @@ import { toConsumptionProblem } from '../../data-access/consumption-error';
 import {
   MonthKey,
   filtersForMonth,
-  formatMonth,
+  formatMonthName,
+  monthForYear,
   monthKeyOf,
   monthKeysOffered,
+  yearsOf,
 } from '../../data-access/summary-month';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CeilingUsageComponent } from '../../ui/ceiling-usage/ceiling-usage.component';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { FundsBalanceComponent } from '../../ui/funds-balance/funds-balance.component';
 import { DomainCostRankingComponent } from '../../ui/domain-cost-ranking/domain-cost-ranking.component';
@@ -32,6 +41,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
  *   month, which needs none: the service measures it up to today by its own clock.
  * - The cost against the ceiling opens the data as a strip; under it the ranking of the cost by
  *   function is the focus and the calls, tokens and provider balance sit beside it.
+ * - If only the ranking fails, the rest stays and a compact notice with its own retry takes its place.
  * - The data lives under `app-consumption-state`, which owns loading, failure with retry and the
  *   empty month (no calls).
  * - The screen opens with its own title, the only `h1` of the page: neither the shell nor the tab
@@ -42,9 +52,12 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   standalone: true,
   imports: [
     CeilingUsageComponent,
+    ConsumptionPageHeadComponent,
     ConsumptionStateComponent,
     DomainCostRankingComponent,
     FundsBalanceComponent,
+    GenericButton,
+    GenericCallout,
     GenericSelect,
     GenericTitle,
     HelpHintComponent,
@@ -53,28 +66,30 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   ],
   template: `
     <section class="summary" [attr.aria-busy]="summary.isLoading()">
-      <header>
-        <div class="head-row">
-          <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-          <div class="title-row">
-            <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
-            <app-help-hint [topic]="help.monthSummary" />
-          </div>
-          <fieldset class="filters">
-            <legend class="tpi-sr-only">
-              {{ 'admin.aiConsumption.summary.filters.label' | t }}
-            </legend>
-            <span class="filter-label" aria-hidden="true">
-              {{ 'admin.aiConsumption.summary.filters.month' | t }}
-            </span>
-            <generic-select
-              [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
-              [options]="monthOptions()"
-              [(value)]="selectedMonth"
-            />
-          </fieldset>
-        </div>
-      </header>
+      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+      <app-consumption-page-head>
+        <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.monthSummary" />
+        <fieldset filters class="filters">
+          <legend class="tpi-sr-only">
+            {{ 'admin.aiConsumption.summary.filters.label' | t }}
+          </legend>
+          <generic-select
+            class="year"
+            [ariaLabel]="'admin.aiConsumption.summary.filters.year' | t"
+            [options]="yearOptions"
+            [value]="selectedYear()"
+            (valueChange)="selectYear($event)"
+          />
+          <generic-select
+            class="month"
+            [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
+            [options]="monthOptions()"
+            [value]="selectedMonthNumber()"
+            (valueChange)="selectMonthNumber($event)"
+          />
+        </fieldset>
+      </app-consumption-page-head>
 
       <app-consumption-state
         [loading]="summary.isLoading()"
@@ -91,6 +106,18 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
               [costUsd]="current.month.costUsd"
               [ceilingUsd]="current.month.ceilingUsd"
             />
+            @if (domains.error()) {
+              <generic-callout
+                class="ranking-failed"
+                tone="danger"
+                density="compact"
+                [title]="'admin.aiConsumption.summary.rankingFailed' | t"
+              >
+                <generic-button action variant="ghost" size="sm" (click)="domains.reload()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
             <div class="body" [class.split]="domainItems()">
               @if (domainItems(); as items) {
                 <app-domain-cost-ranking [items]="items" />
@@ -130,7 +157,7 @@ export class AiConsumptionSummaryComponent {
 
   protected readonly summary = this.service.summaryResource(() => this.filters());
 
-  /** Cost per domain of the same month, for the ranking; a failure only leaves the ranking out. */
+  /** Cost per domain of the same month, for the ranking; a failure leaves it out and says so. */
   protected readonly domains = this.service.domainsResource(() => this.filters());
   protected readonly domainItems = computed(() => {
     const items = this.domains.hasValue() ? this.domains.value()?.items : undefined;
@@ -143,13 +170,37 @@ export class AiConsumptionSummaryComponent {
     this.domains.reload();
   }
 
-  /** The months the admin can pick, in the language of the user. */
+  /** Every month the screen can show, newest first; the two selects slice it by year and month. */
+  private readonly offered = monthKeysOffered(this.now);
+
+  /** The year of the month on display, and its month number (`01`..`12`). */
+  protected readonly selectedYear = computed(() => this.selectedMonth().slice(0, 4));
+  protected readonly selectedMonthNumber = computed(() => this.selectedMonth().slice(5));
+
+  /** The years the screen can show; the current one is the default. */
+  protected readonly yearOptions = yearsOf(this.offered).map<GenericSelectOption>(year => ({
+    value: year,
+    label: year,
+  }));
+
+  /** The months of the picked year, by name only: the year already says which one. */
   protected readonly monthOptions = computed<GenericSelectOption[]>(() =>
-    monthKeysOffered(this.now).map(month => ({
-      value: month,
-      label: formatMonth(month, this.i18n.locale()),
-    })),
+    this.offered
+      .filter(month => month.startsWith(`${this.selectedYear()}-`))
+      .map(month => ({
+        value: month.slice(5),
+        label: formatMonthName(month, this.i18n.locale()),
+      })),
   );
+
+  /** A new year keeps the month number when that year offers it, otherwise lands on its newest month. */
+  protected selectYear(year: string): void {
+    this.selectedMonth.set(monthForYear(year, this.selectedMonth(), this.offered));
+  }
+
+  protected selectMonthNumber(number: string): void {
+    this.selectedMonth.set(`${this.selectedYear()}-${number}`);
+  }
 
   /** The failure of the last request, or null. `error()` is safe to read in any state. */
   protected readonly problem = computed(() => {

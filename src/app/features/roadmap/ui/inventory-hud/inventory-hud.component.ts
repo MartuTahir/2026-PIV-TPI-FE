@@ -71,6 +71,9 @@ export class InventoryHudComponent {
    */
   readonly maxLives = input<number | null>(null);
 
+  /** Titles of the challenges holding a reserved life, when the page could name them. */
+  readonly reservedIn = input<readonly string[]>([]);
+
   /** True while the picks are being saved. */
   readonly saving = input(false);
 

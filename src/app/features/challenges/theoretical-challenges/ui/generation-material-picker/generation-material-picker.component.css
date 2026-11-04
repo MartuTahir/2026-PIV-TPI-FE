@@ -20,27 +20,34 @@
   list-style: none;
 }
 
-/* One line per document: the checkbox and, once chosen, its page range beside it. */
+/* One row per document: the checkbox and, once chosen, its page range at the right. */
 .document {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.document.chosen {
+  border-color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
 }
 
 .document-check {
   flex: 1 1 14rem;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .pages {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
+  align-items: center;
   gap: var(--space-2);
-}
-
-.pages generic-input {
-  inline-size: 7rem;
+  color: var(--tpi-text-secondary);
 }
 
 /* A long catalog scrolls inside its own box instead of pushing the rest of the form. */

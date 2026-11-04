@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
@@ -25,11 +26,131 @@ describe('ChallengeRulesCardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('translates retries to attempts and back', () => {
+  it('says why the experience field is blocked when its values failed to load, and retries', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const retried = vi.fn();
+    component.xpRetry.subscribe(retried);
+
+    expect(host.querySelector('.xp-unavailable')).toBeNull();
+
+    fixture.componentRef.setInput('xpUnavailable', true);
+    fixture.detectChanges();
+    const notice = host.querySelector('.xp-unavailable');
+
+    expect(notice?.textContent).toContain('No pudimos cargar los valores de experiencia');
+    notice?.querySelector('button')?.click();
+    expect(retried).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the attempts that do not consume lives and writes them back', () => {
     fixture.componentRef.setInput('retries', '2');
-    expect(component.attempts()).toBe(3);
-    component.updateAttempts(5);
-    expect(component.retries()).toBe('4');
+    expect(component.retriesNumber()).toBe(2);
+    component.updateRetries(5);
+    expect(component.retries()).toBe('5');
+  });
+
+  describe('choices instead of steppers (course challenge page)', () => {
+    function labels(): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.field > .lbl'),
+        label => label.textContent?.trim() ?? '',
+      );
+    }
+
+    it('picks the retries from the given choices, keeping a value outside them', () => {
+      fixture.componentRef.setInput('retryChoices', [0, 1, 2, 3]);
+      fixture.componentRef.setInput('retries', '5');
+      fixture.detectChanges();
+
+      expect(labels().some(label => label.startsWith('Intentos que no consumen vidas'))).toBe(true);
+      expect(component.retryOptions().map(option => option.value)).toEqual([
+        '0',
+        '1',
+        '2',
+        '3',
+        '5',
+      ]);
+      component.setRetries('2');
+      expect(component.retries()).toBe('2');
+      component.setRetries('dos');
+      expect(component.retries()).toBe('2');
+    });
+
+    it('switches the time on and off and combines its hours and minutes up to the maximum', () => {
+      fixture.componentRef.setInput('timeLimitMax', 24 * 60);
+      fixture.detectChanges();
+
+      expect(component.timeHoursMax()).toBe(24);
+      component.setTimeLimitOn(true);
+      expect(component.settings().timeLimitMinutes).toBe(30);
+      expect(component.settings().onTimeLimit).not.toBeNull();
+
+      component.setTimeHours('2');
+      expect(component.settings().timeLimitMinutes).toBe(150);
+      expect([component.timeHours(), component.timeMinutes()]).toEqual([2, 30]);
+
+      // Zero is kept so the teacher sees why it cannot be, and the card reports it.
+      component.setTimeHours('0');
+      component.setTimeMinutes('0');
+      expect(component.settings().timeLimitMinutes).toBe(0);
+      expect(component.hasErrors()).toBe(true);
+
+      component.setTimeMinutes('45');
+      component.setTimeLimitOn(false);
+      expect(component.settings().timeLimitMinutes).toBeNull();
+      component.setTimeLimitOn(true);
+      expect(component.settings().timeLimitMinutes).toBe(45);
+    });
+
+    it('types the hours and minutes in their boxes, with no note while the time is valid', () => {
+      fixture.componentRef.setInput('timeLimitMax', 24 * 60);
+      fixture.detectChanges();
+      component.setTimeLimitOn(true);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const boxes = root.querySelectorAll<HTMLInputElement>('.time-parts input[type="number"]');
+      expect(boxes.length).toBe(2);
+      expect(root.querySelector('.time-note')?.textContent?.trim()).toBe('');
+
+      // Past the top, each box keeps its own: 24 h, 59 min, and never more than 24 h in all.
+      component.setTimeMinutes('75');
+      expect(component.settings().timeLimitMinutes).toBe(59);
+      component.setTimeHours('30');
+      expect(component.settings().timeLimitMinutes).toBe(24 * 60);
+      component.setTimeHours('');
+      component.setTimeMinutes('20');
+      expect(component.settings().timeLimitMinutes).toBe(20);
+      component.setTimeHours('1.5');
+      expect(component.settings().timeLimitMinutes).toBe(20);
+    });
+
+    it('switches each AI use on and off on its own', () => {
+      fixture.componentRef.setInput('aiSwitches', true);
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelectorAll('.ai-switches generic-switch').length).toBe(2);
+      expect(host.querySelector('.ai-ctl')).toBeNull();
+      component.setAiUse('tutor', true);
+      component.setAiUse('evaluator', true);
+      component.setAiUse('tutor', false);
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(true);
+    });
+
+    it('leaves the store-items switch out when the page puts it beside its item list', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      expect(host.querySelector('#itemsSwitch')).not.toBeNull();
+
+      fixture.componentRef.setInput('itemsField', false);
+      fixture.detectChanges();
+
+      expect(host.querySelector('#itemsSwitch')).toBeNull();
+    });
   });
 
   it('keeps an empty time limit as null and clears its action', () => {
@@ -116,7 +237,9 @@ describe('ChallengeRulesCardComponent', () => {
       root.querySelector(`[aria-describedby~="${id}"]`)?.tagName.toLowerCase();
 
     // The testing dictionary leaves `{{count}}` as it is; the app fills it in.
-    expect(root.querySelector('#attemptsHint')?.textContent).toContain('Puede entregar');
+    expect(root.querySelector('#attemptsHint')?.textContent).toContain(
+      'intentos que no consumen vidas',
+    );
     expect(described('attemptsHint')).toBe('input');
     expect(root.querySelector('#timeHint')?.textContent?.trim()).toBe('Sin límite de tiempo.');
     expect(described('timeHint')).toBe('input');

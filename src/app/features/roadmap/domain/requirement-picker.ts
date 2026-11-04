@@ -44,13 +44,13 @@ export interface RequirementUnit {
   readonly name: string;
   /** 0-based position in course order, zones included right after their unit. */
   readonly order: number;
-  /** A unit rule may require this unit. Always false for a node owner. */
+  /** Whether the owner may require this whole unit. */
   readonly eligible: boolean;
-  /** Why a unit owner cannot require it; empty when eligible or when the owner is a node. */
+  /** Why the policy refuses this unit; empty when eligible. */
   readonly reasons: readonly PrerequisiteRejection[];
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
-  /** What a node rule can require inside this unit: only a node owner has targets. */
+  /** Editable nodes inside this unit, with their verdict for the current owner. */
   readonly items: readonly RequirementItem[];
 }
 
@@ -72,7 +72,7 @@ const SELF: PrerequisiteVerdict = { allowed: false, reasons: ['self'] };
 
 /**
  * Builds the canvas of a node or a unit. Both owners see every unit of the course (subsections
- * included, once each); a node owner sees every editable node as a target, a unit owner every unit.
+ * included, once each); both owners see editable nodes and units as targets.
  * The owner is shown but never selectable. `connections` feed the cycle check of the policy.
  * Returns null when the owner is not in the roadmap, or when a node owner is a boundary or untyped
  * node.
@@ -90,6 +90,7 @@ export function requirementCanvasOf(
   if (owner === 'section') {
     const own = all.find(section => section.id === ownerId);
     if (!own) return null;
+    let position = 0;
     return {
       ownerName: own.name,
       units: all.map((section, order) => {
@@ -104,7 +105,20 @@ export function requirementCanvasOf(
           eligible: verdict.allowed,
           reasons: verdict.reasons,
           nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
-          items: [],
+          items: section.activities.filter(isEditableActivity).map(node => {
+            const nodeVerdict = validate(
+              { kind: 'section', id: ownerId },
+              { kind: 'node', id: node.id },
+            );
+            return {
+              id: node.id,
+              name: node.name,
+              eligible: nodeVerdict.allowed,
+              self: false,
+              index: position++,
+              reasons: nodeVerdict.reasons,
+            };
+          }),
         };
       }),
     };
@@ -119,12 +133,13 @@ export function requirementCanvasOf(
     ownerUnitId: ownerUnit.id,
     units: all.map((section, order) => {
       const nodes = section.activities.filter(isEditableActivity);
+      const verdict = validate({ kind: 'node', id: ownerId }, { kind: 'section', id: section.id });
       return {
         id: section.id,
         name: section.name,
         order,
-        eligible: false,
-        reasons: [],
+        eligible: verdict.allowed,
+        reasons: verdict.reasons,
         nodeNames: nodes.map(node => node.name),
         items: nodes.map(node => {
           const self = node.id === ownerId;
@@ -158,17 +173,24 @@ export function canvasVerdictOf(
     canvas.units.forEach(unit =>
       verdicts.set(unit.id, { allowed: unit.eligible, reasons: unit.reasons }),
     );
+    requirementItemsOf(canvas).forEach(item =>
+      verdicts.set(item.id, { allowed: item.eligible, reasons: item.reasons }),
+    );
   } else {
     requirementItemsOf(canvas).forEach(item =>
       verdicts.set(item.id, { allowed: item.eligible, reasons: item.reasons }),
     );
+    // A node may also require a whole unit: its leaf is judged by the unit's own verdict.
+    canvas.units.forEach(unit => {
+      if (!verdicts.has(unit.id))
+        verdicts.set(unit.id, { allowed: unit.eligible, reasons: unit.reasons });
+    });
   }
   return id => verdicts.get(id) ?? { allowed: false, reasons: ['missing'] };
 }
 
 /**
  * The items of a canvas in course order, the owner included: used to look names and positions up.
- * Empty for a unit owner's canvas, whose units carry no items.
  */
 export function requirementItemsOf(canvas: RequirementCanvas): RequirementItem[] {
   return canvas.units.flatMap(unit => unit.items);
@@ -198,6 +220,11 @@ export interface RequirementLeafDraft {
    * knows: {@link draftFromRule} keeps such saved leaves so the screen can show and remove them.
    */
   readonly itemId: string;
+  /**
+   * Kind of element, kept when it is not the owner's own: a unit required by a node must travel
+   * typed, or the backend reads it as a node.
+   */
+  readonly elementType?: 'NODE' | 'SECTION';
 }
 
 /** A group of the draft: its own AND / OR, its own minimum XP and its operands. */
@@ -241,8 +268,11 @@ export function emptyRequirementDraft(): RequirementDraft {
 }
 
 /** A draft leaf requiring the node or unit with this id. */
-export function requirementLeaf(itemId: string): RequirementLeafDraft {
-  return { kind: 'leaf', itemId };
+export function requirementLeaf(
+  itemId: string,
+  elementType?: 'NODE' | 'SECTION',
+): RequirementLeafDraft {
+  return elementType ? { kind: 'leaf', itemId, elementType } : { kind: 'leaf', itemId };
 }
 
 /** Every leaf of the draft, once each, in the order it appears. */
@@ -525,7 +555,11 @@ export function draftToRule(
   const build = (operands: readonly RequirementDraftNode[]): RuleNode[] => {
     const nodes = operands.flatMap<RuleNode>(operand =>
       operand.kind === 'leaf'
-        ? [{ elementId: operand.itemId }]
+        ? [
+            operand.elementType
+              ? { elementId: operand.itemId, elementType: operand.elementType }
+              : { elementId: operand.itemId },
+          ]
         : [
             groupOf(
               operand.op,
@@ -589,7 +623,7 @@ export function draftFromRule(
         if (!allowed.has(operand.elementId) && !invalid.includes(operand.elementId)) {
           invalid.push(operand.elementId);
         }
-        return [requirementLeaf(operand.elementId)];
+        return [requirementLeaf(operand.elementId, operand.elementType)];
       }
       const children = build(operand.operands);
       if (children.length === 0) return [];
@@ -737,6 +771,7 @@ export function applyCandidateBatch(
   groupId: number,
   mode: BatchApplyMode,
   verdictOf: (id: string) => PrerequisiteVerdict,
+  elementTypeOf?: (id: string) => 'NODE' | 'SECTION' | undefined,
 ): BatchApplyResult {
   const ids = [...new Set(batch)];
   if (ids.length === 0) return { ok: false, cause: 'empty', rejected: [] };
@@ -749,7 +784,7 @@ export function applyCandidateBatch(
   const present = new Set(draftLeafIds(draft));
   const added = ids.filter(id => !present.has(id));
   if (added.length === 0) return { ok: true, draft, added };
-  const leaves = added.map(requirementLeaf);
+  const leaves = added.map(id => requirementLeaf(id, elementTypeOf?.(id)));
   if (mode === 'active') return { ok: true, draft: appendToGroup(draft, groupId, leaves), added };
   const created = lastGroupId(draft) + 1;
   const group: RequirementGroupDraft = {

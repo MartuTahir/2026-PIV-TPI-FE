@@ -138,8 +138,18 @@ export function defaultIconKeyOf(type: NodeType): IconKey {
   }
 }
 
+/** Authoritative create identity and its owner/order; older adapters can omit the order. */
+export interface CreatedActivity {
+  id: string;
+  sectionId: string;
+  sortOrder: number | undefined;
+  activity: Activity;
+}
+
 export interface Activity {
   id: string;
+  /** Owner returned by newer node responses; older servers omit it. */
+  sectionId?: string;
   name: string;
   // Editable type of the node. Absent on a boundary node (`boundary`): a start/end is not an
   // activity of the catalog, so it carries no type to edit, evaluate or award XP for.
@@ -646,6 +656,17 @@ export interface Progress {
   courseCohortId: string;
   xpTotal: number;
   currentLives: number; // Current balance; effective course maximum is owned by Accounting/Courses.
+  /**
+   * Lives held by open attempts: they are still the student's, but they cannot be put in play.
+   * Absent when the backend does not report it.
+   */
+  reservedLives?: number;
+  /**
+   * Lives the student can put in play now (`currentLives - reservedLives`), which is what the gate
+   * decides with. Absent when the backend does not report it: read it through
+   * {@link freeLivesOf}, which falls back to the balance.
+   */
+  freeLives?: number;
   /** Current streak of consecutive days with activity (HU-73, T-73.2). */
   currentStreak: number;
   /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */
@@ -653,6 +674,17 @@ export interface Progress {
   nodes: NodeProgress[];
   /** Append-only movements of the mock to mark theory content as read. */
   readingsContent?: ReadingContent[];
+}
+
+/**
+ * Lives the student can put in play now: the free ones the backend reports, or the balance when it
+ * does not distinguish them. Starting an attempt is decided with this number, never with the balance
+ * on its own: a life held by an open attempt is the student's but is already in play.
+ * @param progress progress of the student in the course
+ * @returns lives available to start a challenge
+ */
+export function freeLivesOf(progress: Pick<Progress, 'currentLives' | 'freeLives'>): number {
+  return progress.freeLives ?? progress.currentLives;
 }
 
 /**

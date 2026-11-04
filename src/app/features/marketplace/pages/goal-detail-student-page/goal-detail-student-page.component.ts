@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -28,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
@@ -124,6 +126,18 @@ const LONG_TITLE_LENGTH = 60;
           </generic-button>
         </generic-callout>
       } @else if (goal(); as g) {
+        @if (reloadFailed()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'marketplace.goals.student.reloadFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
+              {{ 'marketplace.goals.student.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (outcome(); as o) {
           <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
             <p>{{ o.descriptionKey | t: o.params }}</p>
@@ -324,6 +338,7 @@ export class GoalDetailStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly header = inject(MarketHeaderDataService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   readonly submission = inject(GoalContributionSubmissionService);
   private readonly injector = inject(Injector);
 
@@ -344,8 +359,18 @@ export class GoalDetailStudentPageComponent {
   /** A title this long would fill the screen at the page heading size, so it is drawn smaller. */
   readonly longTitle = computed(() => (this.goal()?.title.length ?? 0) > LONG_TITLE_LENGTH);
 
+  /**
+   * The last goal that loaded without error. While a contribution is followed the goal reloads
+   * every few seconds: a failed reload keeps showing this one instead of replacing the page by
+   * an error, which would hide the state of the contribution in flight. Another goal starts clean.
+   */
+  private readonly lastGoal = linkedSignal<readonly unknown[], GoalStudentView | undefined>({
+    source: () => [this.courseId(), this.goalId()],
+    computation: () => undefined,
+  });
+
   readonly goal = computed<GoalStudentView | undefined>(() =>
-    this.goalResource.error() ? undefined : this.goalResource.value(),
+    this.goalResource.error() ? this.lastGoal() : this.goalResource.value(),
   );
 
   readonly notFound = computed(() => {
@@ -354,9 +379,15 @@ export class GoalDetailStudentPageComponent {
     return !this.goalResource.isLoading() && this.goalResource.hasValue() && !this.goal();
   });
 
+  /** A reload failed while a goal is on screen: the figures shown may be out of date. */
+  readonly reloadFailed = computed(
+    () => !!this.goalResource.error() && !!this.goal() && !this.notFound(),
+  );
+
   readonly errorMessage = computed(() => {
     const err = this.goalResource.error();
-    if (!err) return undefined;
+    // With a goal on screen a failed reload is not worth replacing the page for.
+    if (!err || this.goal()) return undefined;
     this.i18n.lang();
     return marketErrorMessage(this.i18n, err, this.i18n.t(`${STUDENT}.loadFailed`));
   });
@@ -403,6 +434,11 @@ export class GoalDetailStudentPageComponent {
   };
 
   constructor() {
+    effect(() => {
+      if (this.goalResource.error() || !this.goalResource.hasValue()) return;
+      const loaded = this.goalResource.value();
+      if (loaded) this.lastGoal.set(loaded);
+    });
     // Every freshly loaded goal tells whether Accounting confirmed or rejected the hold.
     effect(() => this.submission.observe(this.goal()));
     // Another goal in the same page instance starts without the previous result.
@@ -479,7 +515,7 @@ export class GoalDetailStudentPageComponent {
     this.i18n.lang();
     const g = this.goal();
     if (!g) return '';
-    const date = formatGoalDate(g.closesAt, this.i18n.locale());
+    const date = formatGoalDate(g.closesAt, this.format);
     if (g.status !== 'OPEN') {
       // A goal cancelled or funded before its date never closed on that day.
       const left = goalRemainingMs(g);
@@ -520,7 +556,7 @@ export class GoalDetailStudentPageComponent {
     }
     rules.push(this.i18n.t(`${key}.lastPaysRemainder`));
     rules.push(this.i18n.t(`${key}.noWithdraw`));
-    const date = formatGoalDate(g.closesAt, this.i18n.locale());
+    const date = formatGoalDate(g.closesAt, this.format);
     rules.push(
       this.i18n.t(
         g.onFailure === 'FORFEIT' ? `${key}.onFailureForfeit` : `${key}.onFailureRefund`,

@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
@@ -24,8 +24,8 @@ import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/at
  * so the authoring pages never add weight to opening an attempt. The retest of the submitted attempts after a
  * challenge edit (`retest/:challengeId`) is a professor page of its own, also lazy loaded.
  *
- * Creating the attempt takes seconds, so the student first lands on `launch/:desafioId`, which
- * needs no attempt id, and is moved to `attempts/:attemptId` (replacing the entry) when it exists.
+ * New attempts first open `attempts/pending` and replace that URL when the identity arrives.
+ * `launch/:desafioId` remains available for existing links.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   {
@@ -90,6 +90,16 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
         m => m.ChallengeRetestPageComponent,
+      ),
+  },
+  {
+    path: 'rubric/:challengeId',
+    title: () => inject(I18nPort).t('challengeRubricPage.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/challenge-rubric-page/challenge-rubric-page.component').then(
+        m => m.ChallengeRubricPageComponent,
       ),
   },
   {

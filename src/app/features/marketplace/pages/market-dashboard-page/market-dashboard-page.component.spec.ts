@@ -264,16 +264,19 @@ describe('MarketDashboardPageComponent', () => {
     const goalsLink = goals.querySelector('a');
     expect(goalsLink?.getAttribute('href')).toBe('/courses/c-1/market/goals');
     expect(goalsLink?.textContent?.trim()).toBe('Ver metas');
+    expect(goalsLink?.classList.contains('tpi-btn-primary')).toBe(true);
     expect(goals.querySelector('generic-badge')).toBeNull();
 
     const auctionLink = auction.querySelector('a');
     expect(auctionLink?.getAttribute('href')).toBe('/courses/c-1/market/auctions');
     expect(auctionLink?.textContent?.trim()).toBe('Ver subastas');
+    expect(auctionLink?.classList.contains('tpi-btn-secondary')).toBe(true);
     expect(auction.querySelector('generic-badge')).toBeNull();
 
     const chestLink = chest.querySelector('a');
     expect(chestLink?.getAttribute('href')).toBe('/courses/c-1/market/chests');
     expect(chestLink?.textContent?.trim()).toBe('Ver cofres');
+    expect(chestLink?.classList.contains('tpi-btn-secondary')).toBe(true);
     expect(chest.querySelector('generic-badge')).toBeNull();
   });
 
@@ -505,6 +508,22 @@ describe('MarketDashboardPageComponent', () => {
       expect(card.querySelector('[role="alert"] p')?.textContent).toContain('No pudimos cargar');
       expect(card.querySelector('a')).not.toBeNull();
     }
+  });
+
+  it('draws the featured chest with the icon the professor picked', () => {
+    const chestArt = (chest: Partial<ChestStudentView>): string => {
+      chestsValue.set([
+        { chestId: 2, name: 'Cofre barato', coinPrice: 50, ...chest },
+      ] as ChestStudentView[]);
+      fixture.detectChanges();
+      const cards = element().querySelectorAll('app-market-section-card');
+      return cards[cards.length - 1].querySelector('generic-item-icon svg')?.innerHTML ?? '';
+    };
+    const classic = chestArt({});
+
+    expect(classic).not.toBe('');
+    expect(chestArt({ iconShape: 3 })).not.toBe(classic);
+    expect(chestArt({ iconVariant: 'emerald' })).not.toBe(classic);
   });
 
   it('fails one card while the other two keep showing their data', () => {

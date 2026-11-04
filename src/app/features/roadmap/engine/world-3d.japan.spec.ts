@@ -16,6 +16,12 @@ interface JapanInternals {
   lastNearMarketId: string | null;
   japanCityGroup: THREE.Group | null;
   japanApartmentGroup: THREE.Group | null;
+  japanCloudGroup: THREE.Group | null;
+  environmentGroup: THREE.Group | null;
+  tabletopBg: THREE.Texture | null;
+  arcadeBg: THREE.Texture | null;
+  currentTheme: 'tabletop' | 'arcade';
+  ocean: { mesh: THREE.Mesh } | null;
   addDistantCities(cx: number, cz: number, islandR: number): Promise<void>;
   resetJapanState(): void;
   npcBaseScale(kind: NpcKind, model: string): number | undefined;
@@ -156,5 +162,53 @@ describe('World3dService Japan scenery', () => {
 
     world.setEffectsEnabled(true);
     expect([city.visible, apartment.visible]).toEqual([true, false]);
+  });
+
+  it('restores the tabletop environment on FX OFF and open-water sky on FX ON', () => {
+    const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
+    internals.environmentGroup = new THREE.Group();
+    internals.scene.add(internals.environmentGroup);
+    internals.tabletopBg = new THREE.Texture();
+    internals.ocean = { mesh: new THREE.Mesh() };
+    internals.scene.add(internals.ocean.mesh);
+    internals.japanCloudGroup = new THREE.Group();
+    internals.scene.add(internals.japanCloudGroup);
+
+    world.setEffectsEnabled(true);
+    expect(internals.environmentGroup.visible).toBe(false);
+    expect(internals.ocean.mesh.visible).toBe(true);
+    expect(internals.japanCloudGroup.visible).toBe(true);
+
+    world.setEffectsEnabled(false);
+    expect(internals.environmentGroup.visible).toBe(true);
+    expect(internals.ocean.mesh.visible).toBe(false);
+    expect(internals.japanCloudGroup.visible).toBe(false);
+    expect(internals.scene.background).toBe(internals.tabletopBg);
+
+    world.setEffectsEnabled(true);
+    expect(internals.environmentGroup.visible).toBe(false);
+    expect(internals.ocean.mesh.visible).toBe(true);
+    expect(internals.japanCloudGroup.visible).toBe(true);
+    expect((internals.scene.background as THREE.Color).getHex()).toBe(0x9fd8f5);
+  });
+  it('does not let a delayed room texture overwrite the active Japan sky when FX is ON', () => {
+    const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
+    world.setEffectsEnabled(true);
+
+    let finishLoad: Parameters<THREE.TextureLoader['load']>[1];
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+      finishLoad = onLoad;
+      return new THREE.Texture();
+    });
+
+    (world as unknown as { loadBackground(theme: string): void }).loadBackground('tabletop');
+    const loadedTexture = new THREE.Texture(document.createElement('img'));
+    expect(finishLoad).toBeDefined();
+    finishLoad!(loadedTexture);
+
+    expect((internals.scene.background as THREE.Color).getHex()).toBe(0x9fd8f5);
+
+    world.setEffectsEnabled(false);
+    expect(internals.scene.background).toBe(loadedTexture);
   });
 });

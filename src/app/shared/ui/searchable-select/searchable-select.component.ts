@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import { I18nPort } from '../../../core/i18n';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** One entry of the list: the value the parent stores and the text the user reads and searches. */
 export interface SearchableSelectOption {
@@ -25,9 +26,12 @@ export interface SearchableSelectOption {
 /** Unique ids per instance, so two pickers on one page never share their list or label. */
 let nextInstanceId = 0;
 
-/** Lower case without accents, so "programacion" finds "Programación". */
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/**
+ * Lower case without accents, so "programacion" finds "Programación". Exported for the forms that
+ * filter a picker themselves (`filterLocally` off), so they match the same way.
+ */
+export function normalize(text: string): string {
+  return foldText(text);
 }
 
 /**
@@ -48,7 +52,7 @@ function normalize(text: string): string {
   },
   template: `
     <div class="field tpi-field">
-      <label [for]="id + '-input'">
+      <label [for]="id + '-input'" [class.tpi-sr-only]="labelHidden()">
         {{ label() }}
         @if (required()) {
           <span class="field-required">({{ requiredText() }})</span>
@@ -331,6 +335,9 @@ export class SearchableSelectComponent {
   private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('inputRef');
 
   readonly label = input.required<string>();
+
+  /** Hides the label visually; it still names the control through `<label for>`. */
+  readonly labelHidden = input(false);
   readonly options = input<SearchableSelectOption[]>([]);
   /** Value of the picked option; empty when nothing is picked. */
   readonly value = input('');

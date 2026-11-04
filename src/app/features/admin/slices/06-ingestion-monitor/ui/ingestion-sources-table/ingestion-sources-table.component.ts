@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import {
   GenericBadge,
   GenericDropdown,
   GenericMenuItem,
+  GenericPagination,
   GenericStatusLabel,
   GenericTable,
   GenericTableAction,
@@ -22,6 +24,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { formatRelativeTime, RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
@@ -35,9 +38,13 @@ import {
 } from '../../data-access/ingestion-guidance';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
+  INGESTION_PAGE_SIZES,
   IngestionSourceOverview,
   IngestionSourceStatus,
 } from '../../data-access/ingestion-monitor.model';
+
+/** Sources per page when the admin chose none: every source the catalog knows fits in it. */
+const SOURCES_PAGE_SIZE = 10;
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -63,7 +70,10 @@ interface SourceView {
   tone: MonitorTone;
   badgeTone: Tone;
   statusDetail: string;
+  /** Instant of the last event, for sorting; empty when the source never sent one. */
   lastEvent: string;
+  /** What the cell says: the relative age, or that the source never published. */
+  lastEventLabel: string;
   /** Relative age of the last event; null when the source never sent one. */
   lastEventAge: string | null;
   lastEventExact: string;
@@ -85,8 +95,10 @@ interface SourceView {
   selector: 'app-ingestion-sources-table',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericDropdown,
+    GenericPagination,
     GenericStatusLabel,
     GenericTable,
     GenericTableCell,
@@ -110,27 +122,39 @@ export class IngestionSourcesTableComponent {
   readonly sourceAction = output<{ sourceTeam: string; action: SourceAction }>();
 
   readonly view = signal<SourcesView>('list');
+  /** Rows per page chosen in the pager. */
+  readonly pageSize = signal(SOURCES_PAGE_SIZE);
+  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  /** Zero-based page; another sort or page size starts over. */
+  readonly page = linkedSignal({
+    source: () => [this.sort(), this.pageSize()],
+    computation: () => 0,
+  });
+  /** Column chosen with the arrow of its header; the sources that need attention first while none. */
+  readonly sort = signal<{ key: string; direction: 'asc' | 'desc' } | null>(null);
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.sources.${key}`);
     return [
-      { key: 'name', header: header('colSource'), priority: 'primary' },
-      { key: 'status', header: header('colStatus'), priority: 'primary' },
-      { key: 'lastEvent', header: header('colLastEvent') },
-      { key: 'processed', header: header('colProcessed'), align: 'right' },
-      { key: 'openFailures', header: header('colOpenFailures'), align: 'right' },
+      { key: 'name', header: header('colSource'), priority: 'primary', sortable: true },
+      { key: 'status', header: header('colStatus'), priority: 'primary', sortable: true },
+      { key: 'lastEvent', header: header('colLastEvent'), sortable: true },
+      { key: 'processed', header: header('colProcessed'), align: 'right', sortable: true },
+      { key: 'openFailures', header: header('colOpenFailures'), align: 'right', sortable: true },
       {
         key: 'recoveredFailures',
         header: header('colRecovered'),
         align: 'right',
         priority: 'secondary',
+        sortable: true,
       },
       {
         key: 'totalDuplicates',
         header: header('colDuplicates'),
         align: 'right',
         priority: 'secondary',
+        sortable: true,
       },
     ];
   });
@@ -169,7 +193,9 @@ export class IngestionSourcesTableComponent {
           tone: guide.tone,
           badgeTone: BADGE_TONE[source.status],
           statusDetail: this.statusDetail(source),
-          lastEvent: age ?? this.i18n.t(`${MONITOR_KEY}.sources.neverPublished`),
+          // The instant sorts the column; the relative age is what the cell shows.
+          lastEvent: source.lastEventAt ?? '',
+          lastEventLabel: age ?? this.i18n.t(`${MONITOR_KEY}.sources.neverPublished`),
           lastEventAge: age,
           lastEventExact:
             source.lastEventAt === null ? '' : this.format.dateTime(source.lastEventAt),
@@ -182,7 +208,42 @@ export class IngestionSourcesTableComponent {
       });
   });
 
-  readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
+  // Every source is here, so the whole list is sorted before it is cut into pages; the kit then
+  // sorts the page it shows by the same values, which keeps the same order.
+  private readonly sortedViews = computed<SourceView[]>(() => {
+    const sort = this.sort();
+    if (sort === null) {
+      return this.views();
+    }
+    const direction = sort.direction === 'asc' ? 1 : -1;
+    const key = sort.key as keyof SourceView;
+    return [...this.views()].sort((a, b) => {
+      const av = a[key];
+      const bv = b[key];
+      if (typeof av === 'number' && typeof bv === 'number') {
+        return (av - bv) * direction;
+      }
+      return String(av ?? '').localeCompare(String(bv ?? ''), this.i18n.locale()) * direction;
+    });
+  });
+
+  /** The sources of the page on screen, in the table or as cards. */
+  readonly pageViews = computed<SourceView[]>(() => {
+    const start = this.page() * this.pageSize();
+    return this.sortedViews().slice(start, start + this.pageSize());
+  });
+
+  readonly total = computed(() => this.views().length);
+
+  readonly rows = computed<GenericTableRow[]>(() => this.pageViews().map(view => ({ ...view })));
+
+  protected setSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sort.set(event);
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size || SOURCES_PAGE_SIZE);
+  }
 
   /** The line under a state: why it is off, why nothing arrives, or what the state means. */
   private statusDetail(source: IngestionSourceOverview): string {

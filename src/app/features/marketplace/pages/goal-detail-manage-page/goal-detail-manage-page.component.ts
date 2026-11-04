@@ -31,6 +31,7 @@ import {
 
 import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -149,6 +150,18 @@ const CLOCK_TICK_MS = 30_000;
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.manage.cohortFailedEdit' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         @if (goalResource.isLoading() && !goalResource.hasValue()) {
@@ -405,6 +418,7 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
     read: ElementRef,
   });
@@ -428,6 +442,12 @@ export class GoalDetailManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+  /** The lookup of the course failed: Publish, Edit, Cancel and Discard are missing for that reason. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
@@ -508,15 +528,7 @@ export class GoalDetailManagePageComponent {
     if (!closesAt) return '';
     // tpi-market sends a LocalDateTime in UTC: read without offset it would shift by the browser's.
     const date = parseMarketDateTime(closesAt);
-    return date
-      ? date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : closesAt;
+    return date ? this.format.dateTime(date) : closesAt;
   });
 
   /**

@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,8 +27,10 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   errorWithinPar14,
@@ -58,7 +59,6 @@ import {
   GoldenSetCorrectionService,
   PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
-import { CorrectionsLeaveConfirmable } from '../../data-access/pending-corrections.guard';
 import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,
@@ -105,7 +105,7 @@ export interface PendingCorrection extends ScoreCorrection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable {
+export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);
@@ -114,6 +114,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   private readonly corrections = inject(GoldenSetCorrectionService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -167,9 +168,13 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
     return courseId && versionId && this.hasNumbers() ? { courseId, versionId } : undefined;
   });
 
-  /** The course's Golden Set versions, to tell whether the run's version is still the latest. */
-  readonly goldenSetVersions = this.goldenSetsApi.goldenSetsResource(() =>
-    this.facade.canWrite() && this.hasNumbers() ? this.courseId() : undefined,
+  /**
+   * The course's Golden Set versions, to tell whether the run's version is still the latest. A
+   * failed read only skips that hint, so it raises no toast.
+   */
+  readonly goldenSetVersions = this.goldenSetsApi.goldenSetsResource(
+    () => (this.facade.canWrite() && this.hasNumbers() ? this.courseId() : undefined),
+    QUIET_WIRE,
   );
   /**
    * A later version of the run's Golden Set (a draft or a published one), the newest first. The
@@ -357,9 +362,9 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
     return formatScore(value, this.i18n.locale());
   }
 
-  /** @param value an ISO date @returns it in the active language, or a dash */
+  /** @param value an ISO instant @returns it with the configured regional format, or a dash */
   date(value: string | undefined): string {
-    return value ? formatDate(value, 'short', this.i18n.locale()) : '—';
+    return value ? this.regionalFormat.dateTime(value) : '—';
   }
 
   /** @param row a metrics row @returns whether its score can be reviewed */

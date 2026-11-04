@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -16,8 +16,8 @@ try {
 import { GenericConfirmModal, GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
@@ -47,6 +47,7 @@ describe('CommunityPageComponent', () => {
     getCommunity: ReturnType<typeof vi.fn>;
     getMe: ReturnType<typeof vi.fn>;
     getForums: ReturnType<typeof vi.fn>;
+    forums: ReturnType<typeof vi.fn>;
     loadCohortData: ReturnType<typeof vi.fn>;
     createForum: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
@@ -58,6 +59,22 @@ describe('CommunityPageComponent', () => {
     stats: ReturnType<typeof vi.fn>;
     postsPreview: ReturnType<typeof vi.fn>;
     reportPage: ReturnType<typeof vi.fn>;
+  };
+
+  /** Controllable stand-in for the forums resource used to re-read the list after a change. */
+  let forumsStatus: WritableSignal<'idle' | 'loading' | 'resolved' | 'error'>;
+  let forumsValue: WritableSignal<Forum[] | undefined>;
+  let forumsRequest: (() => string | undefined) | undefined;
+
+  const answerForums = (forums: Forum[]): void => {
+    forumsValue.set(forums);
+    forumsStatus.set('resolved');
+    fixture.detectChanges();
+  };
+  const failForums = (): void => {
+    forumsValue.set(undefined);
+    forumsStatus.set('error');
+    fixture.detectChanges();
   };
 
   /** Stands in for an `HttpResourceRef` that already answered. */
@@ -154,11 +171,18 @@ describe('CommunityPageComponent', () => {
 
   beforeEach(async () => {
     pendingReportsTotal = 0;
+    forumsStatus = signal('idle');
+    forumsValue = signal(undefined);
+    forumsRequest = undefined;
     cohortLoader = { retry: vi.fn() };
     communityService = {
       getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
       getMe: vi.fn().mockReturnValue(of(mockMe)),
       getForums: vi.fn().mockReturnValue(of(mockForums)),
+      forums: vi.fn((request: () => string | undefined) => {
+        forumsRequest = request;
+        return { status: forumsStatus, value: forumsValue, error: signal(undefined) };
+      }),
       loadCohortData: vi.fn().mockReturnValue(
         of({
           me: mockMe,
@@ -237,13 +261,29 @@ describe('CommunityPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders community name and help-hint component', () => {
+  it('renders the Comunidad heading and the help hint, not the course name', () => {
     const root = fixture.nativeElement as HTMLElement;
     const title = root.querySelector('generic-title');
-    expect(title?.textContent).toContain('Comunidad Programación IV');
+    expect(title?.textContent).toContain('community.title');
+    expect(title?.textContent).not.toContain('Comunidad Programación IV');
 
     const helpHint = root.querySelector('app-help-hint');
     expect(helpHint).toBeTruthy();
+  });
+
+  it('keeps the selected forum next to the heading', () => {
+    const title = (fixture.nativeElement as HTMLElement).querySelector('generic-title');
+    expect(title?.querySelector('.title-forum')?.textContent).toContain(mockForums[0].title);
+  });
+
+  it('leaves the course crumb to the course layout', () => {
+    const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+    TestBed.createComponent(CommunityPageComponent);
+    const placements = bind.mock.calls.map(([, placement]) => placement);
+    bind.mockRestore();
+
+    // The course layout already puts the course in front of the trail.
+    expect(placements).not.toContain('before');
   });
 
   it('hands the cohort color to the feed, for the outline of its cards', () => {
@@ -386,9 +426,12 @@ describe('CommunityPageComponent', () => {
       );
     });
 
-    it('has one h1 and an h2 heading each column', () => {
+    it('has no h1 (the course header owns it) and an h2 heading each section', () => {
       const level1 = root().querySelectorAll('h1, [role="heading"][aria-level="1"]');
-      expect(level1).toHaveLength(1);
+      expect(level1).toHaveLength(0);
+      expect(
+        root().querySelector('.header-row [role="heading"][aria-level="2"], .header-row h2'),
+      ).not.toBeNull();
       expect(root().querySelector('.community-forums h2')).not.toBeNull();
       expect(root().querySelector('.forum-hero h2')).not.toBeNull();
     });
@@ -442,11 +485,11 @@ describe('CommunityPageComponent', () => {
       );
     });
 
-    it('puts «course - forum» in the page heading, and the forum title as h2 with its description in the hero', () => {
+    it('puts «Comunidad - forum» in the section heading, and the forum title as h2 with its description in the hero', () => {
       expect(hero()?.querySelector('.hero-label')).toBeNull();
       expect(
         root().querySelector('#community-page-title')?.textContent?.replace(/s+/g, ' ').trim(),
-      ).toBe('Comunidad Programación IV - General');
+      ).toBe('community.title - General');
       expect(hero()?.querySelector('h2#selected-forum-title')?.textContent?.trim()).toBe('General');
       expect(hero()?.querySelector('.hero-description')?.textContent?.trim()).toBe(
         'Consultas generales del curso',
@@ -511,6 +554,17 @@ describe('CommunityPageComponent', () => {
 
       const params = new URLSearchParams(router.url.split('?')[1] ?? '');
       expect(params.get('tag')).toBe('java');
+      expect(params.get('foro')).toBe('f-1');
+    });
+
+    it('adds a second popular tag to the filter instead of replacing the first', async () => {
+      sideBlocks().tagSelected.emit('parcial');
+      await fixture.whenStable();
+      sideBlocks().tagSelected.emit('java');
+      await fixture.whenStable();
+
+      const params = new URLSearchParams(router.url.split('?')[1] ?? '');
+      expect(params.getAll('tag')).toEqual(['parcial', 'java']);
       expect(params.get('foro')).toBe('f-1');
     });
   });
@@ -871,14 +925,16 @@ describe('CommunityPageComponent', () => {
 
     it('creates, reloads the list from the server, selects the new forum and closes', () => {
       communityService.createForum.mockReturnValue(of(created));
-      communityService.getForums.mockReturnValue(of([...mockForums, created]));
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
       component.openCreateForm();
 
+      expect(forumsRequest?.()).toBeUndefined();
       component.submitForm(value);
 
       expect(communityService.createForum).toHaveBeenCalledWith(mockCohortId, value);
-      expect(communityService.getForums).toHaveBeenCalledWith(mockCohortId);
+      expect(forumsRequest?.()).toBe(mockCohortId);
+      expect(store.forums().map(f => f.id)).not.toContain('f-new');
+      answerForums([...mockForums, created]);
       expect(store.forums().map(f => f.id)).toContain('f-new');
       expect(store.selectedForumId()).toBe('f-new');
       expect(component.isFormOpen()).toBe(false);
@@ -889,10 +945,10 @@ describe('CommunityPageComponent', () => {
     it('updates the edited forum and keeps the server order', () => {
       const updated: Forum = { ...mockForums[0], title: 'General 2', displayOrder: 5 };
       communityService.updateForum.mockReturnValue(of(updated));
-      communityService.getForums.mockReturnValue(of([mockForums[2], mockForums[1], updated]));
       component.openEditForm();
 
       component.submitForm({ title: 'General 2', description: 'Desc', displayOrder: 5 });
+      answerForums([mockForums[2], mockForums[1], updated]);
 
       expect(communityService.updateForum).toHaveBeenCalledWith('f-1', {
         title: 'General 2',
@@ -905,10 +961,10 @@ describe('CommunityPageComponent', () => {
 
     it('merges the saved forum locally when the reload fails, so the list is never stale', () => {
       communityService.createForum.mockReturnValue(of(created));
-      communityService.getForums.mockReturnValue(throwError(() => new Error('down')));
       component.openCreateForm();
 
       component.submitForm(value);
+      failForums();
 
       expect(store.forums().map(f => f.id)).toContain('f-new');
     });

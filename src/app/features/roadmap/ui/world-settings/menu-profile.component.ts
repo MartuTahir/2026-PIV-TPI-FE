@@ -14,6 +14,7 @@ import {
 import { GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AvatarModularService } from '../../../harbor/data-access/avatar-modular.service';
 import {
@@ -21,7 +22,6 @@ import {
   type AvatarModularConfig,
 } from '../../../harbor/data-access/avatar-config';
 import { HarborAvatarHudComponent } from '../../../harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
 import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.component';
 
@@ -83,6 +83,15 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
             }}
           </strong>
         </span>
+        @if (account.hasValue() && account.value().reservedLives > 0) {
+          <!-- La vida es suya pero está retenida: el candado lo dice, no el color. -->
+          <span class="world-menu-profile-stat">
+            <span>
+              <generic-icon name="lock" [size]="16" />
+              {{ 'worldMenu.livesReserved' | t: { count: account.value().reservedLives } }}
+            </span>
+          </span>
+        }
         <span class="world-menu-profile-stat">
           <span>
             <generic-icon name="coin" [size]="16" />
@@ -131,7 +140,6 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         <app-mentor-preview
           avatarPreview
           class="world-menu-avatar-preview"
-          [look]="previewLook"
           [avatarConfig]="draft()"
           [name]="name()"
           [transparent]="true"
@@ -165,6 +173,7 @@ export class MenuProfileComponent {
   readonly avatarChanged = output<void>();
   protected readonly avatars = inject(AvatarModularService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingApiService);
   private readonly destroyRef = inject(DestroyRef);
@@ -175,23 +184,24 @@ export class MenuProfileComponent {
     const user = this.auth.currentUser();
     return user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '';
   });
-  protected readonly previewLook = DEFAULT_MENTOR_LOOK;
   protected readonly levelView = computed(() => {
-    const numberLocale =
-      this.i18n.lang() === 'en' ? 'en-US' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR';
-    const formatXp = new Intl.NumberFormat(numberLocale);
     const level = this.level();
     if (!level) return null;
     if (level.maxLevel || level.nextLevelXp === null || level.xpToNextLevel === null) {
       const total = Math.max(0, level.totalXp);
-      return { level: level.level, earned: formatXp.format(total), required: null, percent: 100 };
+      return {
+        level: level.level,
+        earned: this.regionalFormat.number(total),
+        required: null,
+        percent: 100,
+      };
     }
     const required = Math.max(1, level.nextLevelXp - level.currentLevelXp);
     const earned = Math.min(required, Math.max(0, level.totalXp - level.currentLevelXp));
     return {
       level: level.level,
-      earned: formatXp.format(earned),
-      required: formatXp.format(required),
+      earned: this.regionalFormat.number(earned),
+      required: this.regionalFormat.number(required),
       percent: Math.round((earned / required) * 100),
     };
   });

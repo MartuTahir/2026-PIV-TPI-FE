@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   CanMatchFn,
@@ -6,9 +6,11 @@ import {
   MaybeAsync,
   PartialMatchRouteSnapshot,
   Route,
+  Router,
   UrlTree,
   provideRouter,
 } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import {
   GROUPS,
@@ -31,13 +33,15 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
-import { GoldenSetProfilePageComponent } from './slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component';
-import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
+import { InstitutionalCalibrationHubPageComponent } from './slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component';
+import { InstitutionalLaunchPageComponent } from './slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component';
+import { AcademicSummaryPageComponent } from './slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component';
 import { RubricTemplateEditorPageComponent } from './slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component';
 import { RubricTemplatesPageComponent } from './slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
+import { AiCreditsCoursePageComponent } from './slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 import { AiConsumptionSummaryComponent } from './slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component';
 import { AiConsumptionSystemsPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component';
@@ -62,8 +66,8 @@ const REAL_ROUTE_PATHS = [
   'alerts',
   'llm/providers',
   'llm/models',
-  'llm/golden-set/profile',
-  'llm/golden-set/runs',
+  'llm/golden-set',
+  'llm/golden-set/launch',
   'llm/golden-set/cases',
   'llm/golden-set/cases/:versionId',
   'llm/golden-set/cases/:versionId/cases/:caseId',
@@ -73,6 +77,7 @@ const REAL_ROUTE_PATHS = [
   'ingestion',
   'ingestion/:team',
   'audit',
+  'reports/academic-summary',
   'reports/kpis',
   'reports/builder',
   'reports/teacher',
@@ -82,6 +87,7 @@ const REAL_ROUTE_PATHS = [
   'ai-consumption/domains',
   'ai-consumption/providers',
   'ai-consumption/users',
+  'ai-consumption/users/course/:courseId',
   'ai-consumption/systems',
 ];
 
@@ -89,7 +95,9 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
-  ['calibration', 'llm/golden-set/runs'],
+  ['calibration', 'llm/golden-set'],
+  ['llm/golden-set/profile', 'llm/golden-set'],
+  ['llm/golden-set/runs', 'llm/golden-set/launch'],
   ['users/:id/delete', 'users'],
 ];
 
@@ -175,16 +183,18 @@ describe('ADMIN_ROUTES', () => {
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
     ['alerts', AlertsPageComponent],
-    ['llm/golden-set/profile', GoldenSetProfilePageComponent],
-    ['llm/golden-set/runs', GoldenSetRunsPageComponent],
+    ['llm/golden-set', InstitutionalCalibrationHubPageComponent],
+    ['llm/golden-set/launch', InstitutionalLaunchPageComponent],
     ['llm/golden-set/rubric-templates', RubricTemplatesPageComponent],
     ['llm/golden-set/rubric-templates/:id', RubricTemplateEditorPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
+    ['reports/academic-summary', AcademicSummaryPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
     ['reports/teacher', TeacherPanelPageComponent],
     ['reports/teacher/:courseId', TeacherPanelPageComponent],
     ['ai-consumption/users', AiConsumptionUsersPageComponent],
+    ['ai-consumption/users/course/:courseId', AiCreditsCoursePageComponent],
     ['ai-consumption', AiConsumptionSummaryComponent],
     ['ai-consumption/providers', ConsumptionProvidersPageComponent],
     ['ai-consumption/systems', AiConsumptionSystemsPageComponent],
@@ -286,8 +296,8 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/cases',
       'llm/golden-set/cases/:versionId',
       'llm/golden-set/cases/:versionId/cases/:caseId',
-      'llm/golden-set/profile',
-      'llm/golden-set/runs',
+      'llm/golden-set',
+      'llm/golden-set/launch',
       'llm/golden-set/rubric-templates',
       'llm/golden-set/rubric-templates/:id',
       'reports/kpis',
@@ -300,6 +310,7 @@ describe('ADMIN_ROUTES', () => {
       'ai-consumption/domains',
       'ai-consumption/timeseries',
       'ai-consumption/users',
+      'ai-consumption/users/course/:courseId',
       'ai-consumption/systems',
     ];
 
@@ -394,6 +405,22 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
+    // The course usage detail reads the consumption of llm-service, not the organization reports.
+    it('opens the course usage detail with the consumption code', () => {
+      signInWithPermissions(['ADMIN'], ['llm.consumption.read']);
+
+      expect(runCanMatch('ai-consumption/users/course/:courseId')).toEqual([true]);
+    });
+
+    it('keeps the course usage detail closed to the organization report code alone', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.org-reports.read']);
+
+      const [result] = runCanMatch('ai-consumption/users/course/:courseId');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
     // The audit history is read inside an organization (`backoffice.audit.read`, ADMIN pack).
     for (const path of ['audit']) {
       it(`lets an organization ADMIN holding the audit code into "${path}"`, () => {
@@ -424,22 +451,39 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
-    for (const path of ['legal/terms']) {
-      it(`sends a GESTOR holding the terms codes away from "${path}" (DEC-T07)`, () => {
-        signInWithPermissions(['GESTOR'], ['users.legal-terms.read', 'users.legal-terms.write']);
+    // The terms are platform-wide: the screen lives under /platform and is not mounted here.
+    it('mounts no legal terms screen in the organization Backoffice', () => {
+      const mountsTerms = (route: Route): boolean =>
+        route.path === 'legal/terms' && route.redirectTo === undefined;
+      expect(BACKOFFICE_ROUTES.some(mountsTerms)).toBe(false);
+      expect(ADMIN_ROUTES.some(mountsTerms)).toBe(false);
+    });
 
-        const [result] = runCanMatch(path);
+    it('sends an old link to the organization terms screen to the platform one', () => {
+      const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms');
+      expect(legacy?.redirectTo).toBe('/platform/legal/terms');
+      expect(legacy?.pathMatch).toBe('full');
+    });
 
-        expect(result).toBeInstanceOf(UrlTree);
-        expect((result as UrlTree).toString()).toBe('/dashboard');
+    it('lands an old link on the platform terms screen through the real router', async () => {
+      const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms')!;
+      @Component({ template: '' })
+      class PlatformTermsStub {}
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: 'admin', children: [legacy] },
+            { path: 'platform/legal/terms', component: PlatformTermsStub },
+          ]),
+        ],
       });
+      const harness = await RouterTestingHarness.create();
 
-      it(`lets an ADMIN holding the terms codes into "${path}"`, () => {
-        signInWithPermissions(['ADMIN'], ['users.legal-terms.read']);
+      await harness.navigateByUrl('/admin/legal/terms');
 
-        expect(runCanMatch(path)).toEqual([true]);
-      });
-    }
+      expect(TestBed.inject(Router).url).toBe('/platform/legal/terms');
+    });
 
     // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR
     // in yet; meanwhile the guard keeps out the GESTOR, who would only get 403s.
@@ -715,6 +759,13 @@ function findAnyRoute(path: string): Route {
 
 describe('admin route guards (05-N3)', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  // Confirming a rubric or new cases also starts the calibration: both capabilities are needed.
+  for (const path of ['llm/golden-set/create', 'llm/golden-set/new-cases']) {
+    it(`guards "${path}" with the authoring and the launch capabilities`, () => {
+      expect(findAnyRoute(path).canMatch?.length).toBe(2);
+    });
+  }
 
   function setup(authenticated: boolean, roles: Role[]): void {
     TestBed.configureTestingModule({

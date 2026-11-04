@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -8,6 +9,7 @@ import { TechnologyOption } from './technology-selection.models';
 import { TechnologySelectionStore } from './technology-selection.store';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
+const STACKS_URL = '/api/practical-challenge/technology-catalog/composition-capabilities';
 
 function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
   return {
@@ -320,20 +322,16 @@ describe('TechnologySelectionStore', () => {
       expect(store.challengeType()).toBe('ALGORITHMS');
     });
 
-    it('still rejects an incompatible pair through the resolver answer', async () => {
+    it('does not send an SQL query together with another technology', async () => {
       store.challengeType.set('SQL_QUERY');
       store.toggle('sql', true);
       store.toggle('java', true);
       await settle();
-      http.expectOne(URL).flush({
-        catalog_version: 1,
-        selection: ['java', 'sql'],
-        status: 'UNSUPPORTED',
-        unsupported_reason: 'combination_unavailable',
-        message: 'Java and SQL cannot be combined',
+      expect(store.selection()).toEqual(['sql']);
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql'],
+        challenge_type: 'SQL_QUERY',
       });
-      await settle();
-      expect(store.resolved()).toBe(false);
     });
 
     it('does not move the modality for a technology that accepts none', () => {
@@ -343,6 +341,120 @@ describe('TechnologySelectionStore', () => {
       store.toggle('legacy', true);
       expect(store.challengeType()).toBe('SQL_QUERY');
       http.match(URL);
+    });
+  });
+  describe('SQL query and H2 transitions', () => {
+    const OPTIONS = [
+      option('java', { language: 'JAVA' }),
+      option('csharp', { language: 'CSHARP' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { kind: 'frontend' }),
+      option('sql-query', {
+        language: 'SQL',
+        kind: 'neutral',
+        combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', false), pair('SQL_QUERY', true)],
+      }),
+      option('h2', { kind: 'persistence' }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(OPTIONS));
+
+    it('restores the modality after SQL is unticked and permits a multi-technology pick', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['sql-query']);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'SQL_QUERY',
+      });
+
+      store.toggle('sql-query', false);
+      expect(store.selection()).toEqual([]);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      expect(store.selection()).toEqual(['java', 'angular']);
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['java', 'angular'],
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+    });
+
+    it('sends H2 persistence with Java without changing the modality', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java', 'h2']);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      await settle();
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['java', 'h2'],
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+      request.flush(resolved(['java', 'h2'], { persistence_kind: 'H2', frontend_kind: 'NONE' }));
+      await settle();
+      expect(store.result()?.persistenceKind).toBe('H2');
+    });
+
+    it('removes H2 with Java and exposes a brief notice', async () => {
+      store.toggle('java', true);
+      store.toggle('h2', true);
+      store.toggle('java', false);
+      expect(store.selection()).toEqual([]);
+      expect(store.h2RemovedWithJava()).toBe(true);
+      await settle();
+      http.expectNone(URL);
+    });
+
+    it('removes the H2 persistence when the SQL row that stood for it is unticked', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      await settle();
+      http.expectOne(URL);
+
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java', 'h2']);
+      await settle();
+      http.expectOne(URL);
+
+      store.toggle('sql-query', false);
+      expect(store.selection()).toEqual(['java']);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      expect(store.h2RemovedWithJava()).toBe(false);
+      await settle();
+      http.expectOne(URL);
+    });
+
+    it('does not combine SQL with C# or let another technology join SQL', async () => {
+      store.toggle('csharp', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['csharp']);
+      store.toggle('csharp', false);
+      store.toggle('sql-query', true);
+      store.toggle('java', true);
+      expect(store.selection()).toEqual(['sql-query']);
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'SQL_QUERY',
+      });
+    });
+
+    it('does not pick H2 when the catalog marks it unavailable', () => {
+      fakeLanguageCatalog().options.set(
+        OPTIONS.map(entry =>
+          entry.id === 'h2'
+            ? { ...entry, available: false, reason: 'Base template missing' }
+            : entry,
+        ),
+      );
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java']);
     });
   });
   it('invalidates a resolved answer synchronously when the type changes', async () => {
@@ -506,6 +618,163 @@ describe('TechnologySelectionStore', () => {
     });
   });
 
+  describe('web stacks of the backend', () => {
+    const STACKS = {
+      max_components: 3,
+      capabilities: [],
+      web_stacks: [
+        {
+          stack_id: 'java-spring-boot-h2',
+          technology_id: 'java',
+          framework: 'spring-boot',
+          persistence: 'h2',
+          mode: 'server',
+          available: true,
+        },
+        {
+          stack_id: 'java-javalin-h2',
+          technology_id: 'java',
+          framework: 'javalin',
+          persistence: 'h2',
+          mode: 'server',
+          available: false,
+          unavailable_reason: 'The base image is not published',
+        },
+      ],
+    };
+
+    async function readStacks(answer: object = STACKS): Promise<void> {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush(answer);
+      await settle();
+    }
+
+    it('reads nothing about stacks until a screen offers them', async () => {
+      await settle();
+
+      http.expectNone(STACKS_URL);
+      expect(store.stackOptions()).toEqual([]);
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('reads the stacks the capability model publishes, with the catalog name of each technology', async () => {
+      fakeLanguageCatalog().options.set([option('java', { name: 'Java' })]);
+
+      await readStacks();
+
+      expect(store.stackOptions()).toEqual([
+        {
+          id: 'java-spring-boot-h2',
+          technologyId: 'java',
+          technology: 'Java',
+          framework: 'spring-boot',
+          persistence: 'h2',
+          available: true,
+          reasonCode: null,
+        },
+        {
+          id: 'java-javalin-h2',
+          technologyId: 'java',
+          technology: 'Java',
+          framework: 'javalin',
+          persistence: 'h2',
+          available: false,
+          reasonCode: 'The base image is not published',
+        },
+      ]);
+    });
+
+    it('offers no stack when the answer carries none', async () => {
+      await readStacks({ max_components: 3, capabilities: [] });
+
+      expect(store.stackOptions()).toEqual([]);
+    });
+
+    /** Picks Java, so the stack of its backend has a technology to back. */
+    async function pickJava(): Promise<void> {
+      store.replace(['java']);
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+    }
+
+    it('keeps one stack and forgets an id the platform does not offer', async () => {
+      await readStacks();
+      await pickJava();
+
+      store.chooseStack('java-spring-boot-h2');
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
+
+      store.chooseStack('gone');
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('names no stack while the catalog was not read', () => {
+      store.chooseStack('java-spring-boot-h2');
+
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('does not ask again on its own when the read fails', async () => {
+      // The card reads the stacks from an effect that tracks the fields it offers, like this one.
+      TestBed.runInInjectionContext(() => {
+        effect(() => {
+          store.openStacks();
+        });
+      });
+      await settle();
+      http.expectOne(STACKS_URL).flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+
+      // Reading the failure while the caller's effect tracked it would ask again and fail again.
+      http.expectNone(STACKS_URL);
+      expect(store.stacksState()).toBe('error');
+    });
+
+    it('forgets a stack whose technology is no longer picked', async () => {
+      await readStacks();
+      await pickJava();
+      store.chooseStack('java-spring-boot-h2');
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
+
+      store.replace(['javascript']);
+      await settle();
+      expect(store.chosenStackId()).toBeNull();
+      http.expectOne(URL).flush(resolved(['javascript'], { language: 'JAVASCRIPT' }));
+      await settle();
+
+      // The pick is forgotten, not just hidden: picking Java again does not revive a Java stack.
+      await pickJava();
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('names no stack while the challenge takes a single file, which has no backend', async () => {
+      await readStacks();
+      await pickJava();
+      store.chooseStack('java-spring-boot-h2');
+
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('reports the read of the stacks as loading, ready or failed', async () => {
+      expect(store.stacksState()).toBe('idle');
+
+      store.openStacks();
+      await settle();
+      expect(store.stacksState()).toBe('loading');
+
+      http.expectOne(STACKS_URL).flush(STACKS);
+      await settle();
+      expect(store.stacksState()).toBe('ready');
+    });
+  });
+
   it('blocks a previous resolution when the catalog fails or removes availability', async () => {
     store.toggle('java', true);
     await settle();
@@ -517,5 +786,164 @@ describe('TechnologySelectionStore', () => {
     catalog.state.set('ready');
     catalog.options.set([option('java', { available: false, reason: 'No verified template' })]);
     expect(store.resolved()).toBe(false);
+  });
+
+  describe('technologies and stacks that cannot go together', () => {
+    const JAVA = option('java', {
+      language: 'JAVA',
+      name: 'Java',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const CSHARP = option('csharp', {
+      language: 'CSHARP',
+      name: 'C#',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const H2 = option('h2', {
+      language: 'JAVA',
+      kind: 'persistence',
+      name: 'H2',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const ANGULAR = option('angular', {
+      language: 'TYPESCRIPT',
+      framework: 'angular',
+      kind: 'frontend',
+      name: 'Angular',
+      combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', true)],
+    });
+    const STACKS = {
+      max_components: 3,
+      capabilities: [],
+      web_stacks: [
+        {
+          stack_id: 'spring-boot',
+          technology_id: 'java',
+          framework: 'spring_boot',
+          persistence: 'none',
+          mode: 'HTTP_SERVICE',
+          available: true,
+        },
+        {
+          stack_id: 'spring-boot-jpa-h2',
+          technology_id: 'java',
+          framework: 'spring_boot',
+          persistence: 'jpa_h2',
+          mode: 'HTTP_SERVICE',
+          available: true,
+        },
+        {
+          stack_id: 'aspnet-core',
+          technology_id: 'csharp',
+          framework: 'aspnet_core',
+          persistence: 'none',
+          mode: 'HTTP_SERVICE',
+          available: true,
+        },
+      ],
+    };
+
+    async function readStacks(): Promise<void> {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush(STACKS);
+      await settle();
+    }
+
+    /** Lets the resolver ask again and consumes the request, so the spec does not leave one open. */
+    async function settlePick(): Promise<void> {
+      await settle();
+      http.match(URL);
+    }
+
+    beforeEach(() => {
+      fakeLanguageCatalog().options.set([JAVA, CSHARP, H2, ANGULAR]);
+    });
+
+    it('offers a stack of another technology disabled with its reason, without replacing the pick', async () => {
+      await readStacks();
+      store.toggle('csharp', true);
+      await settlePick();
+
+      expect(store.stackBlocks()['spring-boot']).toBe('TECHNOLOGY_REQUIRED');
+      expect(store.stackBlocks()['aspnet-core']).toBeNull();
+      expect(store.selection()).toEqual(['csharp']);
+    });
+
+    it('keeps a stack selectable next to the frontend of its own language', async () => {
+      await readStacks();
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settlePick();
+
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
+    });
+
+    it('chooses a stack as one decision: it ticks its technology and its database', async () => {
+      await readStacks();
+
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+      expect(store.selection()).toEqual(['java', 'h2']);
+    });
+
+    it('ticks only the technology of a stack that carries no database', async () => {
+      await readStacks();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.selection()).toEqual(['java']);
+    });
+
+    it('drops the database of the previous stack when switching to one without it', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
+      expect(store.selection()).toEqual(['java', 'h2']);
+
+      // With the database in the pick, the stack that carries none is not offered: the author
+      // removes the database first instead of losing that choice when switching stacks.
+      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+
+      store.toggle('h2', false);
+      await settlePick();
+      expect(store.chosenStackId()).toBeNull();
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
+    });
+
+    it('blocks the database row while the chosen stack brings none', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+    });
+
+    it('blocks a technology that stands alone once another one is picked', async () => {
+      store.toggle('java', true);
+      expect(store.technologyBlocks()['csharp']).toBe('STANDS_ALONE');
+      await settlePick();
+    });
+
+    it('blocks every other technology once the technology that stands alone is picked', async () => {
+      store.toggle('csharp', true);
+
+      expect(store.technologyBlocks()['java']).toBe('STANDS_ALONE');
+      expect(store.technologyBlocks()['angular']).toBe('STANDS_ALONE');
+      await settlePick();
+    });
+
+    it('blocks a stack without a database when the project already picked one', async () => {
+      await readStacks();
+      store.toggle('java', true);
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+    });
   });
 });

@@ -21,17 +21,22 @@ export interface FocusAbsence {
 export interface CodePoint {
   readonly atMs: number;
   readonly lines: number;
+  /** The change that moved the line, to go to it from the chart. */
+  readonly eventId: string | null;
 }
 
 /** A moment text came from outside the keyboard: a paste or a block inserted at once. */
 export interface ExternalInsertion {
   readonly atMs: number;
+  /** The paste or insertion itself, to go to it from the list. */
+  readonly eventId: string | null;
   readonly type: 'EDITOR_PASTE' | 'EDITOR_INSERTION';
   readonly file: string | null;
   readonly lines: number | null;
 }
 
-type Fact = Pick<TimelineItem, 'type' | 'serverTs'> & Partial<Pick<TimelineItem, 'preview'>>;
+type Fact = Pick<TimelineItem, 'type' | 'serverTs'> &
+  Partial<Pick<TimelineItem, 'preview' | 'sessionId' | 'eventId'>>;
 
 const byTime = (left: Fact, right: Fact): number =>
   Date.parse(left.serverTs) - Date.parse(right.serverTs);
@@ -66,21 +71,41 @@ export function totalAbsenceMs(absences: readonly FocusAbsence[]): number {
   return absences.reduce((sum, absence) => sum + absence.durationMs, 0);
 }
 
+/** Seconds from the first file event of a session in which a `CREATE` is the starter being loaded. */
+export const BASELINE_WINDOW_MS = 10_000;
+
 /**
- * The running line count of the attempt from the file changes in time order. A change that removes more
- * lines than the code has leaves it at zero; it is a trend to read, not the exact size of the files.
+ * The lines the student added over time, not counting the code the challenge started with. A `CREATE` is also
+ * how the starter is read when a session opens, so the creations of the first seconds of a session are its
+ * baseline and add nothing, and a later `CREATE` adds only the lines its path did not already hold. A
+ * `MODIFY` adds what it adds. Removals never lower the line, so it only grows: it is the code written, a
+ * trend to read, not the size of the files.
  */
 export function cumulativeCode(facts: readonly Fact[]): readonly CodePoint[] {
-  let lines = 0;
+  const firstBySession = new Map<string, number>();
+  const known = new Map<string, number>();
+  let added = 0;
   return [...facts]
     .filter(fact => fact.type === 'FILE_CHANGED')
     .sort(byTime)
     .map(fact => {
-      lines = Math.max(
-        0,
-        lines + (fact.preview?.addedLines ?? 0) - (fact.preview?.removedLines ?? 0),
-      );
-      return { atMs: Date.parse(fact.serverTs), lines };
+      const atMs = Date.parse(fact.serverTs);
+      const session = fact.sessionId ?? '';
+      const first = firstBySession.get(session) ?? atMs;
+      firstBySession.set(session, first);
+      const path = fact.preview?.subject ?? '';
+      const gained = fact.preview?.addedLines ?? 0;
+      const lost = fact.preview?.removedLines ?? 0;
+      const before = known.get(path) ?? 0;
+      if (fact.preview?.detail === 'CREATE') {
+        const baseline = atMs - first <= BASELINE_WINDOW_MS;
+        added += baseline ? 0 : Math.max(0, gained - before);
+        known.set(path, Math.max(before, gained));
+      } else {
+        added += gained;
+        known.set(path, Math.max(0, before + gained - lost));
+      }
+      return { atMs, lines: added, eventId: fact.eventId ?? null };
     });
 }
 
@@ -91,6 +116,7 @@ export function externalInsertions(facts: readonly Fact[]): readonly ExternalIns
     .sort(byTime)
     .map(fact => ({
       atMs: Date.parse(fact.serverTs),
+      eventId: fact.eventId ?? null,
       type: fact.type as ExternalInsertion['type'],
       file: fact.preview?.subject ?? null,
       lines: fact.preview?.lines ?? null,

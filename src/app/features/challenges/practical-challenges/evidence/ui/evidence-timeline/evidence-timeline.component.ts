@@ -31,6 +31,8 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState } from '../../evidence-event-detail.state';
@@ -45,12 +47,14 @@ import {
   evidenceTrailCategory,
   evidenceValueText,
 } from '../../evidence-catalog';
-import { isTechnicalEvent } from '../../evidence-technical-events';
+import { SessionStarts, isTechnicalEvent } from '../../evidence-technical-events';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 import {
   ConfidenceLabel,
   ErasureAuditPayload,
+  EvidenceFlag,
   EvidenceGap,
+  EvidenceSession,
   TimelineItem,
 } from '../../evidence-panel.models';
 import {
@@ -579,6 +583,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     [state]="detailState()"
                     [payload]="detailPayload()"
                     [audit]="detailAudit()"
+                    [flags]="flags()"
                     (closed)="closeDetail()"
                     (retry)="detailRetry.emit()"
                   />
@@ -661,7 +666,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         </generic-card>
         <p class="timeline__note">
           <span>{{ 'evidencePanel.timeline.signalsNote' | t }}</span>
-          <span>{{ 'evidencePanel.timeline.timeZone' | t: { zone: timeZone } }}</span>
+          <span>{{ 'evidencePanel.timeline.timeZone' | t: { zone: timeZone() } }}</span>
         </p>
       </div>
     </div>
@@ -1250,6 +1255,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTimelineComponent {
+  private readonly systemSettings = inject(SystemSettingsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /** The accumulated items of the timeline. */
@@ -1257,6 +1264,8 @@ export class EvidenceTimelineComponent {
 
   /** The gaps of the attempt, interleaved between the events (DSH-003). */
   readonly gaps = input<readonly EvidenceGap[]>([]);
+  /** The sessions of the attempt: their start tells the starter being loaded from the work. */
+  readonly sessions = input<readonly EvidenceSession[]>([]);
 
   /** The active type filter. */
   readonly typeFilter = input<string | null>(null);
@@ -1281,7 +1290,7 @@ export class EvidenceTimelineComponent {
     const hideTechnical = !this.showTechnical() && !types.length;
     return this.items().filter(
       item =>
-        !(hideTechnical && isTechnicalEvent(item)) &&
+        !(hideTechnical && isTechnicalEvent(item, this.sessionStarts())) &&
         (!groups.length || groups.includes(this.eventGroup(item.type))) &&
         (!types.length || types.includes(item.type)) &&
         (!range ||
@@ -1296,8 +1305,12 @@ export class EvidenceTimelineComponent {
    * it or narrows the list to a type, so an explicit choice is never emptied by this rule.
    */
   readonly showTechnical = signal(false);
+  private readonly sessionStarts = computed<SessionStarts>(
+    () =>
+      new Map(this.sessions().map(session => [session.sessionId, Date.parse(session.startedAt)])),
+  );
   private readonly technicalCount = computed(
-    () => this.items().filter(item => isTechnicalEvent(item)).length,
+    () => this.items().filter(item => isTechnicalEvent(item, this.sessionStarts())).length,
   );
   readonly technicalHint = computed(() =>
     this.i18n.t(
@@ -1396,8 +1409,8 @@ export class EvidenceTimelineComponent {
   /** Emitted when the professor asks to cite the inspected fact in a review mark. */
   readonly markRequested = output<TimelineItem>();
 
-  /** The viewer's time zone, named under the evidence so every hour reads as local. */
-  readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  /** The configured time zone, named under the evidence so every hour reads consistently. */
+  readonly timeZone = computed(() => this.systemSettings.settings().timeZone);
 
   /**
    * The fact the inspector shows: the open detail, or else the selected row when it is a fact
@@ -1487,7 +1500,7 @@ export class EvidenceTimelineComponent {
   }
 
   time(value: string | null | undefined): string {
-    return formatEvidenceTime(value, this.i18n.locale());
+    return formatEvidenceTime(value, this.regionalFormat);
   }
 
   private scrollBehavior(): ScrollBehavior {
@@ -1577,6 +1590,9 @@ export class EvidenceTimelineComponent {
 
   /** The permitted erasure audit of the open fact, or null when absent. */
   readonly detailAudit = input<ErasureAuditPayload | null>(null);
+
+  /** The signals of the attempt, so the open event can say why it was flagged. */
+  readonly flags = input<readonly EvidenceFlag[]>([]);
 
   /** Emitted when the detail beside the list is closed. */
   readonly detailClosed = output<void>();
@@ -1901,7 +1917,7 @@ export class EvidenceTimelineComponent {
       return {
         key: `tick-${index}`,
         position: this.chartPosition(time),
-        label: formatEvidenceTick(new Date(time).toISOString(), this.i18n.locale()),
+        label: formatEvidenceTick(new Date(time).toISOString(), this.regionalFormat),
         edge: index === 0 ? 'start' : index === count ? 'end' : null,
       };
     }).filter(tick => {
@@ -2190,7 +2206,7 @@ export class EvidenceTimelineComponent {
    * @returns the formatted instant, or `?`
    */
   timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
 
   /** Timestamp used to place an event or time-anchored gap on the overview. */

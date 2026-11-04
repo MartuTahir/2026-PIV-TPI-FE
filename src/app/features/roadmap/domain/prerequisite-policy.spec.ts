@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
-import { prerequisitePolicy, type PrerequisiteRef } from './prerequisite-policy';
+import { canBePrerequisite, prerequisitePolicy, type PrerequisiteRef } from './prerequisite-policy';
 
 const nodeRef = (id: string): PrerequisiteRef => ({ kind: 'node', id });
 const sectionRef = (id: string): PrerequisiteRef => ({ kind: 'section', id });
@@ -29,6 +29,19 @@ const edge = (from: string, to: string): Connection => ({
   nodeDestinationId: to,
 });
 
+describe('canBePrerequisite', () => {
+  it('only lets a mandatory, non-recovery, editable node block another one', () => {
+    expect(canBePrerequisite(activity('a'))).toBe(true);
+    expect(canBePrerequisite(activity('optional', { isMandatory: false }))).toBe(false);
+    expect(
+      canBePrerequisite(
+        activity('recovery', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+      ),
+    ).toBe(false);
+    expect(canBePrerequisite(activity('start', { boundary: 'start' }))).toBe(false);
+  });
+});
+
 describe('prerequisitePolicy', () => {
   it('allows later nodes and nodes in other units without treating order as eligibility', () => {
     const sections = [unit('u1', [activity('a')]), unit('u2', [activity('b'), activity('c')])];
@@ -53,6 +66,23 @@ describe('prerequisitePolicy', () => {
     );
     expect(validate(nodeRef('owner'), nodeRef('content')).allowed).toBe(true);
     expect(validate(nodeRef('owner'), nodeRef('optional')).reasons).toEqual(['optional']);
+  });
+
+  it('rejects a life-recovery node as a prerequisite', () => {
+    const validate = prerequisitePolicy(
+      [
+        unit('u', [
+          activity('owner'),
+          activity('recovery', {
+            type: 'practical-challenge',
+            livesPolicy: 'RECOVERY',
+          }),
+        ]),
+      ],
+      [],
+    );
+
+    expect(validate(nodeRef('owner'), nodeRef('recovery')).reasons).toEqual(['recovery']);
   });
 
   it('reports missing references and self-links without relying on a UI filter', () => {
@@ -220,5 +250,35 @@ describe('prerequisitePolicy', () => {
       [],
     );
     expect(validate(nodeRef('n'), sectionRef('a')).reasons).toContain('containment');
+  });
+});
+
+describe('mixed rule identities', () => {
+  it('detects a cycle through a section rule requiring a node', () => {
+    const sections = [
+      unit('u1', [activity('a')]),
+      unit('u2', [activity('b')], {
+        rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+      }),
+    ];
+    expect(prerequisitePolicy(sections, [])(nodeRef('a'), nodeRef('b')).reasons).toContain('cycle');
+  });
+
+  it('detects a cycle through a node rule requiring a section', () => {
+    const sections = [
+      unit('u1', [
+        activity('a', {
+          rule: { op: 'AND', operands: [{ elementId: 'u2', elementType: 'SECTION' }] },
+        }),
+      ]),
+      unit('u2', [activity('b')]),
+    ];
+    expect(prerequisitePolicy(sections, [])(nodeRef('b'), nodeRef('a')).reasons).toContain('cycle');
+  });
+
+  it('rejects containment in either direction', () => {
+    const validate = prerequisitePolicy([unit('u', [activity('a')])], []);
+    expect(validate(sectionRef('u'), nodeRef('a')).reasons).toContain('containment');
+    expect(validate(nodeRef('a'), sectionRef('u')).reasons).toContain('containment');
   });
 });

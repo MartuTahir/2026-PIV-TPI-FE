@@ -27,6 +27,45 @@
       <generic-spinner size="md" [label]="'auth.staffInvitation.loading' | t" />
       <p>{{ 'auth.staffInvitation.loading' | t }}</p>
     </div>
+  } @else if (state() === 'otherSession') {
+    <p class="meta meta-row">
+      <generic-badge tone="primary">
+        {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
+      </generic-badge>
+    </p>
+    <generic-callout tone="warning">
+      @if (sessionEmail() && email()) {
+        {{ 'invitation.page.otherSession.prefix' | t }}
+        <strong>{{ sessionEmail() }}</strong>
+        {{ 'invitation.page.otherSession.middle' | t }}
+        <strong>{{ email() }}</strong>
+        {{ 'invitation.page.otherSession.suffix' | t }}
+      } @else {
+        {{ 'invitation.page.otherSession.unknown' | t }}
+      }
+      <generic-button
+        action
+        variant="ghost"
+        size="sm"
+        [disabled]="loggingOut()"
+        (click)="logoutConfirmOpen.set(true)"
+      >
+        {{
+          (loggingOut() ? 'invitation.page.loggingOut' : 'invitation.page.logoutAndContinue') | t
+        }}
+      </generic-button>
+    </generic-callout>
+    <div class="actions actions-center">
+      <generic-button
+        type="button"
+        variant="primary"
+        size="lg"
+        [disabled]="hasOtherSession()"
+        (click)="continueToNextStep()"
+      >
+        {{ 'auth.staffInvitation.continue' | t }}
+      </generic-button>
+    </div>
   } @else if (state() === 'register') {
     <form
       [formGroup]="form"
@@ -37,7 +76,7 @@
     >
       @if (registerPhase() === 'data') {
         @if (invitation(); as invite) {
-          <p class="meta">
+          <p class="meta meta-row">
             <generic-badge tone="primary">
               {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
             </generic-badge>
@@ -62,6 +101,7 @@
             autocomplete="given-name"
             [label]="'auth.staffInvitation.firstNames' | t"
             [required]="true"
+            [maxlength]="namesMaxLength"
             [value]="form.controls.firstNames.value"
             (valueChange)="form.controls.firstNames.setValue($event)"
             (focusout)="form.controls.firstNames.markAsTouched()"
@@ -71,6 +111,7 @@
             autocomplete="family-name"
             [label]="'auth.staffInvitation.lastNames' | t"
             [required]="true"
+            [maxlength]="namesMaxLength"
             [value]="form.controls.lastNames.value"
             (valueChange)="form.controls.lastNames.setValue($event)"
             (focusout)="form.controls.lastNames.markAsTouched()"
@@ -137,7 +178,7 @@
 
         <p class="foot">
           {{ 'auth.staffInvitation.existingAccount' | t }}
-          <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+          <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl()">
             {{ 'auth.staffInvitation.signIn' | t }}
           </a>
         </p>
@@ -250,6 +291,7 @@
             type="submit"
             variant="primary"
             size="lg"
+            [block]="true"
             [disabled]="busy() || otpForm.invalid"
           >
             {{ 'auth.staffInvitation.otp.verify' | t }}
@@ -259,28 +301,39 @@
     </form>
     @if (verificationUncertain()) {
       <p class="foot">
-        <a genericButton variant="secondary" size="sm" routerLink="/login">
+        <a genericButton variant="secondary" size="sm" [routerLink]="loginUrl()">
           {{ 'auth.staffInvitation.signIn' | t }}
         </a>
       </p>
     }
   } @else if (state() === 'signIn') {
-    <div class="actions">
-      <a genericButton variant="primary" size="lg" routerLink="/login">
+    <div class="actions actions-center">
+      <a genericButton variant="primary" size="lg" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.existing.action' | t }}
       </a>
     </div>
   } @else if (state() === 'login') {
-    <div class="actions">
+    <div class="actions actions-center">
       <generic-button variant="primary" size="lg" (click)="goToPortal()">
         {{ 'auth.staffInvitation.login.action' | t }}
       </generic-button>
     </div>
   } @else {
-    <p class="foot">
-      <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+    <!-- The h1 of the card already names the error, so the state only adds the reason. -->
+    <app-error-state appearance="plain" [description]="message()">
+      <a stateAction genericButton variant="primary" size="lg" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>
-    </p>
+    </app-error-state>
   }
 </div>
+
+<generic-confirm-modal
+  [(open)]="logoutConfirmOpen"
+  [title]="'invitation.page.logoutConfirm.title' | t"
+  [message]="'invitation.page.logoutConfirm.text' | t"
+  [confirmLabel]="'invitation.page.logoutAndContinue' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="logoutAndContinue()"
+/>

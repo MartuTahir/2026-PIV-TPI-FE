@@ -1,0 +1,151 @@
+import { Router, provideRouter } from '@angular/router';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { EntryItem } from '../../data-access/challenge-attempt/challenge-entry-items.service';
+import { ChallengeEntryConfirmComponent } from './challenge-entry-confirm.component';
+
+const shield: EntryItem = {
+  itemInstanceId: 'inst-1',
+  itemName: 'Escudo',
+  itemEffect: 'ABSORB_FAILURE',
+  art: { kind: 'shield', tier: 2, variant: 'amber' },
+};
+const booster: EntryItem = {
+  itemInstanceId: 'inst-2',
+  itemName: 'Pergamino de XP',
+  itemEffect: 'BOOST_XP',
+  art: { kind: 'xp-boost', tier: 1 },
+};
+
+describe('ChallengeEntryConfirmComponent', () => {
+  let fixture: ComponentFixture<ChallengeEntryConfirmComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ChallengeEntryConfirmComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    });
+    fixture = TestBed.createComponent(ChallengeEntryConfirmComponent);
+  });
+
+  function render(
+    items: readonly EntryItem[] | null,
+    blocked: readonly EntryItem[] = [],
+    acceptsItems = true,
+  ): void {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('acceptsItems', acceptsItems);
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('blocked', blocked);
+    fixture.detectChanges();
+  }
+
+  const dialog = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('[role="alertdialog"]');
+  const text = (): string => dialog()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('names the items it enters with, drawn as the professor chose them', () => {
+    render([shield]);
+
+    expect(text()).toContain('¿Entrás con estos ítems?');
+    expect(text()).toContain('Escudo');
+    expect(dialog()?.querySelector('generic-item-icon')).not.toBeNull();
+  });
+
+  it('says the student enters without items only when there are none', () => {
+    render([]);
+
+    expect(text()).toContain('No tenés ítems equipados que sirvan en este desafío');
+  });
+
+  it('says the items could not be seen, with the way to the inventory, when they were not read', () => {
+    render(null);
+
+    expect(text()).toContain('No pudimos ver tus ítems equipados');
+    expect(text()).not.toContain('entrás sin ítems');
+    expect(dialog()?.querySelector('app-inventory-link')).not.toBeNull();
+  });
+
+  it.each([
+    ['with items', [shield]],
+    ['without items, to equip some first', []],
+    ['when the items could not be read', null],
+  ] as const)('offers the way to the inventory %s, and leaving for it declines', (_case, items) => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const cancelled = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render(items);
+
+    const link = dialog()?.querySelector<HTMLAnchorElement>('a.inventory-link');
+    expect(link?.getAttribute('href')).toContain('/accounting/inventory?course=c-1');
+    link?.click();
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('says what the inventory is for when there are no items, and that it does not enter', () => {
+    render([]);
+
+    expect(text()).toContain('equipalos en tu inventario');
+    expect(text()).toContain('no entrás todavía');
+  });
+
+  it('marks the equipped items the challenge leaves out, apart from the ones it enters with', () => {
+    render([shield], [booster, { ...booster, itemInstanceId: 'inst-3' }]);
+
+    const lists = [...(dialog()?.querySelectorAll('ul.items') ?? [])];
+    expect(lists).toHaveLength(2);
+    expect(lists[0].getAttribute('aria-label')).toBe('Ítems con los que entrás');
+    expect(lists[0].textContent).toContain('Escudo');
+    expect(lists[0].textContent).not.toContain('Pergamino de XP');
+    expect(lists[1].getAttribute('aria-label')).toBe('Ítems bloqueados por el desafío');
+    expect(lists[1].textContent).toContain('Pergamino de XP');
+    expect(lists[1].textContent).toContain('×2');
+    expect(lists[1].querySelector('generic-badge')?.textContent?.trim()).toBe(
+      'Bloqueado por el desafío',
+    );
+    expect(text()).toContain('siguen equipados y no se gastan');
+  });
+
+  it('says the student enters without items when the challenge takes none of them', () => {
+    render([], [booster], false);
+
+    expect(text()).toContain('¿Entrás al desafío?');
+    expect(text()).toContain('Tus ítems equipados no entran en este desafío');
+    expect(text()).not.toContain('No tenés ítems equipados');
+    expect(dialog()?.querySelector('generic-badge')).not.toBeNull();
+    // Equipping is not the way in here: the hint would contradict the blocked list.
+    expect(text()).not.toContain('equipalos en tu inventario');
+  });
+
+  it('still offers to equip items when the challenge takes other ones', () => {
+    render([], [booster], true);
+
+    expect(text()).toContain('Tus ítems equipados no entran en este desafío');
+    expect(text()).toContain('equipalos en tu inventario');
+  });
+
+  it('warns that the challenge may still take fewer items than listed', () => {
+    render([shield]);
+
+    expect(text()).toContain('El desafío puede aceptar menos ítems');
+  });
+
+  it('marks a blocked item as idle, not as a failure', () => {
+    render([shield], [booster]);
+
+    const badge = dialog()?.querySelector('generic-badge');
+    expect(badge?.getAttribute('tone')).toBe('neutral');
+    expect(badge?.querySelector('generic-icon')).not.toBeNull();
+  });
+
+  it('shows no blocked list when the challenge leaves nothing out', () => {
+    render([shield]);
+
+    expect(dialog()?.querySelectorAll('ul.items')).toHaveLength(1);
+    expect(dialog()?.querySelector('generic-badge')).toBeNull();
+  });
+});

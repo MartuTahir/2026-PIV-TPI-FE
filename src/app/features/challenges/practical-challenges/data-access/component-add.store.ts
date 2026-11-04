@@ -1,5 +1,5 @@
 import { HttpContext } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
@@ -9,6 +9,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { TemplateRefExpectation } from './challenge-authoring.models';
 import { ComponentAddIntent, ExistingComponentRef } from './component-add.models';
 import {
+  CAPABILITIES_ENDPOINT,
   CompositionCapabilitiesWire,
   CompositionReadWire,
   ScaffoldPreviewWire,
@@ -16,11 +17,11 @@ import {
   toExistingComponents,
   toInitialPreviewRequest,
   toScaffoldPreviewRequest,
+  toWebStacks,
 } from './component-add.wire';
 import { LanguageCatalogService } from './language-catalog.service';
 import { challengeEndpoint } from './practical-challenges.service';
-
-const CAPABILITIES_ENDPOINT = '/practical-challenge/technology-catalog/composition-capabilities';
+import { WebStackOption } from './technology-selection.models';
 
 /** Why no component can be added right now; the screen turns each into its own sentence. */
 export type ComponentAddBlock = 'loading' | 'loadFailed' | 'legacy' | 'invalid' | 'limit';
@@ -61,6 +62,15 @@ export class ComponentAddStore {
   readonly technologies = computed(() => {
     const names = new Map(this.catalog.options().map(option => [option.id, option.name]));
     return this.capabilities.hasValue() ? toAddTechnologies(this.capabilities.value(), names) : [];
+  });
+
+  /**
+   * Web stacks the platform offers, read from the same capability model: the dialog offers the ones
+   * of the technology it is adding, and each card already names the persistence it carries.
+   */
+  readonly stackOptions = computed<readonly WebStackOption[]>(() => {
+    const names = new Map(this.catalog.options().map(option => [option.id, option.name]));
+    return toWebStacks(this.capabilities.hasValue() ? this.capabilities.value() : undefined, names);
   });
 
   /** Components of the composition plus those added to the draft and not saved yet. */
@@ -108,6 +118,21 @@ export class ComponentAddStore {
   /** Reads the composition again, after a save or a rebase moved the baseline. */
   refresh(): void {
     if (this.started()) this.composition.reload();
+  }
+
+  /**
+   * Starts reading the capability model the stack choice needs, or asks again when the last read
+   * failed. The dialog calls it when it opens, and usually the same read is already under way.
+   *
+   * The caller is an `effect` that tracks what its dialog offers, so the failure is read untracked:
+   * a failed read is not a reason for that effect to run again, and asking from inside it would
+   * reload, fail and loop.
+   */
+  openStacks(): void {
+    this.started.set(true);
+    untracked(() => {
+      if (this.capabilities.error()) this.capabilities.reload();
+    });
   }
 
   /**

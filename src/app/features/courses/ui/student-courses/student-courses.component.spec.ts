@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
@@ -15,21 +16,30 @@ const COURSES: readonly StudentCourse[] = [
   {
     id: 'c-1',
     name: 'Metodología de Sistemas II',
+    subject: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   },
   {
     id: 'c-2',
     name: 'Programación IV',
+    subject: 'Programación IV',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   },
   {
     id: 'c-3',
     name: 'Legislación',
+    subject: 'Legislación',
     period: '1/3/2025 – 30/6/2025',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: false,
     status: 'ARCHIVED',
   },
@@ -37,21 +47,24 @@ const COURSES: readonly StudentCourse[] = [
 
 describe('StudentCoursesComponent', () => {
   let fixture: ComponentFixture<StudentCoursesComponent>;
+  const isDesktop = signal(true);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
   function visibleCount(): number {
-    return element().querySelectorAll('app-student-course-card').length;
+    return element().querySelectorAll('generic-content-card').length;
   }
 
   beforeEach(async () => {
     localStorage.clear();
+    isDesktop.set(true);
     await TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: DesktopViewportService, useValue: { isDesktop } },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
       imports: [StudentCoursesComponent],
@@ -97,15 +110,26 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('searches by course name', () => {
+  it('leaves the free-text search to the server and does not filter the list itself', () => {
     fixture.componentInstance.onTabChange('all');
+    fixture.detectChanges();
+    const all = visibleCount();
+
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(0);
 
-    fixture.componentInstance.search.set('programación');
+    expect(all).toBe(3);
+    expect(visibleCount()).toBe(3);
+  });
+
+  it('carries what is typed in the search field to the search state', () => {
+    const field = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(field).not.toBeNull();
+
+    (field.componentInstance as { value: { set(value: string): void } }).value.set('program');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(1);
+
+    expect(fixture.componentInstance.search()).toBe('program');
   });
 
   it('switches between grid and list layouts', () => {
@@ -126,7 +150,7 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
+    element().querySelector<HTMLElement>('generic-content-card a')!.click();
 
     expect(opened).toEqual(['c-1']);
   });
@@ -140,10 +164,26 @@ describe('StudentCoursesComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
   });
 
+  it('offers the 3D view on a desktop', () => {
+    const values = fixture.componentInstance.viewOptions().map(option => option.value);
+
+    expect(values).toEqual(['cards', 'list', '3d']);
+  });
+
+  it('does not offer the 3D view outside a desktop, because the harbor is blocked there', () => {
+    isDesktop.set(false);
+
+    const values = fixture.componentInstance.viewOptions().map(option => option.value);
+
+    expect(values).toEqual(['cards', 'list']);
+  });
+
   it('re-emits the Adventure Mode cohort id', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
+    fixture.componentInstance.view.set('list');
+    fixture.detectChanges();
     const card = fixture.debugElement.query(By.directive(StudentCourseCardComponent));
     const instance = card.componentInstance as { openRoadmap: { emit(id: string): void } };
     instance.openRoadmap.emit('c-1');
@@ -153,7 +193,6 @@ describe('StudentCoursesComponent', () => {
 
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
-    fixture.componentInstance.onSortChange('unknown');
     fixture.detectChanges();
 
     expect(visibleCount()).toBe(2);

@@ -1080,6 +1080,25 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participantsService.reloaded).toBe(true);
   });
 
+  it('lets a professor change the role of another professor', () => {
+    expect(component.currentUserRole()).toBe('PROFESSOR');
+    const otherProfessor = component
+      .combinedParticipants()
+      .find(participant => participant.role === 'PROFESSOR');
+    expect(otherProfessor).toBeDefined();
+
+    component.onDirectRoleChange({
+      participant: otherProfessor!,
+      newRole: 'PROFESSOR_READ_ONLY',
+    });
+
+    expect(participantsService.lastRoleCall).toEqual({
+      cohortId: 'cohort-100',
+      participantId: otherProfessor!.id,
+      req: { newRole: 'PROFESSOR_READ_ONLY' },
+    });
+  });
+
   it('toggles participant group membership using onToggleParticipantGroup', () => {
     const student = component.combinedParticipants()[0];
     const group = cohortGroupsService.groupsData()[1]; // Grupo Beta
@@ -1114,56 +1133,10 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
   });
 
-  it('updates roles and groups in bulk for all selected participants when multiple are selected', () => {
-    const participants = component.combinedParticipants();
-    component.selectedParticipantIds.set([participants[0].id, participants[1].id]);
-
-    const group = cohortGroupsService.groupsData()[1];
-    component.onToggleParticipantGroup({
-      participant: participants[0],
-      group,
-      selected: true,
-    });
-
-    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta.');
-    expect(participantsService.reloaded).toBe(true);
-  });
-
-  it('clears selectedParticipantIds when page, search, filters or sort change', () => {
-    component.selectedParticipantIds.set(['part-1', 'part-2']);
-    component.onPageChange(2);
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.onSearchChange('rom');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectRole('STUDENT');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectGroup('g-1');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectStatus('ACTIVE');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectSort('NEWEST_CONNECTION');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.clearAllFilters();
-    expect(component.selectedParticipantIds()).toEqual([]);
-  });
-
-  it('filters out participants who already have the group when adding in bulk', () => {
+  it('does not add a student to a group they already belong to', () => {
     const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
     const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');
 
-    component.selectedParticipantIds.set([student1.id]);
     const groupAlpha = cohortGroupsService.groupsData()[0]; // Grupo Alpha (g-1)
 
     component.onToggleParticipantGroup({

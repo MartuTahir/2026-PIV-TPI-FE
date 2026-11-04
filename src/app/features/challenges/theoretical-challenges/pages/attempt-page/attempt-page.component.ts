@@ -14,16 +14,18 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   defer,
   finalize,
   forkJoin,
   from,
+  map,
   of,
   shareReplay,
   switchMap,
@@ -43,10 +45,12 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSpinner,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -57,6 +61,7 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { attemptRoadmapLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -80,13 +85,16 @@ import {
   engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
-import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import {
   AttemptSettlementService,
   AttemptSettlementStep,
+  deliveryInstant,
+  isRecentDelivery,
 } from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView, attemptItemsOf } from '../../data-access/attempt-summary';
+import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -101,6 +109,8 @@ import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
+import { AttemptSummaryComponent } from '../../ui/attempt-summary/attempt-summary.component';
 import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
@@ -110,6 +120,12 @@ import {
 } from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
+import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attempt-item-recap.component';
+import {
+  NodeFeedbackService,
+  itemRecapItems,
+  type AttemptFeedbackSummary,
+} from '../../../data-access/node-feedback.service';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -119,12 +135,6 @@ export const MIN_SENDING_MS = 700;
 
 /** How long the green tick stays before the result comes up by itself. */
 export const SENT_MS = 1600;
-
-/**
- * How long the green tick stays in the arcade before the tour back starts by itself: long enough
- * for the student to press "Ver resultado", since the tour is what comes next (HU74).
- */
-export const ARCADE_SENT_MS = 10_000;
 
 /**
  * HU102: how long before the deadline the last autosave has to leave, for the time the request
@@ -200,25 +210,30 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptSummaryComponent,
     AttemptRewardComponent,
+    AttemptItemRecapComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    RouterLink,
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
     GenericSegmented,
     GenericPageLoading,
+    GenericSpinner,
     GenericTooltip,
     OverlayFocusDirective,
     PresentationModePickerComponent,
     SentCheckComponent,
     TPipe,
     NgTemplateOutlet,
+    AttemptItemsComponent,
   ],
   host: {
     '[class.arcade]': 'shownArcade()',
@@ -252,16 +267,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [class.is-off]="!timerShown()"
                 [attr.aria-pressed]="timerShown()"
                 [title]="'theoretical.attempt.timer.toggle' | t"
+                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
                 (click)="timerShown.set(!timerShown())"
               >
                 <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
-                {{ 'theoretical.attempt.timer.show' | t }}
+                <!-- Over the scene the eye needs no words: it sits next to the clock. -->
+                @if (!shownArcade()) {
+                  {{ 'theoretical.attempt.timer.show' | t }}
+                }
               </button>
               <!-- Counts against the backend's deadline: a reload does not start it over. In the
-                   classic header it only fades, so it keeps its place; over the scene it folds away. -->
+                   classic header and over the scene it only fades, so it keeps its place; over the scene it
+                   wears the colors of the world. -->
               <app-attempt-timer
-                [class.visually-hidden]="!timerShown() && shownArcade()"
-                [class.timer-off]="!timerShown() && !shownArcade()"
+                [class.timer-off]="!timerShown()"
+                [themed]="shownArcade()"
                 [closesAt]="view()?.closesAt ?? null"
                 [serverTime]="view()?.serverTime ?? null"
                 [receivedAt]="viewReceivedAt()"
@@ -269,13 +289,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 (expired)="timeUp()"
               />
             </span>
-            <span class="slot-save">
-              @if (showSaveBadge()) {
-                <generic-badge [tone]="saveTone()" appearance="outline">
-                  {{ saveLabel() }}
-                </generic-badge>
-              }
-            </span>
+            <!-- The arcade shows no save status: the answers are kept as they are given. -->
+            @if (!shownArcade()) {
+              <span class="slot-save">
+                @if (showSaveBadge()) {
+                  <generic-badge [tone]="saveTone()" appearance="outline">
+                    {{ saveLabel() }}
+                  </generic-badge>
+                }
+              </span>
+            }
           </div>
         }
       </ng-template>
@@ -287,7 +310,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <!-- The same small "?" as "Repartir equitativamente" in the composer, left of the control: what
                  each view is. -->
             <generic-tooltip
-              [text]="arcadeBlockedReason() ?? ('theoretical.attempt.modeSwitch.helpText' | t)"
+              [text]="'theoretical.attempt.modeSwitch.helpText' | t"
               position="bottom"
             >
               <button
@@ -313,37 +336,75 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </span>
         }
       </ng-template>
-      <!-- The delivery on its way and done, in the page: a status the screen reader announces,
-           and "Ver resultado" to skip the wait. In the arcade it sits over the scene. -->
+      <!-- What a finished attempt shows before its result: the wait for its item summary, then the
+           recap of its items, from which "Ver resumen" goes on to the result. -->
+      <ng-template #itemsStage>
+        @if (itemSummaryLoading() || itemSummaryPending()) {
+          <generic-page-loading
+            [title]="'theoretical.attempt.loading' | t"
+            [level]="2"
+            [loading]="true"
+          />
+        } @else {
+          <app-attempt-item-recap [items]="itemRecapItems()" />
+          <div class="item-recap-actions">
+            <generic-button variant="primary" (click)="openSummary()">
+              {{ 'theoretical.attempt.result.viewSummary' | t }}
+            </generic-button>
+          </div>
+        }
+      </ng-template>
+      <!-- How a closed attempt went, the same under the walkway and in the classic view: without a
+           grade, the rewards on their own and the notice of its state; with one, the summary card
+           (the attempt, what it earned or cost, the items it consumed) and "Ver mis respuestas". -->
+      <ng-template #attemptOutcome>
+        @if (result(); as attempt) {
+          @if (attempt.status !== 'GRADED' && reward(); as step) {
+            <app-attempt-reward [step]="step" [standalone]="true" />
+          }
+          <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
+          @if (attempt.submitted) {
+            <app-attempt-summary
+              [result]="attempt"
+              [reward]="reward()"
+              [items]="attemptItems()"
+              [itemsLoading]="attemptItemsLoading()"
+              (viewAnswers)="openReview()"
+            >
+              @if (dev()) {
+                <generic-button variant="ghost" (click)="restart()">
+                  {{ 'theoretical.attempt.dev.restart' | t }}
+                </generic-button>
+              }
+            </app-attempt-summary>
+          }
+        }
+      </ng-template>
+      <!-- The delivery on its way and done, in the middle of the page: a spinner until the delivery
+           and its items are in, then the green tick, and then what comes next on its own. A status
+           the screen reader announces. Once the delivery is in, the wait for the items can be
+           skipped: the result shows without their recap. In the arcade it sits over the scene. -->
       <ng-template #deliveryStatus>
         @if (delivering()) {
-          <generic-callout
-            class="delivery-status"
-            [tone]="delivery() === 'sent' ? 'success' : 'info'"
-            [title]="
-              (delivery() === 'sent'
-                ? 'theoretical.attempt.sent.title'
-                : 'theoretical.attempt.sent.sendingTitle'
-              ) | t
-            "
-          >
-            <div class="delivery-stage">
-              @if (delivery() === 'sending') {
-                <svg class="plane" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                  <path d="M4 22 L44 4 L32 44 L23 28 Z M23 28 L44 4" />
-                </svg>
-                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
+          <div class="delivery-status">
+            <div class="delivery-status-message" role="status">
+              @if (delivery() === 'sent') {
+                <app-sent-check size="4rem" />
+                <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
+              } @else if (waitingForItems()) {
+                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.waitingItems' | t" />
+                <p>{{ 'theoretical.attempt.sent.waitingItems' | t }}</p>
               } @else {
-                <app-sent-check size="2.5rem" />
-                <p>{{ 'theoretical.attempt.sent.text' | t }}</p>
+                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.sending' | t" />
+                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
               }
             </div>
-            @if (delivery() === 'sent') {
-              <generic-button action variant="primary" size="sm" (click)="showResultNow()">
+            @if (waitingForItems()) {
+              <generic-button variant="ghost" (click)="skipItemWait()">
                 {{ 'theoretical.attempt.sent.seeResult' | t }}
               </generic-button>
             }
-          </generic-callout>
+          </div>
         }
       </ng-template>
 
@@ -352,29 +413,58 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
              the middle and the time, the save status and the view on the right. -->
         <header class="attempt-header">
           <div class="header-back">
-            @if (roadmapLink) {
+            @if (attemptClosed() && courseLink() && !preparing()) {
+              <!-- A finished attempt goes back to its course, not to the unit it was opened from. -->
+              <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
+                {{ 'theoretical.attempt.header.backToCourse' | t }}
+              </a>
+            } @else if (roadmapLink && !preparing()) {
               <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
                 {{ 'theoretical.attempt.header.backToRoadmap' | t }}
               </generic-button>
+            } @else if (attemptClosed() && !preparing()) {
+              <!-- A closed attempt (its items, its summary): the way out is the list of attempts, as in
+                   "Mis respuestas". -->
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="attemptsLink()"
+                [queryParams]="attemptsQuery()"
+              >
+                {{ 'theoretical.attempt.review.backToAttempts' | t }}
+              </a>
             }
           </div>
           <div class="titles">
             <h1 class="challenge-title" [attr.title]="title()">{{ title() }}</h1>
           </div>
           <div class="header-side">
-            <ng-container [ngTemplateOutlet]="status" />
-            <ng-container [ngTemplateOutlet]="modeControl" />
+            @if (!preparing()) {
+              <ng-container [ngTemplateOutlet]="status" />
+              <ng-container [ngTemplateOutlet]="modeControl" />
+            }
           </div>
+          <!-- With which equipped items the student entered, and once submitted which were spent:
+               a row of its own under the header, its detail floating under it. -->
+          @if (!preparing()) {
+            <app-attempt-items
+              class="entry-items"
+              [courseId]="entryCourseId()"
+              [challengeId]="view()?.challengeId ?? null"
+              [attemptId]="attemptId()"
+              [settled]="submitted()"
+            />
+          }
         </header>
       }
 
-      <generic-page-loading
-        [title]="'theoretical.attempt.loading' | t"
-        [level]="2"
-        [loading]="loading()"
-      />
       @if (loading()) {
-        <!-- The page loading above covers the first load. -->
+        <generic-page-loading
+          [title]="'theoretical.attempt.loading' | t"
+          [level]="2"
+          [loading]="true"
+        />
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
@@ -383,7 +473,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
         @if (engineNotice(); as attempt) {
-          <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
+          @if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+            <ng-container [ngTemplateOutlet]="itemsStage" />
+          } @else {
+            <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
+          }
         }
         @if (engineWaitTimedOut() && waitingForEngine()) {
           <generic-callout tone="info" [title]="'theoretical.attempt.engineWait.timeoutTitle' | t">
@@ -413,11 +507,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [answers]="answers()"
               [pet]="pets.pet()"
               [interactive]="!needsModeChoice()"
+              [autopilot]="true"
               [disabled]="!canAnswer() || needsModeChoice()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
+              [keys]="answerKeys()"
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
-              [hasRoadmap]="roadmapLink !== null"
+              [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
               [reward]="reward()"
               [navigation]="view()?.navigation ?? 'FREE'"
@@ -426,47 +522,46 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (current)="arcadeIndex.set($event)"
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
+              [delivery]="delivery()"
               (exit)="submit()"
-              (detail)="openDetail()"
+              (seeResult)="showResultNow()"
               (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
+              <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
+                   the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
                 @if (roadmapLink) {
                   <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
                     {{ 'theoretical.attempt.header.backToRoadmap' | t }}
                   </generic-button>
                 }
-                <ng-container [ngTemplateOutlet]="modeControl" />
+                <ng-container [ngTemplateOutlet]="status" />
+                <!-- Over the scene too the entry items are a button: the detail floats under it. -->
+                <app-attempt-items
+                  [courseId]="entryCourseId()"
+                  [challengeId]="view()?.challengeId ?? null"
+                  [attemptId]="attemptId()"
+                  [settled]="submitted()"
+                />
               </div>
               <div sceneCornerEnd class="scene-controls">
-                <ng-container [ngTemplateOutlet]="status" />
+                <ng-container [ngTemplateOutlet]="modeControl" />
               </div>
-              @if (delivering()) {
-                <div sceneCornerEnd class="scene-delivery">
-                  <ng-container [ngTemplateOutlet]="deliveryStatus" />
-                </div>
-              }
             </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
-            <div #detail class="attempt-detail" tabindex="-1">
-              @if (reward(); as step) {
-                <app-attempt-reward [step]="step" />
-              }
-              <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
-              @if (attempt.items.length > 0) {
-                <div class="detail-actions">
-                  <generic-button variant="primary" (click)="openReview()">
-                    {{ 'theoretical.attempt.result.viewAnswers' | t }}
-                  </generic-button>
-                </div>
-              }
-              @if (dev()) {
-                <generic-button variant="ghost" (click)="restart()">
-                  {{ 'theoretical.attempt.dev.restart' | t }}
-                </generic-button>
+            <div
+              #detail
+              class="attempt-detail"
+              [class.item-recap-open]="showItemRecap()"
+              tabindex="-1"
+            >
+              @if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+                <ng-container [ngTemplateOutlet]="itemsStage" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="attemptOutcome" />
               }
             </div>
           }
@@ -474,34 +569,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           @if (delivery() === 'idle') {
             @if (result(); as attempt) {
               @if (attempt.status !== 'OPEN') {
-                <div #detail class="attempt-detail" tabindex="-1">
-                  <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
-                  @if (attempt.status !== 'GRADED' && reward(); as step) {
-                    <app-attempt-reward [step]="step" />
-                  }
-                  <app-attempt-result
-                    [result]="attempt"
-                    [reward]="reward()"
-                    [questions]="view()?.questions ?? []"
-                    [detail]="showDetail()"
-                    [onTimeLimit]="view()?.onTimeLimit ?? null"
-                  />
-                  @if (attempt.submitted) {
-                    <div class="detail-actions">
-                      <generic-button variant="primary" (click)="openReview()">
-                        {{ 'theoretical.attempt.result.viewAnswers' | t }}
-                      </generic-button>
-                      @if (!showDetail()) {
-                        <generic-button variant="ghost" (click)="openDetail()">
-                          {{ 'theoretical.attempt.result.showDetail' | t }}
-                        </generic-button>
-                      }
-                    </div>
-                  }
-                  @if (dev() && attempt.submitted) {
-                    <generic-button variant="ghost" (click)="restart()">
-                      {{ 'theoretical.attempt.dev.restart' | t }}
-                    </generic-button>
+                <div
+                  #detail
+                  class="attempt-detail"
+                  [class.item-recap-open]="showItemRecap()"
+                  tabindex="-1"
+                >
+                  @if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+                    <ng-container [ngTemplateOutlet]="itemsStage" />
+                  } @else {
+                    <ng-container [ngTemplateOutlet]="attemptOutcome" />
                   }
                 </div>
               }
@@ -596,7 +673,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         <app-presentation-mode-picker
           [(value)]="pendingMode"
           [world]="worlds.world()"
-          [blockedReason]="arcadeBlockedReason()"
+          [pet]="pets.pet()"
         />
         @if (roadmapLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
@@ -642,15 +719,31 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         --walk-ratio: auto;
       }
 
-      /* The switch over the scene: a plate that reads on any backdrop. */
+      /* The controls over the scene: no plate, each one reads on its own. */
       .scene-controls {
         display: flex;
         align-items: center;
         gap: 0.75rem;
-        padding: 0.35rem 0.6rem;
-        border-radius: 0.5rem;
-        background: color-mix(in srgb, var(--tpi-bg) 82%, transparent);
         color: var(--tpi-text);
+      }
+
+      /* The clock first and its eye after it: the eye sits at the right of the clock. */
+      .scene-controls .slot-time {
+        flex-direction: row-reverse;
+        gap: 0.15rem;
+      }
+
+      /* The eye has no surface of its own: a pixel-dark outline lets it read over any sky. */
+      .scene-controls .eye-toggle {
+        color: var(--sign-paper-ink, var(--tpi-text));
+        filter: drop-shadow(0 1px 0 var(--sign-edge, var(--tpi-bg)))
+          drop-shadow(0 0 2px var(--tpi-overlay));
+      }
+
+      /* The small buttons have their own surface, since the scene behind them is a picture. */
+      .scene-controls .help-dot,
+      .scene-controls .mode-switch {
+        background: var(--tpi-bg);
       }
 
       @media (width <= 820px) {
@@ -669,13 +762,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         gap: 1rem;
-        height: calc(
+        /* The room the shell leaves the page; the classic summary takes it as its least height. */
+        --attempt-page-height: calc(
           100dvh - var(--shell-header-height, 3.5rem) - var(--shell-pad-top, 22px) - var(
               --shell-pad-bottom,
               32px
             ) -
             2 * var(--page-pad-block)
         );
+        height: var(--attempt-page-height);
         overflow-y: auto;
         /* Reaching its end does not hand the wheel over to the window. */
         overscroll-behavior: contain;
@@ -685,6 +780,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         grid-template-rows: none;
         gap: 0;
         height: auto;
+        overflow: visible;
+      }
+
+      /*
+       * With the summary of a delivered attempt the page has no scroll of its own: it grows with
+       * its content and the window scrolls, instead of a second scrollbar inside the page. It is at
+       * least as tall as the screen and the detail row takes the free space, so "Ver mis respuestas"
+       * sits on the bottom edge when the content is short.
+       */
+      .attempt-page:not(.wide):has(> .attempt-detail) {
+        grid-template-rows: auto 1fr;
+        /* A little more room between the header's line and the summary card. */
+        gap: var(--space-5);
+        height: auto;
+        min-height: var(--attempt-page-height);
         overflow: visible;
       }
 
@@ -712,6 +822,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         justify-self: start;
       }
 
+      .entry-items {
+        grid-column: 1 / -1;
+      }
+
       .titles {
         min-width: 0;
         text-align: center;
@@ -725,6 +839,22 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         white-space: nowrap;
       }
 
+      /*
+       * Over the summary of a delivered attempt the title is bigger and the two sides take the same
+       * room, so it stays in the middle of the page whatever each side holds. While the student
+       * answers, the header keeps its compact layout, so a long title is not cut sooner.
+       */
+      .attempt-page:has(> .attempt-detail) .challenge-title {
+        /* One point under the h1 size: no token between fs-h2 and fs-h1. */
+        font-size: calc(var(--fs-h1) - 1px);
+      }
+
+      @media (width > 900px) {
+        .attempt-page:has(> .attempt-detail) .attempt-header {
+          grid-template-columns: minmax(auto, 1fr) minmax(0, 2fr) minmax(auto, 1fr);
+        }
+      }
+
       .header-status {
         display: flex;
         flex-wrap: wrap;
@@ -732,17 +862,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         align-items: center;
       }
 
-      /* Over the arcade scene the slots are transparent: the time and the badge flow as before. */
-      .slot-time,
-      .slot-save {
-        display: contents;
-      }
-
       /*
-       * In the classic header each slot keeps its place: the save status goes from "Guardando..." to
-       * "Guardado ..." or to nothing, and the time can be hidden, without moving anything else.
+       * In the classic header and over the arcade scene each slot keeps its place: the save status
+       * goes from "Guardando..." to "Guardado ..." or to nothing, and the time can be hidden,
+       * without moving anything else, so nothing jumps when the view changes.
        */
-      .attempt-header .slot-time {
+      .slot-time {
         display: flex;
         gap: 0.6rem;
         align-items: center;
@@ -750,7 +875,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         font-variant-numeric: tabular-nums;
       }
 
-      .attempt-header .slot-save {
+      .slot-save {
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -902,9 +1027,32 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: none;
       }
 
+      /*
+       * The summary of the challenge starts right under the header and fills what is left of the
+       * page: it takes the second row of the page grid whatever empty element comes before it (the
+       * kept-mounted page loading would otherwise push it down to a third row, leaving a gap), and
+       * the summary inside grows to the bottom, where its actions follow. The room at the end keeps
+       * the pressed button (the kit nudges it down) inside the page: at the bottom edge it would
+       * overflow the page and flash its scrollbar on every click.
+       */
       .attempt-detail {
-        display: grid;
+        display: flex;
+        flex-direction: column;
+        grid-row: 2;
         gap: 1rem;
+        min-height: 0;
+        padding-block-end: 0.25rem;
+      }
+
+      .attempt-detail > app-attempt-summary {
+        flex: 1 1 auto;
+      }
+
+      /* The item recap fills the height left, so its action sits on the bottom edge. */
+      .attempt-detail.item-recap-open {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        align-content: start;
       }
 
       .attempt-detail:focus-visible {
@@ -916,10 +1064,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         padding: 1.5rem;
       }
 
-      .detail-actions {
+      .item-recap-actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
+        justify-content: flex-end;
       }
 
       /*
@@ -949,48 +1096,26 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         font-weight: 600;
       }
 
-      /* The delivery on its way: a paper plane, and then the green tick. */
-      .delivery-stage {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
+      /* The delivery on its way and done: a spinner, then the green tick, in the middle of the page. */
+      .delivery-status {
+        display: grid;
+        min-height: 60vh;
+        place-content: center;
+        justify-items: center;
+        gap: 1rem;
+        text-align: center;
       }
 
-      .delivery-stage p {
+      .delivery-status-message {
+        display: grid;
+        justify-items: center;
+        gap: 1rem;
+      }
+
+      .delivery-status p {
         margin: 0;
-      }
-
-      .plane {
-        flex: none;
-        width: 2.5rem;
-        height: 2.5rem;
-        fill: none;
-        stroke: var(--tpi-primary);
-        stroke-width: 3;
-        stroke-linejoin: round;
-        stroke-linecap: round;
-      }
-
-      @media (prefers-reduced-motion: no-preference) {
-        .plane {
-          animation: fly 0.9s ease-in-out infinite alternate;
-        }
-      }
-
-      @keyframes fly {
-        from {
-          transform: translate(-0.4rem, 0.25rem) rotate(-6deg);
-        }
-
-        to {
-          transform: translate(0.4rem, -0.25rem) rotate(6deg);
-        }
-      }
-
-      /* Over the arcade scene, under its time and save status. */
-      .scene-delivery {
-        margin-top: 0.5rem;
-        max-width: 22rem;
+        color: var(--tpi-text);
+        font-weight: 600;
       }
     `,
   ],
@@ -999,6 +1124,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
   private readonly integrity = inject(IntegrityTelemetryService);
+  private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly accounting = inject(AccountingApiService);
 
   /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
   private readonly syncChannel = inject(SyncChannelService);
@@ -1041,8 +1168,92 @@ export class AttemptPageComponent {
    */
   readonly reward = signal<AttemptSettlementStep | null>(null);
 
-  /** Course of the challenge, read with its world: the account the settlement reads belongs to it. */
-  private worldCourse: string | null = null;
+  /** Course passed by the roadmap when it opened this attempt; needed for remaining item charges. */
+  readonly courseId = signal<string | undefined>(undefined);
+  /**
+   * The cohort whose inventory gives the items their charges, name and sprite: the one the roadmap
+   * opened the attempt with, or else the one Motor names for the attempt (as the settlement does).
+   */
+  private readonly inventoryCourse = computed(() => {
+    const step = this.reward();
+    const motorCourse =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? step.facts?.courseId
+        : null;
+    return this.courseId() ?? motorCourse ?? undefined;
+  });
+  private readonly myItems = this.accounting.myItemsResource(() => this.inventoryCourse());
+  readonly itemSummary = signal<AttemptFeedbackSummary | null>(null);
+  readonly itemSummaryLoading = signal(false);
+  /**
+   * The summary of the items of an attempt delivered before this visit is being read. Apart from
+   * `itemSummaryLoading`, which holds the whole page on the delivery's spinner: a reopened attempt
+   * shows its result at once and only the items column waits.
+   */
+  private readonly reopenedItemsLoading = signal(false);
+  /**
+   * The items column of the summary: the items the attempt consumed, from Motor's summary (the same
+   * read as the recap), drawn with the inventory. Null when that summary is missing or carries no
+   * result, so the column says the items are unknown instead of "none".
+   */
+  readonly attemptItems = computed<AttemptItemsView | null>(() => {
+    if (!this.itemSummary()?.result) return null;
+    const inventory = this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null;
+    return attemptItemsOf(this.itemRecapItems(), inventory);
+  });
+  /** The items column waits for the summary of the items. */
+  readonly attemptItemsLoading = computed(
+    () => this.itemSummaryLoading() || this.reopenedItemsLoading(),
+  );
+  private readonly itemSummaryRequested = signal<string | null>(null);
+  /**
+   * The attempt was finished on this visit (handed in, or closed by the engine at the deadline).
+   * Only then the items recap comes, once: from "Mis respuestas" or a later visit, the summary.
+   */
+  private readonly finishedHere = signal(false);
+  readonly itemSummaryPending = computed(() => {
+    const result = this.result();
+    return (
+      this.finishedHere() &&
+      !!result &&
+      result.status !== 'OPEN' &&
+      !this.dev() &&
+      this.itemSummaryRequested() !== this.attemptId()
+    );
+  });
+  readonly itemRecapItems = computed(() =>
+    itemRecapItems(
+      this.itemSummary(),
+      this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null,
+    ),
+  );
+  /**
+   * While the attempt or its item summary loads, or the delivery is on its way, the page shows only
+   * its title and the spinner: nothing else to press.
+   */
+  readonly preparing = computed(
+    () =>
+      this.loading() || this.itemSummaryLoading() || this.itemSummaryPending() || this.delivering(),
+  );
+  /** The delivery is in and the spinner ran its least: the tick waits only for the item summary. */
+  private readonly deliveryArrived = signal(false);
+  /** The delivery is in and only its items are awaited: the student may skip that wait. */
+  readonly waitingForItems = computed(
+    () =>
+      this.deliveryArrived() &&
+      this.delivery() === 'sending' &&
+      (this.itemSummaryLoading() || this.itemSummaryPending()),
+  );
+  /** The read of the item summary on its way, so skipping the wait can drop it. */
+  private itemSummaryRequest: Subscription | null = null;
+  /** The student left the items recap for the summary of the attempt. */
+  private readonly recapSeen = signal(false);
+  /** With items, the attempt's page first is their recap; "Ver resumen" goes on from it. */
+  readonly showItemRecap = computed(
+    () => this.finishedHere() && !this.recapSeen() && this.itemRecapItems().length > 0,
+  );
+
+  readonly attemptClosed = computed(() => (this.result()?.status ?? 'OPEN') !== 'OPEN');
 
   /** Current answers, by question version. */
   readonly answers = signal<Record<number, unknown>>({});
@@ -1129,11 +1340,12 @@ export class AttemptPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
-  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+  readonly courseCohortId = computed(() => this.entryCourseId());
 
   private readonly crumbCourse = rxResource({
     params: () => this.courseCohortId() ?? undefined,
@@ -1157,7 +1369,7 @@ export class AttemptPageComponent {
       }
       crumbs.push({
         label: this.i18n.t('myAttempts.title'),
-        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+        path: `/courses/${encodeURIComponent(courseId)}/progress/attempts`,
       });
       return crumbs;
     }
@@ -1167,25 +1379,52 @@ export class AttemptPageComponent {
   private readonly route = inject(ActivatedRoute);
 
   /**
-   * Unit the attempt was opened from, when the entry point provided it: the attempt then offers a
-   * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
+   * Where the attempt offers to go back in the roadmap, from what its entry point provided. Null
+   * when the origin is unknown.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  get roadmapLink(): readonly string[] | UrlTree | null {
+    return attemptRoadmapLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Returns to the unit (roadmap world) the challenge was opened from. */
+  /**
+   * Course the attempt was opened from, when the entry point provided it. Read from the route as it
+   * changes: moving to another attempt keeps this page and may change its query.
+   */
+  protected readonly entryCourseId = toSignal(
+    this.route.queryParamMap.pipe(map(query => query.get('courseId'))),
+    { requireSync: true },
+  );
+
+  /** The course the attempt belongs to: where a finished attempt goes back to. */
+  protected readonly courseLink = computed(() => {
+    const courseId = this.entryCourseId();
+    return courseId ? `/courses/${encodeURIComponent(courseId)}/general` : null;
+  });
+
+  /** "Mis intentos": the course's list when the attempt came from a course, or else the student's own. */
+  protected readonly attemptsLink = computed(() => {
+    const courseId = this.entryCourseId();
+    return courseId ? `/courses/${encodeURIComponent(courseId)}/my-attempts` : '/attempts';
+  });
+
+  /** The course's list opens filtered on this challenge. */
+  protected readonly attemptsQuery = computed(() => {
+    const challengeId = this.view()?.challengeId;
+    return this.entryCourseId() && challengeId ? { challengeId } : null;
+  });
+
+  /** Returns to the place of the roadmap the attempt came from. */
   backToRoadmap(): void {
     const link = this.roadmapLink;
-    if (link) void this.router.navigate(link);
+    if (link instanceof UrlTree) void this.router.navigateByUrl(link);
+    else if (link) void this.router.navigate(link);
   }
 
-  /** Leaves a delivered arcade attempt: to the unit it started from, or home when it is unknown. */
+  /** Leaves a delivered arcade attempt: to its course, or home when it is unknown. */
   leaveDelivered(): void {
-    if (this.roadmapLink) {
-      this.backToRoadmap();
+    const courseLink = this.courseLink();
+    if (courseLink) {
+      void this.router.navigateByUrl(courseLink);
     } else {
       void this.router.navigate(['/dashboard']);
     }
@@ -1213,6 +1452,33 @@ export class AttemptPageComponent {
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
+  /**
+   * The key of each question by its version, once the attempt is graded in full: the arcade review
+   * marks the right options with it. Null until the review answers with the keys revealed.
+   */
+  readonly answerKeys = signal<Record<number, unknown> | null>(null);
+
+  /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
+  private loadAnswerKeys(): void {
+    if (this.answerKeys() !== null) return;
+    this.attempts
+      .review(this.attemptId())
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: review => {
+          if (!review.answersRevealed) return;
+          const keys: Record<number, unknown> = {};
+          for (const question of review.questions) {
+            if (question.correctAnswer != null)
+              keys[question.itemVersionId] = question.correctAnswer;
+          }
+          this.answerKeys.set(keys);
+        },
+        // Without the keys the review still opens, just without the marks.
+        error: () => undefined,
+      });
+  }
+
   /** Whether the arcade view is offered at all (HU97). */
   private readonly arcadeEnabled = inject(ARCADE_ENABLED);
 
@@ -1234,38 +1500,20 @@ export class AttemptPageComponent {
     () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
   );
 
-  /**
-   * Why the arcade is not offered for this quiz: one of its questions is long or has code, so only
-   * the classic view can answer it (D-D). Null when the arcade is offered or not enabled at all.
-   */
-  readonly arcadeBlockedReason = computed<string | null>(() => {
-    this.i18n.lang();
-    const questions = this.view()?.questions ?? [];
-    if (!this.arcadeEnabled || questions.every(question => isArcadeCompatible(question))) {
-      return null;
-    }
-    return this.i18n.t('presentationMode.arcadeBlocked');
-  });
-
-  /** The two views of the mode control, in the language of the page (HU97, D-D). */
+  /** The two views of the mode control, in the language of the page (HU97). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    const blocked = this.arcadeBlockedReason() !== null;
     return [
       { value: 'CLASSIC', label: this.i18n.t('theoretical.attempt.modeSwitch.classic') },
       {
         value: 'ARCADE',
         label: this.i18n.t('theoretical.attempt.modeSwitch.arcade'),
-        disabled: blocked,
       },
     ];
   });
 
-  /** Whether the walkway is shown: the student picked the arcade view and the quiz allows it (HU97). */
-  readonly arcade = computed(
-    () =>
-      this.arcadeEnabled && this.arcadeBlockedReason() === null && this.chosenMode() === 'ARCADE',
-  );
+  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
+  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
 
   /**
    * Whether the page is drawn as the arcade: when the student plays it and, while they still choose,
@@ -1356,6 +1604,7 @@ export class AttemptPageComponent {
    * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
+    if (this.arcade()) return null;
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
@@ -1397,13 +1646,14 @@ export class AttemptPageComponent {
   /** Status badge text. */
   readonly saveLabel = computed(() => {
     this.i18n.lang();
+    const savedAt = this.savedAt();
     switch (this.saveState()) {
       case 'pending':
       case 'saving':
         return this.i18n.t('theoretical.attempt.save.saving');
       case 'saved':
         return this.i18n.t('theoretical.attempt.save.saved', {
-          time: new Date(this.savedAt() ?? '').toLocaleTimeString(this.i18n.lang()),
+          time: savedAt ? this.regionalFormat.timeWithSeconds(savedAt) : '',
         });
       case 'error':
         return this.i18n.t('theoretical.attempt.save.failed');
@@ -1452,6 +1702,52 @@ export class AttemptPageComponent {
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
+    });
+    effect(() => {
+      const result = this.result();
+      const attemptId = this.attemptId();
+      if (
+        !this.finishedHere() ||
+        !result ||
+        result.status === 'OPEN' ||
+        this.dev() ||
+        this.itemSummaryRequested() === attemptId
+      ) {
+        return;
+      }
+      this.itemSummaryRequested.set(attemptId);
+      this.itemSummaryLoading.set(true);
+      untracked(
+        () =>
+          // error-toast-exempt: the items recap is extra; without it the result shows as usual.
+          (this.itemSummaryRequest = this.nodeFeedback
+            .settledSummary(attemptId)
+            .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: summary => {
+                this.itemSummary.set(summary);
+                this.itemSummaryLoading.set(false);
+                // The charges left changed with the settlement: read them again.
+                if (this.inventoryCourse()) this.myItems.reload();
+              },
+              error: () => {
+                this.itemSummary.set(null);
+                this.itemSummaryLoading.set(false);
+              },
+            })),
+      );
+    });
+    // The green tick comes once the delivery is in and its item summary too, so what follows it
+    // (the items, or the result) is ready the moment the tick goes.
+    effect(() => {
+      if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
+      if (this.itemSummaryLoading() || this.itemSummaryPending()) return;
+      untracked(() => this.tickWhenReady());
+    });
+    effect(() => {
+      if (this.arcade() && this.result()?.status === 'GRADED') {
+        untracked(() => this.loadAnswerKeys());
+      }
     });
     // The picker opens with the focus on its marked option; the kit's modal puts it on the dialog
     // first, so this waits one tick for the kit to finish.
@@ -1609,6 +1905,7 @@ export class AttemptPageComponent {
    * runs out with the attempt still open, the page says so instead of waiting forever.
    */
   private awaitEngineClosure(): void {
+    this.finishedHere.set(true);
     const attemptId = this.attemptId();
     this.integrity.flushOnExit();
     const epoch = this.attemptEpoch;
@@ -1822,7 +2119,15 @@ export class AttemptPageComponent {
    */
   openReview(): void {
     this.delivery.set('idle');
-    void this.router.navigate(['review'], { relativeTo: this.route });
+    // The review's way back returns here, with the attempt's own origin.
+    const query = this.route.snapshot.queryParamMap;
+    void this.router.navigate(['review'], {
+      relativeTo: this.route,
+      queryParams: {
+        courseId: query.get('courseId'),
+        sectionId: query.get('sectionId'),
+      },
+    });
   }
 
   /**
@@ -1833,6 +2138,12 @@ export class AttemptPageComponent {
     this.showDetail.set(true);
     this.delivery.set('idle');
     this.revealDetail();
+  }
+
+  /** Leaves the items recap for the summary of the attempt: the grade and its detail. */
+  openSummary(): void {
+    this.recapSeen.set(true);
+    this.openDetail();
   }
 
   /** Scrolls the result in the page into view and moves the focus to it, once it is rendered. */
@@ -1881,6 +2192,7 @@ export class AttemptPageComponent {
     const attemptId = this.attemptId();
     this.submitting.set(true);
     this.submitError.set(null);
+    this.finishedHere.set(true);
     clearTimeout(this.timer);
     this.delivery.set('sending');
     this.sendingSince = Date.now();
@@ -1948,32 +2260,97 @@ export class AttemptPageComponent {
    * Starts the settlement of a delivery: what the attempt changed in the student's account, read
    * from Motor and Accounting. It runs in the background, so the grade shows whatever it answers.
    * @param attemptId the delivered attempt
+   * @param reopened  set when the page opened on it after it was delivered (an old one is read
+   *                  once), with the delivery time that tells whether it is recent
    */
-  private startReward(attemptId: string): void {
+  private startReward(
+    attemptId: string,
+    reopened: { deliveredAt: string | null } | null = null,
+  ): void {
     const challengeId = this.view()?.challengeId;
-    const courseId = this.worldCourse;
-    if (!challengeId || !courseId) return;
+    if (!challengeId) return;
+    // Accounting keeps one account per cohort: the one the roadmap opened the attempt with
+    // (`?courseId=`), or else the one Motor names for the attempt. The course of roadmap's world is
+    // another id, for which Accounting answers 404, so it is never used here.
     this.settlement
-      .settle(courseId, challengeId, attemptId)
+      .settle(
+        this.entryCourseId(),
+        challengeId,
+        attemptId,
+        reopened ? { reopened: true, deliveredAt: reopened.deliveredAt } : { reopened: false },
+      )
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe(step => this.reward.set(step));
   }
 
   /**
-   * The delivery arrived: the plane keeps flying a moment if it was too fast to see, then the
-   * green tick shows, and then the result. Under reduced motion there is no wait before the tick.
-   * Before the arcade's tour back the tick stays longer, so "Ver resultado" can be pressed.
+   * Reads the items of an attempt that was already delivered when the page opened, for the items
+   * column of its summary: there is no recap on a later visit, so nothing else reads them. Moments
+   * after the delivery (a reload) Accounting may still be settling it, so this waits as the recap
+   * does; an older one is read once, since `settledSummary` would wait the whole window for an item
+   * that was simply kept. Quiet: without it the column says the items are unknown.
+   * @param attemptId   the delivered attempt
+   * @param deliveredAt when the theoretical service says it was delivered
+   */
+  private loadReopenedItems(attemptId: string, deliveredAt: string | null): void {
+    this.reopenedItemsLoading.set(true);
+    // The items column is extra: on a failure it says the items are unknown, so no toast.
+    const summary$ = isRecentDelivery(deliveryInstant(deliveredAt, null))
+      ? // error-toast-exempt: the column says the items are unknown.
+        this.nodeFeedback.settledSummary(attemptId)
+      : // error-toast-exempt: the column says the items are unknown.
+        this.nodeFeedback.summary(attemptId, { quiet: true });
+    summary$
+      .pipe(
+        takeUntil(this.attemptChanged),
+        takeUntilDestroyed(this.destroyRef),
+        // Also when the read is cut (the student restarts or moves to another attempt meanwhile):
+        // the column must never stay on "loading".
+        finalize(() => this.reopenedItemsLoading.set(false)),
+      )
+      .subscribe({
+        next: summary => this.itemSummary.set(summary),
+        error: () => this.itemSummary.set(null),
+      });
+  }
+
+  /**
+   * The delivery arrived: the spinner keeps turning a moment if it was too fast to see, and until
+   * the item summary is in (see the constructor), then the green tick shows, and then what comes
+   * next on its own. Under reduced motion there is no wait before the tick.
    */
   private finishSending(): void {
     const wait = this.prefersReducedMotion()
       ? 0
       : Math.max(0, MIN_SENDING_MS - (Date.now() - this.sendingSince));
-    const sentMs = this.arcadeTourNext() ? ARCADE_SENT_MS : SENT_MS;
     clearTimeout(this.phaseTimer);
     this.phaseTimer = setTimeout(() => {
-      this.delivery.set('sent');
-      this.phaseTimer = setTimeout(() => this.showResultNow(), sentMs);
+      this.deliveryArrived.set(true);
+      this.tickWhenReady();
     }, wait);
+  }
+
+  /**
+   * The student does not wait for the items any longer: their read is dropped and the result
+   * comes without their recap. The charges left show in the inventory once Accounting settles.
+   */
+  skipItemWait(): void {
+    if (!this.waitingForItems()) return;
+    this.itemSummaryRequest?.unsubscribe();
+    this.itemSummaryRequest = null;
+    this.itemSummaryRequested.set(this.attemptId());
+    this.itemSummary.set(null);
+    this.itemSummaryLoading.set(false);
+  }
+
+  /** Shows the green tick once the delivery is in and its item summary too, then moves on. */
+  private tickWhenReady(): void {
+    if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
+    if (this.itemSummaryLoading() || this.itemSummaryPending()) return;
+    this.deliveryArrived.set(false);
+    this.delivery.set('sent');
+    clearTimeout(this.phaseTimer);
+    this.phaseTimer = setTimeout(() => this.showResultNow(), SENT_MS);
   }
 
   /**
@@ -1982,6 +2359,7 @@ export class AttemptPageComponent {
    */
   showResultNow(): void {
     clearTimeout(this.phaseTimer);
+    this.deliveryArrived.set(false);
     const tourNext = this.arcadeTourNext();
     this.delivery.set('idle');
     if (!tourNext) {
@@ -2004,6 +2382,7 @@ export class AttemptPageComponent {
     this.attemptEpoch++;
     this.attemptChanged.next();
     this.reward.set(null);
+    this.reopenedItemsLoading.set(false);
     if (this.integrityOn) {
       this.integrityOn = false;
       this.integrity.stop();
@@ -2017,6 +2396,14 @@ export class AttemptPageComponent {
     this.sendingSince = 0;
     this.view.set(null);
     this.result.set(null);
+    this.courseId.set(this.route.snapshot.queryParamMap.get('courseId') ?? undefined);
+    this.itemSummary.set(null);
+    this.itemSummaryLoading.set(false);
+    this.itemSummaryRequested.set(null);
+    this.finishedHere.set(false);
+    this.deliveryArrived.set(false);
+    this.recapSeen.set(false);
+    this.answerKeys.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);
@@ -2068,6 +2455,17 @@ export class AttemptPageComponent {
             this.integrity.stop();
           } else {
             this.startIntegrity(attemptId);
+          }
+          // A delivered attempt the student comes back to shows its rewards again, and its items
+          // for the summary. Neither waits for roadmap: the settlement takes the cohort of the
+          // route or Motor's. The delivery of this page reads them itself instead, never both.
+          // Other closings (no answers, late, expired) have none.
+          if (
+            result.submitted &&
+            (result.status === 'GRADED' || result.status === 'UNDER_REVIEW')
+          ) {
+            this.startReward(attemptId, { deliveredAt: result.submittedAt });
+            this.loadReopenedItems(attemptId, result.submittedAt);
           }
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
@@ -2135,7 +2533,6 @@ export class AttemptPageComponent {
     this.worlds
       .resolve(challengeId)
       .pipe(
-        tap(courseId => (this.worldCourse = courseId)),
         switchMap(courseId => this.pets.load(courseId)),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),

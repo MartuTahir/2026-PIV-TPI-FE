@@ -11,6 +11,7 @@ import {
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TechnologyIconComponent } from '../technology-icon/technology-icon.component';
+import { TechnologyBlockCode } from '../../data-access/selection-compatibility';
 import { TechnologyKind, TechnologyOption } from '../../data-access/technology-selection.models';
 
 export interface TechnologyToggle {
@@ -72,9 +73,9 @@ export interface TechnologyToggle {
         [attr.data-kind]="option.kind"
         [class.selected]="isSelected(option)"
         [class.unavailable]="isBlocked(option)"
-        [class.excluded]="isExcluded(option)"
+        [class.excluded]="isExcluded(option) || isSelectionBlocked(option)"
         [attr.aria-pressed]="isSelected(option)"
-        [attr.aria-disabled]="isBlocked(option) || isExcluded(option)"
+        [attr.aria-disabled]="isBlocked(option) || isExcluded(option) || isSelectionBlocked(option)"
         [attr.aria-describedby]="feedbackId"
         (focus)="focusedId.set(option.id)"
         (click)="pick(option)"
@@ -244,6 +245,12 @@ export class TechnologySelectorComponent {
   readonly disabled = input(false);
   readonly single = input(false);
   readonly unavailable = input<readonly string[]>([]);
+  /**
+   * Why each technology contradicts the current pick (one that stands alone, a persistence the
+   * chosen stack does not carry). The card stays visible, disabled, with that reason: the pick
+   * made first wins instead of being replaced silently.
+   */
+  readonly blocked = input<Readonly<Record<string, TechnologyBlockCode | null>>>({});
   readonly toggled = output<TechnologyToggle>();
   private readonly i18n = inject(I18nPort);
   protected readonly focusedId = signal<string | null>(null);
@@ -269,8 +276,12 @@ export class TechnologySelectorComponent {
   protected readonly feedback = computed(() => {
     const option = this.options().find(entry => entry.id === this.focusedId());
     if (!option) return '';
+    if (this.sqlNeedsJava(option)) return this.i18n.t('technologySelector.sqlNeedsJava');
+    if (option.kind === 'neutral' && this.hasJava() && !this.h2Option())
+      return this.i18n.t('technologySelector.notOffered');
     if (this.isBlocked(option)) return this.reasonText(this.targetOf(option));
     if (this.isExcluded(option)) return this.i18n.t('technologySelector.sqlExclusive');
+    if (this.isSelectionBlocked(option)) return this.blockText(option);
     if (option.kind === 'persistence' && !this.hasJava())
       return this.i18n.t('technologySelector.h2NeedsJava');
     if (option.kind === 'persistence' || this.withJavaProject(option))
@@ -280,7 +291,8 @@ export class TechnologySelectorComponent {
   });
   protected pick(option: TechnologyOption): void {
     this.focusedId.set(option.id);
-    if (this.isBlocked(option) || this.isExcluded(option)) return;
+    if (this.isBlocked(option) || this.isExcluded(option) || this.isSelectionBlocked(option))
+      return;
     const checked = !this.isSelected(option);
     const id = checked ? this.targetOf(option).id : this.selectedIdOf(option);
     this.toggled.emit({ id, checked });
@@ -292,6 +304,10 @@ export class TechnologySelectorComponent {
   protected isExcluded(option: TechnologyOption): boolean {
     const sql = this.sqlOption();
     return !!sql && !isDatabaseKind(option.kind) && this.selection().includes(sql.id);
+  }
+  /** Whether the current pick leaves no room for this entry, whatever the modality: C#, H2. */
+  protected isSelectionBlocked(option: TechnologyOption): boolean {
+    return this.blocked()[this.targetOf(option).id] != null;
   }
   protected displayName(option: TechnologyOption): string {
     if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlName');
@@ -309,6 +325,8 @@ export class TechnologySelectorComponent {
     return this.i18n.t(`technologySelector.kind.${option.kind}`);
   }
   protected isBlocked(option: TechnologyOption): boolean {
+    if (this.sqlNeedsJava(option)) return true;
+    if (option.kind === 'neutral' && this.hasJava() && !this.h2Option()) return true;
     const id = this.targetOf(option).id;
     return (
       (this.reasons()[id] != null || this.unavailable().includes(id)) && !this.isSelected(option)
@@ -337,11 +355,27 @@ export class TechnologySelectorComponent {
       option => option.language === 'JAVA' && this.selection().includes(option.id),
     );
   }
+  private sqlNeedsJava(option: TechnologyOption): boolean {
+    return (
+      option.kind === 'neutral' &&
+      !this.single() &&
+      !this.selection().includes(option.id) &&
+      this.selection().length > 0 &&
+      !this.hasJava()
+    );
+  }
   private reasonText(option: TechnologyOption): string {
     const reason = this.reasons()[option.id];
     this.i18n.lang();
     if (reason == null) return this.i18n.t('technologySelector.unavailable');
     return reason || this.i18n.t('technologySelector.notOffered');
+  }
+  /** Why the current pick leaves no room for the entry, in words. */
+  private blockText(option: TechnologyOption): string {
+    const code = this.blocked()[this.targetOf(option).id];
+    if (!code) return '';
+    const key = `technologySelector.blocks.${code}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : this.i18n.t('technologySelector.unavailable');
   }
 }
 function isDatabaseKind(kind: TechnologyKind): boolean {

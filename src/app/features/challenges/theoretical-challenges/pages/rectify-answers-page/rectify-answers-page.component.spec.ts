@@ -12,7 +12,6 @@ import {
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
-import { ChallengesService } from '../../../data-access/challenges.service';
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -31,6 +30,7 @@ import {
   BulkRectifyResponse,
   CorrectionSuggestion,
   SettledCorrectionAnswer,
+  SettledVersion,
 } from '../../data-access/settled-corrections.models';
 import {
   BulkRectifyPartialFailure,
@@ -96,20 +96,13 @@ describe('RectifyAnswersPageComponent', () => {
   const historyValue = signal<CorrectionHistoryEntry[]>([]);
   const historyLoading = signal(false);
   const historyError = signal<unknown>(undefined);
-  const catalogValue = signal({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
-  const versionsValue = signal([
-    { versionNumber: 1, contentReference: 'old-content' },
-    { versionNumber: 2, contentReference: 'content-1' },
+  const versionsValue = signal<SettledVersion[]>([
+    { contentId: 'content-1', versionNumber: 2, attempts: 3 },
+    { contentId: 'old-content', versionNumber: 1, attempts: 1 },
   ]);
   const contentLoading = signal(false);
   const contentError = signal<unknown>(undefined);
   const contentReload = vi.fn();
-  const catalogResource = {
-    value: catalogValue,
-    isLoading: contentLoading,
-    error: contentError,
-    reload: contentReload,
-  };
   const versionsResource = {
     value: versionsValue,
     isLoading: contentLoading,
@@ -131,16 +124,19 @@ describe('RectifyAnswersPageComponent', () => {
       error: historyError,
       reload: historyReload,
     })),
+    versions: vi.fn(
+      (_challengeId: () => string | undefined, _cohortId: () => string | undefined) =>
+        versionsResource,
+    ),
     settle: vi.fn(),
     bulkRectify: vi.fn(),
   };
   beforeEach(() => {
     vi.clearAllMocks();
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
-    catalogValue.set({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
     versionsValue.set([
-      { versionNumber: 1, contentReference: 'old-content' },
-      { versionNumber: 2, contentReference: 'content-1' },
+      { contentId: 'content-1', versionNumber: 2, attempts: 3 },
+      { contentId: 'old-content', versionNumber: 1, attempts: 1 },
     ]);
     contentLoading.set(false);
     contentError.set(undefined);
@@ -182,13 +178,6 @@ describe('RectifyAnswersPageComponent', () => {
             cohort: signal({ id: 'cohort-1' }),
             canWrite: signal(true),
             loadCohort: vi.fn(),
-          },
-        },
-        {
-          provide: ChallengesService,
-          useValue: {
-            getChallengeResource: (): typeof catalogResource => catalogResource,
-            getChallengeVersionsResource: (): typeof versionsResource => versionsResource,
           },
         },
         {
@@ -251,17 +240,18 @@ describe('RectifyAnswersPageComponent', () => {
       .queryAll(By.directive(GenericSelect))
       .map(element => element.componentInstance as GenericSelect);
     expect(selects.map(select => select.label())).toEqual([
+      'Versión',
       'Pregunta',
       'Resultado',
       'Quién puso la nota',
       'Estado',
     ]);
-    expect(selects.map(select => select.value())).toEqual(['7', 'partial', 'AI', '']);
-    expect(selects[3].options().map(option => option.label)).toEqual([
+    expect(selects.map(select => select.value())).toEqual(['content-1', '7', 'partial', 'AI', '']);
+    expect(selects[4].options().map(option => option.label)).toEqual([
       'Sin apelación',
       'Con apelación',
     ]);
-    expect(selects[0].options().map(option => option.label)).toEqual([
+    expect(selects[1].options().map(option => option.label)).toEqual([
       'Todas las preguntas',
       'Pregunta 3: Explique herencia (4)',
       'Pregunta 2: Explique herencia (1)',
@@ -306,9 +296,9 @@ describe('RectifyAnswersPageComponent', () => {
       .queryAll(By.directive(GenericSelect))
       .map(element => element.componentInstance as GenericSelect);
     for (const [index, next, expected] of [
-      [0, '', { question: null, result: 'partial', graded_by: 'AI' }],
-      [1, 'failed', { question: '7', result: 'failed', graded_by: 'AI' }],
-      [2, 'TEACHER', { question: '7', result: 'partial', graded_by: 'TEACHER' }],
+      [1, '', { question: null, result: 'partial', graded_by: 'AI' }],
+      [2, 'failed', { question: '7', result: 'failed', graded_by: 'AI' }],
+      [3, 'TEACHER', { question: '7', result: 'partial', graded_by: 'TEACHER' }],
     ] as const) {
       selects[index].value.set(next);
       expect(navigate).toHaveBeenLastCalledWith([], {
@@ -325,7 +315,7 @@ describe('RectifyAnswersPageComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const status = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
-      .map(element => element.componentInstance as GenericSelect)[3];
+      .map(element => element.componentInstance as GenericSelect)[4];
 
     status.value.set('appealed');
 
@@ -377,12 +367,14 @@ describe('RectifyAnswersPageComponent', () => {
         }),
       },
     });
-    versionsValue.set([{ versionNumber: 1, contentReference: 'old-content' }]);
+    versionsValue.set([]);
     // Entra como lo abre el seguimiento: con el curso y sin estado.
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Este desafío no tiene un cuestionario asociado.');
+    expect(host.textContent).toContain(
+      'Ninguna versión del cuestionario tiene intentos en este curso.',
+    );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const selects = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
@@ -395,7 +387,9 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('[data-appeal="ap-old"]')).not.toBeNull();
-    expect(host.textContent).not.toContain('Este desafío no tiene un cuestionario asociado.');
+    expect(host.textContent).not.toContain(
+      'Ninguna versión del cuestionario tiene intentos en este curso.',
+    );
   });
 
   it('ignora parámetros inválidos y reacciona al historial de navegación', () => {
@@ -440,16 +434,48 @@ describe('RectifyAnswersPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(statement.trim());
   });
 
-  it('resuelve content_id por la versión vigente y no toma el contenido anterior', () => {
+  it('pide las versiones con intentos por curso y arranca por la más nueva', () => {
     const fixture = render();
+    expect(service.versions.mock.calls[0]?.[0]()).toBe('challenge-1');
+    expect(service.versions.mock.calls[0]?.[1]()).toBe('cohort-1');
     expect(fixture.componentInstance.contentId()).toBe('content-1');
     expect(service.resource.mock.calls[0]?.[0]()).toBe('content-1');
-    versionsValue.set([{ versionNumber: 1, contentReference: 'old-content' }]);
+    expect(fixture.componentInstance.versionOptions().map(option => option.label)).toEqual([
+      'Versión 2 (3 intentos)',
+      'Versión 1 (1 intentos)',
+    ]);
+    versionsValue.set([]);
     fixture.detectChanges();
     expect(fixture.componentInstance.contentId()).toBeUndefined();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Este desafío no tiene un cuestionario asociado.',
+      'Ninguna versión del cuestionario tiene intentos en este curso.',
     );
+  });
+
+  it('elige una versión anterior por el enlace y al cambiarla limpia los filtros de respuestas', () => {
+    queryParams.next(
+      convertToParamMap({ cohortId: 'cohort-1', version: 'old-content', question: '7' }),
+    );
+    const fixture = render();
+    expect(fixture.componentInstance.contentId()).toBe('old-content');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentInstance.setVersion('content-1');
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({
+      version: 'content-1',
+      question: null,
+      result: null,
+      graded_by: null,
+    });
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', version: 'otra' }));
+    expect(fixture.componentInstance.contentId()).toBe('content-1');
+  });
+
+  it('deja los cinco filtros en su lugar, deshabilitados, mientras carga', () => {
+    contentLoading.set(true);
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.filters generic-select')).toHaveLength(5);
+    expect(host.querySelector('.loading generic-spinner')).not.toBeNull();
+    contentLoading.set(false);
   });
 
   it('muestra carga y error del contenido con un reintento propio', () => {
@@ -463,9 +489,9 @@ describe('RectifyAnswersPageComponent', () => {
       'No se pudo cargar el cuestionario',
     );
     (fixture.nativeElement as HTMLElement)
-      .querySelector('app-error-state generic-button')
+      .querySelector('generic-callout generic-button')
       ?.dispatchEvent(new Event('click'));
-    expect(contentReload).toHaveBeenCalledTimes(2);
+    expect(contentReload).toHaveBeenCalledOnce();
   });
 
   it('muestra el puntaje sugerido de IA en su escala, incluso cero, sin confundirlo con score', () => {
@@ -655,8 +681,8 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.textContent).toContain('Sin respuestas para rectificar');
     error.set(new Error('Error de red'));
     fixture.detectChanges();
-    expect(host.querySelector('app-error-state')).not.toBeNull();
-    host.querySelector('app-error-state generic-button')?.dispatchEvent(new Event('click'));
+    expect(host.querySelector('generic-callout')).not.toBeNull();
+    host.querySelector('generic-callout generic-button')?.dispatchEvent(new Event('click'));
     expect(reload).toHaveBeenCalledOnce();
   });
 

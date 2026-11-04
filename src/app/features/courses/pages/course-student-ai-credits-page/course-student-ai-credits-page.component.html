@@ -24,6 +24,18 @@
     <generic-button actions variant="secondary" (click)="refresh()">
       {{ 'courseAiCredits.refresh' | t }}
     </generic-button>
+    <!-- The administration lives on the Credits list: it opens there with this student chosen. -->
+    @if (context.canWrite() && context.cohortId(); as cohort) {
+      <a
+        actions
+        genericButton
+        variant="primary"
+        [routerLink]="['/courses', cohort, 'ai-consumption', 'credits']"
+        [queryParams]="{ student: context.studentId() }"
+      >
+        {{ 'courseAiCredits.students.charge' | t }}
+      </a>
+    }
   </app-course-tab-header>
   @if (!context.aiEnabled()) {
     <generic-empty-state
@@ -92,12 +104,24 @@
         </generic-callout>
       }
       @if (detail.error(); as error) {
-        <app-error-state
-          [title]="'aiCredits.errors.title' | t"
-          [description]="errorMessage(error)"
-          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-          (retry)="detail.reload()"
-        />
+        @if (displayed()) {
+          <!-- A refresh failed but the figures on screen are still the last ones read. -->
+          <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+            <p>{{ errorMessage(error) }}</p>
+            @if (canRetry(error)) {
+              <generic-button action variant="ghost" size="sm" (click)="detail.reload()">
+                {{ 'aiCredits.retry' | t }}
+              </generic-button>
+            }
+          </generic-callout>
+        } @else {
+          <app-error-state
+            [title]="'aiCredits.errors.title' | t"
+            [description]="errorMessage(error)"
+            [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+            (retry)="detail.reload()"
+          />
+        }
       }
       @if (displayed(); as data) {
         <app-course-credit-financial
@@ -116,10 +140,7 @@
           />
         }
         <p>
-          {{
-            'aiCredits.asOf'
-              | t: { date: (data.asOf | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale()) ?? '' }
-          }}
+          {{ 'aiCredits.asOf' | t: { date: (data.asOf | appDateTime) ?? '' } }}
         </p>
       } @else if (detail.isLoading()) {
         <generic-skeleton variant="card" aria-hidden="true" />

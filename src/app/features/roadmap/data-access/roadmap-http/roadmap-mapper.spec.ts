@@ -444,6 +444,11 @@ describe('roadmap-mapper', () => {
     expect(toBackendNodePatchBody({ iconKey: 'generic_medal' })).toEqual({
       iconKey: 'GENERIC_MEDAL',
     });
+    // The assistants of a node travel in the same PATCH: an empty list is «none» and `null` gives
+    // the challenge's own back, so both have to reach the body.
+    expect(toBackendNodePatchBody({ aiRoles: ['TUTOR'] })).toEqual({ aiRoles: ['TUTOR'] });
+    expect(toBackendNodePatchBody({ aiRoles: [] })).toEqual({ aiRoles: [] });
+    expect(toBackendNodePatchBody({ aiRoles: null })).toEqual({ aiRoles: null });
   });
 
   it('builds create and PATCH bodies with the editor fields (T-41.2)', () => {
@@ -1141,6 +1146,19 @@ describe('unit rules with a minimum XP (HU-58)', () => {
 
     expect(section.rule).toEqual({ op: 'AND', operands: [], minXp: 300 });
     expect(section.prerequisiteSectionIds).toBeUndefined();
+  });
+
+  it('retains typed node leaves in a flat section rule after reload', () => {
+    const rule = {
+      op: 'OR' as const,
+      operands: [
+        { elementId: 'n-1', elementType: 'NODE' as const },
+        { elementId: 's-1', elementType: 'SECTION' as const },
+      ],
+    };
+    const section = backendSectionToSection({ ...unit, rule });
+    expect(section.rule).toEqual(rule);
+    expect(section.prerequisiteSectionIds).toEqual(['s-1']);
   });
 
   it('keeps a flat rule as mode + units only, without a tree', () => {

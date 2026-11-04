@@ -1,16 +1,20 @@
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -33,9 +37,13 @@ import {
   GenericPopover,
   GenericSkeleton,
   GenericStatusIcon,
+  GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -70,6 +78,7 @@ import {
   FunctionDraft,
   isGraderUnassigned,
   isModerationUnassigned,
+  holds,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -87,6 +96,34 @@ import {
   EvaluatorState,
   LlmFunctionCardComponent,
 } from '../../ui/llm-function-card/llm-function-card.component';
+
+const VIEW_KEY = 'tpi.view.admin.llmModels';
+const CHAT_MODERATION_ID = 'CHAT_MODERATION';
+
+/** A card of the screen: a function, or the chat moderator (no spec). */
+interface PanelItem {
+  readonly id: string;
+  readonly spec: FunctionSpec | null;
+}
+
+const orderKey = (scope: string): string => `tpi.order.admin.llmModels.${scope}`;
+
+function savedView(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+function savedOrder(scope: string): readonly string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(orderKey(scope)) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Whether an optional function's card can show: hidden until the first answer and when the read
@@ -124,6 +161,8 @@ interface OpenFunctionChat {
 @Component({
   selector: 'app-llm-functions-panel',
   imports: [
+    CdkDrag,
+    CdkDropList,
     ChatModerationCardComponent,
     GenericButton,
     GenericCallout,
@@ -131,6 +170,8 @@ interface OpenFunctionChat {
     GenericSkeleton,
     GenericPopover,
     GenericStatusIcon,
+    GenericTitle,
+    GenericViewToggle,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -139,6 +180,7 @@ interface OpenFunctionChat {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  private readonly format = inject(RegionalFormatService);
   readonly introHelpOpen = signal(false);
 
   private readonly providers = inject(LlmProvidersService);
@@ -149,6 +191,8 @@ export class LlmFunctionsPanelComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly permissions = inject(PermissionsService);
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
@@ -161,6 +205,8 @@ export class LlmFunctionsPanelComponent {
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The page title on the Backoffice screen; a section under the host page title in a course. */
+  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
    * practical grader and authoring show only while llm-service knows them: globally they are read,
@@ -173,6 +219,30 @@ export class LlmFunctionsPanelComponent {
   readonly chatModerationBefore = computed<LlmFunction>(() =>
     this.functions().some(fn => fn.key === 'PRACTICAL_GRADER') ? 'PRACTICAL_GRADER' : 'EMBEDDING',
   );
+  /** Cards or list, kept in this browser like the other Backoffice lists. */
+  readonly view = signal<ViewMode>(savedView());
+  /** The ids of the cards in the order the person left them, kept per scope in this browser. */
+  private readonly order = linkedSignal<readonly string[]>(() => savedOrder(this.scope().kind));
+  /**
+   * The cards of the screen in the order the person chose: the chat moderator is one more card.
+   * What has no saved place yet keeps its default one, after the ones that have.
+   */
+  readonly items = computed<readonly PanelItem[]>(() => {
+    const before = this.chatModerationBefore();
+    const defaults: PanelItem[] = [];
+    for (const spec of this.functions()) {
+      if (!this.isCourse() && spec.key === before) {
+        defaults.push({ id: CHAT_MODERATION_ID, spec: null });
+      }
+      defaults.push({ id: spec.key, spec });
+    }
+    const order = this.order();
+    const rank = (item: PanelItem): number => {
+      const index = order.indexOf(item.id);
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return [...defaults].sort((a, b) => rank(a) - rank(b));
+  });
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
@@ -507,9 +577,7 @@ export class LlmFunctionsPanelComponent {
     const assignment = this.assignmentOf(fn);
     const principal = assignment?.principalModelDeploymentId ?? null;
     // Without a principal there is nothing in use; a discovered model has no deployment id either.
-    const choice = principal
-      ? this.choices().find(item => item.deploymentId === principal)
-      : undefined;
+    const choice = principal ? this.choices().find(item => holds(item, principal)) : undefined;
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
@@ -879,6 +947,59 @@ export class LlmFunctionsPanelComponent {
       });
   }
 
+  /** @param mode cards or list */
+  setView(mode: ViewMode): void {
+    this.view.set(mode);
+    try {
+      localStorage.setItem(VIEW_KEY, mode);
+    } catch {
+      // The view is only a convenience: without storage it lasts until the page is reloaded.
+    }
+  }
+
+  /** @param event a card dropped in its new place */
+  drop(event: CdkDragDrop<unknown>): void {
+    this.reorder(event.previousIndex, event.currentIndex);
+  }
+
+  /**
+   * Keyboard alternative to dragging: the handle of a card moves it one place and keeps the focus.
+   *
+   * @param index the place of the card now
+   * @param offset -1 to move it earlier, 1 later
+   */
+  moveCard(index: number, offset: -1 | 1): void {
+    const id = this.items()[index]?.id;
+    if (!id) {
+      return;
+    }
+    this.reorder(index, index + offset);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-item="${id}"] .card-handle`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private reorder(from: number, to: number): void {
+    const ids = this.items().map(item => item.id);
+    if (from === to || to < 0 || to >= ids.length) {
+      return;
+    }
+    moveItemInArray(ids, from, to);
+    // Cards that are hidden right now keep the place they had, after the visible ones.
+    const hidden = this.order().filter(id => !ids.includes(id));
+    const next = [...ids, ...hidden];
+    this.order.set(next);
+    try {
+      localStorage.setItem(orderKey(this.scope().kind), JSON.stringify(next));
+    } catch {
+      // The order is only a convenience: without storage it lasts until the page is reloaded.
+    }
+  }
+
   /** Retry after the screen failed to load. */
   retry(): void {
     this.cards.reload();
@@ -918,7 +1039,7 @@ export class LlmFunctionsPanelComponent {
     if (!assignment.assignedAt) {
       return '';
     }
-    const when = formatDate(assignment.assignedAt, 'dd/MM/yyyy', this.i18n.locale());
+    const when = this.format.date(assignment.assignedAt);
     const mine = assignment.assignedByUserId === this.auth.currentUser()?.id;
     return this.i18n.t(
       mine ? 'admin.llm.functions.assignedByMe' : 'admin.llm.functions.assignedByOther',
@@ -986,7 +1107,7 @@ export class LlmFunctionsPanelComponent {
     if (!deploymentId) {
       return null;
     }
-    return this.choices().find(choice => choice.deploymentId === deploymentId)?.ref ?? null;
+    return this.choices().find(choice => holds(choice, deploymentId))?.ref ?? null;
   }
 
   /** Deployment ids of the picked models, registering the ones that are only discovered. */
@@ -1030,7 +1151,7 @@ export class LlmFunctionsPanelComponent {
             candidate.candidateSlot !== null &&
             candidate.candidateSlot !== undefined &&
             candidate.state !== DISABLED_EVALUATOR_STATE &&
-            (candidate.id === choice.deploymentId ||
+            (choice.deploymentIds.includes(candidate.id) ||
               (candidate.credentialId === choice.credentialId &&
                 candidate.modelId === choice.modelId)),
         );

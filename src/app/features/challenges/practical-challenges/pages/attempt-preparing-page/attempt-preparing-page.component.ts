@@ -105,7 +105,9 @@ import {
             <generic-button
               #retryButton
               action
-              [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
+              [variant]="
+                current.gitLinkRequired || current.retryIsSecondary ? 'secondary' : 'primary'
+              "
               size="sm"
               (click)="retry()"
               data-testid="preparing-retry"
@@ -114,6 +116,11 @@ import {
             </generic-button>
           </generic-callout>
         } @else {
+          @if (current.aiAllowed === false) {
+            <generic-callout tone="info" [title]="'attemptPreparing.aiUnavailableTitle' | t">
+              <p>{{ 'attemptPreparing.aiUnavailableBody' | t }}</p>
+            </generic-callout>
+          }
           <app-launch-flow state="preparing" />
         }
 
