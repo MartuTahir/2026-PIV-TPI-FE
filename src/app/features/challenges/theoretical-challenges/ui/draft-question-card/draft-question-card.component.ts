@@ -9,6 +9,7 @@ import {
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -253,7 +254,7 @@ export type DraftQuestionAction =
               </ul>
             }
             <div class="actions">
-              <generic-button variant="ghost" size="sm" (click)="cancelEdit()">
+              <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelEdit()">
                 {{ 'theoretical.draftQuestion.cancel' | t }}
               </generic-button>
               <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEdit()">
@@ -793,7 +794,17 @@ export class DraftQuestionCardComponent {
     Array.from({ length: this.shape().options }, (_, i) => i),
   );
 
-  protected readonly editing = signal(false);
+  /** Whether the last "Guardar" of the edition was sent; the page answers by updating `question`. */
+  private readonly editSent = signal(false);
+  /**
+   * Whether the edition is open. A sent edition stays open, with its text, until the page gives
+   * back the saved question: a failed save keeps what the professor wrote so they can retry.
+   */
+  protected readonly editing = linkedSignal<DraftQuestion, boolean>({
+    source: this.question,
+    computation: (_question, previous) =>
+      (previous?.value ?? false) && !untracked(() => this.editSent()),
+  });
   /** Whether the discard confirmation is open; discarding keeps the question out of the bank. */
   protected readonly confirmingDiscard = signal(false);
 
@@ -909,10 +920,12 @@ export class DraftQuestionCardComponent {
   protected startEdit(): void {
     this.draft.set(editOf(this.question()));
     this.triedToSave.set(false);
+    this.editSent.set(false);
     this.editing.set(true);
   }
 
   protected cancelEdit(): void {
+    this.editSent.set(false);
     this.editing.set(false);
   }
 
@@ -921,7 +934,8 @@ export class DraftQuestionCardComponent {
     if (this.editErrors().length > 0) {
       return;
     }
+    // It closes when the saved question comes back (see `editing`), not before the page answers.
+    this.editSent.set(true);
     this.action.emit({ kind: 'edit', edit: toQuestionEdit(this.question().type, this.draft()) });
-    this.editing.set(false);
   }
 }
