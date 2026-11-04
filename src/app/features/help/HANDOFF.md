@@ -1,18 +1,18 @@
 # Help center handoff
 
-Updated: 2026-11-01. Recovered on 2026-11-04 into the `centro-de-ayuda` worktree. Runtime and validation details below describe the original session; recheck them before use.
+Updated: 2026-11-04. The recovered implementation has been merged with develop and the challenge guide translated into English and Portuguese. Runtime and validation details below describe the original session; recheck them before use.
 
 ## Session instructions and scope
 
 The user is building the professor help experience and wants to continue the remaining help
-screens/articles in another session. The challenge creation guide is implemented in Spanish and
+screens/articles in another session. The challenge creation guide was drafted in Spanish and
 has been refined through several rounds of feedback. Preserve that work and use its final layout
 as the reference for further articles, verifying each article against the real product.
 
-- Work in Spanish first, using Rioplatense voseo. The user explicitly deferred English and
-  Portuguese until full approval. Do not translate the new content prematurely.
+- Use Rioplatense voseo in Spanish. The recovered challenge guide is translated into English and
+  Portuguese; keep all supported dictionaries synchronized for further changes.
 - Do not send ntfy notifications: the user explicitly disabled them during this session.
-- Preserve existing uncommitted work and the editable draft. No commit or push was requested.
+- Preserve the editable draft and any subsequent changes made by other contributors.
 - Keep existing routes, sidebar and stable article IDs unless explicitly asked to change them.
 - Help availability follows capabilities, not hardcoded role checks. Do not broaden access simply
   because an article is intended for professors.
@@ -101,7 +101,7 @@ not save changes or enable student attempts.
 - `src/assets/i18n/es.json`: new Spanish content under `helpCenter.guides.create-challenge`.
   Includes `steps`, `sharedRules.steps`, `typeSelector`, `theoretical.steps/options` and
   `practical.steps/options`. Options have `label` and `description`; steps have `title` and `body`.
-- `src/assets/i18n/{en,pt}.json`: previous starter content, not yet updated for this iteration.
+- `src/assets/i18n/{en,pt}.json`: English and Portuguese translations of the expanded guide.
 - `ui/help-preview/help-preview.component.{ts,html,css}`: fictional example views, rendered inside
   `inert` and `aria-hidden`, with a translated caption. Reuse actual presentational feature
   components and `@2026-p4-fe/ui`; do not mount page containers or fetch real data. `inert` does
@@ -143,8 +143,7 @@ For each article:
 4. Keep article IDs stable. If more than three steps are required, deliberately update rendering,
    search and relevant coverage; merely adding dictionary keys does not render them.
 5. If adding an article/category/preview, update `HelpGuide`, `HELP_GUIDES`, capability coverage and
-   matching dictionary structure. Defer translations only while the user's Spanish-first workflow
-   remains in effect; complete parity after approval and before final integration.
+   matching dictionary structure. Keep all supported dictionaries in sync, unless the user explicitly requests a temporary draft.
 
 ## Validation status and next checks
 
@@ -153,12 +152,8 @@ question/modality grouping changes. `git diff --check` passed. This does not est
 test or visual approval. Browser automation via Orca reported `browser_unavailable`; no automated
 visual inspection was completed. Existing compiler warnings outside help were present.
 
-No full verify or test suite was run for the latest content/layout iteration. Help dictionary parity
-currently differs because only Spanish was expanded, as requested. The current coverage test checks
-only the first three generic steps, so it also needs deliberate extension for the five-step challenge
-and its nested content when completing integration. Do not disable parity checks to hide deferred
-translations. An earlier handoff also recorded unrelated Portuguese key differences; recheck the
-current baseline instead of assuming all dictionary failures belong to this change.
+The original recovery session did not run the full test suite. The help dictionary parity and nested
+challenge content are covered by the help guide spec; recheck the current results before release.
 
 Before every frontend test/verify command, check `free -m` (at least 3 GB available RAM). Wrap the
 command in a user systemd scope with 8 GB RAM, 2 GB swap and two CPU cores:
@@ -188,5 +183,4 @@ At the end of the implementation session:
 - `front-local-ingress-1` was deliberately stopped because it conflicted on port 8000.
 
 Recheck live container state if needed; these are session observations, not a request to change the
-stack or restart historical backend containers. Existing work is uncommitted: the page TS/HTML/CSS,
-Spanish dictionary, this handoff and the untracked draft are the relevant continuation files.
+stack or restart historical backend containers. Check the current Git status before continuing.

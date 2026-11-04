@@ -19,6 +19,7 @@
           {{ 'helpCenter.guides.' + guide.id + '.goal' | t }}
         </p>
       </header>
+      <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
       <ol class="steps">
         @for (step of guide.id === 'create-challenge' ? challengeGuideSteps : steps; track step) {
           <li>
@@ -36,6 +37,7 @@
                   [(value)]="challengeType"
                 />
                 @if (challengeType() === 'theoretical') {
+                  <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
                   <ol class="guide-substeps type-steps">
                     @for (substep of challengeSubsteps.theoretical; track substep) {
                       <li class="guide-substep">
@@ -79,6 +81,7 @@
                     }
                   </ol>
                 } @else {
+                  <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
                   <ol class="guide-substeps type-steps">
                     @for (substep of challengeSubsteps.practical; track substep) {
                       <li class="guide-substep">

@@ -60,6 +60,27 @@ describe('help guide translations', () => {
     expect(keys(pt.helpCenter).sort()).toEqual(keys(es.helpCenter).sort());
   });
 
+  it('provides every expanded challenge step, rule and option in every language', () => {
+    for (const dictionary of [es.helpCenter, en.helpCenter, pt.helpCenter]) {
+      const translated = new Set(keys(dictionary));
+      const prefix = '.guides.create-challenge';
+      for (const [section, count, fields] of [
+        ['steps', 5, ['title', 'body']],
+        ['sharedRules.steps', 8, ['title', 'body']],
+        ['theoretical.steps', 4, ['title', 'body']],
+        ['practical.steps', 7, ['title', 'body']],
+        ['theoretical.options', 8, ['label', 'description']],
+        ['practical.options', 4, ['label', 'description']],
+      ] as const) {
+        for (let index = 0; index < count; index++) {
+          for (const field of fields) {
+            expect(translated.has(`${prefix}.${section}.${index}.${field}`)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   it('provides every guide and step referenced by the catalog', () => {
     for (const dictionary of [es.helpCenter, en.helpCenter, pt.helpCenter]) {
       const translated = new Set(keys(dictionary));
