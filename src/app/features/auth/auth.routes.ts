@@ -31,7 +31,6 @@ export const AUTH_ROUTES: Routes = [
     children: [
       {
         path: 'login',
-
         title: authTitle('auth.login.title'),
         canActivate: [rootAuthNamespaceGuard, guestGuard],
         loadComponent: () =>
@@ -41,7 +40,6 @@ export const AUTH_ROUTES: Routes = [
         // guestGuard only checks for a session. Being mid-login is enforced by the
         // page itself, which sends people back to /login without a pending challenge.
         path: 'verify-code',
-
         title: authTitle('auth.verify.title'),
         canActivate: [rootAuthNamespaceGuard, guestGuard],
         loadComponent: () =>
@@ -53,7 +51,6 @@ export const AUTH_ROUTES: Routes = [
         // No session guard: an unusable public reset link must still offer recovery when a
         // session is open.
         path: 'forgot-password',
-
         title: authTitle('auth.passwordReset.title'),
         canActivate: [rootAuthNamespaceGuard],
         loadComponent: () =>
@@ -66,7 +63,6 @@ export const AUTH_ROUTES: Routes = [
         // `/staff-invitation#token=`. No guestGuard: a session must not drop the fragment
         // before the page reads it.
         path: 'staff-invitation',
-
         title: authTitle('auth.staffInvitation.title'),
         data: { authWide: true },
         loadComponent: () =>
@@ -119,7 +115,6 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'resend-activation',
-
     title: authTitle('auth.resendActivation.title'),
     canActivate: [rootAuthNamespaceGuard, guestGuard],
     loadComponent: () =>
@@ -140,14 +135,12 @@ export const AUTH_ROUTES: Routes = [
   // the backend emails first.
   {
     path: 'activate',
-
     title: authTitle('auth.activate.title'),
     loadComponent: () =>
       import('./pages/activate-page/activate-page.component').then(m => m.ActivatePageComponent),
   },
   {
     path: 'reset',
-
     title: authTitle('auth.resetPassword.title'),
     loadComponent: () =>
       import('./pages/reset-password-page/reset-password-page.component').then(
@@ -156,7 +149,6 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'secondary-email',
-
     title: authTitle('auth.secondaryEmailLink.title'),
     loadComponent: () =>
       import('./pages/secondary-email-page/secondary-email-page.component').then(
@@ -174,7 +166,6 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'change-password',
-
     title: authTitle('auth.changePassword.title'),
     canActivate: [authGuard],
     loadComponent: () =>
@@ -184,7 +175,6 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'accept-terms',
-
     title: authTitle('auth.acceptTerms.title'),
     canActivate: [authGuard],
     loadComponent: () =>
@@ -198,7 +188,6 @@ export const AUTH_ROUTES: Routes = [
 export const PLATFORM_AUTH_ROUTES: Routes = [
   {
     path: 'login',
-
     title: authTitle('auth.login.title'),
     resolve: { organization: organizationBrandResolver },
     loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
@@ -214,7 +203,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
   },
   {
     path: 'verify-code',
-
     title: authTitle('auth.verify.title'),
     resolve: { organization: organizationBrandResolver },
     loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
@@ -233,7 +221,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
   {
     // Like the organization route: recovery stays reachable with an open session.
     path: 'forgot-password',
-
     title: authTitle('auth.passwordReset.title'),
     resolve: { organization: organizationBrandResolver },
     loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
@@ -252,7 +239,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     // `/platform/staff-invitation#token=`: the mail that invites a platform account. No guard, like
     // the organization one: a session would build a redirect URL without the fragment.
     path: 'staff-invitation',
-
     title: authTitle('auth.staffInvitation.title'),
     resolve: { organization: organizationBrandResolver },
     loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
@@ -270,7 +256,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
   },
   {
     path: 'resend-activation',
-
     title: authTitle('auth.resendActivation.title'),
     canActivate: [guestGuard],
     loadComponent: () =>
@@ -280,7 +265,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
   },
   {
     path: 'reset',
-
     title: authTitle('auth.resetPassword.title'),
     loadComponent: () =>
       import('./pages/reset-password-page/reset-password-page.component').then(
@@ -297,7 +281,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
   },
   {
     path: 'change-password',
-
     title: authTitle('auth.changePassword.title'),
     canActivate: [authGuard],
     loadComponent: () =>
@@ -307,7 +290,6 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
   },
   {
     path: 'accept-terms',
-
     title: authTitle('auth.acceptTerms.title'),
     canActivate: [authGuard],
     loadComponent: () =>
