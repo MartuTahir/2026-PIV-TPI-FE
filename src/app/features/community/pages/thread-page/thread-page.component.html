@@ -499,6 +499,29 @@
                             }
                           </div>
                         </div>
+
+                        @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
+                          <div class="answer-header-actions">
+                            @if (canReport(answer.authorUserId) && !answer.isHidden) {
+                              <app-community-report-button
+                                [cohortId]="cohortId()"
+                                targetType="ANSWER"
+                                [targetId]="answer.id"
+                                [author]="answer.author.displayName ?? null"
+                              />
+                            }
+                            @if (getAnswerMenuItems(answer).length > 0) {
+                              <generic-dropdown
+                                [id]="'answer-actions-dropdown-' + answer.id"
+                                align="right"
+                                [iconOnly]="true"
+                                [label]="'community.thread.actions.answerLabel' | t"
+                                [items]="getAnswerMenuItems(answer)"
+                                (itemSelect)="onAnswerMenuSelect(answer, $event)"
+                              />
+                            }
+                          </div>
+                        }
                       </header>
                     }
 
@@ -695,24 +718,6 @@
                               }}
                             </span>
                           </button>
-                        }
-                        @if (canReport(answer.authorUserId) && !answer.isHidden) {
-                          <app-community-report-button
-                            [cohortId]="cohortId()"
-                            targetType="ANSWER"
-                            [targetId]="answer.id"
-                            [author]="answer.author.displayName ?? null"
-                          />
-                        }
-                        @if (getAnswerMenuItems(answer).length > 0) {
-                          <generic-dropdown
-                            [id]="'answer-actions-dropdown-' + answer.id"
-                            align="right"
-                            [iconOnly]="true"
-                            [label]="'community.thread.actions.answerLabel' | t"
-                            [items]="getAnswerMenuItems(answer)"
-                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
-                          />
                         }
                       </div>
                     </footer>

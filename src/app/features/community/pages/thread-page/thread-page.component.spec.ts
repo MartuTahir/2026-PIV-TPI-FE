@@ -3420,12 +3420,12 @@ describe('ThreadPageComponent', () => {
       expect(reportButtons()).toHaveLength(0);
     });
 
-    it('keeps the report action next to the answer actions menu', async () => {
+    it('keeps the report action next to the answer actions menu in the answer header', async () => {
       store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
       await render();
 
       const actions = (fixture.nativeElement as HTMLElement).querySelector(
-        '#answer-answer-1 .answer-actions-bar',
+        '#answer-answer-1 .answer-header-actions',
       );
       expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
       expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
@@ -4318,6 +4318,122 @@ describe('ThreadPageComponent', () => {
       emit(build());
 
       expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+  });
+
+  describe('answer actions in the header', () => {
+    const asProfessor = (): void =>
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+
+    const create = (post: PostDetail = mockPost): void => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+    };
+
+    const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
+      create(post);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const answerOf = (host: HTMLElement): Element => host.querySelector('#answer-answer-1')!;
+
+    it('puts the answer menu in the header and not in the footer', async () => {
+      asProfessor();
+      const answer = answerOf(await render());
+
+      expect(
+        answer.querySelector('.answer-header #answer-actions-dropdown-answer-1'),
+      ).not.toBeNull();
+      expect(answer.querySelector('.answer-actions-bar generic-dropdown')).toBeNull();
+    });
+
+    it('puts the report button next to the menu in the header group', async () => {
+      asProfessor();
+      const answer = answerOf(await render());
+      const group = answer.querySelector('.answer-header .answer-header-actions');
+
+      expect(group?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(group?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(answer.querySelector('.answer-actions-bar app-community-report-button')).toBeNull();
+    });
+
+    it('leaves only the comment button and the accept action in the footer of an accepted answer', async () => {
+      const accepted: PostDetail = {
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isAccepted: true }],
+      };
+      const answer = answerOf(await render(accepted));
+      const footer = answer.querySelector('.answer-actions-bar')!;
+
+      expect(footer.querySelector('app-comment-button')).not.toBeNull();
+      expect(footer.querySelectorAll('.actions-right button')).toHaveLength(1);
+      expect(footer.querySelector('generic-dropdown')).toBeNull();
+      expect(footer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('renders no menu when the answer has no menu items', async () => {
+      asProfessor();
+      create();
+      vi.spyOn(component, 'getAnswerMenuItems').mockReturnValue([]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const answer = answerOf(fixture.nativeElement as HTMLElement);
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('.answer-header app-community-report-button')).not.toBeNull();
+    });
+
+    it('moves nothing to the header of an answer hidden from the viewer', async () => {
+      asProfessor();
+      const answer = answerOf(
+        await render({
+          ...mockPost,
+          answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown: null }],
+        }),
+      );
+
+      expect(answer.querySelector('.answer-header')).toBeNull();
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('renders no header actions for a deleted answer', async () => {
+      asProfessor();
+      const host = await render({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isDeleted: true }],
+      });
+
+      expect(host.querySelector('#answer-answer-1')).toBeNull();
+      expect(host.querySelector('#answer-actions-dropdown-answer-1')).toBeNull();
+      expect(host.querySelector('.answer-header-actions')).toBeNull();
+    });
+
+    it('hides the menu and the report button while the answer is being edited', async () => {
+      asProfessor();
+      const host = await render();
+      expect(answerOf(host).querySelector('.answer-header generic-dropdown')).not.toBeNull();
+
+      component.startEditAnswer(mockPost.answers[0]);
+      fixture.detectChanges();
+
+      const answer = answerOf(host);
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('keeps the group of the question header', async () => {
+      asProfessor();
+      const host = await render();
+      const group = host.querySelector('.thread-header-actions');
+
+      expect(group?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(group?.querySelector('#post-actions-dropdown')).not.toBeNull();
     });
   });
 });
