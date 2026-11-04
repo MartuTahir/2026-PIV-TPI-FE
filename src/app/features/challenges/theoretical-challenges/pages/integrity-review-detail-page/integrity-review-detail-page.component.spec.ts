@@ -348,6 +348,20 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(text).toContain('No pudimos cargar el detalle de este intento');
   });
 
+  it('shows the retry button inside the error state and reads the detail again', () => {
+    failed.set(true);
+    fixture.detectChanges();
+
+    const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'generic-empty-state button',
+    );
+    expect(retry).not.toBeNull();
+    reload.mockClear();
+    retry!.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
