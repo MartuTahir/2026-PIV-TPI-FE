@@ -7,19 +7,22 @@ import {
   periodDays,
   todayIsoDate,
 } from '../../../utils/date-range.util';
-import { SURVEY_GROUP_BY, hasSurveyMetric } from './survey-metrics';
+import { COHORT_GROUP_BY, hasCohortMetric } from './cohort-metrics';
 
-/** Errors of the survey rules; their wording lives only in the dictionaries. */
-export type SurveyConfigError =
-  | 'SURVEY_RISK_DISTRIBUTION_CONFLICT'
-  | 'SURVEY_GROUPING_NOT_ALLOWED'
-  | 'SURVEY_RISK_FILTER_NOT_ALLOWED';
+/**
+ * Errors of the cohort rules (survey metrics and promotion and dropout rates); their wording
+ * lives only in the dictionaries.
+ */
+export type CohortConfigError =
+  | 'COHORT_RISK_DISTRIBUTION_CONFLICT'
+  | 'COHORT_GROUPING_NOT_ALLOWED'
+  | 'COHORT_RISK_FILTER_NOT_ALLOWED';
 
 /** Reasons a report definition cannot be run, checked before calling the backend. */
 export type ReportConfigError =
   | 'NO_METRICS'
   | 'RISK_LEVEL_REQUIRED'
-  | SurveyConfigError
+  | CohortConfigError
   | 'PERIOD_MISSING'
   | 'PERIOD_REVERSED'
   | 'PERIOD_FUTURE'
@@ -27,11 +30,11 @@ export type ReportConfigError =
   | 'PERIOD_TOO_LONG';
 
 /**
- * Message shown to the user for each validation error that existed before the survey rules.
- * The survey errors have no entry: read their text through REPORT_CONFIG_ERROR_KEYS.
+ * Message shown to the user for each validation error that existed before the cohort rules.
+ * The cohort errors have no entry: read their text through REPORT_CONFIG_ERROR_KEYS.
  */
 export const REPORT_CONFIG_ERROR_MESSAGES: Record<
-  Exclude<ReportConfigError, SurveyConfigError>,
+  Exclude<ReportConfigError, CohortConfigError>,
   string
 > = {
   NO_METRICS: 'Elegí al menos una métrica.',
@@ -48,10 +51,10 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<
 export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
   NO_METRICS: 'admin.reportBuilder.validation.noMetrics',
   RISK_LEVEL_REQUIRED: 'admin.reportBuilder.validation.riskLevelRequired',
-  SURVEY_RISK_DISTRIBUTION_CONFLICT:
-    'admin.reportBuilder.validation.surveyRiskDistributionConflict',
-  SURVEY_GROUPING_NOT_ALLOWED: 'admin.reportBuilder.validation.surveyGroupingNotAllowed',
-  SURVEY_RISK_FILTER_NOT_ALLOWED: 'admin.reportBuilder.validation.surveyRiskFilterNotAllowed',
+  COHORT_RISK_DISTRIBUTION_CONFLICT:
+    'admin.reportBuilder.validation.cohortRiskDistributionConflict',
+  COHORT_GROUPING_NOT_ALLOWED: 'admin.reportBuilder.validation.cohortGroupingNotAllowed',
+  COHORT_RISK_FILTER_NOT_ALLOWED: 'admin.reportBuilder.validation.cohortRiskFilterNotAllowed',
   PERIOD_MISSING: 'admin.reportBuilder.validation.periodMissing',
   PERIOD_REVERSED: 'admin.reportBuilder.validation.periodReversed',
   PERIOD_FUTURE: 'admin.reportBuilder.validation.periodFuture',
@@ -65,9 +68,9 @@ export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
  * minimum and maximum lengths configured through SYS-05. The engine answers
  * 422 when the configured period bounds are exceeded.
  * RISK_DISTRIBUTION only makes sense split by risk level, so it requires that
- * dimension. The survey metrics can only be grouped by course and never filtered by risk
- * level, which also rules out combining them with RISK_DISTRIBUTION; the rest of the
- * metric x dimension matrix is not checked here.
+ * dimension. The cohort metrics (survey, promotion and dropout) can only be grouped by course
+ * and never filtered by risk level, which also rules out combining them with
+ * RISK_DISTRIBUTION; the rest of the metric x dimension matrix is not checked here.
  *
  * @param config report definition built in the form
  * @param today current date, `yyyy-MM-dd`; defaults to the browser's local today
@@ -83,20 +86,20 @@ export function validateReportConfig(
   if (config.metrics.length === 0) {
     errors.push('NO_METRICS');
   }
-  const surveyMetrics = hasSurveyMetric(config.metrics);
+  const cohortMetrics = hasCohortMetric(config.metrics);
   if (config.metrics.includes('RISK_DISTRIBUTION')) {
-    // With a survey metric the risk level grouping cannot be fixed, so the pair is the error.
-    if (surveyMetrics) {
-      errors.push('SURVEY_RISK_DISTRIBUTION_CONFLICT');
+    // With a cohort metric the risk level grouping cannot be fixed, so the pair is the error.
+    if (cohortMetrics) {
+      errors.push('COHORT_RISK_DISTRIBUTION_CONFLICT');
     } else if (!config.groupBy.includes('RISK_LEVEL')) {
       errors.push('RISK_LEVEL_REQUIRED');
     }
   }
-  if (surveyMetrics && config.groupBy.some(dimension => dimension !== SURVEY_GROUP_BY)) {
-    errors.push('SURVEY_GROUPING_NOT_ALLOWED');
+  if (cohortMetrics && config.groupBy.some(dimension => dimension !== COHORT_GROUP_BY)) {
+    errors.push('COHORT_GROUPING_NOT_ALLOWED');
   }
-  if (surveyMetrics && config.riskLevels.length > 0) {
-    errors.push('SURVEY_RISK_FILTER_NOT_ALLOWED');
+  if (cohortMetrics && config.riskLevels.length > 0) {
+    errors.push('COHORT_RISK_FILTER_NOT_ALLOWED');
   }
   if (!config.from || !config.to) {
     errors.push('PERIOD_MISSING');
