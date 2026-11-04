@@ -19,7 +19,6 @@ import {
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ALERTS_POLL_INTERVAL_MS, AlertsPageComponent } from './alerts-page.component';
-import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
   readonly thresholdsSignal: WritableSignal<AlertThreshold[]> = signal<AlertThreshold[]>([
@@ -861,74 +860,6 @@ describe('AlertsPageComponent', () => {
     expect(labels()).toEqual(['Nueva alerta']);
   });
 
-  it('openNewItem_whenTriggered_opensChooserWithoutOpeningForms', () => {
-    // GIVEN
-    expect(component.isNewItemOpen()).toBe(false);
-
-    // WHEN
-    component.openNewItem();
-    fixture.detectChanges();
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(true);
-    expect(component.isManualAlertOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(false);
-  });
-
-  it('startNewItem_whenThresholdChosen_swapsChooserForThresholdForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.startNewItem('threshold');
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(true);
-    expect(component.selectedThreshold()).toBeNull();
-    expect(component.activeTab()).toBe('thresholds');
-    expect(component.isManualAlertOpen()).toBe(false);
-  });
-
-  it('startNewItem_whenAlertChosen_swapsChooserForManualAlertForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.startNewItem('alert');
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isManualAlertOpen()).toBe(true);
-    expect(component.isModalOpen()).toBe(false);
-  });
-
-  it('startNewItem_whenInvalidKindProvided_doesNotOpenAnyForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.startNewItem('invalid' as unknown as NewAlertItemKind);
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isManualAlertOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(false);
-  });
-
-  it('closeNewItem_whenInvoked_closesChooserAndOpensNoForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.closeNewItem();
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isManualAlertOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(false);
-  });
-
   describe('manual alert (#11865)', () => {
     const request: ManualAlertRequest = {
       courseId: 'c-1',
@@ -941,7 +872,7 @@ describe('AlertsPageComponent', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
     function openDrawer(): void {
-      component.startNewItem('alert');
+      component.openManualAlert();
       fixture.detectChanges();
     }
 

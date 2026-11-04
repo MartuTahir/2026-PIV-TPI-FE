@@ -135,12 +135,6 @@
     (cancelled)="cancelDeleteAlert()"
   />
 
-  <app-new-alert-item-drawer
-    [open]="isNewItemOpen()"
-    (chosen)="startNewItem($event)"
-    (closed)="closeNewItem()"
-  />
-
   <!-- A manual alert (#11865): a notice the admin writes, with no threshold behind it. -->
   <app-manual-alert-drawer
     [open]="isManualAlertOpen()"
