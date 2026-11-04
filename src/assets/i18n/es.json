@@ -9858,6 +9858,7 @@
         "focusHint": "Opcional. Hasta {{ max }} caracteres.",
         "materialHint": "Elegí de 1 a {{ max }} documentos. Si no indicás páginas, se usa el documento completo.",
         "sending": "Enviando pedido…",
+        "updateTemplate": "Actualizar el texto para copiar",
         "generate": "Generar preguntas",
         "pages": "{{ count }} páginas",
         "onePage": "1 página",
@@ -35484,9 +35485,15 @@
       "who": {
         "manual": "Yo, a mano",
         "manualHint": "Escribís cada conversación y su puntaje.",
-        "ai": "IA de la plataforma",
-        "aiHint": "Propone conversaciones a partir de los niveles. Vos las revisás."
+        "platform": "IA de la plataforma",
+        "platformHint": "La IA de la plataforma propone las conversaciones. Vos las revisás.",
+        "external": "Con IA externa",
+        "externalHint": "Copiás un texto en la IA que uses y pegás su respuesta. Vos la revisás."
       },
+      "promptLabel": "Qué casos querés",
+      "statementLabel": "Enunciado del desafío (opcional)",
+      "generate": "Generar casos",
+      "generating": "Generando casos…",
       "notYet": "Todavía no disponible: el servidor aún no guarda casos de prueba nuevos para una rúbrica que ya existe.",
       "defaultName": "Casos de {{ name }} · v{{ version }} · {{ date }}",
       "nameLabel": "Nombre de los casos",
