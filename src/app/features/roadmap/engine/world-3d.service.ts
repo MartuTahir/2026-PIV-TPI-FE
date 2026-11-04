@@ -75,9 +75,8 @@ import { buildPortal, portalLabel, type PortalState } from './zone-portal';
 import {
   TOWER_MARK_MODELS,
   TOWER_MARK_MODELS_BY_STATE,
-  CONTENT_MARK_UNIT,
   HALO_SHARE,
-  TOWER_MARK_UNIT,
+  MARK_UNIT,
   createTowerMark,
   footprintOutline,
   tintTower,
@@ -750,9 +749,9 @@ export class World3dService {
       half: number;
       /** Height of the floating symbol, clear of the node's own icon. */
       signY: number;
-      /** Smallest mark unit: a content node gets smaller marks than a tower. */
+      /** Size of one mark unit: the same for a tower and for a content node. */
       unit: number;
-      /** A content node has a fixed small size and its props stand clear of the building. */
+      /** A content node: its halo follows its base only, a tower's follows its roofs too. */
       content: boolean;
       model: THREE.Object3D;
     }
@@ -2672,7 +2671,7 @@ export class World3dService {
           rotY: m.rotY,
           half: Math.max(size.x, size.z) / 2,
           signY: box.max.y + 1.5,
-          unit: TOWER_MARK_UNIT * this.sx,
+          unit: MARK_UNIT * this.sx,
           content: false,
           model: g,
         });
@@ -2784,7 +2783,7 @@ export class World3dService {
         rotY: g.rotation.y,
         half: Math.max(annexSize.x, annexSize.z) / 2,
         signY: Math.max(annexBox.max.y + 1.5, iconY + 1),
-        unit: CONTENT_MARK_UNIT * this.sx,
+        unit: MARK_UNIT * this.sx,
         content: true,
         model: g,
       });
@@ -5040,9 +5039,9 @@ export class World3dService {
         this.nodeMarkStates.get(id) !== state ||
         this.nodeMarks.has(id);
       if (!models || stale) continue;
-      const unit = spot.content ? spot.unit : Math.max(spot.unit, spot.half);
+      const unit = spot.unit;
       // The halo follows the silhouette of the node, always outside of it. Sizes come from the tile
-      // width, so a chest (small mark unit) gets the same line as a tower.
+      // width, so every node gets the same line.
       const perUnit = this.sx / unit;
       const outline = footprintOutline(
         spot.model,
@@ -5063,7 +5062,8 @@ export class World3dService {
           dash: HALO_SHARE.dash * perUnit,
           gap: HALO_SHARE.gap * perUnit,
         },
-        clearance: spot.content ? (outline?.radius ?? spot.half / unit) + 0.5 : 0,
+        // The props stand clear of the building, whatever its size
+        clearance: (outline?.radius ?? spot.half / unit) + 0.5,
       });
       mark.group.position.set(spot.x, 0.05, spot.z);
       mark.group.rotation.y = spot.rotY;

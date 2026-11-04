@@ -4,7 +4,7 @@ import { G } from '../domain/world-gen/auto-tiler';
 /**
  * Marks a challenge tower with the result of the student's attempt, with the project's own models:
  * - passed: a dashed line on the ground, a planted flag and a floating 3D check, all leaf green;
- * - failed: a red dashed line, a fallen flag, a red cross, some rocks and a floating 3D retry arrow, and the
+ * - failed: a red dashed line, a fallen flag, some rocks and the red cross of the kit floating over the node, as wide as the check, and the
  *   tower itself darkened (see {@link tintTower});
  * - pending (the attempt waits for its correction): an amber dashed line, a planted yellow flag and a
  *   floating 3D hourglass.
@@ -41,10 +41,11 @@ export const TOWER_MARK_MODELS_BY_STATE: Record<TowerMarkState, TowerMarkModelKe
   pending: ['flagPending'],
 };
 
-/** One mark unit as a share of the tile width: about the half width of a tower. */
-export const TOWER_MARK_UNIT = 0.42;
-/** Same, for a content node (a chest or annex): smaller. */
-export const CONTENT_MARK_UNIT = 0.18;
+/**
+ * One mark unit as a share of the tile width. A tower and a chest show marks of the same size, so a
+ * flag or a symbol reads the same wherever it stands; the props stand clear of the building.
+ */
+export const MARK_UNIT = 0.18;
 
 /**
  * Size of the halo as a share of the tile width, so it looks the same on a tower and on a chest:
@@ -85,7 +86,6 @@ export const TOWER_MARK_PROPS: Record<TowerMarkState, readonly PropSpec[]> = {
   pending: [{ model: 'flagPending', fit: { h: 1.9 }, x: 1.45, z: 0, kind: 'drop' }],
   failed: [
     { model: 'flagFailed', fit: { h: 1.0 }, x: -0.5, z: -1.66, kind: 'topple' },
-    { model: 'cross', fit: { w: 1.0, h: 0.25 }, x: -1.5, z: 0.2, kind: 'flat', delay: 0.5 },
     { model: 'rockA', fit: { h: 0.65, w: 0.8 }, x: 1.35, z: -0.4, kind: 'drop', delay: 0.2 },
     {
       model: 'rockB',
@@ -183,7 +183,20 @@ export function fitProp(model: THREE.Object3D, fit: { h?: number; w?: number }):
   return pivot;
 }
 
-/** Check mark (two capsules) or retry arrow (arc and cone), solid and matte, no glow. */
+/**
+ * Size of the cross over a failed node (mark units): as tall as the check (1.24), so that the
+ * three symbols read as the same size now that every node, tower or chest, has marks of the same
+ * scale (MARK_UNIT).
+ */
+export const SIGN_SIZE = 1.2;
+
+/**
+ * The hourglass is drawn at this share of the size it is modelled at, so that it is as tall as the
+ * check (1.24 once the common scale of the symbols is applied).
+ */
+const HOURGLASS_SCALE = 0.95;
+
+/** Check mark or cross (two capsules each) or hourglass, solid and matte, no glow. */
 function buildSign(state: TowerMarkState, owned: { dispose(): void }[]): THREE.Group {
   const material = new THREE.MeshStandardMaterial({
     color: TOWER_MARK_COLORS[state],
@@ -200,14 +213,14 @@ function buildSign(state: TowerMarkState, owned: { dispose(): void }[]): THREE.G
     sign.add(mesh);
     return mesh;
   };
+  const capsule = (from: [number, number], to: [number, number], radius: number): void => {
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const mesh = add(new THREE.CapsuleGeometry(radius, Math.hypot(dx, dy), 8, 16));
+    mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, 0);
+    mesh.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+  };
   if (state === 'passed') {
-    const capsule = (from: [number, number], to: [number, number], radius: number): void => {
-      const dx = to[0] - from[0];
-      const dy = to[1] - from[1];
-      const mesh = add(new THREE.CapsuleGeometry(radius, Math.hypot(dx, dy), 8, 16));
-      mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, 0);
-      mesh.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
-    };
     capsule([-0.55, -0.02], [-0.2, -0.4], 0.14);
     capsule([-0.2, -0.4], [0.62, 0.5], 0.14);
   } else if (state === 'pending') {
@@ -222,15 +235,36 @@ function buildSign(state: TowerMarkState, owned: { dispose(): void }[]): THREE.G
       plate.position.y = y;
     }
   } else {
-    const radius = 0.5;
-    const arc = 4.9;
-    add(new THREE.TorusGeometry(radius, 0.13, 12, 40, arc));
-    const head = add(new THREE.ConeGeometry(0.32, 0.5, 16));
-    head.position.set(Math.cos(arc) * radius, Math.sin(arc) * radius, 0);
-    head.rotation.z = arc;
-    sign.scale.x = -1; // clockwise, like a reload arrow
+    // a cross of two bars, as big as the one of the kit: used only if that one did not load
+    capsule([-0.46, -0.46], [0.46, 0.46], 0.14);
+    capsule([-0.46, 0.46], [0.46, -0.46], 0.14);
   }
-  sign.scale.multiplyScalar(1.05);
+  sign.scale.multiplyScalar(state === 'pending' ? HOURGLASS_SCALE * 1.05 : 1.05);
+  return sign;
+}
+
+/**
+ * The red cross of the kit as the symbol of a failed node: standing, as wide as the check and
+ * floating over the node like it. The model lies flat on the ground and is drawn on one face only,
+ * so it stands up and its materials are copied with both faces: it turns with the symbol and has to
+ * be visible from behind too.
+ */
+function buildCrossSign(model: THREE.Object3D, owned: { dispose(): void }[]): THREE.Group {
+  const cross = fitProp(model, { w: SIGN_SIZE });
+  cross.rotation.x = Math.PI / 2;
+  cross.traverse(node => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const copies = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(source => {
+      const copy = source.clone();
+      copy.side = THREE.DoubleSide;
+      owned.push(copy);
+      return copy;
+    });
+    mesh.material = Array.isArray(mesh.material) ? copies : copies[0];
+  });
+  const sign = new THREE.Group();
+  sign.add(cross);
   return sign;
 }
 
@@ -279,7 +313,8 @@ export function createTowerMark(
     props.push({ spec, object, landed: !animate });
   }
 
-  const sign = buildSign(state, owned);
+  const crossModel = state === 'failed' ? models.cross : undefined;
+  const sign = crossModel ? buildCrossSign(crossModel, owned) : buildSign(state, owned);
   group.add(sign);
   const puffs: Puff[] = [];
   let start: number | null = null;

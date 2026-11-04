@@ -21,7 +21,8 @@ const box = (w: number, h: number, d: number): THREE.Mesh =>
 function modelsFor(state: TowerMarkState): TowerMarkModels {
   const models: TowerMarkModels = {};
   for (const key of TOWER_MARK_MODELS_BY_STATE[state]) {
-    models[key] = box(1, 2, 3);
+    // the cross of the kit lies flat on the ground
+    models[key] = key === 'cross' ? box(1, 0.1, 1) : box(1, 2, 3);
   }
   return models;
 }
@@ -59,17 +60,59 @@ describe('tower state marks', () => {
     mark.dispose();
   });
 
-  it('draws the failed mark with the fallen flag, the cross, the rocks and a red arrow', () => {
+  it('draws the failed mark with the fallen flag, the rocks and the cross over the node', () => {
     const mark = createTowerMark('failed', modelsFor('failed'), STILL);
-    // four props and the floating symbol
-    expect(mark.group.children).toHaveLength(5);
-    const part = signOf(mark).children[0] as THREE.Mesh;
-    expect((part.material as THREE.MeshStandardMaterial).color.getHex()).toBe(
-      TOWER_MARK_COLORS.failed,
-    );
+    // the flag, two rocks and the floating cross: nothing of the cross is left on the ground
+    expect(mark.group.children).toHaveLength(4);
     // the flag lies on the ground instead of standing
     expect(mark.group.children[0].rotation.z).toBeLessThan(-1);
     mark.dispose();
+  });
+
+  it('floats the cross standing and as big as the check, visible from both sides', () => {
+    const sizeOf = (mark: { group: THREE.Group }): THREE.Vector3 => {
+      const sign = signOf(mark);
+      sign.updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(sign, true).getSize(new THREE.Vector3());
+    };
+    const check = createTowerMark('passed', modelsFor('passed'), STILL);
+    const cross = createTowerMark('failed', modelsFor('failed'), STILL);
+
+    const tick = sizeOf(check);
+    const x = sizeOf(cross);
+    // as tall as the check: the three symbols are the same size on every node
+    expect(Math.abs(x.x - tick.y)).toBeLessThan(tick.y * 0.1);
+    // it stands up: as tall as it is wide, and thin (the model is flat)
+    expect(x.y).toBeCloseTo(x.x, 1);
+    expect(x.z).toBeLessThan(x.x / 4);
+    // it hangs at the same height as the check
+    expect(signOf(cross).position.y).toBe(signOf(check).position.y);
+    // drawn on one face in the kit: the copies have both
+    signOf(cross).traverse(node => {
+      const mesh = node as THREE.Mesh;
+      if (mesh.isMesh) expect((mesh.material as THREE.Material).side).toBe(THREE.DoubleSide);
+    });
+    check.dispose();
+    cross.dispose();
+  });
+
+  it('draws a red cross of its own, as small as the kit one, when that one is missing', () => {
+    const cross = createTowerMark('failed', {}, STILL);
+    const check = createTowerMark('passed', modelsFor('passed'), STILL);
+    const sizeOf = (mark: { group: THREE.Group }): THREE.Vector3 => {
+      signOf(mark).updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(signOf(mark), true).getSize(new THREE.Vector3());
+    };
+
+    expect(signOf(cross).children).toHaveLength(2); // two bars
+    const bar = signOf(cross).children[0] as THREE.Mesh;
+    expect((bar.material as THREE.MeshStandardMaterial).color.getHex()).toBe(
+      TOWER_MARK_COLORS.failed,
+    );
+    // the same size as the cross of the kit: as tall as the check
+    expect(Math.abs(sizeOf(cross).x - sizeOf(check).y)).toBeLessThan(sizeOf(check).y * 0.1);
+    check.dispose();
+    cross.dispose();
   });
 
   it('draws the pending mark with a yellow flag and an amber hourglass', () => {
@@ -81,6 +124,16 @@ describe('tower state marks', () => {
     const sign = signOf(mark);
     // an hourglass: two cones and two plates
     expect(sign.children).toHaveLength(4);
+    // as tall as the check: the three symbols are the same size on every node
+    const check = createTowerMark('passed', modelsFor('passed'), STILL);
+    const heightOf = (group: THREE.Object3D): number => {
+      group.updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(group, true).getSize(new THREE.Vector3()).y;
+    };
+    expect(Math.abs(heightOf(sign) - heightOf(signOf(check)))).toBeLessThan(
+      heightOf(signOf(check)) * 0.1,
+    );
+    check.dispose();
     const part = sign.children[0] as THREE.Mesh;
     expect((part.material as THREE.MeshStandardMaterial).color.getHex()).toBe(
       TOWER_MARK_COLORS.pending,
@@ -102,7 +155,7 @@ describe('tower state marks', () => {
   it('keeps every prop of a tower close to it', () => {
     const mark = createTowerMark('failed', modelsFor('failed'), STILL);
     mark.group.updateMatrixWorld(true);
-    for (const prop of mark.group.children.slice(1, 4)) {
+    for (const prop of mark.group.children.slice(1, 3)) {
       const bounds = new THREE.Box3().setFromObject(prop);
       const reach = Math.max(
         Math.hypot(bounds.min.x, bounds.min.z),
