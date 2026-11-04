@@ -83,6 +83,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
     TPipe,
   ],
   template: `
+    <!-- ui-review: \`title\` here is the input of app-page, not the native attribute. -->
     <app-page [title]="'iaGovernance.calibration.title' | t" [subtitle]="courseName()">
       @if (canSeeAlerts()) {
         <div actions>
