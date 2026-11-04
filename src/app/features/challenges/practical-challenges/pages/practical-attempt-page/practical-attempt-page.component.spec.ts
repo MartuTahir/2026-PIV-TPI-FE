@@ -459,6 +459,14 @@ describe('PracticalAttemptPageComponent', () => {
       expect(toast.error).not.toHaveBeenCalled();
     });
 
+    it('stops the page loading once the attempt read fails', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(failure, failed);
+      await settle();
+
+      expect(textOf(fixture)).not.toContain('Cargando el desafío…');
+    });
+
     it('opens the launch entry when Practical does not expose the attempt yet', async () => {
       fixture.detectChanges();
       http
