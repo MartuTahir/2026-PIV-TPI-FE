@@ -731,6 +731,39 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
+  it('prepares a C# challenge with the frontend the deployment publishes for it', () => {
+    catalogWith('CSHARP');
+    fakeLanguageCatalog().languages.update(list =>
+      list.map(language =>
+        language.code === 'CSHARP'
+          ? { ...language, availableFrontendKinds: ['none', 'ANGULAR'] }
+          : language,
+      ),
+    );
+    fakeSelection().resolveAs(
+      resolvedSelection(['csharp', 'angular'], {
+        language: 'CSHARP',
+        frontendKind: 'ANGULAR',
+        compositionVersion: 2,
+      }),
+    );
+    settle();
+    fillRequired('Programación');
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      DESTINATION_COHORT_ID,
+      'CSHARP',
+      'angular',
+      expect.objectContaining({ technologies: ['csharp', 'angular'], compositionVersion: 2 }),
+    );
+  });
+
   it('offers the backend stacks the platform publishes, and none when it offers none', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('app-web-stack-selector')).toBeNull();

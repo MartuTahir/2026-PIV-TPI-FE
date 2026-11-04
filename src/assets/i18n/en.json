@@ -36610,7 +36610,7 @@
           "java": "Server language: the student codes and the tests grade it.",
           "javascript": "Runs on the server (Node) or in the browser: choose which.",
           "typescript": "JavaScript with types, for the web interface.",
-          "csharp": ".NET server language; picked alone.",
+          "csharp": ".NET server language; it can carry a frontend when the platform publishes one.",
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
           "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."

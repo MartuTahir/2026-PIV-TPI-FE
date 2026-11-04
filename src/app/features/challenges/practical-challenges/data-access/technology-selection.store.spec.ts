@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { fakeLanguageCatalog, provideFakeLanguageCatalog } from './language-catalog-testing';
+import { JAVA_LANGUAGE } from './language-registry';
 import { TechnologyOption } from './technology-selection.models';
 import { TechnologySelectionStore } from './technology-selection.store';
 
@@ -933,6 +934,22 @@ describe('TechnologySelectionStore', () => {
 
       expect(store.technologyBlocks()['java']).toBe('STANDS_ALONE');
       expect(store.technologyBlocks()['angular']).toBe('STANDS_ALONE');
+      await settlePick();
+    });
+
+    it('lets the frontend join C# once the catalog publishes frontends for it', async () => {
+      fakeLanguageCatalog().languages.set([
+        {
+          ...JAVA_LANGUAGE,
+          code: 'CSHARP',
+          name: 'C#',
+          availableFrontendKinds: ['none', 'ANGULAR'],
+        },
+      ]);
+      store.toggle('csharp', true);
+
+      expect(store.technologyBlocks()['angular']).toBeNull();
+      expect(store.technologyBlocks()['java']).toBe('STANDS_ALONE');
       await settlePick();
     });
 

@@ -36610,7 +36610,7 @@
           "java": "Lenguaje del servidor: el alumno programa y los tests lo corrigen.",
           "javascript": "Corre en el servidor (Node) o en el navegador: elegí cómo.",
           "typescript": "JavaScript con tipos, para la interfaz web.",
-          "csharp": "Lenguaje del servidor de .NET; se elige solo.",
+          "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
           "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
