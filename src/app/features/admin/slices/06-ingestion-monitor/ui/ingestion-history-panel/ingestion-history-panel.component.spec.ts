@@ -161,7 +161,7 @@ describe('IngestionHistoryPanelComponent', () => {
     // THEN
     expect(query().size).toBe(10);
     const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
-    expect(pager?.textContent).toContain('Filas por página');
+    expect(pager?.querySelector('select')?.getAttribute('aria-label')).toBe('Filas por página');
   });
 
   it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {
