@@ -13,6 +13,7 @@ import {
 
 const COURSE_BASE_PATH = '/course/course-base';
 const PAGE_SIZE_ALL = 100;
+/** Maximum number of pages traversed concurrently to prevent unbounded memory usage. */
 const MAX_PAGES = 50;
 
 function totalPagesOf(response: unknown): number {
@@ -37,6 +38,7 @@ export class CourseBasesService {
   /**
    * Every subject of the institution, inactive ones included —
    * GET /course-base/institution/{id}?include_inactive=true.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 subjects).
    * @param institutionId institution that owns the subjects
    */
   listAll(institutionId: string): Observable<CourseBaseResponse[]> {

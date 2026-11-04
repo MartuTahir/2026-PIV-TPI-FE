@@ -43,6 +43,10 @@ export interface BackendCourseEnrollmentsPage {
  */
 export const MY_ENROLLMENTS_ENDPOINT = '/course/enrollments/me';
 
+const PAGE_SIZE_ALL = 100;
+/** Maximum number of pages traversed concurrently to prevent unbounded memory usage. */
+const MAX_PAGES = 50;
+
 /**
  * Reads the courses of the authenticated student from Course (Tema 02). STUDENT only;
  * the student comes from the session, so it takes no identifier.
@@ -51,7 +55,11 @@ export const MY_ENROLLMENTS_ENDPOINT = '/course/enrollments/me';
 export class CourseEnrollmentsApiService {
   private readonly http = inject(HttpGenericService);
 
-  /** Active enrollments of the authenticated student, with the course name. */
+  /**
+   * Active enrollments of the authenticated student, with the course name.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 enrollments)
+   * when the backend answers with a paginated envelope.
+   */
   getMyEnrollments(context?: HttpContext): Observable<BackendCourseEnrollment[]> {
     const fetchPage = (
       page: number,
@@ -59,7 +67,7 @@ export class CourseEnrollmentsApiService {
       this.http.get<BackendCourseEnrollmentsPage | BackendCourseEnrollment[]>(
         MY_ENROLLMENTS_ENDPOINT,
         {
-          params: { page, size: 100 },
+          params: { page, size: PAGE_SIZE_ALL },
           ...(context ? { context } : {}),
         },
       );
@@ -76,7 +84,7 @@ export class CourseEnrollmentsApiService {
           if (total <= 1) {
             return of(first.content ?? []);
           }
-          const pagesToFetch = Math.min(total, 50);
+          const pagesToFetch = Math.min(total, MAX_PAGES);
           const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
           return forkJoin(rest).pipe(
             map((others): BackendCourseEnrollment[] =>
@@ -94,6 +102,9 @@ export class CourseEnrollmentsApiService {
    * Signal-based query of the active enrollments; skips the call while `enabled` is false
    * (nobody signed in). Must be called in an injection context. Quiet on failure: the
    * economy screens show their own load error with a retry.
+   *
+   * Note: Requests only the first page (up to 100 enrollments). If the complete multi-page
+   * history is required, use {@link getMyEnrollments} instead.
    */
   myEnrollmentsResource(
     enabled: () => boolean,
@@ -103,7 +114,7 @@ export class CourseEnrollmentsApiService {
         enabled()
           ? {
               url: MY_ENROLLMENTS_ENDPOINT,
-              params: { page: 0, size: 100 },
+              params: { page: 0, size: PAGE_SIZE_ALL },
               context: skipErrorToast(),
             }
           : undefined,

@@ -228,15 +228,18 @@ export class ProfileService {
   /**
    * Active enrollments of the signed-in student (STUDENT only). The profile shows its own
    * failure state with a retry, so the interceptor does not toast it.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 enrollments).
    */
   myEnrollments(): Observable<StudentEnrollment[]> {
+    const pageSizeAll = 100;
+    const maxPages = 50;
     const fetchPage = (
       page: number,
     ): Observable<StudentEnrollmentPageResponse | StudentEnrollment[]> =>
       this.httpService.get<StudentEnrollmentPageResponse | StudentEnrollment[]>(
         MY_ENROLLMENTS_ENDPOINT,
         {
-          params: { page, size: 100 },
+          params: { page, size: pageSizeAll },
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
         },
       );
@@ -253,7 +256,7 @@ export class ProfileService {
           if (total <= 1) {
             return of(first.content ?? []);
           }
-          const pagesToFetch = Math.min(total, 50);
+          const pagesToFetch = Math.min(total, maxPages);
           const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
           return forkJoin(rest).pipe(
             map((others): StudentEnrollment[] =>

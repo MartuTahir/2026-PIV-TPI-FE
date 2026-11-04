@@ -114,16 +114,21 @@ export class CoursesService {
     });
   }
 
-  /** Retrieves the list of active Course Bases for a given institution. */
+  /**
+   * Retrieves the list of active Course Bases for a given institution.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 course bases).
+   */
   getCourseBasesByInstitution(
     institutionId: string,
     options: { quiet?: boolean } = {},
   ): Observable<CourseBaseResponse[]> {
+    const pageSizeAll = 100;
+    const maxPages = 50;
     const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
       this.httpService.get<CourseBasePageResponse>(
         `/course/course-base/institution/${encodeURIComponent(institutionId)}`,
         {
-          params: { page, size: 100 },
+          params: { page, size: pageSizeAll },
           ...(options.quiet ? inlineErrorOptions() : {}),
         },
       );
@@ -134,7 +139,7 @@ export class CoursesService {
         if (total <= 1) {
           return of(first.content ?? []);
         }
-        const pagesToFetch = Math.min(total, 50);
+        const pagesToFetch = Math.min(total, maxPages);
         const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
         return forkJoin(rest).pipe(
           map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
