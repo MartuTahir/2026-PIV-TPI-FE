@@ -10239,7 +10239,7 @@
       "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     },
     "blocks": {
-      "STANDS_ALONE": "Se usa solo: no se combina con otra tecnología.",
+      "STANDS_ALONE": "No se combina con la tecnología elegida.",
       "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto."
     }
   },
@@ -11439,6 +11439,10 @@
         "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
         "enforcementDateRequired": "Indicá la fecha límite para aceptar.",
         "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
+      },
+      "toasts": {
+        "draftDeleted": "Borrador eliminado.",
+        "scheduleCancelled": "Programación cancelada: la versión volvió a borrador."
       }
     },
     "userCreate": {
@@ -18170,18 +18174,6 @@
         "title": "Catálogo de skills",
         "description": "Las skills que puede usar el Evaluador"
       },
-      "calibrationPresets": {
-        "title": "Presets de evaluación",
-        "description": "Rúbricas compartidas para empezar un curso"
-      },
-      "calibrationPacks": {
-        "title": "Packs de rúbrica",
-        "description": "Rúbricas con dimensiones propias del curso"
-      },
-      "calibrationPack": {
-        "title": "Pack de rúbrica",
-        "description": "Dimensiones, Golden Set y publicación del pack"
-      },
       "calibrationShadow": {
         "title": "Corridas shadow",
         "description": "Comparar una rúbrica candidata con la activa"
@@ -21393,100 +21385,25 @@
           "PRIVATE": "Privada"
         }
       },
-      "presets": {
-        "link": "Presets compartidos",
-        "title": "Presets de evaluación",
-        "intro": "Rúbricas modulares que publicaron otros docentes, a veces con su Golden Set. Clonar uno crea un pack en borrador en este curso.",
-        "searchLabel": "Buscar presets",
-        "searchPlaceholder": "Título o descripción",
-        "loadError": "No se pudieron cargar los presets.",
-        "empty": "Todavía no hay presets",
-        "noMatch": "Ningún preset coincide con la búsqueda",
-        "emptyBody": "Cuando un docente publique uno, aparece acá.",
-        "meta": "{{ author }} · {{ dimensions }} dimensiones · {{ cases }} casos · {{ date }}",
-        "detail": "Ver detalle",
-        "detailError": "No se pudo cargar el detalle del preset.",
-        "prompt": "Prompt sugerido",
-        "dimensions": "Dimensiones",
-        "cases": "Trae {{ count }} casos de Golden Set.",
-        "clone": "Clonar al curso",
-        "cloning": "Clonando…",
-        "cloned": "Preset clonado",
-        "clonedBody": "Se creó un pack en borrador con su rúbrica.",
-        "clonedWithCases": "Se creó un pack en borrador con su rúbrica y un Golden Set en borrador con sus casos.",
-        "noun": "presets",
-        "nav": "Páginas de presets de",
-        "visibility": {
-          "PUBLIC": "Público",
-          "PRIVATE": "Privado",
-          "COURSE": "Del curso"
-        },
-        "errors": {
-          "forbidden": "No tenés permiso para clonar en este curso.",
-          "notFound": "El preset ya no está disponible."
-        }
-      },
       "packs": {
-        "link": "Packs de rúbrica",
-        "title": "Packs de rúbrica",
-        "intro": "Un pack es una rúbrica con dimensiones propias en lugar de las cinco institucionales. Se publica junto con un Golden Set que puntúe cada dimensión.",
-        "createTitle": "Nuevo pack",
-        "create": "Crear pack",
-        "listTitle": "Packs del curso",
-        "loadError": "No se pudieron cargar los packs del curso.",
-        "empty": "Todavía no hay packs",
-        "emptyBody": "Creá uno o cloná un preset compartido.",
         "version": "versión {{ version }}",
-        "dimensionCount": "{{ count }} dimensiones",
         "edit": "Editar",
         "view": "Ver",
         "reload": "Recargar",
         "editor": {
-          "title": "Pack de rúbrica",
-          "intro": "Cada dimensión necesita nombre, clave, criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje), también en borrador. Para publicar, los pesos tienen que sumar 100.",
-          "name": "Nombre del pack",
           "dimensions": "Dimensiones",
           "totalWeight": "Pesos: {{ total }} de 100",
-          "noDimensions": "El pack todavía no tiene dimensiones.",
           "untitled": "Dimensión {{ n }}",
           "label": "Nombre",
           "key": "Clave técnica",
-          "keyHint": "Única en el pack. Los casos del Golden Set la usan para puntuar.",
           "addDimension": "Agregar dimensión",
           "removeDimension": "Quitar dimensión",
-          "save": "Guardar borrador",
-          "saving": "Guardando…",
-          "saved": "Borrador guardado",
-          "goldenSet": "Golden Set y publicación",
-          "goldenSetIntro": "Para publicar, cada caso del Golden Set elegido tiene que tener puntaje en todas las dimensiones del pack.",
-          "noGoldenSet": "El curso no tiene un Golden Set publicado con al menos 3 casos.",
-          "publish": "Publicar pack",
-          "publishing": "Publicando…",
-          "published": "Pack publicado",
-          "derive": "Preparar un Golden Set para el pack",
-          "deriving": "Preparando…",
-          "deriveHint": "Preparar copia el Golden Set elegido en un borrador nuevo para completar los puntajes de las dimensiones del pack.",
-          "derived": "Golden Set preparado",
-          "derivedBody": "Completá los puntajes de cada caso y publicalo; después publicá el pack con él.",
-          "removeTitle": "Retirar el pack",
-          "removeIntro": "Se puede retirar mientras todas sus versiones sean borradores sin usar.",
-          "remove": "Retirar pack",
-          "removeBody": "Se retira el pack entero, con todas sus versiones. No se puede deshacer.",
-          "removeConfirm": "Retirar",
-          "removed": "Pack retirado",
-          "example": "Ejemplo",
-          "retiring": "Retirando…"
+          "example": "Ejemplo"
         },
         "errors": {
           "required": "Completá este campo.",
           "duplicateKey": "Otra dimensión ya usa esta clave.",
-          "noDimensions": "Agregá al menos una dimensión para publicar.",
-          "weights": "Los pesos suman {{ total }}: tienen que sumar 100 para publicar.",
-          "invalid": "El servidor rechazó el pack: {{ detail }}",
-          "stale": "El pack cambió en otro dispositivo o ya no es un borrador. Recargalo antes de seguir.",
-          "notPublishable": "El pack ya no es un borrador que se pueda publicar. Recargalo.",
-          "nextConflict": "Solo un pack publicado tiene versión siguiente.",
-          "removeConflict": "No se puede retirar: alguna versión está publicada o ya se usó en una calibración."
+          "weights": "Los pesos suman {{ total }}: tienen que sumar 100 para publicar."
         }
       },
       "shadow": {
@@ -26827,7 +26744,8 @@
     "columnPoints": "Puntaje",
     "columnScale": "Escala",
     "columnQuestions": "Preguntas",
-    "columnCreated": "Creado"
+    "columnCreated": "Creado",
+    "caption": "Cuestionarios"
   },
   "myQuizzes": {
     "title": "Mis desafíos teóricos",
@@ -36885,7 +36803,7 @@
           "java": "Lenguaje del servidor: el alumno programa y los tests lo corrigen.",
           "javascript": "Corre en el servidor (Node) o en el navegador: elegí cómo.",
           "typescript": "JavaScript con tipos, para la interfaz web.",
-          "csharp": "Lenguaje del servidor de .NET; se elige solo.",
+          "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
           "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
