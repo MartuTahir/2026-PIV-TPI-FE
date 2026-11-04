@@ -66,7 +66,20 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         </generic-button>
         <!-- A failed save or delivery: in the bar's middle, so it never pushes the question. -->
         @if (notice(); as message) {
-          <p class="notice" role="alert" [attr.title]="message">{{ message }}</p>
+          <div class="notice">
+            <p class="notice-text" role="alert" [attr.title]="message">{{ message }}</p>
+            <!-- A save that failed for a passing reason can be sent again from here, not only by itself. -->
+            @if (noticeRetryable()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="noticeRetrying()"
+                (click)="retry.emit()"
+              >
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            }
+          </div>
         }
         <!-- Same place for both: "Siguiente" until the last question, where "Entregar" takes over. -->
         @if (isLast()) {
@@ -154,7 +167,15 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
 
       .notice {
         grid-column: 2;
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .notice-text {
         display: -webkit-box;
+        min-width: 0;
         margin: 0;
         overflow: hidden;
         color: var(--tpi-danger);
@@ -216,6 +237,15 @@ export class AttemptStepperComponent {
 
   /** A failed save or delivery, shown in the middle of the bar; null when there is none. */
   readonly notice = input<string | null>(null);
+
+  /** Whether the notice is a save that can be sent again: it then offers "Reintentar". */
+  readonly noticeRetryable = input(false);
+
+  /** Whether that save is on its way again, so "Reintentar" waits. */
+  readonly noticeRetrying = input(false);
+
+  /** "Reintentar" of the notice. */
+  readonly retry = output<void>();
 
   /** The student changed the answer. */
   readonly responseChange = output<unknown>();
