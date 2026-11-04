@@ -45,6 +45,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { errorCodeMessage } from '../../../../../core/http';
@@ -837,6 +838,7 @@ export class TheoryBankPageComponent implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -1219,7 +1221,7 @@ export class TheoryBankPageComponent implements OnInit {
       { label: label('versionHeader'), value: formatVersion(this.i18n, item) },
       { label: label('usage'), value: formatUsage(this.i18n, item.usedInContents) },
       { label: label('categories'), value: formatCategories(this.i18n, item) },
-      { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.i18n.locale()) },
+      { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.regionalFormat) },
     ];
   });
 

@@ -73,11 +73,7 @@
         type="date"
         [label]="'admin.backoffice.audit.users.filters.to' | t"
         [value]="customTo()"
-        [error]="
-          rangeError()
-            ? (rangeError() | t: { min: reportLimits().minDays, max: reportLimits().maxDays })
-            : ''
-        "
+        [error]="rangeError() ? (rangeError() | t: rangeErrorParams()) : ''"
         (valueChange)="customTo.set($event)"
       />
     }

@@ -18,6 +18,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BlockState } from '../../../../core/utils/block-state';
 import {
@@ -28,18 +29,16 @@ import {
   periodProblem,
   sameDashboardFilters,
 } from '../../data-access/cohort-dashboard-filters';
-import { XpWeekRange, formatDayText } from '../../data-access/cohort-xp-weeks';
+import { XpWeekRange } from '../../data-access/cohort-xp-weeks';
 import { StudentProgressLink } from '../../data-access/student-progress-link';
 
 /** Prefix of the texts of this toolbar in the dictionaries. */
 const KEYS = 'dashboards.course.summary.filters';
 
 /** How the days of the period are written in the messages. */
-const LONG_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-
 /**
- * The filters of the cohort summary: one student or the whole cohort, and the period of the
- * weekly XP and of the attendance of the student. Presentational: it shows the filters it is
+ * The filters of the cohort summary: one student or the whole cohort, and the period of the XP,
+ * the attendance and the AI usage. Presentational: it shows the filters it is
  * given, says what is wrong with them and emits every change; the page decides what to read. A
  * period that cannot be asked for is explained on its field and in a notice that says which
  * period the numbers on screen still belong to.
@@ -61,11 +60,17 @@ const LONG_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', ye
 })
 export class CohortDashboardFiltersComponent {
   protected readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The filters as the person is leaving them, valid or not. */
   readonly filters = input.required<CohortDashboardFilters>();
   /** Latest day that may be asked, `YYYY-MM-DD` in the student zone. */
   readonly today = input.required<string>();
+  /**
+   * The filters "reset" goes back to, from the dates of the cohort; without them, the last twelve
+   * ISO weeks before `today`.
+   */
+  readonly defaults = input<CohortDashboardFilters | null>(null);
   /** The period of the numbers on screen. */
   readonly applied = input.required<XpWeekRange>();
   /** Name of the student the numbers on screen belong to; `null` for the whole cohort. */
@@ -79,6 +84,11 @@ export class CohortDashboardFiltersComponent {
   readonly progressLink = input<StudentProgressLink | null>(null);
   /** The link named a student who is not in the cohort, so the whole cohort is shown. */
   readonly studentNotFound = input(false);
+  /**
+   * First day of a cohort that has not started yet, `YYYY-MM-DD`; `null` once it started. Until
+   * then the period has no classes or XP, and the toolbar says so.
+   */
+  readonly upcomingStart = input<string | null>(null);
 
   readonly filtersChange = output<CohortDashboardFilters>();
   readonly retryStudents = output<void>();
@@ -131,27 +141,36 @@ export class CohortDashboardFiltersComponent {
 
   protected readonly staleText = computed<string>(() => {
     const { from, to } = this.applied();
-    const locale = this.i18n.locale();
     return this.i18n.t(`${KEYS}.stale.description`, {
       problem: this.problemText(),
-      from: formatDayText(from, locale, LONG_DAY),
-      to: formatDayText(to, locale, LONG_DAY),
+      from: this.regionalFormat.date(from, 'UTC'),
+      to: this.regionalFormat.date(to, 'UTC'),
     });
+  });
+
+  protected readonly upcomingStartText = computed<string>(() => {
+    const day = this.upcomingStart();
+    return day
+      ? this.i18n.t(`${KEYS}.upcomingStart`, { date: this.regionalFormat.date(day, 'UTC') })
+      : '';
   });
 
   /** What the numbers on screen are, for screen readers when it changes. */
   protected readonly appliedText = computed<string>(() => {
     const { from, to } = this.applied();
-    const locale = this.i18n.locale();
     return this.i18n.t(`${KEYS}.applied`, {
       scope: this.appliedStudentName() ?? this.i18n.t(`${KEYS}.appliedCohort`),
-      from: formatDayText(from, locale, LONG_DAY),
-      to: formatDayText(to, locale, LONG_DAY),
+      from: this.regionalFormat.date(from, 'UTC'),
+      to: this.regionalFormat.date(to, 'UTC'),
     });
   });
 
+  private readonly defaultFilters = computed<CohortDashboardFilters>(
+    () => this.defaults() ?? defaultDashboardFilters(this.today()),
+  );
+
   protected readonly isDefault = computed<boolean>(() =>
-    sameDashboardFilters(this.filters(), defaultDashboardFilters(this.today())),
+    sameDashboardFilters(this.filters(), this.defaultFilters()),
   );
 
   protected setStudent(studentId: string): void {
@@ -171,6 +190,6 @@ export class CohortDashboardFiltersComponent {
   }
 
   protected reset(): void {
-    this.filtersChange.emit(defaultDashboardFilters(this.today()));
+    this.filtersChange.emit(this.defaultFilters());
   }
 }

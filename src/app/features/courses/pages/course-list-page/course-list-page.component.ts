@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -9,6 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
@@ -16,10 +18,10 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericContentCard,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -28,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -36,7 +39,9 @@ import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
+import { courseTermLabel } from '../../data-access/course-term';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -48,6 +53,10 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import {
+  cloneSelectedCourseQuestions,
+  type CourseQuestionCloneProgress,
+} from '../../data-access/course-question-clone.orchestrator';
 import { SectionsService } from '../../data-access/sections.service';
 import {
   cloneCourseRoadmap,
@@ -81,11 +90,14 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
 /** Server page size for the student course cards. */
-const STUDENT_COHORTS_PAGE_SIZE = 12;
+const STUDENT_COHORTS_PAGE_SIZE = 8;
+/** Two rows of four minimal cards. */
+const COHORTS_PAGE_SIZE = 8;
 
 /**
  * Home page "Mis Cursos".
@@ -98,7 +110,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
+    VisionColorPipe,
     CohortCardComponent,
+    GenericContentCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     StudentCoursesComponent,
@@ -109,7 +123,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -221,21 +234,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                 {{ 'courses.list.manageSubjects' | t }}
               </a>
             }
-            @if (canCreateSubject()) {
-              <generic-button
-                variant="primary"
-                [disabled]="isLoadingInstitution()"
-                (click)="openCreateModal()"
-              >
-                {{
-                  (isLoadingInstitution() ? 'courses.common.loading' : 'courses.list.createSubject')
-                    | t
-                }}
-              </generic-button>
-            }
             @if (canCreateCohort()) {
               <generic-button
-                variant="gold"
+                variant="primary"
                 [disabled]="isLoadingCohortData()"
                 (click)="openCreateCohortModal()"
               >
@@ -266,14 +267,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
-              <generic-select
-                [ariaLabel]="'courses.list.sortAria' | t"
-                [options]="sortOptions()"
-                [value]="sort()"
-                (valueChange)="onSortChange($event)"
-              />
-            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -327,12 +320,14 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           } @else {
             <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
-                <app-cohort-card
-                  [cohort]="cohort"
-                  [currentUser]="currentUser()"
-                  [view]="view()"
-                  (viewCohort)="onViewCohort($event)"
-                  (openRoadmap)="onOpenRoadmap($event)"
+                <generic-content-card
+                  [headingLevel]="2"
+                  [title]="cohort.courseBaseName"
+                  [subtitle]="periodOf(cohort)"
+                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
+                  cover
+                  [href]="'/courses/' + cohort.id"
+                  (opened)="openCohortCard($event, cohort)"
                 />
               }
             </div>
@@ -369,6 +364,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           [cloneOriginCohort]="selectedCohortToClone()"
           [originRoadmap]="cloneOriginRoadmap()"
           [originMaterials]="cloneOriginContents.value() ?? []"
+          [originQuestions]="cloneOriginQuestions.value() ?? []"
+          [originQuestionsLoading]="cloneOriginQuestions.isLoading()"
+          [originQuestionsError]="cloneOriginQuestionError()"
+          [cloneQuestionsProgress]="cloneQuestionsProgress()"
           [originRoadmapLoading]="cloneOriginRoadmapLoading() || cloneOriginContents.isLoading()"
           [originRoadmapError]="cloneOriginRoadmapError() || cloneOriginContentError()"
           [submitting]="isSubmittingCohort()"
@@ -504,10 +503,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
       max-width: 20rem;
     }
 
-    .toolbar-sort {
-      flex: 0 1 15rem;
-    }
-
     .cohorts-rows {
       display: grid;
       gap: 0.75rem;
@@ -568,10 +563,12 @@ export class CourseListPageComponent {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
+  private readonly questionBank = inject(TheoryBankService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
   private readonly studentStatsService = inject(CourseStudentStatsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly surveysService = inject(SurveysService);
@@ -581,6 +578,7 @@ export class CourseListPageComponent {
   readonly cloneOriginRoadmapLoading = signal(false);
   readonly cloneOriginRoadmapError = signal('');
   readonly cloneOriginCohortId = signal('');
+  readonly isCreateCohortModalOpen = signal(false);
   readonly cloneOriginContents = this.courseContentService?.listContents(
     () => this.cloneOriginCohortId() || undefined,
     () => undefined,
@@ -589,6 +587,14 @@ export class CourseListPageComponent {
   );
   readonly cloneOriginContentError = computed(() =>
     this.cloneOriginContents.error() ? this.i18n.t('courses.cohortForm.cloneContentError') : '',
+  );
+  readonly cloneOriginQuestions = rxResource({
+    params: () =>
+      this.isCreateCohortModalOpen() ? this.cloneOriginCohortId() || undefined : undefined,
+    stream: ({ params: cohortId }) => this.questionBank.fetchAll({ cohortId }),
+  });
+  readonly cloneOriginQuestionError = computed(() =>
+    this.cloneOriginQuestions.error() ? this.i18n.t('courses.cohortForm.cloneQuestionsError') : '',
   );
   readonly isSurveyModalOpen = signal(false);
   readonly surveyLoadError = signal(false);
@@ -654,6 +660,7 @@ export class CourseListPageComponent {
         undefined,
         currentUser,
         this.i18n.locale(),
+        this.regionalFormat,
       );
     });
   });
@@ -678,6 +685,9 @@ export class CourseListPageComponent {
   });
 
   constructor() {
+    // Coming back from a course or from the world, this screen is mounted again but the shared
+    // balances are not: without this, the lives it shows are the ones read before playing.
+    afterNextRender(() => this.studentStatsService.refresh());
     effect(() => {
       this.search();
       this.sort();
@@ -692,7 +702,7 @@ export class CourseListPageComponent {
           this.facade.reset('ACTIVE', STUDENT_COHORTS_PAGE_SIZE);
           this.checkPendingSurveys();
         } else {
-          this.facade.reset('ACTIVE', 10);
+          this.facade.reset('ACTIVE', COHORTS_PAGE_SIZE);
         }
       });
     });
@@ -767,8 +777,9 @@ export class CourseListPageComponent {
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**
-   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
-   * "Crear materia" and "Materias" show together, whatever the role.
+   * Creating, editing and deactivating subjects need the same permission the backend asks for. The
+   * header only links to "Materias", where subjects are created; the cohort form can still open the
+   * subject form.
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;
@@ -791,14 +802,6 @@ export class CourseListPageComponent {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
-
-  readonly sortOptions = computed(() => {
-    this.i18n.lang();
-    return [
-      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
-      { value: 'name', label: this.i18n.t('courses.list.sortName') },
-    ];
-  });
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();
@@ -825,10 +828,23 @@ export class CourseListPageComponent {
 
   readonly visibleCohorts = this.filteredCohorts;
 
-  onSortChange(value: string): void {
-    if (value === 'recent' || value === 'name') {
-      this.sort.set(value);
+  protected cohortColor(cohort: CourseCohortItem): string {
+    return readCohortSettings(cohort.settings).color;
+  }
+
+  protected periodOf(cohort: CourseCohortItem): string {
+    return courseTermLabel(cohort.startDate, cohort.endDate, this.i18n);
+  }
+
+  /** A plain click opens the course in the app; a click with a modifier key opens a new tab. */
+  protected openCohortCard(event: MouseEvent, cohort: CourseCohortItem): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      // A new tab still counts as a visit, so the "recent" order sees it.
+      recordCourseAccess(cohort.id);
+      return;
     }
+    event.preventDefault();
+    this.onViewCohort(cohort);
   }
 
   // Modal & Course Base state
@@ -842,7 +858,6 @@ export class CourseListPageComponent {
   readonly baseShortNameTakenError = signal('');
 
   // Course Cohort modal state
-  readonly isCreateCohortModalOpen = signal(false);
   readonly isLoadingCohortData = signal(false);
   readonly isSubmittingCohort = signal(false);
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
@@ -859,6 +874,8 @@ export class CourseListPageComponent {
   );
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
+  /** Progress of the selected question copies, null until their source bank is being read. */
+  readonly cloneQuestionsProgress = signal<CourseQuestionCloneProgress | null>(null);
 
   /**
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
@@ -1108,6 +1125,7 @@ export class CourseListPageComponent {
   retryCloneOriginLoad(): void {
     this.reloadProfessors();
     this.cloneOriginContents.reload();
+    this.cloneOriginQuestions.reload();
     const originId = this.cloneOriginCohortId();
     if (originId) this.loadCloneOriginRoadmap(originId);
   }
@@ -1120,6 +1138,8 @@ export class CourseListPageComponent {
     if (!this.canCreateCohort()) {
       return;
     }
+    let questionCloneFailed = false;
+    this.cloneQuestionsProgress.set(null);
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -1196,6 +1216,32 @@ export class CourseListPageComponent {
                     );
                     return of(cloned);
                   }),
+                  switchMap(cloned => {
+                    const questionIds = event.selection?.questionIds ?? [];
+                    if (questionIds.length === 0) return of(cloned);
+                    this.cloneQuestionsProgress.set({ completed: 0, total: questionIds.length });
+                    return this.questionBank.fetchAll({ cohortId: event.originCohortId }).pipe(
+                      switchMap(questions =>
+                        cloneSelectedCourseQuestions(
+                          this.questionBank,
+                          questions,
+                          new Set(questionIds),
+                          cloned.id,
+                          progress => this.cloneQuestionsProgress.set(progress),
+                        ),
+                      ),
+                      map(copied => {
+                        if (copied !== new Set(questionIds).size) {
+                          questionCloneFailed = true;
+                        }
+                        return cloned;
+                      }),
+                      catchError(() => {
+                        questionCloneFailed = true;
+                        return of(cloned);
+                      }),
+                    );
+                  }),
                 );
             }),
           ),
@@ -1204,7 +1250,7 @@ export class CourseListPageComponent {
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
       .subscribe({
         // Open the course after its roadmap nodes are ready for the initial page load.
-        next: cohort => this.openCreatedCohort(cohort),
+        next: cohort => this.openCreatedCohort(cohort, questionCloneFailed),
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.cloneCourse'),
       });
   }
@@ -1237,14 +1283,18 @@ export class CourseListPageComponent {
    * A new course is a draft, so the "Active" list would not show it: the toast confirms it and the
    * course opens right away, where the teacher goes next anyway.
    */
-  private openCreatedCohort(cohort: CourseCohortResponse): void {
+  private openCreatedCohort(cohort: CourseCohortResponse, questionCloneFailed = false): void {
     this.isCreateCohortModalOpen.set(false);
     this.selectedCohortToClone.set(null);
     this.reloadCohorts();
-    this.toast.success(
-      this.i18n.t('courses.list.courseCreatedTitle'),
-      this.i18n.t('courses.list.courseCreatedBody', { status: this.statusLabel(cohort.status) }),
-    );
+    if (questionCloneFailed) {
+      this.toast.warning(this.i18n.t('courses.cohortForm.cloneQuestionsFailed'));
+    } else {
+      this.toast.success(
+        this.i18n.t('courses.list.courseCreatedTitle'),
+        this.i18n.t('courses.list.courseCreatedBody', { status: this.statusLabel(cohort.status) }),
+      );
+    }
     void this.router.navigate(['/courses', cohort.id]);
   }
 

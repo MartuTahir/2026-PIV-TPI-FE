@@ -19,6 +19,7 @@ import {
   GenericEmptyState,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -493,6 +494,7 @@ export class IntegrityReviewDetailPageComponent {
   private readonly historyRequests = new Map<string, Subscription>();
   private readonly historyRequestIds = new Map<string, number>();
   private readonly route = inject(ActivatedRoute);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly evaluationId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('evaluationId') ?? '')),
@@ -841,7 +843,7 @@ export class IntegrityReviewDetailPageComponent {
     this.contactStates.update(states => ({ ...states, [flagId]: state }));
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
   /** The student's name, or `null` when the back could not resolve it. */
   protected studentName(value: string | null): string | null {
@@ -849,11 +851,7 @@ export class IntegrityReviewDetailPageComponent {
     return name && name.length > 0 ? name : null;
   }
   protected formatTime(value: string): string {
-    return new Date(value).toLocaleTimeString(this.i18n.locale(), {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return this.regionalFormat.timeWithSeconds(value);
   }
   protected challengeTitle(challengeId: string | null): string {
     return this.review.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');

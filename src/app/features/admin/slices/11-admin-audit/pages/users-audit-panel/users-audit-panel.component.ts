@@ -10,7 +10,6 @@ import {
   input,
   ResourceRef,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -33,7 +32,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
-import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
+import { createLinkedDateRange, todayIsoDate } from '../../../../utils/date-range.util';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -76,6 +75,7 @@ import {
   PERIOD_OPTIONS,
   calculatePeriodBounds,
   customRangeError,
+  customRangeErrorParams,
   defaultCustomRange,
 } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import {
@@ -139,6 +139,15 @@ export class UsersAuditPanelComponent {
     () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
   );
 
+  private readonly defaultCustomRangeSignal = computed(() =>
+    defaultCustomRange(new Date(), this.reportLimits().defaultDays),
+  );
+
+  private readonly customRange = createLinkedDateRange(this.defaultCustomRangeSignal, {
+    from: '',
+    to: '',
+  });
+
   /**
    * Whether the tab is the one on screen. The page keeps this panel mounted while another tab is
    * shown, so the ten-second refresh asks only while it is active.
@@ -171,25 +180,9 @@ export class UsersAuditPanelComponent {
   /** Period the filter falls back to if its dropdown reports no choice. */
   protected readonly defaultPeriod = DEFAULT_PERIOD;
   /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
-  readonly customFrom = signal('');
-  readonly customTo = signal('');
+  readonly customFrom = this.customRange.from;
+  readonly customTo = this.customRange.to;
   readonly page = linkedSignal({ source: this.scope, computation: () => 0 });
-
-  private lastDefaultCustomFrom = '';
-
-  private readonly syncDefaultCustomRange = effect(() => {
-    const defaultFrom = defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays);
-    untracked(() => {
-      if (
-        this.period() === 'custom' &&
-        this.lastDefaultCustomFrom !== '' &&
-        this.customFrom() === this.lastDefaultCustomFrom
-      ) {
-        this.customFrom.set(defaultFrom);
-      }
-      this.lastDefaultCustomFrom = defaultFrom;
-    });
-  });
 
   /** Account id of the responsible person chosen, or '' for anyone. */
   readonly actorId = linkedSignal({ source: this.scope, computation: () => '' });
@@ -254,6 +247,11 @@ export class UsersAuditPanelComponent {
     this.period() === 'custom'
       ? customRangeError(this.customFrom(), this.customTo(), todayIsoDate(), this.reportLimits())
       : '',
+  );
+
+  /** Interpolation parameters for `rangeError`, passing only the relevant bound. */
+  readonly rangeErrorParams = computed(() =>
+    customRangeErrorParams(this.rangeError(), this.reportLimits()),
   );
 
   /** The request of the tab; none while the custom range is invalid, so nothing wrong is asked. */
@@ -438,11 +436,11 @@ export class UsersAuditPanelComponent {
   setPeriod(period: string): void {
     this.period.set(period);
     if (period !== 'custom') {
-      this.customFrom.set('');
-      this.customTo.set('');
+      this.customRange.clear();
+    } else if (!this.customFrom() && !this.customTo()) {
+      this.customRange.reset();
     } else {
-      const range = defaultCustomRange(new Date(), this.reportLimits().defaultDays);
-      this.lastDefaultCustomFrom = range.from;
+      const range = this.defaultCustomRangeSignal();
       this.customFrom.update(from => from || range.from);
       this.customTo.update(to => to || range.to);
     }

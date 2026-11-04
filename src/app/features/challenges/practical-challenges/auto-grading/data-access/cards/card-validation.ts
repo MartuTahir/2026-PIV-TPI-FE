@@ -123,7 +123,7 @@ function idError(id: string, duplicated: boolean, retired: boolean): CardIdError
 /**
  * First error of the points.
  * @param points points of the card
- * @returns the error code, or undefined when the points are an integer of at least 1
+ * @returns the error code, or undefined when the weight is at least 1 (decimals are valid)
  */
 function pointsError(points: number | null): CardPointsError | undefined {
   if (points === null) {

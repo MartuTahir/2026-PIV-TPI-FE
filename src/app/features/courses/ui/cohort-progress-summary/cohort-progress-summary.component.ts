@@ -10,10 +10,15 @@ import {
 
 import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
-import { formatGeneratedAt, formatPercent } from '../../data-access/cohort-dashboard.view';
+import {
+  formatGeneratedAt,
+  formatPercent,
+  formatPeriodDays,
+} from '../../data-access/cohort-dashboard.view';
 import { RoadmapCohortProgress } from '../../data-access/cohort-progress.models';
 import { ProgressMetric, toProgressView } from '../../data-access/cohort-progress.view';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
@@ -33,7 +38,7 @@ interface StatText {
  * line carries the two numbers that matter most. Presentational: the page decides when to read and
  * in what state the request is. A failed read replaces the section with an error, so it is on
  * screen and not behind a closed section. A number Roadmap hides is explained in words and never
- * drawn as 0.
+ * drawn as 0. Only the average XP follows the period of the tab, and the section says so.
  */
 @Component({
   selector: 'app-cohort-progress-summary',
@@ -50,6 +55,7 @@ interface StatText {
 })
 export class CohortProgressSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the progress is doing. */
   readonly state = input.required<BlockState>();
@@ -64,16 +70,13 @@ export class CohortProgressSummaryComponent {
     xp: StatText;
     active: StatText;
     note: string;
+    scope: string;
   } | null>(() => {
     const data = this.progress();
     if (!data) {
       return null;
     }
     const view = toProgressView(data);
-    // Reading the locale makes every text below follow the language.
-    const locale = this.i18n.locale();
-    const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-    const whole = new Intl.NumberFormat(locale);
     const text = (
       metric: ProgressMetric,
       format: (value: number) => string,
@@ -88,20 +91,34 @@ export class CohortProgressSummaryComponent {
         hint: view.blockReason ? '' : this.i18n.t(`${KEYS}.reason.${metric.kind}`),
       };
     };
+    const period = data.period;
     return {
-      progress: text(view.averageProgressPercent, value => formatPercent(value, locale)),
-      xp: text(view.averageXp, value => oneDecimal.format(value)),
+      progress: text(view.averageProgressPercent, value =>
+        formatPercent(value, this.regionalFormat.numberLocale()),
+      ),
+      // With a period the XP is the net one of those days, so a negative value has its reason.
+      xp: text(
+        view.averageXp,
+        value => this.regionalFormat.number(value, '1.0-1'),
+        period ? this.i18n.t(`${KEYS}.xpPeriodHint`) : '',
+      ),
       active: text(
         view.activeLast7Days,
-        value => whole.format(value),
-        this.i18n.t(`${KEYS}.activeHint`, { total: whole.format(view.totalEnrolled) }),
+        value => this.regionalFormat.number(value),
+        this.i18n.t(`${KEYS}.activeHint`, {
+          total: this.regionalFormat.number(view.totalEnrolled),
+        }),
       ),
       note: view.blockReason ? this.i18n.t(`${KEYS}.reason.${view.blockReason}`) : '',
+      // What Roadmap said it applied, not what was asked: only the XP follows the period.
+      scope: period
+        ? this.i18n.t(`${KEYS}.periodNote`, formatPeriodDays(period, this.regionalFormat))
+        : this.i18n.t(`${KEYS}.cumulativeNote`),
     };
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.progress()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.progress()?.generatedAt, this.regionalFormat),
   );
 
   /** Whether the section is open: it starts closed and opens on its own. */

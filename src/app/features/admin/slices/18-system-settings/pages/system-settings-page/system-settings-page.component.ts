@@ -27,6 +27,7 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
@@ -148,7 +149,11 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
-const previewLocale = (language: string): string => (language === 'en' ? 'en-US' : 'es-AR');
+const previewLocale = (language: string): string => {
+  if (language === 'en') return 'en-US';
+  if (language === 'pt') return 'pt-BR';
+  return 'es-AR';
+};
 
 /**
  * Translation key of the message shown next to a setting the backend did not save. The error
@@ -232,6 +237,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** The SYS write owns every settings section; the Git grant only sees its own fieldset. */
   protected readonly canManageSystemSettings = computed(() =>
     this.permissions.can('manageSystemSettings'),
+  );
+
+  /**
+   * The maximum of trusted devices is an organization setting of Users. It also needs the SYS
+   * write: the field lives in that section, and turning it off asks through the save
+   * confirmation, which only that section renders. Without both, the field is not shown and
+   * nothing is requested, instead of a field that could not be saved.
+   */
+  protected readonly canManageTrustedDevices = computed(
+    () =>
+      this.permissions.can('manageOrganizationTrustedDevices') && this.canManageSystemSettings(),
   );
   protected readonly canManageOrganizationGit = computed(() =>
     this.permissions.can('manageOrganizationGit'),
@@ -384,7 +400,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly skeletonGroups = computed(() => [
     'organization',
     ...(this.canManageOrganizationGitLink() ? ['gitLink'] : []),
-    'trustedDevices',
+    ...(this.canManageTrustedDevices() ? ['trustedDevices'] : []),
     'region',
     'formats',
     'reports',
@@ -497,12 +513,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * The maximum of trusted devices lives in the parameters registry (PAR-27), apart from the
-   * system settings, but is drafted and saved with them. value() throws once its load failed, so
-   * every read goes through hasValue().
+   * The maximum of trusted devices is an organization setting of users-service, apart from the
+   * system settings, but is drafted and saved with them. The resource only exists with the
+   * organization capability, and value() throws once its load failed, so every read goes through
+   * hasValue().
    */
   private readonly trustedDevicesSetting = this.trustedDevicesService.settingResource(
-    this.canManageSystemSettings,
+    this.canManageTrustedDevices,
   );
 
   /** What the field shows, as text; null until the stored value arrives. A reload resets it. */
@@ -518,12 +535,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** Translation key of the last failed save of the maximum. */
   private readonly trustedDevicesSaveError = signal<string | null>(null);
 
-  /** Whether the typed maximum is not the stored one; a value that is not a number counts. */
+  /**
+   * Whether the typed maximum is not the stored one; a value that is not a number counts. A
+   * session that lost the capability has nothing pending, so a leftover draft never sends a PUT.
+   */
   private readonly trustedDevicesDirty = computed(() => {
     const draft = this.trustedDevicesDraft();
     return (
+      this.canManageTrustedDevices() &&
       this.trustedDevicesSetting.hasValue() &&
-      this.trustedDevicesSetting.value().scope === 'ORGANIZATION' &&
       draft !== null &&
       !sameTrustedDevices(draft, this.trustedDevicesSetting.value().devices)
     );
@@ -536,13 +556,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected readonly trustedDevices = computed<TrustedDevicesField>(() => {
     if (this.trustedDevicesSetting.hasValue()) {
-      const setting = this.trustedDevicesSetting.value();
       const problem = this.trustedDevicesTouched() ? this.trustedDevicesProblem() : null;
       return {
         status: 'ready',
         value: this.trustedDevicesDraft() ?? '',
         error: problem ?? this.trustedDevicesSaveError(),
-        editable: setting.scope === 'ORGANIZATION',
       };
     }
     return this.trustedDevicesSetting.isLoading() ? { status: 'loading' } : { status: 'failed' };
@@ -677,7 +695,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
-    withCurrent(['es', 'en'], this.draft().language).map(language => ({
+    withCurrent(SUPPORTED_LANGUAGES, this.draft().language).map(language => ({
       value: language,
       label: this.labelOr(`admin.settings.languages.${language}`, language),
     })),
@@ -715,15 +733,35 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }),
   );
 
-  /** Language and time zone changes, as the confirmation lists them. */
+  /**
+   * Language and time zone changes, as the confirmation lists them, and turning trusted devices
+   * off: it removes the devices of every user of the organization, who cannot get them back.
+   */
   protected readonly sensitiveChanges = computed<SensitiveChange[]>(() => {
     const saved = toDraft(this.settingsValues());
     const draft = this.draft();
-    return SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
+    const changes = SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
       label: this.i18n.t(FIELD_LABEL_KEYS[field]),
       from: this.optionLabel(field, saved[field] as string),
       to: this.optionLabel(field, draft[field] as string),
     }));
+    // Dirty already implies a loaded value; reading it through hasValue() keeps the text honest
+    // even if that ever changes.
+    const stored = this.trustedDevicesSetting.hasValue()
+      ? this.trustedDevicesSetting.value().devices
+      : null;
+    if (
+      stored !== null &&
+      this.trustedDevicesDirty() &&
+      parseTrustedDevices(this.trustedDevicesDraft() ?? '') === 0
+    ) {
+      changes.push({
+        label: this.i18n.t(TRUSTED_DEVICES_LABEL_KEY),
+        from: String(stored),
+        to: this.i18n.t('admin.settings.preview.trustedDevicesOff'),
+      });
+    }
+    return changes;
   });
 
   constructor() {
@@ -889,12 +927,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onTrustedDevicesChange(text: string): void {
-    if (
-      !this.trustedDevicesSetting.hasValue() ||
-      this.trustedDevicesSetting.value().scope !== 'ORGANIZATION'
-    ) {
-      return;
-    }
+    if (!this.canManageTrustedDevices() || !this.trustedDevicesSetting.hasValue()) return;
     this.trustedDevicesDraft.set(text);
     this.trustedDevicesSaveError.set(null);
   }
@@ -1086,17 +1119,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       );
     }
     const trustedDevices = parseTrustedDevices(this.trustedDevicesDraft() ?? '');
-    const trustedDevicesSetting = this.trustedDevicesSetting.hasValue()
-      ? this.trustedDevicesSetting.value()
-      : undefined;
-    if (
-      this.trustedDevicesDirty() &&
-      trustedDevices !== null &&
-      trustedDevicesSetting?.scope === 'ORGANIZATION'
-    ) {
+    if (this.trustedDevicesDirty() && trustedDevices !== null) {
       requests.push(
-        this.trustedDevicesService.update(trustedDevices, trustedDevicesSetting.scope).pipe(
-          // The saved value is the one sent, so it replaces the stored value as is.
+        this.trustedDevicesService.update(trustedDevices).pipe(
+          // The answer carries the value in force, so it replaces the stored value as is.
           tap(saved => this.trustedDevicesSetting.set(saved)),
           map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),
           catchError((error: unknown) =>

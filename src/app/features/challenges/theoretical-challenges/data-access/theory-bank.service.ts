@@ -2,7 +2,7 @@ import { HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import { COHORT_PARAM } from './course-bank';
@@ -253,8 +253,11 @@ export class TheoryBankService {
   fetchAll(query: Omit<BankPageQuery, 'page' | 'size'>): Observable<TheoryItemSummary[]> {
     const page = (index: number): Observable<BankPage<TheoryItemSummary>> => {
       const { url, params } = bankPageRequest({ ...query, page: index, size: BANK_MAX_PAGE_SIZE });
+      // Quiet for every caller: «add all» of the composer says a failure itself (addAllFailed), and
+      // check:error-toasts holds any other caller to telling it too.
       return this.httpService.get<BankPage<TheoryItemSummary>>(url, {
         params: params as Record<string, string | number>,
+        context: skipErrorToast(),
       });
     };
     return page(0).pipe(
@@ -286,13 +289,20 @@ export class TheoryBankService {
    * @param cohortId the course the question belongs to
    * @returns observable with the created question
    */
-  createItem(request: TheoryItemRequest, cohortId: string): Observable<TheoryItem> {
-    return this.httpService
-      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
+  createItem(
+    request: TheoryItemRequest,
+    cohortId: string,
+    reloadAfterCreate = true,
+  ): Observable<TheoryItem> {
+    const created = this.httpService.post<TheoryItem>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items`,
+      request,
+      {
         params: { [COHORT_PARAM]: cohortId },
         context: inlineErrors(),
-      })
-      .pipe(tap(() => this.reload()));
+      },
+    );
+    return reloadAfterCreate ? created.pipe(tap(() => this.reload())) : created;
   }
 
   /**
@@ -347,8 +357,13 @@ export class TheoryBankService {
    * @returns observable that completes upon deletion
    */
   deleteItem(itemId: number): Observable<void> {
-    return this.httpService
-      .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`)
-      .pipe(tap(() => this.reload()));
+    return (
+      this.httpService
+        // The editor and the bank both say a failed discard themselves.
+        .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, {
+          context: skipErrorToast(),
+        })
+        .pipe(tap(() => this.reload()))
+    );
   }
 }

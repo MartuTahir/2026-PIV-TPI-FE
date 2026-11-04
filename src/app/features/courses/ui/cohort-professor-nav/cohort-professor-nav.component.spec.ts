@@ -148,10 +148,21 @@ describe('CohortProfessorNavComponent', () => {
       '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/inventory',
       '/courses/test-cohort-123/community',
+      '/courses/test-cohort-123/my-ai-credits',
     ]);
     expect(compiled.textContent).toContain('Mi progreso');
     expect(compiled.textContent).toContain('Comunidad');
+    expect(compiled.textContent).toContain('Mis créditos de IA');
     expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
+  });
+
+  it('offers the student their AI credits only in a course with AI enabled', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.componentRef.setInput('aiEnabled', false);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href$="/my-ai-credits"]'),
+    ).toBeNull();
   });
 
   it('shows enabled AI with its accessible status and updates without navigation', () => {

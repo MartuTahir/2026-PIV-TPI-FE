@@ -1,4 +1,4 @@
-import { signal, WritableSignal } from '@angular/core';
+import { WritableSignal } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -13,7 +13,8 @@ import {
   SystemSettings,
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
-import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { PERIOD_TOO_LONG_KEY, PERIOD_TOO_SHORT_KEY } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
   AdminAuditFiltersComponent,
@@ -34,14 +35,15 @@ describe('AdminAuditFiltersComponent', () => {
   let settingsSignal: WritableSignal<SystemSettings>;
 
   beforeEach(async () => {
-    settingsSignal = signal<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+    const systemSettingsStub = createSystemSettingsStub();
+    settingsSignal = systemSettingsStub.settings;
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
       providers: [
         provideSpanishI18n(),
         {
           provide: SystemSettingsService,
-          useValue: { settings: settingsSignal.asReadonly() },
+          useValue: systemSettingsStub,
         },
       ],
     }).compileComponents();
@@ -364,6 +366,37 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.customFrom()).toBe(dayOf(-13));
   });
 
+  it('customPeriod_preservesBothFromAndToWhenOnlyCustomToIsEditedAndReLinksAfterClear', () => {
+    component.setPeriod('custom');
+    settle();
+    const initialFrom = component.customFrom();
+
+    // Editing ONLY `customTo` ("Hasta") preserves both `customFrom` and `customTo`
+    component.customTo.set(dayOf(-2));
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    settle();
+
+    expect(component.customFrom()).toBe(initialFrom);
+    expect(component.customTo()).toBe(dayOf(-2));
+
+    // Clearing and re-selecting custom re-links to SYS-05 defaultDays
+    component.clear();
+    component.setPeriod('custom');
+    settle();
+    expect(component.customFrom()).toBe(dayOf(-13));
+    expect(component.customTo()).toBe(dayOf(0));
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+    });
+    settle();
+    expect(component.customFrom()).toBe(dayOf(-20));
+  });
+
   it('clear_afterACustomRange_goesBackToTheDefaultPeriodWithNoDays', () => {
     // GIVEN the prefilled custom range
     component.setPeriod('custom');
@@ -464,7 +497,7 @@ describe('AdminAuditFiltersComponent', () => {
     component.customTo.set('2026-09-27');
     settle();
 
-    expect(component.rangeError()).toBe(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT);
+    expect(component.rangeError()).toBe(PERIOD_TOO_SHORT_KEY);
     expect(component.currentFilters()).toBeNull();
     expect(emitted).toEqual([]);
     const element = fixture.nativeElement as HTMLElement;
@@ -477,11 +510,21 @@ describe('AdminAuditFiltersComponent', () => {
     component.customTo.set('2026-09-27');
     settle();
 
-    expect(component.rangeError()).toBe(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG);
+    expect(component.rangeError()).toBe(PERIOD_TOO_LONG_KEY);
     expect(component.currentFilters()).toBeNull();
     expect(emitted).toEqual([]);
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('#customRangeError')?.textContent?.trim()).toContain('180');
+  });
+
+  it('rangeError_customPeriodEqualToMaxDays_isAcceptedAndAppliesBounds', () => {
+    component.period.set('custom');
+    component.customFrom.set('2026-01-01');
+    component.customTo.set('2026-06-29');
+    settle();
+
+    expect(component.rangeError()).toBe('');
+    expect(component.currentFilters()).not.toBeNull();
   });
 
   it('rangeError_fixed_queriesTheFixedRange', () => {

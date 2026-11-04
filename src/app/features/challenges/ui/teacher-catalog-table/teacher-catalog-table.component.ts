@@ -14,6 +14,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   PoolBadge,
@@ -56,6 +57,7 @@ export const CATALOG_PANEL_ID = 'challenge-side-panel';
 })
 export class TeacherCatalogTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly challenges = input.required<readonly Challenge[]>();
   readonly selectedChallengeId = input<string | null>(null);
@@ -256,8 +258,8 @@ export class TeacherCatalogTableComponent {
     return item.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore;
   }
 
-  formatDate(value: string): string {
+  dateTimeLabel(value: string): string {
     const unavailable = this.i18n.t('teacherCatalog.unavailableDate');
-    return formatChallengeDate(value, unavailable, unavailable, this.i18n.lang());
+    return formatChallengeDate(value, unavailable, unavailable, this.regionalFormat);
   }
 }

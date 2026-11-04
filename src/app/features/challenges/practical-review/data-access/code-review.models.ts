@@ -175,6 +175,7 @@ export interface RegradeList {
 export interface GradeChange {
   /** 0-100 with at most two decimals. */
   readonly quality: number;
+  /** Trimmed; `''` when the teacher gave none, and the back then stores its standard text. */
   readonly reason: string;
   /**
    * The teacher waives the failed required minimums of the attempt, so Motor takes the verdict

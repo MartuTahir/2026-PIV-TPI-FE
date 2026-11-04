@@ -184,10 +184,11 @@ export class CohortContextFacade {
     this.error.set(null);
 
     this.loadSubscription = this.coursesService
-      .getCohortById(cohortId, { quiet: true })
+      .getCohortByIdProgressively(cohortId, { quiet: true })
       .pipe(
         tap(detail => {
           this.cohort.set(detail);
+          this.isLoading.set(false);
         }),
         catchError((err: unknown) => {
           this.error.set(this.loadErrorMessage(err));
@@ -324,6 +325,7 @@ export class CohortContextFacade {
 
     this.isRegeneratingCode.set(true);
 
+    // error-toast-exempt: the facade only frees the button; the global toast is the one notice.
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(

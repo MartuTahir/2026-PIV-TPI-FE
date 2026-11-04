@@ -212,32 +212,28 @@
     }
 
     <!-- GitHub installation of the organization of the trusted session. It is saved by its own
-         flow, apart from the SYS settings, and loads and fails on its own. -->
+         flow, apart from the SYS settings, and loads and fails on its own. It opens by itself while
+         its "Link" action is pending or it has something to tell, so neither is ever out of sight. -->
     @if (showOrganizationGit()) {
       <fieldset
         class="group"
         role="group"
-        aria-labelledby="h-settings-organization-git"
+        data-settings-group="organizationGit"
+        [attr.aria-labelledby]="organizationGitGroup.titleId"
         [attr.aria-busy]="organizationGit().loading"
       >
-        <generic-card padding="md">
+        <generic-disclosure
+          #organizationGitGroup
+          icon="key"
+          [title]="'admin.settings.organizationGit.title' | t"
+          [summary]="summaries().organizationGit"
+          [(open)]="organizationGitOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().organizationGit" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="key" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-organization-git" [level]="2">
-                    {{ 'admin.settings.organizationGit.title' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().organizationGit" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.organizationGit' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.organizationGit' | t }}
+            </p>
             <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
             @let git = organizationGit();
             @if (git.loading) {
@@ -314,7 +310,7 @@
               </generic-callout>
             }
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
 
@@ -323,25 +319,24 @@
          one way to save on the whole screen. It loads and fails on its own, without the others.
          Platform-only: the page hides it without the validated platform capability. -->
       @if (showGitLink()) {
-        <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
-          <generic-card padding="md">
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="gitLink"
+          [attr.aria-labelledby]="gitLinkGroup.titleId"
+        >
+          <generic-disclosure
+            #gitLinkGroup
+            icon="link"
+            [title]="'admin.settings.groups.gitLink' | t"
+            [summary]="summaries().gitLink"
+            [(open)]="gitLinkOpen"
+          >
+            <app-help-hint disclosureBadges [topic]="help().gitLink" />
             <div class="group-body">
-              <header class="group-head">
-                <span class="group-icon" aria-hidden="true">
-                  <generic-icon name="link" [size]="20" />
-                </span>
-                <div class="group-heading">
-                  <div class="title-row">
-                    <generic-title id="h-settings-git-link" [level]="2">
-                      {{ 'admin.settings.groups.gitLink' | t }}
-                    </generic-title>
-                    <app-help-hint [topic]="help().gitLink" />
-                  </div>
-                  <p class="group-description">
-                    {{ 'admin.settings.groups.descriptions.gitLink' | t }}
-                  </p>
-                </div>
-              </header>
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.gitLink' | t }}
+              </p>
 
               <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
               @let gitLinkField = gitLink();
@@ -392,78 +387,80 @@
                 <generic-skeleton variant="text" [lines]="2" />
               }
             </div>
-          </generic-card>
+          </generic-disclosure>
         </fieldset>
       }
-      <!-- Saved with the rest like the repository linking, though it lives in the parameters registry
-         (PAR-27, read by users-service): it loads and fails on its own, without the others. -->
-      <fieldset
-        class="group"
-        role="group"
-        data-settings-group="trustedDevices"
-        [attr.aria-labelledby]="trustedDevicesGroup.titleId"
-      >
-        <generic-disclosure
-          #trustedDevicesGroup
-          icon="lock"
-          [title]="'admin.settings.groups.trustedDevices' | t"
-          [summary]="summaries().trustedDevices"
-          [(open)]="trustedDevicesOpen"
+      @if (showTrustedDevices()) {
+        <!-- Saved with the rest like the repository linking, and like it an organization setting of
+         users-service: it loads and fails on its own, without the others. -->
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="trustedDevices"
+          [attr.aria-labelledby]="trustedDevicesGroup.titleId"
         >
-          <div class="group-body">
-            <p class="group-description">
-              {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
-            </p>
+          <generic-disclosure
+            #trustedDevicesGroup
+            icon="lock"
+            [title]="'admin.settings.groups.trustedDevices' | t"
+            [summary]="summaries().trustedDevices"
+            [(open)]="trustedDevicesOpen"
+          >
+            <div class="group-body">
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
+              </p>
 
-            <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-            @let trustedDevicesField = trustedDevices();
-            @if (trustedDevicesField.status === 'ready') {
-              <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
-              <div class="fields">
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [min]="0"
-                  [max]="maxTrustedDevices"
-                  [step]="1"
-                  [label]="'admin.settings.fields.trustedDevices.label' | t"
-                  [hint]="
-                    trustedDevicesField.error
-                      ? ''
-                      : ('admin.settings.fields.trustedDevices.hint'
-                        | t: { max: maxTrustedDevices })
-                  "
-                  [error]="
-                    trustedDevicesField.error
-                      ? (trustedDevicesField.error | t: { max: maxTrustedDevices })
-                      : ''
-                  "
-                  [value]="trustedDevicesField.value"
-                  [disabled]="saving() || !trustedDevicesField.editable"
-                  (valueChange)="trustedDevicesChange.emit($event)"
-                  (focusout)="trustedDevicesBlur.emit()"
-                />
-              </div>
-            } @else if (trustedDevicesField.status === 'failed') {
-              <generic-callout tone="danger">
-                {{ 'admin.settings.errors.trustedDevicesLoad' | t }}
-              </generic-callout>
-              <div>
-                <generic-button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  (click)="trustedDevicesRetry.emit()"
-                >
-                  {{ 'admin.settings.load.retry' | t }}
-                </generic-button>
-              </div>
-            } @else {
-              <generic-skeleton variant="text" [lines]="2" />
-            }
-          </div>
-        </generic-disclosure>
-      </fieldset>
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let trustedDevicesField = trustedDevices();
+              @if (trustedDevicesField.status === 'ready') {
+                <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
+                <div class="fields">
+                  <generic-input
+                    type="number"
+                    inputmode="numeric"
+                    [min]="0"
+                    [max]="maxTrustedDevices"
+                    [step]="1"
+                    [label]="'admin.settings.fields.trustedDevices.label' | t"
+                    [hint]="
+                      trustedDevicesField.error
+                        ? ''
+                        : ('admin.settings.fields.trustedDevices.hint'
+                          | t: { max: maxTrustedDevices })
+                    "
+                    [error]="
+                      trustedDevicesField.error
+                        ? (trustedDevicesField.error | t: { max: maxTrustedDevices })
+                        : ''
+                    "
+                    [value]="trustedDevicesField.value"
+                    [disabled]="saving()"
+                    (valueChange)="trustedDevicesChange.emit($event)"
+                    (focusout)="trustedDevicesBlur.emit()"
+                  />
+                </div>
+              } @else if (trustedDevicesField.status === 'failed') {
+                <generic-callout tone="danger">
+                  {{ 'admin.settings.errors.trustedDevicesLoad' | t }}
+                </generic-callout>
+                <div>
+                  <generic-button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    (click)="trustedDevicesRetry.emit()"
+                  >
+                    {{ 'admin.settings.load.retry' | t }}
+                  </generic-button>
+                </div>
+              } @else {
+                <generic-skeleton variant="text" [lines]="2" />
+              }
+            </div>
+          </generic-disclosure>
+        </fieldset>
+      }
       <fieldset
         class="group"
         role="group"
@@ -748,23 +745,25 @@
                   </dd>
                 </div>
               }
-              <div class="preview-row">
-                <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
-                <dd>
-                  <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-                  @let trustedDevicesPreview = preview().trustedDevices;
-                  @if (trustedDevicesPreview === null) {
-                    —
-                  } @else if (trustedDevicesPreview === 0) {
-                    {{ 'admin.settings.preview.trustedDevicesOff' | t }}
-                  } @else {
-                    {{
-                      'admin.settings.preview.trustedDevicesValue'
-                        | t: { count: trustedDevicesPreview }
-                    }}
-                  }
-                </dd>
-              </div>
+              @if (showTrustedDevices()) {
+                <div class="preview-row">
+                  <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
+                  <dd>
+                    <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+                    @let trustedDevicesPreview = preview().trustedDevices;
+                    @if (trustedDevicesPreview === null) {
+                      —
+                    } @else if (trustedDevicesPreview === 0) {
+                      {{ 'admin.settings.preview.trustedDevicesOff' | t }}
+                    } @else {
+                      {{
+                        'admin.settings.preview.trustedDevicesValue'
+                          | t: { count: trustedDevicesPreview }
+                      }}
+                    }
+                  </dd>
+                </div>
+              }
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.language' | t }}</dt>
                 <dd>{{ preview().language }}</dd>

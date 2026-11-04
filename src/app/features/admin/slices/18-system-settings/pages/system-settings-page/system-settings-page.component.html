@@ -43,6 +43,7 @@
       [gitLink]="gitLink()"
       [showGitLink]="canManageOrganizationGitLink()"
       [trustedDevices]="trustedDevices()"
+      [showTrustedDevices]="canManageTrustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
       (gitLinkRetry)="retryGitLink()"

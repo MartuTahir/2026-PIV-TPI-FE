@@ -67,7 +67,7 @@ import {
   BANNER_MAX_BYTES,
   ProfileService,
 } from '../../data-access/profile.service';
-import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
+import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
 import { ImageCropDialogComponent } from '../../ui/image-crop-dialog/image-crop-dialog.component';

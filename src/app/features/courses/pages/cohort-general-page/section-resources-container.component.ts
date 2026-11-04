@@ -23,6 +23,7 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -35,6 +36,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionLoadTracker } from './section-load-tracker';
 import { studentSegmentsOf } from './student-node-segments';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
@@ -58,7 +60,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
-} from '../../../roadmap/data-access/challenge-attempt/node-feedback.service';
+} from '../../../challenges/data-access/node-feedback.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
@@ -75,7 +77,11 @@ import {
 import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
-import { LIVES_POLICY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import {
+  LIVES_POLICY_LABEL,
+  NODE_BLOCK_REASON_LABEL,
+  NODE_TYPE_LABEL,
+} from '../../../roadmap/ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -169,6 +175,9 @@ export class SectionResourcesContainerComponent {
   readonly entryItems = computed(() =>
     this.entryConfirmation() ? this.attempts.entryConfirmationItems() : [],
   );
+  readonly entryBlocked = computed(() =>
+    this.entryConfirmation() ? this.attempts.entryConfirmationBlocked() : [],
+  );
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     if (this.entryConfirmation()) this.attempts.confirmEntry();
@@ -187,6 +196,35 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly permissions = inject(PermissionsService);
+
+  /** Only a student registers readings, like the 3D world's «Finalizar». */
+  readonly canMarkRead = computed(() => !!this.store && this.permissions.can('markContentRead'));
+
+  readonly markedKeys = signal<ReadonlySet<string>>(new Set());
+  readonly markingKeys = signal<ReadonlySet<string>>(new Set());
+
+  /** Registers the reading of a theory node; the store reloads the progress, so the row turns «Leído». */
+  markRead(nodeId: string): void {
+    if (!this.store || this.markingKeys().has(nodeId) || this.completedNodeIds().has(nodeId))
+      return;
+    this.markingKeys.update(ids => new Set(ids).add(nodeId));
+    const clear = (): void => {
+      this.markingKeys.update(ids => {
+        const next = new Set(ids);
+        next.delete(nodeId);
+        return next;
+      });
+    };
+    this.store.markContentRead(
+      nodeId,
+      () => {
+        this.markedKeys.update(ids => new Set(ids).add(nodeId));
+        clear();
+      },
+      clear,
+    );
+  }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
@@ -214,15 +252,22 @@ export class SectionResourcesContainerComponent {
   );
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
-  readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+  readonly completedNodeIds = computed(
+    () => new Set([...(this.store?.completedNodeIds() ?? []), ...this.markedKeys()]),
+  );
   readonly progressNodesById = computed(
     () =>
       new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
   );
 
-  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' {
+  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' | 'loading' {
     if (this.completedNodeIds().has(node.id)) return 'resolved';
     const progress = this.store?.progress();
+    // Until the student's progress arrives every node reads as available: opening one would let
+    // them into a challenge that is actually locked. The store knows whether that read is in
+    // flight; a store that was never opened (a teacher preview, a unit test) is not loading.
+    if (!progress && this.store?.progressLoading()) return 'loading';
+    if (!progress && this.store?.progressFailed()) return 'blocked';
     const nodeProgress = this.progressNodesById().get(node.id);
     if (
       node.available === false ||
@@ -238,20 +283,36 @@ export class SectionResourcesContainerComponent {
     return 'available';
   }
 
+  /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
+  blockedDetail(node: Activity): string {
+    const reason = this.progressNodesById().get(node.id)?.blockReason;
+    if (!reason) return '';
+    this.i18n.lang();
+    return this.i18n.t(NODE_BLOCK_REASON_LABEL[reason]);
+  }
+
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
   }
 
   private readonly unblockedChallengeNodes = computed(() =>
-    this.challengeNodes().filter(
-      node => !!node.challengeId && this.studentNodeState(node) !== 'blocked',
-    ),
+    this.challengeNodes().filter(node => {
+      if (!node.challengeId) return false;
+      const state = this.studentNodeState(node);
+      // A resolved node still asks for its counted attempt: the badge must keep the grade.
+      return state === 'available' || state === 'resolved';
+    }),
   );
 
+  private readonly sectionLoadTracker = inject(SectionLoadTracker, { optional: true });
+
   private readonly loadCountedAttemptsEffect = effect(() => {
+    if (!(this.sectionLoadTracker?.settled() ?? true)) return;
     const service = this.nodeFeedback;
     const courseId = this.courseCohortId();
     const nodes = this.unblockedChallengeNodes();
+    // The counted attempt is the student's own: a professor would only get a 403 for each node.
+    if (this.cohortFacade?.isStudent() === false) return;
     if (!service || !courseId || nodes.length === 0) return;
     untracked(() => {
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
@@ -268,8 +329,8 @@ export class SectionResourcesContainerComponent {
   });
 
   challengeBadge(node: Activity): StudentNodeBadge | null {
-    const isLocked = this.studentNodeState(node) === 'blocked';
-    if (isLocked) return null;
+    const state = this.studentNodeState(node);
+    if (state === 'blocked' || state === 'loading') return null;
     const counted = this.countedAttempts().get(node.id);
     const isVisited = this.visits?.isChallengeOpened(this.courseCohortId(), node.id) ?? false;
     const progress = this.progressNodesById().get(node.id);
@@ -371,6 +432,19 @@ export class SectionResourcesContainerComponent {
   readonly studentSegments = computed(() =>
     studentSegmentsOf(this.unit()?.activities ?? [], this.challengeNodes(), this.resourceEntries()),
   );
+
+  /**
+   * The student's list waits for the files, the roadmap and the progress together: drawn as each
+   * arrives, it showed the bare files first and only then the challenges and their states.
+   */
+  readonly studentLoading = computed(() => {
+    if (this.contentsResource.isLoading()) return true;
+    const store = this.store;
+    if (!store) return false;
+    const status = store.roadmapStatus();
+    if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
+    return !store.progress() && store.progressLoading();
+  });
 
   /** Index of the first run of readings: the completion checkbox belongs to its first row. */
   readonly firstReadingSegment = computed(() =>
@@ -496,6 +570,8 @@ export class SectionResourcesContainerComponent {
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    const state = this.studentNodeState(node);
+    if (state === 'loading' || state === 'blocked') return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
     if (this.attempts.canReattach(node.id)) {
       // The student left this node's attempt while it was being created: go straight back to it.
@@ -510,6 +586,15 @@ export class SectionResourcesContainerComponent {
           nodeType: node.type,
           sectionId: unit.id,
           livesPolicy: node.livesPolicy ?? null,
+          // The node's own settings override the challenge for this course/node only. Zero is a
+          // real override: it means no free attempts and every attempt pays with a life.
+          nodeAllowedRetries: node.allowedRetries ?? null,
+          nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
+          nodeUsesAi: node.usesAi ?? null,
+          nodeAiRoles: node.aiRoles === undefined ? null : node.aiRoles.join(','),
+          nodeDifficulty: node.difficulty ?? null,
+          // The node's item rules, so the intro's entry question marks what it leaves out.
+          ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
         },
       },
     );
@@ -534,6 +619,7 @@ export class SectionResourcesContainerComponent {
         sectionId,
         livesPolicy: node.livesPolicy,
         ...(node.type === 'boss' ? { isExam: true } : {}),
+        ...(node.allowedItemEffects ? { allowedItemEffects: node.allowedItemEffects } : {}),
         // Recorded only once the student really enters, not when they decline the question.
         entering: () => {
           // If this attempt spends the last life, the world explains it when the student comes back.
@@ -656,7 +742,11 @@ export class SectionResourcesContainerComponent {
         ...(richContentFormat ? { richContentFormat } : {}),
         // A repository opens its folders under its own row, without leaving the page.
         ...(content.type === 'GITHUB_REPO'
-          ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+          ? {
+              repository: true,
+              expandable: true,
+              kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed'),
+            }
           : {}),
       };
     });
@@ -802,6 +892,16 @@ export class SectionResourcesContainerComponent {
   }
 
   constructor() {
+    // The page's loading screen waits for this card's files too.
+    const loads = this.sectionLoadTracker;
+    if (loads) {
+      // Only the first read: a later reload keeps the course on screen.
+      effect(() => {
+        const first = this.contentsResource.isLoading() && !this.contentsResource.hasValue();
+        untracked(() => loads.set(this, first));
+      });
+      inject(DestroyRef).onDestroy(() => loads.set(this, false));
+    }
     // Read-only viewers have no course status widget opening the store: open it here so the
     // student sees the unit's challenges too. A no-op when the page already opened this course.
     effect(() => {

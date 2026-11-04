@@ -29,6 +29,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -111,6 +112,7 @@ export class InstitutionalLaunchPageComponent {
   private readonly runs = inject(CalibrationRunsService);
   private readonly profileApi = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
@@ -203,7 +205,7 @@ export class InstitutionalLaunchPageComponent {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           this.profile.reload();
           this.target.reload();
-          this.page.set(1);
+          this.page.set(0);
           this.history.reload();
           if (run?.id) this.openRun(run.id);
         },
@@ -259,11 +261,15 @@ export class InstitutionalLaunchPageComponent {
   private readonly allRuns = computed(() =>
     historyRunsOf(this.history.hasValue() ? this.history.value() : null),
   );
-  readonly page = signal(1);
   readonly total = computed(() => this.allRuns().length);
+  /** Zero-based, and pulled back to the last page when the history shrinks under it. */
+  readonly page = linkedSignal<number, number>({
+    source: () => Math.max(0, Math.ceil(this.total() / PAGE_SIZE) - 1),
+    computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
+  });
   readonly firstLoad = computed(() => !this.history.hasValue() && this.history.isLoading());
   private readonly pageRuns = computed(() =>
-    this.allRuns().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE),
+    this.allRuns().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE),
   );
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -399,20 +405,14 @@ export class InstitutionalLaunchPageComponent {
   }
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
-    return (
-      versionLabel(this.templates.value()?.items.find(i => i.id === run.rubric_version_id)) ||
-      this.i18n.t('calibrationFlow.history.unknownRubric')
-    );
+    const found = this.templates.value()?.items.find(i => i.id === run.rubric_version_id);
+    return versionLabel(found) || this.i18n.t('calibrationFlow.history.unknownRubric');
   }
 
   private date(value: string | undefined): string {
     if (!value) return '—';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(value));
+    if (Number.isNaN(Date.parse(value))) return '—';
+    return this.format.dateTime(value);
   }
 
   /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */

@@ -27,7 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HTML_LANG } from '../../../../core/i18n/i18n.models';
+import { RegionalFormatService } from '../../../../core/format';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
@@ -122,6 +122,7 @@ const DEFAULT_PAGE_SIZE = 10;
 })
 export class AccessHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -216,10 +217,9 @@ export class AccessHistoryPanelComponent {
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = HTML_LANG[this.i18n.lang()];
     const unknownDevice = this.i18n.t('profile.accessHistory.unknownDevice');
     return this.entries().map(entry => ({
-      when: this.whenOf(entry.loggedInAt, locale),
+      when: this.whenOf(entry.loggedInAt),
       place: this.placeOf(entry),
       device: formatDevice(entry.userAgent, unknownDevice),
     }));
@@ -265,12 +265,12 @@ export class AccessHistoryPanelComponent {
   }
 
   /** Short date and time in the user's language; "unknown" for a missing or malformed value. */
-  private whenOf(value: string | null | undefined, locale: string): string {
+  private whenOf(value: string | null | undefined): string {
     const date = value ? new Date(value) : null;
     if (!date || Number.isNaN(date.getTime())) {
       return this.i18n.t('profile.accessHistory.unknownDate');
     }
-    return date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+    return this.format.dateTime(value);
   }
 
   /** "City, CC"; just the part that is known; "unknown" when the IP could not be located. */

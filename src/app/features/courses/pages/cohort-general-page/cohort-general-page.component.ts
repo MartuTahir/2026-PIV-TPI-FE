@@ -36,6 +36,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { withFragment } from '../../../../core/utils/with-fragment';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -62,7 +63,6 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -79,6 +79,7 @@ import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../../roadmap/data-access/course-parameters/course-parameters.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { SectionLoadTracker } from './section-load-tracker';
 import {
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
@@ -101,7 +102,7 @@ import {
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { sectionLockState } from '../../../roadmap/domain/unlock-rules';
@@ -143,7 +144,6 @@ function errorCode(error: unknown): string | undefined {
     GenericIcon,
     GenericSelect,
     GenericSpinner,
-    RepositorySelectionDrawerComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -154,6 +154,7 @@ function errorCode(error: unknown): string | undefined {
     HelpHintComponent,
     TPipe,
   ],
+  providers: [SectionLoadTracker],
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <div class="course-columns" [class.student-view]="isStudent()">
@@ -170,71 +171,53 @@ function errorCode(error: unknown): string | undefined {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
-          @if (isStudent()) {
-            <div actions class="tab-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="toggleAllSectionsExpanded()"
-              >
-                {{
-                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-                }}
+          <div actions class="content-toolbar-actions">
+            @if (canWrite()) {
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
               </generic-button>
+              <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                {{ 'courses.general.roadmap' | t }}
+              </generic-button>
+            }
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="toggleAllSectionsExpanded()"
+            >
+              @if (!isStudent()) {
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+              }
+              {{
+                (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+              }}
+            </generic-button>
+          </div>
+          @if (
+            (canWrite() || isStudent()) && (commissionOptions().length > 1 || hasMultipleRoadmaps())
+          ) {
+            <div class="content-toolbar-filters">
+              @if (canWrite() && commissionOptions().length > 1) {
+                <generic-select
+                  class="commission-select"
+                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                  [options]="commissionOptions()"
+                  [value]="selectedGroupId() ?? ''"
+                  (valueChange)="onGroupChange($event)"
+                />
+              }
+              @if (hasMultipleRoadmaps()) {
+                <generic-select
+                  class="roadmap-select"
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                  [options]="roadmapOptions()"
+                  [value]="selectedRoadmapId()"
+                  (valueChange)="onRoadmapChange($event)"
+                />
+              }
             </div>
           }
-          <div class="content-toolbar">
-            @if (
-              (canWrite() || isStudent()) &&
-              (commissionOptions().length > 1 || hasMultipleRoadmaps())
-            ) {
-              <div class="content-toolbar-filters">
-                @if (canWrite() && commissionOptions().length > 1) {
-                  <generic-select
-                    class="commission-select"
-                    [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                    [options]="commissionOptions()"
-                    [value]="selectedGroupId() ?? ''"
-                    (valueChange)="onGroupChange($event)"
-                  />
-                }
-                @if (hasMultipleRoadmaps()) {
-                  <generic-select
-                    class="roadmap-select"
-                    [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                    [options]="roadmapOptions()"
-                    [value]="selectedRoadmapId()"
-                    (valueChange)="onRoadmapChange($event)"
-                  />
-                }
-              </div>
-            }
-            <div class="content-toolbar-actions">
-              @if (canWrite()) {
-                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  {{ 'courses.general.newSection' | t }}
-                </generic-button>
-                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
-                  {{ 'courses.general.roadmap' | t }}
-                </generic-button>
-              }
-              @if (!isStudent()) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="sections().length === 0"
-                  (click)="toggleAllSectionsExpanded()"
-                >
-                  <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-                  {{
-                    (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll')
-                      | t
-                  }}
-                </generic-button>
-              }
-            </div>
-          </div>
         </app-course-tab-header>
       }
       <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
@@ -246,11 +229,7 @@ function errorCode(error: unknown): string | undefined {
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
         @if (canWrite() && roadmapStore.needsRecoveryNode()) {
-          <generic-callout
-            class="prerequisites-pending"
-            tone="danger"
-            [title]="'recoveryRequired.title' | t"
-          >
+          <generic-callout density="compact" tone="warning" [title]="'recoveryRequired.title' | t">
             {{ 'recoveryRequired.body' | t }}
             <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
               {{ 'recoveryRequired.action' | t }}
@@ -268,15 +247,23 @@ function errorCode(error: unknown): string | undefined {
           </generic-callout>
         }
 
+        @if (firstLoadWaiting() || (isStudent() && isContentLoading())) {
+          <!-- One loader for the whole wait: the cards load hidden below, so they show complete. -->
+          <div class="loading-state">
+            <generic-spinner [label]="'courses.general.loading' | t" />
+          </div>
+        }
         @if (hasNoVisibleRoadmaps()) {
           <generic-empty-state
             [title]="'courseEditor.noRoadmapTitle' | t"
             [description]="'courseEditor.noRoadmapDescription' | t"
           />
         } @else if (isContentLoading()) {
-          <div class="loading-state">
-            <generic-spinner [label]="'courses.general.loading' | t" />
-          </div>
+          @if (!isStudent()) {
+            <div class="loading-state">
+              <generic-spinner [label]="'courses.general.loading' | t" />
+            </div>
+          }
         } @else if (contentError()) {
           <div class="workspace-message">
             <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
@@ -300,6 +287,7 @@ function errorCode(error: unknown): string | undefined {
         } @else {
           <div
             class="section-list"
+            [class.waiting]="firstLoadWaiting()"
             cdkDropList
             [cdkDropListDisabled]="!canWrite() || isReordering()"
             (cdkDropListDropped)="onSectionDrop($event)"
@@ -374,13 +362,6 @@ function errorCode(error: unknown): string | undefined {
         (cancelled)="cancelSectionDelete()"
       />
     }
-    @if (repositorySection(); as target) {
-      <!-- «Repositorio de GitHub» opens as a side sheet like the other buttons of the menu. -->
-      <app-repository-selection-drawer
-        [sectionId]="target.linkedCourseSectionId ?? target.id"
-        (finished)="onRepositoryFinished()"
-      />
-    }
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
         [section]="section"
@@ -433,16 +414,6 @@ function errorCode(error: unknown): string | undefined {
       gap: var(--page-gap);
     }
 
-    .tab-actions {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    /* A student with one roadmap has nothing to filter: no empty line under the header. */
-    .content-toolbar:not(:has(generic-select, generic-button)) {
-      display: none;
-    }
-
     .student-view {
       gap: var(--space-4);
     }
@@ -457,12 +428,6 @@ function errorCode(error: unknown): string | undefined {
       min-width: 14rem;
     }
     .content-toolbar-filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .content-toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -490,6 +455,10 @@ function errorCode(error: unknown): string | undefined {
     .section-list {
       display: flex;
       flex-direction: column;
+    }
+    /* The cards load out of sight while the first loading screen is up. */
+    .section-list.waiting {
+      display: none;
     }
     .section-item {
       border-radius: 9px;
@@ -568,12 +537,14 @@ export class CohortGeneralPageComponent {
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly nodeDrafts = inject(NodeDraftStorage);
   private readonly recoveryNodes = inject(RecoveryNodeService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
+  private readonly sectionLoads = inject(SectionLoadTracker);
 
   /** Non-primary roadmap opened in the cohort (`?roadmap=<id>`); `null` is the primary one. */
   readonly roadmapId = toSignal(
@@ -840,6 +811,24 @@ export class CohortGeneralPageComponent {
     return this.sectionsResource.isLoading() && this.allSections().length === 0;
   });
 
+  /**
+   * Everyone waits for the roadmap and the files of the cards (the student, for the progress too)
+   * before seeing them: drawn as each one arrived, the units showed the bare files first and only
+   * then the nodes, and every arrival pushed the page down (the layout shift Lighthouse reported).
+   */
+  readonly firstLoadWaiting = computed(() => {
+    // The cards open the roadmap store: with none, nothing would ever end the wait.
+    if (!this.cardSections().length) return false;
+    // Only the first opening: a unit expanded later loads inside its own card, so hiding the
+    // whole list again would shrink the page and send the user back to the top.
+    if (this.sectionLoads.settled()) return false;
+    const store = this.roadmapStore;
+    const status = store.roadmapStatus();
+    if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
+    if (this.isStudent() && !store.progress() && store.progressLoading()) return true;
+    return this.sectionLoads.busy();
+  });
+
   readonly contentError = computed(() => {
     if (this.dependsOnRoadmapList() && this.roadmapsResource.error()) return true;
     if (this.isNonPrimaryRoadmap()) {
@@ -975,7 +964,38 @@ export class CohortGeneralPageComponent {
   private sectionOrderSnapshot: readonly SectionResponse[] | null = null;
   private sectionReorderEpoch = 0;
 
+  /** The element the address points at (`#section-…`), once the page has been scrolled to it. */
+  private landedOnFragment = false;
+
   constructor() {
+    // Coming back from a creation page the address names the section the teacher was working in:
+    // the page scrolls to it once its card is there (the sections arrive after the page).
+    effect(() => {
+      this.cardSections();
+      this.allSections();
+      const fragment = this.route.snapshot.fragment;
+      if (!fragment || this.landedOnFragment) return;
+      afterNextRender(
+        () => {
+          const target = document.getElementById(fragment);
+          if (!target) return;
+          this.landedOnFragment = true;
+          target.scrollIntoView?.({ block: 'start' });
+        },
+        { injector: this.injector },
+      );
+    });
+
+    effect(() => {
+      if (
+        (this.sectionsResource.hasValue() || this.sectionsResource.error()) &&
+        !this.roadmapsResource.isLoading() &&
+        !this.isContentLoading() &&
+        !this.firstLoadWaiting()
+      ) {
+        this.sectionLoads.markSettled();
+      }
+    });
     effect(() => {
       const id = this.currentSectionId();
       if (!id || !this.isStudent() || this.landedOnCurrentSection) return;
@@ -1003,6 +1023,15 @@ export class CohortGeneralPageComponent {
       this.clearIntentParams();
     }
 
+    // The primary roadmap of whoever does not edit (the student, a read-only professor, any viewer
+    // of an archived cohort) is read as soon as the course is known, in parallel with the
+    // sections. An editor's is opened by <app-roadmap-course-status>; with nobody opening it, the
+    // store would stay idle and the first loader (firstLoadWaiting) would never end.
+    effect(() => {
+      const cohortId = this.cohortId();
+      if (this.canWrite() || !cohortId || this.roadmapId()) return;
+      untracked(() => this.roadmapStore.ensureOpen(cohortId));
+    });
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.selectedRoadmapId();
@@ -1129,7 +1158,7 @@ export class CohortGeneralPageComponent {
   }
 
   private formatRestrictionDate(value: string): string {
-    return formatIsoDay(value, this.i18n.locale()) ?? value;
+    return this.regionalFormat.date(value, 'UTC') || value;
   }
 
   /** Returns the direct children of one section in sibling order. */
@@ -1183,7 +1212,7 @@ export class CohortGeneralPageComponent {
       return;
     }
     if (item.id === 'add-subsection') {
-      this.openCreateSubsection(section);
+      this.openSubsectionPage(section);
       return;
     }
     if (item.id === 'settings') {
@@ -1279,6 +1308,24 @@ export class CohortGeneralPageComponent {
         ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
       },
     });
+  }
+
+  /**
+   * «Subsección»: the page where the teacher sets it up, like the challenge, content and repository
+   * pages; it creates it and comes back here. Only up to the fifth level.
+   */
+  openSubsectionPage(parent: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!this.canWrite() || !cohortId || this.getSectionDepth(parent) >= 5) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', parent.id, 'subsection', 'new'],
+      {
+        queryParams: {
+          returnUrl: withFragment(this.router.url, `section-${parent.id}`),
+          ...(this.isNonPrimaryRoadmap() ? { roadmapId: this.selectedRoadmapId() } : {}),
+        },
+      },
+    );
   }
 
   /** Opens the subsection form under `parent`; only up to the fifth level. */
@@ -1674,21 +1721,25 @@ export class CohortGeneralPageComponent {
     );
   }
 
-  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  /**
+   * «Repositorio de GitHub»: the page where the professor chooses what students see of a
+   * repository, like the challenge and the content pages. It publishes the repository together
+   * with its node and comes back here.
+   */
   openRepositoryBoard(section: SectionResponse): void {
-    if (!this.cohortId()) return;
-    this.repositorySection.set(section);
-  }
-
-  /** Section whose repository side sheet is open; null when it is closed. */
-  readonly repositorySection = signal<SectionResponse | null>(null);
-
-  /** The panel published, saved or was discarded: close it and show what changed. */
-  onRepositoryFinished(): void {
-    this.repositorySection.set(null);
-    this.sectionsResource.reload();
-    this.roadmapStore.reload();
-    this.roadmapStore.loadMaterials();
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        'sections',
+        section.linkedCourseSectionId ?? section.id,
+        'repository',
+      ],
+      { queryParams: { returnUrl: withFragment(this.router.url, `section-${section.id}`) } },
+    );
   }
 
   toggleSectionVisibility(section: SectionResponse): void {

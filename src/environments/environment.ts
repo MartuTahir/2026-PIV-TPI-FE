@@ -12,13 +12,13 @@ export const environment = {
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
   gradingPlanEnabled: false,
-  // Step editor of course chests (US-14145). It cannot save until Taiga #14156, so it only opens here,
-  // with `?wizard=true` on the create or edit page.
-  chestStepEditorEnabled: true,
   // Coins prizes in chests (DEC-035 H6): the professor's form offers them. Turn it on together with
   // tpi-market `market.chests.coin-prizes.enabled`; with that one off the backend answers 400.
   chestCoinPrizesEnabled: true,
   // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
   // until the pool is validated visually.
   variantsEnabled: true,
+  // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
+  // sends them in an order that does not tell when each one was written (tpi-course#287).
+  surveyCommentsEnabled: true,
 };

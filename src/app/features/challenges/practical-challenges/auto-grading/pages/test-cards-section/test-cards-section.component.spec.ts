@@ -172,7 +172,7 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).not.toContain('movida a la posición');
   });
 
-  it('splits the points evenly across the cards', async () => {
+  it('gives every card the same weight when splitting evenly, and shows what each is worth', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
     store.addCard('methods', 'Dos');
@@ -181,7 +181,27 @@ describe('TestCardsSectionComponent', () => {
 
     host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button')?.click();
 
-    expect(store.cards().map(card => card.points)).toEqual([33.34, 33.33, 33.33]);
+    fixture.detectChanges();
+
+    expect(store.cards().map(card => card.points)).toEqual([1, 1, 1]);
+    const percentages = Array.from(
+      host.querySelectorAll('[data-testid="points-percentage"]'),
+      element => element.textContent?.trim(),
+    );
+    expect(percentages).toEqual(['≈ 33,33 %', '≈ 33,33 %', '≈ 33,33 %']);
+  });
+
+  it('blocks adding a test at the cap of 100 and says why', async () => {
+    await loadProfiles();
+    for (let index = 0; index < 100; index++) {
+      store.addCard('methods', `Prueba ${index}`);
+    }
+    fixture.detectChanges();
+
+    expect(store.cards().length).toBe(100);
+    expect(fixture.componentInstance.addDisabledReason()).not.toBe('');
+    store.addCard('methods', 'Una más');
+    expect(store.cards().length).toBe(100);
   });
 
   it('offers the private test classes of the template files in the cards', async () => {
@@ -206,6 +226,16 @@ describe('TestCardsSectionComponent', () => {
     expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
     expect(options).not.toContain('ar.edu.utn.visible.PublicTest');
     http.verify();
+  });
+
+  it('shows the manual-class notice once for all the cards, not once per card', async () => {
+    await loadProfiles();
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('[data-testid="manual-notice"]').length).toBe(1);
+    expect(host.querySelectorAll('app-test-card generic-callout[tone="warning"]').length).toBe(0);
   });
 
   it('switches the cards to typed names when the template has no private test class', async () => {

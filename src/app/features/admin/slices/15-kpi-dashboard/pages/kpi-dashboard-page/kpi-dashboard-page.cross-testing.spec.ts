@@ -20,6 +20,7 @@ import {
   SystemSettings,
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { validateReportConfig } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
@@ -64,14 +65,15 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
   let settingsSignal: WritableSignal<SystemSettings>;
 
   async function setup(i18n: Provider): Promise<void> {
-    settingsSignal = signal<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+    const systemSettingsStub = createSystemSettingsStub();
+    settingsSignal = systemSettingsStub.settings;
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
         i18n,
         {
           provide: SystemSettingsService,
-          useValue: { settings: settingsSignal.asReadonly() },
+          useValue: systemSettingsStub,
         },
         {
           provide: KpiDashboardService,
@@ -272,6 +274,33 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
       component.toDate.set(LAST_DAY);
       expect(component.isPeriodInvalid()).toBe(true);
       expect(component.periodError()).toContain('90');
+    });
+
+    it('preserves both fromDate and toDate when only toDate is edited and SYS-05 defaultDays changes, and re-links after resetDates', async () => {
+      await setup(provideSpanishI18n());
+      const initialFrom = component.fromDate();
+
+      component.toDate.set('2026-10-15');
+      settingsSignal.set({
+        ...DEFAULT_SYSTEM_SETTINGS,
+        reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+      });
+      fixture.detectChanges();
+
+      expect(component.fromDate()).toBe(initialFrom);
+      expect(component.toDate()).toBe('2026-10-15');
+
+      component.resetDates();
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+      expect(component.toDate()).toBe(todayIsoDate());
+
+      settingsSignal.set({
+        ...DEFAULT_SYSTEM_SETTINGS,
+        reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+      });
+      fixture.detectChanges();
+
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 21));
     });
   });
 

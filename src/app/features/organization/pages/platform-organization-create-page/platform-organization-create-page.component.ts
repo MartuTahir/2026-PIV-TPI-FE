@@ -18,6 +18,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
 import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import {
@@ -26,7 +27,10 @@ import {
   platformOrganizationErrorKind,
   platformOrganizationFieldErrors,
 } from '../../data-access/platform-organizations.errors';
-import { DISPLAY_NAME_MAX_LENGTH } from '../../data-access/organization-branding.models';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  isValidPrimaryColor,
+} from '../../data-access/organization-branding.models';
 import { logoFileProblemKey, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   normalizeAllowedEmailDomain,
@@ -48,6 +52,7 @@ const DOMAINS_MAX_COUNT = 100;
   selector: 'app-platform-organization-create-page',
   standalone: true,
   imports: [
+    AccentPickerComponent,
     AllowedDomainListComponent,
     GenericButton,
     GenericButtonStyle,
@@ -87,6 +92,8 @@ export class PlatformOrganizationCreatePageComponent {
   private uploadedLogo: { file: File; key: string } | null = null;
   readonly logoUploading = signal(false);
   readonly logoError = signal('');
+  /** Default accent the picker saved, or `null` to use the theme's own. */
+  readonly primaryColor = signal<string | null>(null);
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -116,6 +123,11 @@ export class PlatformOrganizationCreatePageComponent {
   });
   protected readonly logoErrorText = computed(
     () => this.logoError() || this.serverFieldErrorKey('logoKey'),
+  );
+  protected readonly primaryColorErrorText = computed(() =>
+    isValidPrimaryColor(this.primaryColor())
+      ? this.serverFieldErrorKey('primaryColor')
+      : 'organization.platform.brand.colorInvalid',
   );
   protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());
   protected readonly emailError = computed(() => {
@@ -175,6 +187,7 @@ export class PlatformOrganizationCreatePageComponent {
       this.name().trim().length > 0 &&
       this.name().trim().length <= NAME_MAX_LENGTH &&
       !this.displayNameErrorText() &&
+      !this.primaryColorErrorText() &&
       !this.logoUploading() &&
       EMAIL_PATTERN.test(this.initialAdminEmail().trim()) &&
       this.initialAdminEmail().trim().length <= EMAIL_MAX_LENGTH &&
@@ -247,6 +260,21 @@ export class PlatformOrganizationCreatePageComponent {
     this.clearServerFieldError('logoKey');
   }
 
+  protected pickPrimaryColor(hex: string): void {
+    this.primaryColor.set(hex);
+    this.clearServerFieldError('primaryColor');
+  }
+
+  /** Enter in the picker's hex field must not submit the whole form; its buttons keep Enter. */
+  protected keepEnterInPicker(event: Event): void {
+    if (event.target instanceof HTMLInputElement) event.preventDefault();
+  }
+
+  protected removePrimaryColor(): void {
+    this.primaryColor.set(null);
+    this.clearServerFieldError('primaryColor');
+  }
+
   private releasePreview(): void {
     const url = this.logoPreviewUrl();
     if (url) URL.revokeObjectURL(url);
@@ -298,12 +326,14 @@ export class PlatformOrganizationCreatePageComponent {
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
     if (!this.isValid() || this.loading() || this.logoUploading()) return;
 
+    const primaryColor = this.primaryColor();
     const baseRequest: CreatePlatformOrganizationRequest = {
       slug: this.normalizedSlug(),
       name: this.name().trim(),
       initialAdminEmail: this.initialAdminEmail().trim(),
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
+      ...(primaryColor && { primaryColor }),
     };
 
     this.loading.set(true);
@@ -376,6 +406,8 @@ export class PlatformOrganizationCreatePageComponent {
         return 'organization.platform.brand.displayNameTooLong';
       case 'logoKey':
         return 'organization.platform.brand.logoErrorInvalid';
+      case 'primaryColor':
+        return 'organization.platform.brand.colorInvalid';
       case 'initialAdminEmail':
         return item.code === 'required'
           ? 'organization.platform.required'

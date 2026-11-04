@@ -1,5 +1,4 @@
 import { Location } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -31,9 +30,8 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -93,6 +91,7 @@ import {
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
+  returnsToNode,
   type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../utils/challenge-authoring-destination.util';
@@ -202,11 +201,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
   readonly readOnly = input(false);
   readonly isEditing = computed(() => !!this.activeChallengeId());
-  readonly catalogResource = this.challengesService.getChallengeResource(() =>
-    this.activeChallengeId(),
+  // The page shows a failed read of the challenge and of its versions itself.
+  readonly catalogResource = this.challengesService.getChallengeResource(
+    () => this.activeChallengeId(),
+    inlineErrors(),
   );
-  readonly versionsResource = this.challengesService.getChallengeVersionsResource(() =>
-    this.activeChallengeId(),
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(
+    () => this.activeChallengeId(),
+    inlineErrors(),
   );
   readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
     this.activeChallengeId(),
@@ -283,12 +285,17 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     () => this.submitting() || this.isReadOnly() || !!this.createdChallenge(),
   );
   readonly cancelButtonKey = computed(() => {
+    if (this.fromNode()) {
+      return this.isReadOnly() ? 'challengeForm.backToNode' : 'challengeForm.cancelToNode';
+    }
     return this.isReadOnly() ? 'challengeForm.backToCourse' : 'challengeForm.cancel';
   });
   /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
+  /** Opened from a roadmap node: the form's way out names the node it goes back to. */
+  readonly fromNode = computed(() => returnsToNode(this.authoringContext()));
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
   /**
    * Course of a challenge being edited when the URL carries none: the practical-challenge service
@@ -302,7 +309,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (!id) return undefined;
     return {
       url: challengeEndpoint(id),
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     };
   });
   readonly aiCohortId = computed(() => {
@@ -320,7 +327,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (!id) return undefined;
     return {
       url: `/course/course-cohorts/${encodeURIComponent(id)}`,
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     };
   });
   readonly aiPermission = computed<CourseAiPermission>(() => {
@@ -486,7 +493,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly title = this.form.title;
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly description = this.form.description;
-  readonly descriptionMode = this.form.descriptionMode;
   readonly type = this.form.type;
   readonly difficulty = this.form.difficulty;
   readonly retries = this.form.retries;
@@ -802,7 +808,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
       this.title.set(challenge.title);
       this.description.set(normalizeDescription(challenge.description));
-      this.descriptionMode.set('rich');
       this.type.set(challenge.type);
       this.difficulty.set(challenge.difficulty);
       this.retries.set(String(challenge.retries));
@@ -941,7 +946,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const destination = this.practicalDestination();
     const context = this.authoringContext();
     // The callout below the tabs shows every failure, so the global toast would only repeat it.
-    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const options = { context: skipErrorToast() };
     this.challengesService
       .createChallenge(payload, options)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1114,7 +1119,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /**
    * Where an edit goes once saved. Continuing, or choosing the AI Evaluator while editing, opens the
    * content editor with the same course context (the plan keeps the AI criteria written there).
-   * From a node the edit goes back to it, handing the challenge back; otherwise to the list.
+   * From a node the edit goes back to it, handing the challenge back; otherwise to its course, or to the challenge when there is none.
    */
   private afterEditNavigation(id: string): Promise<boolean> {
     const context = this.authoringContext();
@@ -1137,7 +1142,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         state: nodeHandBackState(context, id),
       });
     }
-    return this.leaveAuthoring();
+    if (context.courseCohortId) {
+      return this.router.navigateByUrl(
+        `/courses/${encodeURIComponent(context.courseCohortId)}/general`,
+      );
+    }
+    return this.router.navigate(['/challenges', id]);
   }
 
   private saveExistingChallenge(
@@ -1156,7 +1166,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       baseVersion: this.baseVersion(),
     };
     this.submitting.set(true);
-    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const options = { context: skipErrorToast() };
     this.challengesService.updateChallenge(id, payload, options).subscribe({
       next: () => {
         this.submitting.set(false);

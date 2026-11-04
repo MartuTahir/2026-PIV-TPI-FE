@@ -5,7 +5,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API } from '../../../../../../core/config/api.config';
-import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -476,6 +483,59 @@ describe('UsersAuditPanelComponent', () => {
 
     http.expectNone(candidate => candidate.url === API.usersAdminAudit);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('180');
+  });
+
+  it('exactMaxDaysDateRange_isValidAndQueriesTheBackend', async () => {
+    await answer();
+
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-01-01');
+    fixture.componentInstance.customTo.set('2026-06-29');
+    const params = await answer({ items: [], total: 0 });
+
+    expect(fixture.componentInstance.rangeError()).toBe('');
+    expect(params.get('from')).toBe(new Date('2026-01-01T00:00').toISOString());
+    expect(params.get('to')).toBe(new Date('2026-06-30T00:00').toISOString());
+  });
+
+  it('customPeriod_preservesBothFromAndToWhenOnlyCustomToIsEditedAndReLinksAfterPresetReset', async () => {
+    await answer();
+    const systemSettings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+    fixture.componentInstance.setPeriod('custom');
+    await answer({ items: [], total: 0 });
+    const initialFrom = fixture.componentInstance.customFrom();
+
+    // Edit ONLY customTo ("Hasta")
+    fixture.componentInstance.customTo.set(dayOf(-2));
+    await answer({ items: [], total: 0 });
+
+    // Changing SYS-05 defaultDays must NOT overwrite customFrom when customTo was edited
+    systemSettings.settings.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(fixture.componentInstance.customFrom()).toBe(initialFrom);
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(-2));
+
+    // Switching to a preset and back to custom re-links to SYS-05 defaultDays
+    fixture.componentInstance.setPeriod('7d');
+    await answer({ items: [], total: 0 });
+    fixture.componentInstance.setPeriod('custom');
+    await answer({ items: [], total: 0 });
+
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-13));
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
+
+    systemSettings.settings.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+    });
+    await answer({ items: [], total: 0 });
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-20));
   });
 
   it('responsibleChosen_asksOnlyWhatThatPersonDid', async () => {

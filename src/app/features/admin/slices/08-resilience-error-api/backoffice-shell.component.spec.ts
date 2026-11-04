@@ -266,14 +266,15 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [
-        allowing(['openBackoffice', 'manageTerms']),
+      // The parameters need readParameters, so only the system settings are left. The survivor is
+      // not the first section of its group, so the breadcrumb must pick it rather than the first.
+      const { host } = await renderAt('/admin/settings', [
+        allowing(['openBackoffice', 'openSystemSettings']),
       ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
-      expect(trail(host)).toBe('Configuración / Términos y Condiciones');
+      expect(trail(host)).toBe('Configuración / Configuración del sistema');
     });
 
     it('keeps the tab bar for a group with several sections', async () => {
@@ -392,7 +393,7 @@ describe('BackofficeShellComponent', () => {
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
       const { shell } = await openAt('/admin/parameters/PAR-01/history');
 
-      expect(trail(shell)).toBe('Configuración / Parámetros de cursos / Historial de PAR-01');
+      expect(trail(shell)).toBe('Configuración / Parámetros / Historial de PAR-01');
     });
 
     it('keeps the user screens under the Users section', async () => {

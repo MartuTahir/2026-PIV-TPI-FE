@@ -120,7 +120,7 @@ export type GitLinkField =
 export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; value: string; error: string | null; editable: boolean };
+  | { status: 'ready'; value: string; error: string | null };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -205,6 +205,7 @@ export class SystemSettingsFormComponent {
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   /** The Users switch is a platform policy: the page only offers it with its capability. */
   readonly showGitLink = input(false);
+  readonly showTrustedDevices = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
   /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */
@@ -390,6 +391,24 @@ export class SystemSettingsFormComponent {
       this.newDomainError(),
     );
   });
+  /*
+   * The GitHub installation also opens while its "Link" action is pending, which the skill forbids
+   * hiding, and while it has a warning, a failure or the result of a link to tell.
+   */
+  protected readonly organizationGitOpen = this.openOnProblem(false, () => {
+    const git = this.organizationGit();
+    if (git.loading) return false;
+    return (
+      git.failed ||
+      !git.organization ||
+      git.state !== 'linked' ||
+      anyProblem(git.detail, git.message, git.result)
+    );
+  });
+  protected readonly gitLinkOpen = this.openOnProblem(false, () => {
+    const field = this.gitLink();
+    return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
+  });
   protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
     const field = this.trustedDevices();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
@@ -418,11 +437,30 @@ export class SystemSettingsFormComponent {
       this.i18n.t(`admin.settings.groups.descriptions.${group}`);
     const domains = this.draft().institutionalDomains;
     const trustedDevices = preview.trustedDevices;
+    const git = this.organizationGit();
+    const gitLinkRequired = preview.gitLinkRequired;
     return {
       organization: describe('organization', [
         domains.length > 0
           ? domains.join(', ')
           : this.i18n.t('admin.settings.fields.institutionalDomain.unrestricted'),
+      ]),
+      organizationGit: describe(
+        'organizationGit',
+        git.loading || git.failed
+          ? []
+          : git.organization
+            ? [git.organization, this.i18n.t(`admin.settings.organizationGit.states.${git.state}`)]
+            : [this.i18n.t('admin.settings.preview.organizationGitUnlinked')],
+      ),
+      gitLink: describe('gitLink', [
+        gitLinkRequired === null
+          ? null
+          : this.i18n.t(
+              gitLinkRequired
+                ? 'admin.settings.preview.gitLinkRequired'
+                : 'admin.settings.preview.gitLinkOptional',
+            ),
       ]),
       trustedDevices: describe('trustedDevices', [
         trustedDevices === null

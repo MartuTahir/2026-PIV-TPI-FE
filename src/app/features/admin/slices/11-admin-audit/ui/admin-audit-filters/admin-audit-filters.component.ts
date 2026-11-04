@@ -27,12 +27,14 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import {
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  createLinkedDateRange,
   defaultPeriodStartIsoDate,
-  periodDays,
+  periodBoundsErrorKey,
   todayIsoDate,
   weekAgoIsoDate,
 } from '../../../../utils/date-range.util';
-import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
@@ -110,6 +112,15 @@ export class AdminAuditFiltersComponent {
     () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
   );
 
+  private readonly defaultCustomRangeSignal = computed(() =>
+    defaultCustomRange(new Date(), this.reportLimits().defaultDays),
+  );
+
+  private readonly customRange = createLinkedDateRange(this.defaultCustomRangeSignal, {
+    from: '',
+    to: '',
+  });
+
   /** Emitted with trimmed values on start and every time the filters change. */
   readonly filtersApplied = output<AuditFilters>();
 
@@ -133,26 +144,10 @@ export class AdminAuditFiltersComponent {
   readonly period = signal(DEFAULT_PERIOD);
   /** Period the filter falls back to if its dropdown reports no choice. */
   protected readonly defaultPeriod = DEFAULT_PERIOD;
-  readonly customFrom = signal('');
-  readonly customTo = signal('');
+  readonly customFrom = this.customRange.from;
+  readonly customTo = this.customRange.to;
   /** Local today (`yyyy-MM-dd`): caps the custom range pickers; refreshed when a date field takes focus. */
   readonly today = signal(todayIsoDate());
-
-  private lastDefaultCustomFrom = '';
-
-  private readonly syncDefaultCustomRange = effect(() => {
-    const defaultFrom = defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays);
-    untracked(() => {
-      if (
-        this.period() === 'custom' &&
-        this.lastDefaultCustomFrom !== '' &&
-        this.customFrom() === this.lastDefaultCustomFrom
-      ) {
-        this.customFrom.set(defaultFrom);
-      }
-      this.lastDefaultCustomFrom = defaultFrom;
-    });
-  });
 
   readonly isEventMenuOpen = signal(false);
 
@@ -188,6 +183,11 @@ export class AdminAuditFiltersComponent {
     this.period() === 'custom'
       ? customRangeError(this.customFrom(), this.customTo(), this.today(), this.reportLimits())
       : '',
+  );
+
+  /** Interpolation parameters for `rangeError`, passing only the relevant bound. */
+  readonly rangeErrorParams = computed(() =>
+    customRangeErrorParams(this.rangeError(), this.reportLimits()),
   );
 
   /** Refreshes the today cap, so a screen left open past midnight keeps working. */
@@ -258,14 +258,16 @@ export class AdminAuditFiltersComponent {
   setPeriod(value: string): void {
     this.period.set(value);
     if (value !== 'custom') {
-      this.customFrom.set('');
-      this.customTo.set('');
+      this.customRange.clear();
       return;
     }
     // The custom range starts with the configured SYS-05 default reporting period.
-    const range = defaultCustomRange(new Date(), this.reportLimits().defaultDays);
-    this.lastDefaultCustomFrom = range.from;
     this.refreshToday();
+    if (!this.customFrom() && !this.customTo()) {
+      this.customRange.reset();
+      return;
+    }
+    const range = this.defaultCustomRangeSignal();
     this.customFrom.update(from => from || range.from);
     this.customTo.update(to => to || range.to);
   }
@@ -325,8 +327,7 @@ export class AdminAuditFiltersComponent {
     this.entity.set('all');
     this.selectedEvents.set([]);
     this.period.set(DEFAULT_PERIOD);
-    this.customFrom.set('');
-    this.customTo.set('');
+    this.customRange.clear();
   }
 
   /**
@@ -390,14 +391,23 @@ export function customRangeError(
   if (from > to) {
     return INVERTED_RANGE_KEY;
   }
-  const days = periodDays(from, to);
-  if (days < limits.minDays) {
-    return REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT;
+  return periodBoundsErrorKey(from, to, limits) ?? '';
+}
+
+/**
+ * Returns the i18n interpolation parameters needed by a `customRangeError` key.
+ */
+export function customRangeErrorParams(
+  errorKey: string,
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): Record<string, number> | undefined {
+  if (errorKey === PERIOD_TOO_SHORT_KEY) {
+    return { min: limits.minDays };
   }
-  if (days > limits.maxDays) {
-    return REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG;
+  if (errorKey === PERIOD_TOO_LONG_KEY) {
+    return { max: limits.maxDays };
   }
-  return '';
+  return undefined;
 }
 
 /**

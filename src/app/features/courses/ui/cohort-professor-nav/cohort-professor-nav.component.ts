@@ -6,7 +6,11 @@ import { filter } from 'rxjs';
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { stripOrganizationRoutePrefix } from '../../../../core/organization/organization-route.util';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 
 export interface NavTab {
   id: string;
@@ -45,7 +49,7 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
     id: 'ai-consumption',
     label: 'courses.nav.aiConsumption',
     path: 'ai-consumption/providers',
-    icon: 'star',
+    icon: 'bot',
   },
 ];
 
@@ -82,11 +86,7 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
               <a
                 class="nav-link"
                 role="menuitem"
-                [routerLink]="
-                  tab.id === 'ai-consumption'
-                    ? ['/courses', cohortId(), 'ai-consumption', 'providers']
-                    : ['/courses', cohortId(), tab.path]
-                "
+                [routerLink]="tabLink(tab)"
                 [class.active]="tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive"
                 [attr.aria-current]="
                   (tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive)
@@ -197,7 +197,9 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
     .nav-link.active {
       color: var(--tpi-primary);
       border-bottom-color: var(--tpi-primary);
-      font-weight: 600;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+      border-radius: var(--radius-sm, 4px) var(--radius-sm, 4px) 0 0;
     }
 
     .ai-status {
@@ -233,6 +235,19 @@ export class CohortProfessorNavComponent {
   private readonly navigation = toSignal(
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
   );
+  protected readonly scopedRoot = computed(() => {
+    this.navigation();
+    const prefix = organizationPathPrefix(this.router.url);
+    return scopeOrganizationPath(prefix, '/courses');
+  });
+
+  protected tabLink(tab: NavTab): string[] {
+    const root = this.scopedRoot();
+    return tab.id === 'ai-consumption'
+      ? [root, this.cohortId(), 'ai-consumption', 'providers']
+      : [root, this.cohortId(), tab.path];
+  }
+
   readonly aiAreaActive = computed(() => {
     this.navigation();
     const url = stripOrganizationRoutePrefix(this.router.url);
@@ -247,11 +262,23 @@ export class CohortProfessorNavComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
+  /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
+  private readonly myAiCreditsTab: NavTab = {
+    id: 'my-ai-credits',
+    label: 'courses.nav.myAiCredits',
+    path: 'my-ai-credits',
+    icon: 'star',
+  };
 
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return STUDENT_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
+      // The student's AI credits exist only in a course with AI enabled, so the tab joins here and
+      // not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+      const tabs = this.aiEnabled()
+        ? [...STUDENT_COURSE_TABS, this.myAiCreditsTab]
+        : STUDENT_COURSE_TABS;
+      return tabs.filter(tab => !hidden.includes(tab.id));
     }
     return PROFESSOR_COURSE_TABS.filter(
       tab =>

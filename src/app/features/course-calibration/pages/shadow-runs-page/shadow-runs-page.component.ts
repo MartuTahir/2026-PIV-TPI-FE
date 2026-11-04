@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +24,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -94,6 +94,7 @@ export class ShadowRunsPageComponent {
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -295,9 +296,9 @@ export class ShadowRunsPageComponent {
     return `${formatScore(share * 100, this.i18n.locale())} %`;
   }
 
-  /** @param iso instant @returns the date in the active language */
+  /** @param iso instant @returns the instant with the configured regional format */
   date(iso: string | null | undefined): string {
-    return iso ? formatDate(iso, 'short', this.i18n.locale()) : '—';
+    return iso ? this.regionalFormat.dateTime(iso) : '—';
   }
 
   retry(): void {

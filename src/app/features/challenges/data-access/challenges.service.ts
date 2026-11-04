@@ -193,10 +193,11 @@ export class ChallengesService {
    */
   getChallengeResource(
     idFn: () => string | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<ChallengeCatalog | undefined> {
     return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
-      return id ? `${this.endpoint}/${id}` : undefined;
+      return id ? { url: `${this.endpoint}/${id}`, context } : undefined;
     });
   }
 
@@ -229,6 +230,19 @@ export class ChallengesService {
       const id = idFn();
       return id ? { url: `${this.endpoint}/${id}/preview`, context: inlineErrors() } : undefined;
     });
+  }
+
+  /**
+   * Read-only preview for teaching staff (issue #302): statement, current version, retries and
+   * difficulty of any challenge, without the ownership the version history demands. It never
+   * opens an attempt, so a node that links a foreign challenge resolves its data without a 403.
+   *
+   * @param id The challenge UUID.
+   * @param options Optional request options, e.g. silencing the global toast for a lookup
+   *   whose failure the caller already absorbs.
+   */
+  getChallengePreview(id: string, options?: RequestOptions): Observable<ChallengePreview> {
+    return this.httpService.get<ChallengePreview>(`${this.endpoint}/${id}/preview`, options);
   }
 
   /**
