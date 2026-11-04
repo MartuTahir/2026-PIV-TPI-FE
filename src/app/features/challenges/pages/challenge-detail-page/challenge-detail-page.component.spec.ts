@@ -493,7 +493,7 @@ describe('ChallengeDetailPageComponent', () => {
     component.onSubmit();
 
     expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero mayor o igual a 0.',
+      'La cantidad de intentos que no consumen vidas debe ser un número entero mayor o igual a 0.',
     );
     expect(serviceStub.updateCalls).toBe(0);
   });

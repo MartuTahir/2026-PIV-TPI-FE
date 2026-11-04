@@ -94,26 +94,38 @@ export function htmlPageFileName(title: string): string {
 }
 
 /**
- * The part of an HTML text the editor works with: the body, with the styles of the head moved to
- * its top so a full document uploaded as a file keeps its look.
+ * The part of an HTML text the editor works with: the body, with the head moved to its top so a
+ * full document pasted or uploaded keeps its look and what the professor wrote. Its `<title>` and
+ * plain `<meta>` stay too: inert inside the page, they are kept as written. The doctype and the
+ * `<html>`, `<head>` and `<body>` tags cannot: the stored document brings its own.
  */
 export function htmlPageFragment(text: string): string {
   if (!/<(html|head|body)[\s>]/i.test(text)) return text.trim();
   const doc = new DOMParser().parseFromString(text, 'text/html');
-  // The base style is the platform's own, added again on every save: it is not the professor's.
-  const styles = Array.from(
-    doc.head.querySelectorAll('style:not([data-tpi-base]), link[rel~="stylesheet"]'),
-  )
+  // A stored page carries the platform's head (its title, metas and base style), added again on
+  // every save: only the professor's styles come back from it, or they would pile up.
+  const stored = !!doc.head.querySelector('style[data-tpi-base]');
+  const selector = stored
+    ? 'style:not([data-tpi-base]), link[rel~="stylesheet"]'
+    : 'title, meta:not([http-equiv]), style, link[rel~="stylesheet"]';
+  const head = Array.from(doc.head.querySelectorAll(selector))
     .map(node => node.outerHTML)
     .join('\n');
   const body = doc.body.innerHTML.trim();
-  return styles ? `${styles}\n${body}` : body;
+  return head ? `${head}\n${body}` : body;
 }
 
-/** Removes everything that could run code; the rest of the HTML stays as written. */
+/**
+ * Removes everything that could run code; the rest of the HTML stays as written. A full document
+ * pasted in the editor is first reduced to its fragment ({@link htmlPageFragment}), so its head
+ * keeps its styles, title and metas instead of losing them to the body parser.
+ */
 export function sanitizeHtmlPage(fragment: string): SanitizedHtmlPage {
   const removed: HtmlPageRemovals = { scripts: 0, embeds: 0, handlers: 0, unsafeUrls: 0 };
-  const doc = new DOMParser().parseFromString(`<body>${fragment}</body>`, 'text/html');
+  const doc = new DOMParser().parseFromString(
+    `<body>${htmlPageFragment(fragment)}</body>`,
+    'text/html',
+  );
   const root = doc.body;
 
   for (const node of Array.from(root.querySelectorAll(SCRIPT_TAGS.join(',')))) {

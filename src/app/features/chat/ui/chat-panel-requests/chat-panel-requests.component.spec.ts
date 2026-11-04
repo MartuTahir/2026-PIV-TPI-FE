@@ -92,6 +92,32 @@ describe('ChatPanelRequestsComponent', () => {
     expect(picked).toHaveBeenCalledWith('SPAM');
   });
 
+  it('says the requests could not be read, with a retry, instead of saying there are none', () => {
+    fixture.componentRef.setInput('invitations', []);
+    fixture.componentRef.setInput('requests', []);
+    fixture.componentRef.setInput('failed', true);
+    const retry = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No pudimos leer tus solicitudes');
+    expect(element().textContent).not.toContain('No tenés solicitudes');
+    element().querySelector<HTMLElement>('.requests-failed button')?.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps listing what it has when a later read failed', () => {
+    fixture.componentRef.setInput('failed', true);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No pudimos leer tus solicitudes');
+    expect(rows()).toHaveLength(3);
+  });
+
+  it('says nothing about failing when the requests were read', () => {
+    expect(element().textContent).not.toContain('No pudimos leer tus solicitudes');
+  });
+
   it('keeps the invitations out of SPAM', () => {
     fixture.componentRef.setInput('folder', 'SPAM');
     fixture.detectChanges();

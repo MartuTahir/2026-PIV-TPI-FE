@@ -616,6 +616,8 @@ export class CourseAuctionsStudentPageComponent {
           );
           this.bidKeys.delete(auction.id);
           this.submittingId.set(null);
+          this.headerData.reloadAccount();
+          this.auctionsResource.reload();
           return;
         }
 

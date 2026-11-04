@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+
+import { releaseRenderer } from '../../../../core/three/release-renderer';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -197,8 +199,7 @@ export class ItemStage {
     this.drop.removeFromParent();
     disposeObject(this.drop);
     disposeObject(this.scene);
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    releaseRenderer(this.renderer);
   }
 
   private addLights(colors: StageColors): void {

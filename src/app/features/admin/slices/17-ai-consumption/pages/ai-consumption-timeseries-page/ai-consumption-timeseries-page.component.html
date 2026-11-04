@@ -1,35 +1,31 @@
 <section class="timeseries-page" aria-labelledby="h-timeseries">
   <header class="page-head">
-    <div class="title-row">
+    <app-consumption-page-head>
       <generic-title id="h-timeseries" [level]="1">
         {{ 'admin.aiConsumption.timeseries.title' | t }}
       </generic-title>
-      <app-help-hint
-        [title]="'admin.aiConsumption.timeseries.title' | t"
-        [steps]="['admin.aiConsumption.timeseries.subtitle' | t]"
+      <app-help-hint [title]="helpTitle()" [steps]="helpSteps()" />
+      <app-timeseries-filters
+        filters
+        [granularityOptions]="granularityOptions()"
+        [domainOptions]="domainOptions()"
+        [granularity]="granularity()"
+        [domain]="domain()"
+        [from]="from()"
+        [to]="to()"
+        [fromError]="fromError()"
+        [toError]="toError()"
+        (granularityChange)="setGranularity($event)"
+        (domainChange)="setDomain($event)"
+        (fromChange)="setFrom($event)"
+        (toChange)="setTo($event)"
       />
-    </div>
-    <p class="scope-item">
+    </app-consumption-page-head>
+    <p class="tpi-sr-only">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
+    <p class="tpi-sr-only scope-item">
       {{ 'admin.aiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
     </p>
   </header>
-
-  <app-estimated-amounts-note />
-
-  <app-timeseries-filters
-    [granularityOptions]="granularityOptions()"
-    [domainOptions]="domainOptions()"
-    [granularity]="granularity()"
-    [domain]="domain()"
-    [from]="from()"
-    [to]="to()"
-    [fromError]="fromError()"
-    [toError]="toError()"
-    (granularityChange)="setGranularity($event)"
-    (domainChange)="setDomain($event)"
-    (fromChange)="setFrom($event)"
-    (toChange)="setTo($event)"
-  />
 
   <section
     class="results"
@@ -95,11 +91,8 @@
                 labelledBy="h-chart"
                 [bars]="pageBars()"
                 [scale]="chartScale()"
-                [note]="'admin.aiConsumption.timeseries.chartNote' | t"
                 [legend]="legendItems()"
                 [legendLabel]="'admin.aiConsumption.timeseries.legend.label' | t"
-                [showDetailLabel]="'admin.aiConsumption.timeseries.showDetail' | t"
-                [hideDetailLabel]="'admin.aiConsumption.timeseries.hideDetail' | t"
               />
             } @else {
               <app-timeseries-table [rows]="tableRows()" [caption]="tableCaption()" />
@@ -110,7 +103,7 @@
                   appAnnouncePagination
                   [page]="page()"
                   (pageChange)="goToPage($event)"
-                  [pageSize]="periodsPerPage"
+                  [pageSize]="perPage()"
                   [pageSizeOptions]="[]"
                   [total]="points().length"
                   [noun]="'admin.aiConsumption.timeseries.periodsNoun' | t"

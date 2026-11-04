@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { AudioService } from './audio.service';
 import * as THREE from 'three';
+import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -26,6 +27,7 @@ import {
   trailRoad,
 } from './world-3d.procedural';
 import { CameraController } from './camera-controller';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import { ProfessorNpcController } from './professor-npc-controller';
@@ -51,6 +53,7 @@ import {
 import {
   buildDeadTree,
   buildFallenTrunk,
+  buildFire,
   buildWreckedCar,
   disposeSmokeTexture,
   seededRand,
@@ -78,6 +81,7 @@ import type { NpcKind } from '../domain/npc/npc-dialogue';
 import { biomeAccessory, type MentorProp, mentorAvatarConfig } from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
+  ZOMBIE_WRECK,
   ZOMBIE_WRECK_FIRE,
   ZOMBIE_CITY_LOW,
   ZOMBIE_CITY_TALL,
@@ -163,6 +167,11 @@ interface ZombiePatrol {
 interface Disposable {
   dispose(): void;
 }
+
+/** The procedural wreck is 1.25 long: this scale brings it to the 1.9 of the "Broken Car" model. */
+const PROCEDURAL_CAR_SCALE = 1.5;
+/** Wasteland wrecks are drawn about 13% larger than the decor ones (as they were before the model). */
+const WASTELAND_CAR_SCALE = 1.7 / 1.5;
 
 /** Resting intensity of a campfire's light (it flickers around it). */
 const CAMPFIRE_LIGHT = 7;
@@ -588,6 +597,7 @@ const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
 
 export interface WorldCallbacks {
+  onNearRewardChest?: (near: boolean) => void;
   onProgress: (pct: number) => void;
   onNearAttachment: (attachment: AttachmentMarker | null) => void;
   onNearTower: (tower: ModulePlaced | null) => void;
@@ -901,6 +911,8 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  private rewardChest: RewardChest | null = null;
+  private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
   private readonly portals = new Map<
     string,
@@ -1160,6 +1172,39 @@ export class World3dService {
     });
   }
 
+  /** Resets the reward chest animation state between game rounds. */
+  resetRewardChest(): void {
+    this.rewardChest?.reset();
+  }
+
+  /** Plays the victory opening animation of the reward chest. */
+  revealRewardChest(): void {
+    this.rewardChest?.reveal(this.reducedMotion);
+  }
+
+  /** Beside the approach tile: the same accessible position across every island biome. */
+  private async addRewardChest(market: ModulePlaced): Promise<void> {
+    const scene = this.scene;
+    try {
+      const [model, clips] = await Promise.all([
+        this.assets.load(REWARD_CHEST_MODEL),
+        this.assets.loadClips(REWARD_CHEST_MODEL),
+      ]);
+      if (this.isDestroyed || this.scene !== scene) return;
+      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
+      this.rewardChest?.dispose();
+      this.rewardChest = null;
+      // Beside the approach tile: the same accessible position across every island biome.
+      const [x, z] = this.ax(market.q, market.r + 1, 0.4);
+      model.position.set(x, this.tileTop + 0.02, z);
+      model.scale.setScalar(0.8);
+      scene.add(model);
+      this.rewardChest = new RewardChest(model, clips);
+    } catch (error) {
+      if (!this.isDestroyed) this.logger.warn('Failed to load the reward chest', error);
+    }
+  }
+
   /**
    * Loads a model for the world. Models of the zombie pack come from another kit, so they are
    * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
@@ -1192,6 +1237,66 @@ export class World3dService {
     const wrap = new THREE.Group();
     wrap.add(g);
     return wrap;
+  }
+
+  /**
+   * Wrecked car of the zombie biome, built from the "Broken Car" model (random heading). Burning
+   * ones carry the shared fire on the roof. If `load` cannot provide the model (it returns
+   * `null`), the procedural wreck takes its place so the biome never loses its cars.
+   *
+   * `owned` receives only what this call creates (the fire, or the whole procedural fallback):
+   * the model's geometry and materials are shared with the asset cache.
+   *
+   * Both the model and the fallback come out at the same size (`scale` 1 = the size of a decor
+   * car, about 1.9 units long), so callers only say how much bigger they want it.
+   */
+  private async buildBrokenCar(
+    load: (model: string) => Promise<THREE.Group | null>,
+    rand: () => number,
+    burning: boolean,
+    withLight: boolean,
+    owned?: Set<Disposable>,
+    scale = 1,
+  ): Promise<THREE.Group> {
+    const car = await load(ZOMBIE_MODELS.brokenCar);
+    if (!car) {
+      const wreck = buildWreckedCar(rand, burning, withLight);
+      wreck.scale.setScalar(PROCEDURAL_CAR_SCALE * scale);
+      if (owned) this.ownZombieTree(owned, wreck);
+      return wreck;
+    }
+    car.rotation.y = rand() * Math.PI * 2;
+    const root = new THREE.Group();
+    root.scale.setScalar(scale);
+    root.add(car);
+    if (burning) {
+      const roof = new THREE.Box3().setFromObject(car).max.y;
+      const fire = buildFire(1.0, withLight, true);
+      fire.position.set(0, roof * 0.8, 0);
+      root.add(fire);
+      if (owned) this.ownZombieTree(owned, fire);
+    }
+    return root;
+  }
+
+  /**
+   * Loads a model, logging a failure once per model and returning `null` instead of throwing.
+   * Models in `failed` (shared with whoever else loads them) are skipped without trying again.
+   */
+  private createSafeLoader(
+    failed = new Set<string>(),
+  ): (model: string) => Promise<THREE.Group | null> {
+    return async model => {
+      if (failed.has(model)) return null;
+      try {
+        return await this.loadModel(model);
+      } catch (err) {
+        if (isAssetLoadCancelled(err)) throw err;
+        failed.add(model);
+        this.logger.warn(`Zombie model skipped: ${model}`, err);
+        return null;
+      }
+    };
   }
 
   /** Challenge "tower" of the zombie biome: two shipping containers stacked crosswise. */
@@ -1943,17 +2048,7 @@ export class World3dService {
 
     // Models that cannot be loaded (network error, 404, damaged file) are skipped, not fatal
     const failed = new Set<string>();
-    const loadSafe = async (model: string): Promise<THREE.Group | null> => {
-      if (failed.has(model)) return null;
-      try {
-        return await this.loadModel(model);
-      } catch (err) {
-        if (isAssetLoadCancelled(err)) throw err;
-        failed.add(model);
-        this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
-        return null;
-      }
-    };
+    const loadSafe = this.createSafeLoader(failed);
 
     /** Places one city block: leaning and/or snapped, with a shadow pool and rubble at its base. */
     const addBlock = async (
@@ -2074,7 +2169,7 @@ export class World3dService {
     loads.forEach((res, i) => {
       if (res.status === 'rejected') {
         failed.add(distinct[i]);
-        this.logger.warn(`Zombie skyline model skipped: ${distinct[i]}`, res.reason);
+        this.logger.warn(`Zombie model skipped: ${distinct[i]}`, res.reason);
       }
     });
     if (aborted()) return release();
@@ -2156,9 +2251,14 @@ export class World3dService {
       if (kind < 0.3) {
         const burn = burning < 7 && rnd() < 0.5;
         if (burn) burning++;
-        prop = buildWreckedCar(rnd, burn, burn && burning <= 2);
-        prop.scale.setScalar(1.7);
-        this.ownZombieTree(owned, prop);
+        prop = await this.buildBrokenCar(
+          loadSafe,
+          rnd,
+          burn,
+          burn && burning <= 2,
+          owned,
+          WASTELAND_CAR_SCALE,
+        );
         if (burn) this.registerCampfire(prop, root);
       } else if (kind < 0.5) {
         prop = rnd() < 0.75 ? buildDeadTree(rnd) : buildFallenTrunk(rnd);
@@ -2591,6 +2691,7 @@ export class World3dService {
       tick();
     }
 
+    let chestMarket: ModulePlaced | null = null;
     for (const m of layout.modules) {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
       if (this.isNpcChallenge(m)) continue;
@@ -2612,6 +2713,7 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (m.moduleId.startsWith('__market')) chestMarket ??= m;
       if (!m.moduleId.startsWith('__')) {
         this.barrierTargets.set(`module:${m.moduleId}`, {
           id: `module:${m.moduleId}`,
@@ -2655,6 +2757,9 @@ export class World3dService {
       }
       tick();
     }
+
+    // One chest per world, loaded off the placement path so the GLB does not delay the modules.
+    if (chestMarket) void this.addRewardChest(chestMarket);
 
     if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
 
@@ -2727,11 +2832,20 @@ export class World3dService {
     const flames: THREE.Vector3[] = [];
     /** Japan plum trees (world position), to drop cherry petals around them. */
     const japanTrees: { x: number; z: number }[] = [];
+    const loadCarModel = this.createSafeLoader();
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
-      const g = d.model.startsWith('proc:')
-        ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
-        : await this.loadModel(d.model);
+      const g =
+        d.model === ZOMBIE_WRECK || d.model === ZOMBIE_WRECK_FIRE
+          ? await this.buildBrokenCar(
+              loadCarModel,
+              seededRand(this.decorSeed(d)),
+              d.model === ZOMBIE_WRECK_FIRE,
+              false,
+            )
+          : d.model.startsWith('proc:')
+            ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
+            : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);
@@ -4088,6 +4202,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
+      this.rewardChest?.update(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
@@ -4365,6 +4480,19 @@ export class World3dService {
           md = d;
           bestMarket = m;
         }
+      }
+      // The chest sits inside the market's 3.5 radius (~2.5 away), so it claims proximity only when
+      // the character stands within 1.8 of the chest AND closer to the chest than to the market.
+      const chestDist = this.rewardChest
+        ? Math.hypot(
+            char.position.x - this.rewardChest.model.position.x,
+            char.position.z - this.rewardChest.model.position.z,
+          )
+        : Infinity;
+      const nearRewardChest = chestDist < 1.8 && (bestMarket === null || chestDist < md);
+      if (nearRewardChest !== this.lastNearRewardChest) {
+        this.lastNearRewardChest = nearRewardChest;
+        this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
       }
       const marketId = bestMarket?.moduleId ?? null;
       if (marketId !== this.lastNearMarketId) {
@@ -6718,6 +6846,9 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
+    this.rewardChest?.dispose();
+    this.rewardChest = null;
+    this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 
     // The ring is released with the rest of the scene; its callbacks never run after a teardown.
@@ -6834,7 +6965,7 @@ export class World3dService {
     this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
     this.renderer = null;
     this.party = [];
     this.grow = [];

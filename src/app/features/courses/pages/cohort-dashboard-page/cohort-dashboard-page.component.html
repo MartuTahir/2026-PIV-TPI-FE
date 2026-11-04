@@ -9,6 +9,7 @@
   <app-cohort-dashboard-filters
     [filters]="filters.draft()"
     [today]="filters.today"
+    [defaults]="filters.defaults()"
     [applied]="filters.period()"
     [appliedStudentName]="filters.student()?.name ?? null"
     [students]="filters.students()"
@@ -16,6 +17,7 @@
     [studentsForbidden]="filters.roster.forbidden()"
     [progressLink]="filters.progressLink()"
     [studentNotFound]="filters.studentNotFound()"
+    [upcomingStart]="filters.upcomingStart()"
     (filtersChange)="filters.change($event)"
     (retryStudents)="filters.roster.reload()"
   />

@@ -1,135 +1,105 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
-} from '@2026-p4-fe/ui';
-
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { ModelConsumption } from '../../data-access/ai-consumption.models';
 import { formatUsd } from '../../data-access/decimal-usd';
 
-/** Display row contract for GenericTable in the domain models view. */
-export interface DomainModelRow extends GenericTableRow {
-  [key: string]: string | number | boolean | null;
-  key: string;
-  providerKey: string;
-  model: string;
-  calls: number;
-  callsFormatted: string;
-  tokensFormatted: string;
-  costFormatted: string;
-  errors: number;
-  errorsFormatted: string;
-}
+const KEY = 'admin.aiConsumption.systems';
 
 /**
- * Presentational table displaying the models used inside a domain and their consumption.
- * Uses institutional GenericTable.
+ * Models used in the period and what each one consumed: one compact row per model, with its
+ * provider under the name, so the table is not wider than what it says.
  */
 @Component({
   selector: 'app-domain-models-table',
   standalone: true,
-  imports: [GenericTable, GenericTableCell, TPipe],
+  imports: [HelpHintComponent, TPipe],
   template: `
     <section class="models-section" aria-labelledby="models-heading">
-      <h2 id="models-heading" class="section-title">
-        {{ 'admin.aiConsumption.domainDetail.modelsTitle' | t }}
-      </h2>
+      <div class="section-head">
+        <h2 id="models-heading" class="section-title">
+          {{ 'admin.aiConsumption.domainDetail.modelsTitle' | t }}
+        </h2>
+        <app-help-hint [title]="hintTitle()" [steps]="hintSteps()" />
+      </div>
 
       @if (models().length > 0) {
-        <div
-          class="table-wrapper"
-          role="region"
-          [attr.aria-label]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
-        >
-          <generic-table
-            [columns]="columns()"
-            [rows]="rows()"
-            [searchable]="false"
-            [pageSize]="rows().length"
-            [caption]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
+        <div class="card">
+          <div
+            class="table"
+            role="table"
+            [attr.aria-label]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
           >
-            <ng-template genericTableCell="providerKey" let-row>
-              <span class="provider-key">{{ row.providerKey }}</span>
-            </ng-template>
-
-            <ng-template genericTableCell="model" let-row>
-              <span class="model-name">{{ row.model }}</span>
-            </ng-template>
-
-            <ng-template genericTableCell="calls" let-row>
-              <span class="num-cell">{{ row.callsFormatted }}</span>
-            </ng-template>
-
-            <ng-template genericTableCell="tokens" let-row>
-              <span class="num-cell">{{ row.tokensFormatted }}</span>
-            </ng-template>
-
-            <ng-template genericTableCell="cost" let-row>
-              <span class="num-cell cost-val">{{ row.costFormatted }}</span>
-            </ng-template>
-
-            <ng-template genericTableCell="errors" let-row>
-              <span class="num-cell" [class.has-errors]="row.errors > 0">
-                {{ row.errorsFormatted }}
+            <div class="row head" role="row">
+              <span role="columnheader">{{ 'admin.aiConsumption.domainDetail.model' | t }}</span>
+              <span class="num" role="columnheader">
+                {{ 'admin.aiConsumption.domainsRanking.calls' | t }}
               </span>
-            </ng-template>
-          </generic-table>
+              <span class="num" role="columnheader">
+                {{ 'admin.aiConsumption.systems.tokensInOut' | t }}
+              </span>
+              <span class="num" role="columnheader">
+                {{ 'admin.aiConsumption.domainsRanking.cost' | t }}
+              </span>
+              <span class="num" role="columnheader">
+                {{ 'admin.aiConsumption.domainsRanking.errors' | t }}
+              </span>
+            </div>
+            @for (row of rows(); track row.key) {
+              <div class="row" role="row">
+                <span class="name" role="cell">
+                  {{ row.model }}
+                  <span class="sub">{{ row.providerKey }}</span>
+                </span>
+                <span class="num" role="cell">{{ row.calls }}</span>
+                <span class="num" role="cell">{{ row.tokens }}</span>
+                <span class="num cost" role="cell">{{ row.cost }}</span>
+                <span class="num" role="cell" [class.has-errors]="row.hasErrors">
+                  {{ row.errors }}
+                </span>
+              </div>
+            }
+          </div>
         </div>
       } @else {
-        <p class="empty-models">
-          {{ 'admin.aiConsumption.domainDetail.noModels' | t }}
-        </p>
+        <p class="empty">{{ 'admin.aiConsumption.domainDetail.noModels' | t }}</p>
       }
     </section>
   `,
-  styleUrl: './domain-models-table.component.css',
+  styleUrls: ['../systems-rows.css', './domain-models-table.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainModelsTableComponent {
   readonly models = input.required<readonly ModelConsumption[]>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
-  protected readonly columns = computed<GenericTableColumn[]>(() => [
-    { key: 'providerKey', header: this.i18n.t('admin.aiConsumption.domainDetail.provider') },
-    { key: 'model', header: this.i18n.t('admin.aiConsumption.domainDetail.model') },
-    {
-      key: 'calls',
-      header: this.i18n.t('admin.aiConsumption.domainsRanking.calls'),
-      align: 'right',
-    },
-    {
-      key: 'tokens',
-      header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens'),
-      align: 'right',
-    },
-    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'), align: 'right' },
-    {
-      key: 'errors',
-      header: this.i18n.t('admin.aiConsumption.domainsRanking.errors'),
-      align: 'right',
-    },
-  ]);
+  protected readonly hintTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('admin.aiConsumption.domainDetail.modelsTitle');
+  });
 
-  protected readonly rows = computed<DomainModelRow[]>(() => {
+  protected readonly hintSteps = computed(() => {
+    this.i18n.lang();
+    return [1, 2].map(step => this.i18n.t(`${KEY}.hints.models.step${step}`));
+  });
+
+  protected readonly rows = computed(() => {
     const locale = this.i18n.locale();
-    const numberFormatter = new Intl.NumberFormat(locale);
-
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
     return this.models().map(item => ({
       key: `${item.providerKey}-${item.model}`,
       providerKey: item.providerKey,
       model: item.model,
-      calls: item.calls,
-      callsFormatted: numberFormatter.format(item.calls),
-      tokensFormatted: `${numberFormatter.format(item.tokensIn)} / ${numberFormatter.format(item.tokensOut)}`,
-      costFormatted: formatUsd(item.costUsd, locale),
-      errors: item.errors,
-      errorsFormatted: numberFormatter.format(item.errors),
+      calls: format.format(item.calls),
+      tokens: `${format.format(item.tokensIn)} / ${format.format(item.tokensOut)}`,
+      cost: formatUsd(item.costUsd, locale),
+      errors: format.format(item.errors),
+      hasErrors: item.errors > 0,
     }));
   });
 }

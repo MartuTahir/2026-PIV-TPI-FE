@@ -18,6 +18,33 @@
   flex: 1 1 auto;
 }
 
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+.category-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+/* The buttons sit under the field, so its hint and error never push them out of line. */
+.category-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.creating {
+  margin: 0 0 0.75rem;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
 .panel-tools {
   display: flex;
   flex-wrap: wrap;

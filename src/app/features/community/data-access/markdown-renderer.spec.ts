@@ -309,6 +309,24 @@ describe('renderMarkdown', () => {
       expect(link?.querySelector('strong')?.textContent).toBe('guide');
     });
 
+    it('wraps the new-tab notice in a visually hidden span so only the link shows', () => {
+      const doc = renderHtml('[guide](https://other.example)', options);
+      const notice = doc.querySelector('a > span.tpi-sr-only');
+
+      expect(notice?.textContent).toBe(' (opens in a new tab)');
+      expect(doc.querySelector('a')?.textContent).toBe('guide (opens in a new tab)');
+    });
+
+    it('does not let authors inject the hidden-text span or its class', () => {
+      const doc = renderHtml(
+        '[guide](/community) <span class="tpi-sr-only">hidden</span> <b class="tpi-sr-only">x</b>',
+        options,
+      );
+
+      expect(doc.querySelector('span')).toBeNull();
+      expect(doc.querySelector('[class]')).toBeNull();
+    });
+
     it('does not open a new context for a malformed host after Markdown URL encoding', () => {
       const doc = renderHtml('[guide](https://[invalid)', options);
       const link = doc.querySelector('a');

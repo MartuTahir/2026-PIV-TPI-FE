@@ -226,7 +226,7 @@ describe('TeacherPanelCourseFormComponent', () => {
     const options = Array.from(host().querySelectorAll('[role="option"]')).map(option =>
       (option.textContent ?? '').trim(),
     );
-    expect(options[0]).toBe('Toda la plataforma');
+    expect(options[0]).toBe('Todos los cursos');
   });
 
   it('render_courseOnScreenOutsideTheList_isStillShownInsteadOfAnEmptyField', () => {

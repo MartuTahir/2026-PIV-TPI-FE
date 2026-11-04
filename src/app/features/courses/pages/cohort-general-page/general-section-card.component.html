@@ -64,6 +64,7 @@
     tabindex="-1"
     [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
     [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
+    [class.painted]="section().settings.presentation.displayStyle === 'PAINTED'"
     [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
   >
     <!-- ui-review: native <details> kept, its <summary> handles the pointer drag that reorders sections and holds the section menu, which GenericDisclosure does not support. -->

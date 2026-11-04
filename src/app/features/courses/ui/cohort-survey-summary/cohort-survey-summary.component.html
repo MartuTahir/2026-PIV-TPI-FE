@@ -51,7 +51,7 @@
         <div class="stats">
           <generic-stat
             [label]="'dashboards.course.summary.survey.responses' | t"
-            [value]="responses()"
+            [value]="responses() | appNumber"
           />
           <generic-stat
             [label]="'dashboards.course.summary.survey.abstentions' | t"

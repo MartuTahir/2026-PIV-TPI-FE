@@ -55,7 +55,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         {
           provide: ChallengesService,
           useValue: {
-            getChallengeVersions: (): Observable<{ retries: number }[]> => of([{ retries: 2 }]),
+            getChallengePreview: (): Observable<{ retries: number }> => of({ retries: 2 }),
             getOwnChallenges: (): Observable<{ content: never[] }> => of({ content: [] }),
           },
         },
@@ -1053,12 +1053,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).toContain(node.id);
     const dialog = root.querySelector('generic-modal');
     for (const dependent of dependents) expect(dialog?.textContent).toContain(dependent.name);
-    const labels = Array.from(
+    const actions = Array.from(
       root.querySelectorAll<HTMLButtonElement>('generic-modal .modal-actions button'),
-    ).map(button => button.textContent?.trim());
-    expect(labels).toEqual(['Cancelar', 'Borrar igual', 'Editar dependientes']);
+    );
+    expect(actions.map(button => button.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Borrar igual',
+      'Editar dependientes',
+    ]);
 
-    component.confirmRemoval();
+    // The real «Borrar igual» button of the dialog, not the handler called by hand.
+    actions[1].click();
     fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
@@ -1069,7 +1074,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.removeRow({ kind: 'node', node });
-    component.cancelRemoval();
+    fixture.detectChanges();
+    const cancel = document.body.querySelector<HTMLButtonElement>(
+      'generic-modal .modal-actions button',
+    );
+    if (!cancel) throw new Error('the dialog has no cancel button');
+    cancel.click();
+    fixture.detectChanges();
 
     expect(component.pendingRemoval()).toBeNull();
     expect(nodeIds(section.id)).toContain(node.id);
@@ -1459,24 +1470,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(store().sectionById(second.id)?.rule).toBeUndefined();
   });
 
-  it('makes a new node require the last node of its unit', () => {
+  it('creates a new node without prerequisites, open from the start', () => {
     const { fixture, section } = unitWhere(s => s.activities.length > 0);
     const component = fixture.componentInstance;
-    const previous = section.activities.at(-1);
 
     openNewChallenge(fixture);
-    component.onSave({ title: 'Nodo encadenado', description: '', nodeType: 'theory' });
+    component.onSave({ title: 'Nodo suelto', description: '', nodeType: 'theory' });
     fixture.detectChanges();
 
     const created = store().sectionById(section.id)?.activities.at(-1);
-    expect(created?.name).toBe('Nodo encadenado');
+    expect(created?.name).toBe('Nodo suelto');
     expect(
       store()
         .connections()
-        .filter(c => c.nodeDestinationId === created?.id)
-        .map(c => c.nodeOriginId),
-    ).toEqual([previous?.id]);
-    expect(component.detailsOf(nodeRow(created!))).toContain(`Requiere: ${previous?.name}`);
+        .some(c => c.nodeDestinationId === created?.id),
+    ).toBe(false);
+    expect(component.detailsOf(nodeRow(created!))).not.toContain('Requiere:');
   });
 
   it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', () => {
@@ -1662,7 +1671,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBeNull();
 
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
+    vi.spyOn(challenges, 'getChallengePreview').mockReturnValue(
       throwError(() => new Error('403 forbidden')),
     );
     vi.spyOn(challenges, 'getOwnChallenges').mockReturnValue(
@@ -1688,13 +1697,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const [first, second] = nodes;
     if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
 
-    const firstRead = new Subject<{ retries: number }[]>();
-    const secondRead = new Subject<{ retries: number }[]>();
+    const firstRead = new Subject<{ retries: number }>();
+    const secondRead = new Subject<{ retries: number }>();
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
+    vi.spyOn(challenges, 'getChallengePreview').mockImplementation(
       challengeId =>
         (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
-          ChallengesService['getChallengeVersions']
+          ChallengesService['getChallengePreview']
         >,
     );
 
@@ -1702,8 +1711,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     component.editNode(first.section.id, first.node);
     component.editNode(second.section.id, second.node);
 
-    secondRead.next([{ retries: 5 }]);
-    firstRead.next([{ retries: 9 }]);
+    secondRead.next({ retries: 5 });
+    firstRead.next({ retries: 9 });
 
     expect(component.retriesFromMotor()).toBe(5);
   });
@@ -2027,14 +2036,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       if (!row) throw new Error('no row for the material');
 
       component.removeRow(row);
+      fixture.detectChanges();
       expect(removed).toEqual([]);
       // The material is deleted from the course, not unlinked: the confirmation says so.
       expect(component.removalTexts(row).lead).toBe('roadmapNodes.removeResourceConfirmLead');
 
-      component.confirmRemoval();
+      // The confirmation lives in its own container at the end of the body: click its real
+      // confirm button, the flow the teacher uses (the kit closes the modal after emitting).
+      const modal = document.querySelector('generic-confirm-modal');
+      const buttons = Array.from(
+        modal?.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button') ?? [],
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Eliminar material',
+      ]);
+      buttons[1].click();
+      fixture.detectChanges();
 
       expect(removed).toEqual([FILE.id]);
       expect(component.pendingRemoval()).toBeNull();
+    });
+
+    it('keeps the material when the confirmation is dismissed with Escape', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+
+      component.removeRow(row);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.pendingRemoval()).toBeNull();
+      expect(removed).toEqual([]);
     });
 
     it('offers every node action on a resource', () => {
@@ -2075,6 +2114,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const linked = component.rows().find(r => r.kind === 'node' && r.resource?.id === FILE.id);
       expect(linked).toBeDefined();
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
+    });
+
+    it('identifies a GitHub repository when opening its node editor', () => {
+      const repository = { ...FILE, repository: true };
+      const { fixture, section } = mountWith([repository]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(entry => entry.resource?.id === repository.id);
+      if (!row) throw new Error('no repository row');
+
+      component.edit(row);
+      expect(component.editing()?.repositoryContentId).toBe(repository.id);
+
+      const existingNode = section.activities.find(activity => activity.type === 'theory');
+      if (!existingNode) throw new Error('no node in section');
+      component.editNode(section.id, { ...existingNode, contentId: repository.id });
+      expect(component.editing()?.repositoryContentId).toBe(repository.id);
     });
 
     it('deletes a unique attached resource when its node is deleted', () => {

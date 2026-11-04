@@ -578,6 +578,29 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-content')).toBeNull();
   });
 
+  for (const [displayStyle, cssClass] of [
+    ['BANNER', 'banner'],
+    ['PAINTED', 'painted'],
+    ['COMPACT', 'compact'],
+  ] as const) {
+    it(`marks the card of the ${displayStyle} display style with the ${cssClass} class`, () => {
+      fixture.componentRef.setInput('section', {
+        ...SECTION,
+        settings: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+          presentation: { ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation, displayStyle },
+        },
+      });
+      fixture.detectChanges();
+
+      const card = host().querySelector('article.section-card');
+      expect(card?.classList.contains(cssClass)).toBe(true);
+      for (const other of ['banner', 'painted', 'compact'].filter(name => name !== cssClass)) {
+        expect(card?.classList.contains(other)).toBe(false);
+      }
+    });
+  }
+
   it('hides stats when showActivityCount is false', () => {
     fixture.componentRef.setInput('section', {
       ...SECTION,
