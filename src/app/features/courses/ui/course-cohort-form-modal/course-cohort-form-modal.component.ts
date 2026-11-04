@@ -37,6 +37,7 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -143,6 +144,7 @@ function cohortYear(startDate: string): number {
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    GenericTimeField,
     SearchableSelectComponent,
     TPipe,
   ],
@@ -814,20 +816,16 @@ function cohortYear(startDate: string): number {
               />
 
               <div class="grid-2">
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.startTime' | t"
                   [hint]="'courses.cohortForm.startTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
                 />
 
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.endTime' | t"
                   [hint]="'courses.cohortForm.endTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
                 />

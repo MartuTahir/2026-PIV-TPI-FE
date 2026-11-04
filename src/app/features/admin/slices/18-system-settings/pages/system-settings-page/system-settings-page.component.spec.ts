@@ -910,6 +910,22 @@ describe('SystemSettingsPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/admin/parameters');
   });
 
+  it('writes the saved time on the 24-hour clock of SYS-03, even in English', () => {
+    const page = fixture.componentInstance as unknown as {
+      lastSavedAt: { set: (at: Date) => void };
+      savedNote: () => string;
+    };
+    // 17:52 UTC is 14:52 in Córdoba, the zone of the settings.
+    page.lastSavedAt.set(new Date('2026-11-03T17:52:00Z'));
+
+    settings.settings.update(saved => ({ ...saved, language: 'en' }));
+    expect(page.savedNote()).toContain('14:52');
+    expect(page.savedNote()).not.toMatch(/AM|PM/i);
+
+    settings.settings.update(saved => ({ ...saved, dateTimeFormat: 'dd/MM/yyyy hh:mm a' }));
+    expect(page.savedNote()).toMatch(/02:52\s?PM/i);
+  });
+
   it('keeps unsaved edits when the saved settings reload', () => {
     choose(selects()[2], 'yyyy-MM-dd HH:mm');
 

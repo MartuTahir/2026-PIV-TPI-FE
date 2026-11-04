@@ -2110,7 +2110,7 @@
       "minute": "Minutos",
       "hourHint": "0–23, formato de 24 horas",
       "localTime": "Hora local",
-      "timeHint": "Escolha a hora no seu fuso horário. O formato depende do seu navegador.",
+      "timeHint": "Escolha a hora no seu fuso horário, no formato de 24 horas.",
       "reviewSignals": {
         "priority": {
           "info": "Sinais automáticos da tentativa",
@@ -17660,10 +17660,8 @@
       },
       "startTime": "Hora de início da aula (opcional)",
       "startTimeHint": "A hora em que cada aula começa.",
-      "startTimePlaceholder": "Ex. 18h30",
       "endTime": "Hora de término da aula (opcional)",
       "endTimeHint": "A hora em que cada aula termina.",
-      "endTimePlaceholder": "Ex. 22:30",
       "classroom": "Sala / Espaço ou link da reunião (opcional)",
       "classroomPlaceholder": "Ex. Sala 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumo do curso clonado",
