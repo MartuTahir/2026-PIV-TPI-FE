@@ -33096,22 +33096,181 @@
         }
       },
       "create-challenge": {
-        "title": "Cómo crear un desafío",
-        "goal": "definir un desafío y avanzar hacia su contenido.",
-        "tip": "Las opciones disponibles dependen del tipo de desafío y de los permisos del curso.",
+        "title": "Cómo crear un desafío para una sección",
+        "goal": "crear un desafío teórico o práctico, preparar su contenido e incorporarlo al recorrido del curso.",
+        "tip": "La publicación se hace desde el roadmap. Antes de publicarlo, confirmá que el desafío esté incorporado a la sección y que el contenido esté guardado. Para crear o guardar un práctico necesitás una comisión disponible, vincular GitHub y completar tu usuario y correo de autor en el perfil. Si falla la preparación del contenido después de crear el desafío, usá Continuar al contenido para reintentar en vez de crear otro.",
         "steps": {
           "0": {
-            "title": "Abrí la creación",
-            "body": "Desde el recorrido de un curso, abrí la opción para crear un desafío."
+            "title": "Entrá al curso y elegí la sección",
+            "body": "Desde Cursos, abrí el curso y entrá en General. Buscá la sección donde querés incluir la actividad y seleccioná Añadir a sección → Desafío → Crear uno nuevo."
           },
           "1": {
-            "title": "Definí el desafío",
-            "body": "Completá el título y la descripción, y elegí el tipo y la dificultad."
+            "title": "Completá los datos generales",
+            "body": "Poné un título que identifique el objetivo del desafío. La descripción es opcional y permite dar contexto. Elegí la dificultad, que define el nivel y se relaciona con la experiencia que recibe el alumno. Marcá si es Obligatorio para que cuente en la unidad o Optativo si es una actividad complementaria. Si el título vino de la sección, confirmá que sea claro para el alumno."
           },
           "2": {
-            "title": "Guardá y continuá",
-            "body": "Revisá las opciones disponibles, guardá y continuá con el contenido del desafío."
+            "title": "Configurá las reglas comunes",
+            "body": "Estas opciones se aplican a los dos tipos de desafío. Revisalas antes de continuar; algunas pueden variar según el curso."
+          },
+          "3": {
+            "title": "Elegí el tipo de desafío",
+            "body": "Elegí Teórico o Práctico para ver las instrucciones correspondientes."
+          },
+          "4": {
+            "title": "Guardá, incorporá y publicá",
+            "body": "Guardá el contenido y corregí las validaciones que queden pendientes. Volvé a la actividad de la sección, comprobá los datos y prerrequisitos y guardala. Después, desde el roadmap del curso, publicá el desafío. Si definiste una fecha de apertura futura, revisala antes de confirmar."
           }
+        },
+        "theoretical": {
+          "title": "Teórico",
+          "summary": "Prepará un cuestionario con preguntas y puntajes.",
+          "body": "Guardá la definición y continuá al cuestionario. Creá preguntas nuevas o agregalas desde el banco; elegí el tipo, redactá el enunciado, definí respuestas u opciones, marcá la respuesta esperada, asigná puntos y guardá. Podés usar opción múltiple, verdadero o falso, respuesta corta o numérica, respuesta abierta, relacionar, ordenar o completar espacios, según lo que ofrezca el editor. En preguntas abiertas, explicá qué esperás en una buena respuesta y cómo evaluarla. Si el curso lo permite, la IA puede sugerir una nota según el criterio que escribas; la decisión de corrección sigue siendo docente. Revisá el orden y el puntaje total antes de volver a la sección.",
+          "steps": {
+            "0": {
+              "title": "Abrí el editor del cuestionario",
+              "body": "Guardá la definición general y elegí continuar al contenido. Se abre el editor donde vas a armar las preguntas."
+            },
+            "1": {
+              "title": "Agregá una pregunta",
+              "body": "Elegí Nueva pregunta para crearla desde cero. También podés abrir el banco, buscar una pregunta existente y agregarla. Revisá que el enunciado y la respuesta correspondan a esta actividad. Podés elegir entre las siguientes opciones:"
+            },
+            "2": {
+              "title": "Asigná puntos",
+              "body": "Indicá el puntaje de la pregunta y guardala. Usá valores coherentes con la dificultad y la importancia de esa pregunta dentro del cuestionario. Para respuestas abiertas, definí qué debe incluir una buena respuesta y el criterio para corregirla."
+            },
+            "3": {
+              "title": "Revisá el cuestionario completo",
+              "body": "Agregá las preguntas necesarias y ordenalas para que tengan una progresión clara. Comprobá las respuestas esperadas y el puntaje total frente a la nota para aprobar. Guardá antes de volver a la sección."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Opción múltiple",
+              "description": "El alumno elige entre alternativas; marcá la respuesta correcta."
+            },
+            "1": {
+              "label": "Verdadero o falso",
+              "description": "El alumno evalúa una afirmación; indicá si es verdadera o falsa."
+            },
+            "2": {
+              "label": "Respuesta corta",
+              "description": "El alumno escribe una respuesta breve que se compara con la esperada."
+            },
+            "3": {
+              "label": "Respuesta numérica",
+              "description": "El alumno responde con un número; configurá la tolerancia si corresponde."
+            },
+            "4": {
+              "label": "Respuesta abierta",
+              "description": "El alumno desarrolla una explicación que requiere criterios de corrección."
+            },
+            "5": {
+              "label": "Relacionar",
+              "description": "El alumno une elementos para formar los pares correctos."
+            },
+            "6": {
+              "label": "Ordenar",
+              "description": "El alumno acomoda los elementos en la secuencia esperada."
+            },
+            "7": {
+              "label": "Completar espacios",
+              "description": "El alumno completa las partes faltantes de un texto."
+            }
+          }
+        },
+        "practical": {
+          "title": "Práctico",
+          "summary": "Elegí una modalidad y prepará la consigna, los archivos y la evaluación.",
+          "body": "Elegí el lenguaje, las tecnologías y una modalidad disponible. Algoritmos con pruebas automáticas evalúa la solución con pruebas; Corrección de errores parte de código con un bug que las pruebas deben detectar; Refactorización parte de código funcional que debe mejorarse sin cambiar su comportamiento; SQL requiere datos preparados para que el servidor ejecute y corrija la consulta. En el editor, describí el problema, el resultado esperado y las restricciones; prepará archivos o código inicial cuando corresponda. Las pruebas visibles orientan al alumno y las privadas comprueban casos que no ve. Revisá la rúbrica y la distribución de puntos si aparecen. En corrección de errores, al menos una prueba debe detectar el bug inicial; en refactorización, el código inicial debe funcionar. En SQL, cargá los datos necesarios. Tutor o evaluador con IA solo aparecen según modalidad y permisos del curso. Probar el borrador ejecuta una vista previa sin guardar ni habilitar intentos. Guardá también los archivos y los cambios de rúbrica antes de salir.",
+          "steps": {
+            "0": {
+              "title": "Elegí el lenguaje y la tecnología",
+              "body": "Seleccioná las opciones disponibles para el curso. Definen el entorno donde se prepara y resuelve el ejercicio. Si la combinación que necesitás no aparece, probá con otra opción disponible."
+            },
+            "1": {
+              "title": "Elegí el tipo de desafío",
+              "body": "Elegí la modalidad que corresponda al objetivo del ejercicio. Las opciones disponibles dependen del lenguaje y la tecnología seleccionados:"
+            },
+            "2": {
+              "title": "Redactá la consigna",
+              "body": "Explicá el contexto, qué debe implementar, corregir o mejorar el alumno y qué resultado esperás. Indicá las restricciones y agregá ejemplos de entrada y salida si ayudan. No reveles en la consigna los casos que quieras reservar para las pruebas privadas."
+            },
+            "3": {
+              "title": "Prepará el código inicial y los archivos",
+              "body": "En las modalidades que usan un espacio de trabajo, armá la plantilla desde el explorador. Podés crear archivos y carpetas o cargar un ejemplo. Guardá los cambios: un borrador local del navegador no queda guardado en el desafío."
+            },
+            "4": {
+              "title": "Configurá las pruebas",
+              "body": "Las pruebas visibles ayudan al alumno a comprobar su avance. Las pruebas privadas evalúan casos que no se muestran. Revisá que cubran los comportamientos importantes y que la configuración de calificación las asocie con el puntaje esperado."
+            },
+            "5": {
+              "title": "Revisá la rúbrica, la corrección y la IA",
+              "body": "Si hay rúbrica, indicá los criterios y cómo se distribuyen los puntos. Según el curso y la modalidad, las pruebas pueden poner la nota final, proponerla para revisión o acompañar una corrección docente. El tutor de IA puede ayudar durante el intento y el evaluador sugerir una nota cuando estén habilitados."
+            },
+            "6": {
+              "title": "Probá y guardá el contenido",
+              "body": "Usá Probar el borrador para ejecutar una vista previa del código, las pruebas y la configuración. La vista previa no guarda los cambios ni habilita intentos. Corregí las validaciones y guardá los archivos y la rúbrica antes de salir."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Algoritmos con pruebas automáticas",
+              "description": "El alumno implementa una solución que se evalúa con pruebas."
+            },
+            "1": {
+              "label": "Corrección de errores",
+              "description": "El alumno repara un bug del código inicial. Al menos una prueba debe detectarlo."
+            },
+            "2": {
+              "label": "Refactorización",
+              "description": "El alumno mejora código que ya funciona sin cambiar su comportamiento."
+            },
+            "3": {
+              "label": "SQL",
+              "description": "El alumno escribe consultas sobre los datos que preparaste para el ejercicio."
+            }
+          }
+        },
+        "sharedRules": {
+          "steps": {
+            "0": {
+              "title": "Nota para aprobar",
+              "body": "Puntaje mínimo necesario para superar el desafío."
+            },
+            "1": {
+              "title": "Intentos y reintentos",
+              "body": "Cantidad de entregas permitidas. Cero reintentos equivale a una sola oportunidad."
+            },
+            "2": {
+              "title": "Tiempo por intento",
+              "body": "Duración máxima desde que el alumno empieza. Podés dejarlo sin límite."
+            },
+            "3": {
+              "title": "Al terminar el tiempo",
+              "body": "Elegí si se entrega lo realizado, se cierra sin entregar o se permite continuar como tardío."
+            },
+            "4": {
+              "title": "Apertura y cierre",
+              "body": "Definen desde cuándo se puede empezar y hasta cuándo completar la actividad."
+            },
+            "5": {
+              "title": "Recompensas",
+              "body": "Monedas y experiencia (XP) que recibe el alumno al completar el desafío."
+            },
+            "6": {
+              "title": "Ítems",
+              "body": "Elegí si se pueden usar los ítems disponibles durante el intento."
+            },
+            "7": {
+              "title": "Inteligencia artificial",
+              "body": "Revisá qué funciones de IA permite el curso para esta modalidad."
+            }
+          }
+        },
+        "typeSelector": {
+          "label": "Elegí el tipo de desafío",
+          "previous": "Desafío anterior",
+          "next": "Desafío siguiente"
         }
       }
     }

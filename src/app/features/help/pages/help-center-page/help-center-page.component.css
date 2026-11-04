@@ -3,7 +3,8 @@
 }
 
 .help-center {
-  max-width: 64rem;
+  width: 100%;
+  max-width: 80rem;
   margin-inline: auto;
   padding: clamp(var(--space-4), 3vw, 3rem);
   display: grid;
@@ -136,7 +137,7 @@ p {
   gap: var(--space-6);
 }
 
-.steps li {
+.steps > li {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
@@ -161,8 +162,50 @@ p {
 }
 
 .step-content p {
-  max-width: 70ch;
   color: var(--tpi-text-secondary);
+}
+
+.guide-substeps {
+  list-style: none;
+  counter-reset: instruction;
+  margin: 0;
+  padding: 0;
+}
+
+.guide-substep {
+  counter-increment: instruction;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.guide-substep::before {
+  content: counter(instruction) '.';
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
+}
+
+.substep-content {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.challenge-options {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--tpi-text-secondary);
+}
+
+.challenge-options strong {
+  color: var(--tpi-text);
+}
+
+.guide-substep:last-child {
+  border-bottom: 0;
 }
 
 :where(a, button, h1):focus-visible {
@@ -180,7 +223,7 @@ button[aria-pressed='true'] {
     gap: var(--space-6);
   }
 
-  .steps li {
+  .steps > li {
     gap: var(--space-2);
   }
 }

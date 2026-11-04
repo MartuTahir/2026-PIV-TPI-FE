@@ -20,13 +20,108 @@
         </p>
       </header>
       <ol class="steps">
-        @for (step of steps; track step) {
+        @for (step of guide.id === 'create-challenge' ? challengeGuideSteps : steps; track step) {
           <li>
             <span class="step-number" aria-hidden="true">{{ step + 1 }}</span>
             <div class="step-content">
               <h2>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h2>
               <p>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.body' | t }}</p>
-              @if (step === 1) {
+              @if (guide.id === 'create-challenge' && step === 2) {
+                <generic-data-list [items]="commonRules()" [columns]="2" dense />
+              }
+              @if (guide.id === 'create-challenge' && step === 3) {
+                <generic-segmented
+                  [label]="'helpCenter.guides.create-challenge.typeSelector.label' | t"
+                  [options]="challengeTypeOptions()"
+                  [(value)]="challengeType"
+                />
+                @if (challengeType() === 'theoretical') {
+                  <ol class="guide-substeps type-steps">
+                    @for (substep of challengeSubsteps.theoretical; track substep) {
+                      <li class="guide-substep">
+                        <div class="substep-content">
+                          <h3>
+                            {{
+                              'helpCenter.guides.create-challenge.theoretical.steps.' +
+                                substep +
+                                '.title' | t
+                            }}
+                          </h3>
+                          <p>
+                            {{
+                              'helpCenter.guides.create-challenge.theoretical.steps.' +
+                                substep +
+                                '.body' | t
+                            }}
+                          </p>
+                          @if (substep === 1) {
+                            <ul class="challenge-options">
+                              @for (option of challengeOptionIds.theoretical; track option) {
+                                <li>
+                                  <strong>
+                                    {{
+                                      'helpCenter.guides.create-challenge.theoretical.options.' +
+                                        option +
+                                        '.label' | t
+                                    }}:
+                                  </strong>
+                                  {{
+                                    'helpCenter.guides.create-challenge.theoretical.options.' +
+                                      option +
+                                      '.description' | t
+                                  }}
+                                </li>
+                              }
+                            </ul>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <ol class="guide-substeps type-steps">
+                    @for (substep of challengeSubsteps.practical; track substep) {
+                      <li class="guide-substep">
+                        <div class="substep-content">
+                          <h3>
+                            {{
+                              'helpCenter.guides.create-challenge.practical.steps.' +
+                                substep +
+                                '.title' | t
+                            }}
+                          </h3>
+                          <p>
+                            {{
+                              'helpCenter.guides.create-challenge.practical.steps.' +
+                                substep +
+                                '.body' | t
+                            }}
+                          </p>
+                          @if (substep === 1) {
+                            <ul class="challenge-options">
+                              @for (option of challengeOptionIds.practical; track option) {
+                                <li>
+                                  <strong>
+                                    {{
+                                      'helpCenter.guides.create-challenge.practical.options.' +
+                                        option +
+                                        '.label' | t
+                                    }}:
+                                  </strong>
+                                  {{
+                                    'helpCenter.guides.create-challenge.practical.options.' +
+                                      option +
+                                      '.description' | t
+                                  }}
+                                </li>
+                              }
+                            </ul>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                }
                 <app-help-preview [kind]="guide.preview" />
               }
             </div>

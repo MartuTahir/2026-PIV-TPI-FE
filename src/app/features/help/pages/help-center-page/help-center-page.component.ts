@@ -15,10 +15,12 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDataList,
   GenericCard,
   GenericEmptyState,
   GenericIcon,
   GenericSearchField,
+  GenericSegmented,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -34,10 +36,12 @@ import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.compone
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDataList,
     GenericCard,
     GenericEmptyState,
     GenericIcon,
     GenericSearchField,
+    GenericSegmented,
     TPipe,
     HelpPreviewComponent,
   ],
@@ -58,6 +62,33 @@ export class HelpCenterPageComponent {
   readonly query = signal('');
   readonly category = signal<string | null>(null);
   readonly steps = [0, 1, 2] as const;
+  readonly challengeGuideSteps = [0, 1, 2, 3, 4] as const;
+  readonly commonRuleSteps = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+  readonly challengeSubsteps = {
+    theoretical: [0, 1, 2, 3],
+    practical: [0, 1, 2, 3, 4, 5, 6],
+  } as const;
+  readonly challengeOptionIds = {
+    theoretical: [0, 1, 2, 3, 4, 5, 6, 7],
+    practical: [0, 1, 2, 3],
+  } as const;
+  readonly challengeType = signal<'theoretical' | 'practical'>('theoretical');
+  readonly challengeTypeOptions = computed(() => [
+    {
+      value: 'theoretical',
+      label: this.i18n.t('helpCenter.guides.create-challenge.theoretical.title'),
+    },
+    {
+      value: 'practical',
+      label: this.i18n.t('helpCenter.guides.create-challenge.practical.title'),
+    },
+  ]);
+  readonly commonRules = computed(() =>
+    this.commonRuleSteps.map(rule => ({
+      label: this.i18n.t(`helpCenter.guides.create-challenge.sharedRules.steps.${rule}.title`),
+      value: this.i18n.t(`helpCenter.guides.create-challenge.sharedRules.steps.${rule}.body`),
+    })),
+  );
   readonly guides = computed(() =>
     availableHelpGuides(capability => this.permissions.can(capability)),
   );
@@ -71,7 +102,36 @@ export class HelpCenterPageComponent {
         'title',
         'goal',
         'tip',
-        ...this.steps.flatMap(step => [`steps.${step}.title`, `steps.${step}.body`]),
+        ...(guide.id === 'create-challenge' ? this.challengeGuideSteps : this.steps).flatMap(
+          step => [`steps.${step}.title`, `steps.${step}.body`],
+        ),
+        ...(guide.id === 'create-challenge'
+          ? [
+              'typeSelector.label',
+              ...this.commonRuleSteps.flatMap(step => [
+                `sharedRules.steps.${step}.title`,
+                `sharedRules.steps.${step}.body`,
+              ]),
+              'theoretical.title',
+              ...this.challengeOptionIds.theoretical.flatMap(option => [
+                `theoretical.options.${option}.label`,
+                `theoretical.options.${option}.description`,
+              ]),
+              ...this.challengeSubsteps.theoretical.flatMap(step => [
+                `theoretical.steps.${step}.title`,
+                `theoretical.steps.${step}.body`,
+              ]),
+              'practical.title',
+              ...this.challengeOptionIds.practical.flatMap(option => [
+                `practical.options.${option}.label`,
+                `practical.options.${option}.description`,
+              ]),
+              ...this.challengeSubsteps.practical.flatMap(step => [
+                `practical.steps.${step}.title`,
+                `practical.steps.${step}.body`,
+              ]),
+            ]
+          : []),
       ]
         .map(key => this.i18n.t(`helpCenter.guides.${guide.id}.${key}`))
         .concat(this.i18n.t(`helpCenter.categories.${guide.category}.title`))
