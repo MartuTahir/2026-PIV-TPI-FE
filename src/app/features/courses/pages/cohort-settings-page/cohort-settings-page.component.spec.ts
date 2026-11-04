@@ -32,6 +32,7 @@ import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
@@ -149,6 +150,11 @@ describe('CohortSettingsPageComponent', () => {
   let component: CohortSettingsPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let questionBank: {
+    fetchAll: ReturnType<typeof vi.fn>;
+    getItem: ReturnType<typeof vi.fn>;
+    createItem: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
   let routeCohortId: string | null = 'cohort-1';
@@ -209,6 +215,11 @@ describe('CohortSettingsPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    questionBank = {
+      fetchAll: vi.fn(() => of([])),
+      getItem: vi.fn(),
+      createItem: vi.fn(),
+    };
     service.getCohortById.mockReturnValue(of(cohort));
     routeCohortId = 'cohort-1';
     cohortList.reload.mockClear();
@@ -239,6 +250,7 @@ describe('CohortSettingsPageComponent', () => {
         { provide: CoursesService, useValue: service },
         { provide: RoadmapDataPort, useValue: {} },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
+        { provide: TheoryBankService, useValue: questionBank },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
@@ -804,7 +816,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('El curso está archivado');
+    expect(component.readOnlyReason()).toContain('El curso está archivado');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -814,7 +826,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('Tenés acceso de solo lectura');
+    expect(component.readOnlyReason()).toContain('Tenés acceso de solo lectura');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -1625,6 +1637,77 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   describe('cohort cloning', () => {
+    it('copies a selected bank question before opening the cloned cohort', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+      questionBank.createItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: {
+          name: 'Clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(questionBank.fetchAll).toHaveBeenCalledWith({ cohortId: 'cohort-1' });
+      expect(questionBank.createItem).toHaveBeenCalledWith(
+        {
+          statement: 'Question seven',
+          type: 'TRUE_FALSE',
+          payload: {},
+          criterion: { correctValue: true },
+        },
+        'cohort-2',
+        false,
+      );
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+    });
+
+    it('opens the cloned cohort with a warning when a selected question cannot be copied', () => {
+      const question = {
+        itemId: 7,
+        itemVersionId: 17,
+        versionNumber: 1,
+        statement: 'Question seven',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(of({ ...question, payload: {} }));
+      questionBank.createItem.mockReturnValue(throwError(() => new Error('Creation failed')));
+
+      component.onCloneSubmitted({
+        originCohortId: 'cohort-1',
+        payload: { name: 'Clonada', startDate: '2026-08-01', endDate: '2026-12-01' },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [7] },
+      });
+
+      expect(toastMessages().join(' ')).toContain('preguntas');
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-2', 'general']);
+      expect(component.isCloning()).toBe(false);
+    });
+
     it('clones without roadmap inheritance and opens the new cohort', () => {
       const payload = {
         name: 'Clonada',

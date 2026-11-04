@@ -569,6 +569,11 @@ export interface TheoryItemRequest {
    * means false on a creation and "keep the saved value" on an update; other types ignore it.
    */
   aiCorrection?: boolean;
+  /**
+   * `false` creates a unique question: it is not listed in the bank and only serves the quiz that is composed
+   * with it. Only the creation reads it; absent means a bank question.
+   */
+  inBank?: boolean;
 }
 
 /** HU48: how the backend classified an edit. Only the backend decides it (CI-17). */

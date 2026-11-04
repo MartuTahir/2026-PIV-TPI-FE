@@ -132,7 +132,6 @@ export class CohortXpTimelineComponent {
     if (view?.kind !== 'ready') {
       return null;
     }
-    const whole = new Intl.NumberFormat(this.i18n.locale());
     const columns: GenericTableColumn[] = [
       { key: 'week', header: this.i18n.t(`${KEYS}.weekColumn`) },
       { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
@@ -143,18 +142,17 @@ export class CohortXpTimelineComponent {
     }
     const rows: GenericTableRow[] = view.rows.map(row => ({
       week: this.i18n.t(`${KEYS}.weekLabel`, { week: row.week, range: row.rangeText }),
-      xp: whole.format(row.xp),
+      xp: this.regionalFormat.number(row.xp),
       active:
         row.activeStudents === null
           ? this.i18n.t(`${KEYS}.notAvailable`)
-          : whole.format(row.activeStudents),
+          : this.regionalFormat.number(row.activeStudents),
     }));
     return { columns, rows };
   });
 
   protected readonly valueFormat = computed<(value: number) => string>(() => {
-    const whole = new Intl.NumberFormat(this.i18n.locale());
-    return (value: number): string => whole.format(value);
+    return (value: number): string => this.regionalFormat.number(value);
   });
 
   /** The period the series covers, written so nobody takes it for a filter of the whole tab. */

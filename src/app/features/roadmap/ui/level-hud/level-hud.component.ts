@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericIcon, GenericPopover, GenericProgress } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
 
 /**
@@ -75,18 +76,12 @@ export class LevelHudComponent {
   readonly xpTotal = input<number | null>(null);
 
   private readonly i18n = inject(I18nPort);
-  private readonly xpFormat = computed(
-    () =>
-      new Intl.NumberFormat(
-        this.i18n.lang() === 'en' ? 'en-US' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR',
-      ),
-  );
-
+  private readonly regionalFormat = inject(RegionalFormatService);
   protected readonly fallbackXp = computed(() => {
     const total = this.xpTotal();
     if (total === null) return null;
     this.i18n.lang(); // re-format when the language changes
-    return this.xpFormat().format(total);
+    return this.regionalFormat.number(total);
   });
 
   protected readonly view = computed(() => {
@@ -96,7 +91,7 @@ export class LevelHudComponent {
     if (lv.nextLevelXp === null || lv.xpToNextLevel === null) {
       return {
         level: lv.level,
-        total: this.xpFormat().format(lv.totalXp),
+        total: this.regionalFormat.number(lv.totalXp),
         earned: '',
         required: '',
         isMax: true,
@@ -109,15 +104,15 @@ export class LevelHudComponent {
     const missing = lv.xpToNextLevel;
     return {
       level: lv.level,
-      total: this.xpFormat().format(lv.totalXp),
-      earned: this.xpFormat().format(lv.totalXp - lv.currentLevelXp),
-      required: this.xpFormat().format(lv.nextLevelXp - lv.currentLevelXp),
+      total: this.regionalFormat.number(lv.totalXp),
+      earned: this.regionalFormat.number(lv.totalXp - lv.currentLevelXp),
+      required: this.regionalFormat.number(lv.nextLevelXp - lv.currentLevelXp),
       isMax: false,
-      remaining: this.xpFormat().format(missing),
+      remaining: this.regionalFormat.number(missing),
       value: lv.totalXp - lv.currentLevelXp,
       max: lv.nextLevelXp - lv.currentLevelXp,
       hint: this.i18n.t(missing === 1 ? 'levelHud.missingOne' : 'levelHud.missing', {
-        xp: this.xpFormat().format(missing),
+        xp: this.regionalFormat.number(missing),
         next: lv.level + 1,
       }),
     };

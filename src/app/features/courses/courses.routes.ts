@@ -7,6 +7,10 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import {
+  cohortParametersMembershipGuard,
+  cohortParametersProfessorGuard,
+} from './data-access/cohort-parameters-access.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
@@ -125,8 +129,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
-    canActivateChild: [pendingSurveyGuard],
+    canActivate: [cohortParametersMembershipGuard, pendingSurveyGuard],
+    canActivateChild: [cohortParametersMembershipGuard, pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       // A tab of the course: the layout owns the header, the tabs and the guards.
@@ -591,6 +595,22 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.reviewQueue.title',
           description: 'courses.routes.reviewQueue.description',
+        },
+      },
+      {
+        // The challenges of the course with their submission counts, the way into each tracking.
+        // Same capability the tracking of a challenge asks for.
+        path: 'grades/submissions',
+        title: titleOf('courses.routes.gradesSubmissions.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-submissions-page/cohort-submissions-page.component').then(
+            m => m.CohortSubmissionsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesSubmissions.title',
+          description: 'courses.routes.gradesSubmissions.description',
         },
       },
       {
@@ -1113,10 +1133,11 @@ export const COURSES_ROUTES: Routes = [
       // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
+        canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
-          cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+          cohortParametersProfessorGuard,
+          cohortCapabilityGuard('configureCohortStreaks', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

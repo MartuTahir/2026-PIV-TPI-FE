@@ -284,7 +284,7 @@
               [order]="order().get(item.itemId) ?? 1"
               (itemChange)="changeItem(index, $event)"
               (paramChange)="changeParam(index, $event)"
-              (remove)="removeItem(index)"
+              (remove)="askRemoveItem(index)"
               (styleChange)="applyStyleChecks($event)"
             ></app-grading-plan-item-panel>
           }
@@ -357,6 +357,17 @@
       (cancelled)="cancelDeleteTemplate()"
     />
   }
+
+  <generic-confirm-modal
+    destructive
+    [open]="removalIndex() !== null"
+    [title]="'rubricAuthoring.gradingPlan.item.removeConfirm.title' | t"
+    [message]="'rubricAuthoring.gradingPlan.item.removeConfirm.message' | t"
+    [confirmLabel]="'rubricAuthoring.gradingPlan.item.removeConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmRemoveItem()"
+    (cancelled)="cancelRemoveItem()"
+  />
 
   <generic-confirm-modal
     destructive

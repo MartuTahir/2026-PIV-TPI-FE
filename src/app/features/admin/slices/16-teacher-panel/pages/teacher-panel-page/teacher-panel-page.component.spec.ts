@@ -1567,7 +1567,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(
       element().querySelector('app-teacher-panel-course-form app-course-picker'),
     ).not.toBeNull();
-    expect(pickerOptions()).toEqual(['Toda la plataforma', 'Programación IV']);
+    expect(pickerOptions()).toEqual(['Todos los cursos', 'Programación IV']);
   });
 
   /** The input of the course picker, where the course on screen is shown by its name. */

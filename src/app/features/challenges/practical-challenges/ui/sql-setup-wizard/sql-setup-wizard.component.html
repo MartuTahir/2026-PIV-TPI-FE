@@ -198,21 +198,6 @@
 
               <hr class="divider" />
 
-              <!-- Where the student writes: a file of its repository (desktop app) or the browser. -->
-              <div class="field">
-                <generic-input
-                  [label]="'sqlSetup.source.label' | t"
-                  [hint]="'sqlSetup.source.hint' | t"
-                  [placeholder]="'sqlSetup.source.placeholder' | t"
-                  [maxlength]="sourceMaxLength"
-                  [error]="fieldError('source')"
-                  [value]="keyDraft().source"
-                  (valueChange)="patch({ source: $event })"
-                />
-              </div>
-
-              <hr class="divider" />
-
               <section class="compare" aria-labelledby="sql-setup-compare-title">
                 <generic-title id="sql-setup-compare-title" [level]="3">
                   {{ 'sqlSetup.compare.title' | t }}

@@ -1308,7 +1308,7 @@ describe('ChallengeCreatePageComponent', () => {
     fillRequired();
     component.retries.set('4');
 
-    expect(component.retriesError()).toBe('El máximo de reintentos permitido es 3.');
+    expect(component.retriesError()).toBe('El máximo de intentos que no consumen vidas es 3.');
     expect(component.isFormValid()).toBe(false);
 
     component.onSubmit();
@@ -1344,7 +1344,7 @@ describe('ChallengeCreatePageComponent', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 4 });
 
     expect(component.isFormValid()).toBe(false);
-    expect(component.retriesError()).toContain('máximo de reintentos permitido es 4');
+    expect(component.retriesError()).toContain('máximo de intentos que no consumen vidas es 4');
   });
 
   it('renders help on the two new card headers', () => {
@@ -1419,7 +1419,7 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
 
     expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero mayor o igual a 0.',
+      'La cantidad de intentos que no consumen vidas debe ser un número entero mayor o igual a 0.',
     );
     expect(serviceStub.callCount).toBe(0);
   });
