@@ -29229,6 +29229,11 @@
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard changes",
+        "body": "The changes you did not save are lost.",
+        "confirm": "Discard"
+      },
       "loadError": "Your channels could not be loaded.",
       "leaveConfirm": {
         "title": "Leave without saving?",

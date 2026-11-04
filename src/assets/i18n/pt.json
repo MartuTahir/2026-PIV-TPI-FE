@@ -29361,6 +29361,11 @@
       "linkToChoose": "Vincule um canal para escolher quais categorias ele recebe.",
       "unsaved": "Você tem alterações não salvas",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "Descartar alterações",
+        "body": "As alterações que você não salvou são perdidas.",
+        "confirm": "Descartar"
+      },
       "loadError": "Não foi possível carregar seus canais.",
       "leaveConfirm": {
         "title": "Sair sem salvar?",

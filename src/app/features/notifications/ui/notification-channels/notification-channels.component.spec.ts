@@ -158,6 +158,45 @@ describe('NotificationChannelsComponent', () => {
     expect(reloads).toBe(1);
   });
 
+  describe('discarding the unsaved changes from the save bar', () => {
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    const press = (): void => {
+      host().querySelector<HTMLElement>('.save-bar generic-button')!.click();
+      fixture.detectChanges();
+    };
+
+    it('asks first and drops the changes only on confirm', () => {
+      component.setCategory('telegram', 'SYSTEM', true);
+      fixture.detectChanges();
+
+      press();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Descartar cambios');
+      expect(component.isDirty()).toBe(true);
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(false);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the changes when the discard is cancelled', () => {
+      component.setCategory('telegram', 'SYSTEM', true);
+      fixture.detectChanges();
+
+      press();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(true);
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it('discards the local changes', () => {
     component.setCategory('telegram', 'SYSTEM', true);
     component.discardChanges();

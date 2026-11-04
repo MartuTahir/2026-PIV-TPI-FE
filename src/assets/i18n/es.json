@@ -29229,6 +29229,11 @@
       "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
       "unsaved": "Tenés cambios sin guardar",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "Descartar cambios",
+        "body": "Se pierden los cambios que no guardaste.",
+        "confirm": "Descartar"
+      },
       "loadError": "No se pudieron cargar tus canales.",
       "leaveConfirm": {
         "title": "¿Salir sin guardar?",
