@@ -592,7 +592,7 @@ describe('CourseListPageComponent', () => {
 
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
-      expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
+      expect(studentEl.querySelectorAll('generic-content-card').length).toBe(1);
       expect(studentEl.textContent).toContain('Legislación');
       expect(studentEl.textContent).not.toContain('Fabio');
     });
@@ -605,7 +605,7 @@ describe('CourseListPageComponent', () => {
       const facade = studentFixture.componentInstance.facade;
 
       expect(facade.selectedTab()).toBe('ACTIVE');
-      expect(facade.pageSize()).toBe(12);
+      expect(facade.pageSize()).toBe(8);
     });
 
     it('can navigate beyond the first hundred courses even when a search hides the page', () => {
@@ -666,7 +666,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl.querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
+      studentEl.querySelector<HTMLElement>('generic-content-card a')!.click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
     });
@@ -709,10 +709,10 @@ describe('CourseListPageComponent', () => {
     });
 
     it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('app-cohort-card');
+      const cards = compiled.querySelectorAll('generic-content-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].querySelector('.course-name')?.textContent;
+      const firstCardName = cards[0].textContent;
       expect(firstCardName).toContain('Programación IV');
     });
 
@@ -739,7 +739,6 @@ describe('CourseListPageComponent', () => {
     it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
       expect(compiled.querySelector('.toolbar')).toBeTruthy();
       expect(compiled.querySelector('generic-search-field')).toBeTruthy();
-      expect(compiled.querySelector('generic-select')).toBeTruthy();
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
@@ -759,14 +758,6 @@ describe('CourseListPageComponent', () => {
 
       expect(component.visibleCohorts().length).toBe(1);
       expect(component.visibleCohorts()[0].courseBaseName).toBe('Bases de Datos');
-    });
-
-    it('sorts visible cohorts alphabetically by name', () => {
-      component.onSortChange('name');
-      fixture.detectChanges();
-
-      const sortedNames = component.visibleCohorts().map(c => c.courseBaseName);
-      expect(sortedNames).toEqual(['Bases de Datos', 'Programación IV']);
     });
 
     it('toggles between cards grid and rows list view', () => {
@@ -886,7 +877,7 @@ describe('CourseListPageComponent', () => {
       expect(component.page()).toBe(0);
       expect(component.totalElements()).toBe(25);
       component.search.set('');
-      component.onSortChange('name');
+      component.sort.set('name');
       fixture.detectChanges();
       expect(component.visibleCohorts()[0].id).toBe('24');
       expect(compiled.querySelector('generic-pagination')).not.toBeNull();
@@ -1351,6 +1342,8 @@ describe('CourseListPageComponent', () => {
     });
 
     it('navigates when cohort card view and manage events fire', () => {
+      fixture.componentInstance.view.set('list');
+      fixture.detectChanges();
       const card = fixture.debugElement.query(By.css('app-cohort-card'));
       const mockCohort: CourseCohortItem = {
         id: 'cohort-101',
