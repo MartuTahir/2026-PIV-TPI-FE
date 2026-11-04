@@ -17828,7 +17828,6 @@
     "welcomeTitle": "¡Bienvenido!",
     "welcomeSubtitle": "Un par de pasos antes de arrancar",
     "stepCount": "Paso {{ current }} de {{ total }}",
-    "highlightsTitle": "A tener en cuenta",
     "next": "Siguiente",
     "continue": "Continuar",
     "back": "Volver",
@@ -17837,52 +17836,18 @@
     "stepper": {
       "account": "Tu cuenta",
       "security": "Seguridad",
-      "repositories": "Repositorios"
+      "repositories": "Repositorios",
+      "style": "Tu estilo"
     },
     "steps": {
       "account": {
-        "title": "Tu identidad, un solo lugar",
-        "body": "Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.",
-        "highlights": {
-          "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
-          "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
-          "explore": "Consultá el ranking, la tienda y tus notificaciones."
-        },
-        "staffHighlights": {
-          "professor": {
-            "authoring": "Creá desafíos y cuestionarios para tus cursos.",
-            "roadmap": "Armá el roadmap de cada curso y seguí el avance de tus alumnos.",
-            "correction": "Corregí las entregas y respondé las apelaciones."
-          },
-          "gestor": {
-            "users": "Administrá usuarios, invitaciones y solicitudes de acceso.",
-            "courses": "Creá materias y configurá los cursos que gestionás.",
-            "followUp": "Seguí las estadísticas, las alertas y el ranking de los cursos."
-          },
-          "admin": {
-            "organization": "Gestioná los usuarios, roles y permisos de tu organización.",
-            "reports": "Consultá los reportes, las alertas y la auditoría de tu organización.",
-            "config": "Configurá los parámetros y ajustes del sistema, y supervisá el uso de IA."
-          }
-        }
+        "title": "Tu identidad, un solo lugar"
       },
       "security": {
-        "title": "Doble verificación",
-        "body": "Cada login pide un código que te llega por email, además de tu contraseña.",
-        "highlights": {
-          "password": "Tu contraseña protege el acceso a la cuenta.",
-          "emailCode": "Cada inicio de sesión también pide un código enviado por email.",
-          "notifications": "Revisá tus notificaciones para seguir las novedades."
-        }
+        "title": "Doble verificación"
       },
       "repositories": {
-        "title": "Vinculá un proveedor",
-        "body": "Vinculá al menos un proveedor para continuar.",
-        "highlights": {
-          "providers": "Podés vincular GitHub, Bitbucket o GitLab.",
-          "oneIsEnough": "Con uno alcanza para ingresar; los otros podés vincularlos más tarde desde tu perfil.",
-          "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
-        }
+        "title": "Vinculá un proveedor"
       }
     },
     "tour": {
@@ -17915,6 +17880,56 @@
         "emailMismatch": "El mail de tu {{ provider }} no coincide con el de tu cuenta.",
         "emailMismatchDetail": "El {{ provider }} @{{ username }} tiene el mail {{ providerEmail }}, pero tu cuenta usa {{ accountEmail }}.",
         "emailMismatchAdvice": "Cambiá el mail principal verificado de tu {{ provider }} (o usá otra cuenta de {{ provider }}) y reintentá."
+      }
+    },
+    "wizard": {
+      "account": {
+        "body": "Una sola cuenta te acompaña por toda la plataforma.",
+        "say": "¡Hola! Soy tu guía y te acompaño en cada paso.",
+        "chips": {
+          "student": {
+            "challenges": "Desafíos",
+            "roadmap": "Tu recorrido",
+            "ranking": "Ranking"
+          },
+          "professor": {
+            "challenges": "Desafíos",
+            "roadmaps": "Roadmaps",
+            "grading": "Correcciones"
+          },
+          "gestor": {
+            "users": "Usuarios",
+            "courses": "Cursos",
+            "followUp": "Seguimiento"
+          },
+          "admin": {
+            "organization": "Organización",
+            "reports": "Reportes",
+            "config": "Configuración"
+          }
+        }
+      },
+      "security": {
+        "body": "Cada vez que entrás te pedimos tu contraseña y un código que te llega por mail.",
+        "say": "Tu cuenta queda bien protegida.",
+        "chips": {
+          "password": "Contraseña",
+          "emailCode": "Código en cada login"
+        }
+      },
+      "style": {
+        "title": "Elegí cómo se ve",
+        "body": "Lo podés cambiar cuando quieras desde tu cuenta.",
+        "say": "¿Con cuál te quedás?",
+        "label": "Estilo de la plataforma",
+        "arcade": "Arcade",
+        "arcadeHint": "Pixel, color y un robot que vuela.",
+        "sober": "Sobrio",
+        "soberHint": "Simple y sin distracciones."
+      },
+      "repositories": {
+        "body": "Con uno alcanza. Usá la cuenta con el mismo mail de tu invitación.",
+        "say": "¡Último paso!"
       }
     }
   },

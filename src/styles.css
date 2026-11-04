@@ -668,3 +668,9 @@ app-professor-home .stats a:hover .tpi-v {
     animation: none;
   }
 }
+
+/* Onboarding step titles use the UI face in arcade, but the kit's arcade title rule still sets
+   the pixel face's 400 weight. Component CSS can't reach the inner heading, so it lives here. */
+app-github-link-page .step-heading .tpi-t-title {
+  font-weight: 700;
+}
