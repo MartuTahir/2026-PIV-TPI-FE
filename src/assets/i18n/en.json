@@ -13164,8 +13164,8 @@
           },
           "systemCatalog": {
             "title": "System parameters",
-            "step1": "These are global configuration parameters for internal platform operation and system services.",
-            "step2": "Unlike course parameters, they are managed strictly at the platform level and are not overridden by organizations."
+            "step1": "Internal settings of the platform and other services, which no cohort can modify.",
+            "step2": "They are created only from the platform. Each organization can have its own value, except those marked as platform scope."
           }
         },
         "restore": {

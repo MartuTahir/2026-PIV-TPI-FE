@@ -1764,7 +1764,7 @@ describe('ParameterCatalogPageComponent', () => {
       expect(actions.some(a => a.id === 'restore')).toBe(false);
     });
 
-    it('disables restore action in course tab when outside organization context', async () => {
+    it('does not offer restore action in course tab when outside organization context', async () => {
       // GIVEN
       sessionOrganizationId.set(null);
       await createFixture();
@@ -1774,9 +1774,8 @@ describe('ParameterCatalogPageComponent', () => {
       const actions = fixture.componentInstance.rowMenuFor(row!);
       const restoreAction = actions.find(a => a.id === 'restore');
 
-      // THEN
-      expect(restoreAction).toBeDefined();
-      expect(restoreAction?.disabled).toBe(true);
+      // THEN: in platform mode there is no organization override to restore
+      expect(restoreAction).toBeUndefined();
     });
 
     it('resets status filter to ACTIVE when switching back to course tab', async () => {

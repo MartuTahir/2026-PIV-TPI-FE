@@ -13158,8 +13158,8 @@
           },
           "systemCatalog": {
             "title": "Parâmetros do sistema",
-            "step1": "São parâmetros globais de configuração interna da plataforma e serviços do sistema.",
-            "step2": "Ao contrário dos parâmetros de curso, são administrados apenas a nível de plataforma e não são substituídos por organizações."
+            "step1": "Ajustes internos da plataforma e de outros serviços, que nenhuma coorte pode alterar.",
+            "step2": "São criados apenas a partir da plataforma. Cada organização pode ter seu próprio valor, exceto aqueles marcados como de plataforma."
           }
         },
         "restore": {

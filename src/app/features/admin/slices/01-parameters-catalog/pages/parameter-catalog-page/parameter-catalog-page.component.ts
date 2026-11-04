@@ -192,8 +192,12 @@ export class ParameterCatalogPageComponent {
     }
 
     // In course tab: if scope is ORGANIZATION, show delete instead of restore.
-    // For shared parameters, show restore only if organizationMode is active; otherwise disable with tooltip.
-    const baseItems = isOrganizationCustom ? this.rowActions : this.courseRowActions;
+    // For shared parameters, offer restore only if in organization mode (in platform mode there is no override to restore).
+    let baseItems = isOrganizationCustom ? this.rowActions : this.courseRowActions;
+    if (!isOrganizationCustom && !hasOrgMode) {
+      baseItems = baseItems.filter(item => item.id !== 'restore');
+    }
+
     return baseItems.map(item => {
       if (isReadOnly) {
         return { ...item, disabled: true };
@@ -206,14 +210,6 @@ export class ParameterCatalogPageComponent {
       }
       if (isDeprecated && (item.id === 'edit' || item.id === 'delete' || item.id === 'restore')) {
         return { ...item, disabled: true };
-      }
-      if (item.id === 'restore') {
-        if (!hasOrgMode) {
-          return {
-            ...item,
-            disabled: true,
-          };
-        }
       }
       return item;
     });
