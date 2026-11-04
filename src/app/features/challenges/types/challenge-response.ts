@@ -107,6 +107,13 @@ export interface CreateChallengeRequest {
   retries: number;
   approvalThreshold: number;
   settings?: ChallengeSettings;
+  /**
+   * `false` keeps the challenge as a draft after creation (the Motor publishes it otherwise). Used by
+   * the course import, which never publishes what the teacher has not reviewed.
+   */
+  auto_publish?: boolean;
+  /** Cohort the challenge belongs to; the Motor stores it as `course_cohort_id`. */
+  course_cohort_id?: string;
 }
 
 /**

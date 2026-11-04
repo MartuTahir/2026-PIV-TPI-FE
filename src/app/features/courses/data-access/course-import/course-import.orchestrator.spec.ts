@@ -1,0 +1,735 @@
+import { provideHttpClient, type HttpHeaders, type HttpRequest } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import type { Observable } from 'rxjs';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { API_BASE_URL } from '../../../../core/http';
+import { ChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+
+import type {
+  CourseImportCreateRequest,
+  CourseImportPayload,
+  CourseImportStepRecord,
+} from './course-import.api.models';
+import {
+  buildCourseImportRequest,
+  buildExpectedSteps,
+  documentOfPayload,
+} from './course-import.mapper';
+import {
+  CourseImportOrchestrator,
+  reduceCourseImportState,
+  type CourseImportElementState,
+  type CourseImportRunState,
+} from './course-import.orchestrator';
+import { COURSE_IMPORT_FORMAT, type CourseImportDocument } from './course-import.schema';
+
+const IMPORT_ID = '3f2b8d6e-6c1a-4f5e-9d0a-1b2c3d4e5f60';
+const COHORT_ID = 'coh-1';
+const COURSE_ID = 'base-1';
+const PREFIX = `/course/course-imports/${IMPORT_ID}`;
+
+/** A full document: a unit with a GitHub material, a theoretical challenge with two questions, a practical and the AI block. */
+const FULL_DOC: CourseImportDocument = {
+  format: COURSE_IMPORT_FORMAT,
+  subject: { name: 'Programacion IV' },
+  cohort: {
+    displayName: 'Cohorte 2027',
+    startDate: '2027-03-01',
+    endDate: '2027-07-15',
+    modality: 'VIRTUAL',
+    tags: [],
+    visibility: 'PRIVATE',
+    aiEnabled: true,
+    professors: [],
+  },
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      isVisible: true,
+      sections: [
+        {
+          ref: 'u1s1',
+          name: 'Componentes',
+          isVisible: true,
+          materials: [
+            { ref: 'g1', type: 'GITHUB_REPO', title: 'Repo', url: 'https://github.com/a/b' },
+          ],
+          quizzes: [],
+          pendingFiles: [],
+        },
+      ],
+      challenges: [
+        {
+          ref: 'd1',
+          type: 'THEORETICAL',
+          title: 'Teorico',
+          difficulty: 'BASIC',
+          retries: 2,
+          approvalThreshold: 60,
+          questions: [
+            { ref: 'q1', type: 'TRUE_FALSE', statement: 'Angular es un framework', answer: true },
+            { ref: 'q2', type: 'SHORT_ANSWER', statement: 'Lenguaje?', answer: 'TypeScript' },
+          ],
+        },
+        {
+          ref: 'p1',
+          type: 'PRACTICAL',
+          title: 'Practico',
+          difficulty: 'MEDIUM',
+          retries: 3,
+          approvalThreshold: 70,
+          statement: 'Implemente un CRUD.',
+          practicalType: ChallengeType.SqlQuery,
+          language: 'JAVA',
+          technologies: ['java'],
+          stack: 'spring-boot',
+          frontend: 'angular',
+          persistence: 'h2',
+        },
+      ],
+    },
+  ],
+};
+
+/** The smallest useful document: one GitHub material and nothing else but the roadmap sync. */
+const MATERIAL_DOC: CourseImportDocument = {
+  ...FULL_DOC,
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      isVisible: true,
+      challenges: [],
+      sections: [
+        {
+          ref: 'u1s1',
+          name: 'Componentes',
+          isVisible: true,
+          materials: [
+            { ref: 'g1', type: 'GITHUB_REPO', title: 'Repo', url: 'https://github.com/a/b' },
+          ],
+          quizzes: [],
+          pendingFiles: [],
+        },
+      ],
+    },
+  ],
+};
+
+/** Only a unit: the plan is the roadmap sync. */
+const EMPTY_DOC: CourseImportDocument = {
+  ...FULL_DOC,
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      isVisible: true,
+      challenges: [],
+      sections: [
+        {
+          ref: 'u1s1',
+          name: 'Componentes',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        },
+      ],
+    },
+  ],
+};
+
+interface Reply {
+  /** HTTP status; 0 is a network failure. */
+  readonly status: number;
+  readonly body?: unknown;
+}
+
+type Route = (request: HttpRequest<unknown>) => Reply;
+
+interface LogEntry {
+  readonly line: string;
+  readonly body: unknown;
+  readonly headers: HttpHeaders;
+}
+
+const ok = (body: unknown = {}): Reply => ({ status: 200, body });
+const refused = (status: number, body: unknown = {}): Reply => ({ status, body });
+const NETWORK: Reply = { status: 0 };
+
+/** Path of a request, without the API base and with its query, as the test reads it. */
+const pathOf = (request: HttpRequest<unknown>): string =>
+  request.urlWithParams.replace(/^\/api/, '');
+
+/** One line per request: method, path and the Idempotency-Key when it has one. */
+const lineOf = (request: HttpRequest<unknown>): string => {
+  const key = request.headers.get('Idempotency-Key');
+  return `${request.method} ${pathOf(request)}${key ? ` [${key}]` : ''}`;
+};
+
+/** Key of a step as it appears in a `PUT .../steps/{key}` path. */
+const stepPath = (stepKey: string): string => `${PREFIX}/steps/${encodeURIComponent(stepKey)}`;
+
+/** The import as Courses answers a create or a read: every step pending unless told otherwise. */
+const importResponse = (
+  steps: readonly CourseImportStepRecord[],
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  importId: IMPORT_ID,
+  cohortId: COHORT_ID,
+  courseBaseId: COURSE_ID,
+  status: 'IN_PROGRESS',
+  sectionIds: { u1: 'cs-u1', u1s1: 'cs-u1s1' },
+  materialIds: {},
+  steps,
+  ...extra,
+});
+
+const pendingSteps = (keys: readonly string[]): CourseImportStepRecord[] =>
+  keys.map(stepKey => ({ stepKey, service: 'course', status: 'PENDING' }));
+
+const ROADMAP = {
+  data: {
+    id: 'rm-1',
+    courseId: COHORT_ID,
+    archived: false,
+    sections: [
+      {
+        id: 'rs-u1',
+        name: 'Unidad uno',
+        sortOrder: 1,
+        courseSectionId: 'cs-u1',
+        nodes: [],
+        subsections: [
+          {
+            id: 'rs-u1s1',
+            name: 'Componentes',
+            sortOrder: 1,
+            courseSectionId: 'cs-u1s1',
+            nodes: [],
+          },
+        ],
+      },
+    ],
+  },
+};
+
+/** The default answers of every endpoint of a run that goes well. */
+function happyRoute(request: HttpRequest<unknown>): Reply {
+  const path = pathOf(request);
+  const body = request.body as Record<string, unknown> | null;
+  if (request.method === 'POST' && path === '/course/course-imports') {
+    const payload = body?.['payload'] as CourseImportPayload;
+    return ok(
+      importResponse(pendingSteps(buildExpectedSteps(documentOfPayload(payload))), { payload }),
+    );
+  }
+  if (request.method === 'PUT' && path.includes('/steps/')) return ok({});
+  if (request.method === 'POST' && path.endsWith('/complete')) return ok({ status: 'COMPLETED' });
+  if (request.method === 'POST' && path === `/course/course-cohorts/${COHORT_ID}/contents`) {
+    return { status: 201, body: { content: { id: 'content-g1' } } };
+  }
+  if (request.method === 'POST' && path === `/roadmap/courses/${COHORT_ID}/sections/sync`) {
+    return ok(ROADMAP);
+  }
+  if (request.method === 'POST' && path === '/engine-challenge/challenges') {
+    return ok({ id: body?.['title'] === 'Teorico' ? 'ch-d1' : 'ch-p1' });
+  }
+  if (request.method === 'POST' && path.startsWith('/theoretical-challenge/items')) {
+    return ok({
+      itemId: 1,
+      itemVersionId: body?.['statement'] === 'Angular es un framework' ? 101 : 102,
+    });
+  }
+  if (request.method === 'POST' && path === '/theoretical-challenge/contents') {
+    return ok({ contentId: 'tc-1', totalPoints: 100 });
+  }
+  if (request.method === 'POST' && path.startsWith('/roadmap/sections/rs-u1/nodes')) {
+    return ok({ data: { id: `node-${body?.['challengeId'] as string}` } });
+  }
+  if (request.method === 'POST' && path === '/practical-challenge/challenges') return ok({});
+  if (request.method === 'PUT' && path.endsWith('/agent')) return ok({ enabled: true });
+  if (request.method === 'PUT' && path.endsWith('/evaluator-skills')) return ok([]);
+  return refused(404, { code: 'UNEXPECTED' });
+}
+
+describe('CourseImportOrchestrator', () => {
+  let http: HttpTestingController;
+  let orchestrator: CourseImportOrchestrator;
+  let log: LogEntry[];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    orchestrator = TestBed.inject(CourseImportOrchestrator);
+    log = [];
+  });
+
+  afterEach(() => http.verify());
+
+  /** Answers every open request with the route, until none is open; every request is logged. */
+  function serve(route: Route = happyRoute): void {
+    for (let round = 0; round < 200; round++) {
+      const open = http.match(() => true);
+      if (open.length === 0) return;
+      for (const testRequest of open) {
+        const request = testRequest.request;
+        log.push({ line: lineOf(request), body: request.body, headers: request.headers });
+        const reply = route(request);
+        testRequest.flush(reply.body ?? null, {
+          status: reply.status,
+          statusText: reply.status === 0 ? 'Unknown Error' : 'Reply',
+        });
+      }
+    }
+    throw new Error('The run does not stop');
+  }
+
+  /** Subscribes and returns the states it emits, read as they come. */
+  function collect(source: Observable<CourseImportRunState>): CourseImportRunState[] {
+    const states: CourseImportRunState[] = [];
+    source.subscribe({ next: state => states.push(state) });
+    return states;
+  }
+
+  const lastOf = (states: readonly CourseImportRunState[]): CourseImportRunState => {
+    const last = states.at(-1);
+    if (!last) throw new Error('No state emitted');
+    return last;
+  };
+
+  const bodyOf = (fragment: string): unknown =>
+    log.find(entry => entry.line.includes(fragment))?.body;
+
+  const statusOf = (
+    state: CourseImportRunState,
+    stepKey: string,
+  ): CourseImportElementState | undefined =>
+    state.elements.find(element => element.stepKey === stepKey);
+
+  function createRequestFor(doc: CourseImportDocument): CourseImportCreateRequest {
+    return buildCourseImportRequest(doc, {
+      importId: IMPORT_ID,
+      subject: { id: COURSE_ID },
+      cohort: {
+        courseBaseId: COURSE_ID,
+        startDate: doc.cohort.startDate,
+        endDate: doc.cohort.endDate,
+        aiEnabled: doc.cohort.aiEnabled,
+        settings: { modality: doc.cohort.modality, displayName: doc.cohort.displayName },
+      },
+    });
+  }
+
+  /** Title of the Motor body a request carries, to tell the challenges apart. */
+  const bodyTitle = (request: HttpRequest<unknown>): unknown =>
+    (request.body as Record<string, unknown> | null)?.['title'];
+
+  it('runs a full import: every request, header and step record, in order', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve();
+
+    expect(log.map(entry => entry.line)).toEqual([
+      'POST /course/course-imports',
+      `POST /course/course-cohorts/${COHORT_ID}/contents`,
+      `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `POST /engine-challenge/challenges [imp-${IMPORT_ID}-d1]`,
+      `PUT ${stepPath('challenge:d1')}`,
+      `POST /theoretical-challenge/items?cohortId=${COHORT_ID} [imp-${IMPORT_ID}-q1]`,
+      `PUT ${stepPath('theory-item:q1')}`,
+      `POST /theoretical-challenge/items?cohortId=${COHORT_ID} [imp-${IMPORT_ID}-q2]`,
+      `PUT ${stepPath('theory-item:q2')}`,
+      `POST /theoretical-challenge/contents [imp-${IMPORT_ID}-d1-c]`,
+      `PUT ${stepPath('theory-content:d1')}`,
+      `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
+      `PUT ${stepPath('roadmap-node:d1')}`,
+      `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
+      `PUT ${stepPath('challenge:p1')}`,
+      `POST /practical-challenge/challenges`,
+      `PUT ${stepPath('practical:p1')}`,
+      `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p1-n]`,
+      `PUT ${stepPath('roadmap-node:p1')}`,
+      `POST ${PREFIX}/complete`,
+    ]);
+
+    // GitHub materials and the roadmap sync are not steps Courses records: they are never PUT.
+    expect(log.some(entry => entry.line.includes(stepPath('github:g1')))).toBe(false);
+    expect(log.some(entry => entry.line.includes(stepPath('roadmap-sync')))).toBe(false);
+
+    const contents = log.find(entry => entry.line.includes('/contents'));
+    expect(contents?.headers.get('X-Course-Import-Id')).toBe(IMPORT_ID);
+    expect(contents?.headers.get('X-Course-Import-Material-Ref')).toBe('g1');
+    expect(contents?.body).toEqual({
+      type: 'GITHUB_REPO',
+      title: 'Repo',
+      externalUrl: 'https://github.com/a/b',
+      courseSectionId: 'cs-u1s1',
+    });
+    expect(bodyOf(`imp-${IMPORT_ID}-d1]`)).toEqual({
+      title: 'Teorico',
+      description: '',
+      type: 'THEORETICAL',
+      difficulty: 'BASIC',
+      retries: 2,
+      approvalThreshold: 60,
+      auto_publish: false,
+      course_cohort_id: COHORT_ID,
+    });
+    expect(bodyOf(`imp-${IMPORT_ID}-d1-c`)).toEqual({
+      challengeId: 'ch-d1',
+      items: [
+        { itemVersionId: 101, order: 1, points: 50 },
+        { itemVersionId: 102, order: 2, points: 50 },
+      ],
+      presentationMode: 'CLASSIC',
+      navigation: 'FREE',
+      levelKind: 'WALKWAY',
+      courseCohortId: COHORT_ID,
+      shuffleQuestions: false,
+    });
+    expect(bodyOf(`imp-${IMPORT_ID}-d1-n`)).toEqual({
+      type: 'THEORETICAL_CHALLENGE',
+      name: 'Teorico',
+      sortOrder: 1,
+      mandatory: true,
+      challengeId: 'ch-d1',
+    });
+    expect(bodyOf('practical-challenge/challenges')).toEqual({
+      challengeId: 'ch-p1',
+      courseId: COURSE_ID,
+      courseCohortId: COHORT_ID,
+      type: ChallengeType.SqlQuery,
+      title: 'Practico',
+      statement: 'Implemente un CRUD.',
+      difficulty: 'MEDIUM',
+      language: 'JAVA',
+      frontendKind: 'ANGULAR',
+      technologies: ['java'],
+      stackId: 'spring-boot',
+      persistenceKind: 'H2',
+    });
+
+    // Each recorded step carries its service, its status in the contract's words and its resource.
+    expect(bodyOf(stepPath('challenge:d1'))).toEqual({
+      service: 'engine',
+      status: 'COMPLETED',
+      resourceId: 'ch-d1',
+    });
+    expect(bodyOf(stepPath('theory-item:q1'))).toEqual({
+      service: 'theoretical',
+      status: 'COMPLETED',
+      resourceId: '101',
+    });
+    expect(bodyOf(stepPath('roadmap-node:p1'))).toEqual({
+      service: 'roadmap',
+      status: 'COMPLETED',
+      resourceId: 'node-ch-p1',
+    });
+
+    const last = lastOf(states);
+    expect(last.phase).toBe('completed');
+    expect(last.cohortId).toBe(COHORT_ID);
+    expect(last.elements.every(element => element.status === 'done')).toBe(true);
+    expect(last.elements.map(element => element.stepKey)).toEqual([
+      'course',
+      'github:g1',
+      'roadmap-sync',
+      'challenge:d1',
+      'theory-item:q1',
+      'theory-item:q2',
+      'theory-content:d1',
+      'roadmap-node:d1',
+      'challenge:p1',
+      'practical:p1',
+      'roadmap-node:p1',
+    ]);
+  });
+
+  it('marks a refused GitHub material as pending, goes on, and carries the step Courses misses', () => {
+    const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request).endsWith('/contents')) {
+        return refused(422, { code: 'GITHUB_REPO_NOT_FOUND' });
+      }
+      if (request.method === 'POST' && pathOf(request).endsWith('/complete')) {
+        return refused(409, { params: { missing: ['github:g1'] } });
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.map(entry => entry.line)).toEqual([
+      'POST /course/course-imports',
+      `POST /course/course-cohorts/${COHORT_ID}/contents`,
+      `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `POST ${PREFIX}/complete`,
+    ]);
+    const last = lastOf(states);
+    expect(last.phase).toBe('incomplete');
+    expect(last.missingSteps).toEqual(['github:g1']);
+    expect(statusOf(last, 'github:g1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_GITHUB_UNRESOLVED',
+    });
+    expect(statusOf(last, 'roadmap-sync')?.status).toBe('done');
+  });
+
+  it('fails a refused challenge and blocks everything that depends on it', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Teorico'
+      ) {
+        return refused(422, { code: 'INVALID' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-q1`))).toBe(false);
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-d1-c`))).toBe(false);
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-d1-n`))).toBe(false);
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1]`))).toBe(true);
+    expect(bodyOf(stepPath('challenge:d1'))).toEqual({
+      service: 'engine',
+      status: 'FAILED',
+      errorCode: 'COURSE_IMPORT_STEP_FAILED',
+    });
+    expect(bodyOf(stepPath('theory-item:q1'))).toEqual({
+      service: 'theoretical',
+      status: 'FAILED',
+      errorCode: 'COURSE_IMPORT_BLOCKED',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'challenge:d1')).toMatchObject({
+      status: 'failed',
+      errorCode: 'COURSE_IMPORT_STEP_FAILED',
+    });
+    for (const dependent of [
+      'theory-item:q1',
+      'theory-item:q2',
+      'theory-content:d1',
+      'roadmap-node:d1',
+    ]) {
+      expect(statusOf(last, dependent)?.status).toBe('blocked');
+    }
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(last.phase).toBe('incomplete');
+  });
+
+  it('keeps a practical challenge pending on a refusal and still places its node', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
+        return refused(422, { code: 'PROVISIONING' });
+      }
+      return happyRoute(request);
+    });
+
+    const roadmapNodeIndex = log.findIndex(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`));
+    const practicalIndex = log.findIndex(entry =>
+      entry.line.startsWith('POST /practical-challenge'),
+    );
+    expect(roadmapNodeIndex).toBeGreaterThan(practicalIndex);
+    expect(bodyOf(stepPath('practical:p1'))).toEqual({
+      service: 'practical',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'practical:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+    });
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(last.phase).toBe('incomplete');
+  });
+
+  it('marks a conflicting Idempotency-Key as failed with the idempotency code', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Teorico'
+      ) {
+        return refused(409, { code: 'IDEMPOTENCY_KEY_REUSED' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('challenge:d1'))).toEqual({
+      service: 'engine',
+      status: 'FAILED',
+      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+    });
+    expect(statusOf(lastOf(states), 'challenge:d1')).toMatchObject({
+      status: 'failed',
+      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+    });
+  });
+
+  it('records a practical create refused with 409 as failed with the idempotency code', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
+        return refused(409, { code: 'COMPOSITION_CONFLICT' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('practical:p1'))).toEqual({
+      service: 'practical',
+      status: 'FAILED',
+      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+    });
+    expect(statusOf(lastOf(states), 'practical:p1')).toMatchObject({
+      status: 'failed',
+      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+    });
+  });
+
+  it('reports a GitHub material sent again with another body as an idempotency conflict', () => {
+    const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request).endsWith('/contents')) {
+        return refused(409, { code: 'IDEMPOTENCY_KEY_REUSED' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(statusOf(lastOf(states), 'github:g1')).toMatchObject({
+      status: 'failed',
+      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+    });
+  });
+
+  it('interrupts on a network failure, and resume skips the steps already done', () => {
+    const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request).endsWith('/sections/sync')) return NETWORK;
+      return happyRoute(request);
+    });
+
+    const interrupted = lastOf(states);
+    expect(interrupted.phase).toBe('interrupted');
+    expect(interrupted.fatalError).toEqual({ code: 'COURSE_IMPORT_UNREACHABLE' });
+    expect(statusOf(interrupted, 'github:g1')?.status).toBe('done');
+    expect(statusOf(interrupted, 'roadmap-sync')?.status).toBe('waiting');
+    expect(log.filter(entry => entry.line.includes('/sections/sync'))).toHaveLength(3);
+
+    log = [];
+    const resumed = collect(orchestrator.resume(IMPORT_ID));
+    serve(request => {
+      if (request.method === 'GET' && pathOf(request) === PREFIX) {
+        return ok(
+          importResponse(
+            [
+              {
+                stepKey: 'github:g1',
+                service: 'course',
+                status: 'COMPLETED',
+                resourceId: 'content-g1',
+              },
+            ],
+            { payload: createRequestFor(MATERIAL_DOC).payload },
+          ),
+        );
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.map(entry => entry.line)).toEqual([
+      `GET ${PREFIX}`,
+      `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `POST ${PREFIX}/complete`,
+    ]);
+    const last = lastOf(resumed);
+    expect(last.phase).toBe('completed');
+    expect(statusOf(last, 'github:g1')).toMatchObject({ status: 'done', resourceId: 'content-g1' });
+  });
+
+  it('recovers a lost create answer with one read of the import', () => {
+    const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
+    let creates = 0;
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/course/course-imports' &&
+        creates < 3
+      ) {
+        creates += 1;
+        return NETWORK;
+      }
+      if (request.method === 'GET' && pathOf(request) === PREFIX) {
+        return ok(
+          importResponse(pendingSteps(buildExpectedSteps(MATERIAL_DOC)), {
+            payload: createRequestFor(MATERIAL_DOC).payload,
+          }),
+        );
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.slice(0, 4).map(entry => entry.line)).toEqual([
+      'POST /course/course-imports',
+      'POST /course/course-imports',
+      'POST /course/course-imports',
+      `GET ${PREFIX}`,
+    ]);
+    expect(lastOf(states).phase).toBe('completed');
+    expect(lastOf(states).cohortId).toBe(COHORT_ID);
+  });
+
+  it('keeps the course but reports incomplete, with the missing steps, when Courses refuses the completion', () => {
+    const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request).endsWith('/complete')) {
+        return refused(409, { params: { missing: ['challenge:d1'] } });
+      }
+      return happyRoute(request);
+    });
+
+    const last = lastOf(states);
+    expect(last.phase).toBe('incomplete');
+    expect(last.missingSteps).toEqual(['challenge:d1']);
+    expect(last.elements.every(element => element.status === 'done')).toBe(true);
+  });
+
+  it('reduces a change into the next state, and an interruption frees the running elements', () => {
+    const initial: CourseImportRunState = {
+      importId: IMPORT_ID,
+      phase: 'running',
+      elements: [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done' },
+        { stepKey: 'roadmap-sync', ref: '', kind: 'roadmap-sync', status: 'waiting' },
+      ],
+    };
+    const running = reduceCourseImportState(initial, {
+      kind: 'element',
+      stepKey: 'roadmap-sync',
+      status: 'running',
+    });
+    expect(statusOf(running, 'roadmap-sync')?.status).toBe('running');
+
+    const interrupted = reduceCourseImportState(running, {
+      kind: 'fatal',
+      code: 'COURSE_IMPORT_UNREACHABLE',
+    });
+    expect(interrupted.phase).toBe('interrupted');
+    expect(interrupted.fatalError).toEqual({ code: 'COURSE_IMPORT_UNREACHABLE' });
+    expect(statusOf(interrupted, 'roadmap-sync')?.status).toBe('waiting');
+  });
+});
