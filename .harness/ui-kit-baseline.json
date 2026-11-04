@@ -16,9 +16,6 @@
     "button": 1,
     "input": 4
   },
-  "src/app/features/admin/slices/17-ai-consumption/ui/timeseries-chart/timeseries-chart.component.ts": {
-    "button": 1
-  },
   "src/app/features/admin/ui/otp-input/otp-input.html": {
     "input": 1
   },
@@ -90,15 +87,15 @@
   "src/app/features/courses/ui/section-reorder-list/section-reorder-list.component.ts": {
     "button": 1
   },
-  "src/app/shared/ui/accent-picker/accent-picker.component.html": {
-    "button": 1,
-    "input": 1
-  },
   "src/app/features/profile/ui/profile-details-card/profile-details-card.component.html": {
     "input": 3
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1
+  },
+  "src/app/shared/ui/accent-picker/accent-picker.component.html": {
+    "button": 1,
+    "input": 1
   },
   "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
     "button": 2,
