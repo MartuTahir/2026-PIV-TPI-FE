@@ -29597,7 +29597,7 @@
       "unnamed": "Sin nombre",
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
-      "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "addMaxReached": "Máximo 100 pruebas",
       "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
       "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
       "unsupportedTitle": "Este grading.yml tiene pruebas que el formulario no puede editar",

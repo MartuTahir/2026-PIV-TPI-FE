@@ -29729,7 +29729,7 @@
       "unnamed": "Sem nome",
       "copySuffix": "(cópia)",
       "add": "Adicionar teste",
-      "addMaxReached": "Máximo de 100 testes (cada um valendo pelo menos 1 ponto)",
+      "addMaxReached": "Máximo de 100 testes",
       "addNeedsProfile": "Escolha um perfil de execução para adicionar testes.",
       "empty": "Ainda não há testes. Adicione o primeiro com «Adicionar teste».",
       "unsupportedTitle": "Este grading.yml possui testes que o formulário não pode editar",

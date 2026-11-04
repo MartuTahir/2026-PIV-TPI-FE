@@ -29597,7 +29597,7 @@
       "unnamed": "Unnamed",
       "copySuffix": " (copy)",
       "add": "Add test",
-      "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
+      "addMaxReached": "At most 100 tests",
       "addNeedsProfile": "Choose an execution profile to add tests.",
       "empty": "There are no tests yet. Add the first one with \"Add test\".",
       "unsupportedTitle": "This grading.yml has tests the form cannot edit",
