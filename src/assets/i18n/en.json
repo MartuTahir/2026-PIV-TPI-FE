@@ -2380,6 +2380,12 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "discard": "Discard",
+        "discardConfirm": {
+          "title": "Discard mark",
+          "body": "This mark leaves the review.",
+          "confirm": "Discard",
+          "cancel": "Cancel"
+        },
         "viewEvidence": "See the evidence"
       },
       "motive": {

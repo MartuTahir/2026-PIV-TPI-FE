@@ -2380,6 +2380,12 @@
         "factMany": "{{ count }} fatos citados",
         "confirm": "Afirmar",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar marca",
+          "body": "Esta marca sai da revisão.",
+          "confirm": "Descartar",
+          "cancel": "Cancelar"
+        },
         "viewEvidence": "Ver evidências"
       },
       "motive": {
