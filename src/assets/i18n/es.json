@@ -31452,6 +31452,9 @@
       "leaveTitle": "¿Salir sin publicar?",
       "leaveMessage": "Vas a perder el contenido de esta pregunta.",
       "leaveConfirm": "Salir sin publicar",
+      "leaveEditTitle": "¿Salir sin guardar?",
+      "leaveEditMessage": "Vas a perder los cambios de esta publicación.",
+      "leaveEditConfirm": "Salir sin guardar",
       "leaveCancel": "Seguir escribiendo",
       "validation": {
         "summary": "Revisá los campos marcados antes de publicar.",

@@ -31452,6 +31452,9 @@
       "leaveTitle": "Leave without publishing?",
       "leaveMessage": "The content of this question will be lost.",
       "leaveConfirm": "Leave without publishing",
+      "leaveEditTitle": "Leave without saving?",
+      "leaveEditMessage": "Your changes to this post will be lost.",
+      "leaveEditConfirm": "Leave without saving",
       "leaveCancel": "Keep writing",
       "validation": {
         "summary": "Review the marked fields before publishing.",

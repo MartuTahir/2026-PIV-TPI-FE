@@ -108,9 +108,22 @@
 
 <generic-confirm-modal
   [open]="confirmLeave()"
-  [title]="'community.questionEditor.leaveTitle' | t"
-  [message]="'community.questionEditor.leaveMessage' | t"
-  [confirmLabel]="'community.questionEditor.leaveConfirm' | t"
+  [title]="
+    (isEditMode ? 'community.questionEditor.leaveEditTitle' : 'community.questionEditor.leaveTitle')
+      | t
+  "
+  [message]="
+    (isEditMode
+      ? 'community.questionEditor.leaveEditMessage'
+      : 'community.questionEditor.leaveMessage'
+    ) | t
+  "
+  [confirmLabel]="
+    (isEditMode
+      ? 'community.questionEditor.leaveEditConfirm'
+      : 'community.questionEditor.leaveConfirm'
+    ) | t
+  "
   [cancelLabel]="'community.questionEditor.leaveCancel' | t"
   [destructive]="true"
   (confirmed)="resolveLeave(true)"
