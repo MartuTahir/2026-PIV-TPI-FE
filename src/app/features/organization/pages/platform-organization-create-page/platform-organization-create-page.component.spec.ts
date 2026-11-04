@@ -131,6 +131,17 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: false }));
   });
 
+  it('keeps the Git link switch with its help inside the organization data card', () => {
+    const row = fixture.debugElement.query(By.css('.switch-row'));
+
+    expect(row).not.toBeNull();
+    expect(row.query(By.css('generic-switch'))).not.toBeNull();
+    expect(row.query(By.css('app-help-hint'))).not.toBeNull();
+    expect(
+      (row.nativeElement as HTMLElement).closest('[aria-labelledby="data-title"]'),
+    ).not.toBeNull();
+  });
+
   it('leaves the primary colour out when none was picked', () => {
     fillForm();
     submitForm();
