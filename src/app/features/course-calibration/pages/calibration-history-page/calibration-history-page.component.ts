@@ -115,8 +115,10 @@ export class CalibrationHistoryPageComponent {
    */
   readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
   /** Versions of the course, to name the rubric and the Golden Set of each run. */
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
-  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
+  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
+  /** A list of versions that failed: its runs would read "not available" as if it did not exist. */
+  readonly versionsFailed = computed(() => !!this.rubrics.error() || !!this.goldenSets.error());
   /** The run being reactivated, while its reason panel is open. */
   readonly reactivating = signal<string | null>(null);
   readonly reactivateBusy = signal(false);
@@ -192,6 +194,12 @@ export class CalibrationHistoryPageComponent {
    * @returns its name and version; "not available" when the course does not list it, and a dash
    * when the run has none. Never a piece of the id.
    */
+  /** Reads again only the lists that failed. */
+  retryVersions(): void {
+    if (this.rubrics.error()) this.rubrics.reload();
+    if (this.goldenSets.error()) this.goldenSets.reload();
+  }
+
   private versionLabel(versions: readonly NamedVersion[], id: string | undefined): string {
     if (!id) {
       return '—';

@@ -21165,6 +21165,10 @@
         "intro": "Todas as execuções do curso, das mais novas às mais antigas.",
         "refresh": "Atualizar",
         "loadError": "Não foi possível carregar o histórico de execuções.",
+        "versionsLoadError": {
+          "title": "Não conseguimos ler algumas versões",
+          "body": "Por isso algumas colunas não mostram a versão."
+        },
         "emptyTitle": "Ainda não há execuções",
         "emptyBody": "Quando você iniciar uma calibração, as execuções dela aparecem aqui.",
         "filterLabel": "Filtrar execuções por status",

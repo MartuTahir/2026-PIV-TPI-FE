@@ -21165,6 +21165,10 @@
         "intro": "Todas las corridas del curso, de la más nueva a la más vieja.",
         "refresh": "Actualizar",
         "loadError": "No se pudo cargar el historial de corridas.",
+        "versionsLoadError": {
+          "title": "No pudimos leer algunas versiones",
+          "body": "Por eso algunas columnas no muestran su versión."
+        },
         "emptyTitle": "Todavía no hay corridas",
         "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
         "filterLabel": "Filtrar corridas por estado",

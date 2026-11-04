@@ -54,6 +54,18 @@
       </generic-callout>
     }
 
+    @if (versionsFailed()) {
+      <generic-callout
+        tone="warning"
+        [title]="'courses.calibration.history.versionsLoadError.title' | t"
+      >
+        <p>{{ 'courses.calibration.history.versionsLoadError.body' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="retryVersions()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
     <!-- The backend does not filter by state: the filter only shows while every run is here. -->
     @if (filterable()) {
       <generic-segmented

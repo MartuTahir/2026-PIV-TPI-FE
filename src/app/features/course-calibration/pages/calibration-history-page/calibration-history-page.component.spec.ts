@@ -60,6 +60,8 @@ describe('CalibrationHistoryPageComponent', () => {
   let fixture: ComponentFixture<CalibrationHistoryPageComponent>;
   let page: CalibrationHistoryPageComponent;
   let resource: FakeResource<HistoryPage | undefined>;
+  let rubricList: FakeResource<Page<RubricVersion> | undefined>;
+  let goldenList: FakeResource<Page<GoldenSetVersion> | undefined>;
   let asked: () => unknown;
   let askedOptions: unknown;
   let active: FakeResource<ActiveCalibration | undefined>;
@@ -69,6 +71,8 @@ describe('CalibrationHistoryPageComponent', () => {
   function render(history: HistoryPage | undefined, canWrite = true): HTMLElement {
     resource = fakeResource<HistoryPage | undefined>(history);
     asked = (): unknown => undefined;
+    rubricList = fakeResource<Page<RubricVersion> | undefined>(RUBRICS);
+    goldenList = fakeResource<Page<GoldenSetVersion> | undefined>(GOLDEN_SETS);
     active = fakeResource<ActiveCalibration | undefined>({
       course_id: 'c1',
       calibration_run_id: 'run-active',
@@ -98,15 +102,13 @@ describe('CalibrationHistoryPageComponent', () => {
         {
           provide: CourseRubricsService,
           useValue: {
-            rubricsResource: (): FakeResource<Page<RubricVersion> | undefined> =>
-              fakeResource<Page<RubricVersion> | undefined>(RUBRICS),
+            rubricsResource: vi.fn((): typeof rubricList => rubricList),
           },
         },
         {
           provide: CourseGoldenSetsService,
           useValue: {
-            goldenSetsResource: (): FakeResource<Page<GoldenSetVersion> | undefined> =>
-              fakeResource<Page<GoldenSetVersion> | undefined>(GOLDEN_SETS),
+            goldenSetsResource: vi.fn((): typeof goldenList => goldenList),
           },
         },
         { provide: CourseCalibrationVerificationService, useValue: verification },
@@ -183,6 +185,34 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.rows()[0]['golden_set']).toBe('courses.calibration.history.versionUnavailable');
     expect(element.textContent).not.toContain('rubric-1');
     expect(element.textContent).not.toContain('golden-1');
+  });
+
+  it('reads the version lists quietly because the page warns about their failure itself', () => {
+    render(PAGE);
+
+    const rubrics = TestBed.inject(CourseRubricsService) as unknown as { rubricsResource: Mock };
+    const golden = TestBed.inject(CourseGoldenSetsService) as unknown as {
+      goldenSetsResource: Mock;
+    };
+    expect(rubrics.rubricsResource).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+    expect(golden.goldenSetsResource).toHaveBeenCalledWith(expect.any(Function), QUIET_WIRE);
+  });
+
+  it('warns that the versions could not be read, with a retry, when a list fails', () => {
+    const element = render(PAGE);
+    expect(element.textContent).not.toContain('courses.calibration.history.versionsLoadError');
+
+    rubricList.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('courses.calibration.history.versionsLoadError.title');
+    const retry = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('generic-callout button'),
+    ).find(button => button.textContent?.includes('courses.calibration.retry'));
+    retry!.click();
+
+    expect(rubricList.reload).toHaveBeenCalled();
+    expect(goldenList.reload).not.toHaveBeenCalled();
   });
 
   it('shows a dash for a run without a version', () => {
