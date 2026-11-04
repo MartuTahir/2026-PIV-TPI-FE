@@ -73,7 +73,12 @@ const resolveCohortId = (route: ActivatedRouteSnapshot): string =>
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent, providers: ROADMAP_DATA_PROVIDERS },
+  {
+    path: '',
+    component: CourseListPageComponent,
+    providers: ROADMAP_DATA_PROVIDERS,
+    canDeactivate: [unsavedChangesGuard],
+  },
   {
     // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
     path: 'subjects',
@@ -118,6 +123,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId/survey',
     canActivate: [cohortMembershipGuard],
+    // Answers not sent yet are lost on leaving: the page asks first.
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/survey-respond-page/survey-respond-page.component').then(
         m => m.SurveyRespondPageComponent,
@@ -282,6 +289,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.general'),
         // A member without content permission (an ADMIN) lands on the participants instead.
         canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
+        // A resumed import that runs here asks before an in-app navigation cuts it off.
+        canDeactivate: [unsavedChangesGuard],
         component: CohortGeneralPageComponent,
         providers: provideRoadmapEditor(),
       },
@@ -696,7 +705,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'market',
         title: titleOf('courses.nav.market'),
-        canMatch: [() => !inject(PermissionsService).can('manageCourseCatalog')],
+        canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
         data: { embedded: true },
         resolve: {
@@ -928,50 +937,6 @@ export const COURSES_ROUTES: Routes = [
                   title: 'courses.routes.calibrationSkills.title',
                   description: 'courses.routes.calibrationSkills.description',
                 },
-              },
-              {
-                path: 'presets',
-                title: titleOf('courses.routes.calibrationPresets.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/presets-page/presets-page.component').then(
-                    m => m.PresetsPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationPresets.title',
-                  description: 'courses.routes.calibrationPresets.description',
-                },
-              },
-              {
-                path: 'rubric-packs',
-                title: titleOf('courses.routes.calibrationPacks.title'),
-                children: [
-                  {
-                    path: '',
-                    pathMatch: 'full',
-                    loadComponent: () =>
-                      import('../course-calibration/pages/rubric-packs-page/rubric-packs-page.component').then(
-                        m => m.RubricPacksPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationPacks.title',
-                      description: 'courses.routes.calibrationPacks.description',
-                    },
-                  },
-                  {
-                    path: ':versionId',
-                    title: titleOf('courses.routes.calibrationPack.title'),
-                    // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [unsavedChangesGuard],
-                    loadComponent: () =>
-                      import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
-                        m => m.RubricPackEditorPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationPack.title',
-                      description: 'courses.routes.calibrationPack.description',
-                    },
-                  },
-                ],
               },
               {
                 path: 'challenges/:challengeId/rubric-overlay',

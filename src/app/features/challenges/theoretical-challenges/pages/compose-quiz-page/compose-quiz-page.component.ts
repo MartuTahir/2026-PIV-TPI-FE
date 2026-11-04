@@ -55,6 +55,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericIconButton,
   GenericConfirmModal,
   GenericInput,
   GenericSelectOption,
@@ -347,6 +348,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
+    GenericIconButton,
     GenericConfirmModal,
     GenericInput,
     GenericSpinner,
@@ -663,7 +665,10 @@ export class ComposeQuizPageComponent {
   /** Whether the editor gave way to the question asking to drop its unsaved edits. */
   readonly editorDiscardPending = signal(false);
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
-  readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
+  readonly editorOpen = computed(
+    () =>
+      this.editor() !== null && !this.editorDiscardPending() && this.pendingNavigation() === null,
+  );
   /**
    * HU123: the course the editor writes for, read again each time it opens (the page is outside the
    * course layout, and its AI may change meanwhile). One plain GET, like the challenge creation: a
@@ -1786,11 +1791,16 @@ export class ComposeQuizPageComponent {
    * asks before dropping them, otherwise it closes at once.
    */
   requestCloseEditor(): void {
-    if (this.editor() !== null && this.editorForms().some(form => form.dirty())) {
+    if (this.editorHasEdits()) {
       this.editorDiscardPending.set(true);
       return;
     }
     this.closeEditor();
+  }
+
+  /** Whether the open editor holds edits of the question that were not added to the quiz yet. */
+  private editorHasEdits(): boolean {
+    return this.editor() !== null && this.editorForms().some(form => form.dirty());
   }
 
   /** Drops the edits of the question and closes the editor. */
@@ -1809,6 +1819,7 @@ export class ComposeQuizPageComponent {
     const pending = this.pendingNavigation();
     this.pendingNavigation.set(null);
     if (!pending) return;
+    this.closeEditor();
     this.leaveWith(this.router.navigateByUrl(pending.url));
   }
 
@@ -1819,20 +1830,25 @@ export class ComposeQuizPageComponent {
    * @returns true when the page can be left right away
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || this.selected().length === 0) return true;
-    // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a new
-    // list, and the navigation and the random order are compared with what was loaded.
-    const seed = this.editSeed;
-    if (
-      this.selected() === seed?.selections &&
-      this.navigation() === seed.navigation &&
-      this.randomOrder() === seed.randomOrder &&
-      this.randomDraw() === (seed.drawCount !== null) &&
-      (!this.randomDraw() || this.drawAmount() === seed.drawCount)
-    ) {
-      return true;
+    if (this.leaveConfirmed) return true;
+    // A question being written counts as unsaved work too, even before it is added to the quiz.
+    if (!this.editorHasEdits()) {
+      if (this.selected().length === 0) return true;
+      // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a
+      // new list, and the navigation and the random order are compared with what was loaded.
+      const seed = this.editSeed;
+      if (
+        this.selected() === seed?.selections &&
+        this.navigation() === seed.navigation &&
+        this.randomOrder() === seed.randomOrder &&
+        this.randomDraw() === (seed.drawCount !== null) &&
+        (!this.randomDraw() || this.drawAmount() === seed.drawCount)
+      ) {
+        return true;
+      }
     }
-    this.closeEditor();
+    // HU51: only one dialog at a time. The editor is hidden, not closed, while the leave dialog is open
+    // (`editorOpen`), so "Seguir editando" gives the question back as it was; leaving closes it.
     this.abandonImpactConfirmation();
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });
     return false;
