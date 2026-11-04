@@ -179,7 +179,9 @@ describe('TechnologySelectorComponent', () => {
     fixture.detectChanges();
     expect(cards()[0].getAttribute('aria-disabled')).toBe('true');
     expect(cards()[0].classList).toContain('excluded');
-    expect(host().querySelector('.feedback')?.textContent).toContain('Se usa solo');
+    expect(host().querySelector('.feedback')?.textContent).toContain(
+      'No se combina con la tecnología elegida',
+    );
     cards()[0].click();
     expect(toggles).toEqual([]);
   });

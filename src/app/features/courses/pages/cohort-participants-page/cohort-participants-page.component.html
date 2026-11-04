@@ -170,6 +170,11 @@
           </div>
         </generic-callout>
       }
+      @if (rosterCut(); as cut) {
+        <generic-callout tone="warning">
+          {{ 'courses.participants.rosterCut' | t: { shown: cut.shown, total: cut.total } }}
+        </generic-callout>
+      }
 
       @if (initialLoading) {
         <div class="loading-skeleton">

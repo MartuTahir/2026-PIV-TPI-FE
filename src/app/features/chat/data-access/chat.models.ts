@@ -20,6 +20,21 @@ export interface ChatRoom {
   readonly name: string;
 }
 
+/** The largest page of `GET /api/notifications/chat/channels` the backend serves. */
+export const CHAT_ROOMS_PAGE_SIZE = 100;
+
+/**
+ * The rooms of a `GET /api/notifications/chat/channels` answer. The backend answers one page
+ * (`content` plus its counters, 20 rooms unless `size` asks for more, 100 at most); before
+ * tpi-notifications#388 it answered the bare list. Both are read, so the panel keeps naming the
+ * rooms whichever version is deployed. Anything else names no room.
+ */
+export function chatRoomsOf(body: unknown): ChatRoom[] {
+  if (Array.isArray(body)) return body as ChatRoom[];
+  const content = (body as { content?: unknown } | null | undefined)?.content;
+  return Array.isArray(content) ? (content as ChatRoom[]) : [];
+}
+
 /**
  * Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat and
  * `FRIEND_GROUP` a group the students made themselves, bound to no course (HU-06).

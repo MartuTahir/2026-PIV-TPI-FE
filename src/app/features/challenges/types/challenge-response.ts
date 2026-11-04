@@ -141,6 +141,16 @@ export interface CreateChallengeRequest {
   retries: number;
   approvalThreshold: number;
   settings?: ChallengeSettings;
+  /**
+   * `false` keeps the challenge as a draft after creation (the Motor publishes it otherwise). Used by
+   * the course import, which never publishes what the teacher has not reviewed.
+   */
+  autoPublish?: boolean;
+  /**
+   * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
+   * service binds the first quiz to it instead of trusting the composing professor.
+   */
+  courseCohortId?: string;
 }
 
 /**

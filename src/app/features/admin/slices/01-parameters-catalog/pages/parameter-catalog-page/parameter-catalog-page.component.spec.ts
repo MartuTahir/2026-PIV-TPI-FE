@@ -57,7 +57,11 @@ function stubResource<T>(state: {
   const resourceLoading = signal(state.isLoading ?? false);
   const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => resourceValue(),
+    // As a real resource: reading the value of a failed one throws.
+    value: (): T | undefined => {
+      if (resourceError()) throw new Error('value() read while the resource is in error');
+      return resourceValue();
+    },
     isLoading: (): boolean => resourceLoading(),
     status: (): string =>
       resourceError()

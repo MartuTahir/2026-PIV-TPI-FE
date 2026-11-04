@@ -1870,7 +1870,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * base, while this page offers the course's amount for the difficulty. A default stays flat.
    */
   private requestWithXp(llmAllowed: boolean): CreateChallengeRequest {
-    const request = this.form.createRequest(llmAllowed);
+    const request = this.withTheoreticalCohort(this.form.createRequest(llmAllowed));
     const settings = this.form.settingsToSend(llmAllowed);
     if (settings.xp !== null) return request;
     return {
@@ -1882,6 +1882,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         xpSemantics: 'FLAT',
       },
     };
+  }
+
+  /** A theoretical challenge belongs to this node's course in Motor; practical ones keep their own flow. */
+  private withTheoreticalCohort(request: CreateChallengeRequest): CreateChallengeRequest {
+    return request.type === 'THEORETICAL'
+      ? { ...request, courseCohortId: this.cohortId() }
+      : request;
   }
 
   private preparePractical(): void {

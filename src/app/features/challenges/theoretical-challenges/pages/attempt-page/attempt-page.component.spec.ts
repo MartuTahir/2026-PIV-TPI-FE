@@ -45,6 +45,7 @@ import {
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
+  SAVE_RETRY_DELAYS_MS,
   SENT_MS,
 } from './attempt-page.component';
 
@@ -206,7 +207,9 @@ describe('AttemptPageComponent', () => {
             return pets;
           },
         },
-        provideFakeI18n(spanishSubset('attemptResult', 'myAttempts')),
+        provideFakeI18n(
+          spanishSubset('attemptResult', 'myAttempts', 'practicalReview.metrics.original'),
+        ),
         provideRouter([]),
       ],
     });
@@ -1118,6 +1121,62 @@ describe('AttemptPageComponent', () => {
     expect(service.submit).not.toHaveBeenCalled();
   });
 
+  describe('a failed autosave', () => {
+    it('is sent again by itself after a transient failure, and clears the error once saved', () => {
+      service.saveDraft
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValue(of({ savedAt: '2026-09-26T15:01:00Z' }));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      expect(page.saveState()).toBe('error');
+      expect(page.saveRetryable()).toBe(true);
+
+      vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[0]);
+      expect(service.saveDraft).toHaveBeenCalledTimes(2);
+      expect(page.saveState()).toBe('error');
+
+      vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[1]);
+      expect(service.saveDraft).toHaveBeenCalledTimes(3);
+      expect(page.saveState()).toBe('saved');
+      expect(page.saveError()).toBeNull();
+    });
+
+    it('stops trying by itself after the last wait, and «Reintentar» sends it again', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      for (const wait of SAVE_RETRY_DELAYS_MS) vi.advanceTimersByTime(wait);
+      const tries = 1 + SAVE_RETRY_DELAYS_MS.length;
+      expect(service.saveDraft).toHaveBeenCalledTimes(tries);
+
+      vi.advanceTimersByTime(60_000);
+      expect(service.saveDraft).toHaveBeenCalledTimes(tries);
+
+      service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:02:00Z' }));
+      page.retrySave();
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(tries + 1);
+      expect(page.saveState()).toBe('saved');
+    });
+
+    it('is not retried when the backend refuses it, and offers no «Reintentar»', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      vi.advanceTimersByTime(60_000);
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+      expect(page.saveRetryable()).toBe(false);
+    });
+  });
+
   it('does not report an unconfirmed submission as accepted or resubmit it automatically', () => {
     service.submit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     const page = render();
@@ -1350,7 +1409,7 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Tu nota: 100,00 / 100');
+    expect(pageText()).toContain('Nota original del intento: 100,00 / 100');
     // The summary tells how many questions were right; the question by question detail is in the review page.
     expect(pageText()).toContain('1 de 1 pregunta correcta');
     expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
@@ -1789,7 +1848,7 @@ describe('AttemptPageComponent', () => {
     expect(page.canAnswer()).toBe(false);
     // The notice of the state stays: the summary card only comes with a grade.
     expect(pageText()).toContain('En corrección por el profesor');
-    expect(pageText()).not.toContain('Tu nota');
+    expect(pageText()).not.toContain('Nota original del intento');
   });
 
   it('explains a 403 as missing permission without asserting ownership', () => {
@@ -1822,7 +1881,7 @@ describe('AttemptPageComponent', () => {
     // Only the notice: the question by question detail stays in "Ver mis respuestas".
     expect(pageText()).not.toContain('Corrección parcial');
     expect(pageText()).not.toContain('25,00 / 25,00');
-    expect(pageText()).not.toContain('Tu nota');
+    expect(pageText()).not.toContain('Nota original del intento');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
     // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
@@ -2256,7 +2315,7 @@ describe('AttemptPageComponent', () => {
     render();
     fixture.detectChanges();
 
-    expect(pageText()).toContain('Tu nota: 8,76 / 10');
+    expect(pageText()).toContain('Nota original del intento: 8,76 / 10');
   });
 
   describe('the classic view: one question at a time (HU74)', () => {
@@ -2766,7 +2825,7 @@ describe('AttemptPageComponent', () => {
 
         expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
-        expect(pageText()).toContain('Tu nota');
+        expect(pageText()).toContain('Nota original del intento');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
 
@@ -3063,7 +3122,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-page > .attempt-detail')).toBeNull();
     });
 
-    it('makes the classic summary at least as tall as the screen, so its actions sit on the bottom edge', () => {
+    it('lets the classic summary grow with its content without a second scrollbar', () => {
       render();
 
       const styles = Array.from(document.querySelectorAll('style'))
@@ -3074,14 +3133,13 @@ describe('AttemptPageComponent', () => {
       expect(styles).toMatch(
         /\.attempt-page\[[^\]]*\]\s*\{[^}]*height:\s*var\(--attempt-page-height\)/,
       );
-      // Over the summary: at least that tall, the detail row takes the free space, and the page
-      // still grows with its content, so the window keeps the only scrollbar.
+      // The summary grows with its content, so the window keeps the only scrollbar.
       const summary =
         /\.attempt-page[^{]*:not\(\.wide\)[^{]*:has\([^)]*attempt-detail[^)]*\)\s*\{([^}]*)\}/.exec(
           styles,
         )?.[1];
-      expect(summary).toMatch(/grid-template-rows:\s*auto 1fr/);
-      expect(summary).toMatch(/min-height:\s*var\(--attempt-page-height\)/);
+      expect(summary).toMatch(/grid-template-rows:\s*auto auto/);
+      expect(summary).toMatch(/min-height:\s*0/);
       expect(summary).toMatch(/height:\s*auto/);
       expect(summary).toMatch(/overflow:\s*visible/);
       // The arcade keeps its own layout: no least height.

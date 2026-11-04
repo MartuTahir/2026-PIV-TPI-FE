@@ -151,6 +151,26 @@ export const SENT_MS = 1600;
 export const DEADLINE_SAVE_MARGIN_MS = 300;
 
 /**
+ * How long a failed autosave waits before each new try, in ms. Only failures that can pass by
+ * themselves are retried (no connection, a timeout, too many requests, a server error); after the
+ * last try the student keeps the «Reintentar» button.
+ */
+export const SAVE_RETRY_DELAYS_MS = [2000, 5000, 10000, 20000, 30000] as const;
+
+/**
+ * Whether a failed draft write can succeed if sent again unchanged: no connection (0), a timeout
+ * (408), too many requests (429) or a server error (5xx). A refusal (permission, a closed attempt,
+ * the deadline, a validation) answers the same every time, so it is not retried.
+ * @param error the failed call
+ * @returns true when trying again makes sense
+ */
+export function isTransientSaveFailure(error: unknown): boolean {
+  if (isDeadlinePassed(error)) return false;
+  const status = httpStatusOf(error);
+  return status === 0 || status === 408 || status === 429 || (status ?? 0) >= 500;
+}
+
+/**
  * Where the delivery stands: nothing going on, asking, on its way, or done. Once done, the result
  * shows in the page itself (the classic detail, or the arcade's tour back and its sign).
  */
@@ -695,6 +715,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             @if (saveError(); as message) {
               <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
                 <p>{{ message }}</p>
+                @if (saveRetryable()) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="saveState() === 'saving'"
+                    (click)="retrySave()"
+                  >
+                    {{ 'common.actions.retry' | t }}
+                  </generic-button>
+                }
               </generic-callout>
             }
             @if (submitError(); as message) {
@@ -857,9 +887,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       /*
        * With the summary of a delivered attempt the page has no scroll of its own: it grows with
-       * its content and the window scrolls, instead of a second scrollbar inside the page. It is at
-       * least as tall as the screen and the detail row takes the free space, so "Ver mis respuestas"
-       * sits on the bottom edge when the content is short.
+       * its content and the window scrolls, instead of a second scrollbar inside the page. Its
+       * height follows the content, consistently with the practical review.
        */
       .attempt-page:not(.wide):has(> .attempt-detail) {
         grid-template-rows: auto auto;
@@ -1410,6 +1439,8 @@ export class AttemptPageComponent {
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
+  /** Whether the save failure can pass by itself, so trying again makes sense («Reintentar»). */
+  readonly saveRetryable = signal(false);
 
   /**
    * Questions whose answer is fixed, by question version. Only used in `FORWARD_ONLY`: the draft
@@ -1823,6 +1854,9 @@ export class AttemptPageComponent {
   });
 
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The next automatic try of a failed autosave, and how many were made since the last success. */
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private saveRetries = 0;
 
   /** The timer that moves the delivery from the plane to the tick and to the result. */
   private phaseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1847,6 +1881,7 @@ export class AttemptPageComponent {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
+      clearTimeout(this.retryTimer);
       clearTimeout(this.phaseTimer);
       this.integrity.stop();
     });
@@ -2180,6 +2215,25 @@ export class AttemptPageComponent {
   private failSave(error: unknown): void {
     this.saveState.set('error');
     this.saveError.set(this.errorText(error, 'save'));
+    const retryable = isTransientSaveFailure(error);
+    this.saveRetryable.set(retryable);
+    clearTimeout(this.retryTimer);
+    if (!retryable || this.saveRetries >= SAVE_RETRY_DELAYS_MS.length) return;
+    const epoch = this.attemptEpoch;
+    this.retryTimer = setTimeout(() => {
+      // A new change already rescheduled the save, or another attempt is open: nothing to retry.
+      if (epoch !== this.attemptEpoch || this.saveState() !== 'error') return;
+      this.saveRetries++;
+      this.flush().subscribe({ error: (next: unknown) => this.failSave(next) });
+    }, SAVE_RETRY_DELAYS_MS[this.saveRetries]);
+  }
+
+  /** «Reintentar» of the save error: sends the pending answers now. */
+  retrySave(): void {
+    if (this.saveState() !== 'error') return;
+    clearTimeout(this.retryTimer);
+    this.saveRetries = 0;
+    this.flush().subscribe({ error: (error: unknown) => this.failSave(error) });
   }
 
   /**
@@ -2574,6 +2628,9 @@ export class AttemptPageComponent {
     this.saveError.set(null);
     this.outcomeTab.set('reward');
     this.reviewOpened.set(false);
+    this.saveRetryable.set(false);
+    this.saveRetries = 0;
+    clearTimeout(this.retryTimer);
     this.chosenMode.set(storedMode(attemptId));
     this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
     this.challengeTitle.set(null);
@@ -2765,6 +2822,9 @@ export class AttemptPageComponent {
           }
           this.savedAt.set(saved.savedAt);
           this.saveError.set(null);
+          this.saveRetryable.set(false);
+          this.saveRetries = 0;
+          clearTimeout(this.retryTimer);
           this.saveState.set(sent === this.changes ? 'saved' : 'pending');
         }),
         finalize(() => {

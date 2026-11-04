@@ -486,11 +486,11 @@ export class CohortSectionDetailPageComponent {
       });
   }
 
+  /** «Añadir contenido → Actividad o recurso»: the page that publishes a material in this section. */
   openResourceUpload(section: SectionResponse): void {
-    void this.router.navigate(
-      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
-    );
+    void this.router.navigate(['/courses', section.courseCohortId, 'general', 'resources', 'new'], {
+      queryParams: { sectionId: section.id, returnUrl: this.router.url },
+    });
   }
 
   /** Section or subsection whose repository side sheet is open; null when it is closed. */
