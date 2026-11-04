@@ -168,6 +168,11 @@ interface Disposable {
   dispose(): void;
 }
 
+/** The procedural wreck is 1.25 long: this scale brings it to the 1.9 of the "Broken Car" model. */
+const PROCEDURAL_CAR_SCALE = 1.5;
+/** Wasteland wrecks are drawn about 13% larger than the decor ones (as they were before the model). */
+const WASTELAND_CAR_SCALE = 1.7 / 1.5;
+
 /** Resting intensity of a campfire's light (it flickers around it). */
 const CAMPFIRE_LIGHT = 7;
 
@@ -1241,6 +1246,9 @@ export class World3dService {
    *
    * `owned` receives only what this call creates (the fire, or the whole procedural fallback):
    * the model's geometry and materials are shared with the asset cache.
+   *
+   * Both the model and the fallback come out at the same size (`scale` 1 = the size of a decor
+   * car, about 1.9 units long), so callers only say how much bigger they want it.
    */
   private async buildBrokenCar(
     load: (model: string) => Promise<THREE.Group | null>,
@@ -1248,16 +1256,18 @@ export class World3dService {
     burning: boolean,
     withLight: boolean,
     owned?: Set<Disposable>,
+    scale = 1,
   ): Promise<THREE.Group> {
     const car = await load(ZOMBIE_MODELS.brokenCar);
     if (!car) {
       const wreck = buildWreckedCar(rand, burning, withLight);
-      wreck.scale.setScalar(1.5);
+      wreck.scale.setScalar(PROCEDURAL_CAR_SCALE * scale);
       if (owned) this.ownZombieTree(owned, wreck);
       return wreck;
     }
     car.rotation.y = rand() * Math.PI * 2;
     const root = new THREE.Group();
+    root.scale.setScalar(scale);
     root.add(car);
     if (burning) {
       const roof = new THREE.Box3().setFromObject(car).max.y;
@@ -1269,9 +1279,13 @@ export class World3dService {
     return root;
   }
 
-  /** Loads a model, logging a failure once per model and returning `null` instead of throwing. */
-  private createSafeLoader(): (model: string) => Promise<THREE.Group | null> {
-    const failed = new Set<string>();
+  /**
+   * Loads a model, logging a failure once per model and returning `null` instead of throwing.
+   * Models in `failed` (shared with whoever else loads them) are skipped without trying again.
+   */
+  private createSafeLoader(
+    failed = new Set<string>(),
+  ): (model: string) => Promise<THREE.Group | null> {
     return async model => {
       if (failed.has(model)) return null;
       try {
@@ -2034,17 +2048,7 @@ export class World3dService {
 
     // Models that cannot be loaded (network error, 404, damaged file) are skipped, not fatal
     const failed = new Set<string>();
-    const loadSafe = async (model: string): Promise<THREE.Group | null> => {
-      if (failed.has(model)) return null;
-      try {
-        return await this.loadModel(model);
-      } catch (err) {
-        if (isAssetLoadCancelled(err)) throw err;
-        failed.add(model);
-        this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
-        return null;
-      }
-    };
+    const loadSafe = this.createSafeLoader(failed);
 
     /** Places one city block: leaning and/or snapped, with a shadow pool and rubble at its base. */
     const addBlock = async (
@@ -2165,7 +2169,7 @@ export class World3dService {
     loads.forEach((res, i) => {
       if (res.status === 'rejected') {
         failed.add(distinct[i]);
-        this.logger.warn(`Zombie skyline model skipped: ${distinct[i]}`, res.reason);
+        this.logger.warn(`Zombie model skipped: ${distinct[i]}`, res.reason);
       }
     });
     if (aborted()) return release();
@@ -2247,8 +2251,14 @@ export class World3dService {
       if (kind < 0.3) {
         const burn = burning < 7 && rnd() < 0.5;
         if (burn) burning++;
-        prop = await this.buildBrokenCar(loadSafe, rnd, burn, burn && burning <= 2, owned);
-        prop.scale.multiplyScalar(1.7 / 1.5);
+        prop = await this.buildBrokenCar(
+          loadSafe,
+          rnd,
+          burn,
+          burn && burning <= 2,
+          owned,
+          WASTELAND_CAR_SCALE,
+        );
         if (burn) this.registerCampfire(prop, root);
       } else if (kind < 0.5) {
         prop = rnd() < 0.75 ? buildDeadTree(rnd) : buildFallenTrunk(rnd);

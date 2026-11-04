@@ -32,6 +32,14 @@ interface ZombieInternals {
     owned: Set<Disposable>,
   ): Promise<void>;
   registerCampfire(g: THREE.Object3D, owner?: THREE.Object3D): void;
+  buildBrokenCar(
+    load: (model: string) => Promise<THREE.Group | null>,
+    rand: () => number,
+    burning: boolean,
+    withLight: boolean,
+    owned?: Set<Disposable>,
+    scale?: number,
+  ): Promise<THREE.Group>;
   decorSeed(d: { q: number; r: number; ox?: number; oz?: number; model: string }): number;
   updateZombies(dt: number, px: number, pz: number): void;
   updateCampfires(t: number, dt: number): void;
@@ -533,6 +541,69 @@ describe('World3dService zombie biome teardown', () => {
       expect(flagged('flame')).toBe(3);
       expect(flagged('sparks')).toBe(1);
       expect(lights).toBe(1);
+    });
+  });
+
+  describe('broken car', () => {
+    const modelLoader = (): Promise<THREE.Group> => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.6, 0.9), new THREE.MeshBasicMaterial()));
+      return Promise.resolve(g);
+    };
+    const noModel = (): Promise<null> => Promise.resolve(null);
+    const flames = (g: THREE.Object3D): number => {
+      let n = 0;
+      g.traverse(o => {
+        if (o.userData['flame']) n++;
+      });
+      return n;
+    };
+
+    it('comes out at the same size with the model and with the fallback', async () => {
+      const withModel = await internals.buildBrokenCar(modelLoader, seededRand(1), false, false);
+      const fallback = await internals.buildBrokenCar(noModel, seededRand(1), false, false);
+      expect(withModel.scale.x).toBe(1);
+      expect(fallback.scale.x).toBe(1.5);
+    });
+
+    it('applies the requested scale exactly once on either path', async () => {
+      const owned = new Set<Disposable>();
+      const withModel = await internals.buildBrokenCar(
+        modelLoader,
+        seededRand(1),
+        false,
+        false,
+        owned,
+        2,
+      );
+      const fallback = await internals.buildBrokenCar(
+        noModel,
+        seededRand(1),
+        false,
+        false,
+        owned,
+        2,
+      );
+      expect(withModel.scale.x).toBe(2);
+      expect(fallback.scale.x).toBe(3);
+    });
+
+    it('puts the fire on the roof only when burning, and owns just the fire', async () => {
+      const calm = new Set<Disposable>();
+      const idle = await internals.buildBrokenCar(modelLoader, seededRand(1), false, false, calm);
+      expect(flames(idle)).toBe(0);
+      expect(calm.size).toBe(0);
+
+      const owned = new Set<Disposable>();
+      const burning = await internals.buildBrokenCar(
+        modelLoader,
+        seededRand(1),
+        true,
+        false,
+        owned,
+      );
+      expect(flames(burning)).toBeGreaterThan(0);
+      expect(owned.size).toBeGreaterThan(0);
     });
   });
 
