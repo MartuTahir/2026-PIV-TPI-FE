@@ -15,6 +15,7 @@ import {
   CreatePlatformOrganizationRequest,
   PlatformOrganization,
 } from '../../data-access/platform-organizations.models';
+import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { PlatformOrganizationCreatePageComponent } from './platform-organization-create-page.component';
@@ -106,6 +107,28 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     submitForm();
 
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ primaryColor: '#0b7285' }));
+  });
+
+  it('takes a colour previewed in the picker without pressing its save button', () => {
+    fillForm();
+    const picker = fixture.debugElement.query(By.directive(AccentPickerComponent));
+    (picker.componentInstance as AccentPickerComponent).previewColor.emit('#10b981');
+    submitForm();
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ primaryColor: '#10b981' }));
+  });
+
+  it('requires the Git link by default and sends the choice only when it is turned off', () => {
+    fillForm();
+    submitForm();
+
+    expect(create.mock.calls[0][0]).not.toHaveProperty('gitLinkRequired');
+
+    create.mockClear();
+    fixture.componentInstance.gitLinkRequired.set(false);
+    submitForm();
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: false }));
   });
 
   it('leaves the primary colour out when none was picked', () => {

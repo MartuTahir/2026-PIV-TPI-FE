@@ -80,3 +80,9 @@ h2 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.switch-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
