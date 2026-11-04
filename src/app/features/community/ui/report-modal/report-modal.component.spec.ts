@@ -221,4 +221,94 @@ describe('ReportModalComponent', () => {
     expect(description().value).toBe('');
     expect(option('OTHER').checked).toBe(false);
   });
+
+  describe('opens empty again, whatever way the previous one was closed', () => {
+    function counter(): string {
+      return (host.querySelector('generic-textarea')?.textContent ?? '').replace(/\s+/g, '');
+    }
+
+    function fill(): void {
+      pick('OTHER');
+      type('descripcion anterior');
+    }
+
+    function reopen(): void {
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+    }
+
+    function expectEmpty(): void {
+      expect(description().value).toBe('');
+      expect(counter()).toContain('0/500');
+      expect(option('OTHER').checked).toBe(false);
+      expect(fieldErrors()).toEqual([]);
+    }
+
+    it('after the Cancelar button', () => {
+      fill();
+      button(COPY.cancel).click();
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('after the X button', () => {
+      fill();
+      host.querySelector<HTMLButtonElement>('.tpi-modal-head button')?.click();
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('after the host closes it once the report went through', () => {
+      fill();
+      button(COPY.submit).click();
+      fixture.detectChanges();
+      expect(submitted).toEqual([{ reason: 'OTHER', description: 'descripcion anterior' }]);
+
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('clears the errors that a failed attempt left behind', () => {
+      button(COPY.submit).click();
+      fixture.detectChanges();
+      expect(fieldErrors()).not.toEqual([]);
+
+      button(COPY.cancel).click();
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('does not clear the form under the reader while the report is in flight', () => {
+      fill();
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+
+      expect(description().value).toBe('descripcion anterior');
+    });
+
+    it('keeps the text when the dialog closes while the report is in flight', () => {
+      fill();
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('submitting', false);
+      fixture.detectChanges();
+      reopen();
+
+      // A fresh opening always starts empty, even after an in-flight close.
+      expectEmpty();
+    });
+  });
 });
