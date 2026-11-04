@@ -644,9 +644,13 @@ export class AccountingPageComponent {
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
   );
-  /** Waits for the items too, so the full list does not move when they arrive. */
+  /**
+   * Waits for the items and the XP too, so the full list does not move when they arrive: the list
+   * goes back to its first page whenever other movements land, and an XP that came in after the
+   * ledgers took the student off the page they were reading. A failed XP read ends the wait.
+   */
   protected readonly listLoading = computed(
-    () => this.movementsLoading() || this.itemMovements.isLoading(),
+    () => this.movementsLoading() || this.itemMovements.isLoading() || this.xpResource.isLoading(),
   );
   /**
    * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
