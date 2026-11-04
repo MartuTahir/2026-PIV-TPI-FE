@@ -6,6 +6,7 @@ Branch: `fix/community-small-fixes` (from `origin/develop`). Delivery: single PR
 ## Specs
 
 ### C-09. Confusing "access denied" message for an enrolled student
+
 - S1. Dónde (informe C-09): "`/community/moderation` con la cuenta de alumno (redirige a `/community/access-denied`)."
 - S2. Actual: "el mensaje dice "No tenés acceso a esta comunidad. Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad." Pero el alumno sí es parte de la cohorte y sí tiene acceso a la comunidad; solo le falta el permiso de moderación."
 - S3. Sugerencia: "un texto específico para moderación ("Esta sección es solo para el equipo de moderación") y un botón que vuelva a la comunidad, no a "Cursos"."
@@ -13,15 +14,18 @@ Branch: `fix/community-small-fixes` (from `origin/develop`). Delivery: single PR
 - S5. Where: `pages/community-access-denied-page/community-access-denied-page.component.*` (one page for every denial) and the moderation guard (`data-access/community-moderation-access.guard.ts` and the shared `resolveCommunityAccess` in `community-access.guard.ts`) that redirects to `/courses/<cohort>/community/access-denied`. Distinguish the moderation case by a query parameter on the redirect (for example `?reason=moderation`) or equivalent, read by the page.
 
 ### C-15. The tab title becomes "Mis cursos" when the status filter changes
+
 - S6. Dónde (informe C-15): "`/community/moderation`." Pasos: "abrir la bandeja (título "Moderación · Comunidad"); cambiar el filtro "Estado" a "Resueltos" o "Rechazados" sin recargar."
 - S7. Actual: "`document.title` pasa a **"Mis cursos"** (URL `?status=DISMISSED`). Con carga directa de la misma URL el título es correcto, así que la causa es la navegación interna al cambiar un parámetro de query." Reproducido también con la cuenta de moderador al elegir "Resueltos".
 - S8. Nota (informe): "`community.routes.ts` declara la ruta `moderation` sin `title` a propósito (el comentario dice que la página arma sus propias migas), y el título parece fijarse en otro lugar que no se reaplica al cambiar el parámetro." Code facts verified on `origin/develop`: `moderation-page.component.ts` sets the title only in an `effect` that reads the language (`this.pageTitle.setTitle(...)` ~line 488), and the app uses `LocalizedTitleStrategy` (`core/i18n/localized-title.strategy.ts`), which rewrites the title after each navigation from the route titles (falling back to the parent route, "Mis cursos"). Do NOT add a `title` to the route (the comment explains that it would add a misplaced crumb). Reproduce first with a test, then re-apply the page title after each navigation that keeps the page (query param change).
 
 ### C-03. "Reintentar" on a missing thread
+
 - S9. Dónde (informe C-03): "`/community/posts/00000000-0000-0000-0000-000000000000`."
 - S10. Actual: ""No encontramos este hilo" (404 del backend) ofrece **Reintentar**, que no puede tener éxito." Expected: no retry button when the thread does not exist (404); keep it for errors that can succeed on retry (network, 5xx, 503). The code is the callout in `pages/thread-page/thread-page.component.html` (~lines 23-40, `loadErrorKey()`), the retry calls `loadThread()`. Keep an exit action only if one already exists nearby; do not add new texts unless unavoidable.
 
 ### C-21. Two formats for the same file size
+
 - S11. Dónde (informe C-21): "modal "Adjuntar archivos". Un archivo de 8 bytes aparece como `f01.txt 0.0 MB`; en el hilo el mismo archivo aparece como `8 B` (`formatFileSize`). Dos formatos distintos para el mismo dato."
 - S12. The list with `0.0 MB` is drawn by the kit component `generic-file-modal` (`@2026-p4-fe/ui`), used in `ui/post-attachment-upload/post-attachment-upload.component.html` (~line 100). Check whether the kit offers an input, slot or formatter to control the size text. If it does NOT, this item is NOT fixable in the app: do not hack the DOM and do not touch the kit; report it as a kit issue for the codeowners (the user decided: "no subas nada del kit, eso lo hacen los codeowners"). Do not run `npm run ui-kit:issue` either: the user opens it.
 
