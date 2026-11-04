@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 
 import {
@@ -61,7 +62,10 @@ import {
   NodeFeedbackService,
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
-import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  NodeBlockReason,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
   prerequisiteModeOf,
@@ -75,7 +79,7 @@ import {
   type StudentNodeBadge,
 } from '../../../roadmap/domain/node-student-status';
 import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
-import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
+import { entryBlockReasonOf, prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
 import {
   LIVES_POLICY_LABEL,
@@ -134,6 +138,7 @@ export class SectionResourcesContainerComponent {
   private readonly logger = inject(LoggerService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
   private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
@@ -277,16 +282,35 @@ export class SectionResourcesContainerComponent {
     ) {
       return 'blocked';
     }
+    // The backend keeps a completed node as COMPLETED with no reason, so the lives rule is
+    // repeated here with the same gate as the world: a stale read must not let the student into a
+    // challenge they cannot start.
+    if (this.entryRefusalOf()(node)) return 'blocked';
     // The server keeps open a node created before its prerequisites were saved, so the saved
     // rule is checked here too: a node whose prerequisites are pending reads as blocked.
     if (!this.ruleMetOf()(node)) return 'blocked';
     return 'available';
   }
 
+  /** Why a completed challenge cannot be opened again right now; null when it can. */
+  repeatRefusalOf(node: Activity): NodeBlockReason | null {
+    return this.entryRefusalOf()(node);
+  }
+
+  /** Whether the node is a recovery challenge: the only completed one that can be played again. */
+  isRecovery(node: Activity): boolean {
+    return node.livesPolicy === 'RECOVERY';
+  }
+
   /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
   blockedDetail(node: Activity): string {
-    const reason = this.progressNodesById().get(node.id)?.blockReason;
-    if (!reason) return '';
+    const reason =
+      this.progressNodesById().get(node.id)?.blockReason ?? this.entryRefusalOf()(node);
+    return reason ? this.blockReasonLabel(reason) : '';
+  }
+
+  /** The reason a node cannot be entered, in the words the student already knows. */
+  blockReasonLabel(reason: NodeBlockReason): string {
     this.i18n.lang();
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[reason]);
   }
@@ -371,6 +395,14 @@ export class SectionResourcesContainerComponent {
    * Whether a node's saved prerequisites are met by what the student completed. The server may
    * keep a node open anyway (an unlock reached before its rules were set is never reverted).
    */
+  /** Reason the front itself sees for entering a node (lives and saved rules), or null. */
+  private readonly entryRefusalOf = computed(() => {
+    const roadmap = this.store?.roadmap();
+    const progress = this.store?.progress();
+    return (node: Activity): NodeBlockReason | null =>
+      roadmap && progress ? entryBlockReasonOf(roadmap, node, progress) : null;
+  });
+
   private readonly ruleMetOf = computed(() => {
     const connections = this.store?.connections() ?? [];
     const completed = this.completedNodeIds();
@@ -572,19 +604,44 @@ export class SectionResourcesContainerComponent {
     if (!node.challengeId || !unit) return;
     const state = this.studentNodeState(node);
     if (state === 'loading' || state === 'blocked') return;
+    if (state === 'resolved') {
+      const refusal = this.repeatRefusalOf(node);
+      if (refusal) {
+        this.toast.info(this.blockReasonLabel(refusal));
+        return;
+      }
+      // Only a recovery challenge can be played again once it was passed.
+      if (!this.isRecovery(node)) return;
+    }
     this.visits?.openChallenge(this.courseCohortId(), node.id);
     if (this.attempts.canReattach(node.id)) {
       // The student left this node's attempt while it was being created: go straight back to it.
       this.openDirectly(node, unit.id);
       return;
     }
+    if (this.isRecovery(node)) {
+      // The gate names the challenge a recovery node opens (it may be one the student already
+      // passed), so the introduction shows the same statement the attempt will use.
+      this.attempts
+        .challengeOfNode(this.courseCohortId(), node.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(challengeId =>
+          this.navigateToIntro(node, unit.id, challengeId ?? node.challengeId!),
+        );
+      return;
+    }
+    this.navigateToIntro(node, unit.id, node.challengeId);
+  }
+
+  /** Opens the introduction of the challenge the attempt will use, with the node's own settings. */
+  private navigateToIntro(node: Activity, sectionId: string, challengeId: string): void {
     void this.router.navigate(
-      ['/courses', this.courseCohortId(), 'challenges', node.challengeId, 'intro'],
+      ['/courses', this.courseCohortId(), 'challenges', challengeId, 'intro'],
       {
         queryParams: {
           nodeId: node.id,
           nodeType: node.type,
-          sectionId: unit.id,
+          sectionId,
           livesPolicy: node.livesPolicy ?? null,
           // The node's own settings override the challenge for this course/node only. Zero is a
           // real override: it means no free attempts and every attempt pays with a life.

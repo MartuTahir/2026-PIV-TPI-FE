@@ -25,6 +25,7 @@ import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-
 import {
   AttemptNodeType,
   OpenAttemptCommand,
+  attemptKindOf,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
@@ -167,11 +168,13 @@ export class ChallengeIntroPageComponent {
   );
 
   /**
-   * No attempt left. That hard limit exists only for an exam, which never risks a life and cannot
-   * pay for one: a normal attempt past its free ones is always admitted and stakes a life.
+   * No attempt left. The Motor caps a series at `1 + retries` for both a normal challenge and an
+   * exam, so both stop offering the attempt once the budget is spent. A recovery or LLM node is
+   * not numbered and never exhausts.
    */
   readonly exhausted = computed(() => {
-    if (!this.isExam()) return false;
+    const kind = attemptKindOf(this.livesPolicyKind(), this.isExam());
+    if (kind !== 'NORMAL' && kind !== 'EXAM') return false;
     const retries = this.effectiveRetries();
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
     if (!this.historyReady() || this.running() || retries === null) return false;
@@ -182,12 +185,20 @@ export class ChallengeIntroPageComponent {
     }
     const left = this.ownChallenge()?.attemptsLeft;
     if (left !== null && left !== undefined) return left <= 0;
-    // An exam never pays with a life, so it keeps one attempt per retry plus the first one.
+    // Without attemptsLeft, the series keeps one attempt per retry plus the first one.
     return this.attemptsUsed() >= retries + 1;
   });
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
   readonly isExam = computed(() => this.nodeType() === 'boss');
+
+  /** Lives policy of the node, when the route carries a known one. */
+  private readonly livesPolicyKind = computed<LivesPolicy | undefined>(() => {
+    const policy = this.livesPolicy();
+    return (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
+      ? (policy as LivesPolicy)
+      : undefined;
+  });
 
   /**
    * Content type the attempt opens with. A challenge node carries it; an exam node does not, so it
@@ -326,7 +337,6 @@ export class ChallengeIntroPageComponent {
     // askedEntry there would orphan the question — its command would never match this
     // page's, the modal would not open and the leaving cancel could not drop it.
     if (this.entryLocked()) return;
-    const policy = this.livesPolicy();
     const sectionId = this.sectionId();
     const itemsAllowed = this.data()?.itemsAllowed;
     const command: OpenAttemptCommand = {
@@ -335,9 +345,7 @@ export class ChallengeIntroPageComponent {
       challengeId,
       nodeType,
       sectionId,
-      livesPolicy: (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
-        ? (policy as LivesPolicy)
-        : undefined,
+      livesPolicy: this.livesPolicyKind(),
       ...(this.isExam() ? { isExam: true } : {}),
       ...nodeItemEffects(this.itemEffects()),
       // The intro is on screen: the entry question does not read it again.

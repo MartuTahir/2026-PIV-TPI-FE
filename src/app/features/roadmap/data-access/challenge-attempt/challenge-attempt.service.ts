@@ -452,11 +452,9 @@ export class ChallengeAttemptService {
               // could create a second attempt on top of one that did exist.
               const status = httpStatusOf(error);
               const refused = status !== null && status >= 400 && status < 500;
-              const fallback = refused
-                ? this.fallbackChallengeOf(command, challengeId, eligibility)
-                : null;
+              const fallback = refused ? this.fallbackChallengeOf(command, challengeId) : null;
               if (!fallback) return throwError(() => error);
-              // The Motor refused the rotated challenge: the roadmap's own link is the way in.
+              // The Motor refused the challenge the gate named: the roadmap's own link is the way in.
               if (this.pending) this.pending.challengeId = fallback;
               if (practical) this.followChallenge(command, fallback);
               this.request = { challengeId: fallback, payload, entryItems };
@@ -758,31 +756,25 @@ export class ChallengeAttemptService {
   }
 
   /**
-   * Challenge the attempt opens. A recovery node rotates its challenge on the client while the
-   * roadmap does not resolve it per student, so the command wins over the link the gate reports;
-   * every other node keeps the gate's answer, which is the node's own challenge.
+   * Challenge the attempt opens. The gate is authoritative: for a recovery node it names a
+   * challenge from the course pool (the student may have already passed the one the node links),
+   * and for every other node it is the node's own challenge. The command's id is only the fallback
+   * for a gate that reports none.
    */
   private challengeToOpen(
     command: OpenAttemptCommand,
     eligibility: ChallengeEligibility | null | undefined,
   ): string {
-    if (command.livesPolicy === 'RECOVERY') return command.challengeId;
     return eligibility?.challengeId ?? command.challengeId;
   }
 
   /**
    * Challenge to retry with when starting failed.
-   * @returns the roadmap's own challenge of the node when a recovery node tried another one;
-   *          `null` when this attempt has nothing to fall back to (the error stands)
+   * @returns the roadmap's own challenge of the node when the gate named another one; `null` when
+   *          this attempt has nothing to fall back to (the error stands)
    */
-  private fallbackChallengeOf(
-    command: OpenAttemptCommand,
-    tried: string,
-    eligibility: ChallengeEligibility | null | undefined,
-  ): string | null {
-    if (command.livesPolicy !== 'RECOVERY') return null;
-    const own = eligibility?.challengeId;
-    return own && own !== tried ? own : null;
+  private fallbackChallengeOf(command: OpenAttemptCommand, tried: string): string | null {
+    return command.challengeId !== tried ? command.challengeId : null;
   }
 
   /**
@@ -853,6 +845,19 @@ export class ChallengeAttemptService {
       });
     }
     return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
+  }
+
+  /**
+   * Challenge the gate names for a node, so a screen can show the same one the attempt will open
+   * (a recovery node may name a challenge other than the node's own). Null when the gate cannot be
+   * consulted, so the caller keeps the node's challenge.
+   * @param courseId course-cohort the node belongs to
+   * @param nodeId node whose entry is being prepared
+   */
+  challengeOfNode(courseId: string, nodeId: string): Observable<string | null> {
+    return this.evaluateGate(courseId, nodeId).pipe(
+      map(eligibility => eligibility?.challengeId ?? null),
+    );
   }
 
   /**

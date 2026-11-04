@@ -591,7 +591,7 @@ describe('SectionResourcesContainerComponent', () => {
       expect(chip?.getAttribute('aria-label')).toContain('Completado');
     });
 
-    it('shows a completed challenge as text, and its repeat action goes through the introduction', () => {
+    it('shows a completed challenge as text, without offering to repeat it', () => {
       prepareNode(true);
       const host = fixture.nativeElement as HTMLElement;
       const attempts = TestBed.inject(ChallengeAttemptService);
@@ -607,26 +607,12 @@ describe('SectionResourcesContainerComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/attempts']);
       expect(attempts.open).not.toHaveBeenCalled();
 
-      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
-        .find(button => button.textContent?.includes('Repetir'))
-        ?.click();
-      expect(navigate).toHaveBeenCalledWith(
+      // A passed normal challenge cannot be played again: no repeat action reaches the intro.
+      expect(host.textContent).not.toContain('Repetir');
+      expect(navigate).not.toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
-        {
-          queryParams: {
-            nodeId: passedNode.id,
-            nodeType: passedNode.type,
-            sectionId: 'unit-1',
-            livesPolicy: null,
-            nodeAllowedRetries: null,
-            nodeTimeLimitMinutes: null,
-            nodeUsesAi: null,
-            nodeAiRoles: null,
-            nodeDifficulty: null,
-          },
-        },
+        expect.anything(),
       );
-      expect(attempts.open).not.toHaveBeenCalled();
     });
 
     it('sends the item effects the node allows to the introduction', () => {

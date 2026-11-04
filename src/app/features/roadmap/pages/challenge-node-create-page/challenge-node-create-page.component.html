@@ -269,7 +269,6 @@
                       [(settings)]="form.settings"
                       [(approvalThreshold)]="form.approvalThreshold"
                       [(retries)]="form.retries"
-                      [context]="rulesContext()"
                       [retryChoices]="retryChoices()"
                       [timeLimitMax]="timeLimitMax"
                       [itemsField]="false"
@@ -280,8 +279,6 @@
                         approvalThreshold: form.approvalThresholdError(),
                         retries: form.retriesError(),
                       }"
-                      [xpUnavailable]="xpUnavailable()"
-                      (xpRetry)="retryXpParameters()"
                       [aiPermission]="aiPermission()"
                       [aiHidden]="aiHidden()"
                       [(aiEvaluator)]="form.aiEvaluator"
@@ -904,17 +901,19 @@
                         }
                       </div>
                       <!-- The reward on its own line, larger: the coin sprite does not sit with line icons. -->
-                      <div class="cn-reward">
-                        <span class="cn-reward-label">
-                          {{ 'challengeNodeCreate.review.coins' | t }}
-                        </span>
-                        <generic-coin-counter
-                          [count]="reviewCoins()"
-                          size="md"
-                          [coinsLabel]="'challengeNodeCreate.review.coins' | t"
-                          [unitLabel]="'challengeNodeCreate.review.coinsUnit' | t"
-                        />
-                      </div>
+                      @if (reviewCoins() !== null) {
+                        <div class="cn-reward">
+                          <span class="cn-reward-label">
+                            {{ 'challengeNodeCreate.review.coins' | t }}
+                          </span>
+                          <generic-coin-counter
+                            [count]="reviewCoins() ?? 0"
+                            size="md"
+                            [coinsLabel]="'challengeNodeCreate.review.coins' | t"
+                            [unitLabel]="'challengeNodeCreate.review.coinsUnit' | t"
+                          />
+                        </div>
+                      }
                       <generic-data-list [items]="reviewChallenge()" [columns]="2">
                         <ng-template genericDataValue="items">
                           @if (reviewItems().length) {
