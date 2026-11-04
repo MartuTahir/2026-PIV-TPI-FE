@@ -79,12 +79,16 @@ export class IngestionMonitorService {
 
   /** Deletes an accepted event by id. */
   deleteEvent(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${BASE}/history/${encodeURIComponent(id)}`);
+    return this.httpService.delete<void>(`${BASE}/history/${encodeURIComponent(id)}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Deletes an ingestion failure by id. */
   deleteFailure(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${BASE}/failures/${encodeURIComponent(id)}`);
+    return this.httpService.delete<void>(`${BASE}/failures/${encodeURIComponent(id)}`, {
+      context: skipErrorToast(),
+    });
   }
 }
 
