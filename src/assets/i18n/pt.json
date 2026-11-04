@@ -11439,6 +11439,10 @@
         "enforcementDateBeforeEffectiveFrom": "O prazo para aceitação não pode ser anterior à data de publicação.",
         "enforcementDateRequired": "Indique o prazo para aceitar.",
         "enforcementDateOutOfRange": "O prazo para aceitação é inválido ou muito distante da data de publicação."
+      },
+      "toasts": {
+        "draftDeleted": "Rascunho excluído.",
+        "scheduleCancelled": "Programação cancelada: a versão voltou a ser rascunho."
       }
     },
     "userCreate": {

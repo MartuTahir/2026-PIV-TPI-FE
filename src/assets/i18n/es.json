@@ -11439,6 +11439,10 @@
         "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
         "enforcementDateRequired": "Indicá la fecha límite para aceptar.",
         "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
+      },
+      "toasts": {
+        "draftDeleted": "Borrador eliminado.",
+        "scheduleCancelled": "Programación cancelada: la versión volvió a borrador."
       }
     },
     "userCreate": {
