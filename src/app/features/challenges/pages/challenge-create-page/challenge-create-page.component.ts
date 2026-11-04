@@ -933,6 +933,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
 
+    const sent = this.form.sentValues();
+    const challengeId = this.activeChallengeId();
+    if (challengeId) {
+      this.saveExistingChallenge(challengeId, sent);
+      return;
+    }
+
     const request = this.form.createRequest(this.llmAllowedToSend());
     // A theoretical challenge belongs to the URL's course in Motor; practical ones keep their own flow.
     const cohortId = this.courseCohortId();
@@ -940,13 +947,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       request.type === 'THEORETICAL' && cohortId
         ? { ...request, courseCohortId: cohortId }
         : request;
-
-    const sent = this.form.sentValues();
-    const challengeId = this.activeChallengeId();
-    if (challengeId) {
-      this.saveExistingChallenge(challengeId, sent);
-      return;
-    }
 
     this.submitting.set(true);
     const destination = this.practicalDestination();
