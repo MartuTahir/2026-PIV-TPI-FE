@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -217,6 +218,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
         [destructive]="true"
         (confirmed)="confirmDeleteContent()"
         (cancelled)="contentToDelete.set(null)"
+      />
+
+      <!-- Leaving with changes not saved drops them: asked before any navigation (guard). -->
+      <generic-confirm-modal
+        destructive
+        [open]="confirmingLeave()"
+        [title]="'courses.sectionSettings.leave.title' | t"
+        [message]="'courses.sectionSettings.leave.message' | t"
+        [confirmLabel]="'courses.sectionSettings.leave.confirm' | t"
+        [cancelLabel]="'courses.sectionSettings.leave.stay' | t"
+        (confirmed)="answerLeave(true)"
+        (cancelled)="answerLeave(false)"
       />
     </section>
   `,
@@ -456,6 +469,31 @@ export class SectionSettingsPageComponent {
       : settingsErrorMessage(error, this.i18n);
   });
 
+  /** The form, to know whether it holds changes not saved yet. */
+  private readonly editor = viewChild(SectionSettingsEditorComponent);
+  /** Whether the leave confirmation is open, holding a navigation back until it is answered. */
+  readonly confirmingLeave = signal(false);
+  private resolveLeave: ((leave: boolean) => void) | null = null;
+  private leavingSaved = false;
+
+  /**
+   * Route guard (`unsavedChangesGuard`): leaving with changes not saved asks first, whatever starts
+   * the navigation (the sidebar, a breadcrumb, Back). The router waits for the answer.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.leavingSaved || !this.editor()?.hasChanges()) return true;
+    this.resolveLeave?.(false);
+    this.confirmingLeave.set(true);
+    return new Promise(resolve => (this.resolveLeave = resolve));
+  }
+
+  /** Answers the leave confirmation:  goes on with the navigation,  stays. */
+  answerLeave(leave: boolean): void {
+    this.confirmingLeave.set(false);
+    this.resolveLeave?.(leave);
+    this.resolveLeave = null;
+  }
+
   save(value: SectionEditorValue): void {
     const section = this.section();
     if (!section || !this.canWrite() || this.isSaving()) return;
@@ -488,6 +526,8 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.sectionsService.invalidateListingCache();
+          // Saved: the changes are kept, so going back asks nothing.
+          this.leavingSaved = true;
           this.goBack();
         },
         error: (error: unknown) => this.saveError.set(settingsErrorMessage(error, this.i18n)),

@@ -18791,6 +18791,12 @@
         "contentForbidden": "You don't have permission to manage resources in this section.",
         "contentInvalid": "The resource isn't valid. Check its data and try again.",
         "contentGeneric": "Couldn't publish the resource."
+      },
+      "leave": {
+        "title": "Leave without saving the changes?",
+        "message": "You have unsaved changes in the section settings. If you leave now, they are lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "sectionForm": {

@@ -18791,6 +18791,12 @@
         "contentForbidden": "Você não tem permissão para gerenciar recursos nesta seção.",
         "contentInvalid": "O recurso não é válido. Verifique seus dados e tente novamente.",
         "contentGeneric": "Não foi possível publicar o recurso."
+      },
+      "leave": {
+        "title": "Sair sem salvar as alterações?",
+        "message": "Você tem alterações não salvas nas configurações da seção. Se sair agora, elas serão perdidas.",
+        "stay": "Continuar editando",
+        "confirm": "Sair sem salvar"
       }
     },
     "sectionForm": {

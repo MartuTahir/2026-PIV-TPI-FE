@@ -157,6 +157,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
+        // Changes not saved are lost on leaving: the page asks first.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/section-settings-page/section-settings-page.component').then(
             m => m.SectionSettingsPageComponent,
