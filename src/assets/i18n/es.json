@@ -16126,7 +16126,8 @@
         "resume": "Registro pendiente"
       },
       "errors": {
-        "loadFailed": "No se pudieron obtener las invitaciones del curso."
+        "loadFailed": "No se pudieron obtener las invitaciones del curso.",
+        "summaryFailed": "No pudimos cargar el resumen de invitaciones. La lista de abajo está al día; probá de nuevo para ver los totales."
       },
       "actions": {
         "sendSuccessTitle": "Invitaciones enviadas",
