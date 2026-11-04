@@ -95,6 +95,7 @@ import {
   type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../utils/challenge-authoring-destination.util';
+import { readChallengeFromState } from '../../utils/challenge-navigation.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -1317,28 +1318,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.settings.set({ ...CREATE_SETTINGS });
     this.aiEvaluator.set(false);
   }
-}
-
-function readChallengeFromState(
-  state: unknown,
-  challengeId: string | undefined,
-): Challenge | undefined {
-  if (typeof state !== 'object' || state === null || !challengeId) return undefined;
-  const candidate = (state as Record<string, unknown>)['challenge'];
-  if (typeof candidate !== 'object' || candidate === null) return undefined;
-  const challenge = candidate as Record<string, unknown>;
-  if (
-    challenge['id'] !== challengeId ||
-    typeof challenge['title'] !== 'string' ||
-    (challenge['type'] !== 'PRACTICAL' && challenge['type'] !== 'THEORETICAL') ||
-    !['BASIC', 'MEDIUM', 'ADVANCED'].includes(String(challenge['difficulty'])) ||
-    typeof challenge['retries'] !== 'number' ||
-    typeof challenge['approvalThreshold'] !== 'number' ||
-    typeof challenge['currentVersion'] !== 'number'
-  ) {
-    return undefined;
-  }
-  return candidate as Challenge;
 }
 
 function hasOpeningDate(challenge: Challenge | undefined): boolean {
