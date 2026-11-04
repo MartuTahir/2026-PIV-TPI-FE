@@ -631,6 +631,61 @@ describe('CourseImportOrchestrator', () => {
     });
   });
 
+  it('reads the section refs verbatim, so a_b and aB are different sections', () => {
+    const section = (ref: string, materialRef: string) => ({
+      ref,
+      name: `Seccion ${ref}`,
+      isVisible: true,
+      materials: [
+        {
+          ref: materialRef,
+          type: 'GITHUB_REPO' as const,
+          title: `Repo ${materialRef}`,
+          url: `https://github.com/a/${materialRef}`,
+        },
+      ],
+      quizzes: [],
+      pendingFiles: [],
+    });
+    const doc: CourseImportDocument = {
+      ...MATERIAL_DOC,
+      units: [
+        {
+          ...MATERIAL_DOC.units[0],
+          sections: [section('a_b', 'g1'), section('aB', 'g2')],
+        },
+      ],
+    };
+    collect(orchestrator.start(createRequestFor(doc)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/course/course-imports') {
+        const payload = (request.body as { payload: CourseImportPayload }).payload;
+        return ok(
+          importResponse(pendingSteps(buildExpectedSteps(documentOfPayload(payload))), {
+            payload,
+            sectionIds: { u1: 'cs-u1', a_b: 'cs-snake', aB: 'cs-camel' },
+          }),
+        );
+      }
+      return happyRoute(request);
+    });
+
+    const sectionsByTitle = new Map(
+      log
+        .filter(entry => entry.line.endsWith(`/course-cohorts/${COHORT_ID}/contents`))
+        .map(entry => {
+          const body = entry.body as { title: string; courseSectionId: string };
+          return [body.title, body.courseSectionId] as const;
+        }),
+    );
+    expect(sectionsByTitle).toEqual(
+      new Map([
+        ['Repo g1', 'cs-snake'],
+        ['Repo g2', 'cs-camel'],
+      ]),
+    );
+  });
+
   it('reports a 409 on the first attempt of a GitHub material as a failed step', () => {
     const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
     serve(request => {

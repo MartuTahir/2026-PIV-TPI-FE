@@ -21,7 +21,6 @@ import {
 } from 'rxjs';
 
 import { errorCode, errorDetail, errorStatus } from '../../../../core/http';
-import { snakeToCamel } from '../../../../core/utils/case-converter.util';
 import type {
   BackendRoadmapResponse,
   BackendSectionResponse,
@@ -347,13 +346,13 @@ function attempt<T>(request: () => Observable<T>): Observable<Attempt<T>> {
   );
 }
 
-/** Reads a ref from a map keyed by ref; the global case converter may have camel-cased the key. */
+/** Reads a ref from a map keyed by ref, verbatim: the case converter keeps those keys as sent. */
 function refValue(
   record: Readonly<Partial<Record<string, string>>>,
   ref: string | undefined,
 ): string | undefined {
   if (ref === undefined) return undefined;
-  return record[ref] ?? record[snakeToCamel(ref)];
+  return record[ref];
 }
 
 function flattenRoadmapSections(
