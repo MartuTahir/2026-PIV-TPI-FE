@@ -253,7 +253,12 @@ describe('ComposeQuizPageComponent', () => {
         {
           provide: ItemCategoryService,
           useValue: {
-            categories: { value: () => courseCategories(), hasValue: (): boolean => true },
+            categories: {
+              value: () => courseCategories(),
+              hasValue: (): boolean => true,
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+            },
             useCourse: vi.fn(),
           },
         },
@@ -468,22 +473,53 @@ describe('ComposeQuizPageComponent', () => {
         );
     });
 
-    it('drops the error of the category form when the form closes', () => {
-      page.categoryFormOpen.set(true);
+    it('opens the panel of the categories from the bank drawer', () => {
       page.bankOpen.set(true);
-      page.categoryError.set('Ya existe.');
-      fixture.detectChanges();
-      expect(page.categoryError()).toBe('Ya existe.');
-
-      page.categoryFormOpen.set(false);
       fixture.detectChanges();
 
-      expect(page.categoryError()).toBe('');
+      expect(page.categoriesOpen()).toBe(false);
+      page.categoriesOpen.set(true);
+      fixture.detectChanges();
+
+      expect(page.categoriesOpen()).toBe(true);
       http
         .match(candidate => candidate.url === bankEndpoint)
         .forEach(read =>
           read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
         );
+    });
+
+    /** Writes one question into the bank from the drawer with the categories given, and returns its request. */
+    async function createInBankWith(categoryIds: number[]): Promise<{ categoryIds?: number[] }> {
+      await start();
+      page.bankOpen.set(true);
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categorías.');
+      editorForm().openInstructions.set('Justificá.');
+      page.bankCategoryIds.set(categoryIds);
+      page.confirmEditor();
+      fixture.detectChanges();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+      return createItem.mock.calls[0][0] as { categoryIds?: number[] };
+    }
+
+    it('HU110 - creates the question in the categories chosen and empties the choice for the next', async () => {
+      const request = await createInBankWith([7, 8]);
+
+      expect(request.categoryIds).toEqual([7, 8]);
+      expect(page.bankCategoryIds()).toEqual([]);
+    });
+
+    it('HU110 - creates the question without a category when none is chosen', async () => {
+      const request = await createInBankWith([]);
+
+      expect(request.categoryIds).toBeUndefined();
     });
 
     it('creates the question in the bank at once and adds it to the quiz, drawer still open', async () => {

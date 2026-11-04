@@ -92,20 +92,13 @@ describe('QuizBankPanelComponent', () => {
     expect(create).toHaveBeenCalledOnce();
   });
 
-  it('opens the form of a category and sends its trimmed name', () => {
-    const createCategory = vi.fn();
-    panel.createCategory.subscribe(createCategory);
-    expect(element.querySelector('.category-form')).toBeNull();
+  it('asks to open the panel of the categories, where they are created', () => {
+    const manageCategories = vi.fn();
+    panel.manageCategories.subscribe(manageCategories);
 
     buttonByText('Crear categoría')?.click();
-    fixture.detectChanges();
-    expect(element.querySelector('.category-form')).not.toBeNull();
 
-    panel.categoryName.set('  Signals  ');
-    fixture.detectChanges();
-    buttonByText('Agregar')?.click();
-
-    expect(createCategory).toHaveBeenCalledWith('Signals');
+    expect(manageCategories).toHaveBeenCalledOnce();
   });
 
   it('shows the questions being created and the one that failed', () => {

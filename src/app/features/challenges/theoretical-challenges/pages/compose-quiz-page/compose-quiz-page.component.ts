@@ -145,13 +145,13 @@ import {
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import {
   ALL_CATEGORIES,
-  CATEGORY_READ_ONLY_KEY,
   UNCATEGORIZED,
   hasParent,
   categoryRows,
-  isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { ItemCategoriesDrawerComponent } from '../item-categories-drawer/item-categories-drawer.component';
+import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
@@ -360,6 +360,8 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericIconButton,
     GenericConfirmModal,
     GenericInput,
+    ItemCategoriesDrawerComponent,
+    ItemCategoryPickerComponent,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
@@ -650,11 +652,14 @@ export class ComposeQuizPageComponent {
   readonly bankFailed = signal<{ request: TheoryItemRequest; fieldErrors: FieldErrors } | null>(
     null,
   );
-  /** The form of a new category in the drawer. */
-  readonly categoryFormOpen = signal(false);
-  readonly categoryName = signal('');
-  readonly categoryBusy = signal(false);
-  readonly categoryError = signal('');
+  /** The side panel of the categories of the course is open. */
+  readonly categoriesOpen = signal(false);
+  /** The categories of the course, for the question being written into the bank. */
+  readonly courseCategories = computed(() =>
+    this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
+  );
+  /** The categories chosen for the question being written into the bank; none is fine. */
+  readonly bankCategoryIds = signal<number[]>([]);
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
@@ -1295,10 +1300,6 @@ export class ComposeQuizPageComponent {
       if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
     });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
-    // A category error belongs to the form that showed it: closing the form or the drawer drops it.
-    effect(() => {
-      if (!this.categoryFormOpen() || !this.bankOpen()) this.categoryError.set('');
-    });
     effect(() => {
       this.i18n.lang();
       // Embedded, the page that holds it names the tab; otherwise the real title when the
@@ -1413,28 +1414,6 @@ export class ComposeQuizPageComponent {
   /** A new question from the bank drawer: the editor opens over it, and the drawer stays. */
   createFromBank(): void {
     this.openEditor({ key: null, type: null, visited: [], fieldErrors: {}, intoBank: true });
-  }
-
-  /** Creates a category of the professor from the bank drawer, keeping the drawer open. */
-  createCategory(name: string): void {
-    this.categoryError.set('');
-    this.categoryBusy.set(true);
-    this.categoryService.create(name).subscribe({
-      next: () => {
-        this.categoryBusy.set(false);
-        this.categoryName.set('');
-        this.categoryFormOpen.set(false);
-      },
-      error: (error: unknown) => {
-        this.categoryBusy.set(false);
-        this.categoryError.set(
-          (isCategoryReadOnly(error) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
-            parseBackendError(this.i18n, error).fieldErrors['name'] ??
-            errorCodeMessage(error, this.i18n) ??
-            this.i18n.t('theoryBankUi.categories.saveFailed'),
-        );
-      },
-    });
   }
 
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */
@@ -1788,7 +1767,9 @@ export class ComposeQuizPageComponent {
         this.editorProblems.set([this.i18n.t('myQuiz.save.needsCourse')]);
         return;
       }
-      this.createInBank(request, cohortId);
+      const categoryIds = this.bankCategoryIds();
+      this.createInBank(categoryIds.length > 0 ? { ...request, categoryIds } : request, cohortId);
+      this.bankCategoryIds.set([]);
       // The editor stays on screen, blank, for the next question: the bank is not shown again.
       this.openEditor({
         key: null,
@@ -1830,6 +1811,7 @@ export class ComposeQuizPageComponent {
     if (!failed) return;
     this.bankFailed.set(null);
     this.bankCreateError.set('');
+    this.bankCategoryIds.set(failed.request.categoryIds ?? []);
     this.openEditor({
       key: null,
       type: failed.request.type,
@@ -1878,6 +1860,7 @@ export class ComposeQuizPageComponent {
   }
 
   closeEditor(): void {
+    this.bankCategoryIds.set([]);
     this.editor.set(null);
     this.editorProblems.set([]);
     this.editorDiscardPending.set(false);
