@@ -185,7 +185,8 @@ const isQuiet = (view: QuestionView): boolean =>
           [level]="2"
           [loading]="detail.isLoading() && !detail.value()"
         />
-        @if (detail.error()) {
+        <!-- A retry keeps the old error until it settles: it waits under the page loading. -->
+        @if (detail.error() && !detail.isLoading()) {
           <generic-empty-state
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.detailErrorDescription' | t"
