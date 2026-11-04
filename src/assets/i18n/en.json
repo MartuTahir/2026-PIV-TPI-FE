@@ -7133,7 +7133,7 @@
       },
       "clearFilters": "Clear filters",
       "stats": {
-        "myBids": "{{ count }} participating",
+        "reservedInBids": "{{ amount }} held in bids",
         "closingSoon": "{{ count }} closing soon"
       },
       "filtersAria": "Auction filters",
