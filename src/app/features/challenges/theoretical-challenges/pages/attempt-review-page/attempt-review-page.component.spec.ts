@@ -119,6 +119,41 @@ describe('AttemptReviewPageComponent', () => {
     });
   });
 
+  describe('embedded in the result tabs of the attempt', () => {
+    const renderEmbedded = (embedded: boolean): void => {
+      fixture = TestBed.createComponent(AttemptReviewPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.componentRef.setInput('embedded', embedded);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('has its own back link and title when it is the page', () => {
+      renderEmbedded(false);
+
+      expect(root().querySelector('app-back-link')).not.toBeNull();
+      expect(root().querySelector('generic-title')).not.toBeNull();
+    });
+
+    it('drops the back link and the title, and keeps the questions', () => {
+      renderEmbedded(true);
+
+      expect(root().querySelector('app-back-link')).toBeNull();
+      expect(root().querySelector('generic-title')).toBeNull();
+      expect(root().querySelectorAll('li.question').length).toBeGreaterThan(0);
+    });
+
+    it('is not a second main landmark, and the region it becomes has a name', () => {
+      renderEmbedded(true);
+
+      const region = root().querySelector('main');
+      expect(region?.getAttribute('role')).toBe('region');
+      expect(region?.getAttribute('aria-label')).toBeTruthy();
+    });
+  });
+
   it('shows the code a question asked about, as a code block', () => {
     service.load.mockReturnValue(
       of({

@@ -817,7 +817,8 @@
         "description": "Consultá los archivos que enviaste y los datos de ejecución disponibles. Este código corresponde a la entrega guardada, no a cambios posteriores del espacio de trabajo."
       },
       "openReview": "Ver devolución",
-      "openTechnical": "Ver tu entrega",
+      "openTechnical": "Ver revisión",
+      "openSubmission": "Ver tu entrega",
       "markNotice": "Hay una marca docente para consultar",
       "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
       "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",
@@ -9367,6 +9368,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Recompensa",
+        "review": "Revisión"
+      },
       "monitoring": {
         "title": "Monitoreo activo",
         "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
@@ -25799,6 +25804,11 @@
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",
+    "no_lives_reserved": "Tenés {{ lives }}, pero {{ reserved }}",
+    "no_lives_reserved_lives_one": "{{ count }} vida",
+    "no_lives_reserved_lives_other": "{{ count }} vidas",
+    "no_lives_reserved_held_one": "{{ count }} está reservada por un intento que espera corrección",
+    "no_lives_reserved_held_other": "{{ count }} están reservadas por intentos que esperan corrección",
     "course_archived": "El curso está archivado",
     "not_enrolled": "No estás inscripto en este curso",
     "group_restricted": "Tu comisión todavía no puede entrar a este desafío",
@@ -26685,6 +26695,8 @@
       "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "hm": "{{ hours }} h {{ minutes }} min",
+        "m": "{{ minutes }} min",
         "ms": "{{ minutes }} min {{ seconds }} s",
         "s": "{{ seconds }} s"
       }
@@ -26694,8 +26706,11 @@
       "correcting": "Corrigiendo tu entrega…",
       "settling": "Calculando tus monedas y tus vidas…",
       "coinsLabel": "Monedas ganadas",
+      "coinBoost": "Potenciador de monedas (×{{ multiplier }}): +{{ bonus }} monedas",
       "livesLabel": "Vidas",
       "xpLabel": "XP adquirido",
+      "xpBase": "Por la nota",
+      "xpBreakdown": "De dónde sale tu XP",
       "adjusted": "Ajuste por cambio de nota",
       "coins": {
         "none": "No sumaste monedas en este intento.",
@@ -33497,7 +33512,9 @@
       "aiEvaluatorReason": {
         "theoretical": "En teóricos la IA solo sugiere la corrección de respuestas abiertas.",
         "inlinePractical": "La nota con IA solo está disponible en prácticos de repositorio.",
-        "manual": "Con corrección manual no se usa la nota con IA."
+        "manual": "Con corrección manual no se usa la nota con IA.",
+        "planLoading": "Cargando la configuración del evaluador…",
+        "planUnavailable": "No pudimos cargar la configuración del evaluador. Volvé a abrir la pantalla para reintentar."
       },
       "roundingOption": {
         "HALF_UP": "Mitad hacia arriba",

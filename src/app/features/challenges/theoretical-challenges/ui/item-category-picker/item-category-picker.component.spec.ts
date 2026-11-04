@@ -158,28 +158,4 @@ describe('ItemCategoryPickerComponent', () => {
       expect(pressed.sort()).toEqual(['Java', 'Java › Teoría']);
     });
   });
-
-  describe('with subcategories', () => {
-    const tree = (): ItemCategory[] => [
-      { id: 1, name: 'Java', itemCount: 3, parentId: null },
-      { id: 2, name: 'SQL', itemCount: 1, parentId: null },
-      { id: 3, name: 'Teoría', itemCount: 2, parentId: 2 },
-      { id: 4, name: 'Teoría', itemCount: 1, parentId: 1 },
-    ];
-
-    it('groups each subcategory under its parent and names the parent', () => {
-      const host = render(tree());
-
-      expect(chips(host)).toEqual(['Java', 'Java › Teoría', 'SQL', 'SQL › Teoría']);
-    });
-
-    it('lets choose a parent and a subcategory, and tells two equal names apart', () => {
-      const host = render(tree(), [4, 1]);
-      const pressed = Array.from(host.querySelectorAll('generic-filter-chips button'))
-        .filter(chip => chip.getAttribute('aria-pressed') === 'true')
-        .map(chip => (chip.textContent ?? '').trim());
-
-      expect(pressed.sort()).toEqual(['Java', 'Java › Teoría']);
-    });
-  });
 });

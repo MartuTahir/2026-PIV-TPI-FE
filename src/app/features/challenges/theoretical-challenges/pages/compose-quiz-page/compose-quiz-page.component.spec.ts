@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -6,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -305,6 +306,75 @@ describe('ComposeQuizPageComponent', () => {
     fixture.detectChanges();
     return requests;
   }
+
+  it('names the page with the challenge title handed over, or the screen name without one', async () => {
+    fixture.componentRef.setInput('challengeId', 'handover-1');
+    // The page reads its course when it opens (HU123): unanswered, the app never settles.
+    await answerCourse();
+
+    // No hand-over (direct visit or refresh): the screen keeps its own name.
+    expect(page.headingTitle()).toBe('Mi cuestionario');
+
+    const location = TestBed.inject(Location);
+    const getState = vi.spyOn(location, 'getState').mockReturnValue({
+      challenge: {
+        id: 'handover-2',
+        title: 'Paradigmas de programación',
+        type: 'THEORETICAL',
+        difficulty: 'MEDIUM',
+        retries: 3,
+        approvalThreshold: 70,
+        currentVersion: 1,
+      },
+    });
+    try {
+      fixture.componentRef.setInput('challengeId', 'handover-2');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(page.headingTitle()).toBe('Paradigmas de programación');
+      expect(element.textContent).toContain('Paradigmas de programación');
+      expect(TestBed.inject(Title).getTitle()).toBe('Paradigmas de programación');
+    } finally {
+      getState.mockRestore();
+    }
+  });
+
+  it('reads the hand-over again when a new one reaches the same challenge id', async () => {
+    fixture.componentRef.setInput('challengeId', 'handover-1');
+    await answerCourse();
+    expect(page.headingTitle()).toBe('Mi cuestionario');
+
+    // The same challenge, handed over again with a different title: the navigation replaces the
+    // router state, and the heading must follow it instead of keeping the previous reading.
+    await router.navigate(['/challenges/theoretical/quizzes'], {
+      state: {
+        challenge: {
+          id: 'handover-1',
+          title: 'Paradigmas de programación',
+          type: 'THEORETICAL',
+          difficulty: 'MEDIUM',
+          retries: 3,
+          approvalThreshold: 70,
+          currentVersion: 1,
+        },
+      },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.headingTitle()).toBe('Paradigmas de programación');
+  });
+
+  it('leaves the composer through the bar when the professor asks to exit', () => {
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    element.querySelector<HTMLButtonElement>('.exit-button button')!.click();
+
+    // Without a challenge to go back to, the way out is the course that opened the composer.
+    expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${courseCohortId}/general`);
+  });
 
   /** The page reads the course it composes for once, to offer the AI quiz only where the course allows AI. */
   function answerPageCourse(): void {
@@ -2673,6 +2743,16 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editLoad()).toBe('ready');
       expect(page.selected()).toEqual([]);
+    });
+
+    it('refuses to edit a quiz the teacher may not touch instead of offering a retry', async () => {
+      loadForEdit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+      await startEditing();
+
+      expect(page.editLoad()).toBe('forbidden');
+      expect(element.textContent).toContain('No podés editar este desafío');
+      expect(element.querySelector('.workspace')).toBeNull();
     });
 
     it('saves by replacing the quiz, sending back what the composer cannot change', async () => {
