@@ -660,7 +660,12 @@
                           }
                         </div>
                         <div class="cn-tech-kind">
-                          @if (row.kind === 'dual' && row.picked && offersFunctionChoice()) {
+                          @if (
+                            row.kind === 'dual' &&
+                            row.picked &&
+                            offersFunctionChoice() &&
+                            !row.inline
+                          ) {
                             <generic-segmented
                               size="sm"
                               [label]="'technologySelector.function.label' | t"
@@ -669,7 +674,11 @@
                               (valueChange)="chooseFunction($event)"
                             />
                           } @else {
-                            <generic-badge appearance="soft" size="sm" [tone]="kindTone(row.kind)">
+                            <generic-badge
+                              appearance="soft"
+                              size="sm"
+                              [tone]="row.inline ? 'neutral' : kindTone(row.kind)"
+                            >
                               {{ row.kindLabel }}
                             </generic-badge>
                           }

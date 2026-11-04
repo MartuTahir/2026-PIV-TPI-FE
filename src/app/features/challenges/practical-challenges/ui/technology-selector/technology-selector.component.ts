@@ -12,7 +12,11 @@ import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TechnologyIconComponent } from '../technology-icon/technology-icon.component';
 import { TechnologyBlockCode } from '../../data-access/selection-compatibility';
-import { TechnologyKind, TechnologyOption } from '../../data-access/technology-selection.models';
+import {
+  TechnologyKind,
+  TechnologyOption,
+  isStandaloneLanguage,
+} from '../../data-access/technology-selection.models';
 
 export interface TechnologyToggle {
   readonly id: string;
@@ -277,12 +281,12 @@ export class TechnologySelectorComponent {
     const option = this.options().find(entry => entry.id === this.focusedId());
     if (!option) return '';
     if (this.sqlNeedsJava(option)) return this.i18n.t('technologySelector.sqlNeedsJava');
-    if (option.kind === 'neutral' && this.hasJava() && !this.h2Option())
+    if (option.kind === 'neutral' && this.javaProject() && !this.h2Option())
       return this.i18n.t('technologySelector.notOffered');
     if (this.isBlocked(option)) return this.reasonText(this.targetOf(option));
     if (this.isExcluded(option)) return this.i18n.t('technologySelector.sqlExclusive');
     if (this.isSelectionBlocked(option)) return this.blockText(option);
-    if (option.kind === 'persistence' && !this.hasJava())
+    if (option.kind === 'persistence' && !this.javaProject())
       return this.i18n.t('technologySelector.h2NeedsJava');
     if (option.kind === 'persistence' || this.withJavaProject(option))
       return this.i18n.t('technologySelector.h2Description');
@@ -300,10 +304,15 @@ export class TechnologySelectorComponent {
   protected isSelected(option: TechnologyOption): boolean {
     return this.selection().includes(this.selectedIdOf(option));
   }
-  /** Standalone SQL is chosen alone: every application technology stays off while it is on. */
+  /**
+   * Standalone SQL is chosen alone: every application technology stays off while it is on. A type
+   * that takes a single language never excludes one: picking another replaces SQL.
+   */
   protected isExcluded(option: TechnologyOption): boolean {
     const sql = this.sqlOption();
-    return !!sql && !isDatabaseKind(option.kind) && this.selection().includes(sql.id);
+    return (
+      !this.single() && !!sql && !isDatabaseKind(option.kind) && this.selection().includes(sql.id)
+    );
   }
   /** Whether the current pick leaves no room for this entry, whatever the modality: C#, H2. */
   protected isSelectionBlocked(option: TechnologyOption): boolean {
@@ -315,6 +324,11 @@ export class TechnologySelectorComponent {
     return option.name;
   }
   protected roleName(option: TechnologyOption): string {
+    // A single-language challenge is solved in the browser and never run: what the language would
+    // run as (backend, frontend or either) does not apply to it.
+    if (this.single() && isStandaloneLanguage(option)) {
+      return this.i18n.t('technologySelector.role.INLINE');
+    }
     if (option.kind === 'neutral')
       return this.i18n.t(
         this.withJavaProject(option)
@@ -326,7 +340,7 @@ export class TechnologySelectorComponent {
   }
   protected isBlocked(option: TechnologyOption): boolean {
     if (this.sqlNeedsJava(option)) return true;
-    if (option.kind === 'neutral' && this.hasJava() && !this.h2Option()) return true;
+    if (option.kind === 'neutral' && this.javaProject() && !this.h2Option()) return true;
     const id = this.targetOf(option).id;
     return (
       (this.reasons()[id] != null || this.unavailable().includes(id)) && !this.isSelected(option)
@@ -335,7 +349,7 @@ export class TechnologySelectorComponent {
   /** The catalog entry a click on the card toggles: next to Java, SQL is the H2 persistence. */
   private targetOf(option: TechnologyOption): TechnologyOption {
     const h2 = this.h2Option();
-    return option.kind === 'neutral' && h2 && this.hasJava() ? h2 : option;
+    return option.kind === 'neutral' && h2 && this.javaProject() ? h2 : option;
   }
   /** The entry of the card that is currently ticked, or the one a click would tick. */
   private selectedIdOf(option: TechnologyOption): string {
@@ -347,8 +361,15 @@ export class TechnologySelectorComponent {
   private withJavaProject(option: TechnologyOption): boolean {
     return (
       option.kind === 'neutral' &&
-      (this.hasJava() || (this.isSelected(option) && this.selectedIdOf(option) !== option.id))
+      (this.javaProject() || (this.isSelected(option) && this.selectedIdOf(option) !== option.id))
     );
+  }
+  /**
+   * Whether the pick is a Java project, where SQL stands for its H2 database. A single-language
+   * type has no project: SQL there is the language of the file, whatever was picked before it.
+   */
+  private javaProject(): boolean {
+    return !this.single() && this.hasJava();
   }
   private hasJava(): boolean {
     return this.options().some(

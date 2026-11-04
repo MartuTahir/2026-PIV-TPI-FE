@@ -258,6 +258,11 @@ interface TechnologyRow {
   readonly kind: TechnologyKind;
   /** Backend, frontend…; JavaScript shows its backend or frontend choice instead. */
   readonly kindLabel: string;
+  /**
+   * A language of a single-language challenge: it is solved in the browser and never run, so it
+   * says so instead of what it would run as, and never offers the backend or frontend choice.
+   */
+  readonly inline: boolean;
   readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
@@ -953,13 +958,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
     const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
     const disabled = blockedByModality || blocked != null || row.state !== 'available';
+    const inline =
+      this.form.selection.singleTechnology() &&
+      !this.form.selection.notStandaloneIds().includes(row.id);
     return {
       value: row.id,
       toggleId: row.toggleId,
       iconId: row.iconId,
       label,
       kind: row.kind,
-      kindLabel: this.i18n.t('technologySelector.kind.' + row.kind),
+      kindLabel: this.i18n.t(
+        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + row.kind,
+      ),
+      inline,
       description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
       reason: blockedByModality
         ? ''

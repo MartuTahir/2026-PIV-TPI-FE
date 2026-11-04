@@ -198,4 +198,46 @@ describe('TechnologySelectorComponent', () => {
       'El stack elegido no usa base de datos',
     );
   });
+
+  describe('under a type that shows one file', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('options', [
+        option('java', 'backend', 'JAVA'),
+        option('javascript', 'dual', 'JAVASCRIPT'),
+        option('sql-query', 'neutral', 'SQL'),
+        option('h2', 'persistence'),
+      ]);
+      fixture.componentRef.setInput('single', true);
+      fixture.detectChanges();
+    });
+
+    it('lets another language replace SQL instead of locking it out', () => {
+      const toggles: TechnologyToggle[] = [];
+      fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+      fixture.componentRef.setInput('selection', ['sql-query']);
+      fixture.detectChanges();
+
+      expect(cards()[0].getAttribute('aria-disabled')).toBe('false');
+      cards()[0].click();
+      expect(toggles).toEqual([{ id: 'java', checked: true }]);
+    });
+
+    it('picks SQL as the language of the file after Java, never as its H2 database', () => {
+      const toggles: TechnologyToggle[] = [];
+      fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+      fixture.componentRef.setInput('selection', ['java']);
+      fixture.detectChanges();
+
+      cards()[2].click();
+      expect(toggles).toEqual([{ id: 'sql-query', checked: true }]);
+    });
+
+    it('says each language is solved in the browser instead of backend or frontend', () => {
+      expect(cards().map(card => card.querySelector('.card-role')?.textContent?.trim())).toEqual([
+        'Se resuelve en el navegador',
+        'Se resuelve en el navegador',
+        'Se resuelve en el navegador',
+      ]);
+    });
+  });
 });
