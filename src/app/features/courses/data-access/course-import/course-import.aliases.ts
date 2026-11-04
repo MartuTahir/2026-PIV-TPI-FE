@@ -136,6 +136,7 @@ export const FORBIDDEN_FIELD_KEYS: ReadonlySet<string> = new Set([
   'repositorytoken',
   'token',
   'password',
+  'secret',
 ]);
 
 export type CourseImportEnumName =

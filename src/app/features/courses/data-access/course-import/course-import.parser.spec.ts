@@ -443,6 +443,14 @@ describe('parseCourseImport', () => {
     expect(issueCodes(repository.errors)).toEqual(['FORBIDDEN_FIELD']);
   });
 
+  it('refuses a secret key with its path', () => {
+    const result = parseObject({ ...EN, cohort: { ...EN.cohort, secret: 'abc' } });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      expect.objectContaining({ path: 'cohort.secret', code: 'FORBIDDEN_FIELD' }),
+    ]);
+  });
+
   it('strips a Markdown code fence around the JSON', () => {
     const fenced = '```json\n' + JSON.stringify(EN, null, 2) + '\n```';
     const result = parseCourseImport(fenced);
