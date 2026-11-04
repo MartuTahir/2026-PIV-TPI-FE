@@ -43,8 +43,8 @@
       }
     </ul>
     <span class="tpi-sr-only" role="status">
-      @if (added() > 0) {
-        {{ 'admin.kpiDashboard.comments.loadedMore' | t: { count: added() } }}
+      @if (announced(); as news) {
+        {{ 'admin.kpiDashboard.comments.loadedMore' | t: { count: news.count, total: news.total } }}
       }
     </span>
 

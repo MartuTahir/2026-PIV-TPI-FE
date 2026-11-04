@@ -77,8 +77,11 @@ export class SurveyCommentsComponent {
   /** The question of the comments, named once above them: every comment of a page answers the same one. */
   protected readonly question = computed(() => this.comments()[0]?.questionText ?? '');
 
-  /** How many comments the last page added, for the screen reader; 0 until a page is asked for. */
-  protected readonly added = signal(0);
+  /**
+   * What the last page added and how many are shown now, for the screen reader; null until a page is
+   * asked for. The total keeps two equal pages from leaving the same text, which is not announced twice.
+   */
+  protected readonly announced = signal<{ count: number; total: number } | null>(null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -101,7 +104,7 @@ export class SurveyCommentsComponent {
       }
       if (!loaded) return;
       this.focusFrom.set(null);
-      if (total > from) this.added.set(total - from);
+      if (total > from) this.announced.set({ count: total - from, total });
       // The button the person pressed goes away (with the last page, or while the retry loads): without
       // this the focus falls to the body. With nothing new it goes to the block, so reading goes on there.
       afterNextRender(

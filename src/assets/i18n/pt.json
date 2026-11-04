@@ -11000,7 +11000,7 @@
         "error": "Não foi possível carregar as opiniões. Verifique sua conexão.",
         "moreError": "Não foi possível carregar mais opiniões.",
         "loadMore": "Carregar mais opiniões",
-        "loadedMore": "Novas opiniões carregadas: {{ count }}.",
+        "loadedMore": "Novas opiniões carregadas: {{ count }}. Total exibido: {{ total }}.",
         "truncated": "Há mais opiniões do que podem ser lidas: só as 1000 mais recentes são exibidas."
       },
       "empty": {

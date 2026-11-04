@@ -202,6 +202,34 @@ describe('SurveyCommentsComponent', () => {
     host().remove();
   });
 
+  it('announces a different text on each page of 20, so the live region says it every time', async () => {
+    document.body.appendChild(host());
+    const many = (count: number): SurveyComment[] =>
+      Array.from({ length: count }, (_, index) => ({
+        questionText: QUESTION,
+        text: `Opinión ${index}`,
+      }));
+    const status = (): string | null | undefined =>
+      host().querySelector('.tpi-sr-only[role="status"]')?.textContent;
+    setup({ comments: many(20), hasMore: true });
+
+    button('Cargar más')?.click();
+    fixture.componentRef.setInput('comments', many(40));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const first = status();
+
+    button('Cargar más')?.click();
+    fixture.componentRef.setInput('comments', many(60));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(first).toContain('Opiniones nuevas cargadas: 20. Total mostrado: 40');
+    expect(status()).toContain('Opiniones nuevas cargadas: 20. Total mostrado: 60');
+    expect(status()).not.toBe(first);
+    host().remove();
+  });
+
   it('warns that older comments are left out when the list was cut, and says nothing otherwise', () => {
     setup({ comments: COMMENTS });
     expect(text()).not.toContain('1000 más recientes');
