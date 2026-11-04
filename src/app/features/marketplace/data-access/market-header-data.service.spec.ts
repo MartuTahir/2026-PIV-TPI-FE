@@ -11,11 +11,13 @@ import { MarketHeaderDataService } from './market-header-data.service';
 describe('market assigned courses', () => {
   const user = signal<{ id: string } | null>(null);
   const reloadUserAccounting = vi.fn();
+  const applyAccount = vi.fn();
   let http: HttpTestingController;
   let service: MarketHeaderDataService;
   beforeEach(() => {
     user.set(null);
     reloadUserAccounting.mockClear();
+    applyAccount.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -25,6 +27,7 @@ describe('market assigned courses', () => {
           provide: AccountingService,
           useValue: {
             userAccounting: { reload: reloadUserAccounting },
+            applyAccount,
           },
         },
       ],
@@ -65,6 +68,25 @@ describe('market assigned courses', () => {
     user.set(null);
     TestBed.tick();
     expect(service.courses()).toEqual([]);
+  });
+
+  it('hands every read of the open account to the all-courses balances the course header reads', async () => {
+    const fresh = {
+      availableBalance: 40,
+      totalBalance: 40,
+      reservedBalance: 0,
+      currentLives: 3,
+      maxLives: 3,
+      reservedLives: 0,
+      totalLivesLost: 0,
+      isActive: true,
+    };
+    service.openAccount('c-1');
+    TestBed.tick();
+    http.expectOne('/api/accounting/courses/c-1/accounts/me').flush(fresh);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(applyAccount).toHaveBeenCalledWith('c-1', fresh);
   });
 
   it('reloads both resources when reloadAccount is called', () => {
