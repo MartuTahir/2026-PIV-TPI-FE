@@ -222,7 +222,7 @@ describe('ReportConfigFormComponent', () => {
     it('render_courseOptional_offersTheWholePlatformAndShowsItByDefault', () => {
       const input = root().querySelector<HTMLInputElement>('.scope app-course-picker input');
 
-      expect(input?.value).toBe('Toda la plataforma');
+      expect(input?.value).toBe('Todos los cursos');
     });
 
     it('render_courseRequired_doesNotOfferTheWholePlatformAndSaysItIsRequired', () => {
