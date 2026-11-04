@@ -18,7 +18,6 @@ import {
   GenericSegmentedOption,
   GenericTabItem,
   GenericTabs,
-  type GenericMenuItem,
   GenericText,
   GenericTitle,
   ViewMode,
@@ -131,8 +130,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [color]="(course.color | visionColor) ?? 'var(--tpi-primary)'"
             cover
             [href]="'/courses/' + course.id"
-            [actions]="cardActions()"
-            (actionSelect)="onCardAction(course.id, $event)"
             (opened)="openCard($event, course.id)"
           />
         }
@@ -270,16 +267,6 @@ export class StudentCoursesComponent {
       this.i18n.locale(),
     ),
   );
-
-  /** The ranking was a button on the old card; the content card keeps it in its ⋮ menu. */
-  readonly cardActions = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'ranking', label: this.i18n.t('courses.card.ranking') }];
-  });
-
-  onCardAction(courseId: string, item: GenericMenuItem): void {
-    if (item.id === 'ranking') void this.router.navigate(['/courses', courseId, 'ranking']);
-  }
 
   protected periodOf(startDate: string, endDate: string): string {
     return courseTermLabel(startDate, endDate, this.i18n);

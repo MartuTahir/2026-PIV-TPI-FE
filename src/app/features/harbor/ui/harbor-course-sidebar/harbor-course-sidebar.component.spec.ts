@@ -53,25 +53,19 @@ describe('HarborCourseSidebarComponent', () => {
     expect(text).toContain('courses.harbor.sidebar.emptyTitle');
   });
 
-  it('lists student course cards with gamification HUD and emits courseOpened on enterRoadmap click', () => {
+  it('lists the course cards and emits courseOpened when one is opened', () => {
     fixture.componentRef.setInput('courses', [makeStudentCourse()]);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('Programación IV');
-    expect(root.textContent).toContain('Desarrollo avanzado de software');
-    expect(root.textContent).toContain('3/5');
-    expect(root.textContent).toContain('450');
-    expect(root.textContent).toContain('courses.harbor.sidebar.enterRoadmap');
 
     const courseOpenedSpy = vi.fn();
     fixture.componentInstance.courseOpened.subscribe(courseOpenedSpy);
 
-    const buttons = [...root.querySelectorAll('generic-button')] as HTMLElement[];
-    expect(buttons.length).toBe(1);
-
-    // Primary action: enter roadmap
-    buttons[0].click();
+    root
+      .querySelector('app-harbor-course-card a[href]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(courseOpenedSpy).toHaveBeenCalledWith('c-1');
   });
 
