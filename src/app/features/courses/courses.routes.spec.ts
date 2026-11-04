@@ -520,8 +520,6 @@ describe('COURSES_ROUTES', () => {
       'history',
       'assignments',
       'skills',
-      'presets',
-      'rubric-packs',
       'challenges/:challengeId/rubric-overlay',
       'shadow-runs',
       'new',
@@ -543,9 +541,6 @@ describe('COURSES_ROUTES', () => {
       [['history'], 'CalibrationHistoryPageComponent'],
       [['assignments'], 'CalibrationAssignmentsPageComponent'],
       [['skills'], 'SkillCatalogPageComponent'],
-      [['presets'], 'PresetsPageComponent'],
-      [['rubric-packs', ''], 'RubricPacksPageComponent'],
-      [['rubric-packs', ':versionId'], 'RubricPackEditorPageComponent'],
       [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
       [
         ['challenges/:challengeId/rubric-overlay', ':versionId'],
@@ -580,11 +575,6 @@ describe('COURSES_ROUTES', () => {
     const at = (path: string): Route | undefined =>
       group?.children?.find(child => child.path === path);
 
-    const packs = at('rubric-packs')?.children ?? [];
-    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
-    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
     expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
@@ -653,7 +643,7 @@ class AiRouteStub {}
 class AiRouteShellStub {}
 
 describe('legacy course AI redirects', () => {
-  it('preserves query parameters and leaves calibration detail routes in place', async () => {
+  it('preserves query parameters and hash across legacy calibration redirects', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const settings = children.find(route => route.path === 'settings')!;
     const legacyAi = settings.children!.find(route => route.path === 'ai')!;
@@ -679,7 +669,6 @@ describe('legacy course AI redirects', () => {
                   { path: '', component: AiRouteStub },
                   { path: 'history', component: AiRouteStub },
                   { path: 'runs/:runId', component: AiRouteStub },
-                  { path: 'rubric-packs/:versionId', component: AiRouteStub },
                 ],
               },
             ],
@@ -700,8 +689,6 @@ describe('legacy course AI redirects', () => {
     expect(router.url).toBe('/courses/c1/ai-consumption/calibration/history?x=1');
     await router.navigateByUrl('/courses/c1/settings/calibration/runs/run-123?x=1#detail');
     expect(router.url).toBe('/courses/c1/ai-consumption/calibration/runs/run-123?x=1#detail');
-    await router.navigateByUrl('/courses/c1/settings/calibration/rubric-packs/version-42?x=2');
-    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/rubric-packs/version-42?x=2');
   });
   it('protects every course AI section from losing unsaved settings', () => {
     const children = routeAt(':cohortId').children ?? [];

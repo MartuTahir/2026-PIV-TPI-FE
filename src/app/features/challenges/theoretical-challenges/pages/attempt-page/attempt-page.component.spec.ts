@@ -30,6 +30,7 @@ import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
+import { AttemptReviewPageComponent } from '../attempt-review-page/attempt-review-page.component';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import {
   BreadcrumbService,
@@ -206,7 +207,9 @@ describe('AttemptPageComponent', () => {
             return pets;
           },
         },
-        provideFakeI18n(spanishSubset('attemptResult', 'myAttempts')),
+        provideFakeI18n(
+          spanishSubset('attemptResult', 'myAttempts', 'practicalReview.metrics.original'),
+        ),
         provideRouter([]),
       ],
     });
@@ -885,6 +888,20 @@ describe('AttemptPageComponent', () => {
 
       beforeEach(() => {
         vi.setSystemTime(new Date('2026-10-30T12:00:00Z'));
+        vi.spyOn(TestBed.inject(AccountingApiService), 'myItemsMovementsResource').mockReturnValue({
+          hasValue: () => true,
+          value: () => ({
+            content: [
+              {
+                itemInstanceId: 'shield-1',
+                challengeId: ATTEMPT,
+                movementType: 'RESOLVED',
+                chargeSpent: true,
+              },
+            ],
+            totalElements: 1,
+          }),
+        } as unknown as ReturnType<AccountingApiService['myItemsMovementsResource']>);
         settle().mockReturnValue(of(nothing()));
         feedback().summary.mockReturnValue(of(WITH_SHIELD));
         feedback().settledSummary.mockReturnValue(of(WITH_SHIELD));
@@ -1392,7 +1409,7 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Tu nota: 100,00 / 100');
+    expect(pageText()).toContain('Nota original del intento: 100,00 / 100');
     // The summary tells how many questions were right; the question by question detail is in the review page.
     expect(pageText()).toContain('1 de 1 pregunta correcta');
     expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
@@ -1831,7 +1848,7 @@ describe('AttemptPageComponent', () => {
     expect(page.canAnswer()).toBe(false);
     // The notice of the state stays: the summary card only comes with a grade.
     expect(pageText()).toContain('En corrección por el profesor');
-    expect(pageText()).not.toContain('Tu nota');
+    expect(pageText()).not.toContain('Nota original del intento');
   });
 
   it('explains a 403 as missing permission without asserting ownership', () => {
@@ -1864,7 +1881,7 @@ describe('AttemptPageComponent', () => {
     // Only the notice: the question by question detail stays in "Ver mis respuestas".
     expect(pageText()).not.toContain('Corrección parcial');
     expect(pageText()).not.toContain('25,00 / 25,00');
-    expect(pageText()).not.toContain('Tu nota');
+    expect(pageText()).not.toContain('Nota original del intento');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
     // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
@@ -2298,7 +2315,7 @@ describe('AttemptPageComponent', () => {
     render();
     fixture.detectChanges();
 
-    expect(pageText()).toContain('Tu nota: 8,76 / 10');
+    expect(pageText()).toContain('Nota original del intento: 8,76 / 10');
   });
 
   describe('the classic view: one question at a time (HU74)', () => {
@@ -2808,8 +2825,74 @@ describe('AttemptPageComponent', () => {
 
         expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
-        expect(pageText()).toContain('Tu nota');
+        expect(pageText()).toContain('Nota original del intento');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
+      });
+
+      describe('the tabs of a graded result', () => {
+        const delivered = (result: AttemptResult): HTMLElement => {
+          service.submit.mockReturnValue(of(result));
+          render().submit();
+          vi.advanceTimersByTime(ANIMATION_MS);
+          fixture.detectChanges();
+          return host();
+        };
+
+        it('splits a graded attempt in reward and review, with the reward first', () => {
+          const root = delivered(graded(100));
+
+          const tabs = root.querySelector('generic-tabs');
+          expect(tabs?.textContent).toContain('theoretical.attempt.resultTabs.reward');
+          expect(tabs?.textContent).toContain('theoretical.attempt.resultTabs.review');
+          expect(
+            root.querySelector('#theory-result-panel-reward app-attempt-summary'),
+          ).not.toBeNull();
+          expect(root.querySelector('#theory-result-panel-review')).toBeNull();
+        });
+
+        it('"Ver mis respuestas" moves to the review tab instead of leaving the page', () => {
+          TestBed.overrideComponent(AttemptReviewPageComponent, {
+            set: { template: '<p class="review-stub">review</p>', imports: [] },
+          });
+          const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+          const root = delivered(graded(100));
+
+          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          fixture.detectChanges();
+
+          expect(navigate).not.toHaveBeenCalled();
+          expect(root.querySelector<HTMLElement>('#theory-result-panel-reward')?.hidden).toBe(true);
+          expect(
+            root.querySelector('#theory-result-panel-review app-attempt-review-page'),
+          ).not.toBeNull();
+        });
+
+        it('keeps the review mounted, hidden, when the student goes back to the reward', () => {
+          TestBed.overrideComponent(AttemptReviewPageComponent, {
+            set: { template: '<p class="review-stub">review</p>', imports: [] },
+          });
+          const root = delivered(graded(100));
+          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          fixture.detectChanges();
+          const review = root.querySelector('app-attempt-review-page');
+
+          fixture.componentInstance.selectOutcomeTab('reward');
+          fixture.detectChanges();
+
+          // The same element, not a new one that asks the review of the back again.
+          expect(root.querySelector('app-attempt-review-page')).toBe(review);
+          expect(root.querySelector<HTMLElement>('#theory-result-panel-review')?.hidden).toBe(true);
+          expect(root.querySelector<HTMLElement>('#theory-result-panel-reward')?.hidden).toBe(
+            false,
+          );
+        });
+
+        it('keeps the summary of before, with no tabs, while the attempt waits for its correction', () => {
+          const root = delivered({ ...graded(0), status: 'UNDER_REVIEW', grade: null });
+
+          expect(root.querySelector('generic-tabs')).toBeNull();
+          expect(root.querySelector('#theory-result-panel-review')).toBeNull();
+        });
       });
 
       it('shows the error and lets the student try again when the delivery fails', () => {
@@ -3039,7 +3122,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-page > .attempt-detail')).toBeNull();
     });
 
-    it('makes the classic summary at least as tall as the screen, so its actions sit on the bottom edge', () => {
+    it('lets the classic summary grow with its content without a second scrollbar', () => {
       render();
 
       const styles = Array.from(document.querySelectorAll('style'))
@@ -3050,14 +3133,13 @@ describe('AttemptPageComponent', () => {
       expect(styles).toMatch(
         /\.attempt-page\[[^\]]*\]\s*\{[^}]*height:\s*var\(--attempt-page-height\)/,
       );
-      // Over the summary: at least that tall, the detail row takes the free space, and the page
-      // still grows with its content, so the window keeps the only scrollbar.
+      // The summary grows with its content, so the window keeps the only scrollbar.
       const summary =
         /\.attempt-page[^{]*:not\(\.wide\)[^{]*:has\([^)]*attempt-detail[^)]*\)\s*\{([^}]*)\}/.exec(
           styles,
         )?.[1];
-      expect(summary).toMatch(/grid-template-rows:\s*auto 1fr/);
-      expect(summary).toMatch(/min-height:\s*var\(--attempt-page-height\)/);
+      expect(summary).toMatch(/grid-template-rows:\s*auto auto/);
+      expect(summary).toMatch(/min-height:\s*0/);
       expect(summary).toMatch(/height:\s*auto/);
       expect(summary).toMatch(/overflow:\s*visible/);
       // The arcade keeps its own layout: no least height.
@@ -3326,7 +3408,7 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(true);
     });
 
-    it('offers no switch before the student picks, nor once the attempt was submitted', () => {
+    it('offers no switch before the student picks, but does once it was submitted', () => {
       service.view.mockReturnValue(of(view));
       render(false);
       expect(modeSwitch()).toBeNull();
@@ -3336,7 +3418,65 @@ describe('AttemptPageComponent', () => {
         of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
       );
       render();
+      expect(modeSwitch()).not.toBeNull();
+    });
+
+    [false, true].forEach(blocked => {
+      it(`switches a submitted attempt without stored mode (storage blocked: ${blocked})`, () => {
+        if (blocked) {
+          vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied');
+          });
+          vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new DOMException('denied');
+          });
+        }
+        service.view.mockReturnValue(of(view));
+        service.result.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            items: [],
+          }),
+        );
+        const page = render(false);
+        expect(modeSwitch()).not.toBeNull();
+        expect(page.arcade()).toBe(false);
+        toggleMode();
+        expect(page.arcade()).toBe(true);
+        toggleMode();
+        expect(page.arcade()).toBe(false);
+        toggleMode();
+        expect(page.arcade()).toBe(true);
+      });
+    });
+
+    it('hides the switch while the delivery plays and brings it back when it ends', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      service.submit.mockReturnValue(
+        of({
+          ...open,
+          status: 'GRADED',
+          submitted: true,
+          correction: 'IMMEDIATE',
+          grade: 100,
+          items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+        }),
+      );
+      const page = render();
+      expect(modeSwitch()).not.toBeNull();
+
+      page.submit();
+      fixture.detectChanges();
+      expect(page.delivery()).toBe('sending');
       expect(modeSwitch()).toBeNull();
+
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+      expect(page.delivery()).toBe('idle');
+      expect(modeSwitch()).not.toBeNull();
     });
 
     it('in FREE sends every answer at once, with no fixed questions', () => {

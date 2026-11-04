@@ -17,7 +17,7 @@
         }
         <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
         <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
-          {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
+          {{ headingTitle() }}
         </generic-title>
       </div>
 
@@ -58,6 +58,17 @@
             <p>{{ 'myQuiz.edit.correctingKey' | t }}</p>
           </generic-callout>
         }
+      }
+      @case ('forbidden') {
+        <generic-callout tone="danger" [title]="'myQuiz.edit.forbiddenTitle' | t">
+          <p>{{ 'myQuiz.edit.forbidden' | t }}</p>
+          <generic-button variant="secondary" size="sm" (click)="viewChallenge()">
+            {{ 'myQuiz.edit.forbiddenView' | t }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
+            {{ 'myQuiz.edit.backToCatalog' | t }}
+          </generic-button>
+        </generic-callout>
       }
       @case ('failed') {
         <generic-callout tone="danger" [title]="'myQuiz.edit.failedTitle' | t">
@@ -426,11 +437,13 @@
         [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"
         [submitError]="submitError()"
         [reviewHidden]="embedded()"
+        [exitHidden]="embedded()"
         (split)="splitPointsEvenly()"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
         (review)="goToStep(1)"
         (jump)="jumpToQuestion($event)"
+        (exit)="leaveEdit()"
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->

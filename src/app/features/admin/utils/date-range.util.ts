@@ -1,3 +1,7 @@
+import { linkedSignal, type Signal, type WritableSignal } from '@angular/core';
+
+import { DEFAULT_SYSTEM_SETTINGS, type ReportLimits } from '../../../core/config/system-settings';
+
 /**
  * Date helpers shared by the admin filters that talk to native date controls.
  * Both build their value in the browser's local time, which is what the
@@ -14,7 +18,80 @@ export const DEFAULT_PERIOD_DAYS = 30;
 /** Longest period a report may cover, in days with both ends included (SYS-05). */
 export const MAX_PERIOD_DAYS = 180;
 
+/** Shared i18n key when a date range is shorter than SYS-05 `minDays`. */
+export const PERIOD_TOO_SHORT_KEY = 'admin.reportBuilder.validation.periodTooShort';
+
+/** Shared i18n key when a date range is longer than SYS-05 `maxDays`. */
+export const PERIOD_TOO_LONG_KEY = 'admin.reportBuilder.validation.periodTooLong';
+
+export type PeriodBoundsViolation = 'PERIOD_TOO_SHORT' | 'PERIOD_TOO_LONG';
+
 const MILLISECONDS_PER_DAY = 86_400_000;
+const ISO_INSTANT_SUFFIX_REGEX = /[zZ]|[+-]\d{2}:?\d{2}$/;
+
+export interface IsoDateRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface LinkedDateRange {
+  readonly range: WritableSignal<IsoDateRange>;
+  readonly from: WritableSignal<string>;
+  readonly to: WritableSignal<string>;
+  reset(): void;
+  clear(): void;
+}
+
+/**
+ * Creates an atomic `{ from, to }` date range backed by `linkedSignal`.
+ * Automatically tracks reactive changes to `source` (e.g., SYS-05 `defaultDays`)
+ * as long as neither `from` nor `to` has diverged from the previous default range.
+ * Once the user modifies `from` or `to` (or clears the range), manual edits are
+ * preserved until `reset()` is called.
+ */
+export function createLinkedDateRange(
+  source: () => IsoDateRange,
+  initialValue?: IsoDateRange,
+): LinkedDateRange {
+  const range = linkedSignal<IsoDateRange, IsoDateRange>({
+    source,
+    computation: (nextDefault, previous) => {
+      if (!previous) {
+        return initialValue ?? nextDefault;
+      }
+      const wasModified =
+        previous.value.from !== previous.source.from || previous.value.to !== previous.source.to;
+      return wasModified ? previous.value : nextDefault;
+    },
+  });
+
+  const createFieldSignal = (key: 'from' | 'to'): WritableSignal<string> => {
+    const getter = ((): string => range()[key]) as WritableSignal<string>;
+    getter.set = (value: string): void => {
+      range.update(curr => (curr[key] === value ? curr : { ...curr, [key]: value }));
+    };
+    getter.update = (updater: (value: string) => string): void => {
+      range.update(curr => {
+        const next = updater(curr[key]);
+        return curr[key] === next ? curr : { ...curr, [key]: next };
+      });
+    };
+    getter.asReadonly = (): Signal<string> => getter;
+    return getter;
+  };
+
+  return {
+    range,
+    from: createFieldSignal('from'),
+    to: createFieldSignal('to'),
+    reset(): void {
+      range.set(source());
+    },
+    clear(): void {
+      range.set({ from: '', to: '' });
+    },
+  };
+}
 
 /** Today's date as a `yyyy-MM-dd` value for a native `date` input, in local time. */
 export function todayIsoDate(now: Date = new Date()): string {
@@ -57,20 +134,76 @@ export function defaultPeriodStartIsoDate(
 
 /**
  * Calendar days of a period, both ends included (a single day is 1), the way
- * the backend counts it. Each date is read as UTC midnight, where every day
- * lasts exactly 24 hours, so the count does not depend on the browser's time
- * zone nor on daylight saving changes. An inverted period gives less than 1.
+ * the backend counts it.
+ * - For `yyyy-MM-dd` or local `datetime-local` strings, each date is read as UTC
+ *   midnight so the count does not depend on the browser's time zone or DST.
+ * - For ISO-8601 instants with `Z` or timezone offset (e.g. `2026-05-05T03:00:00.000Z`
+ *   to `2026-11-01T02:59:59.999Z`), computes `Math.floor((toMs - fromMs) / 86_400_000) + 1`
+ *   to match the backend's `ChronoUnit.DAYS.between(from, to) + 1` without UTC midnight skew.
  *
- * @param from first day, `yyyy-MM-dd`
- * @param to last day, `yyyy-MM-dd`
- * @returns the number of days, or NaN when a date is not `yyyy-MM-dd`
+ * @param from first day (`yyyy-MM-dd`, `datetime-local`, or ISO instant)
+ * @param to last day (`yyyy-MM-dd`, `datetime-local`, or ISO instant)
+ * @returns the number of days, or NaN when a date is malformed
  */
 export function periodDays(from: string, to: string): number {
+  if (!from || !to) {
+    return Number.NaN;
+  }
+  if (ISO_INSTANT_SUFFIX_REGEX.test(from) || ISO_INSTANT_SUFFIX_REGEX.test(to)) {
+    const fromMs = Date.parse(from);
+    const toMs = Date.parse(to);
+    if (Number.isNaN(fromMs) || Number.isNaN(toMs)) {
+      return Number.NaN;
+    }
+    return Math.floor((toMs - fromMs) / MILLISECONDS_PER_DAY) + 1;
+  }
   return Math.round((utcDay(to) - utcDay(from)) / MILLISECONDS_PER_DAY) + 1;
 }
 
-/** UTC midnight of a `yyyy-MM-dd` date, in milliseconds; NaN when it is malformed. */
+/**
+ * Shared validator for report, dashboard, and audit date ranges against SYS-05
+ * `ReportLimits` (`minDays` / `maxDays`).
+ */
+export function validatePeriodBounds(
+  from: string,
+  to: string,
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): PeriodBoundsViolation | null {
+  const days = periodDays(from, to);
+  if (Number.isNaN(days)) {
+    return null;
+  }
+  if (days < limits.minDays) {
+    return 'PERIOD_TOO_SHORT';
+  }
+  if (days > limits.maxDays) {
+    return 'PERIOD_TOO_LONG';
+  }
+  return null;
+}
+
+/**
+ * Returns the shared i18n key when `[from, to]` violates SYS-05 `minDays` or `maxDays`,
+ * or `null` when the period length is within bounds.
+ */
+export function periodBoundsErrorKey(
+  from: string,
+  to: string,
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): string | null {
+  const violation = validatePeriodBounds(from, to, limits);
+  if (violation === 'PERIOD_TOO_SHORT') {
+    return PERIOD_TOO_SHORT_KEY;
+  }
+  if (violation === 'PERIOD_TOO_LONG') {
+    return PERIOD_TOO_LONG_KEY;
+  }
+  return null;
+}
+
+/** UTC midnight of a `yyyy-MM-dd` (or `datetime-local`) date, in milliseconds; NaN when malformed. */
 function utcDay(isoDate: string): number {
-  const [year, month, day] = isoDate.split('-').map(Number);
+  const datePart = isoDate.includes('T') ? isoDate.slice(0, 10) : isoDate;
+  const [year, month, day] = datePart.split('-').map(Number);
   return Date.UTC(year, month - 1, day);
 }

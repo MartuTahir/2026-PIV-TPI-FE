@@ -484,6 +484,7 @@
       "THEORY_ITEM_TYPE_DEFERRED": "Este tipo de pergunta não está disponível para esta operação.",
       "THEORY_ITEM_CATEGORY_NAME_TAKEN": "Já existe uma categoria com esse nome. Escolha outro.",
       "THEORY_ITEM_CATEGORY_LIMIT_EXCEEDED": "O limite de {{ max }} categorias para esta operação foi atingido.",
+      "THEORY_ITEM_CATEGORY_TOO_DEEP": "Uma subcategoria não pode ter subcategorias: há apenas um nível.",
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Revise e confirme o impacto do recálculo antes de salvar.",
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está arquivado e não aceita alterações nas perguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "Você não tem permissão para concluir esta ação no curso.",
@@ -816,7 +817,8 @@
         "description": "Consulte os arquivos que você enviou e os dados de execução disponíveis. Este código corresponde à entrega salva, não a alterações posteriores do espaço de trabalho."
       },
       "openReview": "Ver devolutiva",
-      "openTechnical": "Ver sua entrega",
+      "openTechnical": "Ver revisão",
+      "openSubmission": "Ver sua entrega",
       "markNotice": "Há uma marca docente para consultar",
       "markNoticeBody": "Encontre o fundamento e o estado em Revisão da entrega. A marca não modifica sua nota.",
       "runScope": "Estes dados descrevem os testes e os recursos de execução disponíveis; não medem quanto você trabalhou nem demonstram autoria.",
@@ -9367,6 +9369,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Recompensa",
+        "review": "Revisão"
+      },
       "monitoring": {
         "title": "Monitoramento ativo",
         "body": "Durante o desafio, são registrados eventos da aba e das respostas para revisão. O texto que você cola da área de transferência não é salvo."
@@ -10240,7 +10246,7 @@
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
     "blocks": {
-      "STANDS_ALONE": "É usado sozinho: não se combina com outra tecnologia.",
+      "STANDS_ALONE": "Não se combina com a tecnologia escolhida.",
       "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
     }
   },
@@ -18171,18 +18177,6 @@
         "title": "Catálogo de habilidades",
         "description": "As skills que o Avaliador pode usar"
       },
-      "calibrationPresets": {
-        "title": "Predefinições de avaliação",
-        "description": "Rubricas compartilhadas para iniciar um curso"
-      },
-      "calibrationPacks": {
-        "title": "Pacotes de Rubricas",
-        "description": "Rubricas com dimensões específicas do curso"
-      },
-      "calibrationPack": {
-        "title": "Pacote de Rubricas",
-        "description": "Dimensões, Golden Set e publicação do pack"
-      },
       "calibrationShadow": {
         "title": "Execuções shadow",
         "description": "Compare uma rubrica candidata com a ativa"
@@ -21388,100 +21382,25 @@
           "PRIVATE": "Privado"
         }
       },
-      "presets": {
-        "link": "Predefinições compartilhadas",
-        "title": "Predefinições de avaliação",
-        "intro": "Rubricas modulares que outros professores publicaram, às vezes com o Golden Set delas. Clonar uma cria um pack em rascunho neste curso.",
-        "searchLabel": "Pesquisar predefinições",
-        "searchPlaceholder": "Título ou descrição",
-        "loadError": "Não foi possível carregar os presets.",
-        "empty": "Ainda não há presets",
-        "noMatch": "Nenhum preset corresponde à busca",
-        "emptyBody": "Quando um docente publicar um, aparece aqui.",
-        "meta": "{{ author }} · {{ dimensions }} dimensões · {{ cases }} casos · {{ date }}",
-        "detail": "Ver detalhes",
-        "detailError": "Não foi possível carregar os detalhes da predefinição.",
-        "prompt": "Prompt sugerido",
-        "dimensions": "Dimensões",
-        "cases": "Traz {{ count }} casos do Golden Set.",
-        "clone": "Clonar para curso",
-        "cloning": "Clonagem…",
-        "cloned": "Predefinição clonada",
-        "clonedBody": "Foi criado um pack em rascunho com sua rubrica.",
-        "clonedWithCases": "Foi criado um pack em rascunho com sua rubrica e um Golden Set em rascunho com seus casos.",
-        "noun": "predefinições",
-        "nav": "Páginas de presets de",
-        "visibility": {
-          "PUBLIC": "Público",
-          "PRIVATE": "Privado",
-          "COURSE": "Do curso"
-        },
-        "errors": {
-          "forbidden": "Você não tem permissão para clonar neste curso.",
-          "notFound": "A predefinição não está mais disponível."
-        }
-      },
       "packs": {
-        "link": "Pacotes de Rubricas",
-        "title": "Pacotes de Rubricas",
-        "intro": "Um pack é uma rubrica com dimensões próprias em vez das cinco institucionais. É publicado junto com um Golden Set que pontue cada dimensão.",
-        "createTitle": "Novo pacote",
-        "create": "Criar pacote",
-        "listTitle": "Pacotes do curso",
-        "loadError": "Não foi possível carregar os packs do curso.",
-        "empty": "Ainda não há packs",
-        "emptyBody": "Crie uma ou clone um preset compartilhado.",
         "version": "versão {{ version }}",
-        "dimensionCount": "{{ count }} dimensões",
         "edit": "Editar",
         "view": "Ver",
         "reload": "Recarregar",
         "editor": {
-          "title": "Pacote de Rubricas",
-          "intro": "Cada dimensão precisa de nome, chave, critério, peso e as três âncoras (comportamento, exemplo e pontuação), também em rascunho. Para publicar, os pesos precisam somar 100.",
-          "name": "Nome do pacote",
           "dimensions": "Dimensões",
           "totalWeight": "Pesos: {{ total }} de 100",
-          "noDimensions": "O pack ainda não tem dimensões.",
           "untitled": "Dimensão {{ n }}",
           "label": "Nome",
           "key": "Chave técnica",
-          "keyHint": "Único no pack. Os casos do Golden Set a usam para pontuar.",
           "addDimension": "Adicionar dimensão",
           "removeDimension": "Remover dimensão",
-          "save": "Salvar rascunho",
-          "saving": "Salvando…",
-          "saved": "Rascunho salvo",
-          "goldenSet": "Golden Set e publicação",
-          "goldenSetIntro": "Para publicar, cada caso do Golden Set escolhido precisa ter pontuação em todas as dimensões do pack.",
-          "noGoldenSet": "O curso não tem um Golden Set publicado com pelo menos 3 casos.",
-          "publish": "Publicar pacote",
-          "publishing": "Publicando…",
-          "published": "Pacote publicado",
-          "derive": "Preparar um Golden Set para o pack",
-          "deriving": "Preparando…",
-          "deriveHint": "Preparar copia o Golden Set escolhido em um novo rascunho para completar as pontuações das dimensões do pack.",
-          "derived": "Golden Set preparado",
-          "derivedBody": "Complete as pontuações de cada caso e publique-o; depois publique o pack com ele.",
-          "removeTitle": "Retirar o pacote",
-          "removeIntro": "Pode ser retirado enquanto todas as suas versões forem rascunhos sem uso.",
-          "remove": "Retirar pacote",
-          "removeBody": "O pack inteiro é retirado, com todas as suas versões. Não pode ser desfeito.",
-          "removeConfirm": "Retirar",
-          "removed": "Pacote retirado",
-          "example": "Exemplo",
-          "retiring": "Removendo…"
+          "example": "Exemplo"
         },
         "errors": {
           "required": "Preencha este campo.",
           "duplicateKey": "Outra dimensão já utiliza esta chave.",
-          "noDimensions": "Adicione pelo menos uma dimensão para publicar.",
-          "weights": "Os pesos somam {{ total }}: eles precisam somar 100 para publicar.",
-          "invalid": "O servidor rejeitou o pack: {{ detail }}",
-          "stale": "O pack mudou em outro dispositivo ou já não é um rascunho. Recarregue-o antes de continuar.",
-          "notPublishable": "O pack já não é um rascunho que possa ser publicado. Recarregue-o.",
-          "nextConflict": "Só um pack publicado tem versão seguinte.",
-          "removeConflict": "Não pode ser removido: alguma versão está publicada ou já foi utilizada em uma calibração."
+          "weights": "Os pesos somam {{ total }}: eles precisam somar 100 para publicar."
         }
       },
       "shadow": {
@@ -25886,6 +25805,11 @@
     "prerequisite_pending": "Falta completar um nó anterior",
     "content_not_read": "Falta ler o material obrigatório da unidade",
     "no_lives": "Você não tem vidas disponíveis",
+    "no_lives_reserved": "Você tem {{ lives }}, mas {{ reserved }}",
+    "no_lives_reserved_lives_one": "{{ count }} vida",
+    "no_lives_reserved_lives_other": "{{ count }} vidas",
+    "no_lives_reserved_held_one": "{{ count }} está reservada por uma tentativa aguardando correção",
+    "no_lives_reserved_held_other": "{{ count }} estão reservadas por tentativas aguardando correção",
     "course_archived": "O curso está arquivado",
     "not_enrolled": "Você não está matriculado neste curso",
     "group_restricted": "Sua comissão ainda não pode entrar neste desafio",
@@ -26159,8 +26083,10 @@
             "required": "Escreva um nome para a categoria",
             "too_long": "O nome pode ter até 60 caracteres"
           },
-          "name_taken": "Você já tem uma categoria com esse nome",
-          "limit_reached": "Você atingiu o máximo de 100 categorias. Exclua alguma para criar outra.",
+          "name_taken": "O curso já tem uma categoria com esse nome",
+          "limit_reached": "O curso já tem 100 categorias. Exclua alguma para criar outra.",
+          "subcategory_limit_reached": "Uma categoria pode ter até 20 subcategorias.",
+          "too_deep": "Uma subcategoria não pode ter subcategorias: há apenas um nível.",
           "too_many": "Uma pergunta pode estar em até 20 categorias"
         },
         "category_ids": {
@@ -26494,7 +26420,7 @@
     "categories": {
       "manage": "Categorias",
       "title": "Categorias do banco",
-      "subtitle": "São só suas. Apagar uma não apaga as perguntas dela.",
+      "subtitle": "São do curso e seus professores as compartilham. Excluir uma não exclui as perguntas.",
       "filterLabel": "Categoria",
       "all": "Todos",
       "none": "Sem categoria",
@@ -26526,6 +26452,7 @@
       "deleteConfirm": {
         "title": "Excluir categoria {{ name }}?",
         "message": "As perguntas dela não são apagadas nem mudam: as que estavam só nesta categoria passam para «Sem categoria». Não pode ser desfeito.",
+        "messageWithSubs": "Suas {{ n }} subcategorias também são excluídas. As perguntas não são excluídas nem alteradas: as que estavam só nestas categorias passam para “Sem categoria”. Não é possível desfazer.",
         "confirm": "Excluir categoria"
       },
       "rowAction": "Categorias",
@@ -26547,6 +26474,14 @@
       "noMatch": "Sem resultados para «{{ q }}»",
       "editorTitle": "Categorias",
       "savedNoVersion": "As categorias foram salvas. A questão ainda está na versão {{ number }}.",
+      "readOnly": "Seu papel neste curso é somente leitura: você pode ver as categorias, mas não alterá-las.",
+      "addSub": "Adicionar subcategoria",
+      "addSubAction": "Adicionar uma subcategoria a {{ name }}",
+      "subLabel": "Nova subcategoria de {{ name }}",
+      "subHint": "Há apenas um nível: uma subcategoria não tem outras dentro.",
+      "subLimit": "Atingiu o máximo de {{ max }} subcategorias.",
+      "subFilterLabel": "Subcategoria",
+      "allSubs": "Todas as subcategorias",
       "assignFailedDetail": "As categorias de perguntas não puderam ser atualizadas. Revise a seleção e tente novamente.",
       "prevPage": "Categorias anteriores",
       "nextPage": "Mais categorias"
@@ -26762,6 +26697,8 @@
       "duration": "Tempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "hm": "{{ hours }} h {{ minutes }} min",
+        "m": "{{ minutes }} min",
         "ms": "{{ minutes }} min {{ seconds }} s",
         "s": "{{ seconds }} s"
       }
@@ -26771,8 +26708,11 @@
       "correcting": "Corrigindo sua entrega…",
       "settling": "Calculando suas moedas e suas vidas…",
       "coinsLabel": "Moedas ganhas",
+      "coinBoost": "Impulso de moedas (×{{ multiplier }}): +{{ bonus }} moedas",
       "livesLabel": "Vidas",
       "xpLabel": "XP adquirido",
+      "xpBase": "Pela nota",
+      "xpBreakdown": "De onde vem o seu XP",
       "adjusted": "Ajuste por mudança de nota",
       "coins": {
         "none": "Você não ganhou moedas nesta tentativa.",
@@ -30588,7 +30528,7 @@
         "posts": "Publicações",
         "unanswered": "Perguntas não respondidas",
         "active": "Participantes ativos (7 dias)",
-        "median": "Primeira resposta (mediana)",
+        "median": "Primeira resposta",
         "noMedian": "Ainda não há respostas",
         "loading": "Carregando atividade da comunidade…",
         "error": "Não foi possível carregar a atividade da comunidade."
@@ -30647,7 +30587,7 @@
         "answersCountOne": "1 resposta",
         "feature": "Destacar",
         "unfeature": "Remover destaque",
-        "share": "Compartilhar",
+        "share": "Copiar link",
         "shareCopied": "Copiamos o link da publicação.",
         "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço.",
         "images": "Imagens da publicação",
@@ -30738,7 +30678,10 @@
     "accessDenied": {
       "title": "Você não tem acesso a esta comunidade",
       "description": "Só os alunos matriculados e os docentes designados a esta coorte podem participar da comunidade.",
-      "backToCourses": "Voltar aos cursos"
+      "backToCourses": "Voltar aos cursos",
+      "moderationTitle": "Esta seção é apenas para a equipe de moderação",
+      "moderationDescription": "Você pode continuar participando da comunidade, mas a bandeja de moderação só é vista por quem modera esta coorte.",
+      "backToCommunity": "Voltar à comunidade"
     },
     "errorState": {
       "title": "Não foi possível carregar a comunidade",
@@ -30779,6 +30722,10 @@
         "title": "Como responder",
         "step1": "Escreva sua resposta de forma clara e respeitosa.",
         "step2": "Você pode incluir explicações detalhadas e trechos de código para ajudar seus colegas."
+      },
+      "firstResponse": {
+        "title": "Primeira resposta",
+        "step1": "Metade das perguntas recebeu a primeira resposta neste tempo ou menos."
       },
       "audit": {
         "step1": "Cada ação de moderação sobre o conteúdo (ocultar, restaurar, fechar, bloquear, destacar ou editar) fica registrada e não pode ser apagada.",
@@ -31629,6 +31576,8 @@
       "titleCount": "{{ count }} / {{ max }} caracteres",
       "removeTag": "Remover etiqueta {{ tag }}",
       "maxTagsReached": "Limite de 5 tags atingido",
+      "tagTooLong": "Cada tag deve ter entre 1 e 50 caracteres. Encurte o texto ou apague-o.",
+      "tagPending": "Termine a tag com vírgula ou Enter, ou apague o texto, antes de publicar.",
       "tagUsage": "{{ count }} perguntas",
       "tagsCount": "{{ current }}/{{ max }} etiquetas",
       "backToThread": "Voltar à publicação",
@@ -31673,6 +31622,9 @@
       "leaveTitle": "Sair sem publicar?",
       "leaveMessage": "Você vai perder o conteúdo desta pergunta.",
       "leaveConfirm": "Sair sem publicar",
+      "leaveEditTitle": "Sair sem salvar?",
+      "leaveEditMessage": "Você vai perder as alterações desta publicação.",
+      "leaveEditConfirm": "Sair sem salvar",
       "leaveCancel": "Continuar escrevendo",
       "validation": {
         "summary": "Verifique os campos marcados antes de publicar.",
@@ -33706,7 +33658,9 @@
       "aiEvaluatorReason": {
         "theoretical": "Nos teóricos, a IA apenas sugere a correção de respostas abertas.",
         "inlinePractical": "A nota com IA só está disponível em práticos de repositório.",
-        "manual": "Com correção manual, a nota com IA não é usada."
+        "manual": "Com correção manual, a nota com IA não é usada.",
+        "planLoading": "Carregando as configurações do avaliador…",
+        "planUnavailable": "Não conseguimos carregar as configurações do avaliador. Abra a página novamente para tentar outra vez."
       },
       "roundingOption": {
         "HALF_UP": "Metade para cima",
@@ -36874,7 +36828,7 @@
           "java": "Linguagem do servidor: o aluno programa e os testes o corrigem.",
           "javascript": "Roda no servidor (Node) ou no navegador: escolha como.",
           "typescript": "JavaScript com tipos, para a interface web.",
-          "csharp": "Linguagem de servidor do .NET; escolhida sozinha.",
+          "csharp": "Linguagem de servidor do .NET; pode levar um frontend quando a plataforma o publica.",
           "angular": "Interface web em TypeScript; precisa de um backend que a sirva.",
           "h2": "Banco de dados em memória para uma aplicação Java.",
           "sql-query": "Desafio de consulta: escolhido sozinho, muda a modalidade para «Consulta SQL»."

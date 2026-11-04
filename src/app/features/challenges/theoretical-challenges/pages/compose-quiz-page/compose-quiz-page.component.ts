@@ -5,6 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -24,7 +25,13 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  NavigationEnd,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -36,6 +43,7 @@ import {
   catchError,
   concatMap,
   EMPTY,
+  filter,
   forkJoin,
   from,
   map,
@@ -85,6 +93,7 @@ import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detai
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
+import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
   ComposeContentRequest,
   ComposeQuestionRequest,
@@ -135,7 +144,14 @@ import {
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
-import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
+import {
+  ALL_CATEGORIES,
+  CATEGORY_READ_ONLY_KEY,
+  UNCATEGORIZED,
+  categoryLabels,
+  categoryRows,
+  isCategoryReadOnly,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
@@ -279,7 +295,7 @@ const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
  * A quiz opened to be edited: loading its questions, ready to edit, or failed to load. `idle` is the
  * composer creating a quiz. Attempts do not close it: saving creates a new version.
  */
-type EditLoad = 'idle' | 'loading' | 'ready' | 'failed';
+type EditLoad = 'idle' | 'loading' | 'ready' | 'forbidden' | 'failed';
 
 /** The attempts of the quiz being edited, which keep their version when it is saved. */
 interface EditAttempts {
@@ -379,6 +395,7 @@ export class ComposeQuizPageComponent {
   private readonly bankService = inject(TheoryBankService);
   private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -400,6 +417,11 @@ export class ComposeQuizPageComponent {
   });
 
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  /** HU110: the categories are those of the course of the context; none outside a course. */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.courseCohortId() ?? undefined),
+  );
 
   private readonly crumbCourse = rxResource({
     params: () => this.courseCohortId() ?? undefined,
@@ -463,6 +485,25 @@ export class ComposeQuizPageComponent {
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
   readonly saveFailed = output<void>();
   readonly isEditing = computed(() => this.edit() === '1');
+  /**
+   * Bumped on every finished navigation: a hand-over that reuses the same challenge id carries a
+   * fresh state, and the title below must read it again instead of keeping the previous one.
+   */
+  private readonly handOverTick = signal(0);
+  /** Challenge handed over by the screen that navigated here; none on a direct visit or refresh. */
+  private readonly authoredTitle = computed(() => {
+    this.handOverTick();
+    return (
+      readChallengeFromState(this.location?.getState() ?? null, this.challengeId())?.title ?? ''
+    );
+  });
+  /** Heading and tab name: the title the professor wrote when known, the screen name otherwise. */
+  readonly headingTitle = computed(() => {
+    this.i18n.lang();
+    return (
+      this.authoredTitle() || this.i18n.t(this.isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title')
+    );
+  });
   /** The query of the link to the preview of this version: it comes back to this editor. */
   readonly previewQuery = computed(() => ({
     from: 'editor',
@@ -548,7 +589,7 @@ export class ComposeQuizPageComponent {
       : null;
   });
   private pendingPoints: ComposeQuestionRequest[] | null = null;
-  /** Where the quiz being edited is: asked for, ready, or failed to load. */
+  /** Where the quiz being edited is: asked for, ready, refused by the Motor, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
   /**
    * The attempts of the quiz being edited, shown above the composer: they keep the version they
@@ -986,10 +1027,15 @@ export class ComposeQuizPageComponent {
     const categories = this.categoryService.categories.hasValue()
       ? this.categoryService.categories.value()
       : [];
+    const labels = categoryLabels(categories);
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      ...categories.map(category => ({ value: String(category.id), label: category.name })),
+      // The parent first and its subcategories under it, each naming its parent.
+      ...categoryRows(categories).map(({ category }) => ({
+        value: String(category.id),
+        label: labels.get(category.id) ?? category.name,
+      })),
     ];
   });
   readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
@@ -1201,6 +1247,14 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
+    // A new hand-over to the same challenge replaces the router state: notice it so the real title
+    // is read again rather than the one of the previous visit.
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.handOverTick.update(tick => tick + 1));
     // The course may come from the URL or, embedded, from the page that holds the composer once its
     // input is set: its context decides whether the quiz can be written.
     effect(() => {
@@ -1214,8 +1268,9 @@ export class ComposeQuizPageComponent {
     });
     effect(() => {
       this.i18n.lang();
-      // Embedded, the page that holds it names the tab.
-      if (!this.embedded()) this.title.setTitle(this.i18n.t('myQuiz.title'));
+      // Embedded, the page that holds it names the tab; otherwise the real title when the
+      // hand-over carried one, the screen name otherwise.
+      if (!this.embedded()) this.title.setTitle(this.headingTitle());
     });
     effect(() => {
       const id = this.challengeId();
@@ -1280,8 +1335,13 @@ export class ComposeQuizPageComponent {
         this.drawBlocked.set(this.drawBlockOf(seed));
         this.editLoad.set('ready');
       },
-      error: (error: unknown) =>
-        this.editLoad.set(challengeErrorStatus(error) === 404 ? 'ready' : 'failed'),
+      error: (error: unknown) => {
+        const status = challengeErrorStatus(error);
+        // 404 is a challenge without a quiz yet: the composer opens empty and ready to compose.
+        // 403 refuses the read (the quiz belongs to someone else): the generic load error sent the
+        // teacher to retry a call that can never succeed, so it earns its own state and copy.
+        this.editLoad.set(status === 404 ? 'ready' : status === 403 ? 'forbidden' : 'failed');
+      },
     });
   }
 
@@ -1309,6 +1369,12 @@ export class ComposeQuizPageComponent {
     );
   }
 
+  /** Opens the read-only page of the challenge whose quiz the composer was refused. */
+  viewChallenge(): void {
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) void this.router.navigate(['/challenges', challengeId, 'view']);
+  }
+
   // ── Bank ────────────────────────────────────────────────────────────
 
   /** A new question from the bank drawer: the editor opens over it, and the drawer stays. */
@@ -1329,7 +1395,8 @@ export class ComposeQuizPageComponent {
       error: (error: unknown) => {
         this.categoryBusy.set(false);
         this.categoryError.set(
-          parseBackendError(this.i18n, error).fieldErrors['name'] ??
+          (isCategoryReadOnly(error) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
+            parseBackendError(this.i18n, error).fieldErrors['name'] ??
             errorCodeMessage(error, this.i18n) ??
             this.i18n.t('theoryBankUi.categories.saveFailed'),
         );
