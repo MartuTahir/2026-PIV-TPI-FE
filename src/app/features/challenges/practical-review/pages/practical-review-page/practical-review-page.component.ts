@@ -1511,6 +1511,17 @@ export class PracticalReviewPageComponent {
     );
   });
   readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly coinBoost = computed(() => {
+    const modifier = this.current()?.experienceBreakdown?.modifiers.find(
+      item => item.type === 'ITEM_COINS_BOOST',
+    );
+    return modifier?.type === 'ITEM_COINS_BOOST'
+      ? {
+          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          bonus: this.regional.number(modifier.bonusCoins, '1.0-2'),
+        }
+      : null;
+  });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
     const data = this.correctionData();

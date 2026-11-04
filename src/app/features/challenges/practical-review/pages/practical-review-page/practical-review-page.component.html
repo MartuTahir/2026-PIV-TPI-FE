@@ -314,6 +314,9 @@
                 } @else {
                   <span>{{ 'attemptResult.reward.notConfirmed' | t }}</span>
                 }
+                @if (coinBoost(); as boost) {
+                  <small>{{ 'attemptResult.reward.coinBoost' | t: boost }}</small>
+                }
               </div>
             </div>
           </section>

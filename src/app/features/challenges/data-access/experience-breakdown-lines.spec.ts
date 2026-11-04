@@ -36,6 +36,21 @@ describe('experienceBreakdownLines', () => {
     expect(lines(undefined)).toEqual([]);
   });
 
+  it('does not add a coin-only multiplier to the XP breakdown', () => {
+    const result = lines(
+      breakdown([
+        {
+          type: 'ITEM_COINS_BOOST',
+          effect: 'BOOST_COINS',
+          multiplier: 1.35,
+          bonusXp: 0,
+          bonusCoins: 3.5,
+        },
+      ]),
+    );
+    expect(result.map(line => line.kind)).toEqual(['base']);
+  });
+
   it('starts with the base row and follows the order of Motor', () => {
     const result = lines(
       breakdown([

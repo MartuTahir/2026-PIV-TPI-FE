@@ -79,6 +79,27 @@ describe('AttemptRewardComponent', () => {
     expect(region()).toBeNull();
   });
 
+  it('shows the recorded coin multiplier and fractional bonus without adding XP', () => {
+    const host = show({
+      ...passed(),
+      experienceBreakdown: {
+        totalAwarded: 12,
+        rows: [{ rowId: 'base', xpAwarded: 12 }],
+        modifiers: [
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'BOOST_COINS',
+            multiplier: 1.35,
+            bonusXp: 0,
+            bonusCoins: 3.5,
+          },
+        ],
+      },
+    } as AttemptSettlementStep);
+    expect(text(host)).toContain('1,35');
+    expect(text(host)).toContain('3,5');
+  });
+
   it('announces the correction politely and marks it busy while it runs', () => {
     show({ kind: 'correcting' });
 

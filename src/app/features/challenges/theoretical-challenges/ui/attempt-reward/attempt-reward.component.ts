@@ -160,6 +160,9 @@ interface ItemRow {
                 } @else {
                   <dd class="hint">{{ 'attemptResult.reward.coins.none' | t }}</dd>
                 }
+                @if (coinBoost(); as boost) {
+                  <dd class="hint">{{ 'attemptResult.reward.coinBoost' | t: boost }}</dd>
+                }
               </div>
               @if (
                 showSharedBar() ||
@@ -570,6 +573,19 @@ interface ItemRow {
 export class AttemptRewardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  readonly coinBoost = computed(() => {
+    const step = this.step();
+    const modifier =
+      step?.kind === 'settled'
+        ? step.experienceBreakdown?.modifiers.find(item => item.type === 'ITEM_COINS_BOOST')
+        : null;
+    return modifier?.type === 'ITEM_COINS_BOOST'
+      ? {
+          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          bonus: this.regional.number(modifier.bonusCoins, '1.0-2'),
+        }
+      : null;
+  });
   readonly showSharedBar = input(true);
 
   /** The shared bar covers the row and boost types it can represent exactly. */

@@ -26,6 +26,7 @@ const MODIFIER_ORDER: readonly ExperienceModifier['type'][] = [
   'AI_ADJUSTMENT',
   'CAP',
   'ITEM_XP_BOOST',
+  'ITEM_COINS_BOOST',
   'DAILY_STREAK_BOOST',
   'CHALLENGE_STREAK_BOOST',
   'DAILY_GOAL',
@@ -98,6 +99,8 @@ export function experienceBreakdownLines(
   for (const modifier of ordered) {
     const delta = signed(modifier.bonusXp);
     switch (modifier.type) {
+      case 'ITEM_COINS_BOOST':
+        break;
       case 'AI_ADJUSTMENT':
         if (modifier.bonusXp === 0) break;
         lines.push({

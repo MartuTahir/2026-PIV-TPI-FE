@@ -26526,6 +26526,7 @@
       "correcting": "Corrigindo sua entrega…",
       "settling": "Calculando suas moedas e suas vidas…",
       "coinsLabel": "Moedas ganhas",
+      "coinBoost": "Impulso de moedas (×{{ multiplier }}): +{{ bonus }} moedas",
       "livesLabel": "Vidas",
       "xpLabel": "XP adquirido",
       "xpBase": "Pela nota",

@@ -26526,6 +26526,7 @@
       "correcting": "Correcting your submission…",
       "settling": "Calculating your coins and lives…",
       "coinsLabel": "Coins earned",
+      "coinBoost": "Coin boost (×{{ multiplier }}): +{{ bonus }} coins",
       "livesLabel": "Lives",
       "xpLabel": "XP earned",
       "xpBase": "From the grade",
