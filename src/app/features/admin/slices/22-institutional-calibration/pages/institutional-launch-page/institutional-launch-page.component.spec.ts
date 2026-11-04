@@ -4,6 +4,8 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, Mock, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
@@ -91,6 +93,7 @@ describe('InstitutionalLaunchPageComponent', () => {
       imports: [InstitutionalLaunchPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideRouter([]),
         {
           provide: PermissionsService,
@@ -129,11 +132,13 @@ describe('InstitutionalLaunchPageComponent', () => {
 
   it('launches straight away when the profile and the model did not change', () => {
     render();
+    page.page.set(1);
 
     page.launch();
 
     expect(calls).toEqual(['start']);
     expect(page.detailOpen()).toBe(true);
+    expect(page.page()).toBe(0);
   });
 
   it('saves the profile and the model first when the admin changed them', () => {
@@ -203,8 +208,15 @@ describe('InstitutionalLaunchPageComponent', () => {
     );
     render(history);
 
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(5);
+    page.page.set(1);
+    expect(page.rows()).toHaveLength(2);
+    page.page.set(0);
     expect(page.rows()).toHaveLength(5);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
+    // 12:00 UTC is 09:00 in Córdoba, with the day and the year of SYS-03 and a 24-hour clock
+    expect(page.rows()[0]['date']).toBe('30/10/2026 09:00');
     page.openRun('r1');
     // One institutional run, with its error per criterion.
     expect(page.detail()?.runs?.[0]?.byCriterion).toEqual([

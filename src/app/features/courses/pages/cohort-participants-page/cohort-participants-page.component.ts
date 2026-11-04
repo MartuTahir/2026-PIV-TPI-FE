@@ -1,4 +1,3 @@
-import { HttpResourceRef } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +5,7 @@ import {
   DestroyRef,
   inject,
   input,
+  ResourceRef,
   signal,
 } from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -86,9 +86,9 @@ export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 /** Segmented view tabs for participants and invitations. */
 export type ParticipantsViewTab = 'participants' | 'invitations';
 
-/** Safely extracts content array from an HttpResourceRef without throwing on error status. */
+/** Safely extracts content array from a resource without throwing on error status. */
 function safeResourceContent<T>(
-  resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
+  resource: ResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
 ): T[] {
   try {
     const val = resource.value();
@@ -394,23 +394,14 @@ export class CohortParticipantsPageComponent {
     ];
   });
 
-  /** Selected participant IDs for bulk actions. */
-  readonly selectedParticipantIds = signal<string[]>([]);
-
   /**
-   * Declarative query resource using Angular 22 httpResource for cohort participants.
-   * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
+   * Every participant of the cohort (GET /course/course-cohorts/{cohortId}/participants, page by
+   * page): search, filters, sorting, pagination and the export run on the client over all of them.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
-    () => {
-      this.contextFacade.participantsRefreshTrigger();
-      return this.effectiveCohortId();
-    },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    { quiet: true },
+  readonly participantsResource = this.participantsService.getAllCohortParticipantsResource(
+    () => this.effectiveCohortId(),
+    // Bumped by the cohort layout (professors assigned from its modal) and by this page.
+    () => this.contextFacade.participantsRefreshTrigger(),
   );
 
   /**
@@ -673,6 +664,19 @@ export class CohortParticipantsPageComponent {
   });
 
   /** Loading state indicator. */
+  /**
+   * The roster stopped at the read cap (`MAX_PAGES_PER_READ` pages): the cohort has more
+   * participants than were listed, so the list, the export and the bulk actions cover only part
+   * of it. `null` while the roster is complete or not loaded.
+   */
+  readonly rosterCut = computed<{ shown: number; total: number } | null>(() => {
+    if (!this.participantsResource.hasValue()) return null;
+    const roster = this.participantsResource.value();
+    const shown = roster?.content?.length ?? 0;
+    const total = roster?.totalElements ?? shown;
+    return shown < total ? { shown, total } : null;
+  });
+
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
@@ -738,13 +742,11 @@ export class CohortParticipantsPageComponent {
   });
 
   onSearchChange(term: string): void {
-    this.selectedParticipantIds.set([]);
     this.searchTerm.set(term);
     this.page.set(0);
   }
 
   selectSort(option: string): void {
-    this.selectedParticipantIds.set([]);
     if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
       this.sortBy.set(option);
       this.sortKey.set('lastConnection');
@@ -758,7 +760,6 @@ export class CohortParticipantsPageComponent {
   }
 
   onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
-    this.selectedParticipantIds.set([]);
     this.sortKey.set(event.key);
     this.sortDir.set(event.dir);
     if (event.key === 'lastConnection') {
@@ -770,25 +771,21 @@ export class CohortParticipantsPageComponent {
   }
 
   selectRole(role: string): void {
-    this.selectedParticipantIds.set([]);
     this.roleFilter.set(role);
     this.page.set(0);
   }
 
   selectGroup(group: string): void {
-    this.selectedParticipantIds.set([]);
     this.groupFilter.set(group);
     this.page.set(0);
   }
 
   selectStatus(status: string): void {
-    this.selectedParticipantIds.set([]);
     this.statusFilter.set(status);
     this.page.set(0);
   }
 
   clearAllFilters(): void {
-    this.selectedParticipantIds.set([]);
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
@@ -813,7 +810,15 @@ export class CohortParticipantsPageComponent {
     return participant.role === 'STUDENT';
   }
 
+  isSelf(participant: CohortParticipant): boolean {
+    const myId = this.currentUserId();
+    return Boolean(myId && (participant.userId === myId || participant.id === myId));
+  }
+
   openStatusModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
     this.statusReasonTouched.set(false);
@@ -910,6 +915,9 @@ export class CohortParticipantsPageComponent {
   }
 
   openReactivateModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.reactivateModalParticipant.set(participant);
   }
 
@@ -979,7 +987,6 @@ export class CohortParticipantsPageComponent {
   }
 
   onPageChange(newPage: number): void {
-    this.selectedParticipantIds.set([]);
     this.page.set(newPage);
   }
 
@@ -994,22 +1001,10 @@ export class CohortParticipantsPageComponent {
     }
 
     const canManage = (p: CohortParticipant): boolean =>
+      !this.isSelf(p) &&
       canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
 
-    const isBulk =
-      this.selectedParticipantIds().includes(participant.id) &&
-      this.selectedParticipantIds().length > 1;
-    const all = this.combinedParticipants();
-    const targets: CohortParticipant[] = isBulk
-      ? all.filter(
-          p =>
-            this.selectedParticipantIds().includes(p.id) &&
-            !isParticipantInactive(p.status) &&
-            canManage(p),
-        )
-      : canManage(participant)
-        ? [participant]
-        : [];
+    const targets: CohortParticipant[] = canManage(participant) ? [participant] : [];
 
     if (targets.length === 0) {
       return;
@@ -1088,35 +1083,10 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    const isBulk =
-      this.selectedParticipantIds().includes(participant.id) &&
-      this.selectedParticipantIds().length > 1;
-    const all = this.combinedParticipants();
-    const candidateTargets: CohortParticipant[] = isBulk
-      ? all.filter(
-          p =>
-            this.selectedParticipantIds().includes(p.id) &&
-            p.role === 'STUDENT' &&
-            !isParticipantInactive(p.status),
-        )
-      : [participant];
-
-    const targets = candidateTargets.filter(p => {
-      const isInGroup = (p.groups ?? []).some(g => g.id === group.id);
-      return selected ? !isInGroup : isInGroup;
-    });
+    const isInGroup = (participant.groups ?? []).some(g => g.id === group.id);
+    const targets = selected !== isInGroup ? [participant] : [];
 
     if (targets.length === 0) {
-      if (isBulk) {
-        this.toast.success(
-          this.i18n.t(
-            selected
-              ? 'courses.participants.toasts.groupAdded'
-              : 'courses.participants.toasts.groupRemoved',
-            { group: group.name },
-          ),
-        );
-      }
       return;
     }
 
@@ -1387,13 +1357,5 @@ export class CohortParticipantsPageComponent {
     if (outcome.channel === 'CSV' || outcome.result.addedCount > 0) {
       this.participantsResource.reload();
     }
-  }
-
-  onSelectionChange(ids: string[]): void {
-    this.selectedParticipantIds.set(ids);
-  }
-
-  clearSelection(): void {
-    this.selectedParticipantIds.set([]);
   }
 }

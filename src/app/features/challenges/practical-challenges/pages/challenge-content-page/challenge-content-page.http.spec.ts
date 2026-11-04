@@ -10,8 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { emptySqlAnswerKey } from '../../data-access/sql-answer-key';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import { provideFakeTechnologySelection } from '../../data-access/technology-selection-testing';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
@@ -37,7 +40,7 @@ describe('SQL setup HTTP lifecycle', () => {
     TestBed.tick();
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const queryParamMap = convertToParamMap({
       origin: 'course',
       courseCohortId: 'cohort-1',
@@ -69,6 +72,16 @@ describe('SQL setup HTTP lifecycle', () => {
         },
       ],
     });
+    TestBed.overrideComponent(ChallengeContentPageComponent, {
+      set: {
+        providers: [
+          ChallengeAuthoringService,
+          ChallengeProvisioningPoller,
+          provideFakeTechnologySelection(),
+        ],
+      },
+    });
+    await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(ChallengeContentPageComponent);

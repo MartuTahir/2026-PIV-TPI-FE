@@ -1,0 +1,175 @@
+import { ExecutionFunction, TechnologyOption, WebStackOption } from './technology-selection.models';
+
+/**
+ * Why a technology cannot be added to the current pick, or null when it can. The rules are the
+ * ones the resolver enforces, read from the catalog instead of guessed: a technology that only
+ * stands alone joins nothing but the frontends the catalog publishes for it, and a chosen stack
+ * names the persistence the project has.
+ */
+export type TechnologyBlockCode = 'STANDS_ALONE' | 'STACK_WITHOUT_DATABASE';
+
+/** Why a web stack cannot be added to the current pick, or null when it can. */
+export type StackBlockCode = 'TECHNOLOGY_REQUIRED' | 'PERSISTENCE_CONFLICT';
+
+/** What the rules read: the catalog, the pick and the stack already chosen. */
+export interface CompatibilityInput {
+  readonly options: readonly TechnologyOption[];
+  readonly selection: readonly string[];
+  /** The stack the author chose, or null when none survived into the pick. */
+  readonly chosenStack: WebStackOption | null;
+  /**
+   * Frontend kinds the catalog publishes for the language that stands alone (C#). C# is a standalone
+   * language, but a deployment that pins frontends for it offers them like it does for Java, so this
+   * is read instead of assumed.
+   */
+  readonly standaloneFrontends: ReadonlySet<string>;
+}
+
+/** Catalog language of the technology that never joins another one (C#). */
+export const STANDALONE_LANGUAGE = 'CSHARP';
+
+/** Persistence a stack declares when it carries the in-process H2 the catalog offers. */
+const H2_STACK_PERSISTENCE = 'jpa_h2';
+
+/**
+ * Frontend kind a catalog entry offers, as the deployment names it: the framework it runs or, for a
+ * frontend that is a language of its own, its id. It is the same name the hand-off sends as
+ * `frontend_kind` and the one the catalog publishes per language.
+ * @param option the catalog entry of a frontend
+ * @returns the kind, upper-cased (`ANGULAR`, `TYPESCRIPT`)
+ */
+export function frontendKindOf(option: TechnologyOption): string {
+  return (option.framework ?? option.id).toUpperCase();
+}
+
+/**
+ * The catalog entry of the in-process persistence (H2), when the catalog lists it.
+ * @param options the catalog entries
+ * @returns the persistence entry, undefined when the catalog publishes none
+ */
+export function persistenceOption(
+  options: readonly TechnologyOption[],
+): TechnologyOption | undefined {
+  return options.find(option => option.kind === 'persistence');
+}
+
+/**
+ * The catalog entry of the technology that stands alone (C#), when the catalog lists it.
+ * @param options the catalog entries
+ * @returns the entry, undefined when the catalog does not publish it
+ */
+function standaloneOption(options: readonly TechnologyOption[]): TechnologyOption | undefined {
+  return options.find(option => option.language === STANDALONE_LANGUAGE);
+}
+
+/**
+ * Ids the pick gains when a stack is chosen: its technology, plus the persistence it carries. The
+ * stack already names both, so choosing it is one decision and never a second control.
+ * @param stack the stack the author chose
+ * @param options the catalog entries
+ * @returns the ids to add to the pick, in the order they are added
+ */
+export function stackImpliedIds(
+  stack: WebStackOption,
+  options: readonly TechnologyOption[],
+): readonly string[] {
+  const implied = [stack.technologyId];
+  const persistence = persistenceOption(options);
+  if (persistence && stack.persistence === H2_STACK_PERSISTENCE) implied.push(persistence.id);
+  return implied;
+}
+
+/**
+ * Why a stack cannot be picked with the current selection, or null when it can. The pick made
+ * first wins: a stack whose technology is not picked yet is offered only while the pick is empty,
+ * and a stack that carries no database cannot join a project that already picked one.
+ * @param stack the stack being offered
+ * @param input the catalog, the pick and the stack already chosen
+ * @returns the reason code, null when the stack can be picked
+ */
+export function stackBlockCode(
+  stack: WebStackOption,
+  input: CompatibilityInput,
+): StackBlockCode | null {
+  if (input.chosenStack?.id === stack.id) return null;
+  if (input.selection.length === 0) return null;
+  if (!input.selection.includes(stack.technologyId)) return 'TECHNOLOGY_REQUIRED';
+  const persistence = persistenceOption(input.options);
+  const withDatabase = persistence != null && input.selection.includes(persistence.id);
+  // The database the project states is part of the pick: a stack that carries none cannot express
+  // it, even when the stack chosen right now carries one. To change stacks, the author removes the
+  // database first (which drops the stack) instead of losing a choice silently.
+  if (withDatabase && stack.persistence !== H2_STACK_PERSISTENCE) return 'PERSISTENCE_CONFLICT';
+  return null;
+}
+
+/**
+ * Why a technology cannot be added to the current pick, or null when it can. A technology that
+ * stands alone never joins another one, except the frontend of a deployment that publishes one for
+ * it; a stack without a database blocks the persistence row while it is chosen, so the author
+ * clears the stack instead of losing the choice silently.
+ * @param option the catalog entry being offered
+ * @param input the catalog, the pick and the stack already chosen
+ * @returns the reason code, null when the technology can be picked
+ */
+export function technologyBlockCode(
+  option: TechnologyOption,
+  input: CompatibilityInput,
+): TechnologyBlockCode | null {
+  if (input.selection.includes(option.id)) return null;
+  const persistence = persistenceOption(input.options);
+  if (option.id === persistence?.id && input.chosenStack != null) {
+    return input.chosenStack.persistence === H2_STACK_PERSISTENCE ? null : 'STACK_WITHOUT_DATABASE';
+  }
+  if (option.kind === 'persistence') return null;
+  const standalone = standaloneOption(input.options);
+  if (!standalone) return null;
+  /**
+   * Whether a technology can share the pick with the one that stands alone: only a frontend whose
+   * kind this deployment publishes for that language. Another backend, a query and an unpublished
+   * frontend still contradict it.
+   */
+  const splitsThePick = (id: string): boolean => {
+    const other = input.options.find(entry => entry.id === id);
+    return !(other?.kind === 'frontend' && input.standaloneFrontends.has(frontendKindOf(other)));
+  };
+  if (
+    input.selection.includes(standalone.id) &&
+    option.id !== standalone.id &&
+    splitsThePick(option.id)
+  ) {
+    return 'STANDS_ALONE';
+  }
+  if (
+    option.id === standalone.id &&
+    input.selection.some(id => id !== standalone.id && splitsThePick(id))
+  ) {
+    return 'STANDS_ALONE';
+  }
+  return null;
+}
+/**
+ * The functions a standalone language cannot take right now, because that half of the composition
+ * is already filled by another technology: a backend language already picked leaves only the
+ * frontend, and a frontend already picked leaves only the backend. The language the function is
+ * being chosen for is left out, so its own halves never block it.
+ * @param selection the current pick, the standalone language included
+ * @param options the catalog entries
+ * @param dualId catalog id of the language the function is being chosen for
+ * @returns the functions that would fight the pick, in a stable order
+ */
+export function blockedFunctions(
+  selection: readonly string[],
+  options: readonly TechnologyOption[],
+  dualId: string,
+): readonly ExecutionFunction[] {
+  const others = selection.flatMap(id => {
+    if (id === dualId) return [];
+    const entry = options.find(candidate => candidate.id === id);
+    return entry ? [entry] : [];
+  });
+  const blocked: ExecutionFunction[] = [];
+  if (others.some(entry => entry.kind === 'backend')) blocked.push('BACKEND');
+  if (others.some(entry => entry.kind === 'frontend')) blocked.push('FRONTEND');
+  return blocked;
+}

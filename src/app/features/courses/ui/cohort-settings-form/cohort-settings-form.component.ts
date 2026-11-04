@@ -15,9 +15,12 @@ import {
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericCallout,
+  GenericDateField,
   GenericIconName,
   GenericInput,
+  GenericTimeField,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -115,8 +118,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericCallout,
+    GenericDateField,
     GenericInput,
+    GenericTimeField,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -282,28 +288,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="four-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.startDate' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="startDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.endDate' | t"
-                type="date"
                 [error]="datesError()"
+                [min]="startDate()"
                 [disabled]="locked()"
                 [(value)]="endDate"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.startTime' | t"
-                type="time"
                 [disabled]="locked()"
                 [(value)]="startTime"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.endTime' | t"
-                type="time"
                 [error]="timesError()"
                 [disabled]="locked()"
                 [(value)]="endTime"
@@ -335,16 +338,15 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="two-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentStart' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="enrollmentStartDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentDeadline' | t"
-                type="date"
                 [error]="enrollmentDatesError()"
+                [min]="enrollmentStartDate()"
                 [disabled]="locked()"
                 [(value)]="enrollmentDeadline"
               />
@@ -475,7 +477,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-button
                 variant="ghost"
                 [disabled]="locked() || !hasChanges()"
-                (click)="discard()"
+                (click)="confirmingDiscard.set(true)"
               >
                 {{ 'courses.settingsForm.discard' | t }}
               </generic-button>
@@ -493,6 +495,17 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </div>
       }
     </div>
+
+    <!-- Discarding drops every change of the form at once and cannot be undone. -->
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingDiscard"
+      [title]="'courses.settingsForm.discardConfirm.title' | t"
+      [message]="'courses.settingsForm.discardConfirm.message' | t"
+      [confirmLabel]="'courses.settingsForm.discardConfirm.confirm' | t"
+      [cancelLabel]="'courses.settingsForm.discardConfirm.cancel' | t"
+      (confirmed)="discard()"
+    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -625,6 +638,8 @@ export class CohortSettingsFormComponent {
   );
 
   readonly submitHint = signal('');
+  /** Whether «Descartar cambios» is asking before it drops every change of the form. */
+  readonly confirmingDiscard = signal(false);
 
   /**
    * GenericSelect binds the native value before rendering its options, so the

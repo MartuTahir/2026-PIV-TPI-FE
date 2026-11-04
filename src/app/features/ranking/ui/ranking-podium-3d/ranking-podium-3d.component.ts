@@ -18,6 +18,7 @@ import { GenericBadge, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { RankingEmoteDialComponent } from '../ranking-emote-dial/ranking-emote-dial.component';
 import { PodiumPresentationSession } from '../../data-access/podium-presentation-session';
 import type { PodiumPresentationFrame } from './podium-scene/presentation';
+import { PodiumScore } from './podium-score';
 import {
   AVATAR_DANCES,
   isAvatarDanceId,
@@ -106,6 +107,10 @@ export class RankingPodium3dComponent {
   protected readonly stageSettled = signal(false);
   /** The scene's own world (models, fonts) is in, not only its first frame. */
   private readonly worldReady = signal(false);
+  protected readonly musicEnabled = signal(false);
+  private musicMutedByUser = false;
+  private readonly score = new PodiumScore();
+  private readonly onScoreVisibility = (): void => this.score.pause(document.hidden);
   protected readonly hasPresentationCandidates = computed(() =>
     this.steps().some(step => !!step.label),
   );
@@ -172,7 +177,6 @@ export class RankingPodium3dComponent {
         xp: this.i18n.t('ranking.page.col.xp'),
         score: this.i18n.t('ranking.page.col.score'),
         empty: this.i18n.t('ranking.podium3d.emptyStep'),
-        you: this.i18n.t('ranking.page.you'),
         cutP90: this.i18n.t('ranking.page.cut.p90'),
         cutP10: this.i18n.t('ranking.page.cut.p10'),
         level: this.i18n.t('ranking.page.col.level'),
@@ -232,6 +236,8 @@ export class RankingPodium3dComponent {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       clearTimeout(this.settleTimer);
+      document.removeEventListener('visibilitychange', this.onScoreVisibility);
+      this.score.dispose();
       this.motionQuery?.removeEventListener?.('change', onMotionChange);
       this.danceRequest++;
       // Out of the scene first, then let go: its parts are the avatar service caches.
@@ -243,6 +249,7 @@ export class RankingPodium3dComponent {
       this.scene?.dispose();
       this.scene = null;
     });
+    document.addEventListener('visibilitychange', this.onScoreVisibility);
   }
 
   /**
@@ -272,6 +279,28 @@ export class RankingPodium3dComponent {
     this.cancelDanceRequest();
     this.returnPresentationFocus = true;
     this.scene?.startPresentation();
+    if (!this.musicEnabled() && !this.musicMutedByUser) void this.enableMusic();
+  }
+
+  protected toggleMusic(): void {
+    if (this.musicEnabled()) {
+      this.musicMutedByUser = true;
+      this.musicEnabled.set(false);
+      this.score.stop();
+    } else {
+      this.musicMutedByUser = false;
+      void this.enableMusic();
+    }
+  }
+
+  private async enableMusic(): Promise<void> {
+    const enabled = await this.score.enable();
+    if (this.destroyed || !this.presentation()) {
+      this.score.stop();
+      return;
+    }
+    this.musicEnabled.set(enabled);
+    if (enabled) this.score.cue(this.presentation()!);
   }
 
   protected cancelAutomaticPresentation(): void {
@@ -287,6 +316,8 @@ export class RankingPodium3dComponent {
 
   private onPresentation(frame: PodiumPresentationFrame | null): void {
     this.presentation.set(frame);
+    if (!frame) this.score.stop();
+    else if (this.musicEnabled()) this.score.cue(frame);
     if (!frame && this.returnPresentationFocus) {
       this.returnPresentationFocus = false;
       const owner = this.stage().nativeElement.parentElement;

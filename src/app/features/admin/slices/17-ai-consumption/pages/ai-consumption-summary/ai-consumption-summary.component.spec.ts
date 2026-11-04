@@ -105,8 +105,12 @@ describe('AiConsumptionSummaryComponent', () => {
   }
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const select = (): GenericSelect =>
-    fixture.debugElement.query(By.directive(GenericSelect)).componentInstance as GenericSelect;
+  const selects = (): GenericSelect[] =>
+    fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(node => node.componentInstance as GenericSelect);
+  const yearSelect = (): GenericSelect => selects()[0];
+  const monthSelect = (): GenericSelect => selects()[1];
   const busy = (): string | null =>
     element().querySelector('section.summary')?.getAttribute('aria-busy') ?? null;
 
@@ -289,7 +293,8 @@ describe('AiConsumptionSummaryComponent', () => {
       'Filtros del resumen',
     );
     expect(element().querySelector('[role="group"]')).toBeNull();
-    expect(select().ariaLabel()).toBe('Mes');
+    expect(yearSelect().ariaLabel()).toBe('Año');
+    expect(monthSelect().ariaLabel()).toBe('Mes');
   });
 
   it('render_filtersLegend_hidesItWithTheKitScreenReaderClass', async () => {
@@ -480,19 +485,47 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().querySelector('app-month-metrics')).not.toBeNull();
   });
 
-  it('offers the current month and the eleven before it, newest first, with the current one chosen', () => {
+  it('offers the years of the last twelve months and the months of the year, with the current ones chosen', () => {
     // GIVEN
     // WHEN
     open();
     expectSummary().flush(wireSummary());
 
-    // THEN
-    const options = select().options();
-    expect(options.length).toBe(12);
-    expect(options[0]).toEqual({ value: '2026-10', label: 'Octubre de 2026' });
-    expect(options[1].value).toBe('2026-09');
-    expect(options[11].value).toBe('2025-11');
-    expect(select().value()).toBe('2026-10');
+    // THEN the year comes first and the month is only a name, newest first
+    expect(
+      yearSelect()
+        .options()
+        .map(option => option.value),
+    ).toEqual(['2026', '2025']);
+    expect(yearSelect().value()).toBe('2026');
+    const options = monthSelect().options();
+    expect(options.length).toBe(10);
+    expect(options[0]).toEqual({ value: '10', label: 'Octubre' });
+    expect(options[9]).toEqual({ value: '01', label: 'Enero' });
+    expect(monthSelect().value()).toBe('10');
+  });
+
+  it('lands on the newest month of a year that does not offer the month on display', async () => {
+    // GIVEN October 2026 on screen
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // WHEN the admin picks 2025, which only offers November and December
+    yearSelect().value.set('2025');
+    TestBed.tick();
+
+    // THEN December 2025 is asked for, whole, and the month select lists only its two months
+    const request = expectSummary();
+    expect(request.request.params.get('from')).toBe('2025-12-01');
+    expect(request.request.params.get('to')).toBe('2025-12-31');
+    request.flush(wireSummary());
+    expect(
+      monthSelect()
+        .options()
+        .map(option => option.value),
+    ).toEqual(['12', '11']);
+    expect(monthSelect().value()).toBe('12');
   });
 
   it('asks for the whole month when the admin picks a past one', async () => {
@@ -502,7 +535,7 @@ describe('AiConsumptionSummaryComponent', () => {
     await settle();
 
     // WHEN the admin picks September
-    select().value.set('2026-09');
+    monthSelect().value.set('09');
     TestBed.tick();
 
     // THEN

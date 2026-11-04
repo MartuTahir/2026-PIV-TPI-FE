@@ -179,6 +179,7 @@ import {
   refactoringRunRequestProblem,
   refactoringRunStatus,
   refactoringSaveRequestProblem,
+  isRefactoringTestFile,
 } from '../../data-access/refactoring-baseline-notice';
 import { referenceRunState, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import {
@@ -187,6 +188,7 @@ import {
 } from '../../data-access/refactoring-source-hash';
 import {
   nodeHandBackState,
+  returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
@@ -1533,9 +1535,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.i18n.t(
       context.returnTo === 'content'
         ? 'practicalAuthoringV2.exitContent'
-        : context.returnUrl
-          ? 'practicalAuthoringV2.exitCourse'
-          : 'practicalAuthoringV2.exitChallenges',
+        : returnsToNode(context)
+          ? 'practicalAuthoringV2.exitNode'
+          : context.returnUrl
+            ? 'practicalAuthoringV2.exitCourse'
+            : 'practicalAuthoringV2.exitChallenges',
     );
   });
   /**
@@ -1568,9 +1572,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.i18n.t(
       context.returnTo === 'content'
         ? 'practicalAuthoringV2.exitContentHint'
-        : context.returnUrl
-          ? 'practicalAuthoringV2.exitCourseHint'
-          : 'practicalAuthoringV2.exitChallengesHint',
+        : returnsToNode(context)
+          ? 'practicalAuthoringV2.exitNodeHint'
+          : context.returnUrl
+            ? 'practicalAuthoringV2.exitCourseHint'
+            : 'practicalAuthoringV2.exitChallengesHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
@@ -4980,9 +4986,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   rerunRefactoringBaseline(): void {
     if (!this.canPreviewRefactoring()) return;
     if (this.rerunningRefactoringBaseline()) return;
+    const draftFiles = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
-    const problem = refactoringDraftPreviewProblem(files, this.language());
+    const problem = refactoringDraftPreviewProblem(draftFiles, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -5010,7 +5017,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * private tests, grading configuration and refactoring policy), saved or not.
    */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    return this.draftFiles().map(file => ({ path: file.path, content: file.content }));
+    const language = this.language();
+    return this.draftFiles()
+      .filter(file => !isRefactoringTestFile(file.path, language))
+      .map(file => ({ path: file.path, content: file.content }));
   }
 
   /** Files that identify the preview: documentation never changes what the analyzer measures. */

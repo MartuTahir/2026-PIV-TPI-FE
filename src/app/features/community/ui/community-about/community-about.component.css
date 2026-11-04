@@ -56,6 +56,14 @@
   color: var(--tpi-text);
 }
 
+/* The value and its help button on one row; the button never shrinks. */
+.stat-value-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
 .rules {
   display: grid;
   gap: var(--space-2);

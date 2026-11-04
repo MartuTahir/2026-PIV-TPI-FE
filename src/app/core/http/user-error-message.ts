@@ -39,6 +39,20 @@ export function errorCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+/**
+ * Backend `detail` (or `message`) of a failed request, trimmed; `null` when it has none. It is
+ * untranslated plain text: show it only as secondary context, never as HTML and never instead of
+ * the localized message.
+ */
+export function errorDetail(error: unknown): string | null {
+  const body = errorBody(error);
+  for (const field of ['detail', 'message']) {
+    const value = body?.[field];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
 /** Scalar `params` the backend sent with its `code`, ready to interpolate. */
 function paramsOf(body: Record<string, unknown> | null): I18nParams {
   const params = body?.['params'];

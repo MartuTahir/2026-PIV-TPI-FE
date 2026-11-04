@@ -1394,12 +1394,16 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
   });
 
-  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  /** Label of a PAR-01 key: base keys share the challenge labels, custom ones read as saved. */
   difficultyLabel(key: string): string {
     const normalized =
       key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
     const base: readonly string[] = BASE_DIFFICULTIES;
-    if (base.includes(normalized)) return this.i18n.t(`nodeWizard.difficulty.${normalized}`);
+    if (base.includes(normalized)) {
+      const challengeKey =
+        normalized === 'easy' ? 'BASIC' : normalized === 'hard' ? 'ADVANCED' : 'MEDIUM';
+      return this.i18n.t(`teacherCatalog.difficulties.${challengeKey}`);
+    }
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
@@ -1518,27 +1522,12 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /**
-   * The rule the step starts from while the teacher has not touched it: the node before the new
-   * one, as the unit order would chain it, when the policy allows it; otherwise nothing.
+   * The rule the step starts from while the teacher has not touched it: empty, so a new node opens
+   * as soon as it exists. The teacher adds the prerequisites it needs.
    */
-  private readonly defaultPrerequisiteDraft = computed<RequirementDraft>(() => {
-    const nodes = this.unitNodes();
-    const position = this.effectivePosition();
-    const previous =
-      position === '__start'
-        ? undefined
-        : position === '__end'
-          ? nodes.at(-1)
-          : nodes.find(node => node.id === position);
-    const verdictOf = this.prerequisiteVerdictOf();
-    if (!previous || !verdictOf?.(previous.id).allowed) return emptyRequirementDraft();
-    return { ...emptyRequirementDraft(), operands: [requirementLeaf(previous.id)] };
-  });
-
-  /** What the teacher built; `null` while the step still shows the default. */
   private readonly editedPrerequisites = signal<RequirementDraft | null>(null);
   readonly prerequisiteDraft = computed(
-    () => this.editedPrerequisites() ?? this.defaultPrerequisiteDraft(),
+    () => this.editedPrerequisites() ?? emptyRequirementDraft(),
   );
 
   /** Two-way bridge of the step with the draft: any edit makes it the teacher's own. */
@@ -1800,8 +1789,11 @@ export class NodeCreationWizardComponent implements OnInit {
           ? 'STANDARD'
           : this.livesPolicy(),
       // The AI flag is saved on its own endpoint by the store; a course with the AI off leaves the
-      // decision to the challenge (`null`) instead of pinning the node off for good.
-      usesAi: this.aiAllowed() ? this.usesAi() : null,
+      // decision to the challenge (`null`) instead of pinning the node off for good. A theoretical
+      // challenge sends no AI field: its correction is configured per open-answer question.
+      ...(type === 'practical-challenge' || type === 'boss'
+        ? { usesAi: this.aiAllowed() ? this.usesAi() : null }
+        : {}),
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,

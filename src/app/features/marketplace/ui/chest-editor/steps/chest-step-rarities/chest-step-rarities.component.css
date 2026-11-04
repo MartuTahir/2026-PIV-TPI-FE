@@ -1,0 +1,330 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.step-rarities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.step-hint {
+  flex: 1 1 20rem;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.step-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.step-error:focus {
+  outline: none;
+}
+
+.step-error:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Four columns, from Common to Legendary. Each list scrolls inside its column, so a chest with
+   100 prizes does not push the page (US-14145 CA3). */
+.columns {
+  display: grid;
+  grid-template-columns: var(--rarity-columns, repeat(4, minmax(0, 1fr)));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (width <= 75rem) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 35rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--tpi-border);
+  border-top: 4px solid var(--chest-rarity-color);
+  border-radius: var(--radius-card, 2px);
+  background: var(--tpi-surface);
+}
+
+.column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.column-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.gem {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-control);
+  background: var(--chest-rarity-color);
+  transform: rotate(45deg);
+}
+
+.column-count {
+  flex: none;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.column-weight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.weight-field {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.weight-label {
+  flex: none;
+
+  /* Lines up with the text of the field next to it. */
+  padding-top: var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.weight-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 5.5rem;
+}
+
+.column-share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.column-share.is-warning {
+  font-weight: 600;
+  color: var(--tpi-warning);
+}
+
+.column-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 3rem;
+  max-height: clamp(7rem, 100dvh - 32rem, 40rem);
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.column-body:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
+.column-body.cdk-drop-list-receiving,
+.column-body.cdk-drop-list-dragging {
+  background: color-mix(in srgb, var(--chest-rarity-color) 10%, var(--tpi-surface));
+}
+
+.drop-hint {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 2rem;
+  padding: var(--space-1);
+  border: 2px dashed var(--tpi-border);
+  border-radius: var(--radius-control, 4px);
+  font-size: var(--fs-micro);
+  text-align: center;
+  color: var(--tpi-text-secondary);
+}
+
+.prize {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon text probability'
+    'actions actions actions';
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control, 4px);
+  background: var(--tpi-bg);
+  cursor: grab;
+}
+
+.prize:focus {
+  outline: none;
+}
+
+.prize:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
+}
+
+.prize.is-off {
+  border-color: var(--tpi-warning);
+}
+
+.prize-icon {
+  grid-area: icon;
+}
+
+.prize-text {
+  display: flex;
+  flex-direction: column;
+  grid-area: text;
+  min-width: 0;
+}
+
+.prize-name {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--tpi-text);
+}
+
+.prize-origin {
+  font-size: var(--fs-micro);
+  color: var(--tpi-success);
+}
+
+.prize-origin.is-picked {
+  color: var(--tpi-text-secondary);
+}
+
+.prize-probability {
+  grid-area: probability;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.prize-actions {
+  display: flex;
+  grid-area: actions;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* Many prizes: one compact line each, the name cut with an ellipsis. */
+.column.is-dense .prize {
+  position: relative;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icon text probability';
+  padding-block: var(--space-1);
+}
+
+/* With a mouse, the arrows of a compact prize show over its probability while the pointer or the
+   keyboard is on it, so the name keeps the width of the column. A touch screen always shows them. */
+@media (hover: hover) {
+  .column.is-dense .prize-actions {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    align-items: center;
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-control, 4px);
+    background: var(--tpi-surface);
+    opacity: 0;
+  }
+
+  .column.is-dense .prize:hover .prize-actions,
+  .column.is-dense .prize:focus-within .prize-actions {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .column.is-dense .prize {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'icon text probability actions';
+  }
+}
+
+.column.is-dense .prize-name {
+  overflow: hidden;
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column.is-dense .prize-origin {
+  display: none;
+}
+
+.column.is-dense .prize-probability {
+  font-size: var(--fs-micro);
+}
+
+/* While dragged: the copy under the pointer and the place it leaves. */
+.cdk-drag-preview {
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--radius-control, 4px);
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-card, none);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.cdk-drag-disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cdk-drag-animating {
+    transition: transform 200ms ease;
+  }
+}

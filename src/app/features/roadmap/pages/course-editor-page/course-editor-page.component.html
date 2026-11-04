@@ -75,12 +75,25 @@
     />
   </div>
 
+  <!-- The map (or the roadmaps list, T-57.3) stays mounted while the chest tab is open, so it keeps its zoom and position -->
   <section
     class="editor-view"
     role="tabpanel"
-    [id]="'course-editor-panel-' + activeTab()"
-    [attr.aria-labelledby]="'course-editor-tab-' + activeTab()"
+    [id]="'course-editor-panel-' + outletTab()"
+    [attr.aria-labelledby]="'course-editor-tab-' + outletTab()"
+    [hidden]="activeTab() === 'chest'"
   >
     <router-outlet />
   </section>
+
+  @if (activeTab() === 'chest') {
+    <section
+      class="editor-view"
+      role="tabpanel"
+      id="course-editor-panel-chest"
+      aria-labelledby="course-editor-tab-chest"
+    >
+      <app-course-chest-settings [courseId]="courseCohortId()" />
+    </section>
+  }
 </div>

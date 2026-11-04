@@ -161,6 +161,7 @@ interface SelectedCell {
             } @else {
               <div class="alerts">
                 <generic-table
+                  [caption]="'courses.attendance.history.alerts.title' | t"
                   [columns]="alertColumns()"
                   [rows]="flaggedRows()"
                   [searchable]="false"
@@ -240,6 +241,7 @@ interface SelectedCell {
               @for (opened of [showFlagged()]; track opened) {
                 <div class="matrix">
                   <generic-table
+                    [caption]="'courses.attendance.history.matrix.title' | t"
                     [columns]="matrixColumns()"
                     [rows]="matrixRows()"
                     [searchable]="false"
@@ -985,7 +987,7 @@ export class AttendanceHistoryPageComponent {
   }
 
   protected formatNumber(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+    return this.regionalFormat.number(value, '1.0-2');
   }
 
   /**

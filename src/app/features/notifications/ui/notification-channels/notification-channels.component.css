@@ -270,7 +270,12 @@
   background: var(--tpi-warning);
 }
 
+/* Same colour as the filter tab of each row: Comunidad takes the text colour, Sistema keeps grey. */
 .category-dot[data-index='5'] {
+  background: var(--tpi-text);
+}
+
+.category-dot[data-index='6'] {
   background: var(--tpi-text-secondary);
 }
 

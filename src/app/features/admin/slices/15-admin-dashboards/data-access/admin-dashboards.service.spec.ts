@@ -23,6 +23,8 @@ import {
   ADMIN_ACCOUNTING_SOURCE,
   AdminAccountingSource,
   CourseCohortsSummaryDto,
+  MarketCourseSalesSummaryDto,
+  MarketMetricsData,
   MarketSalesSummaryDto,
   UserAdminStatsDto,
   UserMetricsData,
@@ -121,14 +123,27 @@ describe('AdminDashboardsService', () => {
             twoFactorEnabledPct: 50,
           });
         }
+        // PlatformSalesSummaryDto of tpi-market, as the case-converter interceptor hands it over.
         if (url === API.marketSalesSummary) {
           return of<MarketSalesSummaryDto>({
-            coursesWithSales: 3,
-            totalSales: 15,
+            from: '2026-10-18',
+            to: '2026-10-25',
+            generatedAt: '2026-10-25T12:00:00Z',
+            status: 'OK',
+            totalCoinsSpent: 4500,
             confirmedOrders: 14,
             failedOrders: 1,
-            grossRevenue: 4500,
-            activeOffers: 8,
+            coursesWithSales: 3,
+          });
+        }
+        if (url === API.marketCourseSalesSummary('c1')) {
+          return of<MarketCourseSalesSummaryDto>({
+            courseId: 'c1',
+            from: '2026-10-18',
+            to: '2026-10-25',
+            totalCoinsSpent: 1200,
+            confirmedOrders: 6,
+            failedOrders: 2,
           });
         }
         return of({});
@@ -368,18 +383,56 @@ describe('AdminDashboardsService', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('should fetch market metrics from M1 market sales summary', () => {
-    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(metrics => {
-      expect(metrics.coursesWithSales).toBe(3);
-      expect(metrics.totalSales).toBe(15);
-      expect(metrics.confirmedOrders).toBe(14);
-      expect(metrics.failedOrders).toBe(1);
-      expect(metrics.grossRevenue).toBe(4500);
-      expect(metrics.activeOffers).toBe(8);
-      expect(metrics.orderStatusDistribution).toEqual([
-        { label: 'CONFIRMED', value: 14 },
-        { label: 'FAILED', value: 1 },
-      ]);
+  it('maps the platform sales summary of Market, its coins spent included', () => {
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(m => emitted.push(m));
+
+    expect(emitted).toEqual([
+      {
+        status: 'OK',
+        coursesWithSales: 3,
+        coinsSpent: 4500,
+        confirmedOrders: 14,
+        failedOrders: 1,
+        orderStatusDistribution: [
+          { label: 'CONFIRMED', value: 14 },
+          { label: 'FAILED', value: 1 },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the NO_DATA status of a period without closed purchases', () => {
+    mockHttp.get.mockReturnValueOnce(
+      of<MarketSalesSummaryDto>({
+        from: '2026-10-18',
+        to: '2026-10-25',
+        generatedAt: '2026-10-25T12:00:00Z',
+        status: 'NO_DATA',
+        totalCoinsSpent: 0,
+        confirmedOrders: 0,
+        failedOrders: 0,
+        coursesWithSales: 0,
+      }),
+    );
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(m => emitted.push(m));
+
+    expect(emitted[0]?.status).toBe('NO_DATA');
+  });
+
+  it('reports a figure Market did not send as not available, never as 0', () => {
+    // A body without the counters: they must not turn into measured zeros.
+    mockHttp.get.mockReturnValueOnce(of({ status: 'OK', confirmedOrders: 4 }));
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25').subscribe(m => emitted.push(m));
+
+    expect(emitted[0]).toMatchObject({
+      coinsSpent: null,
+      coursesWithSales: null,
+      confirmedOrders: 4,
+      failedOrders: null,
+      orderStatusDistribution: [{ label: 'CONFIRMED', value: 4 }],
     });
   });
 
@@ -558,11 +611,47 @@ describe('AdminDashboardsService', () => {
     );
   });
 
-  it('should pass courseId parameter to market sales summary when courseId is provided', () => {
-    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
-    expect(mockHttp.get).toHaveBeenCalledWith(API.marketSalesSummary, expect.anything());
+  it('reads a selected course from its own sales summary, since the platform one ignores it', () => {
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(m => emitted.push(m));
+
+    expect(mockHttp.get).not.toHaveBeenCalledWith(API.marketSalesSummary, expect.anything());
     const lastCall = mockHttp.get.mock.calls.at(-1);
+    expect(lastCall?.[0]).toBe(API.marketCourseSalesSummary('c1'));
     const options = lastCall?.[1] as { params?: { get(key: string): string | null } } | undefined;
-    expect(options?.params?.get('courseId')).toBe('c1');
+    expect(options?.params?.get('from')).toBe('2026-10-18');
+    expect(options?.params?.get('to')).toBe('2026-10-25');
+    expect(options?.params?.get('courseId')).toBeNull();
+
+    expect(emitted).toEqual([
+      {
+        status: 'OK',
+        coursesWithSales: 1,
+        coinsSpent: 1200,
+        confirmedOrders: 6,
+        failedOrders: 2,
+        orderStatusDistribution: [
+          { label: 'CONFIRMED', value: 6 },
+          { label: 'FAILED', value: 2 },
+        ],
+      },
+    ]);
+  });
+
+  it('derives NO_DATA for a course without closed purchases, whose summary has no status', () => {
+    mockHttp.get.mockReturnValueOnce(
+      of<MarketCourseSalesSummaryDto>({
+        courseId: 'c2',
+        from: '2026-10-18',
+        to: '2026-10-25',
+        totalCoinsSpent: 0,
+        confirmedOrders: 0,
+        failedOrders: 0,
+      }),
+    );
+    const emitted: MarketMetricsData[] = [];
+    service.getMarketMetrics('2026-10-18', '2026-10-25', 'c2').subscribe(m => emitted.push(m));
+
+    expect(emitted[0]).toMatchObject({ status: 'NO_DATA', coursesWithSales: 0 });
   });
 });

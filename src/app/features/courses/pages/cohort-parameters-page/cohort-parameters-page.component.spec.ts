@@ -5,6 +5,10 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { GenericDisclosure } from '@2026-p4-fe/ui';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -13,6 +17,10 @@ import {
   CohortParametersConfiguration,
   CohortParametersPatchRequest,
 } from '../../data-access/cohort-parameters.models';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
+import { CohortStreakSettings } from '../../data-access/course-streaks.models';
+import { streakSettingsFixture } from '../../data-access/course-streaks.testing';
+import { CohortStreakSettingsEditorComponent } from '../../ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
 import { CohortParametersPageComponent } from './cohort-parameters-page.component';
@@ -62,6 +70,12 @@ describe('CohortParametersPageComponent', () => {
   let component: CohortParametersPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let streakValue: ReturnType<typeof signal<CohortStreakSettings | undefined>>;
+  let streakError: ReturnType<typeof signal<unknown>>;
+  let saveStreaks: ReturnType<typeof vi.fn>;
+  let streakReload: ReturnType<typeof vi.fn>;
+  let user: ReturnType<typeof signal<{ role: string }>>;
+  let mayConfigure: ReturnType<typeof signal<boolean>>;
   let successToast: ReturnType<typeof vi.fn>;
 
   const cohort: CourseCohortDetail = {
@@ -124,11 +138,43 @@ describe('CohortParametersPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    streakValue = signal<CohortStreakSettings | undefined>(streakSettingsFixture());
+    streakError = signal<unknown>(null);
+    streakReload = vi.fn();
+    saveStreaks = vi.fn(() => of(streakSettingsFixture()));
+    user = signal({ role: 'PROFESSOR' });
+    mayConfigure = signal(true);
     successToast = vi.fn();
     await TestBed.configureTestingModule({
       imports: [CohortParametersPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: user } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string) =>
+              capability === 'administerCohortStreaks'
+                ? user().role === 'ADMIN'
+                : mayConfigure() || user().role === 'ADMIN',
+          },
+        },
+        {
+          provide: CourseStreaksService,
+          useValue: {
+            settingsResource: () => ({
+              hasValue: () => !streakError() && !!streakValue(),
+              value: () => {
+                if (streakError()) throw new Error('Resource error');
+                return streakValue();
+              },
+              error: streakError,
+              isLoading: () => false,
+              reload: streakReload,
+            }),
+            saveSettings: saveStreaks,
+          },
+        },
         CohortContextFacade,
         { provide: ToastService, useValue: { success: successToast } },
         { provide: CoursesService, useValue: service },
@@ -151,7 +197,9 @@ describe('CohortParametersPageComponent', () => {
     expect(editor()!.readOnly()).toBe(false);
     expect(editor()!.configuration()?.revision).toBe(3);
     expect(text()).toContain('Consultá y modificá los parámetros del curso.');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.parameters-page > generic-callout'),
+    ).toBeNull();
   });
 
   it('shows nothing to edit until the cohort is loaded', () => {
@@ -325,5 +373,143 @@ describe('CohortParametersPageComponent', () => {
     expect(editor()!.readOnly()).toBe(true);
     expect(text()).toContain(es.t('courses.settings.readOnlyAccess'));
     expect(service.patchCohortParameters).not.toHaveBeenCalled();
+  });
+  it('saves the complete streak configuration independently of the other parameters', () => {
+    const settings = streakSettingsFixture();
+    settings.dailyGoal.enabled = true;
+    saveStreaks.mockReturnValueOnce(of(settings));
+    const streakEditor = fixture.debugElement.query(
+      By.directive(CohortStreakSettingsEditorComponent),
+    ).componentInstance as CohortStreakSettingsEditorComponent;
+    streakEditor.updateEnabled('dailyGoal', true);
+    streakEditor.submit();
+    fixture.detectChanges();
+    expect(saveStreaks).toHaveBeenCalledWith('cohort-1', settings);
+    expect(service.patchCohortParameters).not.toHaveBeenCalled();
+    expect(component.streakSettings()).toEqual(settings);
+    expect(streakEditor.dirty()).toBe(false);
+    expect(text()).toContain(es.t('courses.streaks.settings.saved'));
+  });
+
+  it('reflects the complete settings returned by the server after a successful save', () => {
+    const savedSettings = { ...streakSettingsFixture(), timezone: 'UTC' };
+    saveStreaks.mockReturnValueOnce(of(savedSettings));
+    const streakEditor = fixture.debugElement.query(
+      By.directive(CohortStreakSettingsEditorComponent),
+    ).componentInstance as CohortStreakSettingsEditorComponent;
+
+    streakEditor.updateEnabled('dailyGoal', true);
+    streakEditor.submit();
+    fixture.detectChanges();
+
+    expect(component.streakSettings()).toEqual(savedSettings);
+    expect(streakEditor.draft().timezone).toBe('UTC');
+    expect(component.streakSaved()).toBe(true);
+    expect(text()).toContain(es.t('courses.streaks.settings.saved'));
+  });
+
+  it('opens the streak disclosure before focusing an invalid field', async () => {
+    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
+      .componentInstance as GenericDisclosure;
+    const streakEditor = fixture.debugElement.query(
+      By.directive(CohortStreakSettingsEditorComponent),
+    ).componentInstance as CohortStreakSettingsEditorComponent;
+    expect(disclosure.open()).toBe(false);
+
+    streakEditor.updateNumber('dailyGoal', 'targetChallenges', '');
+    streakEditor.submit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const invalid = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'app-cohort-streak-settings-editor [aria-invalid="true"]',
+    );
+    expect(disclosure.open()).toBe(true);
+    expect(invalid).not.toBeNull();
+    expect(document.activeElement).toBe(invalid);
+  });
+
+  it('retains the draft after a failed streak save and maps 400, 403 and 404 safely', () => {
+    const settings = streakSettingsFixture();
+    for (const status of [400, 403, 404]) {
+      saveStreaks.mockReturnValueOnce(
+        throwError(
+          () => new HttpErrorResponse({ status, error: { detail: 'Private backend detail' } }),
+        ),
+      );
+      component.saveStreakSettings(settings);
+      expect(component.streakSaving()).toBe(false);
+      expect(component.streakMutationError()).toBe(
+        es.t(
+          `courses.streaks.errors.${status === 400 ? 'invalid' : status === 403 ? 'forbidden' : 'notFound'}`,
+        ),
+      );
+      expect(component.streakMutationError()).not.toContain('Private backend detail');
+    }
+    expect(component.streakSettings()).toEqual(settings);
+  });
+
+  it('shows a failed streak load without hiding the other parameters or reading an errored resource', () => {
+    streakError.set(new HttpErrorResponse({ status: 404 }));
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(component.streakSettings()).toBeUndefined();
+    expect(editor()).not.toBeNull();
+    expect(text()).toContain(es.t('courses.streaks.errors.notFound'));
+    expect(component.streakRetryAllowed()).toBe(false);
+    streakError.set(new HttpErrorResponse({ status: 503 }));
+    expect(component.streakRetryAllowed()).toBe(true);
+  });
+
+  it('blocks streak writes for archived cohorts, read-only teachers, missing permission and invalid payloads', () => {
+    const settings = streakSettingsFixture();
+    facade.setCohort({ ...cohort, status: 'ARCHIVED' });
+    component.saveStreakSettings(settings);
+    facade.setCohort(cohort);
+    withMembership(false);
+    component.saveStreakSettings(settings);
+    withMembership(true);
+    mayConfigure.set(false);
+    component.saveStreakSettings(settings);
+    mayConfigure.set(true);
+    settings.dailyGoal.targetChallenges = 0;
+    component.saveStreakSettings(settings);
+    expect(saveStreaks).not.toHaveBeenCalled();
+  });
+
+  it('allows an administrator to configure streaks but keeps archived cohorts locked', () => {
+    user.set({ role: 'ADMIN' });
+    mayConfigure.set(false);
+    expect(component.readOnlyReason()).not.toBe('');
+    expect(component.streakReadOnlyReason()).toBe('');
+    component.saveStreakSettings(streakSettingsFixture());
+    expect(saveStreaks).toHaveBeenCalledTimes(1);
+    facade.setCohort({ ...cohort, status: 'ARCHIVED' });
+    component.saveStreakSettings(streakSettingsFixture());
+    expect(saveStreaks).toHaveBeenCalledTimes(1);
+  });
+
+  it('prevents duplicate saves and guards navigation while saving streak settings', () => {
+    const pending = new Subject<CohortStreakSettings>();
+    saveStreaks.mockReturnValueOnce(pending);
+    component.saveStreakSettings(streakSettingsFixture());
+    fixture.detectChanges();
+    component.saveStreakSettings(streakSettingsFixture());
+    expect(saveStreaks).toHaveBeenCalledTimes(1);
+    expect(component.canLeave()).toBe(false);
+    pending.next(streakSettingsFixture());
+    pending.complete();
+    expect(component.streakSaving()).toBe(false);
+  });
+
+  it('cancels a pending streak save when the page is destroyed', () => {
+    const pending = new Subject<CohortStreakSettings>();
+    saveStreaks.mockReturnValueOnce(pending);
+    component.saveStreakSettings(streakSettingsFixture());
+    expect(pending.observed).toBe(true);
+    fixture.destroy();
+    expect(pending.observed).toBe(false);
+    pending.next({ ...streakSettingsFixture(), timezone: 'UTC' });
+    expect(component.streakSaved()).toBe(false);
+    expect(component.streakSaving()).toBe(false);
   });
 });

@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { MeResponse } from '../../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import {
   problemBody,
@@ -19,6 +21,7 @@ import {
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
+import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
@@ -245,7 +248,13 @@ describe('PracticalReviewPageComponent', () => {
       );
     await tick();
     http
-      .match(req => req.url.includes('/courses/') && !req.url.endsWith(LIVES))
+      .match(
+        req =>
+          req.url.includes('/courses/') &&
+          !req.url.endsWith(LIVES) &&
+          !req.url.endsWith('/accounts/me/items') &&
+          !req.url.endsWith('/accounts/me/items-movements'),
+      )
       .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
     // The review-mark warning reads the attempt's mark; most attempts have none.
     http
@@ -662,21 +671,112 @@ describe('PracticalReviewPageComponent', () => {
     expect(root.querySelector('app-evidence-panel-page')).toBeNull();
   });
 
-  it('opens Delivery review when the compact result card is activated', async () => {
-    await openReady();
-
-    const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
-    await tick();
+  it('renders every consumed item using Motor effects and inventory icon choices', async () => {
+    await openReady(
+      [],
+      review({
+        reserved_items: [
+          { item_instance_id: 'xp-1', item_effect: 'BOOST_XP' },
+          { item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' },
+        ],
+        consumed_item_ids: ['xp-1', 'coin-1', 'unknown-1'],
+      }),
+    );
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
-    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({});
-    http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
     await tick();
+    expect(fixture.componentInstance.current()?.consumedItemIds).toEqual([
+      'xp-1',
+      'coin-1',
+      'unknown-1',
+    ]);
+    fixture.componentInstance.consumedItems();
+    await tick();
+    http
+      .expectOne(req => req.url === '/api/accounting/courses/course/accounts/me/items-movements')
+      .flush({
+        content: ['xp-1', 'coin-1', 'unknown-1'].map((id, index) => ({
+          id: 'move-' + index,
+          item_instance_id: id,
+          item_name: id === 'coin-1' ? 'Golden boost' : id,
+          item_type: id === 'xp-1' ? 'BOOST_XP' : id === 'coin-1' ? 'BOOST_COINS' : 'UNKNOWN',
+          movement_type: 'RESOLVED',
+          charge_spent: true,
+          remaining_uses_after: 0,
+          max_charges: 1,
+          challenge_id: 'a1',
+          order_id: 'order',
+          created_datetime: '2026-01-01',
+        })),
+        page: 0,
+        size: 100,
+        total_elements: 3,
+        total_pages: 1,
+      });
+    http.expectOne('/api/accounting/courses/course/accounts/me/items').flush({
+      items: [
+        {
+          item_instance_id: 'coin-1',
+          item_name: 'Golden boost',
+          item_type: 'BOOST_COINS',
+          icon_shape: 2,
+          icon_variant: 'azure',
+          status: 'CONSUMED',
+          created_datetime: '2026-01-01',
+        },
+      ],
+    });
+    await tick();
+    const items = fixture.componentInstance.consumedItems();
+    expect(items?.map(item => item.id)).toEqual(['xp-1', 'coin-1', 'unknown-1']);
+    expect(items?.[0].art.kind).toBe('xp-boost');
+    expect(items?.[1].name).toBe('Golden boost');
+    expect(items?.[1].art).toMatchObject({ kind: 'coins-boost', tier: 2, variant: 'azure' });
+    expect(items?.[2].art.kind).toBe('chest');
+  });
 
-    expect(fixture.componentInstance.activeTab()).toBe('review');
-    expect(root.querySelector<HTMLElement>('#student-review-panel-review')?.hidden).toBe(false);
+  it('shows the result and verdict together without a card overlay', async () => {
+    await openReady();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const root = fixture.nativeElement as HTMLElement;
+    const card = root.querySelector('.summary-card');
+    expect(card?.querySelector('.summary-heading h3')).not.toBeNull();
+    expect(card?.querySelector('.summary-heading generic-badge')).not.toBeNull();
+    expect(card?.querySelector('.summary-review-action')).toBeNull();
+    expect(card?.querySelector('.summary-action-hint')).toBeNull();
+  });
+
+  it('routes the summary review and delivery buttons to their matching tabs', async () => {
+    await openReady();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const select = vi.spyOn(fixture.componentInstance, 'selectTab').mockReturnValue(undefined);
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.tab-actions button',
+      ),
+    );
+    expect(buttons).toHaveLength(2);
+    buttons[0].click();
+    buttons[1].click();
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['review', 'technical']);
+  });
+
+  it('shows the theoretical no-XP message when no XP was awarded', async () => {
+    await openReady([], review({ experience: 0 }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.summary-card');
+    expect(card?.textContent).toContain('attemptResult.reward.xp.none');
+    expect(card?.querySelector('app-result-summary')).toBeNull();
   });
 
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
@@ -1897,7 +1997,7 @@ describe('PracticalReviewPageComponent', () => {
       expectNoProjectReads();
     });
 
-    it('resolves a hidden-tab link to summary, keeps SQL feedback and course context', async () => {
+    it('resolves a hidden-tab link to summary and keeps course context', async () => {
       await openSql('review');
       expect(fixture.componentInstance.activeTab()).toBe('summary');
       expect(fixture.componentInstance.backUrl()).toBe('/courses/course/progress/attempts');
@@ -1905,16 +2005,18 @@ describe('PracticalReviewPageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector(
           '#student-review-panel-summary app-inline-result',
         ),
-      ).not.toBeNull();
+      ).toBeNull();
       http.expectNone(PRACTICAL('a1', 'inline'));
       expectNoProjectReads();
     });
 
-    it('keeps inline SQL feedback in summary when there is no engine correction', async () => {
-      await openSql('summary', true);
+    it('shows SQL feedback under the submission when there is no engine correction', async () => {
+      await openSql('technical', true);
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
       expect(
         (fixture.nativeElement as HTMLElement).querySelector(
-          '#student-review-panel-summary app-inline-result',
+          '#student-review-panel-technical app-inline-result',
         ),
       ).not.toBeNull();
       expectNoProjectReads();
@@ -2076,6 +2178,269 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       http.expectNone('/api/practical-challenge/attempts/a1');
+    });
+  });
+
+  describe('inline attempts reviewed by the teacher', () => {
+    const bugReview = {
+      attempt_id: 'a1',
+      challenge_type: 'BUG_HUNTING',
+      status: 'SUBMITTED',
+      source: 'int a = 1;\nint b = a / 0;\n',
+      line_count: 2,
+      marked_ranges: [{ from: 1, to: 1, correct: false }],
+      bugs: [{ id: 'b1', lines: { from: 2, to: 2 }, description: 'Divide por cero' }],
+      blanks: [],
+    };
+    const completionReview = {
+      attempt_id: 'a1',
+      challenge_type: 'CODE_COMPLETION',
+      status: 'SUBMITTED',
+      source: 'if ([[1]]) {}',
+      line_count: 1,
+      marked_ranges: [],
+      bugs: [],
+      blanks: [
+        {
+          blank_id: 'cond',
+          number: 1,
+          kind: 'OPTIONS',
+          answer: 'i <= n',
+          correct: false,
+          expected: 'i < n',
+          accepted: [],
+        },
+      ],
+    };
+
+    /** Opens the delivery of an inline attempt, which Motor reports without an engine correction. */
+    const openInlineDelivery = async (type: string): Promise<void> => {
+      challengeBody = { id: 'c1', language: 'JAVA', type };
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review(DELIVERED, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }));
+      await answerTeacherReads();
+      await tick();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.selectTab('technical');
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 0,
+        items: [{ item_id: 'bugs', correct: false }],
+      });
+      http
+        .match(req => req.url === TEACHER_REVIEWS || req.url.endsWith('/grade-adjustments'))
+        .forEach(req => req.flush({ published: [], draft: null, adjustments: [] }));
+      await tick();
+    };
+    const panel = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '#student-review-panel-technical',
+      )!;
+    const expectNoGitReads = (): void => {
+      http.expectNone(req => /\/submission\/(diff|files)|\/regrades|\/ai-evaluation/.test(req.url));
+    };
+
+    it('shows the marked lines of a bug hunting answer instead of a repository', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(panel().querySelector('app-inline-bug-review')).not.toBeNull();
+      expect(panel().querySelector('app-submission-code-viewer')).toBeNull();
+      expect(panel().querySelector('.code-line-wrong')?.textContent).toContain('int a = 1;');
+      expectNoGitReads();
+    });
+
+    it('lets the teacher adjust the grade of an inline answer, with no code review round', async () => {
+      const grades = '/api/practical-challenge/assessment/attempts/a1/grade-adjustments';
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      const action = fixture.debugElement.query(By.directive(GradeAdjustActionComponent));
+      expect(action).not.toBeNull();
+      (action.componentInstance as GradeAdjustActionComponent).adjust.emit({
+        quality: 80,
+        reason: 'Marcó bien el bug principal.',
+      });
+      await tick();
+
+      const adjust = http.expectOne(grades);
+      expect(adjust.request.method).toBe('POST');
+      expect(adjust.request.body).toEqual({
+        quality: 80,
+        reason: 'Marcó bien el bug principal.',
+        code_review_id: null,
+      });
+      adjust.flush(
+        { adjustment_id: 'j1', grade_revision: 2 },
+        { status: 201, statusText: 'Created' },
+      );
+      await tick();
+      http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
+      http.expectOne(grades).flush({
+        attempt_id: 'a1',
+        current_revision: 2,
+        current_quality: 80,
+        required_minimums_met: null,
+        adjustments: [],
+      });
+      await tick();
+
+      expect(fixture.componentInstance.gradeInfo()?.currentRevision).toBe(2);
+    });
+
+    it('shows the answer of each blank of a code completion answer', async () => {
+      await openInlineDelivery('CODE_COMPLETION');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(completionReview);
+      await tick();
+
+      expect(panel().querySelector('app-inline-completion-review')).not.toBeNull();
+      expect(
+        panel().querySelector('app-inline-completion-review .tpi-badge')?.textContent,
+      ).toContain('i <= n');
+      expectNoGitReads();
+    });
+
+    it('does not report run data, since an inline answer is never run', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(panel().querySelector('app-run-telemetry')).toBeNull();
+      expect(panel().textContent).not.toContain('practicalReview.tabs.noRun');
+    });
+
+    it('shows only how many answers were right and wrong in the review tab', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      await tick();
+
+      const result = (fixture.nativeElement as HTMLElement).querySelector(
+        '#student-review-panel-review app-inline-result',
+      )!;
+      expect(result.querySelector('ul')).toBeNull();
+      expect(result.querySelectorAll('.counts generic-badge').length).toBe(2);
+      expect(result.textContent).toContain('inlineAttempt.result.rightCount');
+      expect(result.textContent).toContain('inlineAttempt.result.wrongCount');
+      // Bug hunting is graded all or nothing, which the counts alone would not tell.
+      expect(result.textContent).toContain('inlineAttempt.result.ruleAllOrNothingBugs');
+      expect(fixture.componentInstance.inlineCounts()).toEqual({
+        right: 0,
+        wrong: 1,
+        scoringMode: 'ALL_OR_NOTHING',
+        bugHunting: true,
+        answerKind: null,
+      });
+      expect(result.textContent).not.toContain('inlineAttempt.result.answer');
+    });
+
+    it('tells a proportional code completion apart in the review tab', async () => {
+      await openInlineDelivery('CODE_COMPLETION');
+      http
+        .expectOne(PRACTICAL('a1', 'inline/review'))
+        .flush({ ...completionReview, scoring_mode: 'PROPORTIONAL' });
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      await tick();
+
+      const result = (fixture.nativeElement as HTMLElement).querySelector(
+        '#student-review-panel-review app-inline-result',
+      )!;
+      expect(result.textContent).toContain('inlineAttempt.result.ruleProportional');
+      // The blanks were picked from the teacher's blocks, which the line under the rule says.
+      expect(result.textContent).toContain('inlineAttempt.result.answerOptions');
+      expect(fixture.componentInstance.inlineCounts()).toEqual({
+        right: 0,
+        wrong: 1,
+        scoringMode: 'PROPORTIONAL',
+        bugHunting: false,
+        answerKind: 'OPTIONS',
+      });
+    });
+
+    it.each([
+      [['FREE_TEXT', 'FREE_TEXT'], 'FREE_TEXT', 'inlineAttempt.result.answerWritten'],
+      [['OPTIONS', 'FREE_TEXT'], 'MIXED', 'inlineAttempt.result.answerMixed'],
+    ])('says the blanks were %j as %s in the review tab', async (kinds, answerKind, key) => {
+      await openInlineDelivery('CODE_COMPLETION');
+      const blank = completionReview.blanks[0];
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush({
+        ...completionReview,
+        blanks: kinds.map((kind, index) => ({
+          ...blank,
+          blank_id: `b${index}`,
+          number: index + 1,
+          kind,
+        })),
+      });
+      await tick();
+      fixture.componentInstance.selectTab('review');
+      await tick();
+      http.match(() => true).forEach(req => req.cancelled || req.flush({}));
+      await tick();
+
+      expect(fixture.componentInstance.inlineCounts()?.answerKind).toBe(answerKind);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '#student-review-panel-review app-inline-result',
+        )?.textContent,
+      ).toContain(key);
+    });
+
+    it('shows the grade of the items instead of a missing correction', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(fixture.componentInstance.inlineResult()?.items).toEqual([
+        { itemId: 'bugs', correct: false },
+      ]);
+    });
+
+    it('explains a failed read and asks again on retry', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http
+        .expectOne(PRACTICAL('a1', 'inline/review'))
+        .flush({}, { status: 500, statusText: 'Failed' });
+      await tick();
+
+      expect(panel().textContent).toContain('practicalReview.inline.failedBody');
+      const retry = Array.from(panel().querySelectorAll('generic-callout button')).find(button =>
+        button.textContent?.includes('practicalReview.retry'),
+      ) as HTMLButtonElement;
+      retry.click();
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/review')).flush(bugReview);
+      await tick();
+
+      expect(panel().querySelector('app-inline-bug-review')).not.toBeNull();
+    });
+
+    it('falls back to the repository when the attempt still answered in Git', async () => {
+      await openInlineDelivery('BUG_HUNTING');
+      http
+        .expectOne(PRACTICAL('a1', 'inline/review'))
+        .flush({}, { status: 409, statusText: 'Conflict' });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.match(req => req.url.endsWith('/regrades')).forEach(req => req.flush({ regrades: [] }));
+      await tick();
+
+      expect(panel().querySelector('app-inline-bug-review')).toBeNull();
+      expect(panel().querySelector('app-submission-code-viewer')).not.toBeNull();
     });
   });
 
@@ -2486,6 +2851,38 @@ describe('PracticalReviewPageComponent', () => {
           '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
         )
         .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      await drain();
+    });
+
+    it("reads the reviewed student's counted attempt when a non-owner opens the student route", async () => {
+      await open();
+      TestBed.inject(TokenStoreService).setFromMe({ id: 'professor-1' } as MeResponse);
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      http.expectNone(COUNTED('n1'));
+      await answerList();
+      await tick();
+      await drain();
+    });
+
+    it('leaves the card empty when the counted attempt answers 403 and asks only once', async () => {
+      await openTeacher({ ...DELIVERED, node_id: 'n1' });
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({}, { status: 403, statusText: 'Forbidden' });
+      await tick();
+      expect(fixture.componentInstance.counted()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="counted-attempt"]'),
+      ).toBeNull();
+      http.expectNone(req => req.url.includes('/counted-attempt'));
       await drain();
     });
 

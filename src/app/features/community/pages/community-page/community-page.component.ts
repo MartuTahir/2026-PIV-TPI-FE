@@ -55,6 +55,7 @@ import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/fe
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
+import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import { moderationErrorKey } from '../../data-access/post-moderation';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import {
@@ -450,7 +451,12 @@ export class CommunityPageComponent {
         },
         error: (err: unknown) => {
           this.finishDelete();
-          this.notify(postDeleteErrorKey(err), {}, 'danger');
+          this.toast.show(
+            errorCodeMessage(err, this.i18n) ?? this.i18n.t(postDeleteErrorKey(err)),
+            {
+              tone: 'danger',
+            },
+          );
         },
       });
   }
@@ -737,21 +743,37 @@ export class CommunityPageComponent {
    */
   private refreshForums(saved: Forum, selectId: string | null): void {
     const cohortId = this.cohortId();
-    const select = (): void => {
-      if (selectId) this.onForumSelected(selectId);
-    };
-    this.communityService.getForums(cohortId).subscribe({
-      next: forums => {
-        this.store.replaceForums(forums);
-        select();
-      },
-      error: () => {
-        const others = this.store.forums().filter(forum => forum.id !== saved.id);
-        this.store.replaceForums([...others, saved]);
-        select();
-      },
-    });
+    if (!cohortId) return;
+    this.pendingForumsRefresh.set({ cohortId, saved, selectId });
   }
+
+  /** Forums are re-read through a resource that stays idle until a refresh is pending. */
+  private readonly pendingForumsRefresh = signal<{
+    cohortId: string;
+    saved: Forum;
+    selectId: string | null;
+  } | null>(null);
+  private readonly forumsResource = this.communityService.forums(
+    () => this.pendingForumsRefresh()?.cohortId,
+  );
+
+  private readonly applyForumsRefresh = effect(() => {
+    const pending = this.pendingForumsRefresh();
+    if (!pending) return;
+    const status = this.forumsResource.status();
+    if (status !== 'resolved' && status !== 'error') return;
+    const forums = status === 'resolved' ? this.forumsResource.value() : undefined;
+    untracked(() => {
+      if (forums) {
+        this.store.replaceForums(forums);
+      } else {
+        const others = this.store.forums().filter(forum => forum.id !== pending.saved.id);
+        this.store.replaceForums([...others, pending.saved]);
+      }
+      if (pending.selectId) this.onForumSelected(pending.selectId);
+      this.pendingForumsRefresh.set(null);
+    });
+  });
 
   private navigateToForum(forumId: string | null): void {
     void this.router.navigate([], {

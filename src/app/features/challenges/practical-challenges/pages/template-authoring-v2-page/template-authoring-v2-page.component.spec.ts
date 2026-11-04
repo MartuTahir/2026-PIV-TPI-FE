@@ -1744,7 +1744,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
-  it('exits a clean course editor through its return URL with the node hand-back state', async () => {
+  it('exits a clean editor opened from a node back to it, with the node hand-back state', async () => {
     params.next(
       convertToParamMap({
         origin: 'course',
@@ -1762,9 +1762,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const exitButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       '[data-testid="exit-without-saving"]',
     )!;
-    expect(exitButton.textContent?.trim()).toBe('Volver al curso');
+    expect(exitButton.textContent?.trim()).toBe('Volver al nodo');
     expect(fixture.componentInstance.exitHint()).toBe(
-      'Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.',
+      'Cierra la edición y vuelve al nodo del roadmap. Si hay cambios sin guardar, te pregunta antes.',
     );
     exitButton.click();
     fixture.detectChanges();

@@ -72,6 +72,7 @@ export const toQuizRows = (
   template: `
     <generic-card padding="none">
       <generic-table
+        [caption]="'quizList.caption' | t"
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"

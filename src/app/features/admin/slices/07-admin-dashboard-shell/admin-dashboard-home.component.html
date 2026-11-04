@@ -338,6 +338,12 @@
                     [title]="'admin.backoffice.home.riskChart.insufficientTitle' | t"
                     [description]="'admin.backoffice.home.riskChart.insufficientDescription' | t"
                   />
+                } @else if (courseWithoutData()) {
+                  <!-- The panel answered 404: the Backoffice has no data of this course yet. -->
+                  <generic-empty-state
+                    [title]="'admin.backoffice.home.riskChart.noCourseDataTitle' | t"
+                    [description]="'admin.backoffice.home.riskChart.noCourseDataDescription' | t"
+                  />
                 } @else if (studentsWithRisk() === 0) {
                   <generic-empty-state
                     [title]="'admin.backoffice.home.riskChart.noStudentsTitle' | t"

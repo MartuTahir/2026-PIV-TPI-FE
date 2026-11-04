@@ -1,3 +1,4 @@
+import { formatPlatformNumber } from '../../../../../core/format';
 import type { I18nPort } from '../../../../../core/i18n';
 import { translatedOr } from '../../../data-access/risk-labels';
 import { UserLookup } from '../../../data-access/user-lookup.service';
@@ -269,9 +270,7 @@ export function approvalRateLabel(rate: number | null, i18n?: I18nPort): string 
   if (rate === null) {
     return translatedOr(i18n, 'admin.teacherPanel.noData', NO_DATA_LABEL);
   }
-  return `${new Intl.NumberFormat(i18n?.locale() ?? 'es-AR', {
-    maximumFractionDigits: 2,
-  }).format(rate)} %`;
+  return `${formatPlatformNumber(rate, '1.0-2', i18n?.locale())} %`;
 }
 
 /**

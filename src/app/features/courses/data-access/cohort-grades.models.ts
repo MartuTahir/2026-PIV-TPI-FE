@@ -179,6 +179,19 @@ export interface GradebookSnapshot {
   matrix: CourseGradeMatrix | null;
 }
 
+/** How the students of the course are doing on one challenge, for the submissions page. */
+export interface ChallengeSubmissions {
+  challengeId: string;
+  title: string;
+  contentType: GradeContentType | null;
+  /** Students of the roster, the base of every count. */
+  students: number;
+  /** Students with a delivered attempt: passed, failed or waiting for a correction. */
+  submitted: number;
+  passed: number;
+  pendingCorrection: number;
+}
+
 /** What a gradebook cell tells the professor, independent of how it is drawn. */
 export type GradeCellState =
   'notStarted' | 'inProgress' | 'pendingCorrection' | 'passed' | 'failed';

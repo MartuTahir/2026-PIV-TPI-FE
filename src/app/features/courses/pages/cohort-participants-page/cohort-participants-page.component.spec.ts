@@ -302,7 +302,7 @@ class MockCohortParticipantsService {
   readonly error = signal<unknown>(null);
   reloaded = false;
 
-  getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+  getAllCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return {
       value: this.mockData,
       hasValue: () => this.mockData() !== undefined,
@@ -882,6 +882,40 @@ describe('CohortParticipantsPageComponent', () => {
     expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
+  it('warns when the roster stopped at the read cap and lists fewer than the cohort has', () => {
+    const items: CohortParticipant[] = Array.from({ length: 3 }, (_, i) => ({
+      id: `cut-${i}`,
+      userId: `cu-${i}`,
+      fullName: `Participante ${i}`,
+      email: `cut${i}@utn.edu.ar`,
+      role: 'STUDENT',
+      status: 'VALIDATED',
+      groupId: null,
+      groupName: null,
+      lastConnectionDatetime: null,
+      enrolledDatetime: '2026-03-01T08:00:00Z',
+    }));
+    participantsService.mockData.set({
+      content: items,
+      page: 0,
+      size: 100,
+      pageSize: 100,
+      total: 1200,
+      totalElements: 1200,
+      totalPages: 12,
+    });
+    fixture.detectChanges();
+
+    expect(component.rosterCut()).toEqual({ shown: 3, total: 1200 });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se muestran 3 de 1200 participantes',
+    );
+
+    participantsService.mockData.set({ ...participantsService.mockData(), totalElements: 3 });
+    fixture.detectChanges();
+    expect(component.rosterCut()).toBeNull();
+  });
+
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
     const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
       id: `part-${i}`,
@@ -1080,6 +1114,25 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participantsService.reloaded).toBe(true);
   });
 
+  it('lets a professor change the role of another professor', () => {
+    expect(component.currentUserRole()).toBe('PROFESSOR');
+    const otherProfessor = component
+      .combinedParticipants()
+      .find(participant => participant.role === 'PROFESSOR');
+    expect(otherProfessor).toBeDefined();
+
+    component.onDirectRoleChange({
+      participant: otherProfessor!,
+      newRole: 'PROFESSOR_READ_ONLY',
+    });
+
+    expect(participantsService.lastRoleCall).toEqual({
+      cohortId: 'cohort-100',
+      participantId: otherProfessor!.id,
+      req: { newRole: 'PROFESSOR_READ_ONLY' },
+    });
+  });
+
   it('toggles participant group membership using onToggleParticipantGroup', () => {
     const student = component.combinedParticipants()[0];
     const group = cohortGroupsService.groupsData()[1]; // Grupo Beta
@@ -1114,56 +1167,10 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
   });
 
-  it('updates roles and groups in bulk for all selected participants when multiple are selected', () => {
-    const participants = component.combinedParticipants();
-    component.selectedParticipantIds.set([participants[0].id, participants[1].id]);
-
-    const group = cohortGroupsService.groupsData()[1];
-    component.onToggleParticipantGroup({
-      participant: participants[0],
-      group,
-      selected: true,
-    });
-
-    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta.');
-    expect(participantsService.reloaded).toBe(true);
-  });
-
-  it('clears selectedParticipantIds when page, search, filters or sort change', () => {
-    component.selectedParticipantIds.set(['part-1', 'part-2']);
-    component.onPageChange(2);
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.onSearchChange('rom');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectRole('STUDENT');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectGroup('g-1');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectStatus('ACTIVE');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.selectSort('NEWEST_CONNECTION');
-    expect(component.selectedParticipantIds()).toEqual([]);
-
-    component.selectedParticipantIds.set(['part-1']);
-    component.clearAllFilters();
-    expect(component.selectedParticipantIds()).toEqual([]);
-  });
-
-  it('filters out participants who already have the group when adding in bulk', () => {
+  it('does not add a student to a group they already belong to', () => {
     const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
     const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');
 
-    component.selectedParticipantIds.set([student1.id]);
     const groupAlpha = cohortGroupsService.groupsData()[0]; // Grupo Alpha (g-1)
 
     component.onToggleParticipantGroup({

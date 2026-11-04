@@ -50,8 +50,6 @@ import {
   GenericTableSeparator,
   GenericTitle,
   GenericTooltip,
-  GenericViewToggle,
-  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -66,10 +64,9 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import {
   readRankingScene,
-  readRankingView,
+  takeRankingSceneRequest,
   readRankingViewOrder,
   storeRankingScene,
-  storeRankingView,
   storeRankingViewOrder,
 } from '../../data-access/ranking-view-preference';
 import {
@@ -98,6 +95,7 @@ import {
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
+import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
 import { RankingPodium3dComponent } from '../../ui/ranking-podium-3d/ranking-podium-3d.component';
 import {
   PODIUM_LIST_ROWS,
@@ -387,12 +385,12 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericTableSeparator,
     GenericTitle,
     GenericTooltip,
-    GenericViewToggle,
     ErrorStateComponent,
     HelpHintComponent,
     OverlayFocusDirective,
     RankingCoursePickerComponent,
     ConfettiComponent,
+    AvatarRunLoaderComponent,
     RankingPodium3dComponent,
     RankingGroupDetailComponent,
     RankingGroupsComponent,
@@ -580,30 +578,20 @@ export class RankingPageComponent {
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
 
-  protected readonly viewMode = signal<ViewMode>(readRankingView());
   protected readonly searchQuery = signal('');
   protected readonly standingFilter = signal<'all' | Standing>('all');
 
   protected readonly sortField = signal<RankingSortField>('pos');
   protected readonly sortDirection = signal<SortDirection>('asc');
 
-  /** Cards are the student's; every other role reads the table. */
-  private readonly studentCards = computed(() => !this.staff() && this.viewMode() === 'cards');
-
   protected readonly isDefaultSort = computed(
-    () => this.studentCards() || (this.sortField() === 'pos' && this.sortDirection() === 'asc'),
+    () => this.sortField() === 'pos' && this.sortDirection() === 'asc',
   );
 
   /** The table sorts its page; the page keeps the same order across all of them. */
   protected onTableSort({ key, direction }: { key: string; direction: SortDirection }): void {
     this.sortField.set(key as RankingSortField);
     this.sortDirection.set(direction);
-    this.page.set(0);
-  }
-
-  protected setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    storeRankingView(mode);
     this.page.set(0);
   }
 
@@ -631,10 +619,7 @@ export class RankingPageComponent {
     if (this.groupsMode()) return this.exportGroupsCsv();
     const t = (key: string): string => this.i18n.t(key);
     const zones = this.zonesActive();
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: ExportRow[] = [...this.lines()]
       .sort((a, b) => a.coursePlace - b.coursePlace)
       .map(line => {
@@ -646,7 +631,7 @@ export class RankingPageComponent {
           fileNumber: r.fileNumber,
           level: line.level ?? '',
           xp: line.xp,
-          score: line.avgScore === null ? '' : decimals.format(line.avgScore),
+          score: line.avgScore === null ? '' : this.regional.number(line.avgScore, '1.0-2'),
           badges: line.badges,
           mandatory: line.mandatoryPct,
           lostLives: line.lostLives ?? '',
@@ -672,16 +657,13 @@ export class RankingPageComponent {
   /** The ranking of groups as shown, with its averages, in the same CSV format as the students. */
   private exportGroupsCsv(): void {
     const t = (key: string): string => this.i18n.t(key);
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: GroupExportRow[] = this.rankedGroups().map(group => ({
       position: group.position,
       name: group.name,
       size: group.size,
-      avgXp: decimals.format(group.avgXp),
-      avgScore: group.avgScore === null ? '' : decimals.format(group.avgScore),
+      avgXp: this.regional.number(group.avgXp, '1.0-2'),
+      avgScore: group.avgScore === null ? '' : this.regional.number(group.avgScore, '1.0-2'),
     }));
     const columns: CsvColumn<GroupExportRow>[] = [
       { key: 'position', header: t('ranking.page.export.position') },
@@ -703,9 +685,7 @@ export class RankingPageComponent {
     columns: CsvColumn<T>[],
     name: string,
   ): void {
-    const delimiter = new Intl.NumberFormat(this.i18n.locale()).format(1.5).includes(',')
-      ? ';'
-      : ',';
+    const delimiter = this.regional.numberSeparators().csvDelimiter;
     const csv = this.exporter.convertToCsv(rows, columns, delimiter);
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     this.exporter.saveBlob(blob, `${name}.csv`);
@@ -1223,8 +1203,7 @@ export class RankingPageComponent {
     const dir = this.sortDirection();
     const locale = this.i18n.locale();
 
-    // Cards view does not support custom column sorting; keeps natural ranking order
-    if (this.studentCards() || (field === 'pos' && dir === 'asc')) {
+    if (field === 'pos' && dir === 'asc') {
       return [...list].sort((a, b) => a.position - b.position);
     }
 
@@ -1519,14 +1498,9 @@ export class RankingPageComponent {
 
   /**
    * What the person picked, kept in this browser: every role opens on the plain page, unless the
-   * link that brought them asked for the scene (the archipelago's ranking button does).
+   * link that brought them asked for the scene once (the archipelago's ranking button does).
    */
-  private readonly sceneChosen = signal(
-    // The URL, and with it history.state, is written after this page is created: read the
-    // navigation that is bringing us here.
-    (this.router.currentNavigation()?.extras.state as { scene?: string } | undefined)?.scene ===
-      '3d' || readRankingScene(),
-  );
+  private readonly sceneChosen = signal(takeRankingSceneRequest() || readRankingScene());
 
   /**
    * The tab is the 3D scene when the person chose it: the shell gives it the whole viewport and

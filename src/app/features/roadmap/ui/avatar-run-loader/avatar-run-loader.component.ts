@@ -118,9 +118,12 @@ export class AvatarRunLoaderComponent {
   /** Biome of the section being opened; it tints the stage once the backend answers. */
   readonly biome = input<WorldBiome | undefined>(undefined);
 
+  /** Translation key of the text for the screen that opens, instead of the world's own. */
+  readonly label = input<string | undefined>(undefined);
+
   /** Announced text. It is the only status of the screen: the canvas is decorative. */
   protected readonly message = computed(() =>
-    this.slow() ? 'hexWorld.worldLoadingSlow' : 'hexWorld.worldLoading',
+    this.slow() ? 'hexWorld.worldLoadingSlow' : (this.label() ?? 'hexWorld.worldLoading'),
   );
   protected readonly accent = computed<RegionAccent>(() => WORLD_ACCENTS[this.biome() ?? 'meadow']);
   /** True once the avatar is on screen and the loop is running. */

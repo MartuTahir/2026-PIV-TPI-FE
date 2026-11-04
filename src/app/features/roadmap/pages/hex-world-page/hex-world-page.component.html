@@ -55,6 +55,12 @@
       <generic-title [level]="1">{{ title() || ('hexWorld.pageHeading' | t) }}</generic-title>
     </div>
     <canvas #cv class="hex-canvas"></canvas>
+    <app-avatar-emotes
+      [suspended]="inShop() || !!reading() || !!challenge() || !!dialogue()"
+      [anchor]="headPoint"
+      (holding)="holdEmoteWheel($event)"
+      (emote)="playEmote($event)"
+    />
 
     <!-- HUD in three groups: where I am, how I am doing, what I can do. -->
     <div class="hex-hud">
@@ -337,8 +343,9 @@
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
         [class.hud-dialogue-beside-contents]="contentsOpen()"
-        [speaker]="talk.character.name | t"
+        [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
+        [avatarConfig]="talk.avatarConfig ?? null"
         [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
@@ -794,21 +801,48 @@
           towerDisplayState(nearTower()!.moduleId) !== 'passed' && reservedLifeNotice();
           as notice
         ) {
-          <!-- El contador muestra las vidas; ésta ya está comprometida por un intento abierto. -->
-          <generic-callout density="compact" tone="warning">
-            {{ notice }}
-            <generic-button action variant="secondary" size="sm" (click)="openMyAttempts()">
+          <!-- The counter shows the lives; this one is already held by an open attempt.
+               The button sits below, not inside: inside it stole the width and split the text
+               into a column of a few letters. -->
+          <div class="hud-reserved-lives">
+            <generic-callout density="compact" tone="warning">{{ notice }}</generic-callout>
+            <generic-button block variant="secondary" size="sm" (click)="openMyAttempts()">
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
-          </generic-callout>
+          </div>
         }
       </aside>
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.name | t"
+        [characterName]="
+          npc.role === 'professor' && npc.character.displayName
+            ? ('courses.harbor.hud.professorPrefix' | t: { name: npc.character.displayName })
+            : (npc.character.displayName ?? (npc.character.name | t))
+        "
         (talk)="openTalk()"
       />
+    } @else if (nearRewardChest() && isStudentSession()) {
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        @if (chestStatus() && chestStatus()!.enabled === false) {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
+          <p class="hud-hint">{{ 'chestGame.disabled' | t }}</p>
+        } @else if (chestStatus() && !chestStatus()!.available) {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
+          <p class="hud-hint">
+            {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+          </p>
+        } @else {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
+          <p class="hud-hint">
+            {{ 'chestGame.promptHint' | t: { coins: chestStatus()?.rewardCoins ?? 2 } }}
+          </p>
+          <generic-button variant="primary" size="sm" (click)="openRewardChest()">
+            {{ 'chestGame.interact' | t }}
+            <kbd>E</kbd>
+          </generic-button>
+        }
+      </aside>
     } @else if (nearMarket()) {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearPortal(); as portal) {
@@ -850,6 +884,14 @@
       </aside>
     }
 
+    @if (chestCourseId(); as courseId) {
+      <app-chest-game
+        [courseId]="courseId"
+        [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
+        (closed)="closeRewardChest()"
+        (won)="celebrateChest()"
+      />
+    }
     @if (inShop()) {
       <app-shop-interior
         [biome]="currentBiome()"
@@ -891,6 +933,8 @@
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
+  [blocked]="entryBlocked()"
+  [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

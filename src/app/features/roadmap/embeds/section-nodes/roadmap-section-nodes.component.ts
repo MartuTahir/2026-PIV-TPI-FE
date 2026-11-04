@@ -52,6 +52,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { withFragment } from '../../../../core/utils/with-fragment';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
 import type {
@@ -181,7 +182,12 @@ interface Editing extends Pick<
   challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  repositoryContentId?: string;
   difficulty?: Difficulty;
+  resourceType?: 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+  resourceUrl?: string | null;
+  /** Source format of the Courses material attached to the node. */
+  resourceFormat?: 'html' | 'markdown';
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
   richContentFormat?: 'html' | 'markdown';
   availableFrom?: string;
@@ -974,7 +980,11 @@ export class RoadmapSectionNodesComponent {
     );
     const units = new Map(sections.map(section => [section.id, section] as const));
     const edges = connectionsWithoutBoundary(this.store.sections(), this.store.connections());
-    const result = new Map<string, { requirements: string[]; dependents: string[] }>();
+    const result = new Map<
+      string,
+      { requirements: string[]; dependents: string[]; ruleText: string | null }
+    >();
+    const names = ruleElementNames(this.store.sections());
     const references = (node: Activity): { kind: 'node' | 'section'; id: string }[] =>
       node.rule
         ? ruleLeavesTyped(node.rule, 'node')
@@ -1003,7 +1013,15 @@ export class RoadmapSectionNodesComponent {
         )
           dependents.push(section.name);
       }
-      result.set(row.node.id, { requirements, dependents });
+      // A combined rule says how its parts join («and», «or»); the list of names would not.
+      const ruleText = row.node.rule
+        ? describeRuleTree(
+            row.node.rule,
+            id => names.get(id) ?? id,
+            (key, params) => this.i18n.t(key, params),
+          )
+        : null;
+      result.set(row.node.id, { requirements, dependents, ruleText });
     }
     return result;
   });
@@ -1436,13 +1454,26 @@ export class RoadmapSectionNodesComponent {
       url: resource.url ?? '',
       isMandatory: true,
       contentId: resource.id,
+      resourceType:
+        resource.kind === 'VIDEO'
+          ? 'VIDEO_EXTERNAL'
+          : resource.kind === 'LINK'
+            ? 'LINK'
+            : resource.repository
+              ? 'GITHUB_REPO'
+              : 'FILE',
+      resourceUrl: resource.url,
+      resourceFormat: resource.richContentFormat,
+      repositoryContentId: resource.repository ? resource.id : undefined,
     });
   }
 
   /** Opens a saved HTML or Markdown resource straight in the inline source workspace. */
   editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
     this.edit(row);
-    this.editing.update(editing => (editing ? { ...editing, richContentFormat: format } : null));
+    this.editing.update(editing =>
+      editing ? { ...editing, richContentFormat: format, resourceFormat: format } : null,
+    );
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
@@ -1502,22 +1533,37 @@ export class RoadmapSectionNodesComponent {
    * and leaves the content for last. It comes back here with the node already created.
    */
   addChallenge(): void {
-    this.ensureUnit(unit => {
-      const cohortId = this.store.courseCohortId();
-      if (!cohortId) return;
-      const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
-      void this.router.navigate(
-        [
-          '/courses',
-          cohortId,
-          'general',
-          ...(courseSectionId ? ['sections', courseSectionId] : []),
-          'challenge',
-          'new',
-        ],
-        { queryParams: { nodeUnitId: unit.id, returnUrl: this.router.url } },
-      );
-    });
+    this.ensureUnit(unit => this.openCreationPage('challenge', unit.id));
+  }
+
+  /**
+   * Leaves for the creation page of a node (challenge or content): the same page shell for both,
+   * with the unit and the way back in the query. It comes back here with the node created.
+   */
+  private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) {
+      this.feedback.error(this.i18n.t('roadmapNodes.courseNotLoaded'));
+      return;
+    }
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unitId,
+          // Back to the section the teacher was in, not to the top of the course.
+          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
+        },
+      },
+    );
   }
 
   /**
@@ -1712,12 +1758,13 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» opens the node dialog in this section or subsection.
+   * «Añadir contenido → Actividad o recurso» opens the content creation page for this section or
+   * subsection.
    * A missing roadmap zone is created or synchronized first, so the page never falls back to the
    * separate resources screen.
    */
   addContent(): boolean {
-    this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
+    this.ensureUnit(unit => this.openCreationPage('content', unit.id));
     return true;
   }
 
@@ -1848,6 +1895,7 @@ export class RoadmapSectionNodesComponent {
   editNode(sectionId: string, node: Activity): void {
     // A start/end boundary has no editable type and the backend refuses its edit (HU-64).
     if (!isEditableActivity(node)) return;
+    const linkedResource = this.resources().find(resource => resource.id === node.contentId);
     this.editing.set({
       isNew: false,
       sectionId,
@@ -1857,7 +1905,7 @@ export class RoadmapSectionNodesComponent {
       description: node.description ?? '',
       biome: 'meadow',
       nodeType: node.type,
-      url: node.resourceUrl ?? '',
+      url: node.resourceUrl ?? linkedResource?.url ?? '',
       challengeId: node.challengeId,
       isMandatory: node.isMandatory,
       livesPolicy: node.livesPolicy,
@@ -1865,6 +1913,21 @@ export class RoadmapSectionNodesComponent {
       challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      resourceType: linkedResource
+        ? linkedResource.kind === 'VIDEO'
+          ? 'VIDEO_EXTERNAL'
+          : linkedResource.kind === 'LINK'
+            ? 'LINK'
+            : linkedResource.repository
+              ? 'GITHUB_REPO'
+              : 'FILE'
+        : undefined,
+      resourceUrl: linkedResource?.url,
+      resourceFormat: linkedResource?.richContentFormat,
+      repositoryContentId: this.resources().find(resource => resource.id === node.contentId)
+        ?.repository
+        ? node.contentId
+        : undefined,
       difficulty: node.difficulty,
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,
@@ -1887,17 +1950,21 @@ export class RoadmapSectionNodesComponent {
     this.motorDefaultsRequests.next(undefined);
   }
 
-  /** Defaults of a challenge: its academic history, or the catalogue when it is not the author's. */
+  /**
+   * Defaults of a challenge: its preview, or the catalogue when even that read fails.
+   */
   private defaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
     // Retries and settings live in the academic version, and only its author (or an admin) can
-    // read the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+    // read the history, so a professor editing someone else's node used to get a 403 there
+    // (issue #302). The preview of teaching staff answers for any challenge, so the refusal
+    // never happens; the catalogue keeps covering a preview the Motor still refuses
+    // (archived, unpublished).
     return this.challenges
-      .getChallengeVersions(challengeId, {
+      .getChallengePreview(challengeId, {
         context: skipErrorToast(),
       })
       .pipe(
-        map(versions => challengeDefaultsOf(versions[0])),
+        map(preview => challengeDefaultsOf(preview)),
         catchError(() => this.catalogDefaultsOf(challengeId)),
       );
   }
@@ -1918,12 +1985,6 @@ export class RoadmapSectionNodesComponent {
       );
   }
 
-  /**
-   * The challenge authored from this unit's editor comes back in the history state. The node
-   * dialog is already open with the state the teacher left; this selects the new challenge on it.
-   * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
-   * the node unavailable: students cannot start it until the professor turns it on.
-   */
   /**
    * Back from writing the content of a challenge whose node the creation page already made: no
    * dialog waits for it. The node shows the challenge's name and state; a published challenge
@@ -1948,11 +2009,19 @@ export class RoadmapSectionNodesComponent {
             { name: challenge.title },
           ),
         );
-        if (published && publishVisible) this.store.updateAvailability(nodeId, true);
-        else this.store.reload();
+        if (published && publishVisible && this.nodeAvailable(nodeId) !== true) {
+          this.store.updateAvailability(nodeId, true);
+        } else {
+          this.store.reload();
+        }
       },
       error: () => this.store.reload(),
     });
+  }
+
+  /** Whether the store already reads the node as available; undefined when it does not know it. */
+  private nodeAvailable(nodeId: string): boolean | undefined {
+    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.available;
   }
 
   private assignCreatedChallenge(unitId: string): void {
@@ -2215,8 +2284,8 @@ export class RoadmapSectionNodesComponent {
     if (e.isNew) {
       if (!r.title.trim()) return;
       this.nodeSaving.set(true);
-      // A rule only comes when the teacher opened the rules tab; without it the node keeps the
-      // default of unlocking after the previous one. An empty rule means "no prerequisites".
+      // A rule only comes when the teacher opened the rules tab; without it the node is created
+      // without prerequisites and opens as soon as it exists. An empty rule means the same.
       if (r.ruleIds === undefined) {
         this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close, failed);
       } else {
@@ -2251,7 +2320,9 @@ export class RoadmapSectionNodesComponent {
         this.store.updateAiUsage(nodeId, usesAi, close, failed);
       };
       const saveRules = (): void => {
-        if (r.ruleIds === undefined) {
+        // A recovery node keeps no rules: the store removes its prerequisites (and every reference
+        // to it) after the edit, so the rule the dialog still holds must not be written back.
+        if (dto.livesPolicy === 'RECOVERY' || r.ruleIds === undefined) {
           saveEffects();
           return;
         }

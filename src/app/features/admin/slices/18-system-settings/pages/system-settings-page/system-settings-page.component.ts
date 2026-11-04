@@ -27,6 +27,7 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
@@ -71,6 +72,7 @@ import {
   TIME_ZONE_NAME_KEYS,
   changedSettings,
   dirtyFields,
+  extractTimeCycle,
   formatDatePreview,
   formatNumberPreview,
   parseTrustedDevices,
@@ -148,7 +150,11 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
-const previewLocale = (language: string): string => (language === 'en' ? 'en-US' : 'es-AR');
+const previewLocale = (language: string): string => {
+  if (language === 'en') return 'en-US';
+  if (language === 'pt') return 'pt-BR';
+  return 'es-AR';
+};
 
 /**
  * Translation key of the message shown next to a setting the backend did not save. The error
@@ -650,18 +656,23 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly savedNote = computed(() => {
     const savedAt = this.lastSavedAt();
     if (!savedAt) return '';
-    const { language, timeZone } = this.settingsValues();
+    const { language, timeZone, dateTimeFormat } = this.settingsValues();
+    // The clock of SYS-03, 24-hour unless it was set to 12: the language alone would show AM/PM in
+    // English.
+    const hourCycle = extractTimeCycle(dateTimeFormat) === '12h' ? 'h12' : 'h23';
     let time: string;
     try {
       time = new Intl.DateTimeFormat(previewLocale(language), {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle,
         timeZone,
       }).format(savedAt);
     } catch {
       time = new Intl.DateTimeFormat(previewLocale(language), {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle,
       }).format(savedAt);
     }
     return this.i18n.t('admin.settings.actions.savedAt', { time });
@@ -690,7 +701,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
-    withCurrent(['es', 'en'], this.draft().language).map(language => ({
+    withCurrent(SUPPORTED_LANGUAGES, this.draft().language).map(language => ({
       value: language,
       label: this.labelOr(`admin.settings.languages.${language}`, language),
     })),

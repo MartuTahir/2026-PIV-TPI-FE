@@ -42,6 +42,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   const domainPermission = signal(false);
   const brandPermission = signal(false);
   let updateBranding: ReturnType<typeof vi.fn>;
+  let updateGitLinkRequired: ReturnType<typeof vi.fn>;
   let uploadLogo: ReturnType<typeof vi.fn>;
   let deleteLogo: ReturnType<typeof vi.fn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
@@ -58,7 +59,14 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     ),
   };
 
+  const gitLinkResource = {
+    value: signal<{ gitLinkRequired: boolean } | undefined>({ gitLinkRequired: true }),
+    reload: vi.fn(),
+  };
+
   beforeEach(() => {
+    gitLinkResource.value.set({ gitLinkRequired: true });
+    gitLinkResource.reload.mockClear();
     resource.value.set(activeOrganization);
     resource.error.set(null);
     resource.hasValue.set(true);
@@ -72,6 +80,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     domainPermission.set(false);
     brandPermission.set(false);
     updateBranding = vi.fn((): Observable<void> => of(undefined));
+    updateGitLinkRequired = vi.fn((): Observable<void> => of(undefined));
     uploadLogo = vi.fn((): Observable<PlatformOrganization> =>
       of({ ...activeOrganization, logoUrl: '/logo/2' }),
     );
@@ -102,6 +111,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
           provide: PlatformOrganizationsService,
           useValue: {
             organization: vi.fn(() => resource),
+            gitLinkRequired: vi.fn(() => gitLinkResource),
+            updateGitLinkRequired,
             suspend,
             reactivate,
             updateAllowedEmailDomains,
@@ -138,6 +149,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     openSuspendConfirmation: () => void;
     confirmSuspend: () => void;
     removeLogo: () => void;
+    updatePrimaryColor: (hex: string | null) => void;
   }
 
   function internals(): Internals {
@@ -305,6 +317,142 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(updateBranding.mock.calls[0][1]).not.toHaveProperty('logoUrl');
     expect(resource.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('saves the colour picked in edit mode instead of the stored one', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, primaryColor: '#123456' });
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor('#0b7285');
+    internals().save();
+
+    expect(updateBranding).toHaveBeenCalledWith('org-1', {
+      displayName: null,
+      primaryColor: '#0b7285',
+    });
+  });
+
+  it('sends null to clear the colour', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, primaryColor: '#123456' });
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor(null);
+    internals().save();
+
+    expect(updateBranding).toHaveBeenCalledWith('org-1', { displayName: null, primaryColor: null });
+  });
+
+  function gitLinkSwitch(): HTMLInputElement {
+    return root().querySelector<HTMLInputElement>('generic-switch input')!;
+  }
+
+  it('shows the Git link requirement as a switch that is only editable while editing', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+
+    expect(gitLinkSwitch().checked).toBe(true);
+    expect(gitLinkSwitch().disabled).toBe(true);
+
+    internals().startEdit();
+    fixture.detectChanges();
+    expect(gitLinkSwitch().disabled).toBe(false);
+  });
+
+  it('keeps the Git link switch locked for someone who cannot edit the brand', () => {
+    domainPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    expect(gitLinkSwitch().disabled).toBe(true);
+  });
+
+  it('shows the switch off when the organization does not require the Git link', () => {
+    gitLinkResource.value.set({ gitLinkRequired: false });
+    fixture.detectChanges();
+
+    expect(gitLinkSwitch().checked).toBe(false);
+  });
+
+  it('does not draw the switch until the requirement has been read', () => {
+    gitLinkResource.value.set(undefined);
+    fixture.detectChanges();
+
+    expect(root().querySelector('generic-switch')).toBeNull();
+  });
+
+  it('saves a changed Git link requirement and reads it again', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.componentInstance.gitLinkRequired.set(false);
+    internals().save();
+
+    expect(updateGitLinkRequired).toHaveBeenCalledWith('org-1', false);
+    expect(updateBranding).not.toHaveBeenCalled();
+    expect(gitLinkResource.reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('does not send the Git link requirement when it did not change', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().save();
+
+    expect(updateGitLinkRequired).not.toHaveBeenCalled();
+  });
+
+  it('restores the saved Git link requirement when the edit is cancelled', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.componentInstance.gitLinkRequired.set(false);
+    internals().cancelEdit();
+
+    expect(fixture.componentInstance.gitLinkRequired()).toBe(true);
+    expect(updateGitLinkRequired).not.toHaveBeenCalled();
+  });
+
+  function colourSwatch(): HTMLElement | null {
+    return root().querySelector<HTMLElement>('.color-chip .color-swatch');
+  }
+
+  it('shows the organization colour as a small square in the data card', () => {
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+
+    expect(colourSwatch()?.getAttribute('role')).toBe('img');
+    expect(colourSwatch()?.getAttribute('aria-label')).toBe('#10B981');
+    expect(root().querySelector('.color-chip')?.textContent).toContain('Color');
+  });
+
+  it('draws no colour square when the organization has no colour', () => {
+    expect(colourSwatch()).toBeNull();
+  });
+
+  it('follows the colour picked while editing', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor('#0b7285');
+    fixture.detectChanges();
+
+    expect(colourSwatch()?.getAttribute('aria-label')).toBe('#0B7285');
+  });
+
+  it('does not save an invalid colour', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor('#12345');
+    internals().save();
+
+    expect(updateBranding).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledOnce();
   });
 
   it('keeps what was typed when a save fails and the organization is read again', () => {
@@ -547,8 +695,10 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
 
     pickLogo();
+    // The colour picker's own save stays enabled: it only changes the local draft.
     const disabledButtons = (): boolean[] =>
       Array.from(root().querySelectorAll<HTMLElement>('generic-button'))
+        .filter(b => !b.closest('app-accent-picker'))
         .filter(b => /Guardar|Cancelar/.test(b.textContent ?? ''))
         .map(b => b.querySelector('button')?.disabled ?? false);
     expect(disabledButtons().length).toBeGreaterThan(0);

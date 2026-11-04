@@ -406,4 +406,91 @@ describe('Event detail view model', () => {
     });
     expect(toEventDetail('HEARTBEAT', null)).toEqual({ kind: 'fields', fields: [] });
   });
+
+  it('reads the events of the preview with their own views', () => {
+    expect(
+      toEventDetail('EGRESS_BLOCKED', {
+        origin: 'PREVIEW',
+        destinationHost: 'example.com',
+        destinationPort: 443,
+        protocol: 'https',
+        count: 3,
+      }),
+    ).toEqual({
+      kind: 'egress-blocked',
+      origin: 'PREVIEW',
+      destinationHost: 'example.com',
+      destinationPort: 443,
+      protocol: 'https',
+      count: 3,
+    });
+    expect(toEventDetail('DEVTOOLS_OPENED', {}).kind).toBe('devtools');
+    expect(toEventDetail('DEVTOOLS_CLOSED', { durationMs: 4000 })).toEqual({
+      kind: 'devtools',
+      opened: false,
+      openedAt: undefined,
+      durationMs: 4000,
+    });
+    expect(
+      toEventDetail('BROWSER_CONSOLE_SUMMARY', {
+        errorCount: 2,
+        warningCount: 1,
+        errors: [{ message: 'boom', sourcePath: '/main.js', count: 2 }, 'junk'],
+      }),
+    ).toEqual({
+      kind: 'console-summary',
+      errorCount: 2,
+      warningCount: 1,
+      errors: [
+        { message: 'boom', sourcePath: '/main.js', count: 2 },
+        { message: undefined, sourcePath: undefined, count: undefined },
+      ],
+    });
+  });
+
+  it('reads the preview window events with the port and how long it stayed open', () => {
+    expect(toEventDetail('PREVIEW_WINDOW_OPENED', { port: 4200 })).toEqual({
+      kind: 'preview-window',
+      opened: true,
+      port: 4200,
+      openedAt: undefined,
+      durationMs: undefined,
+    });
+    const closed = toEventDetail('PREVIEW_WINDOW_CLOSED', { durationMs: 9000 });
+    expect(closed.kind === 'preview-window' && closed.opened).toBe(false);
+    expect(closed.kind === 'preview-window' && closed.durationMs).toBe(9000);
+  });
+
+  it('reads the console log batch, tolerating a wrong entry and an absent dropped counter', () => {
+    const detail = toEventDetail('BROWSER_CONSOLE_LOG', {
+      entries: [
+        { level: 'error', message: 'boom', count: 3, sourcePath: '/main.js', line: 42 },
+        'junk',
+      ],
+    });
+    expect(detail).toEqual({
+      kind: 'console-log',
+      entries: [
+        { level: 'error', message: 'boom', count: 3, sourcePath: '/main.js', line: 42 },
+        {
+          level: undefined,
+          message: undefined,
+          count: undefined,
+          sourcePath: undefined,
+          line: undefined,
+        },
+      ],
+      dropped: 0,
+    });
+    expect(toEventDetail('BROWSER_CONSOLE_LOG', { entries: [], dropped: 4 })).toEqual({
+      kind: 'console-log',
+      entries: [],
+      dropped: 4,
+    });
+    expect(toEventDetail('BROWSER_CONSOLE_LOG', null)).toEqual({
+      kind: 'console-log',
+      entries: [],
+      dropped: 0,
+    });
+  });
 });
