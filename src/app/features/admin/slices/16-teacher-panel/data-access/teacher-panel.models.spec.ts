@@ -76,6 +76,28 @@ describe('toIdentityMap', () => {
     expect(map.get('u-2')?.name).toBe('Luis Gómez');
   });
 
+  it('toIdentityMap_userWithPhoto_keepsTheAvatarUrl', () => {
+    // GIVEN
+    const users = lookedUp(user({ avatarUrl: 'https://files.example/ana.png' }));
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.avatarUrl).toBe('https://files.example/ana.png');
+  });
+
+  it('toIdentityMap_userWithoutPhoto_leavesTheAvatarUrlOut', () => {
+    // GIVEN
+    const users = lookedUp(user());
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')).not.toHaveProperty('avatarUrl');
+  });
+
   it('toIdentityMap_answerWithAnotherIdThanTheOneAskedFor_keysByTheIdAskedFor', () => {
     // GIVEN: users-service answered the lookup of "stu-ab-1" with the id in another letter case
     const users = new Map([['stu-ab-1', user({ id: 'STU-AB-1' })]]);

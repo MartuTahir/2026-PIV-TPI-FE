@@ -11,7 +11,7 @@
       <section class="block panel identity" aria-labelledby="detail-identity">
         <h3 id="detail-identity">{{ 'admin.teacherPanel.detail.studentSection' | t }}</h3>
         <div class="who">
-          <generic-avatar [name]="student.name" size="md" />
+          <generic-avatar [name]="student.name" [src]="avatarSrc()" size="md" />
           <dl>
             <div>
               <dt>{{ 'admin.teacherPanel.detail.legajo' | t }}</dt>
