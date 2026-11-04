@@ -37,6 +37,16 @@ import { PostEditorComponent } from '../../ui/post-editor/post-editor.component'
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
 import { CommunityPageComponent } from './community-page.component';
 
+/**
+ * Buttons of the «Acerca de» body of the aside, ignoring the help hint ("i") next to a stat: the
+ * aside must not repeat a «Crear publicación» button, but a help button is expected there.
+ */
+function aboutBodyButtons(root: ParentNode): HTMLButtonElement[] {
+  return Array.from(
+    root.querySelectorAll<HTMLButtonElement>('aside.community-aside .about-body button'),
+  ).filter(button => button.closest('app-help-hint') === null);
+}
+
 describe('CommunityPageComponent', () => {
   let component: CommunityPageComponent;
   let fixture: ComponentFixture<CommunityPageComponent>;
@@ -339,7 +349,7 @@ describe('CommunityPageComponent', () => {
     });
 
     it('opens the question drawer from the composer, and the aside has no duplicate button', () => {
-      expect(root().querySelector('aside.community-aside .about-body button')).toBeNull();
+      expect(aboutBodyButtons(root())).toEqual([]);
 
       asideCreate()!.click();
       fixture.detectChanges();
@@ -1391,7 +1401,7 @@ describe('CommunityPageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.composer')).toBeNull();
-      expect(root.querySelector('aside.community-aside .about-body button')).toBeNull();
+      expect(aboutBodyButtons(root)).toEqual([]);
     });
 
     it('navigates to the resolution editor when onPublishResolution is invoked', () => {

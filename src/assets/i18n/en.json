@@ -30394,7 +30394,7 @@
         "posts": "Posts",
         "unanswered": "Unanswered questions",
         "active": "Active participants (7 days)",
-        "median": "First response (median)",
+        "median": "First response",
         "noMedian": "No answers yet",
         "loading": "Loading community activity…",
         "error": "We could not load the community activity."
@@ -30453,7 +30453,7 @@
         "answersCountOne": "1 answer",
         "feature": "Feature",
         "unfeature": "Unfeature",
-        "share": "Share",
+        "share": "Copy link",
         "shareCopied": "Post link copied.",
         "shareFailed": "The link could not be copied. Copy it from the address bar.",
         "images": "Post images",
@@ -30544,7 +30544,10 @@
     "accessDenied": {
       "title": "You do not have access to this community",
       "description": "Only enrolled students and assigned teachers of this cohort can participate in the community.",
-      "backToCourses": "Back to Courses"
+      "backToCourses": "Back to Courses",
+      "moderationTitle": "This section is only for the moderation team",
+      "moderationDescription": "You can keep taking part in the community, but only the moderators of this cohort can see the moderation tray.",
+      "backToCommunity": "Back to the community"
     },
     "errorState": {
       "title": "Could not load community",
@@ -30585,6 +30588,10 @@
         "title": "How to answer",
         "step1": "Write your answer clearly and respectfully.",
         "step2": "You can include detailed explanations and code snippets to help your peers."
+      },
+      "firstResponse": {
+        "title": "First response",
+        "step1": "Half of the questions got their first answer in this time or less."
       },
       "reports": {
         "title": "Reports",
@@ -31449,6 +31456,8 @@
       "titleCount": "{{ count }}/{{ max }} characters",
       "removeTag": "Remove tag {{ tag }}",
       "maxTagsReached": "Maximum of 5 tags reached",
+      "tagTooLong": "Each tag must be between 1 and 50 characters. Shorten the text or delete it.",
+      "tagPending": "Finish the tag with a comma or Enter, or delete the text, before publishing.",
       "tagUsage": "{{ count }} questions",
       "tagsCount": "{{ current }}/{{ max }} tags"
     },
@@ -31479,6 +31488,9 @@
       "leaveTitle": "Leave without publishing?",
       "leaveMessage": "The content of this question will be lost.",
       "leaveConfirm": "Leave without publishing",
+      "leaveEditTitle": "Leave without saving?",
+      "leaveEditMessage": "Your changes to this post will be lost.",
+      "leaveEditConfirm": "Leave without saving",
       "leaveCancel": "Keep writing",
       "validation": {
         "summary": "Review the marked fields before publishing.",
