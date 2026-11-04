@@ -108,8 +108,8 @@
                   </generic-tooltip>
 
                   <div class="badges-row">
-                    <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
-                      {{ 'community.thread.status.' + p.status | t }}
+                    <generic-badge [tone]="statusBadgeTone(displayStatus()!)" size="sm">
+                      {{ 'community.thread.status.' + displayStatus() | t }}
                     </generic-badge>
 
                     @if (p.isFeatured) {

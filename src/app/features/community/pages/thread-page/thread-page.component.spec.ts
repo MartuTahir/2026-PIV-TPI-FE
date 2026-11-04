@@ -1003,6 +1003,60 @@ describe('ThreadPageComponent', () => {
     expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
   });
 
+  describe('displayed status with an accepted answer', () => {
+    const setAccepted = (accepted: boolean): void => {
+      component.answers.update(list => list.map(a => ({ ...a, isAccepted: accepted })));
+    };
+    const badgeText = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('.badges-row generic-badge')
+        ?.textContent ?? '';
+
+    it('shows SOLVED for an OPEN post with an accepted answer', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      setAccepted(true);
+      fixture.detectChanges();
+
+      expect(component.displayStatus()).toBe('SOLVED');
+      expect(badgeText()).toContain('Resuelta');
+    });
+
+    it('keeps OPEN when no answer is accepted', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.displayStatus()).toBe('OPEN');
+      expect(badgeText()).toContain('Abierta');
+    });
+
+    it.each(['CLOSED', 'LOCKED', 'DUPLICATE', 'HIDDEN'] as const)(
+      'keeps %s even with an accepted answer',
+      async status => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        component.post.update(p => (p ? { ...p, status } : p));
+        setAccepted(true);
+
+        expect(component.displayStatus()).toBe(status);
+      },
+    );
+
+    it('goes back to OPEN when the answer is unaccepted locally', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      setAccepted(true);
+      expect(component.displayStatus()).toBe('SOLVED');
+      setAccepted(false);
+      fixture.detectChanges();
+
+      expect(component.displayStatus()).toBe('OPEN');
+      expect(badgeText()).toContain('Abierta');
+    });
+  });
+
   it('ignores retrying non-retryable failed uploads in thread', async () => {
     communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
     fixture.detectChanges();

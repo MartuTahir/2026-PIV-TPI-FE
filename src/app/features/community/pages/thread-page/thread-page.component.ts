@@ -215,6 +215,17 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   /** Ordered list of answers for the thread. */
   readonly answers = signal<ThreadAnswer[]>([]);
 
+  /**
+   * Status shown in the header badge. The backend never sets `SOLVED`, so an open post with an
+   * accepted answer reads as solved, like the feed card. Moderation states keep priority.
+   */
+  readonly displayStatus = computed<PostStatus | null>(() => {
+    const post = this.post();
+    if (!post) return null;
+    const isOpenLike = post.status === 'OPEN' || post.status === 'ANSWERED';
+    return isOpenLike && this.answers().some(a => a.isAccepted) ? 'SOLVED' : post.status;
+  });
+
   /** Visible answers that have not been deleted. */
   readonly visibleAnswers = computed(() => this.answers().filter(a => !a.isDeleted));
 
