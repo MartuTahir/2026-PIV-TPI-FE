@@ -59,6 +59,8 @@ describe('CatalogManagePageComponent', () => {
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   /** What the fake tpi-market holds; every read of the catalog is answered from it. */
   let served: FakeOffer[] = [];
@@ -70,6 +72,8 @@ describe('CatalogManagePageComponent', () => {
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    contextFailed.set(false);
+    retryCourse.mockClear();
     served = [];
     answered = [];
   });
@@ -94,6 +98,8 @@ describe('CatalogManagePageComponent', () => {
           name: courseName,
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -941,6 +947,25 @@ describe('CatalogManagePageComponent', () => {
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');
+    });
+
+    it('says why the actions are missing when the course lookup failed, and retries it', async () => {
+      contextFailed.set(true);
+      contextResolved.set(false);
+      await renderOffers();
+
+      expect(text()).toContain('No pudimos cargar el curso');
+      expect(text()).toContain(
+        'Sin eso no sabemos si podés publicar, pausar o editar ofertas acá.',
+      );
+      buttonNamed('Reintentar', element().querySelector('.course-failed') ?? element())?.click();
+      expect(retryCourse).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no lookup failure while the course answers', async () => {
+      await renderOffers();
+
+      expect(text()).not.toContain('No pudimos cargar el curso');
     });
 
     it('treats the cohort as read-only until its context resolves', async () => {

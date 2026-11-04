@@ -22,6 +22,14 @@
         [clearLabel]="'courses.subjects.clearSearch' | t"
         [(value)]="query"
       />
+      <div class="toolbar-sort">
+        <generic-select
+          [label]="'courses.subjects.sort.label' | t"
+          [options]="sortOptions()"
+          [value]="sort()"
+          (valueChange)="onSortChange($event)"
+        />
+      </div>
       <generic-segmented
         [label]="'courses.subjects.filters.label' | t"
         [options]="statusOptions()"

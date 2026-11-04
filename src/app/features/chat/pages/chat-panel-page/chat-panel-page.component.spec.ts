@@ -111,6 +111,7 @@ class ChatMessageRequestsServiceStub {
   });
   readonly pending = signal<ReadonlySet<string>>(new Set());
   readonly sent = signal<readonly never[]>([]);
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly loadSent = vi.fn();
   readonly accept = vi.fn((): Observable<string> => of('room-r-1'));
@@ -121,6 +122,7 @@ class ChatMessageRequestsServiceStub {
 class ChatGroupInvitationsServiceStub {
   readonly invitations = signal<readonly GroupInvitation[]>([]);
   readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly accept = vi.fn((): Observable<void> => of(undefined));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
@@ -179,6 +181,7 @@ class ChatPanelDataServiceStub {
   readonly refreshUnread = vi.fn((): void => undefined);
   readonly status = signal<ChatPanelDataStatus>('idle');
   readonly conversationsFailed = signal(false);
+  readonly coursesIncomplete = signal(false);
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
   readonly conversations = signal<readonly Conversation[]>([]);
@@ -506,6 +509,23 @@ describe('ChatPanelPageComponent', () => {
 
     expect(element.querySelector('app-chat-panel-list')).toBeNull();
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
+  });
+
+  it('says the requests could not be read and reads both lists again on retry', async () => {
+    data.status.set('ready');
+    state.open();
+    state.selectTab('requests');
+    requests.failed.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const failed = element.querySelector('.requests-failed');
+
+    expect(failed?.textContent).toContain('No pudimos leer tus solicitudes');
+    const loadsBefore = [invitations.load.mock.calls.length, requests.load.mock.calls.length];
+    failed?.querySelector('button')?.click();
+    expect(invitations.load.mock.calls.length).toBe(loadsBefore[0] + 1);
+    expect(requests.load.mock.calls.length).toBe(loadsBefore[1] + 1);
   });
 
   it('keeps the requests tab on screen for someone without courses', async () => {
@@ -968,6 +988,18 @@ describe('ChatPanelPageComponent', () => {
         title: 'Estudio',
       });
       expect(toast.success).toHaveBeenCalledWith('Creaste Estudio e invitamos a 1 personas');
+    });
+
+    it('closes the new group directory when the panel is closed, so it does not come back open', async () => {
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+      expect(fixture.componentInstance.newGroupOpen()).toBe(true);
+
+      state.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.newGroupOpen()).toBe(false);
     });
 
     it('names a group left without a name "Grupo"', async () => {

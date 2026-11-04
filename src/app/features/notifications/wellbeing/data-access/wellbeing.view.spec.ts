@@ -95,6 +95,20 @@ describe('wellbeing view helpers', () => {
 
   it('builds chart points and radar values from the domain model', () => {
     expect(chartPoints(WELLBEING_FIGMA.evolution, 'es-AR')).toHaveLength(7);
+  });
+
+  it('labels a chart point with its own calendar day, whatever the browser zone is', () => {
+    // 2026-10-19 is a Monday; the day is a calendar day, so no zone may move it to Sunday
+    const evolution = {
+      days: [{ date: '2026-10-19', score: 7, state: null }],
+      variation: null,
+      variationPercentage: null,
+    };
+
+    expect(chartPoints(evolution, 'es-AR').map(point => point.label)).toEqual(['Lun 19']);
+    expect(
+      chartPoints({ ...evolution, days: [{ date: 'broken', score: 1, state: null }] }, 'es-AR'),
+    ).toEqual([{ label: 'Broken', value: 1 }]);
     expect(radarValues(WELLBEING_FIGMA.components)).toHaveLength(4);
     expect(radarValues(WELLBEING_FIGMA.components)[0]?.value).toBe(92);
     expect(averagePillars(WELLBEING_FIGMA.components)).toBe(80);

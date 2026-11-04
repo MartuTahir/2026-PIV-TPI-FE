@@ -56,6 +56,8 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
         [balance]="balance()"
         [reservedBalance]="reserved()"
         [returnTo]="returnTo()"
+        [walletFailed]="data.accountErrorOf(courseId())"
+        (retryWallet)="data.reloadAccount()"
       >
         <ng-container [ngTemplateOutlet]="purchaseTracking" />
       </app-course-market-header>

@@ -273,6 +273,12 @@
  * HU122: the forms of the types the professor left keep what was written, out of sight. The
  * wrapper carries the hidden state: the form has its own display rules, which would win over it.
  */
+.editor-status {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
 .editor-slot {
   flex: 1;
   min-height: 0;
