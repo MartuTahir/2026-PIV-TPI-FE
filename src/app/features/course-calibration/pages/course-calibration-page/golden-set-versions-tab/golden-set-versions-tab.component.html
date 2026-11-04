@@ -118,6 +118,16 @@
         <p class="muted">{{ 'courses.calibration.goldenSet.copyIntro' | t }}</p>
         @if (baseVersions.isLoading() && !baseVersions.value()) {
           <generic-skeleton variant="text" [lines]="2" />
+        } @else if (baseVersions.error() && baseOptions().length === 0) {
+          <generic-callout
+            tone="danger"
+            [title]="'courses.calibration.goldenSet.baseLoadError.title' | t"
+          >
+            <p>{{ 'courses.calibration.goldenSet.baseLoadError.body' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="baseVersions.reload()">
+              {{ 'courses.calibration.retry' | t }}
+            </generic-button>
+          </generic-callout>
         } @else if (baseOptions().length === 0) {
           <p class="muted">{{ 'courses.calibration.goldenSet.noBase' | t }}</p>
         } @else {

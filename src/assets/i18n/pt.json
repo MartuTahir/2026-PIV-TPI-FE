@@ -21146,6 +21146,10 @@
         "baseOption": "{{ name }} · versão {{ version }} · {{ count }} casos",
         "copy": "Copiar",
         "noBase": "A plataforma ainda não publicou um Golden Set.",
+        "baseLoadError": {
+          "title": "Não conseguimos ler as versões base",
+          "body": "Tente de novo em alguns segundos."
+        },
         "emptyTitle": "Começar um vazio",
         "emptyIntro": "Você mesmo carrega os casos e as notas.",
         "name": "Nome do Conjunto Dourado",

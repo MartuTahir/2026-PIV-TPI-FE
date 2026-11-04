@@ -21146,6 +21146,10 @@
         "baseOption": "{{ name }} · version {{ version }} · {{ count }} cases",
         "copy": "Copy",
         "noBase": "The platform has not published a Golden Set yet.",
+        "baseLoadError": {
+          "title": "We could not read the base versions",
+          "body": "Try again in a few seconds."
+        },
         "emptyTitle": "Start an empty one",
         "emptyIntro": "You enter the cases and scores yourself.",
         "name": "Golden Set name",
