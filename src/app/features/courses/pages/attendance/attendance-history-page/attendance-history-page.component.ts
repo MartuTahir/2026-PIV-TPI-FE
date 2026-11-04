@@ -24,6 +24,7 @@ import {
   GenericTableColumn,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -536,6 +537,7 @@ export class AttendanceHistoryPageComponent {
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -974,11 +976,7 @@ export class AttendanceHistoryPageComponent {
   }
 
   private classHeader(item: AttendanceClass): string {
-    const [year, month, day] = item.classDate.split('-').map(Number);
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-    }).format(new Date(year, month - 1, day));
+    const date = this.regionalFormat.date(item.classDate, 'UTC');
     return item.label ? `${date} · ${item.label}` : date;
   }
 
@@ -987,7 +985,7 @@ export class AttendanceHistoryPageComponent {
   }
 
   protected formatNumber(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+    return this.regionalFormat.number(value, '1.0-2');
   }
 
   /**

@@ -10,6 +10,7 @@ import {
 } from '../../../features/courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../features/courses/data-access/courses.service';
 import { VisionColorPipe } from '../../a11y/vision-color.pipe';
+import { RegionalFormatService } from '../../format';
 import { I18nPort, TPipe } from '../../i18n';
 import {
   scopeOrganizationPath,
@@ -40,6 +41,7 @@ export class ShellCrumbsComponent {
 
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly url = injectCurrentUrl();
 
@@ -67,6 +69,7 @@ export class ShellCrumbsComponent {
     const cohorts = this.cohorts.value()?.content ?? [];
     const names = courseSwitcherNames(
       this.i18n,
+      this.regionalFormat,
       cohorts.map(cohort => ({
         courseId: cohort.id,
         courseName: cohortDisplayName(cohort),

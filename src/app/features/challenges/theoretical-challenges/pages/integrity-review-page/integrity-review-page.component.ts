@@ -17,6 +17,7 @@ import {
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
@@ -357,6 +358,7 @@ const savedViewMode = (): ViewMode => {
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -494,7 +496,7 @@ export class IntegrityReviewPageComponent {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
   /** The student's name, or `null` when the back could not resolve it. */
   protected studentName(value: string | null): string | null {

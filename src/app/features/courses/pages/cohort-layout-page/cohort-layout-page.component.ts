@@ -6,8 +6,10 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
@@ -234,10 +236,46 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       margin-bottom: 1.5rem;
     }
 
+    /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;
       margin: 0;
+    }
+
+    /* A tab that is a full-window scene (the ranking's 3D podium) takes all the height under the
+       course tabs: the shell is fullbleed, so each level passes its height down. */
+    :host:has([data-shell-fullbleed]) {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-layout-wrapper,
+    :host:has([data-shell-fullbleed]) .cohort-main-body,
+    :host:has([data-shell-fullbleed]) .cohort-inner-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+    /* The shell drops its padding for the scene; the course header and tabs keep theirs, so the
+       course looks the same on every tab and only the scene goes edge to edge. */
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header,
+    :host:has([data-shell-fullbleed]) app-cohort-professor-nav {
+      box-sizing: border-box;
+      width: min(100% - 2 * var(--shell-pad-inline), 1600px - 2 * var(--shell-pad-inline));
+      margin-inline: auto;
+    }
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header {
+      margin-block-start: var(--shell-pad-top);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -293,7 +331,7 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    if (!this.permissions.can('configureCohortStreaks')) hidden.push('parameters');
     return hidden;
   });
 
@@ -340,12 +378,28 @@ export class CohortLayoutPageComponent {
       .map(professor => professor.professorId),
   );
 
-  readonly candidates = signal<ProfessorCandidate[]>([]);
+  /** The staff directory is only read while the assignment modal is open; each opening re-reads it. */
+  private readonly professorsResource = rxResource({
+    params: () => (this.isAssignModalOpen() ? true : undefined),
+    stream: () => this.coursesService.getProfessors(),
+  });
+
+  readonly candidates = linkedSignal<ProfessorCandidate[]>(() => {
+    const directory =
+      this.professorsResource.status() === 'resolved' ? this.professorsResource.value() : [];
+    return (directory ?? []).map(p => ({
+      id: p.id,
+      fullName: p.name,
+      role: p.role === 'student' ? 'student' : 'teacher',
+    }));
+  });
   readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
-  readonly professorsLoadError = signal('');
+  readonly professorsLoadError = computed(() =>
+    this.professorsResource.error() ? this.i18n.t('courses.layout.professorsLoadError') : '',
+  );
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -416,23 +470,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.canAssignProfessors() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
-    this.professorsLoadError.set('');
     this.selectedCandidateIds.set([]);
-    this.coursesService.getProfessors().subscribe({
-      next: profs => {
-        this.candidates.set(
-          profs.map(p => ({
-            id: p.id,
-            fullName: p.name,
-            role: candidateRole(p.role),
-          })),
-        );
-      },
-      error: () => {
-        this.candidates.set([]);
-        this.professorsLoadError.set(this.i18n.t('courses.layout.professorsLoadError'));
-      },
-    });
     this.isAssignModalOpen.set(true);
   }
 

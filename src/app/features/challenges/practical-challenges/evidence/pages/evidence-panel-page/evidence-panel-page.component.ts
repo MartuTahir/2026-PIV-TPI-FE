@@ -64,10 +64,11 @@ import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
 import { evidenceSignalSections } from '../../data-access/evidence-review-signals';
-import { EvidenceReviewSignalsComponent } from '../../ui/evidence-review-signals/evidence-review-signals.component';
+import { EvidenceFlagNoticeComponent } from '../../ui/evidence-flag-notice/evidence-flag-notice.component';
 import { EvidenceChallengeInfoComponent } from '../evidence-challenge-info/evidence-challenge-info.component';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
@@ -104,7 +105,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
   providers: [EvidenceTimelineSnapshot, EvidenceAttemptInfoService],
   imports: [
     GenericTabs,
-    EvidenceReviewSignalsComponent,
+    EvidenceFlagNoticeComponent,
     EvidenceChallengeInfoComponent,
     BackLinkComponent,
     EvidenceAttemptTabsComponent,
@@ -218,6 +219,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               <header class="tab-intro tpi-sr-only">
                 <h2>{{ 'evidencePanel.tabs.summary.title' | t }}</h2>
               </header>
+              <app-evidence-flag-notice [flags]="data.flags" (flaggedRequested)="showFlagged()" />
               <section
                 class="stat-band"
                 [attr.aria-label]="'evidencePanel.process.stats.label' | t"
@@ -246,7 +248,9 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   [value]="fileChangeCount()"
                   [hint]="fileChangeHint()"
                 />
-                @if (signalTarget(); as target) {
+                @if (signals().count > 0) {
+                  <!-- The notice above already says it and leads to the flagged events. -->
+                } @else if (signalTarget(); as target) {
                   <generic-stat
                     class="stat stat--orange"
                     icon="alert"
@@ -294,6 +298,16 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                     <p class="trail__scope">{{ trailScope() }}</p>
                   }
                 </header>
+                @if (flaggedOnly()) {
+                  <div class="evidence-page__selection" role="status" aria-live="polite">
+                    <p>
+                      {{ 'evidencePanel.flagNotice.filtering' | t: { count: items().length } }}
+                    </p>
+                    <generic-button variant="ghost" size="sm" (click)="clearFlagged()">
+                      {{ 'evidencePanel.flagNotice.clear' | t }}
+                    </generic-button>
+                  </div>
+                }
                 @if (chartSelection()) {
                   <div class="evidence-page__selection" role="status" aria-live="polite">
                     <p>{{ selectionLabel() }}</p>
@@ -320,6 +334,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   [detailState]="detailState()"
                   [detailPayload]="detailPayload()"
                   [detailAudit]="detailAudit()"
+                  [flags]="data.flags"
                   (filtersChanged)="onFiltersChanged($event)"
                   (loadMore)="loadNextPage()"
                   (retryPage)="loadNextPage(true)"
@@ -380,7 +395,10 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <p>{{ 'evidencePanel.tabs.similarity.description' | t }}</p>
               </header>
               @if (activeTab() === 'similarity') {
-                <app-evidence-similarity [attemptId]="data.attemptId" />
+                <app-evidence-similarity
+                  [attemptId]="data.attemptId"
+                  [cohortId]="courseCohortId()"
+                />
               }
             </section>
             <section
@@ -412,11 +430,6 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
               <h2>{{ 'evidencePanel.tabs.marks.title' | t }}</h2>
               <p>{{ 'evidencePanel.tabs.marks.description' | t }}</p>
             </header>
-            <app-evidence-review-signals
-              [flags]="summary()?.flags ?? []"
-              [metadata]="eventMetadata()"
-              (eventSelected)="onTelemetryReference($event)"
-            />
             @if (intentoId(); as marked) {
               <generic-card class="evidence-page__marks">
                 <app-evidence-review-marks
@@ -701,9 +714,7 @@ export class EvidencePanelPageComponent {
       .map(session => Date.parse(session.startedAt))
       .filter(Number.isFinite);
     if (!starts.length) return '';
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-      Math.min(...starts),
-    );
+    const date = this.regionalFormat.date(Math.min(...starts));
     return this.i18n.t('evidencePanel.process.trail.scope', { date });
   });
   readonly challengeInfoRequested = linkedSignal({
@@ -725,6 +736,7 @@ export class EvidencePanelPageComponent {
   private readonly service = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
   private readonly snapshot = inject(EvidenceTimelineSnapshot);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly grades = inject(CohortGradesService);
   private readonly breadcrumbs = inject(BreadcrumbService);
@@ -775,6 +787,12 @@ export class EvidencePanelPageComponent {
   });
   private readonly recordsTitle = viewChild<ElementRef<HTMLElement>>('recordsTitle');
   readonly chartSelection = signal<EvidenceDrilldown | null>(null);
+
+  /** Whether the trail lists only the events that carry a signal, from the notice. */
+  readonly flaggedOnly = signal(false);
+  private readonly flaggedEventIds = computed(
+    () => new Set((this.summary()?.flags ?? []).flatMap(flag => flag.evidenceEventIds)),
+  );
   /** Stream/origin are not in timeline metadata; never infer their predicates locally. */
   private readonly usesRemoteTimeline = computed(() => {
     const selection = this.chartSelection();
@@ -837,7 +855,7 @@ export class EvidencePanelPageComponent {
     const fact = this.markFact();
     if (!fact) return '';
     const name = fact.preview?.subject ?? evidenceEventText(this.i18n, fact.type);
-    return `${name} · ${formatEvidenceTime(fact.serverTs, this.i18n.locale())}`;
+    return `${name} · ${formatEvidenceTime(fact.serverTs, this.regionalFormat)}`;
   });
 
   /** The accumulated timeline items. */
@@ -866,6 +884,8 @@ export class EvidencePanelPageComponent {
     const groups = this.groupSelections();
     const confidence = this.confidenceFilter();
     const selection = this.chartSelection();
+    const flaggedOnly = this.flaggedOnly();
+    const flagged = this.flaggedEventIds();
     const range = selection?.eventId ? null : this.selectedRange();
     const from = selection?.fromTs ?? range?.fromTs;
     const to = selection?.toTs ?? range?.toTs;
@@ -879,6 +899,7 @@ export class EvidencePanelPageComponent {
         (!confidence || item.confidence === confidence) &&
         time >= fromTime &&
         time < toTime &&
+        (!flaggedOnly || flagged.has(item.eventId)) &&
         (!selection?.eventId || item.eventId === selection.eventId) &&
         (!selection?.sessionId || item.sessionId === selection.sessionId)
       );
@@ -1001,18 +1022,12 @@ export class EvidencePanelPageComponent {
             (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
             (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
     );
-    const clock = new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
     return ordered.map((attempt, index) => {
       let title: string;
       if (repeated) {
         title = t('attempt', { number: index + 1 });
         const at = Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '');
-        if (!Number.isNaN(at)) title = `${title} · ${clock.format(at)}`;
+        if (!Number.isNaN(at)) title = `${title} · ${this.regionalFormat.dateTime(at)}`;
       } else {
         title =
           attempt.attemptNumber === null
@@ -1110,6 +1125,7 @@ export class EvidencePanelPageComponent {
       // previous attempt's items, cursor and open detail.
       untracked(() => {
         this.chartSelection.set(null);
+        this.flaggedOnly.set(false);
         this.typeFilter.set(null);
         this.typeSelections.set([]);
         this.groupSelections.set([]);
@@ -1392,12 +1408,14 @@ export class EvidencePanelPageComponent {
   /** Drops every filter that could hide a row the professor is sent to. */
   private showWholeTrail(): void {
     if (
+      this.flaggedOnly() ||
       this.chartSelection() ||
       this.typeSelections().length ||
       this.groupSelections().length ||
       this.typeFilter() ||
       this.confidenceFilter()
     ) {
+      this.flaggedOnly.set(false);
       this.chartSelection.set(null);
       this.service.clearTimelineQuery();
       this.typeFilter.set(null);
@@ -1408,6 +1426,29 @@ export class EvidencePanelPageComponent {
       this.resetTimeline();
     }
     this.timeline()?.showExternalSelection();
+  }
+
+  /** The notice: the trail shows only the events that carry a signal, wherever they are. */
+  showFlagged(): void {
+    this.activeTab.set('summary');
+    this.clearFlagHighlight();
+    // Attempt-wide: a time window chosen before could hide a flagged event the notice counts.
+    this.selectedRange.set(null);
+    this.chartSelection.set(null);
+    this.typeFilter.set(null);
+    this.typeSelections.set([]);
+    this.groupSelections.set([]);
+    this.confidenceFilter.set(null);
+    this.resetDetail();
+    this.flaggedOnly.set(true);
+    this.resetTimeline();
+    this.pendingRecordsFocus.set(true);
+  }
+
+  /** Back to the whole trail. */
+  clearFlagged(): void {
+    this.flaggedOnly.set(false);
+    this.resetTimeline();
   }
 
   /** The "worth a look" figure: jumps to its moment in the trail, or back out of it. */
@@ -1498,6 +1539,9 @@ export class EvidencePanelPageComponent {
   /** A selection replaces the query before paging: never filter only the currently loaded rows. */
   onChartSelection(selection: EvidenceDrilldown): void {
     this.activeTab.set('summary');
+    // The flagged-only view is one more selection: an explicit one (an event, a chart bar) replaces it, or the
+    // requested event could be intersected away.
+    this.flaggedOnly.set(false);
     this.service.clearTimelineQuery();
     this.resetDetail();
     this.resetTimeline();

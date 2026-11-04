@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   TermsAuditEntry,
@@ -56,6 +57,7 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
     imports: [TermsAuditComponent],
     providers: [
       provideFakeI18n(),
+      provideSystemSettingsTesting(),
       {
         provide: AdminTermsService,
         useValue: {

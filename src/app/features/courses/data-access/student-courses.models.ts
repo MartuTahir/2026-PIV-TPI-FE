@@ -1,4 +1,5 @@
 import { formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
@@ -98,7 +99,13 @@ export interface StudentCourse {
   readonly sections?: readonly StudentSectionPreview[];
 }
 
-function formatDate(value: string, locale: string): string {
+function formatDate(
+  value: string,
+  locale: string,
+  regionalFormat?: Pick<RegionalFormatService, 'date'>,
+): string {
+  const formatted = regionalFormat?.date(value, 'UTC');
+  if (formatted) return formatted;
   return formatIsoDay(value, locale) ?? value;
 }
 
@@ -122,6 +129,7 @@ export function toStudentCourse(
   sections?: readonly StudentSectionPreview[],
   currentUser?: CurrentUserIdentity | null,
   locale = 'es-AR',
+  regionalFormat?: Pick<RegionalFormatService, 'date'>,
 ): StudentCourse {
   const parsedSettings = readCohortSettings(cohort.settings);
   const rawCohort: Record<string, unknown> = cohort;
@@ -188,7 +196,7 @@ export function toStudentCourse(
     id: cohort.id,
     name: displayName,
     description,
-    period: `${formatDate(cohort.startDate, locale)} – ${formatDate(cohort.endDate, locale)}`,
+    period: `${formatDate(cohort.startDate, locale, regionalFormat)} – ${formatDate(cohort.endDate, locale, regionalFormat)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
     color,

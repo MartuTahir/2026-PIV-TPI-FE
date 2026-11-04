@@ -9,6 +9,9 @@ import { expect, vi } from 'vitest';
 
 import { GenericPagination } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -64,6 +67,7 @@ describe('CourseGoalsManagePageComponent', () => {
       providers: [
         provideRouter([]),
         i18n,
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
@@ -808,13 +812,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
       expect(badges(open)).toEqual(expect.arrayContaining(['Abierta', 'Cierra pronto']));
       expect(open.querySelector('.closing .date')?.textContent?.trim()).toBe(
-        new Date(Date.UTC(2026, 10, 1, 12, 0, 0)).toLocaleDateString('es-AR', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
+        TestBed.inject(RegionalFormatService).dateTime('2026-11-01T12:00:00Z'),
       );
       expect(open.querySelector('.closing .remaining')?.textContent?.trim()).toBe('quedan 2 horas');
       expect(badges(funded)).toEqual(expect.arrayContaining(['Financiada', 'Objetivo superado']));
@@ -1353,7 +1351,7 @@ describe('CourseGoalsManagePageComponent', () => {
         });
       await settle();
       const [triggerA, triggerB] = Array.from(
-        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card .card-actions button'),
       ).filter(b => b.textContent?.trim() === 'Publicar meta');
 
       // A: opened and dismissed, so focus sits on A's button.

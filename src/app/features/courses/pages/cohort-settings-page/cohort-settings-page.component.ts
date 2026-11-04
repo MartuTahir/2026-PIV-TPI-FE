@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -48,6 +49,7 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { cloneSelectedCourseQuestions } from '../../data-access/course-question-clone.orchestrator';
 import { SectionsService } from '../../data-access/sections.service';
 import {
   cloneCourseRoadmap,
@@ -72,6 +74,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -423,6 +426,9 @@ function deleteCohortErrorKey(status: number): string {
           [cloneOriginCohort]="cohortAsItem()"
           [originRoadmap]="cloneOriginRoadmap()"
           [originMaterials]="cloneOriginContents.value() ?? []"
+          [originQuestions]="cloneOriginQuestions.value() ?? []"
+          [originQuestionsLoading]="cloneOriginQuestions.isLoading()"
+          [originQuestionsError]="cloneOriginQuestionError()"
           [originRoadmapLoading]="cloneOriginRoadmapLoading() || cloneOriginContents.isLoading()"
           [originRoadmapError]="cloneOriginRoadmapError() || cloneOriginContentError()"
           [submitting]="isCloning()"
@@ -448,10 +454,12 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
+  private readonly questionBank = inject(TheoryBankService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
 
@@ -541,6 +549,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   );
   readonly cloneOriginContentError = computed(() =>
     this.cloneOriginContents.error() ? this.i18n.t('courses.cohortForm.cloneContentError') : '',
+  );
+  readonly cloneOriginQuestions = rxResource({
+    params: () => (this.isCloneModalOpen() ? this.cohort()?.id : undefined),
+    stream: ({ params: cohortId }) => this.questionBank.fetchAll({ cohortId }),
+  });
+  readonly cloneOriginQuestionError = computed(() =>
+    this.cloneOriginQuestions.error() ? this.i18n.t('courses.cohortForm.cloneQuestionsError') : '',
   );
   readonly isCloning = signal(false);
   readonly cloneError = signal('');
@@ -817,7 +832,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(true);
-          const message = archiveErrorMessage(error, this.i18n.locale());
+          const message = archiveErrorMessage(error, this.regionalFormat);
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });
@@ -849,6 +864,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }
 
   retryCloneOriginLoad(): void {
+    this.cloneOriginQuestions.reload();
     this.reloadCloneOptions();
     this.cloneOriginContents.reload();
     const originId = this.cohort()?.id;
@@ -903,6 +919,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }): void {
     this.isCloning.set(true);
     this.cloneError.set('');
+    let questionCloneFailed = false;
     const payload = event.selection
       ? {
           ...event.payload,
@@ -963,6 +980,30 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
                     ),
                   );
                 }),
+                switchMap(clonedCohort =>
+                  !event.selection?.questionIds.length
+                    ? of(clonedCohort)
+                    : this.questionBank.fetchAll({ cohortId: event.originCohortId }).pipe(
+                        switchMap(questions =>
+                          cloneSelectedCourseQuestions(
+                            this.questionBank,
+                            questions,
+                            new Set(event.selection?.questionIds ?? []),
+                            clonedCohort.id,
+                          ),
+                        ),
+                        map(copied => {
+                          if (copied !== new Set(event.selection?.questionIds ?? []).size) {
+                            questionCloneFailed = true;
+                          }
+                          return clonedCohort;
+                        }),
+                        catchError(() => {
+                          questionCloneFailed = true;
+                          return of(clonedCohort);
+                        }),
+                      ),
+                ),
               );
             }),
           ),
@@ -973,10 +1014,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         next: cloned => {
           this.isCloneModalOpen.set(false);
           // A toast, because the page is left right away: a callout here would never be seen.
-          this.toast.success(
-            this.i18n.t('courses.settings.clonedTitle'),
-            this.i18n.t('courses.settings.clonedBody'),
-          );
+          if (questionCloneFailed) {
+            this.toast.warning(this.i18n.t('courses.cohortForm.cloneQuestionsFailed'));
+          } else {
+            this.toast.success(
+              this.i18n.t('courses.settings.clonedTitle'),
+              this.i18n.t('courses.settings.clonedBody'),
+            );
+          }
           this.cohortList.reload();
           this.leaveAllowed = true;
           void this.router.navigate(['/courses', cloned.id, 'general']);

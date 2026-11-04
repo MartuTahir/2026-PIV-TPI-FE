@@ -10,6 +10,7 @@ import {
   Observable,
   of,
   reduce,
+  startWith,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -141,6 +142,9 @@ export class CoursesService {
       ...(payload.professorId ? { professorId: payload.professorId } : {}),
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
+        : {}),
+      ...(payload.professors && payload.professors.length > 0
+        ? { professors: payload.professors }
         : {}),
       ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
@@ -482,6 +486,22 @@ export class CoursesService {
    * fallback does not find the cohort either, the original error (403, 404...) reaches the caller.
    */
   getCohortById(id: string, options: { quiet?: boolean } = {}): Observable<CourseCohortDetail> {
+    return this.fetchCohortById(id, options, false);
+  }
+
+  /** Emits the base cohort immediately, followed by its enriched detail when available. */
+  getCohortByIdProgressively(
+    id: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseCohortDetail> {
+    return this.fetchCohortById(id, options, true);
+  }
+
+  private fetchCohortById(
+    id: string,
+    options: { quiet?: boolean },
+    progressive: boolean,
+  ): Observable<CourseCohortDetail> {
     return this.httpService
       .get<CourseCohortDetail>(`/course/course-cohorts/${id}`, quietOptions(options.quiet))
       .pipe(
@@ -502,7 +522,10 @@ export class CoursesService {
 
           // The settings only hold the professors chosen when the cohort was created:
           // the participants endpoint also lists the ones assigned afterwards.
-          return forkJoin({ name: nameObs$, staff: this.getCohortTeachingStaff(id) }).pipe(
+          const enriched$ = forkJoin({
+            name: nameObs$,
+            staff: this.getCohortTeachingStaff(id),
+          }).pipe(
             map(({ name, staff }) => {
               const profs = cohortTeachingTeam(cohort.settings, staff);
               const staffChanged = staff.active.length > 0 || staff.withdrawn.length > 0;
@@ -522,6 +545,12 @@ export class CoursesService {
               };
             }),
           );
+          return progressive
+            ? enriched$.pipe(
+                catchError(() => EMPTY),
+                startWith(cohort),
+              )
+            : enriched$;
         }),
         catchError((originalError: unknown) => {
           // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)

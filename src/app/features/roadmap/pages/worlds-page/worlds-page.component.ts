@@ -7,6 +7,8 @@ import {
 } from '../../data-access/lives/lives-notice.service';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
+import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
+import { requestRankingScene } from '../../../ranking/data-access/ranking-view-preference';
 import {
   Component,
   ElementRef,
@@ -80,7 +82,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
-  GenericPageLoading,
   GenericSelect,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -123,7 +124,7 @@ function supportsWebgl(): boolean {
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
-    GenericPageLoading,
+    AvatarRunLoaderComponent,
     GenericSelect,
     TPipe,
   ],
@@ -187,14 +188,30 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
-            <generic-button
-              variant="secondary"
-              [ariaLabel]="'worldMenu.title' | t"
-              [ariaExpanded]="settingsOpen()"
+            <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
+            <a
+              genericIconButton
+              size="sm"
+              class="worlds-action"
+              [routerLink]="rankingLink()"
+              [attr.aria-label]="'courses.nav.ranking' | t"
+              [attr.title]="'courses.nav.ranking' | t"
+              (click)="requestRankingScene()"
+            >
+              <generic-icon name="trophy" [size]="18" />
+            </a>
+            <button
+              type="button"
+              genericIconButton
+              size="sm"
+              class="worlds-action"
+              [attr.aria-label]="'worldMenu.title' | t"
+              [attr.title]="'worldMenu.title' | t"
+              [attr.aria-expanded]="settingsOpen()"
               (click)="settingsOpen.set(true)"
             >
-              {{ 'worldMenu.title' | t }}
-            </generic-button>
+              <generic-icon name="more-vertical" [size]="18" />
+            </button>
           </div>
         </header>
 
@@ -355,7 +372,7 @@ function supportsWebgl(): boolean {
         <!-- Loading overlay: keeps the loading screen visible until 3D engine, textures, and models are fully loaded and rendered -->
         @if (webgl && !engineReady()) {
           <div class="worlds-loading-overlay" aria-live="polite">
-            <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
+            <app-avatar-run-loader [label]="'worldsPage.loading'" />
           </div>
         }
       </div>
@@ -398,7 +415,9 @@ function supportsWebgl(): boolean {
         </generic-button>
       </generic-empty-state>
     } @else {
-      <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
+      <div class="worlds-loading-page">
+        <app-avatar-run-loader [label]="'worldsPage.loading'" />
+      </div>
     }
     @if (settingsOpen()) {
       <app-world-settings
@@ -514,6 +533,12 @@ export class WorldsPageComponent implements OnDestroy {
     }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
+  protected readonly requestRankingScene = requestRankingScene;
+  protected readonly rankingLink = computed(() => [
+    '/courses',
+    this.course()?.id ?? this.courseId,
+    'ranking',
+  ]);
   private readonly roles = inject(RoadmapRoleService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly logger = inject(LoggerService);

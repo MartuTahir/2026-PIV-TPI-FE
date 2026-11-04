@@ -30,6 +30,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
@@ -93,6 +94,7 @@ export class MyAttemptsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly i18n = inject(I18nPort);
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -170,7 +172,6 @@ export class MyAttemptsPageComponent {
     }));
   });
   readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = this.i18n.locale();
     const courses = new Map(
       (this.cohorts.hasValue() ? this.cohorts.value().content : []).map(cohort => [
         cohort.id,
@@ -190,21 +191,17 @@ export class MyAttemptsPageComponent {
         number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
         date:
           date && !Number.isNaN(date.getTime())
-            ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                date,
-              )
+            ? this.regionalFormat.dateTime(date)
             : this.i18n.t('myAttempts.notAvailable'),
         status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
         score:
           detail.effectiveScore === null
             ? this.i18n.t('myAttempts.pendingScore')
-            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                detail.effectiveScore,
-              ),
+            : this.regionalFormat.number(detail.effectiveScore, '1.0-2'),
         originalScore:
           detail.score === null
             ? this.i18n.t('myAttempts.pendingScore')
-            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(detail.score),
+            : this.regionalFormat.number(detail.score, '1.0-2'),
         late: detail.late,
         actionUrl: action?.url ?? null,
         actionChallengeId: action?.queryParams?.['challengeId'] ?? null,

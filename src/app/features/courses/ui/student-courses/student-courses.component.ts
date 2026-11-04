@@ -204,6 +204,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     .courses-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-auto-rows: 1fr;
       gap: 1.5rem;
     }
 

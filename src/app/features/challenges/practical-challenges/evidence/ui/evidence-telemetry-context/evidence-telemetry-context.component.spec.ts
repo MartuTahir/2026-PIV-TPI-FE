@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { I18nParams } from '../../../../../../core/i18n/i18n.models';
 import { FakeI18nPort } from '../../../../../../core/i18n/i18n-testing';
+import { RegionalFormatService } from '../../../../../../core/format';
 import en from '../../../../../../../assets/i18n/en.json';
 import es from '../../../../../../../assets/i18n/es.json';
 import {
@@ -192,9 +193,10 @@ describe('EvidenceTelemetryContextComponent', () => {
 
   it('localizes structured metadata and survives unknown codes and timestamps', () => {
     const component = fixture.componentInstance;
+    const regionalFormat = TestBed.inject(RegionalFormatService);
     expect(component.time(null)).toBe('Tiempo no establecido');
     expect(component.time('malformed')).toBe('Tiempo no establecido');
-    expect(component.time(at)).toContain('UTC');
+    expect(component.time(at)).toBe(regionalFormat.dateTime(at));
     expect(component.precision('OBSERVED')).toBe('Transición observada');
     expect(component.precision('SEQUENCE_ONLY')).toContain('Solo secuencia');
     expect(component.precision('not-a-code')).toBe('Precisión no establecida');
@@ -211,7 +213,7 @@ describe('EvidenceTelemetryContextComponent', () => {
     expect(component.value('component', 'not-a-code')).toBe('Componente no clasificado');
     expect(component.referenceLabel(null)).toBe('');
     expect(component.referenceLabel(ref)).not.toContain('evidencePanel.');
-    expect(component.number(1234)).toBe(new Intl.NumberFormat('es-AR').format(1234));
+    expect(component.number(1234)).toBe(regionalFormat.number(1234));
   });
 
   it('emits only validated EVENTS references and bounds client-reported pending counts', () => {

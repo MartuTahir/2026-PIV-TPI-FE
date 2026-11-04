@@ -803,7 +803,15 @@ export class CohortParticipantsPageComponent {
     return participant.role === 'STUDENT';
   }
 
+  isSelf(participant: CohortParticipant): boolean {
+    const myId = this.currentUserId();
+    return Boolean(myId && (participant.userId === myId || participant.id === myId));
+  }
+
   openStatusModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.statusModalParticipant.set(participant);
     this.statusWithdrawReason.set('');
     this.statusReasonTouched.set(false);
@@ -900,6 +908,9 @@ export class CohortParticipantsPageComponent {
   }
 
   openReactivateModal(participant: CohortParticipant): void {
+    if (this.isSelf(participant)) {
+      return;
+    }
     this.reactivateModalParticipant.set(participant);
   }
 
@@ -983,6 +994,7 @@ export class CohortParticipantsPageComponent {
     }
 
     const canManage = (p: CohortParticipant): boolean =>
+      !this.isSelf(p) &&
       canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
 
     const targets: CohortParticipant[] = canManage(participant) ? [participant] : [];

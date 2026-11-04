@@ -28,10 +28,9 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -209,15 +208,15 @@ describe('PlayComponent', () => {
       challengeId: 'challenge-exam',
     } as never);
     const read = vi
-      .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
-      .mockReturnValue(of({ type: 'PRACTICAL' } as unknown as ChallengeCatalog));
+      .spyOn(TestBed.inject(ChallengeIntroService), 'modality')
+      .mockReturnValue(of('PRACTICAL'));
     const open = vi
       .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
       .mockImplementation(() => undefined);
 
     comp.openChallenge(tower);
 
-    expect(read).toHaveBeenCalledWith('challenge-exam', expect.anything());
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'challenge-exam');
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
     );
@@ -232,8 +231,8 @@ describe('PlayComponent', () => {
       type: 'boss',
       challengeId: 'challenge-exam',
     } as never);
-    vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
-      throwError(() => new Error('403')),
+    vi.spyOn(TestBed.inject(ChallengeIntroService), 'modality').mockReturnValue(
+      throwError(() => new Error('503')),
     );
     const open = vi
       .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
@@ -577,6 +576,7 @@ describe('PlayComponent', () => {
             isLocked: (): boolean => opening(),
             entryConfirmation: signal(null),
             entryConfirmationItems: signal([]),
+            entryConfirmationBlocked: signal([]),
             confirmEntry: vi.fn(),
             cancelEntry: vi.fn(),
           },
@@ -646,7 +646,8 @@ describe('PlayComponent', () => {
           {
             provide: ChallengeEntryItemsService,
             useValue: {
-              forChallenge: (): Observable<never[]> => of([]),
+              forChallenge: (): Observable<{ items: never[]; blocked: never[] }> =>
+                of({ items: [], blocked: [] }),
               hasOpenAttempt: (): Observable<boolean> => of(false),
             },
           },
@@ -1095,6 +1096,119 @@ describe('PlayComponent', () => {
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Archibaldo');
+  });
+
+  it('interacts with a wandering professor NPC and displays a random dialogue line', async () => {
+    const mockWorld3d = {
+      refreshAvatar: vi.fn().mockResolvedValue(undefined),
+      setControlsBlocked: vi.fn(),
+      focusNode: vi.fn(),
+      setSelectedNode: vi.fn(),
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      toggleView: vi.fn().mockReturnValue('first' as const),
+      setView: vi.fn().mockImplementation((v: unknown) => v),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+    const profCharacter = {
+      professorId: 'prof-777',
+      professorName: 'Carlos Gómez',
+      avatar: null,
+      dialogues: ['¡Hola, qué tal el práctico!'],
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+
+    const profSpot: NpcSpot = {
+      q: 0,
+      r: 0,
+      patrolTo: { q: 1, r: 0 },
+      model: '',
+      role: 'professor',
+      moduleId: 'prof-777',
+      character: {
+        name: 'professor',
+        displayName: 'Prof. Carlos Gómez',
+        kind: 'adventurer',
+        file: '',
+        emoji: '🎓',
+        greeting: '¡Hola!',
+      },
+    };
+    profSpot.professor = profCharacter;
+    profSpot.dialogues = profCharacter.dialogues;
+
+    mockWorld3d.startDialogue.mockReturnValue(profSpot);
+    callbacks.onNearNpc(profSpot);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Carlos Gómez');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Carlos Gómez');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain(
+      '¡Hola, qué tal el práctico!',
+    );
+
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-close')!.click();
+    fixture.detectChanges();
+    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
   });
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {

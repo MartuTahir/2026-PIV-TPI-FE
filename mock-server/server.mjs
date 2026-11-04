@@ -38,6 +38,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerCsatKpiMock } from './csat-kpi-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
@@ -52,6 +53,7 @@ import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
+import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -455,6 +457,7 @@ const PROFESSOR_PERMISSIONS = [
   'market.goal-contributors.read',
   'notifications.ia-governance.read',
   'community.audit.read',
+  'backoffice.alerts.write',
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',
@@ -466,6 +469,16 @@ const PROFESSOR_PERMISSIONS = [
   'course.cohort.configure',
   'course.cohort.read',
   'accounting.cohort-economy.read',
+];
+
+/**
+ * Permission codes of a STUDENT, only the ones the theoretical attempt routes ask for
+ * (`answerTheoreticalAttempts` and `reviewOwnTheoreticalAttempts` in permissions.service.ts). Without
+ * them the route guard sends the student home, so a test attempt could not be opened.
+ */
+const STUDENT_PERMISSIONS = [
+  'theoretical-challenge.attempt.write',
+  'theoretical-challenge.attempt.read',
 ];
 
 // GET /me/capabilities: the snapshot of the organization session. A platform or legacy session
@@ -490,7 +503,12 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       user_id: user.id,
       organization_id: organization.id,
       version: 1,
-      permissions: user.role === 'PROFESSOR' ? PROFESSOR_PERMISSIONS : [],
+      permissions:
+        user.role === 'PROFESSOR'
+          ? PROFESSOR_PERMISSIONS
+          : user.role === 'STUDENT'
+            ? STUDENT_PERMISSIONS
+            : [],
     });
   });
 }
@@ -1038,12 +1056,21 @@ if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
   registerCreateChallengePreview(app, { requireSession });
 }
 
+// --- Result of a theoretical attempt (test attempts), for the student's summary ------
+
+// Test attempts of the result summary (ids 00000000-0000-4000-8000-0000000000NN): before the other
+// modules, because Express keeps the first route and these paths (accounts/me, lives-movements,
+// items, attempts/me, the attempt summary, theoretical attempts) are also mocked by them. Any other
+// id falls through.
+registerTheoryAttemptResultMock(app, { requireSession });
+
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 // The calibration demo cohort goes first: the community mock answers any cohort id as a student.
 if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
+registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
 registerMarketAuctionsMock(app);

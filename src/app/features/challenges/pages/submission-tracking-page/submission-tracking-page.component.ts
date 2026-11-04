@@ -34,6 +34,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   BreadcrumbService,
@@ -41,6 +42,7 @@ import {
   ParentCrumb,
 } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -98,6 +100,7 @@ export class SubmissionTrackingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly integrityBoard = inject(IntegrityBoardService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
@@ -129,6 +132,7 @@ export class SubmissionTrackingPageComponent {
     }
     return null;
   });
+
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -337,15 +341,7 @@ export class SubmissionTrackingPageComponent {
     const date = row.attempt?.startedAt;
     if (!date) return '—';
     const parsed = new Date(date);
-    return Number.isNaN(parsed.getTime())
-      ? '—'
-      : new Intl.DateTimeFormat(
-          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
-          {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          },
-        ).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? '—' : this.regionalFormat.dateTime(date);
   }
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */
@@ -365,7 +361,7 @@ export class SubmissionTrackingPageComponent {
   }
 
   private formatScore(score: number): string {
-    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return this.regionalFormat.number(score);
   }
 
   /** Whether the row offers annulment at all; closed attempts show no button. */

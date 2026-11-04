@@ -100,6 +100,32 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(localStorage.getItem('tpi.invitation.token')).toBeNull();
   });
 
+  it('sends the picked colour as the organization primary colour', () => {
+    fillForm();
+    fixture.componentInstance.primaryColor.set('#0b7285');
+    submitForm();
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ primaryColor: '#0b7285' }));
+  });
+
+  it('leaves the primary colour out when none was picked', () => {
+    fillForm();
+    submitForm();
+
+    expect(create.mock.calls[0][0]).not.toHaveProperty('primaryColor');
+  });
+
+  it('does not send an invalid hex colour', () => {
+    fillForm();
+    fixture.componentInstance.primaryColor.set('#12345');
+    submitForm();
+
+    expect(create).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El color tiene que ser un HEX válido',
+    );
+  });
+
   it('keeps the form and explains a duplicate slug or email conflict', () => {
     create.mockReturnValueOnce(
       throwError(

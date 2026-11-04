@@ -76,7 +76,7 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.querySelector('.statement')?.textContent?.trim()).not.toBe('');
   });
 
-  it('marks a question that will be written to the bank', () => {
+  it('marks a bank question that was edited here and will be written to the bank', () => {
     expect(element.textContent).not.toContain('Se guarda en el banco');
 
     host.row.set({ ...baseRow, pendingBankWrite: true });

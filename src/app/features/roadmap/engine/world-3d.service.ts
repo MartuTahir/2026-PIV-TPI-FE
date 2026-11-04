@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { AudioService } from './audio.service';
 import * as THREE from 'three';
+import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -26,13 +27,17 @@ import {
   trailRoad,
 } from './world-3d.procedural';
 import { CameraController } from './camera-controller';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
+import { ProfessorNpcController } from './professor-npc-controller';
+import type { ProfessorCharacter } from '../data-access/professor-character/professor-character.service';
 import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
+import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
@@ -62,6 +67,7 @@ import {
   ADVENTURER_NPC_MODEL,
   LIBRARY_ID,
   type ModulePlaced,
+  type Placed,
   type NpcSpot,
   type PortalPlaced,
   type WorldLayout,
@@ -509,6 +515,21 @@ const MENTOR_PROP_MODELS: Record<
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/**
+ * Extra light on the guide's face, hands and robe. The world lights him less than the portrait of
+ * the dialogue does, and his skin then reads grey: this brings the skin color back without
+ * touching the materials the student's avatar shares.
+ */
+const GUIDE_LIGHT_LIFT = 0.5;
+
+/** Parts of the guide whose color is the hair/beard tint, not the skin: they must not be lifted. */
+const TINTED_GUIDE_PARTS = new Set([
+  'modular_hair',
+  'modular_beard',
+  'modular_head_mask',
+  'modular_mask',
+]);
+
 /** Transform of the open spellbook so pages face upwards in the librarian's hand. */
 const LIBRARIAN_BOOK_SCALE = 0.7;
 const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
@@ -569,6 +590,7 @@ const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
 
 export interface WorldCallbacks {
+  onNearRewardChest?: (near: boolean) => void;
   onProgress: (pct: number) => void;
   onNearAttachment: (attachment: AttachmentMarker | null) => void;
   onNearTower: (tower: ModulePlaced | null) => void;
@@ -611,6 +633,30 @@ export class World3dService {
     } catch (error: unknown) {
       this.logger.error('Could not refresh the player avatar', error);
     }
+  }
+
+  /** Makes the student's character play an emote; false when it cannot (moving, reduced motion). */
+  playEmote(clip: THREE.AnimationClip): boolean {
+    if (this.reducedMotion) return false;
+    return this.charController?.playEmote(clip) ?? false;
+  }
+
+  /**
+   * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
+   * null when there is no character yet or it is behind the camera.
+   */
+  headScreenPoint(): { x: number; y: number } | null {
+    const char = this.charController?.char;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!char || !camera || !canvas) return null;
+    const top = new THREE.Box3().setFromObject(char).max.y;
+    const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
+    if (ndc.z > 1) return null;
+    return {
+      x: ((ndc.x + 1) / 2) * canvas.clientWidth,
+      y: ((1 - ndc.y) / 2) * canvas.clientHeight,
+    };
   }
 
   // Persist overlay state across async initialization and unit reloads.
@@ -770,13 +816,25 @@ export class World3dService {
   private lastPrint: { x: number; z: number } | null = null;
   private printSide = 1;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
-  private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
+  private npcs: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot; top: number }[] = [];
+  private professorNpcs: {
+    ctl: ProfessorNpcController;
+    spot: NpcSpot;
+    top: number;
+    root: THREE.Group;
+    build?: AvatarBuild;
+  }[] = [];
+  private professorGen = 0;
   /** Character within talking range (outside a conversation), and the one being talked to. */
-  private nearNpc: { ctl: NpcController; spot: NpcSpot } | null = null;
+  private nearNpc: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
   /** Arrow bobbing over a character the student is told to talk to, until `until` (clock time). */
-  private npcArrow: { mesh: THREE.Mesh; npc: NpcController; top: number; until: number } | null =
-    null;
-  private talkingNpc: NpcController | null = null;
+  private npcArrow: {
+    mesh: THREE.Mesh;
+    npc: NpcController | ProfessorNpcController;
+    top: number;
+    until: number;
+  } | null = null;
+  private talkingNpc: NpcController | ProfessorNpcController | null = null;
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -846,6 +904,8 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  private rewardChest: RewardChest | null = null;
+  private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
   private readonly portals = new Map<
     string,
@@ -897,6 +957,16 @@ export class World3dService {
     const arr = this.groups.get(key) ?? [];
     arr.push(o);
     this.groups.set(key, arr);
+  }
+
+  private groupRemove(o: THREE.Object3D): void {
+    for (const [key, arr] of this.groups) {
+      const idx = arr.indexOf(o);
+      if (idx !== -1) {
+        arr.splice(idx, 1);
+        if (arr.length === 0) this.groups.delete(key);
+      }
+    }
   }
 
   /** Tints a tile by cloning materials (SkeletonUtils.clone shares materials). */
@@ -1093,6 +1163,39 @@ export class World3dService {
       mat.needsUpdate = true;
       mesh.material = mat;
     });
+  }
+
+  /** Resets the reward chest animation state between game rounds. */
+  resetRewardChest(): void {
+    this.rewardChest?.reset();
+  }
+
+  /** Plays the victory opening animation of the reward chest. */
+  revealRewardChest(): void {
+    this.rewardChest?.reveal(this.reducedMotion);
+  }
+
+  /** Beside the approach tile: the same accessible position across every island biome. */
+  private async addRewardChest(market: ModulePlaced): Promise<void> {
+    const scene = this.scene;
+    try {
+      const [model, clips] = await Promise.all([
+        this.assets.load(REWARD_CHEST_MODEL),
+        this.assets.loadClips(REWARD_CHEST_MODEL),
+      ]);
+      if (this.isDestroyed || this.scene !== scene) return;
+      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
+      this.rewardChest?.dispose();
+      this.rewardChest = null;
+      // Beside the approach tile: the same accessible position across every island biome.
+      const [x, z] = this.ax(market.q, market.r + 1, 0.4);
+      model.position.set(x, this.tileTop + 0.02, z);
+      model.scale.setScalar(0.8);
+      scene.add(model);
+      this.rewardChest = new RewardChest(model, clips);
+    } catch (error) {
+      if (!this.isDestroyed) this.logger.warn('Failed to load the reward chest', error);
+    }
   }
 
   /**
@@ -2526,6 +2629,7 @@ export class World3dService {
       tick();
     }
 
+    let chestMarket: ModulePlaced | null = null;
     for (const m of layout.modules) {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
       if (this.isNpcChallenge(m)) continue;
@@ -2547,6 +2651,7 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (m.moduleId.startsWith('__market')) chestMarket ??= m;
       if (!m.moduleId.startsWith('__')) {
         this.barrierTargets.set(`module:${m.moduleId}`, {
           id: `module:${m.moduleId}`,
@@ -2590,6 +2695,9 @@ export class World3dService {
       }
       tick();
     }
+
+    // One chest per world, loaded off the placement path so the GLB does not delay the modules.
+    if (chestMarket) void this.addRewardChest(chestMarket);
 
     if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
 
@@ -3567,6 +3675,239 @@ export class World3dService {
     this.talkingNpc?.react(reaction);
   }
 
+  /** Despawns any wandering course professors. */
+  despawnProfessors(): void {
+    this.professorGen++;
+    for (const p of this.professorNpcs) {
+      if (this.nearNpc?.ctl === p.ctl) {
+        this.nearNpc = null;
+        this.ngZone.run(() => this.callbacks?.onNearNpc?.(null));
+      }
+      if (this.talkingNpc === p.ctl) {
+        this.talkingNpc = null;
+      }
+      if (this.npcArrow?.npc === p.ctl) {
+        this.npcArrow.until = 0;
+        this.npcArrow.mesh.visible = false;
+      }
+      p.ctl.dispose();
+      p.build?.detach();
+      if (p.build?.groundPet) {
+        this.groupRemove(p.build.groundPet);
+        this.scene?.remove(p.build.groundPet);
+      }
+      this.groupRemove(p.root);
+      this.scene?.remove(p.root);
+      const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
+      if (idx !== -1) this.npcs.splice(idx, 1);
+    }
+    this.professorNpcs = [];
+  }
+
+  /**
+   * Spawns assigned course professors as autonomous wandering NPCs on walkable hexes.
+   */
+  async spawnProfessors(professors: ProfessorCharacter[]): Promise<void> {
+    this.despawnProfessors();
+    const gen = ++this.professorGen;
+    if (!this.scene || !this.layout || professors.length === 0) return;
+
+    const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
+    if (walkableTiles.length === 0) return;
+
+    const roadMap = new Map<string, Placed>();
+    for (const r of this.layout.roads) roadMap.set(`${r.q},${r.r}`, r);
+
+    const hexDirs: [number, number][] = [
+      [1, 0],
+      [1, -1],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [0, 1],
+    ];
+
+    const isHexUnlocked = (q: number, r: number): boolean => {
+      const road = roadMap.get(`${q},${r}`);
+      if (road?.group) {
+        if (road.group === '__start') return true;
+        return Boolean(this.callbacks?.isOpenNode?.(road.group));
+      }
+      for (const [dq, dr] of hexDirs) {
+        const adj = roadMap.get(`${q + dq},${r + dr}`);
+        if (adj?.group && adj.group !== '__start' && !this.callbacks?.isOpenNode?.(adj.group)) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const decorColliders = (this.layout.decor ?? []).map(d => {
+      const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
+      return { x, z, r: this.sx * 0.35 };
+    });
+    const obstacles: readonly Collider[] = [...this.colliders, ...decorColliders];
+
+    const isPointFree = (x: number, z: number, margin = this.sx * 0.35): boolean => {
+      return obstacles.every(c => Math.hypot(x - c.x, z - c.z) > c.r + margin);
+    };
+
+    const structureFreeTiles = walkableTiles.filter(t => {
+      const [tx, tz] = this.ax(t.q, t.r);
+      return isPointFree(tx, tz);
+    });
+    const unlockedTiles = structureFreeTiles.filter(t => isHexUnlocked(t.q, t.r));
+    const poolOfTiles =
+      unlockedTiles.length > 0
+        ? unlockedTiles
+        : structureFreeTiles.length > 0
+          ? structureFreeTiles
+          : walkableTiles;
+
+    const [spawnX, spawnZ] = this.ax(this.layout.spawn.q, this.layout.spawn.r);
+    const farTiles = poolOfTiles.filter(t => {
+      const [tx, tz] = this.ax(t.q, t.r);
+      return Math.hypot(tx - spawnX, tz - spawnZ) >= 8.0;
+    });
+    const candidateTiles =
+      farTiles.length > 0
+        ? farTiles
+        : poolOfTiles.filter(t => {
+            const [tx, tz] = this.ax(t.q, t.r);
+            return Math.hypot(tx - spawnX, tz - spawnZ) >= 4.0;
+          });
+    const pool = candidateTiles.length > 0 ? candidateTiles : poolOfTiles;
+
+    const clipSets = await Promise.all(
+      ADVENTURER_CLIPS.map(url =>
+        this.assets.loadClips(url).catch(() => [] as THREE.AnimationClip[]),
+      ),
+    );
+    if (gen !== this.professorGen || !this.scene) return;
+    const clips = clipSets.flat();
+
+    for (let i = 0; i < professors.length; i++) {
+      const prof = professors[i];
+      try {
+        const step = Math.max(1, Math.floor(pool.length / professors.length));
+        const startIdx = (i * step + Math.floor(step / 2)) % pool.length;
+        const startTile = pool[startIdx];
+        const [startX, startZ] = this.ax(startTile.q, startTile.r);
+
+        const config = prof.avatar
+          ? sanitizeModularConfig(prof.avatar)
+          : sanitizeModularConfig(null);
+        const build = await this.avatarModular.buildAvatar(config);
+        if (gen !== this.professorGen || !this.scene) {
+          build.detach();
+          return;
+        }
+        const model = build.group;
+        model.updateMatrixWorld(true);
+
+        if (build.groundPet) {
+          this.scene.add(build.groundPet);
+        }
+
+        const h =
+          build.baseHeight > 0
+            ? build.baseHeight
+            : new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y || 1;
+        model.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
+        model.position.set(startX, 0, startZ);
+
+        let lastTileQ = startTile.q;
+        let lastTileR = startTile.r;
+
+        const pickNextTarget = (currentPos: THREE.Vector3): THREE.Vector3 => {
+          let closestTile = startTile;
+          let minD = Infinity;
+          for (const t of poolOfTiles) {
+            const [tx, tz] = this.ax(t.q, t.r);
+            const d = Math.hypot(tx - currentPos.x, tz - currentPos.z);
+            if (d < minD) {
+              minD = d;
+              closestTile = t;
+            }
+          }
+
+          const validNeighbors: { q: number; r: number }[] = [];
+          for (const [dq, dr] of hexDirs) {
+            const nq = closestTile.q + dq;
+            const nr = closestTile.r + dr;
+            if (this.walk.has(`${nq},${nr}`) && isHexUnlocked(nq, nr)) {
+              const [nx, nz] = this.ax(nq, nr);
+              if (isPointFree(nx, nz)) {
+                validNeighbors.push({ q: nq, r: nr });
+              }
+            }
+          }
+
+          // Avoid immediately backtracking to the previous hex if forward options exist
+          const forwardNeighbors = validNeighbors.filter(
+            n => n.q !== lastTileQ || n.r !== lastTileR,
+          );
+          const candidates = forwardNeighbors.length > 0 ? forwardNeighbors : validNeighbors;
+
+          const picked =
+            candidates.length > 0
+              ? candidates[Math.floor(Math.random() * candidates.length)]
+              : pool.length > 0
+                ? pool[Math.floor(Math.random() * pool.length)]
+                : startTile;
+
+          lastTileQ = closestTile.q;
+          lastTileR = closestTile.r;
+
+          const [nx, nz] = this.ax(picked.q, picked.r);
+          return new THREE.Vector3(nx, 0, nz);
+        };
+
+        const ctl = new ProfessorNpcController(
+          model,
+          clips,
+          new THREE.Vector3(startX, 0, startZ),
+          pickNextTarget,
+          obstacles,
+        );
+
+        model.updateMatrixWorld(true);
+        const top = new THREE.Box3().setFromObject(model, true).max.y;
+
+        const spot: NpcSpot = {
+          q: startTile.q,
+          r: startTile.r,
+          patrolTo: { q: startTile.q, r: startTile.r },
+          model: '',
+          role: 'professor',
+          moduleId: prof.professorId,
+          character: {
+            name: 'professor',
+            displayName: prof.professorName,
+            kind: 'adventurer',
+            file: '',
+            emoji: '🎓',
+            greeting: '',
+          },
+          professor: prof,
+          dialogues: prof.dialogues,
+        };
+
+        const tileGroup = roadMap.get(`${startTile.q},${startTile.r}`)?.group ?? '__start';
+        this.groupAdd(this.groupKey(tileGroup), model);
+        if (build.groundPet) {
+          this.groupAdd(this.groupKey(tileGroup), build.groundPet);
+        }
+
+        const npcEntry = { ctl, spot, top, root: model, build };
+        this.npcs.push(npcEntry);
+        this.professorNpcs.push(npcEntry);
+        this.scene.add(model);
+      } catch (err) {
+        this.logger.warn(`Could not spawn professor NPC: ${prof.professorName}`, err);
+      }
+    }
+  }
   /**
    * Archibaldo, the guide, assembled like the student's avatar (same modular service and rig
    * clips): the mage's robe, an open book in the left hand and the biome's accessory. Sized like
@@ -3582,6 +3923,7 @@ export class World3dService {
       ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url)),
     ]);
     const g = build.group;
+    this.liftGuideLight(g);
     g.updateMatrixWorld(true);
     const h =
       build.baseHeight > 0
@@ -3598,6 +3940,25 @@ export class World3dService {
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
     const preparedClips = this.prepareLibrarianClips(clipSets.flat());
     return [g, preparedClips];
+  }
+
+  /** Lifts the light on the guide's textured parts, on copies of their materials (the cache is shared). */
+  private liftGuideLight(root: THREE.Object3D): void {
+    const lift = (material: THREE.Material): THREE.Material => {
+      const standard = material as THREE.MeshStandardMaterial;
+      if (!standard.isMeshStandardMaterial || !standard.map) return material;
+      const copy = standard.clone();
+      copy.emissive = new THREE.Color(0xffffff);
+      copy.emissiveMap = standard.map;
+      copy.emissiveIntensity = GUIDE_LIGHT_LIFT;
+      return copy;
+    };
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      // Hair, beard and mask are tinted through their own emissive color: leave them as they are.
+      if (!mesh.isMesh || TINTED_GUIDE_PARTS.has(mesh.name)) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(lift) : lift(mesh.material);
+    });
   }
 
   /**
@@ -3770,6 +4131,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
+      this.rewardChest?.update(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
@@ -4048,6 +4410,19 @@ export class World3dService {
           bestMarket = m;
         }
       }
+      // The chest sits inside the market's 3.5 radius (~2.5 away), so it claims proximity only when
+      // the character stands within 1.8 of the chest AND closer to the chest than to the market.
+      const chestDist = this.rewardChest
+        ? Math.hypot(
+            char.position.x - this.rewardChest.model.position.x,
+            char.position.z - this.rewardChest.model.position.z,
+          )
+        : Infinity;
+      const nearRewardChest = chestDist < 1.8 && (bestMarket === null || chestDist < md);
+      if (nearRewardChest !== this.lastNearRewardChest) {
+        this.lastNearRewardChest = nearRewardChest;
+        this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
+      }
       const marketId = bestMarket?.moduleId ?? null;
       if (marketId !== this.lastNearMarketId) {
         this.lastNearMarketId = marketId;
@@ -4077,7 +4452,7 @@ export class World3dService {
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
       // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
       if (this.npcs.length) {
-        let closest: { ctl: NpcController; spot: NpcSpot } | null = null;
+        let closest: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
         let cd = NPC_TALK_RADIUS;
         for (const npc of this.npcs) {
           npc.ctl.update(dt, char.position);
@@ -4092,6 +4467,10 @@ export class World3dService {
         if (closest !== this.nearNpc && !this.talkingNpc) {
           this.nearNpc = closest;
           this.ngZone.run(() => this.callbacks?.onNearNpc?.(closest?.spot ?? null));
+        }
+
+        for (const prof of this.professorNpcs) {
+          prof.build?.tick(t, dt);
         }
       }
       // Arrow over the character the student was told to talk to: follows it and bobs
@@ -6396,6 +6775,9 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
+    this.rewardChest?.dispose();
+    this.rewardChest = null;
+    this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 
     // The ring is released with the rest of the scene; its callbacks never run after a teardown.
@@ -6489,6 +6871,7 @@ export class World3dService {
       this.rippleMat = null;
     }
     this.waterCoastData = [];
+    this.despawnProfessors();
     for (const npc of this.npcs) npc.ctl.dispose();
     this.npcs = [];
     if (this.npcArrow) {
@@ -6511,7 +6894,7 @@ export class World3dService {
     this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
     this.renderer = null;
     this.party = [];
     this.grow = [];

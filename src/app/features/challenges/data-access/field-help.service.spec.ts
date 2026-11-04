@@ -53,7 +53,6 @@ const CREATE_FIELDS: HelpField[] = [
   'description',
   'challengeCard',
   'rulesCard',
-  'hiddenFormat',
 ];
 
 describe('FieldHelpService', () => {
@@ -173,7 +172,9 @@ describe('FieldHelpService', () => {
   it('tells the retries ceiling as its own last step', () => {
     const { help } = setup();
 
-    expect(help.steps('retries').at(-1)).toBe('Podés permitir hasta 4 reintentos.');
+    expect(help.steps('retries').at(-1)).toBe(
+      'Podés permitir hasta 4 intentos que no consumen vidas.',
+    );
   });
 
   it('tells the experience of each difficulty as its own last step', () => {
@@ -213,8 +214,8 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     expect(help.steps('retries')).toEqual([
-      'Cuántas veces más puede volver a intentarlo el alumno si no aprueba en el primer intento.',
-      'Con 0, el alumno tiene una sola oportunidad.',
+      'Cuántos intentos puede hacer el alumno sin consumir una vida.',
+      'Con 0, ningún intento sin consumir vidas.',
     ]);
     expect(help.text('difficulty')).not.toContain('Hoy,');
   });
@@ -233,13 +234,15 @@ describe('FieldHelpService', () => {
 
     parameters.value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 9 });
 
-    expect(help.text('retries')).toContain('Podés permitir hasta 9 reintentos.');
+    expect(help.text('retries')).toContain(
+      'Podés permitir hasta 9 intentos que no consumen vidas.',
+    );
   });
 
   it('names the help button after the field it explains', () => {
     const { help } = setup(null);
 
-    expect(help.label('retries')).toBe('Ayuda sobre: Reintentos permitidos');
+    expect(help.label('retries')).toBe('Ayuda sobre: Intentos que no consumen vidas');
     expect(help.label('type')).toBe('Ayuda sobre: Tipo de desafío');
     expect(help.label('approvalThreshold')).toBe('Ayuda sobre: Puntaje mínimo de aprobación');
     expect(help.label('timeLimitMinutes')).toBe('Ayuda sobre: Límite de tiempo (minutos)');

@@ -110,6 +110,7 @@ describe('ComposeQuizPageComponent', () => {
   let element: HTMLElement;
   let http: HttpTestingController;
   let router: Router;
+  let conflictsResource: ReturnType<typeof vi.fn>;
   let compose: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
   let loadForEdit: ReturnType<typeof vi.fn>;
@@ -152,6 +153,7 @@ describe('ComposeQuizPageComponent', () => {
   let courseAiEnabled: boolean;
 
   beforeEach(async () => {
+    conflictsResource = vi.fn(() => ({ value: () => [], hasValue: () => true, reload: vi.fn() }));
     compose = vi
       .fn()
       .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
@@ -199,7 +201,7 @@ describe('ComposeQuizPageComponent', () => {
             update,
             pointsImpact: vi.fn(() => of({ affectedCount: 0 })),
             updatePoints: vi.fn(() => of({ contentId: 'content-1' })),
-            conflictsResource: () => ({ value: () => [], hasValue: () => true, reload: vi.fn() }),
+            conflictsResource,
             deactivationCheck: vi.fn(() => of({ allowed: true })),
           },
         },
@@ -357,6 +359,88 @@ describe('ComposeQuizPageComponent', () => {
   }
 
   const points = (): string[] => page.selected().map(selection => selection.pointsInput);
+
+  describe('creating from the bank drawer', () => {
+    it('keeps the question that the bank refused and puts it back in the editor', async () => {
+      createItem.mockReturnValueOnce(throwError(() => new Error('400')));
+      await start();
+      page.bankOpen.set(true);
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      const form = editorForm();
+      form.statement.set('Se pierde si falla.');
+      form.openInstructions.set('Justificá tu respuesta.');
+      page.confirmEditor();
+      fixture.detectChanges();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.bankCreateError()).toContain('Se pierde si falla.');
+      expect(page.bankFailed()?.request.statement).toBe('Se pierde si falla.');
+
+      page.recoverFailedQuestion();
+      await answerCourse();
+
+      expect(page.bankCreateError()).toBe('');
+      expect(page.bankFailed()).toBeNull();
+      expect(page.editor()).toMatchObject({ key: null, intoBank: true, type: 'OPEN_ANSWER' });
+      expect(editorForm().statement()).toBe('Se pierde si falla.');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    it('drops the error of the category form when the form closes', () => {
+      page.categoryFormOpen.set(true);
+      page.bankOpen.set(true);
+      page.categoryError.set('Ya existe.');
+      fixture.detectChanges();
+      expect(page.categoryError()).toBe('Ya existe.');
+
+      page.categoryFormOpen.set(false);
+      fixture.detectChanges();
+
+      expect(page.categoryError()).toBe('');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    it('creates the question in the bank at once and adds it to the quiz, drawer still open', async () => {
+      await start();
+      page.bankOpen.set(true);
+
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      const form = editorForm();
+      form.statement.set('Pregunta del banco.');
+      form.openInstructions.set('Justificá tu respuesta.');
+      page.confirmEditor();
+      fixture.detectChanges();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      const [request, cohort] = createItem.mock.calls[0] as [{ inBank?: boolean }, string];
+      expect(cohort).toBe(courseCohortId);
+      expect(request.inBank).toBeUndefined();
+      // The editor stays open and blank for the next question; the bank is not shown again.
+      expect(page.editor()).toMatchObject({ key: null, type: 'OPEN_ANSWER', intoBank: true });
+      expect(page.bankOpen()).toBe(true);
+      expect(page.bankCreating()).toBe(0);
+      expect(page.bankAdded()).toBe('Pregunta del banco.');
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank']);
+      // The drawer reads the bank while it is open, and again once the question is saved.
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+  });
 
   describe('workspace', () => {
     it('starts on the questions, with no game mode step before them', async () => {
@@ -838,7 +922,8 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
       expect(page.questionRows()[0].statement).toBe('HTTP no guarda estado.');
-      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
+      // A unique question never says it goes to the bank: it does not.
+      expect(page.questionRows()[0].pendingBankWrite).toBe(false);
       expect(createItem).not.toHaveBeenCalled();
     });
 
@@ -1604,6 +1689,22 @@ describe('ComposeQuizPageComponent', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
+    it('embedded, it does not ask for the recalculation conflicts of the course', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
+      await start();
+
+      const cohortOf = conflictsResource.mock.calls.at(-1)?.[0] as () => string | undefined;
+      expect(cohortOf()).toBeUndefined();
+    });
+
+    it('standalone, it asks for the recalculation conflicts of its course', async () => {
+      await start();
+
+      const cohortOf = conflictsResource.mock.calls.at(-1)?.[0] as () => string | undefined;
+      expect(cohortOf()).toBe(courseCohortId);
+    });
+
     it('embedded, a quiz without questions is not saved, whatever the challenge', async () => {
       fixture.componentRef.setInput('embedded', true);
       await start();
@@ -1843,7 +1944,11 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
 
       expect(createItem).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
+        expect.objectContaining({
+          type: 'OPEN_ANSWER',
+          statement: 'HTTP no guarda estado.',
+          inBank: false,
+        }),
         courseCohortId,
       );
       expect(compose).toHaveBeenCalledWith(
