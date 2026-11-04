@@ -1,7 +1,18 @@
 <section class="parameter-catalog">
-  <header class="title-row">
-    <generic-title [level]="1">{{ pageTitle() }}</generic-title>
-    <app-help-hint [topic]="currentHelpTopic()" />
+  <!-- Title, the help beside it and one line of what the screen is for (page header standard). -->
+  <header class="page-title">
+    <div class="title-row">
+      <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+      <app-help-hint [topic]="currentHelpTopic()" />
+    </div>
+    <generic-subtitle>
+      {{
+        (activeTab() === 'system'
+          ? 'admin.backoffice.parameters.subtitleSystem'
+          : 'admin.backoffice.parameters.subtitleCourse'
+        ) | t
+      }}
+    </generic-subtitle>
   </header>
 
   <generic-tabs

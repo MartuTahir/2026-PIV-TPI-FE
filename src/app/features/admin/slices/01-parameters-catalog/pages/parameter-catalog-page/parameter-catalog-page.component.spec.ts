@@ -354,6 +354,21 @@ describe('ParameterCatalogPageComponent', () => {
     expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros de sistema');
   });
 
+  it('parameterCatalog_header_saysWhatEachTabIsForInOneLineUnderTheTitle', async () => {
+    // GIVEN: the courses tab
+    await createFixture();
+    const subtitle = (): string =>
+      element().querySelector('header.page-title generic-subtitle')?.textContent?.trim() ?? '';
+    expect(subtitle()).toContain('Reglas de juego de los cursos');
+
+    // WHEN
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    // THEN
+    expect(subtitle()).toBe('Ajustes internos de la plataforma y de los otros servicios.');
+  });
+
   it('loads capabilities from the page container only while the create drawer is open', async () => {
     await createFixture();
     fixture.componentInstance.activeTab.set('system');

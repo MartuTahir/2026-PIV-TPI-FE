@@ -10621,6 +10621,7 @@
     },
     "alerts": {
       "title": "Monitoring alerts and thresholds",
+      "subtitle": "Thresholds that watch the indicators of the courses and the alerts they triggered.",
       "loading": "Loading alerts data…",
       "help": {
         "alertsAndThresholds": {
@@ -10870,7 +10871,9 @@
       "resultsCaption": "Report results",
       "page": {
         "titleBuilder": "Dynamic reports",
+        "subtitleBuilder": "Pick metrics, period and grouping to build a report and save it.",
         "titleExport": "Export reports",
+        "subtitleExport": "Download the reports of a course or of the whole organization as a file.",
         "loadingMetrics": "Loading the metrics catalog…",
         "metricsError": "The metrics catalog could not be loaded.",
         "noMetricsTitle": "No metrics available",
@@ -11120,6 +11123,7 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
+      "subtitle": "Satisfaction and recommendation of the students, from the surveys of each course.",
       "period": {
         "from": "From",
         "to": "To",
@@ -12977,6 +12981,7 @@
           "emptyBody": "No additional changes are recorded for {{ key }}.",
           "loadError": "The history of the parameter could not be loaded. Press Retry; if it keeps happening, reload the page.",
           "pageTitle": "History",
+          "subtitle": "Every version of the parameter: the value, who changed it, when and why.",
           "inForce": "Current",
           "loadedBy": "Loaded by",
           "authorLoading": "Loading author…",
@@ -13240,7 +13245,9 @@
         "tabs": {
           "course": "Course global parameters",
           "system": "System parameters"
-        }
+        },
+        "subtitleCourse": "Game rules of the courses (lives, XP, attempts), with the shared value and the one of your organization.",
+        "subtitleSystem": "Internal settings of the platform and of the other services."
       },
       "home": {
         "help": {
@@ -13511,6 +13518,7 @@
         },
         "page": {
           "title": "Audit",
+          "subtitle": "The changes to the settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
@@ -14801,6 +14809,7 @@
     },
     "settings": {
       "title": "System settings",
+      "subtitle": "General settings of the platform: language, regional format, limits and integrations.",
       "load": {
         "loading": "Loading the settings…",
         "errorTitle": "The settings could not be loaded",
