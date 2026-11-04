@@ -1141,8 +1141,7 @@ export class OfferFormComponent {
       return view;
     }
     const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
-    // Swapped by identity: toCatalogOfferView reuses its `stock` object as the stock fact.
-    return { ...view, stock, facts: view.facts.map(fact => (fact === view.stock ? stock : fact)) };
+    return { ...view, stock };
   });
 
   readonly applicableChallengesDisplay = computed(() => {

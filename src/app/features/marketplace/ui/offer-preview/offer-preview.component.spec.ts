@@ -20,7 +20,6 @@ const VIEW: CatalogOfferView = {
   stock: { text: '8 de 10 disponibles', urgent: false },
   sold: '2 vendidas',
   publicationExpiry: null,
-  facts: [],
 };
 
 describe('OfferPreviewComponent', () => {

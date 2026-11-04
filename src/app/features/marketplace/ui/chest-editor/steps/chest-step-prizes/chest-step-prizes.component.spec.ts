@@ -43,7 +43,6 @@ function pickerOffer(id: number, overrides: Partial<ChestOfferOption> = {}): Che
       stock: { text: 'Stock ilimitado', urgent: false },
       sold: '0 vendidas',
       publicationExpiry: null,
-      facts: [],
     },
   };
 }

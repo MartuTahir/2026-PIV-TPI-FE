@@ -1583,22 +1583,23 @@ describe('OfferFormComponent', () => {
       expect(component.totalStock()).toBe('300');
     });
 
-    it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
+    it('flags only the stock of the preview as invalid and keeps the rest of the view', () => {
       seedCreate();
       component.onStockChange('5');
-      const validFacts = component.previewView()?.facts ?? [];
+      const validView = component.previewView();
       component.onStockChange('501');
       component.activeStepId.set('pricing');
       fixture.detectChanges();
 
-      const facts = component.previewView()?.facts ?? [];
-      const factText = (fact: (typeof facts)[number]): string =>
-        typeof fact === 'string' ? fact : fact.text;
-      expect(facts.length).toBe(validFacts.length);
-      expect(facts.map(factText).filter(text => text === 'Stock inválido').length).toBe(1);
-      expect(facts.map(factText).filter(text => text !== 'Stock inválido')).toEqual(
-        validFacts.map(factText).filter(text => text !== '5 de 5 disponibles'),
-      );
+      const view = component.previewView();
+      expect(validView?.stock.text).toBe('5 de 5 disponibles');
+      expect(view?.stock).toEqual({ text: 'Stock inválido', urgent: true });
+      // Reaching the pricing step also reveals the price; everything else is as it was.
+      if (!view || !validView) throw new Error('No preview view');
+      expect({ ...view, price: null, stock: validView.stock }).toEqual({
+        ...validView,
+        price: null,
+      });
       expect(host().textContent).toContain('Stock inválido');
     });
 
