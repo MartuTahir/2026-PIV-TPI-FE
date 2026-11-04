@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   viewChild,
   viewChildren,
@@ -44,8 +45,10 @@ interface PendingFocus {
  *
  * They are anonymous: only the text of each comment (and the question it answers) is drawn, never
  * who wrote it, the id of the answer or a date. Courses sends the newest first, so each page is
- * shuffled with a seed made of a random value of the session, the cohort and the page: the order
- * says nothing about when a comment arrived and still does not move while it is on screen. The
+ * shuffled with a seed made of a random value of the session, the cohort and the page, and the
+ * order does not move while it is on screen. That only hides the order inside a page: the page a
+ * comment came in, and the network, still tell roughly when it was written, which is why the block
+ * stays behind `COHORT_SURVEY_COMMENTS_ENABLED` (off in production) until tpi-course#287. The
  * pages are appended with "Ver más" instead of the `GenericPagination` that
  * `docs/skills/list-views` asks for, because the Courses endpoint answers no total to build pages
  * from. The comments are never part of an export.
@@ -104,11 +107,21 @@ export class CohortSurveyCommentsComponent {
 
   protected readonly showMore = computed(() => this.hasMore() && !this.moreFailed());
 
-  /** A page after the first came back with nothing to read: the list is over. */
-  protected readonly noMore = computed(() => {
-    const pages = this.pages();
-    return pages.length > 1 && pages[pages.length - 1].length === 0 && !this.hasMore();
-  });
+  /** Whether "Ver más" was used for this cohort: only then is the end of the list worth saying. */
+  private readonly askedMore = linkedSignal({ source: this.seed, computation: () => false });
+
+  /**
+   * The list is over after a "Ver más": the last page came short (0 to 19 comments) or Courses
+   * said there are no more. A first page that is short needs no notice, it never offered more.
+   */
+  protected readonly noMore = computed(
+    () =>
+      this.askedMore() &&
+      this.comments().length > 0 &&
+      !this.hasMore() &&
+      !this.loadingMore() &&
+      !this.moreFailed(),
+  );
 
   constructor() {
     afterRenderEffect(() => this.settleFocus());
@@ -118,6 +131,7 @@ export class CohortSurveyCommentsComponent {
     if (this.loadingMore()) {
       return;
     }
+    this.askedMore.set(true);
     this.pendingFocus = {
       from: this.comments().length,
       pageCount: this.pages().length,
@@ -164,8 +178,8 @@ export class CohortSurveyCommentsComponent {
       this.pendingFocus = null;
       return;
     }
-    if (pages.length > pending.pageCount && !loading) {
-      // The page brought nothing to read: the end of the list, or "Ver más" again, still focused.
+    if (!loading && (pages.length > pending.pageCount || !this.hasMore())) {
+      // Nothing new to read: the page came back empty or Courses ended the list (404).
       this.endNote()?.nativeElement.focus();
       this.pendingFocus = null;
       return;

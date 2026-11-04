@@ -47,7 +47,7 @@
               class="comments"
               [attr.aria-label]="'dashboards.course.summary.surveyComments.listLabel' | t"
             >
-              @for (comment of comments(); track $index) {
+              @for (comment of comments(); track comment) {
                 <li #comment class="comment" tabindex="-1">{{ comment.text }}</li>
               }
             </ul>

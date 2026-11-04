@@ -16,6 +16,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
+import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-comments.flag';
 import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
 import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
 import { CohortDashboardFiltersState } from './cohort-dashboard-filters.state';
@@ -264,6 +265,8 @@ describe('CohortDashboardPageComponent', () => {
   let blockCapabilities: WritableSignal<ReadonlySet<string>>;
   let routeQuery: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let rosterRead: (cohortId: string) => Observable<CohortParticipant[]>;
+  /** Value of COHORT_SURVEY_COMMENTS_ENABLED for the next page created; on, as outside production. */
+  let surveyCommentsSwitch: boolean;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => el().textContent ?? '';
@@ -327,6 +330,7 @@ describe('CohortDashboardPageComponent', () => {
     // The roster is stubbed so the reads of the blocks stay the only HTTP calls of the page.
     routeQuery = new BehaviorSubject(convertToParamMap({}));
     rosterRead = (): Observable<CohortParticipant[]> => of(ROSTER);
+    surveyCommentsSwitch = true;
 
     await TestBed.configureTestingModule({
       imports: [CohortDashboardPageComponent],
@@ -356,7 +360,19 @@ describe('CohortDashboardPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      // Provided on the page itself, so a case can create a new page with the switch off.
+      .overrideComponent(CohortDashboardPageComponent, {
+        add: {
+          providers: [
+            {
+              provide: COHORT_SURVEY_COMMENTS_ENABLED,
+              useFactory: (): boolean => surveyCommentsSwitch,
+            },
+          ],
+        },
+      })
+      .compileComponents();
 
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CohortDashboardPageComponent);
@@ -1325,6 +1341,20 @@ describe('CohortDashboardPageComponent', () => {
       blockCapabilities.set(
         new Set(BLOCK_CAPABILITIES.filter(capability => capability !== 'readCohortSurveyComments')),
       );
+
+      // WHEN
+      await openWithoutComments();
+
+      // THEN
+      http.expectNone(req => req.url === commentsUrl('cohort-a'));
+      expect(el().querySelector('app-cohort-survey-comments')).toBeNull();
+    });
+
+    it('page_switchedOff_asksNothingAndDrawsNoBlockEvenWithTheCapability', async () => {
+      // GIVEN: the switch of production, off until Courses stops ordering by date (tpi-course#287)
+      fixture.destroy();
+      surveyCommentsSwitch = false;
+      fixture = TestBed.createComponent(CohortDashboardPageComponent);
 
       // WHEN
       await openWithoutComments();

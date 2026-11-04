@@ -99,14 +99,29 @@ export function createCohortSurveyComments(
     return !!current && current.page >= loadedPages().length && loadedPages().length > 0;
   });
 
+  const failedStatus = computed(() => errorStatus(resource.error()));
+
   /** A cohort without an active survey has, for this block, no comments yet. */
-  const surveyMissing = computed(
-    () => query()?.page === 0 && errorStatus(resource.error()) === NOT_FOUND,
-  );
+  const surveyMissing = computed(() => query()?.page === 0 && failedStatus() === NOT_FOUND);
+
+  /**
+   * A 403 on any page: the person lost access, so what was read is no longer shown and there is
+   * nothing to retry, also when earlier pages are on screen.
+   */
+  const forbidden = computed(() => !!query() && failedStatus() === FORBIDDEN);
+
+  /**
+   * A 404 on a page after the first: the survey has no more comments (or stopped being readable),
+   * which ends the list instead of offering a retry that would answer the same.
+   */
+  const endedByNotFound = computed(() => askingNextPage() && failedStatus() === NOT_FOUND);
 
   const state = computed<BlockState>(() => {
     if (!query()) {
       return 'loading';
+    }
+    if (forbidden()) {
+      return 'error';
     }
     if (loadedPages().length > 0 || surveyMissing()) {
       return 'ready';
@@ -114,16 +129,18 @@ export function createCohortSurveyComments(
     return resource.error() ? 'error' : 'loading';
   });
 
-  const moreFailed = computed(() => askingNextPage() && !!resource.error());
+  const moreFailed = computed(
+    () => askingNextPage() && !!resource.error() && !endedByNotFound() && !forbidden(),
+  );
   const loadingMore = computed(() => askingNextPage() && resource.isLoading());
   const hasMore = computed(() => {
     const last = loadedPages().at(-1);
-    return !!last && last.received >= SURVEY_COMMENTS_PAGE_SIZE;
+    return !!last && last.received >= SURVEY_COMMENTS_PAGE_SIZE && !endedByNotFound();
   });
 
   return {
     state,
-    forbidden: computed(() => state() === 'error' && errorStatus(resource.error()) === FORBIDDEN),
+    forbidden,
     pages: computed(() => loadedPages().map(loadedPage => loadedPage.comments)),
     hasMore,
     loadingMore,

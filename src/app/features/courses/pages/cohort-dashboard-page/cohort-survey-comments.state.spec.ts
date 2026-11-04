@@ -86,7 +86,7 @@ describe('createCohortSurveyComments', () => {
     http.expectNone(req => req.url === commentsUrl('cohort-1'));
   });
 
-  it('state_notFoundOnALaterPage_isAFailedNextPageThatKeepsTheFirst', async () => {
+  it('state_notFoundOnALaterPage_endsTheListAndKeepsTheFirst', async () => {
     // GIVEN
     const second = await secondPageAsked();
 
@@ -94,7 +94,45 @@ describe('createCohortSurveyComments', () => {
     second.flush({ title: 'Not Found' }, { status: 404, statusText: 'Not Found' });
     await settle();
 
-    // THEN: not taken as "no survey yet", the twenty comments stay
+    // THEN: not taken as "no survey yet", the twenty comments stay and the list is over: a retry
+    // would answer the same 404
+    expect(comments.state()).toBe('ready');
+    expect(comments.moreFailed()).toBe(false);
+    expect(comments.hasMore()).toBe(false);
+    expect(comments.forbidden()).toBe(false);
+    expect(comments.pages().map(page => page.length)).toEqual([20]);
+
+    // WHEN: "Ver más" is asked again
+    comments.loadMore();
+    TestBed.tick();
+
+    // THEN: nothing more is asked
+    http.expectNone(req => req.url === commentsUrl('cohort-1'));
+  });
+
+  it('state_forbiddenOnALaterPage_dropsTheCommentsWithoutRetry', async () => {
+    // GIVEN
+    const second = await secondPageAsked();
+
+    // WHEN: the person lost access while the list was open
+    second.flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN: the block says there is no access, as a 403 on the first page does, with no retry
+    expect(comments.state()).toBe('error');
+    expect(comments.forbidden()).toBe(true);
+    expect(comments.moreFailed()).toBe(false);
+  });
+
+  it('state_serverErrorOnALaterPage_isAFailedNextPageThatKeepsTheFirst', async () => {
+    // GIVEN
+    const second = await secondPageAsked();
+
+    // WHEN
+    second.flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    // THEN: a failure that may pass, so the twenty comments stay and the page can be asked again
     expect(comments.state()).toBe('ready');
     expect(comments.moreFailed()).toBe(true);
     expect(comments.forbidden()).toBe(false);

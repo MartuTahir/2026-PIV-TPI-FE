@@ -19,6 +19,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
 import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
 import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
+import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-comments.flag';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import type { CourseAiQuery } from '../../data-access/course-ai-consumption.models';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -221,14 +222,17 @@ export class CohortDashboardPageComponent {
 
   /**
    * Free-text comments of the survey, anonymous: Courses, `course.surveys.read`. Courses names no
-   * cohort in the answer, so the pages are kept per cohort and start again when it changes.
+   * cohort in the answer, so the pages are kept per cohort and start again when it changes. Behind
+   * {@link COHORT_SURVEY_COMMENTS_ENABLED}: off, the block is not drawn and nothing is asked.
    */
-  protected readonly canReadSurveyComments = computed(() =>
-    this.permissions.can('readCohortSurveyComments'),
+  private readonly surveyCommentsEnabled = inject(COHORT_SURVEY_COMMENTS_ENABLED);
+  protected readonly canReadSurveyComments = computed(
+    () => this.surveyCommentsEnabled && this.permissions.can('readCohortSurveyComments'),
   );
-  protected readonly surveyComments = createCohortSurveyComments(
-    this.cohortFor('readCohortSurveyComments'),
+  private readonly surveyCommentsCohort = computed(() =>
+    this.canReadSurveyComments() ? this.cohortId() : undefined,
   );
+  protected readonly surveyComments = createCohortSurveyComments(this.surveyCommentsCohort);
 
   /**
    * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),

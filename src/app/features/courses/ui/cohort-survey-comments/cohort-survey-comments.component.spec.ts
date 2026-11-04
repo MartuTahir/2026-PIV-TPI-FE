@@ -244,8 +244,51 @@ describe('CohortSurveyCommentsComponent', () => {
     // GIVEN / WHEN
     const host = render('ready', { pages: [page('Comentario', 4)], hasMore: false });
 
-    // THEN
+    // THEN: a short first page never offered more, so there is no end to announce either
     expect(host.querySelector('.more')).toBeNull();
+    expect(host.querySelector('.end')).toBeNull();
+  });
+
+  it('render_nextPageShort_saysThereAreNoMoreAndFocusesTheFirstNewComment', async () => {
+    // GIVEN: twenty comments and "Ver más" pressed
+    const first = page('Primera', 20);
+    const host = render('ready', { pages: [first], hasMore: true });
+    moreButton(host)?.focus();
+    moreButton(host)?.click();
+    render('ready', { pages: [first], hasMore: true, loadingMore: true });
+
+    // WHEN: the next page brings 3, fewer than a full page
+    const second = page('Segunda', 3);
+    render('ready', { pages: [first, second], hasMore: false });
+    await fixture.whenStable();
+
+    // THEN: no button, the end is written and announced, and the keyboard is on the first new one
+    const items = host.querySelectorAll<HTMLElement>('li.comment');
+    expect(items.length).toBe(23);
+    expect(moreButton(host)).toBeNull();
+    expect(host.querySelector('.end')?.textContent).toContain('No hay más comentarios.');
+    expect(host.querySelector('.content > [role="status"]')?.textContent).toContain(
+      'No hay más comentarios.',
+    );
+    expect(document.activeElement).toBe(items[20]);
+  });
+
+  it('render_listEndedWithoutANewPage_saysThereAreNoMoreAndFocusesThatNote', async () => {
+    // GIVEN: twenty comments and "Ver más" pressed
+    const first = page('Primera', 20);
+    const host = render('ready', { pages: [first], hasMore: true });
+    moreButton(host)?.focus();
+    moreButton(host)?.click();
+    render('ready', { pages: [first], hasMore: true, loadingMore: true });
+
+    // WHEN: Courses ends the list (a 404 on the next page) without a page to add
+    render('ready', { pages: [first], hasMore: false });
+    await fixture.whenStable();
+
+    // THEN: the end is written and the focus does not stay on a button that is gone
+    const end = host.querySelector<HTMLElement>('.end');
+    expect(end?.textContent).toContain('No hay más comentarios.');
+    expect(document.activeElement).toBe(end);
   });
 
   it('render_noComments_explainsWhenTheyAreShown', () => {
