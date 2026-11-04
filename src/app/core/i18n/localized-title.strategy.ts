@@ -11,6 +11,7 @@ import {
   ActivatedRouteSnapshot,
   PRIMARY_OUTLET,
   ResolveFn,
+  Route,
   RouterStateSnapshot,
   TitleStrategy,
 } from '@angular/router';
@@ -33,6 +34,8 @@ export class LocalizedTitleStrategy extends TitleStrategy {
    */
   private readonly defaultTitle = this.title.getTitle();
   private snapshot: RouterStateSnapshot | null = null;
+  /** Route config of the screen the last navigation ended on (the deepest primary route). */
+  private screen: Route | null = null;
 
   constructor() {
     super();
@@ -44,7 +47,17 @@ export class LocalizedTitleStrategy extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     this.snapshot = snapshot;
-    this.title.setTitle(this.buildTitle(snapshot) ?? this.defaultTitle);
+    const previous = this.screen;
+    this.screen = deepestPrimaryRoute(snapshot.root).routeConfig;
+    const title = this.buildTitle(snapshot);
+    if (title !== undefined) {
+      this.title.setTitle(title);
+    } else if (this.screen !== previous) {
+      // Arriving at a screen without a title from another one: the tab would otherwise keep
+      // naming the page the person left. A navigation that stays on the same screen (query
+      // params, tabs) leaves the title alone, since such a screen may set it itself (a post).
+      this.title.setTitle(this.defaultTitle);
+    }
   }
 
   /** Evaluates the `title` functions of the current route chain again, in the active language. */
@@ -83,4 +96,15 @@ export class LocalizedTitleStrategy extends TitleStrategy {
     }
     return this.getResolvedTitleForRoute(route);
   }
+}
+
+/** The deepest route of the primary outlet: the screen a navigation ends on. */
+function deepestPrimaryRoute(root: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+  let route = root;
+  let child = route.children.find(next => next.outlet === PRIMARY_OUTLET);
+  while (child) {
+    route = child;
+    child = route.children.find(next => next.outlet === PRIMARY_OUTLET);
+  }
+  return route;
 }

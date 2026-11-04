@@ -65,6 +65,17 @@ describe('LocalizedTitleStrategy', () => {
     expect(title.getTitle()).toBe('TPI 2026 - Plataforma Educativa');
   });
 
+  it('keeps the title a screen without one set itself when a navigation stays on it', async () => {
+    const { router, title } = setup();
+    await router.navigateByUrl('/untitled');
+    // The screen names the tab itself, like the community thread with its post title.
+    title.setTitle('Un post');
+
+    await router.navigateByUrl('/untitled?tab=comments');
+
+    expect(title.getTitle()).toBe('Un post');
+  });
+
   it('keeps a static title when the language changes', async () => {
     const { router, i18n, title } = setup();
     await router.navigateByUrl('/plain');
