@@ -25032,6 +25032,10 @@
     },
     "groupAssignment": {
       "title": "Choose a roadmap for this group",
+      "loadError": {
+        "title": "We could not read the roadmaps of the course",
+        "body": "Try again in a few seconds."
+      },
       "description": "Choose how {{ group }} will access roadmaps.",
       "modeLabel": "Roadmap access",
       "share": "Share an existing roadmap",

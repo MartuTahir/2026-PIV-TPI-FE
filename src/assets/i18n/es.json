@@ -25032,6 +25032,10 @@
     },
     "groupAssignment": {
       "title": "Elegí un roadmap para este grupo",
+      "loadError": {
+        "title": "No pudimos leer los roadmaps del curso",
+        "body": "Probá de nuevo en unos segundos."
+      },
       "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
       "modeLabel": "Acceso al roadmap",
       "share": "Compartir un roadmap existente",

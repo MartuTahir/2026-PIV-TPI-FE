@@ -25032,6 +25032,10 @@
     },
     "groupAssignment": {
       "title": "Escolha um roteiro para este grupo",
+      "loadError": {
+        "title": "Não conseguimos ler os roadmaps do curso",
+        "body": "Tente de novo em alguns segundos."
+      },
       "description": "Escolha como {{ group }} acessará os roadmaps.",
       "modeLabel": "Acesso ao roteiro",
       "share": "Compartilhar um roteiro existente",

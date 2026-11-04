@@ -18,6 +18,7 @@ import {
   GenericRadioGroup,
   type GenericRadioOption,
   GenericSelect,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -42,6 +43,7 @@ type AssignmentMode = 'share' | 'new' | 'clone';
     GenericModal,
     GenericRadioGroup,
     GenericSelect,
+    GenericSkeleton,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -115,6 +117,18 @@ type AssignmentMode = 'share' | 'new' | 'clone';
             </ul>
           </generic-callout>
         }
+      } @else if (roadmaps.error()) {
+        <generic-callout
+          tone="danger"
+          [title]="'courseRoadmaps.groupAssignment.loadError.title' | t"
+        >
+          <p>{{ 'courseRoadmaps.groupAssignment.loadError.body' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="roadmaps.reload()">
+            {{ 'courseRoadmaps.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <generic-skeleton variant="text" [lines]="3" />
       }
       @if (mode() === 'share') {
         <ng-container footer>
@@ -122,7 +136,11 @@ type AssignmentMode = 'share' | 'new' | 'clone';
             <generic-button variant="secondary" [disabled]="busy()" (click)="cancel()">
               {{ 'courseRoadmaps.cancel' | t }}
             </generic-button>
-            <generic-button variant="primary" [disabled]="busy()" (click)="save()">
+            <generic-button
+              variant="primary"
+              [disabled]="busy() || !roadmaps.hasValue()"
+              (click)="save()"
+            >
               {{
                 (busy()
                   ? 'courseRoadmaps.groupAssignment.saving'
