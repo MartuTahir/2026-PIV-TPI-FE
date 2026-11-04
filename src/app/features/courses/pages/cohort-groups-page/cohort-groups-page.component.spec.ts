@@ -149,6 +149,36 @@ describe('CohortGroupsPageComponent', () => {
     );
   });
 
+  it('drops the applied search too when another group is selected', () => {
+    vi.useFakeTimers();
+    try {
+      component.setSearch('ada');
+      vi.advanceTimersByTime(300);
+      expect(component.appliedSearch()).toBe('ada');
+
+      component.selectGroup('group-2');
+
+      expect(component.search()).toBe('');
+      expect(component.appliedSearch()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not apply a pending search to the group selected after typing', () => {
+    vi.useFakeTimers();
+    try {
+      component.setSearch('ada');
+      component.selectGroup('group-2');
+
+      vi.advanceTimersByTime(500);
+
+      expect(component.appliedSearch()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the selected group when the groups reload and it still exists', () => {
     component.selectGroup('group-2');
     fixture.detectChanges();

@@ -539,6 +539,9 @@ export class CohortGroupsPageComponent {
     if (groupId === this.selectedGroupId()) return;
     this.selectedGroupId.set(groupId);
     this.search.set('');
+    // The search of the previous group must not keep filtering this one, nor fire late.
+    clearTimeout(this.searchTimer);
+    this.appliedSearch.set('');
     this.page.set(0);
   }
 
