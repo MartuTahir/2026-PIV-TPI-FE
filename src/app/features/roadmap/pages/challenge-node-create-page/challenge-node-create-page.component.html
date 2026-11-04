@@ -660,12 +660,12 @@
                           }
                         </div>
                         <div class="cn-tech-kind">
-                          @if (row.kind === 'dual') {
+                          @if (row.kind === 'dual' && row.picked && offersFunctionChoice()) {
                             <generic-segmented
                               size="sm"
                               [label]="'technologySelector.function.label' | t"
                               [options]="functionOptions()"
-                              [value]="row.picked ? shownFunction() : ''"
+                              [value]="shownFunction()"
                               (valueChange)="chooseFunction($event)"
                             />
                           } @else {

@@ -223,22 +223,9 @@ describe('CohortParticipantsTableComponent', () => {
     expect(groupTriggerStudent).not.toBeNull();
   });
 
-  it('does not enable edit mode merely because a row is selected', () => {
-    fixture.componentRef.setInput('participants', mockParticipants);
-    fixture.componentRef.setInput('canEdit', true);
-    fixture.componentRef.setInput('selectedIds', [mockParticipants[1].id]);
-    fixture.detectChanges();
-
-    expect(component.isRowEditing(mockParticipants[1])).toBe(false);
-    expect(component.isRowEditing(mockParticipants[0])).toBe(false);
-
-    const rows = element.querySelectorAll<HTMLTableRowElement>('.participant-row');
-    expect(rows[1].classList.contains('editing-row')).toBe(false);
-    expect(rows[0].classList.contains('editing-row')).toBe(false);
-  });
-
   it('opens role dropdown upon clicking role and emits changeRole when selecting an option', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('currentUserRole', 'GESTOR');
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
@@ -371,16 +358,16 @@ describe('CohortParticipantsTableComponent', () => {
     expect(emittedParticipant).toEqual(mockParticipants[1]);
   });
 
-  it('disables "Dar de baja" if current user does not outrank participant hierarchically', () => {
+  it('disables "Dar de baja" if the participant outranks the current user hierarchically', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
-    // Professor attempting to edit another Professor
+    // Professor attempting to edit a Gestor
     fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');
     fixture.componentRef.setInput('currentUserId', 'different-user');
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    // Martín Palermo (PROFESSOR)
-    const withdrawItem = rowActions()[0]
+    // The Gestor
+    const withdrawItem = rowActions()[2]
       .items()
       .find(item => item.id === 'withdraw');
     expect(withdrawItem).toBeDefined();

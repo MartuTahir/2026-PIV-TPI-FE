@@ -2,6 +2,7 @@ import { type Provider, signal } from '@angular/core';
 import { of } from 'rxjs';
 
 import { ChallengesService } from '../../challenges/data-access/challenges.service';
+import type { ChallengePreview } from '../../challenges/types/challenge-preview';
 import type { ChallengePoolChoices } from '../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../data-access/challenge-pool/challenge-pool.store';
 import { BASE_DIFFICULTY_OPTIONS } from '../data-access/course-parameters/course-parameters.models';
@@ -50,6 +51,22 @@ export function provideRoadmapEditorTesting(): Provider[] {
     {
       provide: ChallengesService,
       useValue: {
+        getChallengePreview: () =>
+          of({
+            challengeId: 'preview-1',
+            title: 'Preview del desafío',
+            description: null,
+            type: 'THEORETICAL',
+            difficulty: 'MEDIUM',
+            status: 'PUBLISHED',
+            currentVersion: 1,
+            contentReference: null,
+            dueDate: null,
+            approvalThreshold: 70,
+            mandatory: false,
+            retries: 3,
+            theoreticalContent: null,
+          } satisfies ChallengePreview),
         getChallenge: () =>
           of({ id: 'c', status: 'PUBLISHED', currentVersion: 1, type: 'THEORETICAL' }),
         getChallengeVersions: () => of([]),

@@ -1,10 +1,11 @@
-/** The six tabs of the bell and the history, in the order they are shown. */
+/** The seven tabs of the bell and the history, in the order they are shown. */
 export const NOTIFICATION_FILTER_TABS = [
   { id: 'GRADES', codes: ['GRADES', 'COURSES'] },
   { id: 'CHALLENGES', codes: ['CHALLENGES'] },
   { id: 'ALERTS', codes: ['ALERTS'] },
   { id: 'CHAT', codes: ['CHAT'] },
   { id: 'MARKET', codes: ['MARKET'] },
+  { id: 'COMMUNITY', codes: ['COMMUNITY'] },
   { id: 'SYSTEM', codes: ['SYSTEM', 'ACCOUNT', 'OTHER'] },
 ] as const;
 
@@ -22,6 +23,7 @@ const CATEGORY_ALIAS: Readonly<Record<string, NotificationFilterTabId>> = {
   MESSAGES: 'CHAT',
   SUBASTAS: 'MARKET',
   AUCTIONS: 'MARKET',
+  COMUNIDAD: 'COMMUNITY',
   SISTEMA: 'SYSTEM',
 };
 
@@ -41,7 +43,8 @@ export function tabForCategoryOrNull(
 
 /**
  * Same colours as the dots on "Preferencias por categoría", in that row order:
- * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Sistema.
+ * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad, Sistema. The six accent
+ * colours of the kit are taken, so Comunidad uses the text colour, which follows the theme.
  */
 const TAB_ACCENT: Readonly<Record<NotificationFilterTabId, string>> = {
   GRADES: 'var(--tpi-primary)',
@@ -49,6 +52,7 @@ const TAB_ACCENT: Readonly<Record<NotificationFilterTabId, string>> = {
   ALERTS: 'var(--tpi-danger)',
   CHAT: 'var(--tpi-success)',
   MARKET: 'var(--tpi-warning)',
+  COMMUNITY: 'var(--tpi-text)',
   SYSTEM: 'var(--tpi-text-secondary)',
 };
 

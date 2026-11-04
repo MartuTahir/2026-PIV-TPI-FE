@@ -31,7 +31,7 @@ import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
 import { withGradingValidation } from './validation/grading-validation.store-slice';
 
 /** Why the grading configuration cannot be saved. */
-type SaveBlocker = 'yamlInvalid' | 'needsProfile' | 'cardErrors' | 'points' | 'sandboxInvalid';
+type SaveBlocker = 'yamlInvalid' | 'needsProfile' | 'cardErrors' | 'sandboxInvalid';
 
 /**
  * Endpoint for fetching auto-grading execution profiles.
@@ -401,10 +401,6 @@ export const AutoGradingStore = signalStore(
         if (hasLocalErrors()) {
           return 'cardErrors';
         }
-        const total = computeTotals(store.cards()).points;
-        if (Math.abs(total - 100) > 0.005) {
-          return 'points';
-        }
       }
       return store.validation().status === 'invalid' ? 'sandboxInvalid' : null;
     });
@@ -433,18 +429,6 @@ export const AutoGradingStore = signalStore(
             i18n?.t('autoGrading.saveDisabled.sandboxInvalid') ??
             'La configuración contiene errores según la validación del Sandbox.'
           );
-        case 'points': {
-          const points = computeTotals(store.cards()).points;
-          // Rounded to avoid a raw float artifact (100 - 93.33 === 6.670000000000002) in the message.
-          const diff = Math.round(Math.abs(100 - points) * 100) / 100;
-          const missing = points < 100;
-          const key = `autoGrading.totals.${missing ? 'missing' : 'over'}${diff === 1 ? 'One' : ''}`;
-          const verb = missing ? 'Sumá' : 'Reducí';
-          return (
-            i18n?.t(key, { p: points, n: diff, total: points, diff }) ??
-            `Las pruebas suman ${points} puntos. ${verb} ${diff} punto${diff === 1 ? '' : 's'} para poder guardar.`
-          );
-        }
       }
     });
 

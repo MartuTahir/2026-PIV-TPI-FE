@@ -24,10 +24,14 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { AUTHORING_LIMITS } from '../../data-access/rubric-authoring.models';
 import { CALIBRATION_HELP } from '../../help-topics';
 
+/** Who writes the new cases: the teacher, the platform AI or another AI the teacher uses. */
+export const CASES_AUTHORS = ['manual', 'platform', 'external'] as const;
+export type CasesAuthor = (typeof CASES_AUTHORS)[number];
+
 /**
  * "Casos de prueba nuevos" for a published rubric: how many and who writes the conversations. The
- * rubric does not change. The server takes them written by hand (P3); with the AI the dialog says
- * it is not there yet.
+ * rubric does not change. Written by hand, by the platform AI or with another AI; the institutional
+ * rubric of the admin offers only the hand-written ones.
  */
 @Component({
   selector: 'app-new-cases-modal',
@@ -50,26 +54,27 @@ export class NewCasesModalComponent {
 
   readonly open = model(false);
   readonly rubricName = input('');
-  /** Whether the server can save new cases for a rubric (P3, by hand only for now). */
+  /** Whether the server can save new cases for a rubric (P3). */
   readonly available = input(false);
+  /** Whether the AI options are offered (a course rubric; not the institutional one). */
+  readonly withAi = input(false);
   /** The teacher chose how many cases and who writes them. */
-  readonly begin = output<{ count: number; who: 'manual' | 'ai' }>();
+  readonly begin = output<{ count: number; who: CasesAuthor }>();
 
   protected readonly help = CALIBRATION_HELP;
   protected readonly count = signal(String(AUTHORING_LIMITS.defaultCases));
   protected readonly who = signal('manual');
-  /** The server takes new cases written by hand; with the AI they are not there yet. */
-  protected readonly canBegin = computed(() => this.available() && this.who() === 'manual');
+  protected readonly canBegin = computed(() => this.available());
 
   protected start(): void {
     if (!this.canBegin()) return;
     this.open.set(false);
-    this.begin.emit({ count: Number(this.count()), who: 'manual' });
+    this.begin.emit({ count: Number(this.count()), who: this.who() as CasesAuthor });
   }
   protected readonly counts = [3, 4, 5].map(n => ({ value: String(n), label: String(n) }));
   protected readonly whoOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
-    return ['manual', 'ai'].map(value => ({
+    return (this.withAi() ? CASES_AUTHORS : CASES_AUTHORS.slice(0, 1)).map(value => ({
       value,
       label: this.i18n.t(`calibrationFlow.newCases.who.${value}`),
       description: this.i18n.t(`calibrationFlow.newCases.who.${value}Hint`),

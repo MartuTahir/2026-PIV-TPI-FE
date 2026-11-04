@@ -57,6 +57,39 @@ describe('sanitizeHtmlPage', () => {
     expect(result.html).toContain('href="https://utn.edu.ar"');
   });
 
+  it('reduces a pasted full document to its fragment, keeping its title, metas and styles', () => {
+    const pasted = [
+      '<!DOCTYPE html>',
+      '<html lang="es">',
+      '<head>',
+      '  <meta charset="UTF-8">',
+      '  <title>Página de prueba</title>',
+      '  <style>h1 { color: teal; }</style>',
+      '</head>',
+      '<body>',
+      '  <h1>¡Hola, mundo!</h1>',
+      '  <p>Este es un párrafo de prueba en HTML.</p>',
+      '</body>',
+      '</html>',
+    ].join('\n');
+    const result = sanitizeHtmlPage(pasted);
+    expect(removalCount(result.removed)).toBe(0);
+    expect(result.html).not.toMatch(/<html|<head|<body|doctype/i);
+    expect(result.html).toContain('<title>Página de prueba</title>');
+    expect(result.html).toContain('<meta charset="UTF-8">');
+    expect(result.html).toContain('<style>h1 { color: teal; }</style>');
+    expect(result.html).toContain('<h1>¡Hola, mundo!</h1>');
+    expect(result.html).toContain('<p>Este es un párrafo de prueba en HTML.</p>');
+  });
+
+  it('keeps a title or plain meta written in a fragment, but not a meta http-equiv', () => {
+    const result = sanitizeHtmlPage(
+      '<meta charset="UTF-8"><title>X</title><meta http-equiv="refresh" content="0"><p>Texto</p>',
+    );
+    expect(result.removed.embeds).toBe(1);
+    expect(result.html).toBe('<meta charset="UTF-8"><title>X</title><p>Texto</p>');
+  });
+
   it('takes out every way of running code and says how many', () => {
     const result = sanitizeHtmlPage(
       '<p onclick="steal()">a</p>' +
@@ -114,12 +147,20 @@ describe('sanitizeHtmlPage', () => {
 });
 
 describe('htmlPageFragment', () => {
-  it('keeps the body of a full document and moves its head styles to the top', () => {
+  it('keeps the body of a full document and moves its head to the top', () => {
     const fragment = htmlPageFragment(
       '<!doctype html><html><head><title>t</title><style>h1{color:blue}</style></head>' +
         '<body><h1>Hola</h1></body></html>',
     );
-    expect(fragment).toBe('<style>h1{color:blue}</style>\n<h1>Hola</h1>');
+    expect(fragment).toBe('<title>t</title>\n<style>h1{color:blue}</style>\n<h1>Hola</h1>');
+  });
+
+  it('takes back only what the professor wrote from a stored page, not the platform head', () => {
+    const own = '<title>Mía</title>\n<style>p{color:red}</style>\n<p>Hola</p>';
+    const fragment = htmlPageFragment(htmlPageDocument(own, 'T'));
+    expect(fragment).toBe(own);
+    // Saved again and reopened, nothing piles up.
+    expect(htmlPageFragment(htmlPageDocument(fragment, 'T'))).toBe(own);
   });
 
   it('leaves a fragment as it is', () => {

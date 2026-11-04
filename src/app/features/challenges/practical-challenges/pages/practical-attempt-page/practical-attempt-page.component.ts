@@ -24,6 +24,7 @@ import {
   PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
@@ -43,6 +44,7 @@ import {
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
@@ -98,11 +100,15 @@ const problemSlug = (error: unknown): string | undefined =>
   template: `
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
-      [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
+      [loading]="
+        !launchJourney() &&
+        ((!attemptDetail() && !attemptMissing()) ||
+          (!notInline() && viewResource.isLoading() && !view()))
+      "
     />
-    <tpi-grade-review-notice [attemptId]="attemptId()" />
+    <tpi-grade-review-notice [attemptId]="realAttemptId()" />
     <!-- With which equipped items the student entered, and once graded which were spent. -->
-    @if (attemptId(); as id) {
+    @if (realAttemptId(); as id) {
       <app-attempt-items
         class="entry-items"
         [courseId]="entryCourseId"
@@ -111,15 +117,24 @@ const problemSlug = (error: unknown): string | undefined =>
         [settled]="settled()"
       />
     }
-    @if (attemptResource.error()) {
+    @if (attemptResource.error() && !attemptMissing()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())) {
-      <app-attempt-entry [attemptId]="attemptId()" />
+    } @else if (
+      launchJourney() ||
+      attemptMissing() ||
+      notInline() ||
+      (attemptDetail() && !inlineMode() && !modeUnknown())
+    ) {
+      <app-attempt-entry
+        [attemptId]="realAttemptId()"
+        [starting]="starting()"
+        [keepLaunch]="launchJourney()"
+      />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
@@ -195,6 +210,18 @@ const problemSlug = (error: unknown): string | undefined =>
 export class PracticalAttemptPageComponent {
   /** Attempt id from the route. */
   readonly attemptId = input<string>();
+  private readonly handoff = inject(PracticalLaunchHandoff);
+  readonly placeholder = computed(() => this.attemptId() === 'pending');
+  readonly starting = computed(() => this.placeholder() && this.handoff.progress() !== null);
+  readonly realAttemptId = computed(() => (this.placeholder() ? undefined : this.attemptId()));
+  private readonly beganPending = signal(false);
+  readonly launchJourney = computed(
+    () =>
+      (this.placeholder() || this.beganPending()) &&
+      !this.inlineMode() &&
+      !this.view() &&
+      !this.sqlUnsupported(),
+  );
 
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
@@ -236,7 +263,15 @@ export class PracticalAttemptPageComponent {
    * 409 not-inline-attempt, an expected conflict that still showed up as a
    * failed request in the browser.
    */
-  readonly attemptResource = this.challenges.attemptContextResource(() => this.attemptId());
+  readonly attemptResource = this.challenges.attemptContextResource(() => this.realAttemptId());
+
+  /**
+   * Practical does not expose the attempt yet (or at all). The Motor already returned the
+   * identity before this route, so a 404 is not a connectivity failure: the launch entry reads
+   * Motor's projection and keeps the screen truthful while the row appears or the preparation
+   * ends technically. Any other failure (401, 403, 5xx, network) keeps the existing callout.
+   */
+  readonly attemptMissing = computed(() => httpStatusOf(this.attemptResource.error()) === 404);
 
   /** Detail of the attempt, once the read matches the id on the screen. */
   readonly attemptDetail = computed<AttemptDetail | undefined>(() => {
@@ -385,6 +420,9 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    effect(() => {
+      if (this.placeholder()) this.beganPending.set(true);
+    });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);

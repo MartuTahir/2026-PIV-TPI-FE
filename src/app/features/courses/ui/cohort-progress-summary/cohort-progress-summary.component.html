@@ -41,6 +41,7 @@
       @if (numbers.note) {
         <p class="note">{{ numbers.note }}</p>
       }
+      <p class="note">{{ numbers.scope }}</p>
       @if (generatedAt(); as updated) {
         <p class="note updated">
           {{ 'dashboards.course.summary.progress.updatedAt' | t: { date: updated } }}

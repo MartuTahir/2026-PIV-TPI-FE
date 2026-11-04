@@ -601,6 +601,16 @@
               <li>{{ problem }}</li>
             }
           </ul>
+          <button
+            action
+            genericIconButton
+            type="button"
+            size="sm"
+            [attr.aria-label]="'myQuiz.composer.closeEditorProblems' | t"
+            (click)="editorProblems.set([])"
+          >
+            <generic-icon name="close" [size]="16" />
+          </button>
         </generic-callout>
       }
     </ng-container>

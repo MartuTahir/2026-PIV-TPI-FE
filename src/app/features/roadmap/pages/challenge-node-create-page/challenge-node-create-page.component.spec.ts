@@ -1755,6 +1755,16 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     reason: null,
     combinations: [],
   };
+  const JAVASCRIPT: TechnologyOption = {
+    id: 'javascript',
+    name: 'JavaScript',
+    language: 'JAVASCRIPT',
+    framework: null,
+    kind: 'dual',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
 
   const selection = (): FakeTechnologySelectionStore =>
     page.form.selection as unknown as FakeTechnologySelectionStore;
@@ -1769,6 +1779,25 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('draws the function control only on the standalone language that is picked', () => {
+    publishCatalog([JAVA, JAVASCRIPT]);
+    selection().selection.set(['javascript']);
+
+    const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
+    const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
+
+    expect(picked.length).toBe(1);
+    expect(others.length).toBe(0);
+  });
+
+  it('leaves the control out when the pick already fills both halves', () => {
+    publishCatalog([JAVA, JAVASCRIPT]);
+    selection().selection.set(['javascript']);
+    selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
+
+    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+  });
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });

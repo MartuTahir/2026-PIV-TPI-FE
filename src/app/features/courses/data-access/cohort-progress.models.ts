@@ -1,3 +1,5 @@
+import { SummaryPeriod } from './cohort-dashboard.models';
+
 /**
  * State of the data of a Roadmap block, apart from the state of the HTTP request. Courses calls
  * the good state `OK`; Roadmap calls it `AVAILABLE`, so the two are kept as the services send them.
@@ -25,10 +27,14 @@ export interface RoadmapNodesStats {
 }
 
 /**
- * Progress summary of a cohort (`GET /roadmap/courses/{cohortId}/progress/summary`), as the screen
- * reads it once the envelope is removed and the case interceptor made the keys camelCase. The
- * `courseId` of Roadmap is the id of the cohort. Streaks, lives and per-node counts also come in
+ * Progress summary of a cohort (`GET /roadmap/courses/{cohortId}/progress/summary?from&to`), as the
+ * screen reads it once the envelope is removed and the case interceptor made the keys camelCase.
+ * The `courseId` of Roadmap is the id of the cohort. Streaks, lives and per-node counts also come in
  * the answer; the summary tab does not use them, so they are left out.
+ *
+ * With a period (tpi-roadmap #366) only `xp` and the completed nodes count what happened in it (the
+ * XP is net, so corrections can make it negative); `totalEnrolled`, `activeLast7Days` and
+ * `nodes.completedPctAverage` stay the current picture.
  */
 export interface RoadmapCohortProgress {
   /** The cohort, not the course base nor the roadmap. */
@@ -47,6 +53,8 @@ export interface RoadmapCohortProgress {
   activeLast7Days: number | null;
   xp: RoadmapXpStats | null;
   nodes: RoadmapNodesStats | null;
+  /** Period Roadmap applied, as it said in its answer; `null` when the XP is the cumulative one. */
+  period: SummaryPeriod | null;
 }
 
 /**
@@ -55,9 +63,14 @@ export interface RoadmapCohortProgress {
  * so today it arrives as `activeLast_7Days`; a converter that also handles digits would make it
  * `activeLast7Days`. The service accepts both so that change cannot silently empty the card.
  */
-export type RoadmapCohortProgressWire = Omit<RoadmapCohortProgress, 'activeLast7Days'> & {
+export type RoadmapCohortProgressWire = Omit<
+  RoadmapCohortProgress,
+  'activeLast7Days' | 'period'
+> & {
   activeLast_7Days?: number | null;
   activeLast7Days?: number | null;
+  /** Absent in a Roadmap before #366. */
+  period?: unknown;
 };
 
 /** One week of the XP series. Both values are `null` when the sample is too small. */
