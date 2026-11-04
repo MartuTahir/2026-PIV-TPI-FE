@@ -551,6 +551,13 @@ export class SectionSettingsPageComponent {
     const section = this.section();
     const cohortId = this.facade.cohort()?.id ?? section?.courseCohortId;
     if (!cohortId) return;
+    if (item.id === 'add-resource' && section) {
+      void this.router.navigate(
+        ['/courses', cohortId, 'general', 'sections', section.id, 'content', 'new'],
+        { queryParams: { returnUrl: `/courses/${cohortId}/general` } },
+      );
+      return;
+    }
     void this.router.navigate(['/courses', cohortId, 'general'], {
       queryParams: { sectionId: section?.id, action: item.id },
     });
