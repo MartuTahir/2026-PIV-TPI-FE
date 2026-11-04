@@ -11169,6 +11169,20 @@
         "passives": "Passives",
         "detractors": "Detractors"
       },
+      "comments": {
+        "title": "Comments",
+        "notice": "Comments are anonymous, but the texts can identify who wrote them. They are shown in random order and without a date.",
+        "loading": "Loading comments…",
+        "empty": {
+          "title": "No comments yet",
+          "description": "Comments appear once the survey closes and enough students answered it."
+        },
+        "error": "The comments could not be loaded. Check your connection.",
+        "moreError": "More comments could not be loaded.",
+        "loadMore": "Load more comments",
+        "loadedMore": "New comments loaded: {{ count }}. Total shown: {{ total }}.",
+        "truncated": "There are more comments than can be read: only the 1000 most recent are shown."
+      },
       "empty": {
         "title": "No KPIs",
         "description": "There are no satisfaction metrics to show yet."
