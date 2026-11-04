@@ -52,7 +52,7 @@ import { chestWarningTexts } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
+import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 /** Below this width the prizes table hides its secondary columns (type and store price). */
@@ -333,6 +333,8 @@ export class ChestDetailManagePageComponent {
   protected rarityTone(rarity: ChestRarity): Tone {
     return chestRarityTone(rarity);
   }
+
+  protected readonly rarityBadgeStyle = chestRarityBadgeStyle;
 
   protected probabilityText(probability: number): string {
     return formatProbability(probability, this.i18n.locale());

@@ -186,7 +186,11 @@
           <ng-template genericTableSeparator let-row>
             @if (groupOf(row); as group) {
               <span class="group-head">
-                <generic-badge size="sm" [tone]="rarityTone(group.rarity)">
+                <generic-badge
+                  size="sm"
+                  [tone]="rarityTone(group.rarity)"
+                  [style]="rarityBadgeStyle(group.rarity)"
+                >
                   {{ rarityLabel(group.rarity) }}
                 </generic-badge>
                 <span class="group-share">{{ groupShareText(group) }}</span>
