@@ -1449,51 +1449,10 @@ describe('TheoryBankPageComponent', () => {
       expect(page.emptyTitle()).toBe('No hay preguntas con esta categoría');
     });
 
-    it('CA1 / Escenario 4 - a repeated name stays on the form and the drawer stays open', () => {
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('name: item.category.name_taken')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-      page.newCategoryName.set('signals');
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('Ya hay una categoría con ese nombre en el curso');
-      expect(page.managerOpen()).toBe(true);
-      expect(page.newCategoryName()).toBe('signals');
-    });
-
-    it('CA1 - a created category empties the field and is announced', () => {
-      categoryStub.create.mockReturnValue(
-        of({ id: 9, name: 'Signals', itemCount: 0, parentId: null }),
-      );
-      const page = render();
-      page.newCategoryName.set('Signals');
-
-      page.createCategory('Signals');
-
-      expect(page.newCategoryName()).toBe('');
-      expect(page.categoryStatus()).toBe('Se creó la categoría Signals');
-    });
-
     describe('subcategories', () => {
       const java: ItemCategory = { id: 1, name: 'Java', itemCount: 5, parentId: null };
       const theory: ItemCategory = { id: 2, name: 'Teoría', itemCount: 2, parentId: 1 };
       const other: ItemCategory = { id: 3, name: 'SQL', itemCount: 1, parentId: null };
-
-      const unprocessable = (detail: string): ApiError =>
-        new ApiError(
-          {
-            type: 'about:blank',
-            title: 'Unprocessable',
-            status: 422,
-            detail,
-            instance: '/theoretical-challenge/item-categories',
-            requestId: 'r2',
-          },
-          null,
-        );
 
       it('lists only the first-level categories in the filter, counting their subcategories', () => {
         categories.set([other, theory, java]);
@@ -1541,93 +1500,36 @@ describe('TheoryBankPageComponent', () => {
         page.onSubcategoryChange('2');
         expect(filterByCategory).toHaveBeenLastCalledWith('2');
       });
-
-      it('creates a subcategory in its parent and closes its form', () => {
-        categoryStub.create.mockReturnValue(of(theory));
-        const page = render();
-        page.addingToId.set(1);
-        page.childName.set('Teoría');
-
-        page.createSubcategory({ parentId: 1, name: 'Teoría' });
-
-        expect(categoryStub.create).toHaveBeenCalledWith('Teoría', 1);
-        expect(page.addingToId()).toBeNull();
-        expect(page.childName()).toBe('');
-      });
-
-      it('keeps the form open and says the limit of 20 subcategories (422)', () => {
-        categoryStub.create.mockReturnValue(
-          throwError(() => unprocessable('name: item.category.subcategory_limit_reached')),
-        );
-        const page = render();
-        page.addingToId.set(1);
-
-        page.createSubcategory({ parentId: 1, name: 'Otra' });
-
-        expect(page.childError()).toBe('Una categoría puede tener hasta 20 subcategorías.');
-        expect(page.addingToId()).toBe(1);
-      });
-
-      it('says a subcategory cannot have subcategories (422 on parent_id)', () => {
-        categoryStub.create.mockReturnValue(
-          throwError(() => unprocessable('parent_id: item.category.too_deep')),
-        );
-        const page = render();
-
-        page.createSubcategory({ parentId: 2, name: 'Hija' });
-
-        expect(page.childError()).toBe(
-          'Una subcategoría no puede tener subcategorías: solo hay un nivel.',
-        );
-      });
-
-      it('says a repeated name among siblings (409)', () => {
-        categoryStub.create.mockReturnValue(
-          throwError(() => conflict('name: item.category.name_taken')),
-        );
-        const page = render();
-
-        page.createSubcategory({ parentId: 1, name: 'Teoría' });
-
-        expect(page.childError()).toBe('Ya hay una categoría con ese nombre en el curso');
-      });
-
-      it('warns that deleting a category also deletes its subcategories, and how many', () => {
-        categories.set([java, theory, { ...theory, id: 4, name: 'Práctica' }, other]);
-        const page = render();
-
-        page.deleting.set(java);
-        expect(page.deleteMessage()).toContain('También se borran sus 2 subcategorías');
-
-        page.deleting.set(other);
-        expect(page.deleteMessage()).not.toContain('subcategorías');
-      });
-    });
-
-    it('CA1 - a rename closes its form and reloads the rows with the new name', () => {
-      categoryStub.rename.mockReturnValue(of({ ...signals, name: 'Señales' }));
-      const page = render();
-      page.renamingId.set(7);
-
-      page.renameCategory({ id: 7, name: 'Señales' });
-
-      expect(categoryStub.rename).toHaveBeenCalledWith(7, 'Señales');
-      expect(page.renamingId()).toBeNull();
-      expect(reload).toHaveBeenCalled();
     });
 
     it('CA5 / Escenario 2 - deleting the filtered category goes back to every question', () => {
-      categoryStub.delete.mockReturnValue(of(undefined));
       selectedCategory.set('8');
       const page = render();
-      page.deleting.set(subjects);
 
-      page.deleteCategory();
+      page.onCategoryDeleted([8]);
 
-      expect(categoryStub.delete).toHaveBeenCalledWith(8);
       expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
-      expect(page.categoryStatus()).toContain('Sus preguntas siguen en el banco');
-      expect(page.deleting()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('a deleted category that is not the filtered one leaves the filter alone', () => {
+      selectedCategory.set('7');
+      const page = render();
+      filterByCategory.mockClear();
+
+      page.onCategoryDeleted([8]);
+
+      expect(filterByCategory).not.toHaveBeenCalled();
+    });
+
+    it('a filter by a subcategory goes back to every question when its category is deleted', () => {
+      selectedCategory.set('2');
+      const page = render();
+
+      page.onCategoryDeleted([1, 2]);
+
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
+      expect(reload).toHaveBeenCalled();
     });
 
     it('CA2 - the categories of a row are chosen from its action and saved without the editor', () => {
@@ -1662,19 +1564,6 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('pregunta #4');
     });
 
-    it('ERR-059 - a failed deletion is announced with our own copy, not the server text', () => {
-      categoryStub.delete.mockReturnValue(
-        throwError(() => conflict('id: item.category.still_in_use')),
-      );
-      const page = render();
-      page.deleting.set(subjects);
-
-      page.deleteCategory();
-
-      expect(page.categoryStatus()).toBe('No pudimos eliminar la categoría. Volvé a intentar.');
-      expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
-    });
-
     it('ERR-060 - a rejected assignment that names no category field falls back to our copy', () => {
       categories.set([signals, subjects]);
       const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
@@ -1707,32 +1596,6 @@ describe('TheoryBankPageComponent', () => {
 
       expect(page.assignError()).toBe('Una pregunta puede estar en hasta 20 categorías');
       expect(page.assignError()).not.toContain('item.category.too_many');
-    });
-
-    it('ERR-061 - a name refusal the catalog covers shows its own text, never the server one', () => {
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('name: item.category.name_taken')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('Ya hay una categoría con ese nombre en el curso');
-      expect(page.createError()).not.toContain('item.category.name_taken');
-    });
-
-    it('ERR-061 - a name failure the catalog does not cover falls back to our copy', () => {
-      // The refusal names another field, so there is no specific text for the name to show.
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('statement: item.statement.required')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
     });
   });
 });

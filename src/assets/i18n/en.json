@@ -26480,6 +26480,8 @@
       "subLimit": "It reached the maximum of {{ max }} subcategories.",
       "subFilterLabel": "Subcategory",
       "allSubs": "All subcategories",
+      "subPickerLabel": "Subcategories",
+      "noneSub": "No subcategory",
       "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
       "prevPage": "Previous categories",
       "nextPage": "More categories"
