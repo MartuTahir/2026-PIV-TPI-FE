@@ -90,6 +90,7 @@ const DEFAULT_PAGE_SIZE = 10;
       } @else {
         <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
           <generic-table
+            [caption]="'profile.accessHistory.title' | t"
             [columns]="columns()"
             [rows]="rows()"
             [searchable]="false"

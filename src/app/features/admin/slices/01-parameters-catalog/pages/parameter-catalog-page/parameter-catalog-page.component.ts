@@ -305,7 +305,8 @@ export class ParameterCatalogPageComponent {
   );
 
   readonly pageSize = signal(PAGE_SIZE);
-  readonly pageSizeOptions = [5, 10, 25, 50];
+  /** The standard page sizes of a list (`list-views`). */
+  readonly pageSizeOptions = [10, 12, 20];
   readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);

@@ -2115,11 +2115,11 @@ describe('ParameterCatalogPageComponent', () => {
       comp.onPageChange(1);
 
       // WHEN
-      comp.onPageSizeChange(25);
+      comp.onPageSizeChange(20);
       fixture.detectChanges();
 
       // THEN
-      expect(comp.pageSize()).toBe(25);
+      expect(comp.pageSize()).toBe(20);
       expect(comp.page()).toBe(0);
     });
 

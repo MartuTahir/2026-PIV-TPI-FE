@@ -146,13 +146,13 @@ import {
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import {
   ALL_CATEGORIES,
-  CATEGORY_READ_ONLY_KEY,
   UNCATEGORIZED,
-  categoryLabels,
+  hasParent,
   categoryRows,
-  isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { ItemCategoriesDrawerComponent } from '../item-categories-drawer/item-categories-drawer.component';
+import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
@@ -362,6 +362,8 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericConfirmModal,
     GenericInput,
     GenericPageLoading,
+    ItemCategoriesDrawerComponent,
+    ItemCategoryPickerComponent,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
@@ -652,11 +654,14 @@ export class ComposeQuizPageComponent {
   readonly bankFailed = signal<{ request: TheoryItemRequest; fieldErrors: FieldErrors } | null>(
     null,
   );
-  /** The form of a new category in the drawer. */
-  readonly categoryFormOpen = signal(false);
-  readonly categoryName = signal('');
-  readonly categoryBusy = signal(false);
-  readonly categoryError = signal('');
+  /** The side panel of the categories of the course is open. */
+  readonly categoriesOpen = signal(false);
+  /** The categories of the course, for the question being written into the bank. */
+  readonly courseCategories = computed(() =>
+    this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
+  );
+  /** The categories chosen for the question being written into the bank; none is fine. */
+  readonly bankCategoryIds = signal<number[]>([]);
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
@@ -953,6 +958,8 @@ export class ComposeQuizPageComponent {
             size: this.bankPageSize(),
             q: this.bankSearch(),
             category: this.bankCategory(),
+            // The categories are the course's: the backend answers 404 to one of them without it.
+            cohortId: this.courseCohortId() ?? undefined,
           }),
         )
       : undefined,
@@ -1027,18 +1034,51 @@ export class ComposeQuizPageComponent {
     const categories = this.categoryService.categories.hasValue()
       ? this.categoryService.categories.value()
       : [];
-    const labels = categoryLabels(categories);
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      // The parent first and its subcategories under it, each naming its parent.
-      ...categoryRows(categories).map(({ category }) => ({
-        value: String(category.id),
-        label: labels.get(category.id) ?? category.name,
-      })),
+      // First level only: the subcategories of the one chosen have their own filter, as in the bank.
+      ...categoryRows(categories)
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({ value: String(category.id), label: category.name })),
     ];
   });
-  readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
+
+  /** The first-level category of the filter: the parent when a subcategory is chosen. */
+  private readonly filteredParentId = computed((): string | undefined => {
+    const selected = this.bankCategory();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    const category = categories.find(candidate => String(candidate.id) === selected);
+    return category && hasParent(category) ? String(category.parentId) : selected;
+  });
+
+  readonly selectedCategoryValue = computed(() => this.filteredParentId() ?? ALL_CATEGORIES);
+
+  /** Options of the subcategory filter: «Todas» and each subcategory of the category chosen; none if it has none. */
+  readonly subcategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const parent = this.filteredParentId();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    const children = categories
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.allSubs') },
+      ...children.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+
+  /** The subcategory chosen, or «Todas». */
+  readonly selectedSubcategoryValue = computed(() =>
+    this.bankCategory() !== this.filteredParentId()
+      ? (this.bankCategory() ?? ALL_CATEGORIES)
+      : ALL_CATEGORIES,
+  );
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore(), this.i18n.locale()));
@@ -1262,10 +1302,6 @@ export class ComposeQuizPageComponent {
       if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
     });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
-    // A category error belongs to the form that showed it: closing the form or the drawer drops it.
-    effect(() => {
-      if (!this.categoryFormOpen() || !this.bankOpen()) this.categoryError.set('');
-    });
     effect(() => {
       this.i18n.lang();
       // Embedded, the page that holds it names the tab; otherwise the real title when the
@@ -1382,26 +1418,18 @@ export class ComposeQuizPageComponent {
     this.openEditor({ key: null, type: null, visited: [], fieldErrors: {}, intoBank: true });
   }
 
-  /** Creates a category of the professor from the bank drawer, keeping the drawer open. */
-  createCategory(name: string): void {
-    this.categoryError.set('');
-    this.categoryBusy.set(true);
-    this.categoryService.create(name).subscribe({
-      next: () => {
-        this.categoryBusy.set(false);
-        this.categoryName.set('');
-        this.categoryFormOpen.set(false);
-      },
-      error: (error: unknown) => {
-        this.categoryBusy.set(false);
-        this.categoryError.set(
-          (isCategoryReadOnly(error) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
-            parseBackendError(this.i18n, error).fieldErrors['name'] ??
-            errorCodeMessage(error, this.i18n) ??
-            this.i18n.t('theoryBankUi.categories.saveFailed'),
-        );
-      },
-    });
+  /**
+   * HU110: a category was deleted from the panel, with its subcategories. A filter by any of them
+   * would ask the backend for a category that is gone: go back to every question, on the first page.
+   * @param removedIds the category deleted and its subcategories
+   */
+  onCategoryDeleted(removedIds: readonly number[]): void {
+    const filter = this.bankCategory();
+    if (filter !== undefined && removedIds.includes(Number(filter))) {
+      this.bankCategory.set(undefined);
+      this.bankPage.set(0);
+    }
+    this.bank.reload();
   }
 
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */
@@ -1437,6 +1465,15 @@ export class ComposeQuizPageComponent {
   }
 
   /**
+   * HU110: filters the bank of the composer by one subcategory of the category chosen.
+   * @param value a subcategory id, or `ALL` to go back to the whole category
+   */
+  onSubcategoryChange(value: string): void {
+    this.bankCategory.set(value === ALL_CATEGORIES ? this.filteredParentId() : value);
+    this.bankPage.set(0);
+  }
+
+  /**
    * HU110 (extra): adds every question of the active filter that is not in the quiz yet, across
    * all its pages, not only the five on screen.
    */
@@ -1447,7 +1484,12 @@ export class ComposeQuizPageComponent {
     this.addAllFailed.set(false);
     this.cancelAddAll();
     this.addAllSubscription = this.bankService
-      .fetchAll({ type: this.bankType(), q: this.bankSearch(), category: this.bankCategory() })
+      .fetchAll({
+        type: this.bankType(),
+        q: this.bankSearch(),
+        category: this.bankCategory(),
+        cohortId: this.courseCohortId() ?? undefined,
+      })
       .subscribe({
         next: items => {
           this.addingAll.set(false);
@@ -1741,7 +1783,9 @@ export class ComposeQuizPageComponent {
         this.editorProblems.set([this.i18n.t('myQuiz.save.needsCourse')]);
         return;
       }
-      this.createInBank(request, cohortId);
+      const categoryIds = this.bankCategoryIds();
+      this.createInBank(categoryIds.length > 0 ? { ...request, categoryIds } : request, cohortId);
+      this.bankCategoryIds.set([]);
       // The editor stays on screen, blank, for the next question: the bank is not shown again.
       this.openEditor({
         key: null,
@@ -1783,6 +1827,7 @@ export class ComposeQuizPageComponent {
     if (!failed) return;
     this.bankFailed.set(null);
     this.bankCreateError.set('');
+    this.bankCategoryIds.set(failed.request.categoryIds ?? []);
     this.openEditor({
       key: null,
       type: failed.request.type,
@@ -1831,6 +1876,7 @@ export class ComposeQuizPageComponent {
   }
 
   closeEditor(): void {
+    this.bankCategoryIds.set([]);
     this.editor.set(null);
     this.editorProblems.set([]);
     this.editorDiscardPending.set(false);

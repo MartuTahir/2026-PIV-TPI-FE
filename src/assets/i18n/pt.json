@@ -373,6 +373,7 @@
       "BACKOFFICE_EXPORT_EXPIRED": "O link de exportação expirou. Solicite um novo download.",
       "BACKOFFICE_EXPORT_NOT_READY": "A exportação ainda está sendo gerada. Aguarde alguns segundos e tente novamente.",
       "BACKOFFICE_EXPORT_FAILED": "A exportação não pôde ser gerada. Solicite uma nova.",
+      "BACKOFFICE_EXPORT_NO_DATA": "Não há dados para exportar com esta seleção. Escolha outro curso ou ajuste os filtros do relatório.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "O curso da exportação não coincide com o do relatório. Solicite a exportação novamente a partir do relatório exibido na tela.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de relatório não aceita uma definição própria. Para exportar um relatório do construtor, escolha «Métricas dinâmicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "A avaliação com IA ainda não está configurada. Configure um provedor de IA e tente de novo.",
@@ -11443,6 +11444,10 @@
         "enforcementDateBeforeEffectiveFrom": "O prazo para aceitação não pode ser anterior à data de publicação.",
         "enforcementDateRequired": "Indique o prazo para aceitar.",
         "enforcementDateOutOfRange": "O prazo para aceitação é inválido ou muito distante da data de publicação."
+      },
+      "toasts": {
+        "draftDeleted": "Rascunho excluído.",
+        "scheduleCancelled": "Programação cancelada: a versão voltou a ser rascunho."
       }
     },
     "userCreate": {
@@ -18783,6 +18788,12 @@
         "contentForbidden": "Você não tem permissão para gerenciar recursos nesta seção.",
         "contentInvalid": "O recurso não é válido. Verifique seus dados e tente novamente.",
         "contentGeneric": "Não foi possível publicar o recurso."
+      },
+      "leave": {
+        "title": "Sair sem salvar as alterações?",
+        "message": "Você tem alterações não salvas nas configurações da seção. Se sair agora, elas serão perdidas.",
+        "stay": "Continuar editando",
+        "confirm": "Sair sem salvar"
       }
     },
     "sectionForm": {
@@ -26479,6 +26490,8 @@
       "subLimit": "Atingiu o máximo de {{ max }} subcategorias.",
       "subFilterLabel": "Subcategoria",
       "allSubs": "Todas as subcategorias",
+      "subPickerLabel": "Subcategorias",
+      "noneSub": "Sem subcategoria",
       "assignFailedDetail": "As categorias de perguntas não puderam ser atualizadas. Revise a seleção e tente novamente.",
       "prevPage": "Categorias anteriores",
       "nextPage": "Mais categorias"
@@ -26760,7 +26773,8 @@
     "columnPoints": "Pontuação",
     "columnScale": "Escala",
     "columnQuestions": "Perguntas",
-    "columnCreated": "Criado"
+    "columnCreated": "Criado",
+    "caption": "Questionários"
   },
   "myQuizzes": {
     "title": "Meus desafios teóricos",
@@ -28350,7 +28364,14 @@
       "pending": "Pendente",
       "solved": "Resolvido",
       "score": "Pontuação",
-      "scoreNote": "Informativo: não conta para a nota."
+      "scoreNote": "Informativo: não conta para a nota.",
+      "pad": "Mover o personagem",
+      "move": {
+        "up": "Mover para cima",
+        "down": "Mover para baixo",
+        "left": "Mover para a esquerda",
+        "right": "Mover para a direita"
+      }
     },
     "gate": {
       "subtitle": "Resolva o código para poder pisar neste bloco.",
@@ -35013,6 +35034,7 @@
       },
       "detail": {
         "data": "Dados",
+        "color": "Cor",
         "edit": "Editar",
         "save": "Salvar alterações",
         "saving": "Salvando…",

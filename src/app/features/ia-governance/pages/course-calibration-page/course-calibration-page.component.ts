@@ -26,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { valueOr } from '../../../../core/http';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { StatusFamily, statusView } from '../../../../core/ui/status/status-tone';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { joinedPersonName } from '../../../chat/data-access/person-name';
@@ -39,11 +40,11 @@ const STATUS_LABELS: Record<CalibrationStatus, string> = {
   APROBADA: 'iaGovernance.calibration.status.APROBADA',
 };
 
-/** Badge tone per calibration status: only an approved calibration reads as safe. */
-const STATUS_TONES: Record<CalibrationStatus, 'danger' | 'gold' | 'success'> = {
-  NO_CALIBRADA: 'danger',
-  EN_PROCESO: 'gold',
-  APROBADA: 'success',
+/** Status family per calibration status (`status-tone`): only an approved calibration reads as safe. */
+const STATUS_FAMILIES: Record<CalibrationStatus, StatusFamily> = {
+  NO_CALIBRADA: 'failed',
+  EN_PROCESO: 'attention',
+  APROBADA: 'done',
 };
 
 /** i18n key of the label shown for each projected course lifecycle status. */
@@ -146,8 +147,8 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
           >
             <div class="status-row">
               <generic-badge
-                [tone]="statusTone()"
-                appearance="soft"
+                [tone]="statusView().tone"
+                [appearance]="statusView().appearance"
                 size="sm"
                 [attr.aria-label]="
                   'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
@@ -366,10 +367,10 @@ export class CourseCalibrationPageComponent {
     return status ? this.i18n.t(STATUS_LABELS[status]) : '';
   });
 
-  /** Badge tone of the calibration status. */
-  readonly statusTone = computed(() => {
+  /** Badge look of the calibration status, from the shared status families. */
+  readonly statusView = computed(() => {
     const status = this.calibration()?.status;
-    return status ? STATUS_TONES[status] : 'neutral';
+    return statusView(status ? STATUS_FAMILIES[status] : 'idle');
   });
 
   /** Label of the projected course lifecycle status, in the language of the app. */
