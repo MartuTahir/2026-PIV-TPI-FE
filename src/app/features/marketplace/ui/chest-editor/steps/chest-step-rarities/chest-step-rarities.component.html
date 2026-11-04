@@ -1,11 +1,9 @@
 <div class="step-rarities">
   <div class="step-head">
-    <p class="step-hint">
-      {{ 'marketplace.chests.editor.rarities.description' | t }}
-      @if (!isFrozen()) {
-        {{ 'marketplace.chests.editor.rarities.moveHint' | t }}
-      }
-    </p>
+    <div class="title-row">
+      <p class="step-intro">{{ 'marketplace.chests.editor.rarities.intro' | t }}</p>
+      <app-help-hint [topic]="help.rarities" />
+    </div>
     @if (!isFrozen()) {
       <div class="step-tools">
         @if (canResuggest()) {
@@ -32,24 +30,25 @@
     </div>
   }
 
-  <div class="columns" [style.--rarity-columns]="columnsTemplate()">
-    @for (column of view().columns; track column.rarity) {
-      <section
-        class="column"
+  <!-- The heads and weights of the four rarities come first and the four lists after them, so
+       Tab goes through the weights and then from prize to prize; the grid puts each list under
+       its head (--col, --pair and --slot place them in four, two and one columns). -->
+  <div class="columns">
+    @for (column of view().columns; track column.rarity; let index = $index) {
+      <div
+        class="column-top"
         [style.--chest-rarity-color]="rarityToken(column.rarity)"
-        [class.is-dense]="column.rows.length >= denseAt"
-        [class.is-empty]="column.rows.length === 0"
-        [attr.aria-labelledby]="dropListId(column.rarity) + '-title'"
+        [style.--col]="index + 1"
+        [style.--pair]="(index % 2) + 1"
+        [style.--band]="index < 2 ? 0 : 1"
+        [style.--slot]="index"
       >
         <header class="column-head">
           <h3 class="column-title" [id]="dropListId(column.rarity) + '-title'">
             <span class="gem" aria-hidden="true"></span>
             {{ rarityLabel(column.rarity) }}
           </h3>
-          <!-- An empty rarity with weight already says it has no prizes, in its warning. -->
-          @if (!column.emptyWithWeight) {
-            <span class="column-count">{{ countText(column) }}</span>
-          }
+          <span class="column-count">{{ countText(column) }}</span>
         </header>
 
         <div class="column-weight">
@@ -64,6 +63,7 @@
               inputmode="numeric"
               class="tpi-num weight-input"
               labelHidden
+              [chars]="weightLength"
               [appCodeField]="digitChar"
               [maxlength]="weightLength"
               [label]="
@@ -76,111 +76,116 @@
               (valueChange)="weightChanged(column, $event)"
               (focusout)="weightBlurred(column)"
             />
+            <!-- Only the number: 0 % already says the rarity takes no part in the draw. -->
+            <span class="column-share tpi-num">
+              <span class="tpi-sr-only">
+                {{ 'marketplace.chests.editor.rarities.shareLabel' | t }}
+              </span>
+              {{ columnShare(column) }}
+            </span>
           </div>
-          @if (columnShare(column); as share) {
-            <p
-              class="column-share"
-              [class.is-warning]="column.emptyWithWeight || column.cannotBeDrawn"
-            >
-              @if (column.emptyWithWeight || column.cannotBeDrawn) {
-                <generic-icon name="alert" [size]="14" />
-              }
-              {{ share }}
-            </p>
-          }
         </div>
+      </div>
+    }
 
-        <ul
-          class="column-body"
-          cdkDropList
-          cdkDropListSortingDisabled
-          [id]="dropListId(column.rarity)"
-          [cdkDropListData]="column.rarity"
-          [cdkDropListConnectedTo]="dropListIds"
-          [cdkDropListDisabled]="isFrozen()"
-          [attr.aria-labelledby]="dropListId(column.rarity) + '-title'"
-          [attr.tabindex]="isFrozen() && column.rows.length > 0 ? 0 : null"
-          (cdkDropListDropped)="dropped($event)"
-        >
-          @for (row of column.rows; track row.prize.id) {
-            <li
-              class="prize"
-              tabindex="-1"
-              cdkDrag
-              [cdkDragData]="row"
-              [cdkDragDisabled]="isFrozen()"
-              [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-              [class.is-off]="column.cannotBeDrawn"
-              [attr.data-prize]="row.prize.id"
-            >
-              <generic-item-icon
-                class="prize-icon"
-                [kind]="row.item.kind"
-                [tier]="row.item.icon.shape"
-                [variant]="row.item.icon.variant"
-                [size]="20"
-              />
-              <span class="prize-text">
-                <span class="prize-name">{{ row.item.name }}</span>
-                <span class="prize-origin" [class.is-picked]="row.prize.isCustomRarity">
-                  {{ originText(row) }}
-                </span>
+    @for (column of view().columns; track column.rarity; let index = $index) {
+      <ul
+        class="column-body"
+        cdkDropList
+        cdkDropListSortingDisabled
+        [style.--chest-rarity-color]="rarityToken(column.rarity)"
+        [style.--col]="index + 1"
+        [style.--pair]="(index % 2) + 1"
+        [style.--band]="index < 2 ? 0 : 1"
+        [style.--slot]="index"
+        [id]="dropListId(column.rarity)"
+        [cdkDropListData]="column.rarity"
+        [cdkDropListConnectedTo]="dropListIds"
+        [cdkDropListDisabled]="isFrozen()"
+        [attr.aria-labelledby]="dropListId(column.rarity) + '-title'"
+        [attr.tabindex]="isFrozen() && column.rows.length > 0 ? 0 : null"
+        (cdkDropListDropped)="dropped($event)"
+      >
+        @for (row of column.rows; track row.prize.id) {
+          <!-- One Tab stop per prize. ← and → reach its arrows, Enter moves it, Esc comes back. -->
+          <li
+            class="prize"
+            cdkDrag
+            [attr.tabindex]="isFrozen() ? -1 : 0"
+            [attr.aria-describedby]="isFrozen() ? null : keysHintId"
+            [cdkDragData]="row"
+            [cdkDragDisabled]="isFrozen()"
+            [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+            [class.is-off]="column.cannotBeDrawn"
+            [attr.data-prize]="row.prize.id"
+            (keydown)="prizeKeydown($event)"
+          >
+            <generic-item-icon
+              class="prize-icon"
+              [kind]="row.item.kind"
+              [tier]="row.item.icon.shape"
+              [variant]="row.item.icon.variant"
+              [size]="20"
+            />
+            <!-- Every prize takes one line: a long name is cut and the tooltip shows it whole. -->
+            <generic-tooltip class="prize-text" position="top" [text]="row.item.name">
+              <span class="prize-name">{{ row.item.name }}</span>
+            </generic-tooltip>
+            <span class="prize-probability tpi-num">
+              <span class="tpi-sr-only">
+                {{ 'marketplace.chests.editor.rarities.probabilityLabel' | t }}
               </span>
-              <span class="prize-probability tpi-num">
-                <span class="tpi-sr-only">
-                  {{ 'marketplace.chests.editor.rarities.probabilityLabel' | t }}
-                </span>
-                {{ probabilityText(row) }}
-              </span>
-              @if (!isFrozen()) {
-                <span class="prize-actions">
-                  @if (row.prize.isCustomRarity && row.prize.suggestedRarity) {
-                    <generic-button
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      [ariaLabel]="resetLabel(row)"
-                      (click)="resetPrize(row)"
-                    >
-                      <generic-icon name="undo" [size]="14" />
-                    </generic-button>
-                  }
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    data-move="-1"
-                    [disabled]="!neighbour(row.prize.rarity, -1)"
-                    [ariaLabel]="moveLabel(row, -1)"
-                    (click)="step(row, -1)"
-                  >
-                    <generic-icon name="arrow-left" [size]="14" />
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    data-move="1"
-                    [disabled]="!neighbour(row.prize.rarity, 1)"
-                    [ariaLabel]="moveLabel(row, 1)"
-                    (click)="step(row, 1)"
-                  >
-                    <generic-icon name="arrow-right" [size]="14" />
-                  </generic-button>
-                </span>
-              }
-            </li>
-          } @empty {
+              {{ probabilityText(row) }}
+            </span>
             @if (!isFrozen()) {
-              <li class="drop-hint" aria-hidden="true">
-                {{ 'marketplace.chests.editor.rarities.dropHint' | t }}
-              </li>
+              <!-- Out of the Tab order: the prize is the stop, and its arrows go with ← and →. -->
+              <span class="prize-actions">
+                <button
+                  genericButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  tabindex="-1"
+                  data-move="-1"
+                  [disabled]="!neighbour(row.prize.rarity, -1)"
+                  [attr.aria-label]="moveLabel(row, -1)"
+                  (click)="step(row, -1)"
+                >
+                  <generic-icon name="arrow-left" [size]="14" />
+                </button>
+                <button
+                  genericButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  tabindex="-1"
+                  data-move="1"
+                  [disabled]="!neighbour(row.prize.rarity, 1)"
+                  [attr.aria-label]="moveLabel(row, 1)"
+                  (click)="step(row, 1)"
+                >
+                  <generic-icon name="arrow-right" [size]="14" />
+                </button>
+              </span>
             }
+          </li>
+        } @empty {
+          @if (!isFrozen()) {
+            <li class="drop-hint" aria-hidden="true">
+              {{ 'marketplace.chests.editor.rarities.dropHint' | t }}
+            </li>
           }
-        </ul>
-      </section>
+        }
+      </ul>
     }
   </div>
 
+  @if (!isFrozen()) {
+    <p class="tpi-sr-only" [id]="keysHintId">
+      {{ 'marketplace.chests.editor.rarities.keysHint' | t }}
+    </p>
+  }
   <p class="tpi-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 </div>

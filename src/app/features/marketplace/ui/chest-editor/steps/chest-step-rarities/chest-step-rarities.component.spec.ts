@@ -85,7 +85,7 @@ describe('ChestStepRaritiesComponent (#14155)', () => {
 
   const moveButton = (prizeId: number, step: -1 | 1): HTMLButtonElement =>
     host().querySelector<HTMLButtonElement>(
-      `[data-prize="${prizeId}"] [data-move="${step}"] button`,
+      `[data-prize="${prizeId}"] button[data-move="${step}"]`,
     )!;
 
   it('disables the arrow that would leave the rarities, at each end', () => {
@@ -101,46 +101,79 @@ describe('ChestStepRaritiesComponent (#14155)', () => {
     expect(moveButton(2, -1).getAttribute('aria-label')).toBe('Bajar Escudo 2 a Épica');
   });
 
-  it('moves with the keyboard, keeps the focus on the same arrow and says where it went', async () => {
+  const prizeRow = (prizeId: number): HTMLElement =>
+    host().querySelector<HTMLElement>(`[data-prize="${prizeId}"]`)!;
+  const press = (target: HTMLElement, key: string): void => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  };
+
+  it('moves with the arrow, leaves the focus on the moved prize and says where it went', async () => {
     render(start());
 
     moveButton(1, 1).click();
     await flush();
 
     expect(form.prizes[0]).toMatchObject({ rarity: 'RARE', isCustomRarity: true });
-    expect(document.activeElement).toBe(moveButton(1, 1));
+    // On the prize, not on its arrow: the arrows would cover the new probability (#14228).
+    expect(document.activeElement).toBe(prizeRow(1));
     // Rare has 2 prizes and Common 1: 60 / 85 and 25 / 85 / 2.
     expect(host().querySelector('[role="status"]')!.textContent).toContain(
       'Escudo 1 pasó a Rara: 14,71 %.',
     );
   });
 
-  it('moves the focus to the other arrow when the prize reaches the last rarity', async () => {
-    render({ ...start(), prizes: [prize(1, 'EPIC')] });
+  it('puts one Tab stop per prize, after the four weights, and none on its arrows (#14228)', () => {
+    render(start());
 
-    moveButton(1, 1).click();
-    await flush();
+    const stops = Array.from(
+      host().querySelectorAll<HTMLElement>('input, button, [tabindex]'),
+    ).filter(element => element.tabIndex >= 0 && !(element as HTMLButtonElement).disabled);
+    const kinds = stops
+      .map(element =>
+        element.matches('.column-weight input')
+          ? 'weight'
+          : element.matches('.prize')
+            ? 'prize'
+            : '',
+      )
+      .filter(Boolean);
 
-    expect(form.prizes[0].rarity).toBe('LEGENDARY');
-    expect(document.activeElement).toBe(moveButton(1, -1));
+    expect(kinds).toEqual(['weight', 'weight', 'weight', 'weight', 'prize', 'prize', 'prize']);
+    expect(moveButton(1, 1).tabIndex).toBe(-1);
+    expect(prizeRow(1).getAttribute('aria-describedby')).toBeTruthy();
   });
 
-  it('puts one prize back in its suggestion and shows where it was suggested', async () => {
+  it('reaches the arrows of a prize with the arrow keys, skips a disabled one, comes back with Esc', () => {
+    render(start());
+    prizeRow(1).focus();
+
+    press(prizeRow(1), 'ArrowRight');
+    expect(document.activeElement).toBe(moveButton(1, 1));
+
+    // The first rarity: the left arrow is disabled, so the focus stays.
+    press(moveButton(1, 1), 'ArrowLeft');
+    expect(document.activeElement).toBe(moveButton(1, 1));
+
+    press(moveButton(1, 1), 'Escape');
+    expect(document.activeElement).toBe(prizeRow(1));
+  });
+
+  it('shows every prize in one line, with no undo and no mark of its suggestion (#14228)', () => {
     render({
       ...start(),
-      prizes: [prize(1, 'EPIC', { suggestedRarity: 'COMMON', isCustomRarity: true })],
+      prizes: [
+        prize(1, 'EPIC', { suggestedRarity: 'COMMON', isCustomRarity: true }),
+        prize(2, 'COMMON'),
+      ],
     });
-    expect(text()).toContain('Elegida · sugerida: Común');
 
-    host()
-      .querySelector<HTMLButtonElement>(
-        '[aria-label="Volver Escudo 1 a su rareza sugerida, Común"]',
-      )!
-      .click();
-    await flush();
-
-    expect(form.prizes[0]).toMatchObject({ rarity: 'COMMON', isCustomRarity: false });
-    expect(text()).toContain('Sugerida');
+    expect(text()).not.toContain('Sugerida');
+    expect(text()).not.toContain('Elegida');
+    expect(host().querySelector('.prize generic-icon[name="undo"]')).toBeNull();
+    // Only the two arrows of each prize.
+    expect(host().querySelectorAll('.prize button[data-move]')).toHaveLength(4);
+    const tooltip = host().querySelector('[data-prize="1"] generic-tooltip')!;
+    expect(tooltip.querySelector('.prize-name')!.textContent).toContain('Escudo 1');
   });
 
   it('drops a dragged prize in another column, and ignores a drop in its own column', () => {
@@ -194,13 +227,29 @@ describe('ChestStepRaritiesComponent (#14155)', () => {
     expect(text()).toContain('Ingresá un número entero de 0 a 1000.');
   });
 
-  it('says when a rarity with weight has no prizes and when one with prizes has weight 0', () => {
+  it('shows only the share next to the weight, 0 % with no warning when it takes no part', () => {
     render({ ...start(), rarityWeights: { common: '60', rare: '0', epic: '12', legendary: '3' } });
 
-    const columns = host().querySelectorAll<HTMLElement>('.column');
-    expect(columns[1].textContent).toContain('Peso 0 · no sale en el sorteo');
-    expect(columns[1].textContent).toContain('0 %');
-    expect(columns[2].textContent).toContain('Sin premios: este peso no entra en el sorteo');
+    const shares = Array.from(host().querySelectorAll<HTMLElement>('.column-share')).map(share =>
+      (share.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    const columns = host().querySelectorAll<HTMLElement>('.column-top');
+    // Rara has prizes and weight 0; Épica has weight and no prizes.
+    expect(shares[1]).toBe('Parte del sorteo: 0 %');
+    expect(shares[2]).toBe('Parte del sorteo: 0 %');
+    expect(host().querySelector('.column-share generic-icon')).toBeNull();
+    expect(columns[2].querySelector('.column-count')!.textContent).toContain('Sin premios');
+    expect(columns[2].textContent).not.toContain('este peso no entra en el sorteo');
+  });
+
+  it('says what the step is for, with its help beside the text and not inside it', () => {
+    render(start());
+
+    const intro = host().querySelector('.step-intro')!;
+    const help = host().querySelector<HTMLButtonElement>('.title-row app-help-hint button')!;
+    expect(intro.textContent).toContain('Asigná rarezas y pesos');
+    expect(help.getAttribute('aria-label')).toBe('Ayuda: Rarezas y pesos');
+    expect(intro.contains(help)).toBe(false);
   });
 
   it('shows the error of a chest that cannot be drawn only after "Siguiente"', () => {

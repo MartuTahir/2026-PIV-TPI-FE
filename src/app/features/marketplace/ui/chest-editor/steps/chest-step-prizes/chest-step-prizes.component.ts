@@ -14,29 +14,34 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericFilterChipOption,
-  GenericFilterChips,
   GenericInput,
   GenericItemIcon,
   GenericOfferCard,
   GenericOfferFact,
   GenericPagination,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSearchField,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
 import {
   ChestEditorFormValue,
-  ChestPrizeValues,
   MAX_CHEST_PRIZES,
   parseChestCoinAmount,
   validateChestPrizesStep,
@@ -49,6 +54,8 @@ import { suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
+import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
+import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 
 /** One course offer of the prize grid: the prize rule and the catalog card. */
 export interface ChestPickerOffer {
@@ -72,6 +79,9 @@ interface ChestPickerCard {
 /** Offers per page: six fit the grid without page scroll at 1366×768 (US-14145 CA3). */
 export const CHEST_PRIZE_PAGE_SIZE = 6;
 
+/** Cards or list, remembered per browser like the other lists of the market. */
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chestPrizes';
+
 const ITEM_TYPES: readonly ItemType[] = ['LIFE', 'SHIELD', 'BOOST_XP', 'BOOST_COINS'];
 
 /** Lower case and without accents, so "Escúdo" finds "escudo". */
@@ -94,18 +104,20 @@ function normalized(text: string): string {
   standalone: true,
   imports: [
     CodeFieldDirective,
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericFilterChips,
     GenericInput,
     GenericItemIcon,
     GenericOfferCard,
     GenericPagination,
+    GenericRadioGroup,
     GenericSearchField,
+    GenericViewToggle,
+    HelpHintComponent,
+    ManageMarketFrameComponent,
     RouterLink,
     TPipe,
   ],
@@ -123,11 +135,10 @@ export class ChestStepPrizesComponent {
   protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
   protected readonly coinAmountLength = MARKET_FIELD_LENGTH.chestCoinPrize;
   protected readonly digitChar = DIGIT_CHAR;
+  protected readonly help = CHEST_EDITOR_HELP_TOPICS;
 
   readonly form = input.required<ChestEditorFormValue>();
   readonly offers = input<readonly ChestPickerOffer[]>([]);
-  /** Value each offer is judged by, to show the rarity it would get (DEC-031). */
-  readonly prizeValues = input<ChestPrizeValues>(new Map());
   /** Names of the saved prizes that cannot stay in the chest. */
   readonly blockedPrizeNames = input<readonly string[]>([]);
   /**
@@ -170,8 +181,10 @@ export class ChestStepPrizesComponent {
   });
 
   readonly search = signal('');
-  readonly typeFilter = signal<string[]>(['']);
+  /** Item type the grid shows, or `''` for every type. */
+  readonly typeFilter = signal('');
   readonly page = signal(0);
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
   protected readonly error = computed<string>(() =>
     this.touched()
@@ -185,7 +198,7 @@ export class ChestStepPrizesComponent {
     this.offers().some(offer => offer.option.blockedReason == null),
   );
 
-  protected readonly typeOptions = computed<GenericFilterChipOption[]>(() => [
+  protected readonly typeOptions = computed<GenericRadioOption[]>(() => [
     { value: '', label: this.i18n.t('marketplace.chests.editor.prizes.typeAll') },
     ...ITEM_TYPES.map(type => ({
       value: type,
@@ -194,7 +207,7 @@ export class ChestStepPrizesComponent {
   ]);
 
   private readonly filtered = computed<readonly ChestPickerOffer[]>(() => {
-    const type = this.typeFilter()[0] ?? '';
+    const type = this.typeFilter();
     const query = normalized(this.search());
     return this.offers().filter(
       offer =>
@@ -235,15 +248,15 @@ export class ChestStepPrizesComponent {
     this.page.set(0);
   }
 
-  onTypeFilter(value: string[]): void {
-    this.typeFilter.set(value.length ? value : ['']);
+  onTypeFilter(value: string | null | undefined): void {
+    this.typeFilter.set(value ?? '');
     this.page.set(0);
   }
 
   /** Clears the search and the type, and moves the focus to the search: the button goes away. */
   clearFilters(): void {
     this.search.set('');
-    this.typeFilter.set(['']);
+    this.typeFilter.set('');
     this.page.set(0);
     afterNextRender(
       () =>
@@ -284,20 +297,15 @@ export class ChestStepPrizesComponent {
     );
   }
 
+  protected onViewModeChange(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    persistViewMode(VIEW_STORAGE_KEY, mode);
+  }
+
   private cardOf(offer: ChestPickerOffer): ChestPickerCard {
     const count = this.counts().get(offer.option.id) ?? 0;
     const blocked = offer.option.blockedReason;
     const facts: GenericOfferFact[] = [offer.view.stock];
-    const price = Number(this.form().coinPrice);
-    const value = this.prizeValues().get(offer.option.id) ?? offer.option.coinPrice;
-    if (!blocked && Number.isInteger(price) && price > 0) {
-      facts.push({
-        text: this.i18n.t('marketplace.chests.editor.prizes.suggested', {
-          rarity: this.i18n.t(chestRarityLabelKey(suggestRarity(value, price))),
-        }),
-        urgent: false,
-      });
-    }
     const kept = blocked != null && count > 0 && this.keptOfferIds().has(offer.option.id);
     const hint = kept
       ? this.i18n.t('marketplace.chests.editor.prizes.keptCopy')
