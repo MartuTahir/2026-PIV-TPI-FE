@@ -86,7 +86,6 @@
               class="participant-row"
               [class.editing-row]="isRowEditing(participant)"
               [class.inactive-row]="isInactive(participant)"
-              [class.selected-row]="isSelected(participant.id)"
             >
               <td class="name-cell">
                 @if (participant.userId) {
@@ -157,7 +156,7 @@
                         aria-hidden="true"
                       ></div>
                       <div class="inline-dropdown-menu" role="menu" [ngStyle]="dropdownStyle()">
-                        @for (opt of availableRoles; track opt.value) {
+                        @for (opt of assignableRoles(); track opt.value) {
                           <button
                             type="button"
                             class="dropdown-menu-item"

@@ -187,14 +187,10 @@
   color: var(--tpi-text);
 }
 
-/* The heading, its help button and, when a key is picked, the button that clears it. */
+/* The heading and its help button. */
 .keys-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-.key-filter {
-  margin-inline-start: var(--space-2);
 }

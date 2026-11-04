@@ -171,71 +171,53 @@ function errorCode(error: unknown): string | undefined {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
-          @if (isStudent()) {
-            <div actions class="tab-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="toggleAllSectionsExpanded()"
-              >
-                {{
-                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-                }}
+          <div actions class="content-toolbar-actions">
+            @if (canWrite()) {
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
               </generic-button>
+              <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                {{ 'courses.general.roadmap' | t }}
+              </generic-button>
+            }
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="toggleAllSectionsExpanded()"
+            >
+              @if (!isStudent()) {
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+              }
+              {{
+                (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+              }}
+            </generic-button>
+          </div>
+          @if (
+            (canWrite() || isStudent()) && (commissionOptions().length > 1 || hasMultipleRoadmaps())
+          ) {
+            <div class="content-toolbar-filters">
+              @if (canWrite() && commissionOptions().length > 1) {
+                <generic-select
+                  class="commission-select"
+                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                  [options]="commissionOptions()"
+                  [value]="selectedGroupId() ?? ''"
+                  (valueChange)="onGroupChange($event)"
+                />
+              }
+              @if (hasMultipleRoadmaps()) {
+                <generic-select
+                  class="roadmap-select"
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                  [options]="roadmapOptions()"
+                  [value]="selectedRoadmapId()"
+                  (valueChange)="onRoadmapChange($event)"
+                />
+              }
             </div>
           }
-          <div class="content-toolbar">
-            @if (
-              (canWrite() || isStudent()) &&
-              (commissionOptions().length > 1 || hasMultipleRoadmaps())
-            ) {
-              <div class="content-toolbar-filters">
-                @if (canWrite() && commissionOptions().length > 1) {
-                  <generic-select
-                    class="commission-select"
-                    [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                    [options]="commissionOptions()"
-                    [value]="selectedGroupId() ?? ''"
-                    (valueChange)="onGroupChange($event)"
-                  />
-                }
-                @if (hasMultipleRoadmaps()) {
-                  <generic-select
-                    class="roadmap-select"
-                    [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                    [options]="roadmapOptions()"
-                    [value]="selectedRoadmapId()"
-                    (valueChange)="onRoadmapChange($event)"
-                  />
-                }
-              </div>
-            }
-            <div class="content-toolbar-actions">
-              @if (canWrite()) {
-                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  {{ 'courses.general.newSection' | t }}
-                </generic-button>
-                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
-                  {{ 'courses.general.roadmap' | t }}
-                </generic-button>
-              }
-              @if (!isStudent()) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="sections().length === 0"
-                  (click)="toggleAllSectionsExpanded()"
-                >
-                  <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-                  {{
-                    (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll')
-                      | t
-                  }}
-                </generic-button>
-              }
-            </div>
-          </div>
         </app-course-tab-header>
       }
       <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
@@ -432,16 +414,6 @@ function errorCode(error: unknown): string | undefined {
       gap: var(--page-gap);
     }
 
-    .tab-actions {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    /* A student with one roadmap has nothing to filter: no empty line under the header. */
-    .content-toolbar:not(:has(generic-select, generic-button)) {
-      display: none;
-    }
-
     .student-view {
       gap: var(--space-4);
     }
@@ -456,12 +428,6 @@ function errorCode(error: unknown): string | undefined {
       min-width: 14rem;
     }
     .content-toolbar-filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .content-toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;

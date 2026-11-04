@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpGenericService } from '../../../../../../core/http/http-generic.service';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -14,7 +15,9 @@ import { CourseLookupService } from '../../../../data-access/course-lookup.servi
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
+import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 const PLATFORM_KPI: CsatKpi = {
@@ -61,11 +64,12 @@ describe('KpiDashboardPageComponent', () => {
   let downloadKpisExportMock: ReturnType<typeof vi.fn>;
   let exportServiceMock: { saveBlob: ReturnType<typeof vi.fn> };
   let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let readComments: ReturnType<typeof vi.fn>;
 
   const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
   /** Mounts the page with the given i18n provider, so a spec can run it in another language. */
-  async function setup(i18n: Provider): Promise<void> {
+  async function setup(i18n: Provider, extra: Provider[] = []): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
     isLoading = signal(false);
@@ -74,11 +78,15 @@ describe('KpiDashboardPageComponent', () => {
     downloadKpisExportMock = vi.fn().mockReturnValue(of(validBlob));
     exportServiceMock = { saveBlob: vi.fn() };
     toastServiceMock = { success: vi.fn(), error: vi.fn() };
+    // The comments block reads T02 by itself; here every read answers an empty page.
+    readComments = vi.fn(() => of([]));
 
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
         i18n,
+        ...extra,
+        { provide: HttpGenericService, useValue: { get: readComments } },
         {
           provide: KpiDashboardService,
           useValue: {
@@ -229,6 +237,66 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(charts()).toHaveLength(1);
+    });
+  });
+
+  describe('comments', () => {
+    /** T02 reads a cohort by UUID, which is what a course id of the Backoffice is. */
+    const COHORT_ID = '3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b';
+    const COHORT_KPI: CsatKpi = { ...COURSE_KPI, courseId: COHORT_ID };
+
+    const block = (): SurveyCommentsBlockComponent | undefined =>
+      fixture.debugElement.query(By.directive(SurveyCommentsBlockComponent))?.componentInstance as
+        SurveyCommentsBlockComponent | undefined;
+
+    /** Picks a course of the platform, the way the person does with the picker. */
+    function pick(entry: CsatKpi): void {
+      courseKpis.set([entry]);
+      component.course.set(entry.courseId ?? '');
+      fixture.detectChanges();
+    }
+
+    it('shows no comments for the whole platform, which has no cohort to read them from', () => {
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('shows the comments of the cohort picked, once its values are visible', () => {
+      pick(COHORT_KPI);
+
+      expect(block()?.cohortId()).toBe(COHORT_ID);
+      expect(readComments).toHaveBeenCalledOnce();
+    });
+
+    it('shows no comments while the survey is below the minimum sample or still open', () => {
+      pick({ ...COHORT_KPI, insufficientSample: true, distribution: {}, satisfiedPct: null });
+      expect(block()).toBeUndefined();
+
+      pick({
+        ...COHORT_KPI,
+        availableAfterCourseClose: true,
+        distribution: {},
+        satisfiedPct: null,
+      });
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('shows no comments for a course id that is not a cohort id', () => {
+      pick(COURSE_KPI);
+
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('creates no block and asks nothing of T02 while the flag is off, even for a visible cohort', async () => {
+      TestBed.resetTestingModule();
+      await setup(provideSpanishI18n(), [{ provide: SURVEY_COMMENTS_ENABLED, useValue: false }]);
+
+      pick(COHORT_KPI);
+
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
     });
   });
 

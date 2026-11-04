@@ -127,10 +127,11 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [iconOnly]="true"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
                   (click)="editRichContent(row, resource!.richContentFormat)"
                 >
-                  {{ 'roadmapNodes.editHtml' | t }}
+                  <generic-icon name="edit" [size]="16" />
                 </generic-button>
               }
               @if (node && un && (canMoveUp(row) || canMoveDown(row))) {

@@ -209,12 +209,6 @@ function deleteCohortErrorKey(status: number): string {
         }
       </app-course-tab-header>
 
-      @if (readOnlyReason()) {
-        <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
-          <p>{{ readOnlyReason() }}</p>
-        </generic-callout>
-      }
-
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
