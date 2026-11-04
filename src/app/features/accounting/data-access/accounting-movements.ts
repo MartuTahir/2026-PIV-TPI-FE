@@ -1,3 +1,4 @@
+import { dayKeyOf, offsetAt } from '../../../core/format';
 import type { RegionalFormatService } from '../../../core/format';
 import {
   GRADE_CORRECTION_TYPES,
@@ -137,28 +138,81 @@ export type CustomRangeProblem = 'incomplete' | 'invalid' | 'future';
 const FIRST_YEAR = 2000;
 
 /**
- * Window of a custom range of local days (`yyyy-mm-dd`, as a date input gives them). Both days
- * are included, so `to` is the start of the day after `toDay`, matching the exclusive bound of
- * the backend. `toDay` cannot be after the day of `now`.
+ * Window of a custom range of days (`yyyy-mm-dd`, as a date input gives them), cut in `timeZone`,
+ * the platform zone (SYS-02). It is the zone `groupMovementsByDay` and the visible dates use, so a
+ * movement the list shows on a day falls inside a range that includes that day, whatever the zone
+ * of the browser is. Both days are included, so `to` is the start of the day after `toDay`,
+ * matching the exclusive bound of the backend. `toDay` cannot be after today in that zone.
  */
 export function customWindow(
   fromDay: string,
   toDay: string,
+  timeZone: string,
   now: Date = new Date(),
 ): MovementWindow | CustomRangeProblem {
-  const start = localDay(fromDay);
-  const end = localDay(toDay);
-  if (!start || !end) {
+  if (!localDay(fromDay) || !localDay(toDay)) {
     return 'incomplete';
   }
-  if (start > end) {
+  // Both are checked `yyyy-mm-dd` days with a four-digit year, so the text order is the date order.
+  if (fromDay > toDay) {
     return 'invalid';
   }
-  if (end > new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+  if (toDay > dayKeyOf(now, timeZone)) {
     return 'future';
   }
-  end.setDate(end.getDate() + 1);
-  return { from: start.toISOString(), to: end.toISOString() };
+  return {
+    from: startOfDayIn(civilDay(fromDay), timeZone).toISOString(),
+    to: startOfDayIn(nextCivilDay(civilDay(toDay)), timeZone).toISOString(),
+  };
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/** A calendar day; `month` goes from 1 to 12. */
+interface CivilDay {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/** Parts of a `yyyy-mm-dd` day already checked by `localDay`. */
+function civilDay(text: string): CivilDay {
+  const [year, month, day] = text.split('-').map(Number);
+  return { year, month, day };
+}
+
+/** The calendar day after `day`, by civil arithmetic: a 23 or 25 hour day cannot skip one. */
+function nextCivilDay({ year, month, day }: CivilDay): CivilDay {
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() };
+}
+
+/** Minutes east of UTC of an offset like `-0300`, or undefined when there is none. */
+function offsetMinutes(offset: string | undefined): number | undefined {
+  const match = offset ? /^([+-])(\d{2})(\d{2})$/.exec(offset) : null;
+  if (!match) {
+    return undefined;
+  }
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+/**
+ * First instant of a calendar day in `timeZone`. The offset is read at noon and then again at the
+ * resulting midnight, so a day that changes to or from daylight saving still starts at its own
+ * midnight. A zone the browser does not know falls back to the browser one, as `dayKeyOf` does.
+ */
+function startOfDayIn({ year, month, day }: CivilDay, timeZone: string): Date {
+  const utcMidnight = Date.UTC(year, month - 1, day);
+  const offsetOf = (instant: number): number | undefined =>
+    offsetMinutes(offsetAt(new Date(instant), timeZone));
+  const noonOffset = offsetOf(utcMidnight + 12 * HOUR_MS);
+  if (noonOffset === undefined) {
+    return new Date(year, month - 1, day);
+  }
+  const midnightOffset = offsetOf(utcMidnight - noonOffset * MINUTE_MS) ?? noonOffset;
+  return new Date(utcMidnight - midnightOffset * MINUTE_MS);
 }
 
 /**

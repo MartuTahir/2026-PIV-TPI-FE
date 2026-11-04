@@ -82,7 +82,8 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { RegionalFormatService, todayDateValue } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -197,6 +198,7 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -367,7 +369,8 @@ export class AccountingPageComponent {
   });
   /**
    * Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. "To" starts
-   * on today, in local time like the cap of `customWindow`, so only "from" is left to pick.
+   * on today in the platform zone (SYS-02), the one the cap of `customWindow` and the days of the
+   * list use, so only "from" is left to pick.
    */
   protected readonly rangeFrom = linkedSignal<AccountingView, string>({
     source: this.view,
@@ -375,7 +378,7 @@ export class AccountingPageComponent {
   });
   protected readonly rangeTo = linkedSignal<AccountingView, string>({
     source: this.view,
-    computation: () => todayDateValue(),
+    computation: () => this.format.todayKey(),
   });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
@@ -501,7 +504,9 @@ export class AccountingPageComponent {
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {
     const period = this.period();
-    return period === CUSTOM_PERIOD ? customWindow(this.rangeFrom(), this.rangeTo()) : undefined;
+    return period === CUSTOM_PERIOD
+      ? customWindow(this.rangeFrom(), this.rangeTo(), this.systemSettings.settings().timeZone)
+      : undefined;
   });
   /** Why the custom range is not asked for yet, for the list to explain it. */
   protected readonly rangeProblem = computed(() => {
