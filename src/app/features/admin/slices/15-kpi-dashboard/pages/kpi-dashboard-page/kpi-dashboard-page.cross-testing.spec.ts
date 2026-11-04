@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Provider, signal } from '@angular/core';
+import { Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +15,12 @@ import {
   periodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { validateReportConfig } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
@@ -56,12 +62,19 @@ function firstDayOf(days: number, lastDay: string = LAST_DAY): string {
 describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
   let component: KpiDashboardPageComponent;
+  let settingsSignal: WritableSignal<SystemSettings>;
 
   async function setup(i18n: Provider): Promise<void> {
+    const systemSettingsStub = createSystemSettingsStub();
+    settingsSignal = systemSettingsStub.settings;
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
         i18n,
+        {
+          provide: SystemSettingsService,
+          useValue: systemSettingsStub,
+        },
         {
           provide: KpiDashboardService,
           useValue: {
@@ -237,6 +250,57 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
       // THEN the period is the same one, not the default again
       expect(component.fromDate()).toBe('2026-09-01');
       expect(component.toDate()).toBe('2026-09-30');
+    });
+
+    it('updates default fromDate and min/max validation live when SYS-05 changes without reload', async () => {
+      await setup(provideSpanishI18n());
+
+      settingsSignal.set({
+        ...DEFAULT_SYSTEM_SETTINGS,
+        reportLimits: { minDays: 10, defaultDays: 14, maxDays: 90 },
+      });
+      fixture.detectChanges();
+
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+      expect(component.periodDays()).toBe(14);
+      expect(component.isPeriodInvalid()).toBe(false);
+
+      component.fromDate.set(firstDayOf(9));
+      component.toDate.set(LAST_DAY);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toContain('10');
+
+      component.fromDate.set(firstDayOf(91));
+      component.toDate.set(LAST_DAY);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toContain('90');
+    });
+
+    it('preserves both fromDate and toDate when only toDate is edited and SYS-05 defaultDays changes, and re-links after resetDates', async () => {
+      await setup(provideSpanishI18n());
+      const initialFrom = component.fromDate();
+
+      component.toDate.set('2026-10-15');
+      settingsSignal.set({
+        ...DEFAULT_SYSTEM_SETTINGS,
+        reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+      });
+      fixture.detectChanges();
+
+      expect(component.fromDate()).toBe(initialFrom);
+      expect(component.toDate()).toBe('2026-10-15');
+
+      component.resetDates();
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+      expect(component.toDate()).toBe(todayIsoDate());
+
+      settingsSignal.set({
+        ...DEFAULT_SYSTEM_SETTINGS,
+        reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+      });
+      fixture.detectChanges();
+
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 21));
     });
   });
 

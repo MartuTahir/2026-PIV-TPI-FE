@@ -610,7 +610,15 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
     const boosted = spec.motor.xpBonus && consumedOf(spec, attemptId).some(id => id === xpBoost.id);
     return {
       total_awarded: spec.motor.experience,
-      rows: [],
+      rows:
+        spec.motor.experience > 0
+          ? [
+              {
+                row_id: 'base',
+                xp_awarded: spec.motor.experience - (boosted ? spec.motor.xpBonus : 0),
+              },
+            ]
+          : [],
       modifiers: boosted
         ? [
             {
@@ -875,6 +883,29 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
         },
       ],
     });
+  });
+
+  app.get(`${ACCOUNTING}/:courseId/accounts/me/items-movements`, (req, res, next) => {
+    const account = accountOf(req, res, () => null);
+    if (account === null) return next();
+    if (account === false) return;
+    const { spec, attemptId, at } = account;
+    const content = writtenIn(spec, attemptId, 'items')
+      ? spec.items
+          .filter(item => item.consumed && !item.kept)
+          .map(item => ({
+            id: `item-${attemptId}-${item.id}`,
+            item_instance_id: item.id,
+            item_name: item.name,
+            item_type: item.type,
+            max_charges: item.max,
+            movement_type: 'RESOLVED',
+            charge_spent: true,
+            challenge_id: attemptId,
+            created_datetime: at,
+          }))
+      : [];
+    res.json(pageOf(content, req.query));
   });
 
   app.get(`${ACCOUNTING}/:courseId/accounts/me/coins-movements`, (req, res, next) => {

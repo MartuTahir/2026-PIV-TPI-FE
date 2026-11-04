@@ -7,6 +7,7 @@ import {
   AttemptSettlementDetails,
   AttemptSettlementStep,
 } from '../../data-access/attempt-settlement.service';
+import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptItemsView, ConsumedItem } from '../../data-access/attempt-summary';
 
 import { AttemptRewardComponent } from './attempt-reward.component';
@@ -76,6 +77,27 @@ describe('AttemptRewardComponent', () => {
     show(null);
 
     expect(region()).toBeNull();
+  });
+
+  it('shows the recorded coin multiplier and fractional bonus without adding XP', () => {
+    const host = show({
+      ...passed(),
+      experienceBreakdown: {
+        totalAwarded: 12,
+        rows: [{ rowId: 'base', xpAwarded: 12 }],
+        modifiers: [
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'BOOST_COINS',
+            multiplier: 1.35,
+            bonusXp: 0,
+            bonusCoins: 3.5,
+          },
+        ],
+      },
+    } as AttemptSettlementStep);
+    expect(text(host)).toContain('1,35');
+    expect(text(host)).toContain('3,5');
   });
 
   it('announces the correction politely and marks it busy while it runs', () => {
@@ -253,7 +275,8 @@ describe('AttemptRewardComponent', () => {
       expect(el.querySelector('.amount-xp')?.textContent?.trim()).toBe('+12');
       // A gain is the number alone, under its label ("Monedas ganadas", "XP adquirido").
       expect(el.querySelector('.coins .hint')).toBeNull();
-      expect(el.querySelector('.xp .hint')).toBeNull();
+      // The XP row adds the title of where it comes from; the number itself carries no hint.
+      expect(el.querySelector('.xp dd.hint:not(.breakdown-title)')).toBeNull();
       expect(el.querySelector('.coins .res-k')?.textContent?.trim()).toBe(
         i18n.t('attemptResult.reward.coinsLabel'),
       );
@@ -501,5 +524,84 @@ describe('AttemptRewardComponent', () => {
     });
 
     expect(text(el)).toContain(i18n.t('attemptResult.reward.adjusted'));
+  });
+
+  describe('where the XP comes from', () => {
+    const withBreakdown = (
+      experienceBreakdown: MotorExperienceBreakdown | null | undefined,
+      overrides: Partial<AttemptSettlementStep> = {},
+    ): AttemptSettlementStep =>
+      ({ ...passed(), xp: 139, experienceBreakdown, ...overrides }) as AttemptSettlementStep;
+
+    const lines = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('.xp-line')).map(item =>
+        Array.from(item.children)
+          .map(child => child.textContent?.trim())
+          .filter(Boolean)
+          .join(' '),
+      );
+
+    const boosted: MotorExperienceBreakdown = {
+      totalAwarded: 139,
+      rows: [{ rowId: 'base', xpAwarded: 85 }],
+      modifiers: [
+        { type: 'DAILY_GOAL', bonusXp: 50, streakLength: 3, bonusCoins: 100 },
+        { type: 'DAILY_STREAK_BOOST', bonusXp: 4, streakLength: 10, boostPercent: 5 },
+      ],
+    };
+
+    it('lists the base, the boost and the bonus in order with their sign', () => {
+      const el = show(withBreakdown(boosted));
+
+      expect(lines(el)).toEqual([
+        i18n.t('attemptResult.reward.xpBase') + ' +85',
+        'Racha diaria de 10 días (+5 %) +4',
+        'Meta diaria (3): +50 XP, +100 monedas +50',
+      ]);
+      expect(el.querySelector('ul.xp-lines')?.getAttribute('aria-labelledby')).toBeTruthy();
+    });
+
+    it('shows the whole XP as one base part without a breakdown', () => {
+      const base = i18n.t('attemptResult.reward.xpBase') + ' +139';
+      expect(lines(show(withBreakdown(undefined)))).toEqual([base]);
+      expect(lines(show(withBreakdown(null)))).toEqual([base]);
+    });
+
+    it('shows the base row alone and a bar with a single part', () => {
+      const el = show(withBreakdown({ ...boosted, modifiers: [] }));
+
+      expect(el.querySelectorAll('app-result-summary .xp-journey-segment').length).toBe(1);
+      expect(el.querySelector('app-result-summary .xp-journey-label')?.textContent).toContain(
+        '+85',
+      );
+    });
+
+    it('colours the parts by what they are: base, market boost and streak boost', () => {
+      const el = show(withBreakdown(boosted));
+      const kinds = Array.from(el.querySelectorAll('.xp-bar-part')).map(part =>
+        part.getAttribute('data-kind'),
+      );
+
+      expect(kinds).toEqual(['base', 'streak-boost', 'streak-bonus']);
+    });
+
+    it('fills the bar with one part per line, sharing the total', () => {
+      const el = show(withBreakdown(boosted));
+      const widths = Array.from(el.querySelectorAll<HTMLElement>('.xp-bar-part')).map(part =>
+        Math.round(Number(part.style.getPropertyValue('--xp-width').replace('%', ''))),
+      );
+
+      expect(widths).toEqual([61, 3, 36]);
+    });
+
+    it('shows nothing extra for a failed attempt', () => {
+      const el = show({
+        kind: 'nothing',
+        verdict: 'failed',
+        ...details(),
+      });
+
+      expect(lines(el)).toEqual([]);
+    });
   });
 });
