@@ -703,12 +703,12 @@ describe('KpiDashboardPageComponent', () => {
     }
 
     it('starts with the whole platform and offers the courses that have KPIs', () => {
-      expect(picker()?.value).toBe('Toda la plataforma');
+      expect(picker()?.value).toBe('Todos los cursos');
       picker()!.click();
       fixture.detectChanges();
       expect(
         Array.from(host().querySelectorAll('[role="option"]')).map(o => o.textContent?.trim()),
-      ).toEqual(['Toda la plataforma', 'Programación IV']);
+      ).toEqual(['Todos los cursos', 'Programación IV']);
     });
 
     it('shows the KPIs of the course picked instead of the consolidated ones', () => {
@@ -721,7 +721,7 @@ describe('KpiDashboardPageComponent', () => {
     it('goes back to the consolidated KPIs when the whole platform is picked', () => {
       pick('Programación IV');
 
-      pick('Toda la plataforma');
+      pick('Todos los cursos');
 
       expect(host().textContent).toContain('76.7 %');
     });

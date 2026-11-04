@@ -235,7 +235,7 @@ describe('AlertThresholdModalComponent', () => {
       open();
 
       const input = host().querySelector<HTMLInputElement>('app-course-picker input');
-      expect(input?.value).toBe('Toda la plataforma');
+      expect(input?.value).toBe('Todos los cursos');
     });
 
     it('course_pickingOneKeepsItsIdAndShowsTheFormErrors', () => {
