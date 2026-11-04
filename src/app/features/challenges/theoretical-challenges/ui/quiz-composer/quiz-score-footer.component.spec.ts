@@ -61,6 +61,13 @@ describe('QuizScoreFooterComponent', () => {
     expect(exited).toBe(1);
   });
 
+  it('hides the leaving action when the page that embeds the composer owns the way out', () => {
+    fixture.componentRef.setInput('exitHidden', true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.exit-button')).toBeNull();
+  });
+
   it('colours the bar green for a total within the tolerance, as for the exact one', () => {
     set('totalCents', 9999);
     set('fullScore', 10000);

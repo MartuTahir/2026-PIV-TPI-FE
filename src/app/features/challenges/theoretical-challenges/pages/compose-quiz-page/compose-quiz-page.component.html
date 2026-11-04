@@ -435,6 +435,7 @@
         [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"
         [submitError]="submitError()"
         [reviewHidden]="embedded()"
+        [exitHidden]="embedded()"
         (split)="splitPointsEvenly()"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
