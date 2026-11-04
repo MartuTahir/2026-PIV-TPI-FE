@@ -17,7 +17,6 @@
   "src/app/features/chat/data-access/presence.service.ts": 1,
   "src/app/features/chat/ui/resolved-person-name/resolved-person-name.component.ts": 1,
   "src/app/features/community/data-access/thread-attachments.ts": 1,
-  "src/app/features/community/pages/community-page/community-page.component.ts": 1,
   "src/app/features/courses/pages/course-ai-panel/course-ai-panel.component.ts": 1,
   "src/app/features/courses/ui/edited-challenge-notice/edited-challenge-notice.component.ts": 1,
   "src/app/features/notifications/data-access/notification-mute.service.ts": 1,

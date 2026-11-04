@@ -184,6 +184,7 @@ import {
           }
           @case ('SHORT_ANSWER') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerShort' | t"
               [placeholder]="'theoryQuestion.answerShort' | t"
               [disabled]="disabled()"
               [value]="textValue('answer')"
@@ -195,6 +196,7 @@ import {
               <p class="open-answer-instructions">{{ openInstructions() }}</p>
             }
             <generic-textarea
+              [label]="'theoryQuestion.answerShort' | t"
               [placeholder]="'theoryQuestion.answerOpen' | t"
               [rows]="6"
               [disabled]="disabled()"
@@ -204,6 +206,7 @@ import {
           }
           @case ('NUMERIC') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerNumeric' | t"
               type="text"
               inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
@@ -214,6 +217,7 @@ import {
           }
           @case ('CALCULATED') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerNumeric' | t"
               type="text"
               inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
@@ -224,6 +228,7 @@ import {
           }
           @case ('CALCULATED_SIMPLE') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerNumeric' | t"
               type="text"
               inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
@@ -329,7 +334,7 @@ import {
                       <generic-input
                         class="cloze-blank"
                         [placeholder]="'theoryQuestion.answerShort' | t"
-                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'answer')"
                         (valueChange)="setClozeText(segment.blankIndex, $event)"
@@ -341,7 +346,7 @@ import {
                         type="text"
                         inputmode="decimal"
                         [placeholder]="'theoryQuestion.number' | t"
-                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'value')"
                         (valueChange)="setClozeNumber(segment.blankIndex, $event)"

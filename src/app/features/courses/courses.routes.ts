@@ -73,7 +73,12 @@ const resolveCohortId = (route: ActivatedRouteSnapshot): string =>
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent, providers: ROADMAP_DATA_PROVIDERS },
+  {
+    path: '',
+    component: CourseListPageComponent,
+    providers: ROADMAP_DATA_PROVIDERS,
+    canDeactivate: [unsavedChangesGuard],
+  },
   {
     // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
     path: 'subjects',
@@ -118,6 +123,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId/survey',
     canActivate: [cohortMembershipGuard],
+    // Answers not sent yet are lost on leaving: the page asks first.
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/survey-respond-page/survey-respond-page.component').then(
         m => m.SurveyRespondPageComponent,
@@ -282,6 +289,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.general'),
         // A member without content permission (an ADMIN) lands on the participants instead.
         canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
+        // A resumed import that runs here asks before an in-app navigation cuts it off.
+        canDeactivate: [unsavedChangesGuard],
         component: CohortGeneralPageComponent,
         providers: provideRoadmapEditor(),
       },
@@ -696,7 +705,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'market',
         title: titleOf('courses.nav.market'),
-        canMatch: [() => !inject(PermissionsService).can('manageCourseCatalog')],
+        canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
         data: { embedded: true },
         resolve: {

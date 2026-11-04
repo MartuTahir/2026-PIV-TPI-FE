@@ -1009,6 +1009,24 @@ describe('SectionResourcesContainerComponent', () => {
       );
     });
 
+    it('publishes a Courses section file for a node draft in the section, coming back to it', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.openSectionResources('file');
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'general', 'resources', 'new'],
+        {
+          queryParams: {
+            sectionId: fixture.componentInstance.courseSectionId(),
+            nodeDraft: true,
+            returnUrl: router.url,
+          },
+        },
+      );
+    });
+
     it('asks for the repository of a unit of its own roadmap in a side sheet, not another page', () => {
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);

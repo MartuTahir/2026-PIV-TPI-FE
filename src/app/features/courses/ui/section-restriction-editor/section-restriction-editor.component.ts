@@ -20,6 +20,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { nowDateTimeValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -461,9 +462,17 @@ export class SectionRestrictionEditorComponent {
     if (value === 'LOCKED' || value === 'HIDDEN') this.onUnmet.set(value);
   }
 
+  /**
+   * Adds an empty condition of that type. A new date condition opens now and has no end ("until"
+   * empty means it never closes); conditions that were already there keep their own dates.
+   */
   addCondition(type: RestrictionConditionType): void {
     if (this.conditions().length >= 10) return;
-    this.conditions.update(items => [...items, { type, clientId: this.nextClientId++ }]);
+    const from = type === 'DATE' ? this.toOffsetDateTime(nowDateTimeValue()) : undefined;
+    this.conditions.update(items => [
+      ...items,
+      { type, clientId: this.nextClientId++, ...(from ? { from } : {}) },
+    ]);
   }
 
   removeCondition(clientId: number): void {

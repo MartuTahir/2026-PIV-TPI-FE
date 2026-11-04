@@ -504,6 +504,31 @@ describe('AuctionsManagePageComponent', () => {
     }
   });
 
+  it('suggests an opening today, ten minutes ahead on the next time option, on every open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 9, 22, 14, 31, 15));
+      await render();
+      await answer();
+      const page = fixture.componentInstance;
+
+      buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+      expect(page.scheduleAt()).toBe('2026-10-22T14:45');
+      expect(page.scheduleError()).toBe('');
+
+      // A changed opening does not carry over: the next open suggests again from its own now.
+      page.scheduleAt.set('2026-10-28T09:00');
+      page.scheduleOpen.set(false);
+      vi.setSystemTime(new Date(2026, 9, 22, 15, 0, 0));
+      buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+      expect(page.scheduleAt()).toBe('2026-10-22T15:10');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('schedules a draft with the chosen opening', async () => {
     await render();
     await answer();
@@ -513,6 +538,8 @@ describe('AuctionsManagePageComponent', () => {
     const page = fixture.componentInstance;
     expect(page.scheduleOpen()).toBe(true);
 
+    // Emptied by the professor, the opening is asked for instead of sent.
+    page.scheduleAt.set('');
     page.confirmSchedule();
     fixture.detectChanges();
     expect(text()).toContain('Elegí la fecha y la hora de apertura.');

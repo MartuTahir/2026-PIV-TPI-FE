@@ -1362,6 +1362,8 @@ describe('ChallengeCreatePageComponent', () => {
     teaching.error.set(new Error('Cohorts unavailable'));
     component.onSubmit();
     expect(ensureFromMotor).not.toHaveBeenCalled();
+    // Without a course in the URL Motor keeps the challenge as its author's.
+    expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
     expect(navigate).toHaveBeenCalledWith([
       '/challenges',
       'theoretical',
@@ -1771,6 +1773,24 @@ describe('ChallengeCreatePageComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
       ).toBeNull();
+    });
+
+    it('creates a theoretical challenge in the course of the URL, so its quiz cannot be bound elsewhere', async () => {
+      serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        courseCohortId: COHORT_ID,
+        returnUrl: COURSE_RETURN_URL,
+      });
+      fillRequired();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload).toMatchObject({
+        type: 'THEORETICAL',
+        courseCohortId: COHORT_ID,
+      });
     });
 
     it('fills the basic fields a roadmap node editor already chose', async () => {
