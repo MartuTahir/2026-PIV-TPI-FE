@@ -19,10 +19,10 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericContentCard,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -41,7 +41,9 @@ import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
+import { courseTermLabel } from '../../data-access/course-term';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -98,7 +100,9 @@ import { TheoryBankService } from '../../../challenges/theoretical-challenges/da
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
 /** Server page size for the student course cards. */
-const STUDENT_COHORTS_PAGE_SIZE = 12;
+const STUDENT_COHORTS_PAGE_SIZE = 8;
+/** Two rows of four minimal cards. */
+const COHORTS_PAGE_SIZE = 8;
 
 /**
  * Home page "Mis Cursos".
@@ -111,7 +115,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
+    VisionColorPipe,
     CohortCardComponent,
+    GenericContentCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     CourseImportRunComponent,
@@ -124,7 +130,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -236,21 +241,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                 {{ 'courses.list.manageSubjects' | t }}
               </a>
             }
-            @if (canCreateSubject()) {
-              <generic-button
-                variant="primary"
-                [disabled]="isLoadingInstitution()"
-                (click)="openCreateModal()"
-              >
-                {{
-                  (isLoadingInstitution() ? 'courses.common.loading' : 'courses.list.createSubject')
-                    | t
-                }}
-              </generic-button>
-            }
             @if (canCreateCohort()) {
               <generic-button
-                variant="gold"
+                variant="primary"
                 [disabled]="isLoadingCohortData()"
                 (click)="openCreateCohortModal()"
               >
@@ -281,14 +274,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
-              <generic-select
-                [ariaLabel]="'courses.list.sortAria' | t"
-                [options]="sortOptions()"
-                [value]="sort()"
-                (valueChange)="onSortChange($event)"
-              />
-            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -342,12 +327,14 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           } @else {
             <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
-                <app-cohort-card
-                  [cohort]="cohort"
-                  [currentUser]="currentUser()"
-                  [view]="view()"
-                  (viewCohort)="onViewCohort($event)"
-                  (openRoadmap)="onOpenRoadmap($event)"
+                <generic-content-card
+                  [headingLevel]="2"
+                  [title]="cohort.courseBaseName"
+                  [subtitle]="periodOf(cohort)"
+                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
+                  cover
+                  [href]="'/courses/' + cohort.id"
+                  (opened)="openCohortCard($event, cohort)"
                 />
               }
             </div>
@@ -540,10 +527,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
-    }
-
-    .toolbar-sort {
-      flex: 0 1 15rem;
     }
 
     .cohorts-rows {
@@ -751,7 +734,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
           this.facade.reset('ACTIVE', STUDENT_COHORTS_PAGE_SIZE);
           this.checkPendingSurveys();
         } else {
-          this.facade.reset('ACTIVE', 10);
+          this.facade.reset('ACTIVE', COHORTS_PAGE_SIZE);
         }
       });
     });
@@ -826,8 +809,9 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**
-   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
-   * "Crear materia" and "Materias" show together, whatever the role.
+   * Creating, editing and deactivating subjects need the same permission the backend asks for. The
+   * header only links to "Materias", where subjects are created; the cohort form can still open the
+   * subject form.
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;
@@ -850,14 +834,6 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
-
-  readonly sortOptions = computed(() => {
-    this.i18n.lang();
-    return [
-      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
-      { value: 'name', label: this.i18n.t('courses.list.sortName') },
-    ];
-  });
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();
@@ -884,10 +860,23 @@ export class CourseListPageComponent implements LeaveConfirmable {
 
   readonly visibleCohorts = this.filteredCohorts;
 
-  onSortChange(value: string): void {
-    if (value === 'recent' || value === 'name') {
-      this.sort.set(value);
+  protected cohortColor(cohort: CourseCohortItem): string {
+    return readCohortSettings(cohort.settings).color;
+  }
+
+  protected periodOf(cohort: CourseCohortItem): string {
+    return courseTermLabel(cohort.startDate, cohort.endDate, this.i18n);
+  }
+
+  /** A plain click opens the course in the app; a click with a modifier key opens a new tab. */
+  protected openCohortCard(event: MouseEvent, cohort: CourseCohortItem): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      // A new tab still counts as a visit, so the "recent" order sees it.
+      recordCourseAccess(cohort.id);
+      return;
     }
+    event.preventDefault();
+    this.onViewCohort(cohort);
   }
 
   // Modal & Course Base state

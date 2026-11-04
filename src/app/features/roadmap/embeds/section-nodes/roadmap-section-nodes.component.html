@@ -127,10 +127,11 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [iconOnly]="true"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
                   (click)="editRichContent(row, resource!.richContentFormat)"
                 >
-                  {{ 'roadmapNodes.editHtml' | t }}
+                  <generic-icon name="edit" [size]="16" />
                 </generic-button>
               }
               @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
@@ -356,9 +357,11 @@
     } @else {
       <!-- A simple destructive action gets the kit's two-choice confirmation. -->
       @let removal = removalTexts(row);
+      <!-- The kit asks for the two choices: develop's shape (no openChange handler, so the
+           close before `confirmed` cannot clear the pending row) with the name in the title. -->
       <generic-confirm-modal
         [open]="true"
-        [title]="removal.title | t"
+        [title]="removal.title | t: { name: titleOf(row) }"
         [message]="removal.lead | t"
         [confirmLabel]="removal.confirm | t"
         [cancelLabel]="'courses.common.cancel' | t"

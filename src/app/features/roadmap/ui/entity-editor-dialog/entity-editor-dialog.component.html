@@ -941,6 +941,7 @@
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
+                  [hint]="timeLimitHint()"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
                   (valueChange)="markOwn('timeLimit')"
@@ -1016,6 +1017,7 @@
                     type="number"
                     inputmode="numeric"
                     [label]="'entityEditor.allowedRetries' | t"
+                    [hint]="retriesHint()"
                     [error]="retriesError()"
                     [(value)]="allowedRetriesField"
                     (valueChange)="markOwn('retries')"
@@ -1077,6 +1079,7 @@
                 <generic-select
                   [label]="'entityEditor.difficulty' | t"
                   [options]="difficultyOptions()"
+                  [hint]="difficultyHint()"
                   [(value)]="difficultyValue"
                   (valueChange)="markOwn('difficulty')"
                 />

@@ -20,6 +20,7 @@ const DICTIONARY = {
   'notifications.filters.tabs.ALERTS': 'Alertas',
   'notifications.filters.tabs.CHAT': 'Mensajes',
   'notifications.filters.tabs.MARKET': 'Mercado',
+  'notifications.filters.tabs.COMMUNITY': 'Comunidad',
   'notifications.filters.tabs.SYSTEM': 'Sistema',
   'notifications.filters.unreadShort': 'No leídas',
   'notifications.filters.invalidRange': 'Rango inválido',
@@ -95,7 +96,7 @@ describe('NotificationFiltersComponent', () => {
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-  it('shows the six category tabs across the row', () => {
+  it('shows the seven category tabs across the row', () => {
     create('compact');
 
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
@@ -104,6 +105,7 @@ describe('NotificationFiltersComponent', () => {
       'Alertas',
       'Mensajes',
       'Mercado',
+      'Comunidad',
       'Sistema',
     ]);
     expect((fixture.nativeElement as ParentNode).querySelector('generic-checkbox')).toBeNull();

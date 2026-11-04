@@ -180,71 +180,53 @@ function errorCode(error: unknown): string | undefined {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
-          @if (isStudent()) {
-            <div actions class="tab-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="sections().length === 0"
-                (click)="toggleAllSectionsExpanded()"
-              >
-                {{
-                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-                }}
+          <div actions class="content-toolbar-actions">
+            @if (canWrite()) {
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
               </generic-button>
+              <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                {{ 'courses.general.roadmap' | t }}
+              </generic-button>
+            }
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="toggleAllSectionsExpanded()"
+            >
+              @if (!isStudent()) {
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+              }
+              {{
+                (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+              }}
+            </generic-button>
+          </div>
+          @if (
+            (canWrite() || isStudent()) && (commissionOptions().length > 1 || hasMultipleRoadmaps())
+          ) {
+            <div class="content-toolbar-filters">
+              @if (canWrite() && commissionOptions().length > 1) {
+                <generic-select
+                  class="commission-select"
+                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                  [options]="commissionOptions()"
+                  [value]="selectedGroupId() ?? ''"
+                  (valueChange)="onGroupChange($event)"
+                />
+              }
+              @if (hasMultipleRoadmaps()) {
+                <generic-select
+                  class="roadmap-select"
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                  [options]="roadmapOptions()"
+                  [value]="selectedRoadmapId()"
+                  (valueChange)="onRoadmapChange($event)"
+                />
+              }
             </div>
           }
-          <div class="content-toolbar">
-            @if (
-              (canWrite() || isStudent()) &&
-              (commissionOptions().length > 1 || hasMultipleRoadmaps())
-            ) {
-              <div class="content-toolbar-filters">
-                @if (canWrite() && commissionOptions().length > 1) {
-                  <generic-select
-                    class="commission-select"
-                    [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                    [options]="commissionOptions()"
-                    [value]="selectedGroupId() ?? ''"
-                    (valueChange)="onGroupChange($event)"
-                  />
-                }
-                @if (hasMultipleRoadmaps()) {
-                  <generic-select
-                    class="roadmap-select"
-                    [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                    [options]="roadmapOptions()"
-                    [value]="selectedRoadmapId()"
-                    (valueChange)="onRoadmapChange($event)"
-                  />
-                }
-              </div>
-            }
-            <div class="content-toolbar-actions">
-              @if (canWrite()) {
-                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  {{ 'courses.general.newSection' | t }}
-                </generic-button>
-                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
-                  {{ 'courses.general.roadmap' | t }}
-                </generic-button>
-              }
-              @if (!isStudent()) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="sections().length === 0"
-                  (click)="toggleAllSectionsExpanded()"
-                >
-                  <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-                  {{
-                    (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll')
-                      | t
-                  }}
-                </generic-button>
-              }
-            </div>
-          </div>
         </app-course-tab-header>
       }
       <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
@@ -300,7 +282,7 @@ function errorCode(error: unknown): string | undefined {
           </generic-callout>
         }
 
-        @if (isStudent() && (isContentLoading() || studentWaiting())) {
+        @if (firstLoadWaiting() || (isStudent() && isContentLoading())) {
           <!-- One loader for the whole wait: the cards load hidden below, so they show complete. -->
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
@@ -340,7 +322,7 @@ function errorCode(error: unknown): string | undefined {
         } @else {
           <div
             class="section-list"
-            [class.waiting]="studentWaiting()"
+            [class.waiting]="firstLoadWaiting()"
             cdkDropList
             [cdkDropListDisabled]="!canWrite() || isReordering()"
             (cdkDropListDropped)="onSectionDrop($event)"
@@ -467,16 +449,6 @@ function errorCode(error: unknown): string | undefined {
       gap: var(--page-gap);
     }
 
-    .tab-actions {
-      display: flex;
-      gap: var(--space-2);
-    }
-
-    /* A student with one roadmap has nothing to filter: no empty line under the header. */
-    .content-toolbar:not(:has(generic-select, generic-button)) {
-      display: none;
-    }
-
     .student-view {
       gap: var(--space-4);
     }
@@ -491,12 +463,6 @@ function errorCode(error: unknown): string | undefined {
       min-width: 14rem;
     }
     .content-toolbar-filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .content-toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -525,7 +491,7 @@ function errorCode(error: unknown): string | undefined {
       display: flex;
       flex-direction: column;
     }
-    /* The cards load out of sight while the student's loading screen is up. */
+    /* The cards load out of sight while the first loading screen is up. */
     .section-list.waiting {
       display: none;
     }
@@ -881,19 +847,20 @@ export class CohortGeneralPageComponent {
   });
 
   /**
-   * The student waits for the roadmap and the progress before seeing the cards: drawn as each one
-   * arrived, the units showed the bare files first and only then the challenges and their states.
+   * Everyone waits for the roadmap and the files of the cards (the student, for the progress too)
+   * before seeing them: drawn as each one arrived, the units showed the bare files first and only
+   * then the nodes, and every arrival pushed the page down (the layout shift Lighthouse reported).
    */
-  readonly studentWaiting = computed(() => {
+  readonly firstLoadWaiting = computed(() => {
     // The cards open the roadmap store: with none, nothing would ever end the wait.
-    if (!this.isStudent() || !this.cardSections().length) return false;
+    if (!this.cardSections().length) return false;
     // Only the first opening: a unit expanded later loads inside its own card, so hiding the
-    // whole list again would shrink the page and send the student back to the top.
+    // whole list again would shrink the page and send the user back to the top.
     if (this.sectionLoads.settled()) return false;
     const store = this.roadmapStore;
     const status = store.roadmapStatus();
     if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
-    if (!store.progress() && store.progressLoading()) return true;
+    if (this.isStudent() && !store.progress() && store.progressLoading()) return true;
     return this.sectionLoads.busy();
   });
 
@@ -1055,15 +1022,11 @@ export class CohortGeneralPageComponent {
     });
 
     effect(() => {
-      if (!this.isStudent()) {
-        this.sectionLoads.markSettled();
-        return;
-      }
       if (
         (this.sectionsResource.hasValue() || this.sectionsResource.error()) &&
         !this.roadmapsResource.isLoading() &&
         !this.isContentLoading() &&
-        !this.studentWaiting()
+        !this.firstLoadWaiting()
       ) {
         this.sectionLoads.markSettled();
       }
@@ -1095,11 +1058,13 @@ export class CohortGeneralPageComponent {
       this.clearIntentParams();
     }
 
-    // The student's primary roadmap is read as soon as the course is known, in parallel with the
-    // sections, instead of waiting for the cards to mount and ask for it one round trip later.
+    // The primary roadmap of whoever does not edit (the student, a read-only professor, any viewer
+    // of an archived cohort) is read as soon as the course is known, in parallel with the
+    // sections. An editor's is opened by <app-roadmap-course-status>; with nobody opening it, the
+    // store would stay idle and the first loader (firstLoadWaiting) would never end.
     effect(() => {
       const cohortId = this.cohortId();
-      if (!this.isStudent() || !cohortId || this.roadmapId()) return;
+      if (this.canWrite() || !cohortId || this.roadmapId()) return;
       untracked(() => this.roadmapStore.ensureOpen(cohortId));
     });
     effect(() => {

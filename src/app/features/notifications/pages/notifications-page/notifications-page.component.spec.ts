@@ -1,7 +1,13 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  DefaultUrlSerializer,
+  type ParamMap,
+  Router,
+  convertToParamMap,
+} from '@angular/router';
 
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -111,6 +117,8 @@ describe('NotificationsPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let router: {
     url: string;
+    parseUrl: DefaultUrlSerializer['parse'];
+    serializeUrl: DefaultUrlSerializer['serialize'];
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
   };
@@ -174,8 +182,9 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
-      // The page reads the active URL to keep the organization prefix on the notification target.
       url: '/notifications',
+      parseUrl: new DefaultUrlSerializer().parse,
+      serializeUrl: new DefaultUrlSerializer().serialize,
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };
@@ -183,7 +192,6 @@ describe('NotificationsPageComponent', () => {
     pendingInvitations = [];
     invitationsFailure = undefined;
     invitationsApi = {
-      // Like an Angular resource: reading the value of one that failed throws.
       pending: (): Record<string, () => unknown> => ({
         value: (): ExternalInvitation[] => {
           if (invitationsFailure) throw new Error('The resource is in error');
@@ -408,8 +416,9 @@ describe('NotificationsPageComponent', () => {
     http.fail = true;
     create();
 
-    const error = host().querySelector('app-error-state [role="alert"]');
-    expect(error?.textContent).toContain('No se pudieron cargar las notificaciones.');
+    expect(host().querySelector('app-error-state [role="alert"]')?.textContent).toContain(
+      'No se pudieron cargar las notificaciones.',
+    );
     http.fail = false;
     http.items = [notification('a')];
     fixture.componentInstance.reload();

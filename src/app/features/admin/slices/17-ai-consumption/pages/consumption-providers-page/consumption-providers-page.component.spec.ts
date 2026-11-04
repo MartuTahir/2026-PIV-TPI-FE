@@ -365,6 +365,18 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(component.filteredItems().length).toBe(2);
   });
 
+  it('legacyKeyParam_inTheUrl_isRemovedSoItDoesNotRideAlongOnEveryNavigation', async () => {
+    await createComponent();
+
+    await harness.navigateByUrl(
+      `${PAGE_URL}?key=${COURSE_KEY.credentialId}`,
+      ConsumptionProvidersPageComponent,
+    );
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).not.toContain('key=');
+  });
+
   it('sorts providers according to sortBy option', async () => {
     await createComponent();
 
@@ -408,7 +420,6 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(providers.querySelector('generic-dropdown')).toBeNull();
     expect(providers.querySelector('generic-button')).toBeNull();
     expect(providers.textContent).not.toContain('Fijar saldo total');
-    expect(providers.querySelectorAll('.chip').length).toBeGreaterThan(0);
     expect(providers.textContent).toMatch(/US\$\s?0,08 sin key/);
   });
 
@@ -537,23 +548,6 @@ describe('ConsumptionProvidersPageComponent', () => {
       },
       'TOP_UP',
     );
-  });
-
-  it('keyChip_picked_showsOnlyThatKeyBelow_andTheSameChipAgainShowsThemAll', async () => {
-    await createComponent();
-    const router = TestBed.inject(Router);
-
-    component.onKeyPick(COURSE_KEY.credentialId);
-    await harness.fixture.whenStable();
-
-    expect(router.url).toContain(`key=${COURSE_KEY.credentialId}`);
-    expect(component.filteredKeys()).toEqual([COURSE_KEY]);
-
-    component.onKeyPick(COURSE_KEY.credentialId);
-    await harness.fixture.whenStable();
-
-    expect(router.url).not.toContain('key=');
-    expect(component.filteredKeys().length).toBeGreaterThan(1);
   });
 
   it('columnTitle_clicked_ordersTheProvidersAscendingFirstThenFlips', async () => {

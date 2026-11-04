@@ -10,6 +10,20 @@ export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
  */
 export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
+/**
+ * Motor's derived phase of an async practical attempt (contract revision 1.1). It is nullable:
+ * normal academic closures and old Motors do not send it.
+ */
+export type ProvisioningPhase =
+  | 'PREPARING_WORKSPACE'
+  | 'WAITING_FOR_DESKTOP'
+  | 'ACTIVATING'
+  | 'ACTIVE'
+  | 'COMPENSATION_NOT_REQUIRED'
+  | 'COMPENSATION_PENDING'
+  | 'COMPENSATION_CONFIRMED'
+  | 'COMPENSATION_REJECTED';
+
 export interface StartAttemptRequest {
   courseId: string;
   nodeId: string;
@@ -20,11 +34,31 @@ export interface StartAttemptResponse {
   attemptId: string;
   challengeId: string;
   status: string;
+  /** Null while the attempt is pending; one of the `ProvisioningPhase` values on this revision. */
+  provisioningPhase?: ProvisioningPhase | null;
+  /** Null while pending; the authoritative pair only after activation. */
+  startedAt?: string | null;
+  /** Null while pending and for an unlimited active attempt. */
+  expiresAt?: string | null;
   /**
    * Items Accounting reserved for the attempt, new or resumed (Motor #407); empty when it
-   * reserved none, absent on a Motor that does not send them yet.
+   * reserved none, absent on a Motor that does not send them yet. Preparation reserves nothing.
    */
   reservedItems?: { itemInstanceId: string; itemEffect: string | null }[];
+}
+
+/**
+ * Motor's read of the attempt lifecycle (`GET .../intentos/{attemptId}`). It proves the identity
+ * while Practical has no row yet and is the only truth for the technical compensation of an
+ * aborted attempt. Preparation phase detail still comes from Practical's student session-status,
+ * which proves the live desktop once it answers.
+ */
+export interface AttemptLifecycleResponse {
+  attemptId: string;
+  status: string;
+  provisioningPhase?: ProvisioningPhase | null;
+  startedAt?: string | null;
+  expiresAt?: string | null;
 }
 
 /**

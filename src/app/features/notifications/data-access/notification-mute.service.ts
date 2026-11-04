@@ -65,6 +65,8 @@ function preferenceCode(category: string | null | undefined): NotificationPrefer
       return 'SUBASTAS';
     case 'CHAT':
       return 'MENSAJES';
+    case 'COMMUNITY':
+      return 'COMUNIDAD';
     default:
       return 'SISTEMA';
   }

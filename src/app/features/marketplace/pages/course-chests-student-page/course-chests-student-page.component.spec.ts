@@ -151,6 +151,7 @@ describe('CourseChestsStudentPageComponent', () => {
       walletOf: vi.fn().mockImplementation(() => mockWallet()),
       accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
+      refreshOpenAccount: vi.fn(),
       openAccount: vi.fn(),
       assigned: { isLoading: signal(false) },
       courses: signal([]),

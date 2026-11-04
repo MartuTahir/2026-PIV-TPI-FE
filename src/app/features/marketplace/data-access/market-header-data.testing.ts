@@ -16,6 +16,9 @@ export function marketHeaderDataDouble(
       assigned: { isLoading: signal(false) },
       openAccount: () => undefined,
       walletOf: () => undefined,
+      accountOf: () => undefined,
+      accountLoadingOf: () => false,
+      refreshOpenAccount: () => undefined,
     },
   };
 }

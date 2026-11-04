@@ -4,12 +4,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericInput,
+  GenericPagination,
   GenericSearchField,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   organizationPathPrefix,
@@ -45,7 +47,9 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericInput,
+    GenericPagination,
     GenericSearchField,
     GenericTitle,
     GenericViewToggle,
@@ -75,8 +79,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
             labelHidden
             [prefix]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
-            [value]="from() ?? ''"
-            [max]="to() ?? ''"
+            [value]="from()"
+            [max]="to()"
             (valueChange)="onFromChange($event)"
           />
 
@@ -86,8 +90,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
             labelHidden
             [prefix]="'admin.aiConsumption.domainsRanking.filterTo' | t"
-            [value]="to() ?? ''"
-            [min]="from() ?? ''"
+            [value]="to()"
+            [min]="from()"
             [max]="today"
             (valueChange)="onToChange($event)"
           />
@@ -97,7 +101,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
               class="domain-search"
               [label]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
               [placeholder]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
-              [(value)]="searchTerm"
+              [value]="searchTerm()"
+              (valueChange)="onSearchChange($event)"
             />
           </div>
 
@@ -121,18 +126,38 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
       >
         @if (viewMode() === 'list') {
           <app-domains-ranking-table
-            [items]="filteredItems()"
+            [items]="paginatedItems()"
             [filters]="filters()"
             [viewMode]="viewMode()"
             (detailRequested)="openDetail($event)"
           />
         } @else {
           <app-domains-ranking-cards
-            [items]="filteredItems()"
+            [items]="paginatedItems()"
             [filters]="filters()"
             [viewMode]="viewMode()"
             (detailRequested)="openDetail($event)"
           />
+        }
+
+        @if (filteredItems().length > pageSize()) {
+          <div class="pagination-row">
+            <generic-pagination
+              appAnnouncePagination
+              [noun]="'admin.aiConsumption.domainsRanking.pagination.noun' | t"
+              [page]="page()"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[10, 12, 20]"
+              [total]="filteredItems().length"
+              [navLabel]="'admin.aiConsumption.domainsRanking.pagination.nav' | t"
+              [previousLabel]="'admin.aiConsumption.domainsRanking.pagination.previous' | t"
+              [nextLabel]="'admin.aiConsumption.domainsRanking.pagination.next' | t"
+              [showingLabel]="'admin.aiConsumption.domainsRanking.pagination.showing' | t"
+              [ofLabel]="'admin.aiConsumption.domainsRanking.pagination.of' | t"
+              (pageChange)="onPageChange($event)"
+              (pageSizeChange)="onPageSizeChange($event)"
+            />
+          </div>
         }
       </app-consumption-state>
     </section>
@@ -192,6 +217,21 @@ export class DomainsRankingPageComponent {
     });
   });
 
+  /** Page size */
+  readonly pageSize = signal(10);
+
+  /** Current zero-based page (`page` in the URL), kept inside the pages the search still leaves. */
+  readonly page = computed(() => {
+    const requested = Math.max(0, parseInt(this.queryParamMap().get('page') ?? '0', 10) || 0);
+    const lastPage = Math.max(0, Math.ceil(this.filteredItems().length / this.pageSize()) - 1);
+    return Math.min(requested, lastPage);
+  });
+
+  readonly paginatedItems = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.filteredItems().slice(start, start + this.pageSize());
+  });
+
   readonly problem = computed(() => {
     const error = this.query.error();
     return error ? toConsumptionProblem(error) : null;
@@ -215,8 +255,26 @@ export class DomainsRankingPageComponent {
     }
   }
 
+  /** A new search starts again from the first page. */
   onSearchChange(term: string): void {
     this.searchTerm.set(term);
+    if (this.queryParamMap().has('page')) {
+      this.onPageChange(0);
+    }
+  }
+
+  onPageChange(page: number): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page > 0 ? String(page) : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.onPageChange(0);
   }
 
   onViewModeChange(mode: ViewMode): void {

@@ -19,21 +19,19 @@
     </div>
 
     <div class="block-title small">{{ 'profile.appearance.preview' | t }}</div>
-    <div class="sandbox" [style.border-color]="current()">
+    <div class="sandbox" [style.border-color]="shown()">
       <div class="sandbox-zones">
-        <span class="zone-btn" [style.background]="current()" [style.color]="onCurrent()">
+        <span class="zone-btn" [style.background]="shown()" [style.color]="onCurrent()">
           1. {{ 'profile.appearance.zoneButton' | t }}
         </span>
-        <span
-          class="zone-sidebar"
-          [style.border-color]="current()"
-          [style.background]="sidebarTint()"
-        >
+        <span class="zone-sidebar" [style.border-color]="shown()">
           2. {{ 'profile.appearance.zoneSidebar' | t }}
         </span>
-        <span class="zone-badge">3. {{ 'profile.appearance.zoneFocus' | t }}</span>
+        <span class="zone-badge" [style.--zone-accent]="shown()">
+          3. {{ 'profile.appearance.zoneFocus' | t }}
+        </span>
       </div>
-      <span class="hex-label" [style.color]="current()">{{ current().toUpperCase() }}</span>
+      <span class="hex-label" [style.color]="shown()">{{ shown().toUpperCase() }}</span>
     </div>
   </div>
 
