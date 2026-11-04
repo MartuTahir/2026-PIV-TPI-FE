@@ -14,6 +14,7 @@ import {
   ChatPoll,
   PinnedMessage,
   PollSnapshot,
+  ReportMarkedLine,
   SeenReadState,
   LocalChatMessage,
   MessageBlockedFeedback,
@@ -384,16 +385,76 @@ export class ChatChannelStateService {
    * reported line that stands again (the moderation cleared it) gets its reviewed mark and, like
    * one still in review or taken down, cannot be reported twice.
    */
-  private restoreReportMarks(items: readonly ChannelMessage[]): void {
-    const reported = items.filter(item => item.reported === true);
-    if (reported.length === 0) {
+  private restoreReportMarks(items: readonly ReportMarkedLine[]): void {
+    // A line moderation already looked at and let stand is closed for everyone, not only its reporter.
+    const marked = items.filter(item => item.reported === true || item.reviewed === true);
+    if (marked.length === 0) {
       return;
     }
-    this.reportedMessageIds.update(set => new Set([...set, ...reported.map(item => item.id)]));
-    const cleared = reported.filter(item => !item.moderation).map(item => item.id);
+    this.reportedMessageIds.update(set => new Set([...set, ...marked.map(item => item.id)]));
+    const cleared = marked
+      .filter(item => !item.moderation && (item.reported === true || item.reviewed === true))
+      .map(item => item.id);
     if (cleared.length > 0) {
       this.clearedReportIds.update(set => new Set([...set, ...cleared]));
     }
+  }
+
+  /** The report marks a catch-up frame carries, leaving out the ones it does not send. */
+  private marksOf(
+    broadcast: ChatLiveMessage,
+  ): Pick<ReportMarkedLine, 'moderation' | 'reported' | 'reviewed'> {
+    return {
+      ...(broadcast.moderation ? { moderation: broadcast.moderation } : {}),
+      ...(broadcast.reported ? { reported: true } : {}),
+      ...(broadcast.reviewed ? { reviewed: true } : {}),
+    };
+  }
+
+  /**
+   * A line the client already has can come again on a reconnect, carrying what happened to it while the
+   * connection was down: in review, taken down, or closed after a report. Applies that and says whether
+   * the frame had anything of the kind.
+   */
+  private applyCatchUpMarks(broadcast: ChatLiveMessage): boolean {
+    const marks = this.marksOf(broadcast);
+    if (!marks.moderation && !marks.reported && !marks.reviewed) {
+      return false;
+    }
+    if (marks.moderation) {
+      this.messages.update(list =>
+        list.map(message =>
+          message.id === broadcast.messageId
+            ? {
+                ...message,
+                text: broadcast.body,
+                ...this.moderationFragment(marks.moderation, broadcast.body),
+              }
+            : message,
+        ),
+      );
+    }
+    this.restoreReportMarks([{ id: broadcast.messageId, ...marks }]);
+    return true;
+  }
+
+  /**
+   * State of a line a report put in review or took down, as the server describes it: the text
+   * is already the in-review or removal copy.
+   */
+  private moderationFragment(
+    moderation: ReportMarkedLine['moderation'],
+    text: string,
+  ): Partial<LocalChatMessage> {
+    if (moderation === 'BLOCKED') {
+      return {
+        status: 'BLOCKED',
+        moderationStatus: 'BLOCKED',
+        conductBlock: true,
+        displayMessage: text,
+      };
+    }
+    return moderation === 'PENDING' ? { moderationStatus: 'PENDING_REVIEW' } : {};
   }
 
   /**
@@ -733,7 +794,9 @@ export class ChatChannelStateService {
         };
       }),
     );
-    if (event.moderationStatus === 'ALLOWED' && this.reportedMessageIds().has(event.messageId)) {
+    if (event.moderationStatus === 'ALLOWED') {
+      // Moderation looked at the line and let it stand: it is closed for the whole room, not only
+      // for the person who reported it.
       this.markReportCleared(event.messageId);
     }
     return true;
@@ -775,6 +838,9 @@ export class ChatChannelStateService {
 
     const existing = this.messages().find(message => message.id === broadcast.messageId);
     if (existing) {
+      if (this.applyCatchUpMarks(broadcast)) {
+        return;
+      }
       if (existing.status !== 'BLOCKED' && existing.moderationStatus !== 'BLOCKED') {
         return;
       }
@@ -824,6 +890,8 @@ export class ChatChannelStateService {
       authorId: broadcast.authorId,
       text: broadcast.body,
       status: 'DELIVERED',
+      // A line caught up on after a reconnect may already be in review or taken down.
+      ...this.moderationFragment(broadcast.moderation, broadcast.body),
       from: own ? 'me' : 'them',
       createdAt: broadcast.createdAt,
       ...(broadcast.mentions?.length ? { mentions: broadcast.mentions } : {}),
@@ -833,6 +901,7 @@ export class ChatChannelStateService {
     });
 
     this.messages.update(list => [...list, incomingMessage]);
+    this.restoreReportMarks([{ id: broadcast.messageId, ...this.marksOf(broadcast) }]);
     if (!own) {
       this.dropTyping(broadcast.authorId);
       this.scheduleReadMark();
@@ -1142,21 +1211,15 @@ export class ChatChannelStateService {
         : item.kind === 'AUDIO' && item.audio
           ? 'AUDIO'
           : null;
-    // The server already swapped the text for the in-review or removal copy of a moderated line.
-    const taken = item.moderation === 'BLOCKED';
-    const reviewing = item.moderation === 'PENDING';
     return {
       id: item.id,
       clientMessageId: item.id,
       channelId,
       authorId: item.authorId,
       text: item.content,
-      status: taken ? 'BLOCKED' : 'DELIVERED',
-      ...(taken
-        ? { moderationStatus: 'BLOCKED' as const, conductBlock: true, displayMessage: item.content }
-        : reviewing
-          ? { moderationStatus: 'PENDING_REVIEW' as const }
-          : {}),
+      status: 'DELIVERED',
+      // The server already swapped the text for the in-review or removal copy of a moderated line.
+      ...this.moderationFragment(item.moderation, item.content),
       from: item.authorId === viewerId ? 'me' : 'them',
       createdAt: item.createdAt,
       ...(item.mentions?.length ? { mentions: item.mentions } : {}),

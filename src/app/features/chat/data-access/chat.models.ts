@@ -558,6 +558,11 @@ export interface ChannelMessage {
   readonly moderation?: 'PENDING' | 'BLOCKED' | null;
   /** True when the caller reported this line, so a reload keeps it marked. */
   readonly reported?: boolean;
+  /**
+   * True when a report on this line was resolved and the line stands, so nobody can report it again
+   * and the action is hidden before a member tries.
+   */
+  readonly reviewed?: boolean;
   readonly authorId: string;
   readonly authorRole: string;
   readonly content: string;
@@ -608,7 +613,16 @@ export interface ChatLiveMessage {
   readonly citations?: readonly AgentCitation[];
   /** A teacher broadcast delivered the line; absent on older backends. */
   readonly broadcast?: boolean;
+  /** Review or takedown state of a published line; only sent when the client catches up on reconnect. */
+  readonly moderation?: 'PENDING' | 'BLOCKED' | null;
+  /** True when the viewer reported the line; only sent on a catch-up. */
+  readonly reported?: boolean;
+  /** True when a report on the line was resolved and it stands; only sent on a catch-up. */
+  readonly reviewed?: boolean;
 }
+
+/** What a line says about its reports, whether it came from the history or from a catch-up. */
+export type ReportMarkedLine = Pick<ChannelMessage, 'id' | 'moderation' | 'reported' | 'reviewed'>;
 
 /** The course @agente is preparing an answer to a message of the viewer (private feedback). */
 export interface AgentPendingFeedback {

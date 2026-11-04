@@ -807,6 +807,91 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
         expect(message.text).toBe('texto original');
         expect(service.clearedReportIds().has('m6')).toBe(true);
       });
+
+      it('closes a line moderation let stand for a member who never reported it', () => {
+        service.seedDelivered([line('m7')], 'viewer-1');
+        expect(service.reportedMessageIds().has('m7')).toBe(false);
+
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm7',
+          channelId: 'channel-101',
+          deliveryStatus: 'DELIVERED',
+          moderationStatus: 'ALLOWED',
+          displayMessage: 'texto original',
+          timestamp: '2026-10-19T14:31:00Z',
+        });
+
+        expect(service.reportedMessageIds().has('m7')).toBe(true);
+        expect(service.clearedReportIds().has('m7')).toBe(true);
+      });
+
+      it('closes after a reload a line moderation already let stand, for whoever opens the history', () => {
+        service.seedDelivered([line('m8', { reviewed: true })], 'viewer-1');
+
+        expect(service.messages()[0].status).toBe('DELIVERED');
+        expect(service.reportedMessageIds().has('m8')).toBe(true);
+        expect(service.clearedReportIds().has('m8')).toBe(true);
+      });
+
+      describe('catching up after a reconnect', () => {
+        const frame = (id: string, extra: Record<string, unknown> = {}) => ({
+          messageId: id,
+          channelId: 'channel-101',
+          authorId: 'user-offender',
+          body: 'texto original',
+          createdAt: '2026-10-19T14:00:00Z',
+          ...extra,
+        });
+
+        it('brings a missed line in review as a line in review, marked as reported when it was', () => {
+          stompMock.emitToDestination(
+            '/topic/channels/channel-101',
+            frame('c1', { body: 'Mensaje en revisión', moderation: 'PENDING', reported: true }),
+          );
+
+          const message = service.messages()[0];
+          expect(message.status).toBe('DELIVERED');
+          expect(message.moderationStatus).toBe('PENDING_REVIEW');
+          expect(message.text).toBe('Mensaje en revisión');
+          expect(service.reportedMessageIds().has('c1')).toBe(true);
+          expect(service.clearedReportIds().has('c1')).toBe(false);
+        });
+
+        it('brings a missed line that was taken down as removed for conduct', () => {
+          stompMock.emitToDestination(
+            '/topic/channels/channel-101',
+            frame('c2', { body: 'Mensaje eliminado', moderation: 'BLOCKED' }),
+          );
+
+          const message = service.messages()[0];
+          expect(message.status).toBe('BLOCKED');
+          expect(message.conductBlock).toBe(true);
+        });
+
+        it('brings a missed line moderation let stand already closed to reports', () => {
+          stompMock.emitToDestination(
+            '/topic/channels/channel-101',
+            frame('c3', { reviewed: true }),
+          );
+
+          expect(service.messages()[0].status).toBe('DELIVERED');
+          expect(service.clearedReportIds().has('c3')).toBe(true);
+        });
+
+        it('updates a line the client already had when the frame says it went into review', () => {
+          service.seedDelivered([line('c4')], 'viewer-1');
+
+          stompMock.emitToDestination(
+            '/topic/channels/channel-101',
+            frame('c4', { body: 'Mensaje en revisión', moderation: 'PENDING' }),
+          );
+
+          expect(service.messages().length).toBe(1);
+          expect(service.messages()[0].moderationStatus).toBe('PENDING_REVIEW');
+          expect(service.messages()[0].text).toBe('Mensaje en revisión');
+        });
+      });
     });
 
     it('returns false without mutating messages when handleMessageModeratedEvent receives null or non-existent messageId', () => {
