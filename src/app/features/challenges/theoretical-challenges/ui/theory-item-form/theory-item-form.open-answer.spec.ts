@@ -134,6 +134,66 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  describe('model answer', () => {
+    const MODEL_ANSWER_LABEL = 'Respuesta modelo (opcional)';
+
+    const hasModelAnswer = (fixture: ComponentFixture<TheoryItemFormComponent>): boolean =>
+      (element(fixture).textContent ?? '').includes(MODEL_ANSWER_LABEL);
+
+    it('is asked on a question made by hand, outside the folded corrector section', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+    });
+
+    it('is asked with the AI correction on and off, and in a course without AI', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(fixture.componentInstance.aiCorrection()).toBe(true);
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      expect(hasModelAnswer(render('OPEN_ANSWER', null, false))).toBe(true);
+    });
+
+    it('sends the text trimmed as the rubric of the criterion', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openRubric.set('  High-level modules depend on abstractions.  ');
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ rubric: 'High-level modules depend on abstractions.' }),
+      );
+    });
+
+    it('sends no criterion when it is left empty or blank', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+
+      form.openRubric.set('   ');
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+    });
+
+    it('does not fold a question that only has a model answer into the corrector section', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        payload: {},
+        criterion: { rubric: 'Look at the example' },
+      });
+
+      expect(fixture.componentInstance.hasCorrectorData()).toBe(false);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+      expect(element(fixture).querySelector('.open-hint')).not.toBeNull();
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(fixture.componentInstance.openRubric()).toBe('Look at the example');
+    });
+  });
+
   describe('made by AI or by an import', () => {
     it('shows the folded corrector section with the saved texts', () => {
       const fixture = render('OPEN_ANSWER', aiOpenAnswer());

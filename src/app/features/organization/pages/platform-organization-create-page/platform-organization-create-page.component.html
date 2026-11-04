@@ -96,6 +96,21 @@
       </generic-card>
 
       <generic-card class="wide" [fill]="true">
+        <section class="card-body" aria-labelledby="color-title">
+          <h2 id="color-title">{{ 'organization.platform.brand.colorTitle' | t }}</h2>
+          <app-accent-picker
+            [value]="primaryColor()"
+            (keydown.enter)="keepEnterInPicker($event)"
+            (saveColor)="pickPrimaryColor($event)"
+            (resetColor)="removePrimaryColor()"
+          />
+          @if (primaryColorErrorText(); as error) {
+            <p class="color-error" role="alert">{{ error | t }}</p>
+          }
+        </section>
+      </generic-card>
+
+      <generic-card class="wide" [fill]="true">
         <section class="card-body" aria-labelledby="allowed-domains-title">
           <h2 id="allowed-domains-title">
             {{ 'organization.platform.allowedDomainsTitle' | t }}

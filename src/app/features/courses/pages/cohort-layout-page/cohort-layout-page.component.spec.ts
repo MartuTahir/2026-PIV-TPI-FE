@@ -129,7 +129,7 @@ describe('CohortLayoutPageComponent', () => {
 
     expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
     expect(can).toHaveBeenCalledWith('readCourseContent');
-    expect(can).toHaveBeenCalledWith('configureCohortParameters');
+    expect(can).toHaveBeenCalledWith('configureCohortStreaks');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {

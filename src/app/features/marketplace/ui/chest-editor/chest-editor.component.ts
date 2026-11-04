@@ -60,7 +60,7 @@ import {
 } from '../../data-access/chest-editor-session';
 import { chestEditorWarnings } from '../../data-access/chest-editor-warnings';
 import { ChestEditorAction } from '../../data-access/chest-manage-display';
-import { chestWarningText } from '../../data-access/chest-warning.text';
+import { chestWarningTexts } from '../../data-access/chest-warning.text';
 import { toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import { ChestResponse } from '../../data-access/chest.models';
 import { publicationState } from '../../data-access/offer-publication';
@@ -276,7 +276,7 @@ export class ChestEditorComponent {
       name: item.name,
       rarity: item.rarity,
     }));
-    return warnings.map(warning => chestWarningText(warning, prizes, this.i18n));
+    return chestWarningTexts(warnings, prizes, this.i18n);
   });
 
   /** Status of the saved chest; `null` while it is new. */

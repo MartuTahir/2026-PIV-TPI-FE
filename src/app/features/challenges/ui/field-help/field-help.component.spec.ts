@@ -32,7 +32,7 @@ describe('FieldHelpComponent', () => {
   it('names the button after the field, not just "help"', async () => {
     await render('retries');
 
-    expect(button().getAttribute('aria-label')).toBe('Ayuda sobre: Reintentos permitidos');
+    expect(button().getAttribute('aria-label')).toBe('Ayuda sobre: Intentos que no consumen vidas');
   });
 
   it('opens to the left unless the screen asks for another side', async () => {
@@ -75,9 +75,9 @@ describe('FieldHelpComponent', () => {
     await fixture.whenStable();
 
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Reintentos permitidos');
+    expect(dialog.textContent).toContain('Intentos que no consumen vidas');
     const step = dialog.querySelector('.live .step')?.textContent ?? '';
-    expect(step).toContain('Cuántas veces más puede volver a intentarlo');
+    expect(step).toContain('Cuántos intentos puede hacer el alumno sin consumir una vida');
     expect(step).not.toContain('Con 0');
     expect(dialog.textContent).toContain('Paso 1 de 3');
     expect(dialog.querySelector('button[aria-label="Cerrar la ayuda"]')).not.toBeNull();
@@ -90,9 +90,9 @@ describe('FieldHelpComponent', () => {
     const steps = TestBed.inject(FieldHelpService).steps('retries');
 
     expect(steps).toEqual([
-      'Cuántas veces más puede volver a intentarlo el alumno si no aprueba en el primer intento.',
-      'Con 0, el alumno tiene una sola oportunidad.',
-      'Podés permitir hasta 4 reintentos.',
+      'Cuántos intentos puede hacer el alumno sin consumir una vida.',
+      'Con 0, ningún intento sin consumir vidas.',
+      'Podés permitir hasta 4 intentos que no consumen vidas.',
     ]);
 
     const timeLimitSteps = TestBed.inject(FieldHelpService).steps('timeLimitMinutes');

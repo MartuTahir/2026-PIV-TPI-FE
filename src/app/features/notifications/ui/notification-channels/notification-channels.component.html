@@ -100,8 +100,23 @@
             <h3 class="integration-name">{{ 'notifications.preferences.sound.eyebrow' | t }}</h3>
           </div>
         </div>
+        @if (webPreferencesFailed()) {
+          <generic-callout class="web-preferences-failed" tone="danger" density="compact">
+            <p>{{ 'notifications.preferences.sound.loadFailed' | t }}</p>
+            <generic-button
+              action
+              variant="ghost"
+              size="sm"
+              type="button"
+              (click)="loadWebPreferences()"
+            >
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         <div class="sound-rows">
           <generic-switch
+            [disabled]="webPreferencesFailed()"
             [label]="'notifications.preferences.sound.title' | t"
             [hint]="
               (isSoundEnabled()

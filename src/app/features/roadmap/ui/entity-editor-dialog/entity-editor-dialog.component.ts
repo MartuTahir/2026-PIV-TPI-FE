@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map } from 'rxjs';
@@ -60,6 +61,7 @@ import {
   validateContentFile,
 } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { RepositorySelectionPageComponent } from '../../../courses/pages/repository-selection-page/repository-selection-page.component';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
   HTML_PAGE_MAX_BYTES,
@@ -395,6 +397,7 @@ interface PublishedResource {
     MonacoEditorComponent,
     ContentPreviewComponent,
     HtmlPageFrameComponent,
+    RepositorySelectionPageComponent,
     Icon3dComponent,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
@@ -443,6 +446,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
+  /** Published GitHub repository attached to this reading, when its selection can be edited. */
+  readonly repositoryContentId = input<string | undefined>(undefined);
   /** A saved HTML or Markdown resource opens directly in its source workspace. */
   readonly openRichContentFormat = input<RichContentFormat | null>(null);
   /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
@@ -619,6 +624,10 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
+  private readonly nodeTabs = viewChild<GenericTabs>('nodeTabs');
+  private readonly repositoryEditor = viewChild(RepositorySelectionPageComponent);
+  private pendingRepositoryTab: NodeEditorTab | null = null;
+  private pendingRepositoryNodeSave = false;
   /** Edit log of the node, read the first time the history tab opens. */
   readonly editLog = signal<readonly NodeEditLogEntry[] | null>(null);
   readonly editLogFailed = signal(false);
@@ -777,12 +786,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly discardConfirmationOpen = signal(false);
 
   /** Offers every resource source when the hosting Courses section can publish it. */
-  readonly offerResourceChoice = computed(
-    () =>
-      this.kind() === 'node' &&
-      this.canAddResource() &&
-      (this.isNew() || this.contentId() === NO_MATERIAL),
-  );
+  readonly offerResourceChoice = computed(() => this.kind() === 'node' && this.canAddResource());
 
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
@@ -819,16 +823,11 @@ export class EntityEditorDialogComponent implements OnInit {
     ];
 
     const titleMissing = !this.title().trim();
-    const resourceAlreadyAssociated = this.hasAssociatedResource();
-    if (!titleMissing && !resourceAlreadyAssociated) return options;
+    if (!titleMissing) return options;
 
     return options.map(option => ({
       ...option,
       disabled: true,
-      // On a page the cards keep their size: the one-resource rule shows where a pick is attempted.
-      ...(resourceAlreadyAssociated && !this.hostedOnPage()
-        ? { disabledReason: this.i18n.t('entityEditor.singleResourceLimit') }
-        : {}),
     }));
   });
 
@@ -1231,7 +1230,52 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     const tabs = this.tabs();
     const next = tabs[this.stepIndex() + 1];
-    if (next) this.activeTab.set(next.id as NodeEditorTab);
+    if (next) this.onTabChange(next.id);
+  }
+
+  /** Saves a changed repository selection before leaving the information tab. */
+  onTabChange(id: string): void {
+    const tab = this.tabs().find(candidate => candidate.id === id);
+    if (!tab || tab.id === this.activeTab()) return;
+    const editor = this.repositoryEditor();
+    if (this.activeTab() === 'identity' && editor?.hasUnsavedChanges()) {
+      if (!editor.canSave()) {
+        this.pendingRepositoryTab = null;
+        this.pendingRepositoryNodeSave = false;
+        queueMicrotask(() => {
+          if (this.activeTab() === 'identity') this.nodeTabs()?.activeId.set('identity');
+        });
+        editor.save();
+        return;
+      }
+      this.pendingRepositoryTab = tab.id as NodeEditorTab;
+      // GenericTabs updates its model before emitting; keep its tab and panel together while saving.
+      queueMicrotask(() => {
+        if (this.activeTab() === 'identity') this.nodeTabs()?.activeId.set('identity');
+      });
+      editor.save();
+      return;
+    }
+    this.activeTab.set(tab.id as NodeEditorTab);
+  }
+
+  /** The inline repository editor has saved its selection at the pinned commit. */
+  onRepositorySaved(): void {
+    const next = this.pendingRepositoryTab;
+    this.pendingRepositoryTab = null;
+    if (next) this.activeTab.set(next);
+    if (this.pendingRepositoryNodeSave) {
+      this.pendingRepositoryNodeSave = false;
+      queueMicrotask(() => this.save());
+    }
+  }
+
+  /** Drops a deferred tab or node save when the inline repository save fails or cannot start. */
+  onRepositorySaveFailed(): void {
+    this.pendingRepositoryTab = null;
+    this.pendingRepositoryNodeSave = false;
+    this.activeTab.set('identity');
+    this.nodeTabs()?.activeId.set('identity');
   }
 
   /** Moves to the previous step; the first one has nowhere to go. */
@@ -1335,7 +1379,14 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.formBaseline.set(this.formFingerprint());
     const richContentFormat = this.openRichContentFormat();
-    if (richContentFormat) this.openHtmlEditor(richContentFormat);
+    if (richContentFormat) {
+      if (this.contentId() && this.contentId() !== NO_MATERIAL) {
+        this.editingResource.set(
+          this.visibleResources()[0] ?? { id: this.contentId(), title: this.title() },
+        );
+      }
+      this.openHtmlEditor(richContentFormat, 'edit');
+    }
   }
 
   constructor() {
@@ -1448,13 +1499,17 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Starts the selected inline resource flow without leaving the node drawer. */
   setMaterialSource(value: string | undefined): void {
     if (value !== 'new' && value !== 'link' && value !== 'video' && value !== 'html') return;
-    if (this.hasAssociatedResource()) {
-      this.materialSource.set(undefined);
-      this.resourceLimitError.set(this.i18n.t('entityEditor.singleResourceLimit'));
-      return;
-    }
     if (!this.title().trim()) return;
     this.resourceLimitError.set('');
+    // If a resource is already associated, selecting another material source prepares replacement.
+    if (this.hasAssociatedResource()) {
+      const current =
+        this.visibleResources()[0] ??
+        (this.contentId() !== NO_MATERIAL ? { id: this.contentId(), title: this.title() } : null);
+      if (current) {
+        this.replacingResource.set(current);
+      }
+    }
     // Keep the card selection in sync with the kit while its flow is open.
     // The close/cancel handlers clear it, which lets the same card emit again.
     this.autoSwitched = false;
@@ -1464,7 +1519,8 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
     if (value === 'html') {
-      this.openHtmlEditor('html');
+      this.editingResource.set(null);
+      this.openHtmlEditor('html', 'create');
       return;
     }
     if (value === 'link' || value === 'video') {
@@ -1519,20 +1575,32 @@ export class EntityEditorDialogComponent implements OnInit {
       this.onExternalUrlChange(this.url().trim());
       return;
     }
-    this.openHtmlEditor(this.richContentFormat());
+    this.editingResource.set(resource);
+    this.openHtmlEditor(this.richContentFormat(), 'edit');
   }
 
   /** Replaces the drawer body with the HTML authoring workspace, preserving the node draft. */
-  openHtmlEditor(format: RichContentFormat): void {
+  openHtmlEditor(
+    format: RichContentFormat,
+    mode: 'edit' | 'create' = this.richContentMode(),
+  ): void {
     this.htmlSaveError.set('');
     this.htmlFileError.set('');
-    this.richContentBaseline.set({ ...this.richContentSources() });
     this.richContentFormat.set(format);
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
-    const contentId = this.contentId();
+
+    if (mode === 'create') {
+      this.editingResource.set(null);
+      this.richContentSources.set({ html: '', markdown: '' });
+      this.richContentBaseline.set({ html: '', markdown: '' });
+      return;
+    }
+
+    this.richContentBaseline.set({ ...this.richContentSources() });
+    const contentId = this.editingResource()?.id ?? this.contentId();
     const service = this.courseHtmlPageService;
-    if (!contentId || !service) return;
+    if (!contentId || contentId === NO_MATERIAL || !service) return;
     this.htmlLoading.set(true);
     service
       .source(contentId)
@@ -1541,6 +1609,18 @@ export class EntityEditorDialogComponent implements OnInit {
         next: source => this.loadRichContentSource(source, format),
         error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.loadPageErrorBody')),
       });
+  }
+
+  private richContentMode(): 'edit' | 'create' {
+    if (this.replacingResource()) return 'create';
+    if (
+      (this.editingResource() !== null || this.openRichContentFormat() !== null) &&
+      this.contentId() &&
+      this.contentId() !== NO_MATERIAL
+    ) {
+      return 'edit';
+    }
+    return 'create';
   }
 
   /** Sets the syntax and publication format chosen explicitly by the teacher. */
@@ -1570,7 +1650,7 @@ export class EntityEditorDialogComponent implements OnInit {
   requestCancel(): void {
     if (this.htmlSaving() || this.saving()) return;
     if (this.htmlEditorOpen() && this.requestRichContentExit('dialog')) return;
-    if (this.formDirty()) {
+    if (this.formDirty() || this.repositoryEditor()?.hasUnsavedChanges()) {
       this.discardConfirmationOpen.set(true);
       return;
     }
@@ -1619,6 +1699,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
+    this.replacingResource.set(null);
+    this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
@@ -1664,11 +1746,17 @@ export class EntityEditorDialogComponent implements OnInit {
     this.htmlSaveError.set('');
     const title = this.title().trim();
     const source = this.richContentSource();
-    const previousContentId = this.contentId();
+    const replaced = this.replacingResource();
+    const isEdit =
+      !replaced && (this.editingResource() !== null || this.openRichContentFormat() !== null);
+    const targetContentId = isEdit
+      ? (this.editingResource()?.id ??
+        (this.contentId() !== NO_MATERIAL ? this.contentId() : undefined))
+      : undefined;
     const publication =
       this.richContentFormat() === 'markdown'
-        ? previousContentId
-          ? contentService!.replaceFile(cohortId, sectionId, previousContentId, {
+        ? targetContentId
+          ? contentService!.replaceFile(cohortId, sectionId, targetContentId, {
               type: 'FILE',
               title,
               file: new File([source], `${title}.md`, { type: 'text/markdown' }),
@@ -1682,16 +1770,31 @@ export class EntityEditorDialogComponent implements OnInit {
               },
               sectionId,
             )
-        : previousContentId
+        : targetContentId
           ? htmlService!
-              .replace(cohortId, sectionId, previousContentId, title, source)
+              .replace(cohortId, sectionId, targetContentId, title, source)
               .pipe(map(replacement => replacement.content))
           : htmlService!.publish(cohortId, sectionId, title, source);
     publication.pipe(finalize(() => this.htmlSaving.set(false))).subscribe({
       next: content => {
         this.contentId.set(content.id);
+        this.url.set('');
         this.recordPublishedResource(content.id, content.title);
         this.richContentBaseline.set({ ...this.richContentSources() });
+        if (replaced && replaced.id !== content.id) {
+          const deleteService = this.courseContentService;
+          if (deleteService) {
+            deleteService.deleteContent(replaced.id).subscribe({
+              next: () => {
+                this.publishedResources.update(list =>
+                  list.filter(item => item.id !== replaced.id),
+                );
+                this.resourceUploaded.emit(content.title);
+              },
+              error: () => undefined,
+            });
+          }
+        }
         this.closeHtmlEditor();
       },
       error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.errors.generic')),
@@ -1755,6 +1858,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.externalModalOpen.set(false);
     this.autoSwitched = false;
     this.editingResource.set(null);
+    this.replacingResource.set(null);
     this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
@@ -1826,11 +1930,24 @@ export class EntityEditorDialogComponent implements OnInit {
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
+          const replaced = this.replacingResource();
           this.contentId.set(content.id);
           // The published Courses resource is the node's single source of truth. Keeping the raw
           // URL here as well would make the roadmap save two representations of the same resource.
           this.url.set('');
           this.recordPublishedResource(content.id, content.title);
+          if (replaced && replaced.id !== content.id) {
+            service.deleteContent(replaced.id).subscribe({
+              next: () => {
+                this.publishedResources.update(list =>
+                  list.filter(item => item.id !== replaced.id),
+                );
+                this.resourceUploaded.emit(content.title);
+              },
+              error: () => undefined,
+            });
+          }
+          this.replacingResource.set(null);
           this.externalModalOpen.set(false);
           this.autoSwitched = false;
           this.clearMaterialSourceSelection();
@@ -3002,6 +3119,7 @@ export class EntityEditorDialogComponent implements OnInit {
    * nothing else: the dialog still saves with or without changes, as it always did.
    */
   readonly dirty = computed(() => {
+    if (this.repositoryEditor()?.hasUnsavedChanges()) return true;
     // A new node has nothing to compare against: everything it holds is the form it starts with.
     if (this.isNew()) return false;
     const before = this.initialValues();
@@ -3555,7 +3673,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A request is in flight (a new challenge in the Motor, an upload): saving waits for it. */
   readonly saveBlocked = computed(
-    () => this.saving() || this.challengeAuthoring() || this.uploadingResource(),
+    () =>
+      this.saving() ||
+      this.challengeAuthoring() ||
+      this.uploadingResource() ||
+      !!this.repositoryEditor()?.saving(),
   );
 
   /**
@@ -3570,6 +3692,18 @@ export class EntityEditorDialogComponent implements OnInit {
 
   save(): void {
     if (this.saveBlocked() || this.saving()) return;
+    const repositoryEditor = this.repositoryEditor();
+    if (repositoryEditor?.hasUnsavedChanges()) {
+      if (!repositoryEditor.canSave()) {
+        this.pendingRepositoryTab = null;
+        this.pendingRepositoryNodeSave = false;
+        repositoryEditor.save();
+        return;
+      }
+      this.pendingRepositoryNodeSave = true;
+      repositoryEditor.save();
+      return;
+    }
     if (!this.canSave()) {
       this.submitted.set(true);
       // A reading without material only says so once its field was left: leaving is trying.

@@ -139,6 +139,9 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
+import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
+import type { StudentChestStatus } from '../../domain/chest-game';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -254,6 +257,7 @@ function isLookupFailure(err: unknown): boolean {
     TPipe,
     MarketAccessComponent,
     ShopInteriorComponent,
+    ChestGameComponent,
     NpcDialogueComponent,
     HexNpcPromptComponent,
     GenericButton,
@@ -577,6 +581,118 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Character who hands a stretch's annexes: its keeper, or the librarian if it has none. */
   readonly reading = signal<AttachmentMarker | null>(null);
   readonly inShop = signal(false);
+  protected readonly nearRewardChest = signal(false);
+  protected readonly chestCourseId = signal<string | null>(null);
+  private chestOpener: HTMLElement | null = null;
+
+  private readonly chestGame = inject(CHEST_GAME);
+  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+
+  private async refreshChestStatus(courseId: string): Promise<void> {
+    try {
+      const status = await this.chestGame.getStatus(courseId);
+      if (!this.worldPageDestroyed && this.aid() === courseId) {
+        this.chestStatus.set(status);
+        this.scheduleChestRefresh(courseId, status);
+      }
+    } catch {
+      if (!this.worldPageDestroyed && this.aid() === courseId) {
+        this.chestStatus.set(null);
+      }
+    }
+  }
+
+  private chestRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private chestTickTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly chestFetchedAt = signal(Date.now());
+  private readonly chestNow = signal(Date.now());
+
+  /** Refetches the status when the cooldown or active window ends, and ticks the countdown while cooling down. */
+  private scheduleChestRefresh(courseId: string, status: StudentChestStatus): void {
+    clearTimeout(this.chestRefreshTimer);
+    clearInterval(this.chestTickTimer);
+    const now = Date.now();
+    this.chestFetchedAt.set(now);
+    this.chestNow.set(now);
+    if (!status.enabled) return;
+    if (status.available) {
+      if (!status.expiresAt) return;
+      const expiresMs = Date.parse(status.expiresAt);
+      if (Number.isNaN(expiresMs) || expiresMs <= now) return;
+      this.chestRefreshTimer = setTimeout(
+        () => {
+          if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+        },
+        expiresMs - now + 500,
+      );
+      return;
+    }
+    if (status.cooldownRemainingSeconds <= 0) return;
+    this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
+    this.chestRefreshTimer = setTimeout(
+      () => {
+        clearInterval(this.chestTickTimer);
+        if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+      },
+      status.cooldownRemainingSeconds * 1000 + 500,
+    );
+  }
+
+  /** True when the E key / the panel button can actually open the chest right now. */
+  protected readonly chestOpenable = computed(() => {
+    const status = this.chestStatus();
+    return (
+      this.nearRewardChest() &&
+      this.isStudentSession() &&
+      !(status && (!status.enabled || !status.available))
+    );
+  });
+
+  protected readonly formattedCooldownTime = computed(() => {
+    const status = this.chestStatus();
+    if (!status || status.cooldownRemainingSeconds <= 0) return '';
+    const elapsed = Math.floor((this.chestNow() - this.chestFetchedAt()) / 1000);
+    const totalSec = Math.max(0, status.cooldownRemainingSeconds - elapsed);
+    const hours = Math.floor(totalSec / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${Math.max(1, minutes)}m`;
+  });
+
+  protected openRewardChest(): void {
+    const status = this.chestStatus();
+    if (
+      !this.nearRewardChest() ||
+      !this.isStudentSession() ||
+      this.chestCourseId() ||
+      this.inShop() ||
+      (status && (!status.enabled || !status.available))
+    )
+      return;
+    const courseId = this.aid();
+    if (!courseId) return;
+    this.chestOpener =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.world3d.resetRewardChest();
+    this.chestCourseId.set(courseId);
+  }
+
+  protected closeRewardChest(): void {
+    this.chestCourseId.set(null);
+    const courseId = this.aid();
+    if (courseId && this.isStudentSession()) {
+      void this.refreshChestStatus(courseId);
+    }
+    const opener = this.chestOpener;
+    this.chestOpener = null;
+    if (opener?.isConnected) opener.focus();
+  }
+
+  protected celebrateChest(): void {
+    this.world3d.revealRewardChest();
+  }
 
   /** Element that opened the shop (market banner or the E key), to return focus on close. */
   private shopOpener: HTMLElement | null = null;
@@ -1161,7 +1277,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.settingsOpen() ||
       this.contentsOpen() ||
       this.nodeMenuDetail() !== null ||
-      this.emoteWheelOpen(),
+      this.emoteWheelOpen() ||
+      this.chestCourseId() !== null,
   );
 
   /** Where the wheel of emotes floats: above the character's head. */
@@ -1254,6 +1371,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
+    });
+    effect(() => {
+      const courseId = this.isStudentSession() ? this.aid() : '';
+      if (!courseId) {
+        untracked(() => this.chestStatus.set(null));
+        return;
+      }
+      void this.refreshChestStatus(courseId);
+    });
+    effect(() => {
+      const active = this.chestCourseId();
+      if (active && active !== this.aid()) {
+        this.closeRewardChest();
+      }
     });
     document.addEventListener('visibilitychange', this.onVisibility);
     if (document.visibilityState !== 'visible') this.celebrations.suspend();
@@ -1386,6 +1517,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
+    this.closeRewardChest();
+    this.nearRewardChest.set(false);
     // The ring and the camera trip belong to the world that is going away.
     this.cancelCelebrations();
     this.world3d.destroy();
@@ -1495,6 +1628,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.nearTower.set(tower);
           },
           onNearMarket: market => this.nearMarket.set(market),
+          onNearRewardChest: near => this.nearRewardChest.set(near),
           onNearPortal: portal => this.nearPortal.set(portal),
           onAtCastle: atCastle => {
             this.atCastle.set(atCastle);
@@ -1584,6 +1718,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
+    if (this.chestCourseId()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeRewardChest();
+      }
+      return;
+    }
     if (this.nodeMenuDetail()) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1610,6 +1751,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
+    if (
+      !onControl &&
+      !e.repeat &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      (e.key.toLowerCase() === 'e' || e.key === 'Enter') &&
+      this.chestOpenable() &&
+      !this.inShop() &&
+      !this.reading() &&
+      !this.challenge() &&
+      !this.talk() &&
+      !this.chestCourseId()
+    ) {
+      e.preventDefault();
+      this.openRewardChest();
+      return;
+    }
     // The unlock sign sits above every panel: Escape drops it (and the rest of the queue) first.
     if (e.key === 'Escape' && this.cancelCelebrations()) {
       e.preventDefault();
@@ -2915,6 +3074,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.stageMusic.stop();
     this.worldPageDestroyed = true;
+    clearTimeout(this.chestRefreshTimer);
+    clearInterval(this.chestTickTimer);
     this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);

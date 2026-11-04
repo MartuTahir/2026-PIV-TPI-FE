@@ -527,6 +527,9 @@ export class SectionEditorDrawerComponent implements OnInit {
       value.description !== (current.description ?? '') ||
       value.isVisible !== current.isVisible;
 
+    // Title, description and visibility live on the same row as the settings revision (its
+    // @Version), so updating them bumps it. The settings go first, with the revision this drawer
+    // read; the section update carries no precondition, so it can follow with the stale one.
     const section$ = coreChanged
       ? this.sections.updateSection(current.id, {
           title: value.title,
@@ -535,17 +538,15 @@ export class SectionEditorDrawerComponent implements OnInit {
         })
       : of(current);
 
-    section$
+    this.sections
+      .replaceSectionSettings(current.id, this.revision(), value.settings)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        concatMap(() =>
-          this.sections.replaceSectionSettings(current.id, this.revision(), value.settings).pipe(
-            map(settings => {
-              this.revision.set(settings.revision);
-              return settings;
-            }),
-          ),
-        ),
+        map(settings => {
+          this.revision.set(settings.revision);
+          return settings;
+        }),
+        concatMap(() => section$),
         concatMap(() => this.saveBiome()),
         concatMap(() => this.saveRules()),
         concatMap(() => this.saveVisibility()),
@@ -559,7 +560,12 @@ export class SectionEditorDrawerComponent implements OnInit {
           this.saved.emit();
           this.closed.emit();
         },
-        error: (error: unknown) => this.saveError.set(this.errorText(error)),
+        error: (error: unknown) => {
+          // A step after the settings may have bumped the revision: re-read it so a retry does
+          // not hit a false conflict.
+          this.settingsResource.reload();
+          this.saveError.set(this.errorText(error));
+        },
       });
   }
 

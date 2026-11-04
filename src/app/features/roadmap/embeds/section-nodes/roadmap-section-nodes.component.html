@@ -132,10 +132,11 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [iconOnly]="true"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
                   (click)="editRichContent(row, resource!.richContentFormat)"
                 >
-                  {{ 'roadmapNodes.editHtml' | t }}
+                  <generic-icon name="edit" [size]="16" />
                 </generic-button>
               }
               @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
@@ -220,6 +221,7 @@
       [isAdmin]="isAdmin()"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
+      [repositoryContentId]="e.repositoryContentId"
       [initialDifficulty]="e.difficulty"
       [difficultyOptionsInput]="courseParameters.difficultyOptions()"
       [maxRetries]="courseParameters.maxRetries()"

@@ -1247,6 +1247,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const current = this.editingNode();
     const owner = this.nodesById().get(current?.id ?? '');
     if (!current || !owner || this.editingNodeSaving()) return;
+    const dto = editedNodeFromEditor(result, current);
     this.editingNodeSaving.set(true);
     this.editingNodeError.set('');
     const fail = (): void => {
@@ -1291,7 +1292,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       else this.store.updateItemEffects(current.id, effects, saveAi, fail);
     };
     const saveRules = (): void => {
-      if (result.ruleIds === undefined) {
+      // A recovery node keeps no rules: the store removes them after the edit, so the rule the
+      // drawer still holds must not be written back.
+      if (dto.livesPolicy === 'RECOVERY' || result.ruleIds === undefined) {
         saveEffects();
         return;
       }
@@ -1312,14 +1315,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         saveRules();
       else this.store.updateAvailability(current.id, result.available, saveRules, fail);
     };
-    this.store.editActivity(
-      owner.unitId,
-      current.id,
-      editedNodeFromEditor(result, current),
-      saveAvailability,
-      failInline,
-      { inlineError: true },
-    );
+    this.store.editActivity(owner.unitId, current.id, dto, saveAvailability, failInline, {
+      inlineError: true,
+    });
   }
 
   cancelNodeDelete(): void {

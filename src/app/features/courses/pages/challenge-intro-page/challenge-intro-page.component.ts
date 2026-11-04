@@ -266,8 +266,15 @@ export class ChallengeIntroPageComponent {
     const facts: IntroFact[] = [];
     facts.push({
       key: 'attempts',
-      // A recovery node is about lives, not the normal free/paid attempt series.
-      label: t(this.livesPolicy() === 'RECOVERY' ? 'facts.lives' : 'facts.attempts'),
+      // A recovery node is about lives, and an exam counts every attempt: only a normal challenge
+      // says how many attempts do not consume a life.
+      label: t(
+        this.livesPolicy() === 'RECOVERY'
+          ? 'facts.lives'
+          : this.isExam()
+            ? 'facts.attempts'
+            : 'facts.freeAttempts',
+      ),
       value: this.attemptsValue(t),
     });
     const minutes = this.effectiveTimeLimitMinutes();
@@ -359,8 +366,8 @@ export class ChallengeIntroPageComponent {
   }
 
   /**
-   * Attempts in words. A normal challenge shows the free ones and, once they are used, that the
-   * next attempt is paid with a life. An exam keeps a hard total: it never pays with a life.
+   * Attempts in words. A normal challenge shows how many of its attempts do not consume a life;
+   * an exam keeps a hard total and never pays with a life.
    * @param t translator of the introduction keys
    * @returns the attempts fact value
    */

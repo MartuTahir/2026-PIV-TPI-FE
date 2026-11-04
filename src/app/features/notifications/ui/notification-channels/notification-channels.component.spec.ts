@@ -198,6 +198,39 @@ describe('NotificationChannelsComponent', () => {
     expect(reloads).toBe(1);
   });
 
+  describe('when the sound preferences could not be read', () => {
+    function renderFailing(): void {
+      mockWebPreferences.loadPreferences.mockReturnValue(
+        throwError(() => new Error('Network error')),
+      );
+      fixture = TestBed.createComponent(NotificationChannelsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    const notice = (): Element | null => host().querySelector('.web-preferences-failed');
+
+    it('says so, blocks the sound switch and reads them again, instead of showing defaults as saved', () => {
+      renderFailing();
+
+      expect(notice()?.textContent).toContain('No pudimos leer tus preferencias de sonido');
+      const soundSwitch = Array.from(host().querySelectorAll('.sound-rows generic-switch input'));
+      expect(soundSwitch.length).toBeGreaterThan(0);
+      expect(soundSwitch.every(input => (input as HTMLInputElement).disabled)).toBe(true);
+
+      mockWebPreferences.loadPreferences.mockReturnValue(of({}));
+      notice()?.querySelector('button')?.click();
+      fixture.detectChanges();
+
+      expect(mockWebPreferences.loadPreferences).toHaveBeenCalledTimes(3);
+      expect(notice()).toBeNull();
+    });
+
+    it('says nothing when they were read', () => {
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
     it('renders the web column as always active for each category', () => {
       const alwaysActiveCells = host().querySelectorAll('.prefs-always');

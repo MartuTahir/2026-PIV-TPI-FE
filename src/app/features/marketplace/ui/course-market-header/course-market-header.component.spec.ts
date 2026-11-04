@@ -223,6 +223,48 @@ describe('CourseMarketHeaderComponent', () => {
     });
   });
 
+  describe('wallet that could not be read', () => {
+    const retried = vi.fn();
+
+    async function renderWithAccount(failed: boolean): Promise<void> {
+      await TestBed.configureTestingModule({
+        imports: [CourseMarketHeaderComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([{ path: '**', component: BlankPageComponent }]),
+        ],
+      }).compileComponents();
+      await TestBed.inject(Router).navigateByUrl('/courses/c-1/market');
+      fixture = TestBed.createComponent(CourseMarketHeaderComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.componentRef.setInput('courseName', 'Programación IV');
+      fixture.componentRef.setInput('walletFailed', failed);
+      fixture.componentInstance.retryWallet.subscribe(retried);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      retried.mockClear();
+    });
+
+    it('says the balance could not be read and offers a retry, instead of dropping the chip', async () => {
+      await renderWithAccount(true);
+
+      expect(element().querySelector('a.wallet')).toBeNull();
+      expect(element().textContent).toContain('No pudimos leer tu saldo');
+      Array.from(element().querySelectorAll('button'))
+        .find(button => button.textContent?.includes('Reintentar'))
+        ?.click();
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing while the balance is only loading', async () => {
+      await renderWithAccount(false);
+
+      expect(element().textContent).not.toContain('No pudimos leer tu saldo');
+    });
+  });
+
   describe('section tabs', () => {
     it('uses the tab bar of the kit instead of a hand-made nav', async () => {
       await render('Programación IV');

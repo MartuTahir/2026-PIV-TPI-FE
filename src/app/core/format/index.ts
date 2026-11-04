@@ -10,6 +10,7 @@ export {
   numberSeparators,
   offsetAt,
   previousDayKey,
+  storedDayOf,
   supportedLocale,
   timePartOf,
   withSeconds,
