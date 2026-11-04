@@ -16,6 +16,7 @@ import { LanguageCatalogService } from './language-catalog.service';
 import { ChallengeType } from './practical-challenges.models';
 import {
   CompatibilityInput,
+  STANDALONE_LANGUAGE,
   StackBlockCode,
   TechnologyBlockCode,
   blockedFunctions,
@@ -131,11 +132,28 @@ export class TechnologySelectionStore {
     return id == null ? null : (this.stackOptions().find(option => option.id === id) ?? null);
   });
 
+  /**
+   * Frontend kinds this deployment publishes for the language that stands alone. C# is a standalone
+   * language, but a deployment that pins its frontends offers them like it does for Java; the
+   * catalog says which, and the pick only takes those.
+   */
+  private readonly standaloneFrontends = computed<ReadonlySet<string>>(() => {
+    const standalone = this.catalog
+      .languages()
+      .find(language => language.code === STANDALONE_LANGUAGE);
+    return new Set(
+      (standalone?.availableFrontendKinds ?? [])
+        .filter(kind => kind !== 'none')
+        .map(kind => kind.toUpperCase()),
+    );
+  });
+
   /** What the compatibility rules read: the catalog, the pick and the stack it carries. */
   private readonly compatibility = computed<CompatibilityInput>(() => ({
     options: this.options(),
     selection: this.selection(),
     chosenStack: this.chosenStack(),
+    standaloneFrontends: this.standaloneFrontends(),
   }));
 
   /**

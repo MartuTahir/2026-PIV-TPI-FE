@@ -49,6 +49,7 @@
         </button>
         <div class="option-input-wrapper">
           <generic-input
+            [ariaLabel]="'theoryForm.optionText' | t: { n: $index + 1 }"
             [placeholder]="'theoryForm.optionText' | t: { n: $index + 1 }"
             [value]="opt"
             (valueChange)="optionChanged.emit({ index: $index, value: $event })"
@@ -58,6 +59,7 @@
           <!-- A weight typed on a correct option stays fixed; "Repartir" gives them all back. -->
           <div class="weight-input-wrapper">
             <generic-input
+              [ariaLabel]="'theoryForm.optionWeight' | t: { n: $index + 1 }"
               placeholder="0"
               [value]="weight($index)"
               (valueChange)="weightChanged.emit({ index: $index, value: +$event })"

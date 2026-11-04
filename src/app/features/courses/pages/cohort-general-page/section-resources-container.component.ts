@@ -843,17 +843,13 @@ export class SectionResourcesContainerComponent {
       );
       return;
     }
-    void this.router.navigate(
-      [
-        '/courses',
-        this.courseCohortId(),
-        'general',
-        'sections',
-        this.courseSectionId(),
-        'settings',
-      ],
-      { queryParams: { tab: 'resources', returnUrl: this.router.url } },
-    );
+    void this.router.navigate(['/courses', this.courseCohortId(), 'general', 'resources', 'new'], {
+      queryParams: {
+        sectionId: this.courseSectionId(),
+        nodeDraft: true,
+        returnUrl: this.router.url,
+      },
+    });
   }
 
   /** Opens the rules of the section's roadmap unit, as its own unit head used to. */
