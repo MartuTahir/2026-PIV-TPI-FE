@@ -173,8 +173,28 @@ export class ParameterCatalogPageComponent {
     const isReadOnly = this.isReadOnly();
     const isDeprecated = Boolean(row['isDeprecated']);
     const isPlatformOnlyInOrganization = this.organizationMode() && row['scope'] === 'PLATFORM';
-    const actions = this.activeTab() === 'system' ? this.rowActions : this.courseRowActions;
-    return actions.map(item => {
+    const isOrganizationCustom = row['scope'] === 'ORGANIZATION';
+    const hasOrgMode = this.organizationMode();
+
+    if (this.activeTab() === 'system') {
+      return this.rowActions.map(item => {
+        if (isReadOnly) {
+          return { ...item, disabled: true };
+        }
+        if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
+          return { ...item, disabled: true };
+        }
+        if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+          return { ...item, disabled: true };
+        }
+        return item;
+      });
+    }
+
+    // In course tab: if scope is ORGANIZATION, show delete instead of restore.
+    // For shared parameters, show restore only if organizationMode is active; otherwise disable with tooltip.
+    const baseItems = isOrganizationCustom ? this.rowActions : this.courseRowActions;
+    return baseItems.map(item => {
       if (isReadOnly) {
         return { ...item, disabled: true };
       }
@@ -186,6 +206,15 @@ export class ParameterCatalogPageComponent {
       }
       if (isDeprecated && (item.id === 'edit' || item.id === 'delete' || item.id === 'restore')) {
         return { ...item, disabled: true };
+      }
+      if (item.id === 'restore') {
+        if (!hasOrgMode) {
+          return {
+            ...item,
+            disabled: true,
+            title: this.i18n.t('admin.backoffice.parameters.restore.noOverrideTooltip'),
+          };
+        }
       }
       return item;
     });
@@ -558,6 +587,9 @@ export class ParameterCatalogPageComponent {
     if (tabId === 'course' || tabId === 'system') {
       this.activeTab.set(tabId);
       this.page.set(0);
+      if (tabId === 'course') {
+        this.statusFilter.set('ACTIVE');
+      }
     }
   }
 
