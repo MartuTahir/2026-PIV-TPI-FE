@@ -6,6 +6,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http/http-generic.service';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -86,7 +87,21 @@ describe('KpiDashboardPageComponent', () => {
       providers: [
         i18n,
         ...extra,
-        { provide: HttpGenericService, useValue: { get: readComments } },
+        provideSystemSettingsTesting(),
+        {
+          provide: HttpGenericService,
+          useValue: {
+            get: readComments,
+            resource: vi.fn(() => ({
+              value: signal(undefined),
+              hasValue: (): boolean => false,
+              isLoading: signal(false),
+              error: signal(undefined),
+              status: signal('idle'),
+              reload: vi.fn(() => false),
+            })),
+          },
+        },
         {
           provide: KpiDashboardService,
           useValue: {
