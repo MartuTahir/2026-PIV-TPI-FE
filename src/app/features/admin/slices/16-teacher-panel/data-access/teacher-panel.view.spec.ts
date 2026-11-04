@@ -204,6 +204,28 @@ describe('toStudentRows', () => {
     expect(row.hasAccount).toBe(true);
   });
 
+  it('toStudentRows_accountWithPhoto_copiesTheAvatarUrlToTheRow', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity({ avatarUrl: 'https://storage/ana.png' })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.avatarUrl).toBe('https://storage/ana.png');
+  });
+
+  it('toStudentRows_accountWithoutPhoto_leavesTheAvatarUrlOutOfTheRow', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity()]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect('avatarUrl' in row).toBe(false);
+  });
+
   it('toStudentRows_accountMissingFromTheDirectory_saysSoWithoutShowingTheId', () => {
     // GIVEN
     const directory = identities();

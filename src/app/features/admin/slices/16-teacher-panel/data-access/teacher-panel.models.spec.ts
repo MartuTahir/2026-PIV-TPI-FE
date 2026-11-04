@@ -95,7 +95,7 @@ describe('toIdentityMap', () => {
     const map = toIdentityMap(users);
 
     // THEN
-    expect(map.get('u-1')).not.toHaveProperty('avatarUrl');
+    expect('avatarUrl' in (map.get('u-1') ?? {})).toBe(false);
   });
 
   it('toIdentityMap_answerWithAnotherIdThanTheOneAskedFor_keysByTheIdAskedFor', () => {
