@@ -1784,7 +1784,11 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     publishCatalog([JAVA, JAVASCRIPT]);
     selection().selection.set(['javascript']);
 
-    expect(draw().querySelectorAll('generic-segmented').length).toBe(1);
+    const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
+    const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
+
+    expect(picked.length).toBe(1);
+    expect(others.length).toBe(0);
   });
 
   it('leaves the control out when the pick already fills both halves', () => {
@@ -1792,7 +1796,7 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     selection().selection.set(['javascript']);
     selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
 
-    expect(draw().querySelectorAll('generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
   });
 
   beforeEach(async () => {
