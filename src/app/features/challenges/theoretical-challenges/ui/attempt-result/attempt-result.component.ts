@@ -35,18 +35,7 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
       </generic-callout>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      :host:empty {
-        display: none;
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-result.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptResultComponent {

@@ -1,0 +1,13 @@
+:host {
+  display: block;
+}
+
+.preview-page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.questions {
+  display: grid;
+  gap: var(--space-4);
+}

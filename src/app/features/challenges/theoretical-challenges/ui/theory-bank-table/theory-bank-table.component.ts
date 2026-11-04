@@ -209,30 +209,7 @@ export interface BankRowAction {
       </generic-table>
     </generic-card>
   `,
-  styles: [
-    `
-      :host,
-      generic-card,
-      generic-table {
-        display: block;
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      .nowrap-cell {
-        white-space: nowrap;
-      }
-
-      .one-line {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 1;
-        line-clamp: 1;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-      }
-    `,
-  ],
+  styleUrls: ['./theory-bank-table.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankTableComponent {
