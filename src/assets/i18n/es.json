@@ -16351,6 +16351,7 @@
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
+      "freeUnitsOne": "1 libre",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
       "saving": "Guardando tu equipamiento...",
@@ -16413,6 +16414,7 @@
     "panel": {
       "title": "Equipamiento",
       "items": "{{ count }} ítems",
+      "itemsOne": "1 ítem",
       "equipped": "Equipados",
       "nothingEquipped": "Todavía no equipaste ítems.",
       "reserved": "{{ count }} en uso en un desafío",

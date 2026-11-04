@@ -52,7 +52,10 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
           <p class="subhead">
             <span>{{ 'accounting.panel.equipped' | t }}</span>
             <span class="muted">
-              {{ 'accounting.panel.items' | t: { count: equippedCount() } }}
+              {{
+                (equippedCount() === 1 ? 'accounting.panel.itemsOne' : 'accounting.panel.items')
+                  | t: { count: equippedCount() }
+              }}
             </span>
           </p>
           <div class="compartments">

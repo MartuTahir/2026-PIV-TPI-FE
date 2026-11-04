@@ -39,7 +39,12 @@
         </generic-badge>
         <span class="muted">
           @if (from() === 'pool') {
-            {{ 'accounting.inventory.freeUnits' | t: { count: free() } }}
+            {{
+              (free() === 1
+                ? 'accounting.inventory.freeUnitsOne'
+                : 'accounting.inventory.freeUnits'
+              ) | t: { count: free() }
+            }}
           } @else {
             {{ 'accounting.inventory.inBackpack' | t }}
           }

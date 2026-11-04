@@ -16351,6 +16351,7 @@
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
+      "freeUnitsOne": "1 free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
       "saving": "Saving your equipment...",
@@ -16413,6 +16414,7 @@
     "panel": {
       "title": "Equipment",
       "items": "{{ count }} items",
+      "itemsOne": "1 item",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
       "reserved": "{{ count }} in use by a challenge",

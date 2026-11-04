@@ -132,4 +132,12 @@ describe('WalletInventoryPanelComponent', () => {
     expect(host.textContent?.match(/\d+ ítems/g)).toEqual(['3 ítems']);
     expect(host.querySelector('.subhead')?.textContent).toContain('3 ítems');
   });
+
+  it('says "1 ítem" for a single equipped unit, not "1 ítems"', () => {
+    const [one] = first.equippedItems;
+    showCourse({ ...first, equippedItems: [{ ...one, quantity: 1 }] });
+
+    expect(host.querySelector('.subhead')?.textContent).toContain('1 ítem');
+    expect(host.querySelector('.subhead')?.textContent).not.toContain('1 ítems');
+  });
 });

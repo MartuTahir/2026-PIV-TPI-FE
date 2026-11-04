@@ -81,6 +81,13 @@ describe('InventoryItemPopupComponent', () => {
     expect(host.querySelector('.scope-row .muted')?.textContent).toContain('2 libres');
   });
 
+  it('says "1 libre" for a single free unit, not "1 libres"', () => {
+    open({ from: 'pool', free: 1 });
+
+    expect(host.querySelector('.scope-row .muted')?.textContent).toContain('1 libre');
+    expect(host.querySelector('.scope-row .muted')?.textContent).not.toContain('1 libres');
+  });
+
   it('points its arrow down when it opens above the tile', () => {
     open({ from: 'pool', above: true, align: 'end' });
     const popup = host.querySelector('.popup');
