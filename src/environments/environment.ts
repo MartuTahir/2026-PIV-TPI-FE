@@ -18,4 +18,6 @@ export const environment = {
   // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
   // until the pool is validated visually.
   variantsEnabled: true,
+  // Whole course created from one JSON document (course-import). Off in production until released.
+  courseJsonImportEnabled: true,
 };

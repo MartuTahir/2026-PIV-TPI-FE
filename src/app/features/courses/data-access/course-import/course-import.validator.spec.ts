@@ -1,0 +1,721 @@
+import { describe, expect, it } from 'vitest';
+
+import { validateCourseImport } from './course-import.validator';
+import {
+  COURSE_IMPORT_LIMITS,
+  CourseImportDocument,
+  CourseImportIssue,
+} from './course-import.schema';
+
+/** A document that passes every rule; each test breaks one thing in a copy of it. */
+const VALID: CourseImportDocument = {
+  format: 'tpi.course-create/v1',
+  subject: {
+    name: 'Programacion IV',
+    shortName: 'Prog IV',
+    shortDescription: 'Desarrollo web.',
+    longDescription: 'Materia practica.',
+  },
+  cohort: {
+    displayName: 'Cohorte 2027',
+    shortDescription: 'Cursada 2027.',
+    longDescription: 'Cursada anual.',
+    startDate: '2027-03-01',
+    endDate: '2027-07-15',
+    modality: 'PRESENTIAL',
+    startTime: '19:00',
+    endTime: '22:00',
+    classroom: 'Lab 3',
+    maxStudents: 30,
+    enrollmentStartDate: '2027-01-15',
+    enrollmentDeadline: '2027-02-28',
+    color: '#1E88E5',
+    tags: ['web'],
+    visibility: 'PRIVATE',
+    gitOrganization: 'tpi-org',
+    aiEnabled: true,
+    professors: ['docente@example.edu'],
+  },
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      description: 'Fundamentos.',
+      isVisible: true,
+      sections: [
+        {
+          ref: 'u1s1',
+          name: 'Componentes',
+          isVisible: true,
+          materials: [
+            { ref: 'm1', type: 'LINK', title: 'Guia', url: 'https://angular.dev/guide' },
+            {
+              ref: 'm2',
+              type: 'VIDEO_EXTERNAL',
+              title: 'Video',
+              url: 'https://www.youtube.com/watch?v=x',
+            },
+            { ref: 'm3', type: 'GITHUB_REPO', title: 'Repo', url: 'https://github.com/org/repo' },
+          ],
+          quizzes: [
+            {
+              ref: 'c1',
+              title: 'Repaso',
+              questions: [
+                {
+                  ref: 'qz1',
+                  text: 'Cual decorador?',
+                  options: [
+                    { text: 'Component', correct: true },
+                    { text: 'Injectable', correct: false },
+                  ],
+                },
+              ],
+            },
+          ],
+          pendingFiles: [{ name: 'guia.pdf', description: 'Se sube aparte.' }],
+        },
+      ],
+      challenges: [
+        {
+          ref: 'd1',
+          type: 'THEORETICAL',
+          title: 'Teorico',
+          difficulty: 'BASIC',
+          retries: 2,
+          approvalThreshold: 60,
+          questions: [
+            {
+              ref: 'tq1',
+              type: 'MULTIPLE_CHOICE',
+              statement: 'Cual?',
+              options: [
+                { text: 'A', correct: true },
+                { text: 'B', correct: false },
+              ],
+            },
+            { ref: 'tq2', type: 'TRUE_FALSE', statement: 'Verdadero?', answer: false },
+            {
+              ref: 'tq3',
+              type: 'SHORT_ANSWER',
+              statement: 'Nombra el decorador.',
+              answer: 'Injectable',
+            },
+            { ref: 'tq4', type: 'NUMERIC', statement: 'Cuanto?', answer: 1, tolerance: 0 },
+            { ref: 'tq5', type: 'OPEN_ANSWER', statement: 'Explica.', rubric: 'Criterios.' },
+          ],
+        },
+        {
+          ref: 'd2',
+          type: 'PRACTICAL',
+          title: 'API',
+          difficulty: 'MEDIUM',
+          retries: 3,
+          approvalThreshold: 70,
+          statement: 'Implementa una API.',
+          language: 'JAVA',
+          technologies: ['java', 'h2'],
+          stack: 'spring-boot-jpa-h2',
+          frontend: null,
+          persistence: 'H2',
+        },
+      ],
+    },
+  ],
+};
+
+/** Copy of VALID with one change at a path such as `units[0].sections[0].ref`. */
+function edit(change: (doc: Record<string, unknown>) => void): CourseImportIssue[] {
+  const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
+  change(doc);
+  return validateCourseImport(doc as unknown as CourseImportDocument);
+}
+
+/** Sets (or removes, with `undefined`) the value at a dotted and indexed path. */
+function setAt(doc: Record<string, unknown>, path: string, value: unknown): void {
+  const tokens = path.match(/[^.[\]]+/g) ?? [];
+  const last = tokens.pop() ?? '';
+  let node: Record<string, unknown> = doc;
+  for (const token of tokens) node = node[token] as Record<string, unknown>;
+  if (value === undefined) delete node[last];
+  else node[last] = value;
+}
+
+/** Copy of VALID whose practical challenge (the second one) takes the given values. */
+function withPracticalFields(fields: Record<string, unknown>): CourseImportIssue[] {
+  return edit(doc => {
+    const unit = (doc['units'] as Record<string, unknown>[])[0];
+    const challenge = (unit['challenges'] as Record<string, unknown>[])[1];
+    Object.assign(challenge, fields);
+  });
+}
+
+/** Runs one change against a path of VALID. */
+function change(path: string, value: unknown): CourseImportIssue[] {
+  return edit(doc => setAt(doc, path, value));
+}
+
+function expectIssue(issues: readonly CourseImportIssue[], path: string, code: string): void {
+  expect(issues).toEqual(expect.arrayContaining([expect.objectContaining({ path, code })]));
+}
+
+function practical(index: number): Record<string, unknown> {
+  return {
+    ref: `p${index}`,
+    type: 'PRACTICAL',
+    title: `Practico ${index}`,
+    difficulty: 'BASIC',
+    retries: 0,
+    approvalThreshold: 50,
+    statement: 'Enunciado.',
+    language: 'JAVA',
+    technologies: ['java'],
+  };
+}
+
+describe('validateCourseImport', () => {
+  it('accepts a valid document', () => {
+    expect(validateCourseImport(VALID)).toEqual([]);
+  });
+
+  it('maps canonical paths through pathOf', () => {
+    const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
+    setAt(doc, 'units[0].name', 'ab');
+    const issues = validateCourseImport(doc as unknown as CourseImportDocument, path =>
+      path.replace('units', 'unidades'),
+    );
+    expectIssue(issues, 'unidades[0].name', 'TOO_SHORT');
+  });
+
+  describe('document', () => {
+    it('requires format', () => {
+      expectIssue(change('format', undefined), 'format', 'REQUIRED');
+    });
+
+    it('refuses another format', () => {
+      expectIssue(change('format', 'tpi.course-create/v2'), 'format', 'UNSUPPORTED_FORMAT');
+    });
+
+    it('requires subject', () => {
+      expectIssue(change('subject', undefined), 'subject', 'REQUIRED');
+    });
+
+    it('requires subject.name', () => {
+      expectIssue(change('subject.name', undefined), 'subject.name', 'REQUIRED');
+    });
+
+    it('requires cohort', () => {
+      expectIssue(change('cohort', undefined), 'cohort', 'REQUIRED');
+    });
+
+    it('requires units', () => {
+      expectIssue(change('units', undefined), 'units', 'REQUIRED');
+    });
+
+    it('refuses a value of the wrong type', () => {
+      expectIssue(change('cohort.tags', 'web'), 'cohort.tags', 'INVALID_TYPE');
+    });
+
+    it('refuses more than the allowed number of units', () => {
+      const units = Array.from({ length: COURSE_IMPORT_LIMITS.maxUnits + 1 }, (_, i) => ({
+        ref: `x${i}`,
+        name: 'Unidad',
+        isVisible: true,
+        sections: [],
+        challenges: [],
+      }));
+      expectIssue(change('units', units), 'units', 'LIMIT_EXCEEDED');
+    });
+
+    it('refuses more than the allowed number of challenges', () => {
+      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
+      expectIssue(change('units[0].challenges', challenges), 'units', 'LIMIT_EXCEEDED');
+    });
+  });
+
+  describe('cohort', () => {
+    it('refuses an invalid modality', () => {
+      expectIssue(change('cohort.modality', 'FOO'), 'cohort.modality', 'INVALID_ENUM');
+    });
+
+    it('refuses an invalid visibility', () => {
+      expectIssue(change('cohort.visibility', 'OPEN'), 'cohort.visibility', 'INVALID_ENUM');
+    });
+
+    it('refuses a date that is not YYYY-MM-DD', () => {
+      expectIssue(change('cohort.startDate', '01/03/2027'), 'cohort.startDate', 'INVALID_DATE');
+    });
+
+    it('refuses a date that does not exist in the calendar', () => {
+      expectIssue(change('cohort.startDate', '2027-02-30'), 'cohort.startDate', 'INVALID_DATE');
+    });
+
+    it('refuses a time that is not HH:mm', () => {
+      expectIssue(change('cohort.startTime', '7:00'), 'cohort.startTime', 'INVALID_TIME');
+    });
+
+    it('refuses an end date that is not after the start date', () => {
+      expectIssue(change('cohort.endDate', '2027-03-01'), 'cohort.endDate', 'DATE_ORDER');
+    });
+
+    it('refuses an enrollment start after the enrollment deadline', () => {
+      expectIssue(
+        change('cohort.enrollmentStartDate', '2027-03-01'),
+        'cohort.enrollmentDeadline',
+        'DATE_ORDER',
+      );
+    });
+
+    it('refuses an end time that is not after the start time', () => {
+      expectIssue(change('cohort.endTime', '19:00'), 'cohort.endTime', 'DATE_ORDER');
+    });
+
+    it('refuses a student limit below one', () => {
+      expectIssue(change('cohort.maxStudents', 0), 'cohort.maxStudents', 'OUT_OF_RANGE');
+    });
+
+    it('refuses a student limit that is not an integer', () => {
+      expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'OUT_OF_RANGE');
+    });
+
+    it('refuses a display name longer than the cohort limit', () => {
+      const issues = change('cohort.displayName', 'x'.repeat(101));
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: 'cohort.displayName',
+          code: 'TOO_LONG',
+          params: { max: 100 },
+        }),
+      ]);
+    });
+
+    it('refuses a color that is not #RRGGBB', () => {
+      expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_TYPE');
+    });
+
+    it('refuses a professor who is not an email address', () => {
+      expectIssue(
+        change('cohort.professors[0]', 'docente'),
+        'cohort.professors[0]',
+        'INVALID_TYPE',
+      );
+    });
+  });
+
+  describe('text', () => {
+    it('refuses HTML in any text field', () => {
+      expectIssue(
+        change('subject.longDescription', '<b>negrita</b>'),
+        'subject.longDescription',
+        'HTML_NOT_ALLOWED',
+      );
+    });
+
+    it('allows a plain less-than sign that is not followed by a letter', () => {
+      expect(change('subject.longDescription', 'x < 3 y 4 > 2')).toEqual([]);
+    });
+
+    it('allows generic types and comparisons written in code', () => {
+      expect(
+        change('subject.longDescription', 'Devolver List<String> o Map<K, V> cuando a<b'),
+      ).toEqual([]);
+    });
+
+    it('refuses a script tag and an HTML comment', () => {
+      expectIssue(
+        change('subject.longDescription', '<script>alert(1)</script>'),
+        'subject.longDescription',
+        'HTML_NOT_ALLOWED',
+      );
+      expectIssue(
+        change('subject.longDescription', 'texto <!-- oculto -->'),
+        'subject.longDescription',
+        'HTML_NOT_ALLOWED',
+      );
+    });
+
+    it('refuses a unit name shorter than the minimum', () => {
+      expect(change('units[0].name', 'ab')).toEqual([
+        expect.objectContaining({ path: 'units[0].name', code: 'TOO_SHORT', params: { min: 3 } }),
+      ]);
+    });
+
+    it('refuses a title longer than the limit', () => {
+      expectIssue(
+        change('units[0].challenges[0].title', 'x'.repeat(201)),
+        'units[0].challenges[0].title',
+        'TOO_LONG',
+      );
+    });
+
+    it('refuses a statement longer than the limit', () => {
+      expectIssue(
+        change('units[0].challenges[1].statement', 'x'.repeat(20001)),
+        'units[0].challenges[1].statement',
+        'TOO_LONG',
+      );
+    });
+
+    it('refuses a missing required statement', () => {
+      expectIssue(
+        change('units[0].challenges[1].statement', undefined),
+        'units[0].challenges[1].statement',
+        'REQUIRED',
+      );
+    });
+  });
+
+  describe('references', () => {
+    it('refuses a reference with characters outside the pattern', () => {
+      expectIssue(change('units[0].ref', 'u 1'), 'units[0].ref', 'INVALID_REF');
+    });
+
+    it('refuses a reference longer than 32 characters', () => {
+      expectIssue(change('units[0].ref', 'x'.repeat(33)), 'units[0].ref', 'INVALID_REF');
+    });
+
+    it('refuses a reference used twice in the document', () => {
+      expectIssue(
+        change('units[0].sections[0].ref', 'u1'),
+        'units[0].sections[0].ref',
+        'DUPLICATE_REF',
+      );
+    });
+
+    it('requires a reference on a question', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[0].ref', undefined),
+        'units[0].challenges[0].questions[0].ref',
+        'REQUIRED',
+      );
+    });
+  });
+
+  describe('materials', () => {
+    it('refuses a URL that is not http or https', () => {
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', 'ftp://example.com/x'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_URL',
+      );
+    });
+
+    it('refuses a URL that is not a URL', () => {
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', 'no es una url'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_URL',
+      );
+    });
+
+    it('refuses a GitHub repository that does not point to github.com', () => {
+      expectIssue(
+        change('units[0].sections[0].materials[2].url', 'https://gitlab.com/org/repo'),
+        'units[0].sections[0].materials[2].url',
+        'INVALID_URL',
+      );
+    });
+
+    it('refuses a material type that does not exist', () => {
+      expectIssue(
+        change('units[0].sections[0].materials[0].type', 'PDF'),
+        'units[0].sections[0].materials[0].type',
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses more materials than the document allows', () => {
+      const materials = Array.from({ length: 501 }, (_, i) => ({
+        ref: `mm${i}`,
+        type: 'LINK',
+        title: 'Enlace',
+        url: 'https://example.com',
+      }));
+      expectIssue(change('units[0].sections[0].materials', materials), 'units', 'LIMIT_EXCEEDED');
+    });
+  });
+
+  describe('quizzes', () => {
+    it('refuses a quiz question with fewer than two options', () => {
+      expectIssue(
+        change('units[0].sections[0].quizzes[0].questions[0].options', [
+          { text: 'Solo', correct: true },
+        ]),
+        'units[0].sections[0].quizzes[0].questions[0].options',
+        'REQUIRED',
+      );
+    });
+
+    it('refuses a quiz question with no correct option', () => {
+      const options = [
+        { text: 'A', correct: false },
+        { text: 'B', correct: false },
+      ];
+      expectIssue(
+        change('units[0].sections[0].quizzes[0].questions[0].options', options),
+        'units[0].sections[0].quizzes[0].questions[0].options',
+        'MISSING_CORRECT_OPTION',
+      );
+    });
+
+    it('refuses an option whose correct flag is not a boolean', () => {
+      expectIssue(
+        change('units[0].sections[0].quizzes[0].questions[0].options[0].correct', 'si'),
+        'units[0].sections[0].quizzes[0].questions[0].options[0].correct',
+        'INVALID_TYPE',
+      );
+    });
+
+    it('refuses a quiz without questions', () => {
+      expectIssue(
+        change('units[0].sections[0].quizzes[0].questions', []),
+        'units[0].sections[0].quizzes[0].questions',
+        'REQUIRED',
+      );
+    });
+  });
+
+  describe('challenges', () => {
+    it('refuses an invalid challenge type', () => {
+      expectIssue(
+        change('units[0].challenges[0].type', 'MIXTO'),
+        'units[0].challenges[0].type',
+        'INVALID_ENUM',
+      );
+    });
+
+    it('accepts a practical modality of the domain, and none', () => {
+      expect(edit(doc => setAt(doc, 'units[0].challenges[1].practicalType', 'SQL_QUERY'))).toEqual(
+        [],
+      );
+    });
+
+    it('refuses a practical modality outside the domain', () => {
+      expectIssue(
+        change('units[0].challenges[1].practicalType', 'MIXTO'),
+        'units[0].challenges[1].practicalType',
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses an invalid difficulty', () => {
+      expectIssue(
+        change('units[0].challenges[0].difficulty', 'EXTREME'),
+        'units[0].challenges[0].difficulty',
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses negative retries', () => {
+      expectIssue(
+        change('units[0].challenges[0].retries', -1),
+        'units[0].challenges[0].retries',
+        'OUT_OF_RANGE',
+      );
+    });
+
+    it('refuses an approval threshold above 100', () => {
+      expectIssue(
+        change('units[0].challenges[0].approvalThreshold', 101),
+        'units[0].challenges[0].approvalThreshold',
+        'OUT_OF_RANGE',
+      );
+    });
+
+    it('refuses a theoretical challenge without questions', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions', []),
+        'units[0].challenges[0].questions',
+        'MISSING_QUESTIONS',
+      );
+    });
+
+    it('refuses a practical challenge without a language', () => {
+      expectIssue(
+        change('units[0].challenges[1].language', undefined),
+        'units[0].challenges[1].language',
+        'REQUIRED',
+      );
+    });
+
+    it('accepts a null frontend and persistence', () => {
+      expect(change('units[0].challenges[1].persistence', null)).toEqual([]);
+    });
+
+    it('refuses more challenges than the document allows', () => {
+      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
+      expectIssue(change('units[0].challenges', challenges), 'units', 'LIMIT_EXCEEDED');
+    });
+  });
+
+  describe('theoretical questions', () => {
+    it('refuses a multiple choice question with fewer than two options', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[0].options', [{ text: 'A', correct: true }]),
+        'units[0].challenges[0].questions[0].options',
+        'REQUIRED',
+      );
+    });
+
+    it('refuses a multiple choice question with no correct option', () => {
+      const options = [
+        { text: 'A', correct: false },
+        { text: 'B', correct: false },
+      ];
+      expectIssue(
+        change('units[0].challenges[0].questions[0].options', options),
+        'units[0].challenges[0].questions[0].options',
+        'MISSING_CORRECT_OPTION',
+      );
+    });
+
+    it('refuses a true/false question whose answer is not a boolean', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[1].answer', 'true'),
+        'units[0].challenges[0].questions[1].answer',
+        'INVALID_TYPE',
+      );
+    });
+
+    it('refuses a short answer question with an empty answer', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[2].answer', ''),
+        'units[0].challenges[0].questions[2].answer',
+        'REQUIRED',
+      );
+    });
+
+    it('refuses a numeric question without a numeric answer', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[3].answer', undefined),
+        'units[0].challenges[0].questions[3].answer',
+        'REQUIRED',
+      );
+    });
+
+    it('refuses a negative tolerance', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[3].tolerance', -1),
+        'units[0].challenges[0].questions[3].tolerance',
+        'OUT_OF_RANGE',
+      );
+    });
+
+    it('refuses a rubric longer than the limit', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[4].rubric', 'x'.repeat(10001)),
+        'units[0].challenges[0].questions[4].rubric',
+        'TOO_LONG',
+      );
+    });
+  });
+
+  describe('practical catalog', () => {
+    const challenge = 'units[0].challenges[1]';
+
+    it('accepts a C# practical with the aspnet-core stack and an Angular frontend', () => {
+      expect(
+        withPracticalFields({
+          language: 'CSHARP',
+          technologies: ['csharp'],
+          stack: 'aspnet-core',
+          frontend: 'ANGULAR',
+          persistence: null,
+        }),
+      ).toEqual([]);
+    });
+
+    it('refuses a language outside the catalog', () => {
+      expectIssue(
+        withPracticalFields({ language: 'PYTHON' }),
+        `${challenge}.language`,
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses a technology outside the catalog, item by item', () => {
+      expectIssue(
+        withPracticalFields({ technologies: ['java', 'cobol'] }),
+        `${challenge}.technologies[1]`,
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses a stack outside the catalog', () => {
+      expectIssue(
+        withPracticalFields({ stack: 'spring-boot-rest' }),
+        `${challenge}.stack`,
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses a frontend and a persistence outside the catalog', () => {
+      expectIssue(
+        withPracticalFields({ frontend: 'REACT' }),
+        `${challenge}.frontend`,
+        'INVALID_ENUM',
+      );
+      expectIssue(
+        withPracticalFields({ persistence: 'POSTGRES' }),
+        `${challenge}.persistence`,
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses a practical modality outside the catalog', () => {
+      expectIssue(
+        withPracticalFields({ practicalType: 'UNKNOWN_MODALITY' }),
+        `${challenge}.practicalType`,
+        'INVALID_ENUM',
+      );
+    });
+
+    it('refuses a frontend with a language other than JAVA or CSHARP', () => {
+      expectIssue(
+        withPracticalFields({
+          language: 'SQL',
+          technologies: ['sql-query'],
+          stack: undefined,
+          frontend: 'ANGULAR',
+          persistence: null,
+        }),
+        `${challenge}.frontend`,
+        'INCOMPATIBLE_PRACTICAL_SETUP',
+      );
+    });
+
+    it('refuses a Spring Boot stack that is not JAVA with the java technology', () => {
+      const issues = withPracticalFields({ language: 'CSHARP', technologies: ['csharp'] });
+      expectIssue(issues, `${challenge}.language`, 'INCOMPATIBLE_PRACTICAL_SETUP');
+      expectIssue(issues, `${challenge}.technologies`, 'INCOMPATIBLE_PRACTICAL_SETUP');
+    });
+
+    it('refuses H2 persistence outside the spring-boot-jpa-h2 stack', () => {
+      expectIssue(
+        withPracticalFields({ stack: 'spring-boot' }),
+        `${challenge}.persistence`,
+        'INCOMPATIBLE_PRACTICAL_SETUP',
+      );
+      expectIssue(
+        withPracticalFields({
+          language: 'CSHARP',
+          technologies: ['csharp'],
+          stack: 'aspnet-core-efcore-sqlite',
+          persistence: 'H2',
+        }),
+        `${challenge}.persistence`,
+        'INCOMPATIBLE_PRACTICAL_SETUP',
+      );
+    });
+  });
+
+  describe('pending files', () => {
+    it('refuses a pending file without a name', () => {
+      expectIssue(
+        change('units[0].sections[0].pendingFiles[0].name', undefined),
+        'units[0].sections[0].pendingFiles[0].name',
+        'REQUIRED',
+      );
+    });
+  });
+});

@@ -16,4 +16,6 @@ export const environment = {
   chestCoinPrizesEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
   variantsEnabled: false,
+  // Whole course created from one JSON document (course-import). Off in production until released.
+  courseJsonImportEnabled: false,
 };
