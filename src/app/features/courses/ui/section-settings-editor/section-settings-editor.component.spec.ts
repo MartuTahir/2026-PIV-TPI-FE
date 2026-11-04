@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import {
+  DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
@@ -58,6 +59,35 @@ describe('SectionSettingsEditorComponent', () => {
     });
     expect(emitted.settings.presentation.accentColor).toBe('#FF0000');
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
+  });
+
+  it('offers the painted display style and emits it', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+
+    expect(component.displayOptions().map(option => option.value)).toEqual([
+      'CARD',
+      'BANNER',
+      'COMPACT',
+      'PAINTED',
+    ]);
+
+    component.setDisplayStyle('PAINTED');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(saved.mock.calls[0][0].settings.presentation.displayStyle).toBe('PAINTED');
+  });
+
+  it('puts the section color back to the default one', () => {
+    const component = fixture.componentInstance;
+    component.accentColor.set('#FF0000');
+    expect(component.isDefaultAccent()).toBe(false);
+
+    component.resetAccentColor();
+
+    expect(component.accentColor()).toBe(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
+    expect(component.isDefaultAccent()).toBe(true);
   });
 
   it('allows picking MARKDOWN format and emits it in settings', () => {

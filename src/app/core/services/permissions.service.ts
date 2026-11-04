@@ -71,6 +71,8 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /** Cancelling an open attempt is a compensating action of the professor or an administrator. */
+  annulAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
    * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
@@ -378,6 +380,9 @@ const RULES = {
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
+  /** Streak settings explicitly allow an organization administrator as an alternative to configure. */
+  administerCohortStreaks: ['ADMIN'],
+  configureCohortStreaks: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
@@ -476,6 +481,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The annulment endpoint also asks for the PROFESSOR/ADMIN legacy role in code.
+  'annulAttempts',
   // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
   'generateQuestions',
 ];
@@ -486,6 +493,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
  */
 const COMPOSED_CAPABILITIES: Partial<Record<Capability, readonly Capability[]>> = {
   openTeacherPanel: ['viewTeacherPanel', 'viewPlatformTeacherPanel'],
+  configureCohortStreaks: ['configureCohortParameters', 'administerCohortStreaks'],
 };
 
 /**
@@ -571,6 +579,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
     'theoretical-challenge.content.read',
     'theoretical-challenge.correction.read',

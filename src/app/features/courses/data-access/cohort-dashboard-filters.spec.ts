@@ -1,11 +1,13 @@
 import {
-  MAX_PERIOD_WEEKS,
+  MAX_PERIOD_DAYS,
   defaultDashboardFilters,
   filtersFromQuery,
   filtersToQuery,
   periodProblem,
   sameDashboardFilters,
+  upcomingStartOf,
 } from './cohort-dashboard-filters';
+import { courseAiRangeError } from './course-ai-consumption.models';
 
 /** A Tuesday: the current ISO week started on Monday 2026-10-26. */
 const TODAY = '2026-10-27';
@@ -68,7 +70,7 @@ describe('defaultDashboardFilters with the dates of the cohort', () => {
     expect(defaultDashboardFilters(TODAY, null)).toEqual(defaultDashboardFilters(TODAY));
   });
 
-  it('defaultDashboardFilters_cohortLongerThanFiftyThreeWeeks_keepsItsLastFiftyThreeWeeks', () => {
+  it('defaultDashboardFilters_cohortLongerThanTheCap_keepsItsLast366Days', () => {
     // GIVEN: still running, started almost two years ago
     const running = defaultDashboardFilters(TODAY, {
       startDate: '2025-01-10',
@@ -80,11 +82,23 @@ describe('defaultDashboardFilters with the dates of the cohort', () => {
       endDate: '2025-06-30',
     });
 
-    // THEN: the longest period Roadmap answers, ending on the last day that counts
-    expect(running).toEqual({ studentId: '', from: '2025-10-21', to: TODAY });
-    expect(finished).toEqual({ studentId: '', from: '2024-06-24', to: '2025-06-30' });
+    // THEN: the longest period every block answers, ending on the last day that counts
+    expect(running).toEqual({ studentId: '', from: '2025-10-27', to: TODAY });
+    expect(finished).toEqual({ studentId: '', from: '2024-06-30', to: '2025-06-30' });
     expect(periodProblem(running.from, running.to, TODAY)).toBeNull();
     expect(periodProblem(finished.from, finished.to, TODAY)).toBeNull();
+  });
+
+  it('defaultDashboardFilters_longCohort_isAPeriodTheAiUsageAccepts', () => {
+    // GIVEN: the case of the review, a cohort started in 2024 opened on 2026-11-03
+    const today = '2026-11-03';
+
+    // WHEN
+    const { from, to } = defaultDashboardFilters(today, { startDate: '2024-01-01', endDate: null });
+
+    // THEN: 366 days counting both ends, which LLM still answers (it refuses 366 or more between them)
+    expect({ from, to }).toEqual({ from: '2025-11-03', to: today });
+    expect(courseAiRangeError(from, to)).toBeNull();
   });
 
   it('defaultDashboardFilters_cohortNotStartedYet_isOnlyToday', () => {
@@ -114,6 +128,45 @@ describe('defaultDashboardFilters with the dates of the cohort', () => {
     expect(defaultDashboardFilters(TODAY, { startDate: 'soon', endDate: '2026-12-01' })).toEqual(
       defaultDashboardFilters(TODAY),
     );
+  });
+});
+
+describe('upcomingStartOf', () => {
+  it('upcomingStartOf_cohortStartingTomorrow_isItsFirstDay', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: '2026-10-28', endDate: '2027-03-01' })).toBe(
+      '2026-10-28',
+    );
+  });
+
+  it('upcomingStartOf_startWithATime_isItsDay', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: '2026-11-10T00:00:00Z' })).toBe('2026-11-10');
+  });
+
+  it('upcomingStartOf_cohortStartingToday_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: TODAY, endDate: '2027-03-01' })).toBeNull();
+  });
+
+  it('upcomingStartOf_cohortAlreadyStarted_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY, { startDate: '2026-03-01', endDate: '2026-07-15' })).toBeNull();
+  });
+
+  it('upcomingStartOf_withoutAReadableStart_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf(TODAY)).toBeNull();
+    expect(upcomingStartOf(TODAY, null)).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: null, endDate: '2027-03-01' })).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: '' })).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: 'soon' })).toBeNull();
+    expect(upcomingStartOf(TODAY, { startDate: '2027-02-30' })).toBeNull();
+  });
+
+  it('upcomingStartOf_unreadableToday_isNull', () => {
+    // GIVEN / WHEN / THEN
+    expect(upcomingStartOf('', { startDate: '2026-11-10' })).toBeNull();
   });
 });
 
@@ -150,19 +203,25 @@ describe('periodProblem', () => {
     expect(periodProblem('2026-11-02', '2026-10-27', TODAY)).toBe('future');
   });
 
-  it('periodProblem_exactlyFiftyThreeWeeks_isValid', () => {
-    // GIVEN: Roadmap refuses only a start before `to` minus 53 weeks
+  it('periodProblem_exactly366Days_isValid', () => {
+    // GIVEN: 366 days counting both ends, the longest the AI usage answers
     const to = '2026-10-27';
-    const from = '2025-10-21';
+    const from = '2025-10-27';
 
     // WHEN / THEN
-    expect(MAX_PERIOD_WEEKS).toBe(53);
+    expect(MAX_PERIOD_DAYS).toBe(366);
     expect(periodProblem(from, to, TODAY)).toBeNull();
+    expect(courseAiRangeError(from, to)).toBeNull();
   });
 
-  it('periodProblem_oneDayOverFiftyThreeWeeks_isTooLong', () => {
-    // GIVEN / WHEN / THEN
-    expect(periodProblem('2025-10-20', '2026-10-27', TODAY)).toBe('tooLong');
+  it('periodProblem_367Days_isTooLong', () => {
+    // GIVEN: one day more, which LLM would refuse with a 400
+    const from = '2025-10-26';
+    const to = '2026-10-27';
+
+    // WHEN / THEN
+    expect(periodProblem(from, to, TODAY)).toBe('tooLong');
+    expect(courseAiRangeError(from, to)).toBe('rangeTooLong');
   });
 
   it('periodProblem_acrossAYearChange_countsCalendarDays', () => {

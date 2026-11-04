@@ -91,12 +91,15 @@ describe('CohortDashboardFiltersComponent', () => {
     expect(description).toContain(message);
   });
 
-  it('filters_periodLongerThanFiftyThreeWeeks_isRefusedWithItsReason', () => {
+  it('filters_periodLongerThan366Days_isRefusedWithItsReason', () => {
     // GIVEN / WHEN
-    render({ studentId: '', from: '2025-01-01', to: '2026-10-27' });
+    // 367 days counting both ends: one more than the AI usage answers
+    render({ studentId: '', from: '2025-10-26', to: '2026-10-27' });
 
     // THEN
-    expect(text()).toContain('El período puede abarcar hasta 53 semanas.');
+    expect(text()).toContain(
+      'El período puede abarcar hasta 366 días, contando el de inicio y el de fin.',
+    );
   });
 
   it('filters_dateBeingTyped_waitsUntilTheFieldIsLeftToWarn', () => {
@@ -144,6 +147,31 @@ describe('CohortDashboardFiltersComponent', () => {
     expect(
       callout?.getAttribute('role') ?? callout?.querySelector('[role]')?.getAttribute('role'),
     ).not.toBe('alert');
+  });
+
+  it('filters_cohortNotStartedYet_saysWhenItStartsQuietly', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('upcomingStart', '2026-11-10');
+    render();
+
+    // THEN
+    const callout = el().querySelector('generic-callout.upcoming-start');
+    const date = TestBed.inject(RegionalFormatService).date('2026-11-10', 'UTC');
+    expect(callout?.textContent).toContain(`La cohorte empieza el ${date}.`);
+    expect(callout?.textContent).toContain('la matrícula y el equipo ya se ven');
+    expect(
+      callout?.getAttribute('role') ?? callout?.querySelector('[role]')?.getAttribute('role'),
+    ).not.toBe('alert');
+  });
+
+  it('filters_cohortAlreadyStarted_saysNothingAboutItsStart', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('upcomingStart', null);
+    render();
+
+    // THEN
+    expect(el().querySelector('generic-callout')).toBeNull();
+    expect(text()).not.toContain('La cohorte empieza');
   });
 
   it('filters_reset_emitsTheDefaultsAndIsOffWhileTheyAreShown', () => {

@@ -283,6 +283,11 @@ export interface MotorAttemptResult {
   attemptNumber: number | null;
   status: string;
   startedAt: string | null;
+  /**
+   * Time limit Motor froze on the attempt, in minutes (the node's override when it has one); null
+   * or absent without a limit. Motor does not send it yet: the summary then shows the duration alone.
+   */
+  timeLimitMinutes?: number | null;
   submittedAt: string | null;
   completedAt: string | null;
   resolutionDurationSeconds: number | null;
@@ -315,6 +320,17 @@ export interface MotorAttemptResult {
   criteria?: MotorAttemptCriterion[] | null;
   /** Revision of a rectified result; null when it was never rectified. */
   rectification?: MotorRectification | null;
+  /** Items Accounting reserved for the attempt, with their effect; absent on older backends. */
+  reservedItems?: readonly MotorReservedItem[] | null;
+  /** Item instances the closed attempt consumed; empty while open, absent on older backends. */
+  consumedItemIds?: readonly string[] | null;
+}
+
+/** One item Accounting reserved for an attempt (Motor `ReservedItemResponse`). */
+export interface MotorReservedItem {
+  itemInstanceId: string;
+  /** Effect of the item, e.g. `ABSORB_FAILURE`; null when Motor does not know it. */
+  itemEffect: string | null;
 }
 
 /** Authoritative XP award ledger returned by Motor with a completed attempt review. */

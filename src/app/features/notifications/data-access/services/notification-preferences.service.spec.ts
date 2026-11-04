@@ -123,6 +123,13 @@ describe('NotificationPreferencesService (HU2/29)', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('reads the preferences without the global toast, since the screen says the failure', () => {
+    service.loadPreferences().subscribe();
+
+    const [, options] = httpMock.get.mock.calls[0] as [string, { context: HttpContext }];
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('handles HTTP error during load gracefully', () => {
     httpMock.get.mockReturnValueOnce(throwError(() => new Error('Network error')));
 

@@ -14,6 +14,8 @@
  * Scenarios (env, read at startup):
  *   AI_MOCK_SCENARIO=ok        default, the dataset as it is
  *   AI_MOCK_SCENARIO=empty     no usage at all (empty states)
+ *   AI_MOCK_SCENARIO=many      the dataset plus a dozen more providers, keys and users, so every
+ *                              list has more than one page
  *   AI_MOCK_SCENARIO=error503  every request answers 503 dependency_unavailable (retry_after 10)
  *   AI_MOCK_SCENARIO=forbidden every request answers 403 forbidden
  *   AI_MOCK_DELAY_MS=400       latency of every answer, to see the loading states (default 400)
@@ -98,6 +100,13 @@ const parseDate = text => {
 
 const isoDate = date => date.toISOString().slice(0, 10);
 const addDays = (date, days) => new Date(date.getTime() + days * 86400000);
+
+/** Moves the dataset's `today` and its usage days forward so the last day is today (UTC). */
+function shiftDatasetToToday(dataset) {
+  const days = Math.round((parseDate(isoDate(new Date())) - parseDate(dataset.today)) / 86400000);
+  dataset.today = isoDate(addDays(parseDate(dataset.today), days));
+  for (const row of dataset.usage) row.date = isoDate(addDays(parseDate(row.date), days));
+}
 const monthStart = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 const monthEnd = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
 const isoWeekStart = date => addDays(date, -((date.getUTCDay() + 6) % 7));
@@ -118,6 +127,78 @@ const invalidParameter = parameter => new LlmProblem(422, 'invalid_parameter', {
 // ---------- the API ----------
 
 /**
+ * Adds a volume of made-up providers, keys and users to the dataset (scenario `many`), so the
+ * lists that paginate have a second page to show. Nothing here is in the shared dataset: the unit
+ * tests keep their small, exact numbers.
+ */
+function addVolume(state) {
+  const names = [
+    'Mistral',
+    'Cohere',
+    'DeepSeek',
+    'Perplexity',
+    'Together AI',
+    'Fireworks',
+    'Replicate',
+    'Hugging Face',
+    'Azure OpenAI',
+    'AWS Bedrock',
+    'Ollama',
+    'vLLM',
+  ];
+  const domains = ['tutor', 'evaluator', 'rag', 'generator', 'agent'];
+  const hex = n => n.toString(16).padStart(12, '0');
+  names.forEach((name, index) => {
+    const providerKey = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    state.provider_display_names[providerKey] = name;
+    for (const copy of index < 6 ? [1, 2] : [1]) {
+      const credentialId = `00000000-0000-4000-8000-${hex(0x200 + index * 2 + copy)}`;
+      state.credentials.push({
+        credential_id: credentialId,
+        provider_key: providerKey,
+        display_name: copy === 1 ? `${name} principal` : `${name} respaldo`,
+        scope: 'GLOBAL',
+        course_cohort_id: null,
+        funded_usd: `${10 + index * 5}.0000`,
+        consumed_before_month_usd: `${(index % 4) + 0.5}000`,
+        last_funds_update: {
+          by: '00000000-0000-4000-8000-000000000001',
+          at: `2026-09-${String(10 + index).padStart(2, '0')}T10:00:00Z`,
+        },
+      });
+      for (let day = 0; day < 8; day++) {
+        const calls = 6 + ((index * 7 + day * 3 + copy) % 25);
+        state.usage.push({
+          date: isoDate(addDays(parseDate(state.today), -day)),
+          domain: domains[(index + day) % domains.length],
+          provider_key: providerKey,
+          model: `${providerKey}-model`,
+          calls,
+          tokens_in: calls * 620,
+          tokens_out: calls * 140,
+          cost_usd: `0.${String(calls * 3 + index).padStart(4, '0')}`,
+          errors: day % 5 === 0 ? 1 : 0,
+          non_ai: false,
+          credential_id: credentialId,
+        });
+      }
+    }
+  });
+  const courses = state.courses.map(course => course.course_cohort_id);
+  for (let n = 0; n < 14; n++) {
+    state.users.push({
+      user_id: `00000000-0000-4000-8000-${hex(0x300 + n)}`,
+      course_cohort_id: courses[n % courses.length],
+      role: n % 5 === 0 ? 'PROFESSOR' : 'STUDENT',
+      allocated_usd: '2.0000',
+      consumed_usd: ((n % 4) * 0.4 + 0.1).toFixed(4),
+      calls: 20 + n * 9,
+      tokens: 9000 + n * 4100,
+    });
+  }
+}
+
+/**
  * Creates the mock API over a copy of the dataset. Writes (funds, course totals) change that copy
  * only, so they reset when the server restarts.
  *
@@ -126,6 +207,7 @@ const invalidParameter = parameter => new LlmProblem(422, 'invalid_parameter', {
  */
 export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
   const state = structuredClone(dataset);
+  if (scenario === 'many') addVolume(state);
   if (scenario === 'empty') {
     state.usage = [];
     state.users = [];
@@ -629,7 +711,11 @@ export function loadDataset() {
 export function registerAiConsumptionMock(app, { requireSession }) {
   const scenario = process.env.AI_MOCK_SCENARIO ?? 'ok';
   const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
-  const api = createAiConsumptionApi(loadDataset(), { scenario });
+  const dataset = loadDataset();
+  // AI_MOCK_LIVE_DATES=1 slides the dataset so its last day is today: the screens that open on the
+  // last days (Funcionalidades, Sistemas) show data without picking dates by hand.
+  if (process.env.AI_MOCK_LIVE_DATES === '1') shiftDatasetToToday(dataset);
+  const api = createAiConsumptionApi(dataset, { scenario });
 
   const send = (res, status, body, type = 'application/json') =>
     setTimeout(() => res.status(status).type(type).send(JSON.stringify(body)), delayMs);

@@ -84,6 +84,11 @@ export class CohortDashboardFiltersComponent {
   readonly progressLink = input<StudentProgressLink | null>(null);
   /** The link named a student who is not in the cohort, so the whole cohort is shown. */
   readonly studentNotFound = input(false);
+  /**
+   * First day of a cohort that has not started yet, `YYYY-MM-DD`; `null` once it started. Until
+   * then the period has no classes or XP, and the toolbar says so.
+   */
+  readonly upcomingStart = input<string | null>(null);
 
   readonly filtersChange = output<CohortDashboardFilters>();
   readonly retryStudents = output<void>();
@@ -141,6 +146,13 @@ export class CohortDashboardFiltersComponent {
       from: this.regionalFormat.date(from, 'UTC'),
       to: this.regionalFormat.date(to, 'UTC'),
     });
+  });
+
+  protected readonly upcomingStartText = computed<string>(() => {
+    const day = this.upcomingStart();
+    return day
+      ? this.i18n.t(`${KEYS}.upcomingStart`, { date: this.regionalFormat.date(day, 'UTC') })
+      : '';
   });
 
   /** What the numbers on screen are, for screen readers when it changes. */

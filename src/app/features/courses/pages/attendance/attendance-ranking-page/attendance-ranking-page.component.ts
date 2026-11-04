@@ -16,6 +16,7 @@ import {
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceRankingEntry } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
@@ -217,6 +218,7 @@ export class AttendanceRankingPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly cohortId = input<string>();
 
@@ -275,6 +277,6 @@ export class AttendanceRankingPageComponent {
   protected percentText(row: AttendanceRankingEntry): string {
     const percent = row.attendancePercent;
     if (percent === null || percent === undefined) return '—';
-    return `${new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(percent)} %`;
+    return `${this.regionalFormat.number(percent, '1.0-2')} %`;
   }
 }

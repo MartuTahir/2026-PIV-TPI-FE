@@ -65,6 +65,11 @@ export class CourseStudentStatsService {
     this.accounting.refresh();
   }
 
+  /** True while the XP or the lives and coins are still on their way. */
+  readonly isLoading = computed(
+    () => this.studentXpResource.isLoading() || this.accounting.userAccounting.isLoading(),
+  );
+
   /** Map of combined stats (lives, coins, XP, level) keyed by cohortId. */
   readonly statsByCourse = computed(() => {
     const accountingData = this.accounting.userAccounting.value();
