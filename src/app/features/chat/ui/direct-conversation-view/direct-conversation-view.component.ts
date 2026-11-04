@@ -183,7 +183,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 [message]="message"
                 [institutional]="institutional()"
                 [seen]="message.id === seenId()"
-                [reportable]="false"
+                [reportable]="reportable()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
                 (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
@@ -597,6 +597,8 @@ export class DirectConversationViewComponent {
   readonly unblockRequested = output<void>();
   /** Whether this room is a friend group (HU-06): it offers inviting more people and leaving. */
   readonly friendGroup = input(false);
+  /** Whether the room accepts reports: a social group or a student-teacher room, not the other directs. */
+  readonly reportable = input(false);
   /** The person asked to invite more people to the friend group. */
   readonly inviteRequested = output<void>();
   /** The person asked to leave the friend group. */

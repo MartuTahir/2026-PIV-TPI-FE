@@ -551,6 +551,13 @@ export interface ChatReplyReference {
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
+  /**
+   * State of a published line: `PENDING` while a report is in review, `BLOCKED` once it was taken
+   * down. Absent or null for a line that stands; `content` already carries the matching copy.
+   */
+  readonly moderation?: 'PENDING' | 'BLOCKED' | null;
+  /** True when the caller reported this line, so a reload keeps it marked. */
+  readonly reported?: boolean;
   readonly authorId: string;
   readonly authorRole: string;
   readonly content: string;
