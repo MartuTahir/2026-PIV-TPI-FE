@@ -18474,6 +18474,9 @@
       "edit": "Editar",
       "deleteAria": "Excluir link {{ name }}",
       "delete": "Excluir",
+      "deleteConfirmTitle": "Excluir link",
+      "deleteConfirmBody": "«{{ name }}» é removido dos links do curso.",
+      "deleteConfirmAction": "Excluir",
       "nameRequired": "Insira um nome para o link.",
       "urlRequired": "Insira um endereço URL.",
       "descriptionTooLong": "A descrição não pode exceder {{ max }} caracteres."

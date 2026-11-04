@@ -102,6 +102,44 @@ describe('CohortGeneralLinksComponent', () => {
     expect(emitted[0][0].description).toBe('Carpeta compartida');
   });
 
+  describe('deleting a link', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+
+    it('asks before deleting and removes the link only on confirm', () => {
+      fixture.componentRef.setInput('links', mockLinks);
+      fixture.detectChanges();
+
+      host().querySelector<HTMLElement>('.btn-delete-link')!.click();
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Discord Oficial');
+      expect(emitted).toEqual([]);
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([[]]);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the link when the deletion is cancelled', () => {
+      fixture.componentRef.setInput('links', mockLinks);
+      fixture.detectChanges();
+
+      host().querySelector<HTMLElement>('.btn-delete-link')!.click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it('deletes a link when delete button is triggered', () => {
     fixture.componentRef.setInput('links', mockLinks);
     fixture.detectChanges();

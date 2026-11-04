@@ -113,7 +113,7 @@
                 size="sm"
                 class="btn-delete-link"
                 [attr.aria-label]="'courses.links.deleteAria' | t: { name: link.name }"
-                (click)="deleteLink(i)"
+                (click)="askDeleteLink(i)"
               >
                 {{ 'courses.links.delete' | t }}
               </generic-button>
@@ -124,3 +124,14 @@
     </div>
   }
 </div>
+
+<generic-confirm-modal
+  [(open)]="deleteConfirmOpen"
+  [title]="'courses.links.deleteConfirmTitle' | t"
+  [message]="'courses.links.deleteConfirmBody' | t: { name: deletingName() }"
+  [confirmLabel]="'courses.links.deleteConfirmAction' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDeleteLink()"
+  (cancelled)="deletingIndex.set(null)"
+/>

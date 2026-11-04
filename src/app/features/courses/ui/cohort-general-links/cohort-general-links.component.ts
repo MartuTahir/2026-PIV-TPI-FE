@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericButton, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -16,7 +24,7 @@ export const MAX_LINK_DESCRIPTION_LENGTH = 150;
 @Component({
   selector: 'app-cohort-general-links',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericInput, TPipe],
+  imports: [GenericButton, GenericConfirmModal, GenericIcon, GenericInput, TPipe],
   templateUrl: './cohort-general-links.component.html',
   styleUrl: './cohort-general-links.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +40,12 @@ export class CohortGeneralLinksComponent {
 
   protected readonly isFormOpen = signal<boolean>(false);
   protected readonly editingIndex = signal<number | null>(null);
+  /** The link waiting for its delete confirmation, or null. */
+  protected readonly deletingIndex = signal<number | null>(null);
+  protected readonly deleteConfirmOpen = signal<boolean>(false);
+  protected readonly deletingName = computed(() =>
+    this.deletingIndex() === null ? '' : (this.links()[this.deletingIndex()!]?.name ?? ''),
+  );
 
   protected readonly formName = signal<string>('');
   protected readonly formDescription = signal<string>('');
@@ -118,6 +132,18 @@ export class CohortGeneralLinksComponent {
 
     this.linksChange.emit(currentLinks);
     this.closeForm();
+  }
+
+  askDeleteLink(index: number): void {
+    if (this.disabled() || !this.links()[index]) return;
+    this.deletingIndex.set(index);
+    this.deleteConfirmOpen.set(true);
+  }
+
+  confirmDeleteLink(): void {
+    const index = this.deletingIndex();
+    this.deletingIndex.set(null);
+    if (index !== null) this.deleteLink(index);
   }
 
   deleteLink(index: number): void {
