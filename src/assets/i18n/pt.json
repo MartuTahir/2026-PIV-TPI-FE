@@ -18289,6 +18289,12 @@
       },
       "reviewFields": "Revise os campos marcados antes de salvar.",
       "discard": "Descartar alterações",
+      "discardConfirm": {
+        "title": "Descartar as alterações?",
+        "message": "As alterações que você ainda não salvou na configuração do curso se perdem.",
+        "confirm": "Descartar alterações",
+        "cancel": "Continuar editando"
+      },
       "saveChanges": "Salvar alterações",
       "noChanges": "Não há alterações para salvar.",
       "gitLoadErrorBody": "Não sabemos se o curso já está vinculado. Tente novamente em alguns segundos."
@@ -31846,6 +31852,12 @@
       "loadError": "Não foi possível carregar pesquisas pendentes."
     },
     "respond": {
+      "leave": {
+        "title": "Sair sem enviar a enquete?",
+        "message": "As respostas que você marcou ainda não foram enviadas. Se sair agora, elas se perdem.",
+        "confirm": "Sair sem enviar",
+        "cancel": "Continuar respondendo"
+      },
       "sectionLabel": "Seção {{ n }}",
       "subtitle": "{{ subject }} • UTN FRC",
       "subtitleFallback": "Universidade Tecnológica Nacional",
