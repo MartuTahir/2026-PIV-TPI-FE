@@ -42,6 +42,21 @@ export const TOWER_MARK_MODELS_BY_STATE: Record<TowerMarkState, TowerMarkModelKe
 };
 
 /**
+ * Ids whose result is new in `next`: a node that had none, or that had another. A node that
+ * keeps its result is not new, however many times the map is sent again.
+ */
+export function changedStates(
+  previous: ReadonlyMap<string, TowerMarkState>,
+  next: ReadonlyMap<string, TowerMarkState>,
+): string[] {
+  const changed: string[] = [];
+  for (const [id, state] of next) {
+    if (previous.get(id) !== state) changed.push(id);
+  }
+  return changed;
+}
+
+/**
  * One mark unit as a share of the tile width. A tower and a chest show marks of the same size, so a
  * flag or a symbol reads the same wherever it stands; the props stand clear of the building.
  */

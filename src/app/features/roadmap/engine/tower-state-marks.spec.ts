@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TOWER_MARK_COLORS,
   TOWER_MARK_MODELS_BY_STATE,
+  changedStates,
   createTowerMark,
   fitProp,
   footprintOutline,
@@ -39,6 +40,28 @@ const STILL = {
 /** The floating symbol is the last child: props go first. */
 const signOf = (mark: { group: THREE.Group }): THREE.Group =>
   mark.group.children[mark.group.children.length - 1] as THREE.Group;
+
+describe('changedStates', () => {
+  const map = (...entries: [string, TowerMarkState][]): Map<string, TowerMarkState> =>
+    new Map(entries);
+
+  it('names a node that had no result or that had another one', () => {
+    const before = map(['a', 'passed'], ['b', 'pending']);
+    const after = map(['a', 'passed'], ['b', 'failed'], ['c', 'passed']);
+
+    expect(changedStates(before, after)).toEqual(['b', 'c']);
+  });
+
+  it('names nothing when the same results are sent again, so they do not play the entrance', () => {
+    const same = map(['a', 'passed'], ['b', 'failed']);
+
+    expect(changedStates(same, new Map(same))).toEqual([]);
+  });
+
+  it('does not name a node that lost its result', () => {
+    expect(changedStates(map(['a', 'passed']), map())).toEqual([]);
+  });
+});
 
 describe('tower state marks', () => {
   it('fits a model to the requested height and rests it on the ground', () => {

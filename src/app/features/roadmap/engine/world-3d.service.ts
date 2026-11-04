@@ -80,6 +80,7 @@ import {
   TOWER_MARK_MODELS_BY_STATE,
   HALO_SHARE,
   MARK_UNIT,
+  changedStates,
   createTowerMark,
   footprintOutline,
   tintTower,
@@ -769,6 +770,8 @@ export class World3dService {
   private nodeMarks = new Map<string, TowerMark>();
   private nodeMarkStates = new Map<string, TowerMarkState>();
   private nodeMarkGeneration = 0;
+  /** Nodes whose result changed after the island settled: their mark plays the entrance. */
+  private nodeMarksToAnimate = new Set<string>();
   /** Results that arrive before this instant belong to the load, so they appear without playing. */
   private nodeMarksSettleAt = 0;
   private clouds: THREE.Object3D[] = [];
@@ -5147,6 +5150,11 @@ export class World3dService {
    * @param states result of each node, by node id
    */
   setNodeStates(states: ReadonlyMap<string, TowerMarkState>): void {
+    // A mark is new when its result changed once the island had settled, which is decided here and
+    // not when its model arrives: a slow load must not make the old results play the entrance.
+    if (performance.now() > this.nodeMarksSettleAt) {
+      for (const id of changedStates(this.nodeMarkStates, states)) this.nodeMarksToAnimate.add(id);
+    }
     this.nodeMarkStates = new Map(states);
     void this.syncNodeMarks();
   }
@@ -5157,10 +5165,17 @@ export class World3dService {
       if (this.nodeMarkStates.get(id) === mark.state && this.nodeSpots.has(id)) continue;
       this.removeNodeMark(id, mark);
     }
+    // The models of every state in use are read together, not node by node
+    const pending = new Set<TowerMarkState>();
+    for (const [id, state] of this.nodeMarkStates) {
+      if (this.nodeSpots.has(id) && !this.nodeMarks.has(id)) pending.add(state);
+    }
+    const loaded = new Map<TowerMarkState, Promise<TowerMarkModels | null>>();
+    for (const state of pending) loaded.set(state, this.loadNodeMarkModels(state));
     for (const [id, state] of this.nodeMarkStates) {
       const spot = this.nodeSpots.get(id);
       if (!spot || this.nodeMarks.has(id)) continue;
-      const models = await this.loadNodeMarkModels(state);
+      const models = await loaded.get(state);
       const stale =
         this.isDestroyed ||
         generation !== this.nodeMarkGeneration ||
@@ -5182,7 +5197,7 @@ export class World3dService {
       const mark = createTowerMark(state, models, {
         unit,
         signHeight: spot.signY / unit,
-        animate: performance.now() > this.nodeMarksSettleAt,
+        animate: this.nodeMarksToAnimate.delete(id),
         reducedMotion: this.reducedMotion,
         halo: outline && {
           points: outline.points,
@@ -5227,6 +5242,7 @@ export class World3dService {
 
   private clearNodeMarks(): void {
     this.nodeMarkGeneration++;
+    this.nodeMarksToAnimate.clear();
     for (const [id, mark] of [...this.nodeMarks]) this.removeNodeMark(id, mark);
   }
 
