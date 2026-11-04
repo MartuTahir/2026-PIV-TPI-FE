@@ -1,23 +1,17 @@
-<generic-modal
+<generic-confirm-modal
   [open]="true"
   [title]="'roadmapNodes.turnOff.title' | t: { name: name() }"
-  size="md"
-  [closeLabel]="'common.actions.cancel' | t"
-  (openChange)="!$event && cancelled.emit()"
+  [message]="'roadmapNodes.turnOff.lead' | t"
+  [confirmLabel]="'roadmapNodes.turnOff.confirm' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmed.emit()"
+  (cancelled)="cancelled.emit()"
 >
-  <p>{{ 'roadmapNodes.turnOff.lead' | t }}</p>
   <ul class="requirers">
     @for (requirerName of requirerNames(); track $index) {
       <li>{{ requirerName }}</li>
     }
   </ul>
   <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
-  <div class="actions" footer>
-    <generic-button variant="ghost" cdkFocusInitial (click)="cancelled.emit()">
-      {{ 'common.actions.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" (click)="confirmed.emit()">
-      {{ 'roadmapNodes.turnOff.confirm' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+</generic-confirm-modal>
