@@ -276,6 +276,18 @@ describe('SectionSettingsPageComponent', () => {
       fixture.componentInstance.answerLeave(true);
       expect(await leave).toBe(true);
     });
+
+    it('does not ask again for the redirect that follows a confirmed leave', () => {
+      editor().title.set('Unidad editada');
+      fixture.detectChanges();
+
+      void fixture.componentInstance.canLeave();
+      fixture.componentInstance.answerLeave(true);
+
+      // `/courses/…` is redirected to the organization URL: a second navigation out.
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+      expect(fixture.componentInstance.confirmingLeave()).toBe(false);
+    });
   });
 
   describe('deleting a section resource', () => {

@@ -8,7 +8,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
@@ -223,7 +224,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       <!-- Leaving with changes not saved drops them: asked before any navigation (guard). -->
       <generic-confirm-modal
         destructive
-        [open]="confirmingLeave()"
+        [(open)]="confirmingLeave"
         [title]="'courses.sectionSettings.leave.title' | t"
         [message]="'courses.sectionSettings.leave.message' | t"
         [confirmLabel]="'courses.sectionSettings.leave.confirm' | t"
@@ -378,6 +379,12 @@ export class SectionSettingsPageComponent {
       : this.i18n.t('courses.sectionSettings.courseFallback');
   });
   constructor() {
+    // A leave that was allowed but ended with the page still open must ask again next time.
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationEnd || event instanceof NavigationError) {
+        this.leaveAllowed = false;
+      }
+    });
     inject(BreadcrumbService).bindPageCrumbs(() => {
       this.i18n.lang();
       const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
@@ -474,22 +481,28 @@ export class SectionSettingsPageComponent {
   /** Whether the leave confirmation is open, holding a navigation back until it is answered. */
   readonly confirmingLeave = signal(false);
   private resolveLeave: ((leave: boolean) => void) | null = null;
-  private leavingSaved = false;
+  /** Saved, or the professor confirmed leaving: the navigation out asks nothing (again). */
+  private leaveAllowed = false;
 
   /**
    * Route guard (`unsavedChangesGuard`): leaving with changes not saved asks first, whatever starts
    * the navigation (the sidebar, a breadcrumb, Back). The router waits for the answer.
+   *
+   * Once the professor confirms, the leave goes on without asking again: a link to `/courses/…`
+   * is redirected to its organization URL, which is a second navigation through this guard.
+   * A navigation that ends with the page still open (cancelled elsewhere) asks again next time.
    */
   canLeave(): boolean | Promise<boolean> {
-    if (this.leavingSaved || !this.editor()?.hasChanges()) return true;
+    if (this.leaveAllowed || !this.editor()?.hasChanges()) return true;
     this.resolveLeave?.(false);
     this.confirmingLeave.set(true);
     return new Promise(resolve => (this.resolveLeave = resolve));
   }
 
-  /** Answers the leave confirmation:  goes on with the navigation,  stays. */
+  /** Answers the leave confirmation: `true` goes on with the navigation, `false` stays. */
   answerLeave(leave: boolean): void {
     this.confirmingLeave.set(false);
+    this.leaveAllowed = leave;
     this.resolveLeave?.(leave);
     this.resolveLeave = null;
   }
@@ -527,7 +540,7 @@ export class SectionSettingsPageComponent {
         next: () => {
           this.sectionsService.invalidateListingCache();
           // Saved: the changes are kept, so going back asks nothing.
-          this.leavingSaved = true;
+          this.leaveAllowed = true;
           this.goBack();
         },
         error: (error: unknown) => this.saveError.set(settingsErrorMessage(error, this.i18n)),
