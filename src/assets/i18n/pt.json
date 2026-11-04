@@ -24577,6 +24577,7 @@
     "newTab": "em uma nova aba",
     "rulesAria": "Regras do nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
+    "notAvailable": "Indisponível: os alunos não o veem",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
     "noNodeYet": "Os alunos o veem na lista, mas não no mapa até você convertê-lo em nó",
     "resourceOnlyBadge": "Recurso sem nó",

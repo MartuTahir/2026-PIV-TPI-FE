@@ -120,6 +120,11 @@
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
+            @if (node?.available === false && !node?.challengeUnavailable) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.notAvailable' | t }}
+              </generic-badge>
+            }
           </div>
           @if (canWrite()) {
             <span class="node-actions">

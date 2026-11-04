@@ -24577,6 +24577,7 @@
     "newTab": "en una pestaña nueva",
     "rulesAria": "Reglas del nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
+    "notAvailable": "No disponible: los alumnos no lo ven",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "noNodeYet": "Los alumnos lo ven en la lista, pero no en el mapa hasta que lo conviertas en nodo",
     "resourceOnlyBadge": "Recurso sin nodo",

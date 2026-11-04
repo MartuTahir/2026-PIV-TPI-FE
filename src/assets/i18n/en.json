@@ -24577,6 +24577,7 @@
     "newTab": "in a new tab",
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
+    "notAvailable": "Not available: students do not see it",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
     "resourceOnlyBadge": "Resource without node",

@@ -1607,6 +1607,48 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.editing()).toBeNull();
   });
 
+  describe('node the teacher switched off with «Disponible»', () => {
+    /** Rewrites the first practical node of the seed the way the backend answers for it. */
+    function editFirstChallengeNode(change: Partial<Activity>): { fixture: Fixture } {
+      const target = store()
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a => (a.id === target.id ? { ...a, ...change } : a)),
+            })),
+          })),
+        ),
+      );
+      store().reload();
+      const { fixture } = firstNodeWhere(a => a.id === target.id);
+      return { fixture };
+    }
+
+    it('tells the teacher that the students do not see it, with a flag of its own', () => {
+      const { fixture } = editFirstChallengeNode({ available: false });
+
+      expect(text(fixture)).toContain('No disponible: los alumnos no lo ven');
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('.node-flag')).toHaveLength(1);
+    });
+
+    it('leaves a node whose challenge was archived to its own flag', () => {
+      const { fixture } = editFirstChallengeNode({ available: false, challengeUnavailable: true });
+
+      expect(text(fixture)).toContain('Desafío dado de baja');
+      expect(text(fixture)).not.toContain('No disponible: los alumnos no lo ven');
+    });
+  });
+
   describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
     /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
     function archiveFirstChallengeNode(): { fixture: Fixture; section: Section; node: Activity } {
