@@ -659,6 +659,7 @@
   padding: 1.75rem 1.25rem 1.25rem;
   gap: 1rem 1.5rem;
   background: var(--sign-board);
+  background-clip: padding-box;
   border-width: 60px 36px 30px;
   border-image: var(--sign-art-board) 80 48 40 48 fill / 1 stretch round;
 }

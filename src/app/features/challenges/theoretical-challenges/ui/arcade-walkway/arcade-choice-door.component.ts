@@ -12,6 +12,9 @@ export class ArcadeChoiceDoorComponent {
   readonly gapLabel = input<string | null>(null);
   /** Whether the chest spills its gold now: the coins fly out once, when it opens the first time. */
   readonly gold = input(false);
+  readonly meadow = input(false);
+  readonly desert = input(false);
+  readonly cemetery = input(false);
   /**
    * The coins of the burst: each one flies to its own side (`dx`), up to its own height
    * (`rise`) and leaves a little after the previous one (`delay`), so it reads as a spray.

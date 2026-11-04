@@ -524,6 +524,25 @@ export class ArcadeWalkwayComponent {
     return this.questions().map(question => stationOf(question, words));
   });
 
+  protected hasScenicCheckpoint(): boolean {
+    return this.art().key === 'DESERT' || this.art().key === 'CEMETERY';
+  }
+
+  /** A desert question with no door or ordering altar needs its own visible checkpoint. */
+  protected needsDesertCheckpoint(index: number): boolean {
+    return !(this.stations()[index]?.spots ?? []).some(
+      spot => spot.kind === 'door' || spot.kind === 'altar',
+    );
+  }
+
+  /** Place the visual checkpoint after the question's last existing object. */
+  protected desertCheckpointX(index: number): number {
+    const spots = this.stations()[index]?.spots ?? [];
+    const last = spots.length - 1;
+    const clearance = last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1;
+    return (last >= 0 ? this.spotX(index, last) : this.npcX(index)) + this.spotGap() * clearance;
+  }
+
   /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
   readonly carried = signal<Carried | null>(null);
 
@@ -930,9 +949,18 @@ export class ArcadeWalkwayComponent {
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
-    const spotOffsets = this.stations().map(station =>
-      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
-    );
+    const spotOffsets = this.stations().map((station, index) => {
+      const spots = station?.spots ?? [];
+      const offsets = spotOffsetsOf(spots.map(spanOfSpot), this.spotGap());
+      if (this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)) {
+        const last = spots.length - 1;
+        offsets.push(
+          (offsets[last] ?? 0) +
+            this.spotGap() * (last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1),
+        );
+      }
+      return offsets;
+    });
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
@@ -993,7 +1021,12 @@ export class ArcadeWalkwayComponent {
         const spots = stations[index]?.spots.length ?? 0;
         return {
           npcX: this.npcX(index),
-          lastX: spots > 0 ? this.spotX(index, spots - 1) : this.npcX(index),
+          lastX:
+            this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)
+              ? this.desertCheckpointX(index)
+              : spots > 0
+                ? this.spotX(index, spots - 1)
+                : this.npcX(index),
         };
       }),
       doorX: this.doorX(),
@@ -1699,6 +1732,12 @@ export class ArcadeWalkwayComponent {
     const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
       spot.kind === 'door' ? [`${index}:${k}`] : [],
     );
+    if (
+      this.hasScenicCheckpoint() &&
+      !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door')
+    ) {
+      keys.push(`${index}:checkpoint`);
+    }
     if (keys.length === 0) {
       return;
     }
@@ -1729,6 +1768,13 @@ export class ArcadeWalkwayComponent {
     });
     // The walking player opened a chest: its gold flies out now.
     this.spillGold(index);
+  }
+
+  protected desertCheckpointAnswered(index: number): boolean {
+    return (
+      this.isAnswered(this.questions()[index].itemVersionId) &&
+      !this.unopenedChests().has(`${index}:checkpoint`)
+    );
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -2913,7 +2959,7 @@ export class ArcadeWalkwayComponent {
     this.stopWalking();
     this.choiceIndex.set(index);
     // The chest spills its gold as it opens, not when the answer is confirmed.
-    this.spillGold(index);
+    if (this.art().key !== 'CEMETERY') this.spillGold(index);
   }
 
   /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
@@ -2932,6 +2978,7 @@ export class ArcadeWalkwayComponent {
       return;
     this.setChestsUnopened(index, false);
     this.answerSpot(index, undefined, spot.options[position].response);
+    if (this.art().key === 'CEMETERY') this.spillGold(index);
     this.closeChoiceSelector();
   }
 
@@ -2945,7 +2992,13 @@ export class ArcadeWalkwayComponent {
       return;
     }
     this.goldSpent.add(index);
-    this.sound.coins();
+    if (
+      this.art().key !== 'MEADOW' &&
+      this.art().key !== 'DESERT' &&
+      this.art().key !== 'CEMETERY'
+    ) {
+      this.sound.coins();
+    }
     this.goldPlaying.update(current => new Set(current).add(index));
     this.goldTimers.push(
       setTimeout(() => {
@@ -3711,11 +3764,16 @@ export class ArcadeWalkwayComponent {
               }));
             }
           }
-          this.openChestsAt(index, this.spotX(index, stopSpots[k]));
+          if (stopSpots[k] === -1 || spots[stopSpots[k]]?.kind === 'altar') {
+            this.setChestsUnopened(index, false);
+            if (this.art().key === 'CEMETERY') this.spillGold(index);
+          } else {
+            this.openChestsAt(index, stops[k]);
+          }
           this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
         },
         undefined,
-        () => this.spotX(index, stopSpots[k]),
+        () => stops[k],
       );
     };
     visit(0);
@@ -3742,10 +3800,10 @@ export class ArcadeWalkwayComponent {
   private answerStops(index: number): number[] {
     const station = this.stations()[index];
     const response = this.answers()[this.questions()[index]?.itemVersionId];
-    if (!station || this.submitted() || response === undefined) {
+    if (this.submitted() || response === undefined) {
       return [];
     }
-    const spots = station.spots;
+    const spots = station?.spots ?? [];
     const at = (spot: number): number => this.spotX(index, spot);
     const crossed: number[] = [];
     spots.forEach((spot, k) => {
@@ -3776,7 +3834,15 @@ export class ArcadeWalkwayComponent {
       }
       delivered.push(at(k));
     });
-    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered];
+    const checkpoint =
+      this.hasScenicCheckpoint() && this.isAnswered(this.questions()[index].itemVersionId)
+        ? this.needsDesertCheckpoint(index)
+          ? [this.desertCheckpointX(index)]
+          : spots.some(spot => spot.kind === 'altar')
+            ? [at(spots.findIndex(spot => spot.kind === 'altar'))]
+            : []
+        : [];
+    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered, ...checkpoint];
   }
 
   private openDialog(index: number): void {

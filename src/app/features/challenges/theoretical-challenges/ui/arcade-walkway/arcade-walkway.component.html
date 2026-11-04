@@ -162,6 +162,22 @@
         [bubbleMark]="bubbleMark(i)"
         [pop]="outcomeOf(i) !== null && !tourDone()"
       ></div>
+      @if (hasScenicCheckpoint() && needsDesertCheckpoint(i)) {
+        <div
+          arcadeChoiceDoor
+          class="door choice-door skinned"
+          [class.desert-checkpoint]="art().key === 'DESERT'"
+          [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
+          [cemetery]="art().key === 'CEMETERY'"
+          [gold]="goldPlaying().has(i)"
+          [class.desert-elevated]="levelOf(desertCheckpointX(i)) > 0"
+          [class.chosen]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.background-image]="prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')"
+          aria-hidden="true"
+        ></div>
+      }
       @for (spot of stations()[i]?.spots ?? []; track $index; let k = $index) {
         @if (spot.kind === 'door') {
           <div
@@ -169,20 +185,34 @@
             class="door choice-door"
             [class.drawn]="art().door === null && !skinned()"
             [class.skinned]="skinned()"
+            [class.meadow-checkpoint]="art().key === 'MEADOW'"
+            [class.desert-checkpoint]="art().key === 'DESERT'"
+            [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
+            [cemetery]="art().key === 'CEMETERY'"
+            [class.desert-elevated]="art().key === 'DESERT' && levelOf(spotX(i, k)) > 0"
             [class.chosen]="chestOpen(i, k, spot)"
             [gold]="goldPlaying().has(i)"
+            [meadow]="art().key === 'MEADOW'"
+            [desert]="art().key === 'DESERT'"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [letter]="autopilot() || spot.options ? null : spot.letter"
             [gapLabel]="firstOfGapLabel(i, k)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-            [style.background-image]="
-              skinned()
+            [style.--checkpoint-art]="
+              art().key === 'MEADOW' && skinned()
                 ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
-                : art().door
-                  ? 'url(' + art().door + ')'
-                  : null
+                : null
+            "
+            [style.background-image]="
+              art().key === 'MEADOW' && skinned()
+                ? null
+                : skinned()
+                  ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
+                  : art().door
+                    ? 'url(' + art().door + ')'
+                    : null
             "
           ></div>
         } @else if (spot.kind === 'plank') {
@@ -219,19 +249,39 @@
             ></div>
           }
         } @else if (spot.kind === 'altar') {
-          <div
-            arcadeCarryable
-            class="altar"
-            [class.skinned]="skinned()"
-            [skinned]="skinned()"
-            [kind]="'altar'"
-            [image]="prop('anchor')"
-            [style.background-image]="prop('anchor')"
-            [class.near]="isNear(i, k)"
-            [class.locked]="isLocked(i)"
-            [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
-            [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-          ></div>
+          @if (hasScenicCheckpoint()) {
+            <div
+              arcadeChoiceDoor
+              class="door choice-door skinned"
+              [class.desert-checkpoint]="art().key === 'DESERT'"
+              [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
+              [cemetery]="art().key === 'CEMETERY'"
+              [gold]="goldPlaying().has(i)"
+              [class.desert-elevated]="levelOf(spotX(i, k)) > 0"
+              [class.chosen]="desertCheckpointAnswered(i)"
+              [class.locked]="isLocked(i)"
+              [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.background-image]="
+                prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+              "
+              aria-hidden="true"
+            ></div>
+          } @else {
+            <div
+              arcadeCarryable
+              class="altar"
+              [class.skinned]="skinned()"
+              [skinned]="skinned()"
+              [kind]="'altar'"
+              [image]="prop('anchor')"
+              [style.background-image]="prop('anchor')"
+              [class.near]="isNear(i, k)"
+              [class.locked]="isLocked(i)"
+              [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
+              [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
+            ></div>
+          }
         } @else if (spot.kind === 'item') {
           @if (itemOnFloor(i, spot.left)) {
             <div
@@ -647,6 +697,7 @@
             [payload]="dialog.question.payload"
             [points]="dialog.question.points"
             [disabled]="disabled() || dialog.review"
+            [toggleSelected]="true"
             [reveal]="dialog.review ? keyOf(dialog.question) : undefined"
             [response]="answers()[dialog.question.itemVersionId]"
             (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"

@@ -7,6 +7,7 @@ import { AttemptSettlementStep } from '../../data-access/attempt-settlement.serv
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
+import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
@@ -1136,8 +1137,9 @@ describe('ArcadeWalkwayComponent', () => {
       expect(answered).toHaveBeenCalledTimes(2);
     });
 
-    it('spills the gold of a chest only the first time it opens, even if the pick changes in FREE', () => {
+    it('shows meadow petals only on the first interaction, even if the pick changes in FREE', () => {
       const host = renderDoors('FREE');
+      const coinSound = vi.spyOn(fixture.debugElement.injector.get(MechanicSound), 'coins');
       vi.useFakeTimers();
       try {
         standAtDoor(0, 0);
@@ -1145,18 +1147,20 @@ describe('ArcadeWalkwayComponent', () => {
         fixture.detectChanges();
 
         expect(walkway.goldPlaying().has(0)).toBe(true);
-        expect(host.querySelectorAll('.choice-door .coin').length).toBeGreaterThan(0);
+        expect(host.querySelectorAll('.choice-door .petal').length).toBeGreaterThan(0);
+        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+        expect(coinSound).not.toHaveBeenCalled();
 
         vi.advanceTimersByTime(2000);
         fixture.detectChanges();
 
-        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+        expect(host.querySelectorAll('.choice-door .petal').length).toBe(0);
 
         pickOption(0, 1);
         fixture.detectChanges();
 
         expect(walkway.goldPlaying().has(0)).toBe(false);
-        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+        expect(host.querySelectorAll('.choice-door .petal').length).toBe(0);
       } finally {
         vi.useRealTimers();
       }
@@ -1968,6 +1972,206 @@ describe('ArcadeWalkwayComponent', () => {
       expect(doors.length).toBe(1);
       expect(doors[0].style.backgroundImage).toContain('chest-closed.png');
     });
+
+    it('shows the meadow flower bud before answering and the bloom after answering', () => {
+      const pending = renderIn(multipleChoice, 'MEADOW');
+      expect(
+        pending
+          .querySelector<HTMLElement>('.choice-door')
+          ?.style.getPropertyValue('--checkpoint-art'),
+      ).toContain('flower-checkpoint-bud.png');
+
+      const answered = renderIn(multipleChoice, 'MEADOW', { 2: { selectedIndex: 1 } });
+      expect(
+        answered
+          .querySelector<HTMLElement>('.choice-door')
+          ?.style.getPropertyValue('--checkpoint-art'),
+      ).toContain('flower-checkpoint-bloom.png');
+    });
+
+    it('shows the desert obelisk before and after answering', () => {
+      const pending = renderIn(multipleChoice, 'DESERT');
+      expect(pending.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
+        'obelisk-pending.png',
+      );
+      const answered = renderIn(multipleChoice, 'DESERT', { 2: { selectedIndex: 1 } });
+      expect(answered.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
+        'obelisk-answered.png',
+      );
+    });
+
+    it('reserves a landing for the desert checkpoint after the whole bridge', () => {
+      const bridge: StudentQuestion = {
+        itemVersionId: 4,
+        statement: 'Complete',
+        type: 'MISSING_WORD',
+        points: 0,
+        payload: { text: 'Complete ___.', gaps: [{ options: ['A', 'B'] }] },
+      };
+      renderIn(bridge, 'DESERT');
+      const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      const checkpoint = geometry.desertCheckpointX(0);
+      const hole = walkway.stations()[0]!.spots.findIndex(spot => spot.kind === 'hole');
+      const bridgeEnd = walkway.spotX(0, hole) + walkway.bridgeWidth() / 2;
+      expect(checkpoint).toBeGreaterThan(bridgeEnd + walkway.spotGap() / 2);
+      const platform = walkway
+        .terrain()
+        .segments.find(segment => segment.from <= checkpoint && checkpoint < segment.to)!;
+      expect(platform.to - checkpoint).toBeGreaterThan(walkway.ladderPx());
+    });
+
+    it('visits the new desert checkpoint after replaying an answered question', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      renderIn(question, 'DESERT', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('lights a new desert checkpoint only when the replay reaches it', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'DESERT', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        setChestsUnopened: (index: number, unopened: boolean) => void;
+        enactAnswer: (index: number, then: () => void) => void;
+        autoWalkTo: (x: number, arrive: () => void) => void;
+      };
+      let arrive = vi.fn();
+      vi.spyOn(replay, 'autoWalkTo').mockImplementation((_x, callback) => {
+        arrive = vi.fn(callback);
+      });
+      replay.setChestsUnopened(0, true);
+      replay.enactAnswer(0, vi.fn());
+      fixture.detectChanges();
+      expect(host.querySelector('.desert-checkpoint')?.classList.contains('chosen')).toBe(false);
+      arrive();
+      fixture.detectChanges();
+      expect(host.querySelector('.desert-checkpoint')?.classList.contains('chosen')).toBe(true);
+    });
+
+    it('visits the desert obelisk after replaying an ordering answer', () => {
+      renderIn(ordering, 'DESERT', { 5: { orderedIndexes: [0, 1, 2, 3] } });
+      const replay = walkway as unknown as { answerStops: (index: number) => number[] };
+      const altar = walkway.stations()[0]!.spots.findIndex(spot => spot.kind === 'altar');
+      expect(replay.answerStops(0).at(-1)).toBe(walkway.spotX(0, altar));
+    });
+
+    it('uses soil for the cemetery platform body and scales down the pet', () => {
+      const cemetery = sceneArt('CEMETERY');
+      expect(cemetery.terrain?.platformFill).toContain('platform-soil.svg');
+      expect(cemetery.terrain?.platformLeft).toContain('platform-soil.svg');
+      expect(cemetery.terrain?.platformRight).toContain('platform-soil.svg');
+      expect(cemetery.petSize).toBeLessThan(28);
+    });
+
+    for (const world of ROADMAP_WORLDS) {
+      it(`allows toggling the selected answer without a clear button in ${world}`, () => {
+        const host = renderIn(multipleChoice, world, { 2: { selectedIndex: 1 } });
+        fixture.componentRef.setInput('autopilot', true);
+        walkway.openIndex.set(0);
+        fixture.detectChanges();
+        const answer = host.querySelector('app-theory-question-answer');
+        expect(answer?.textContent).not.toContain('Quitar respuesta');
+        const selected = answer?.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+        expect(selected).not.toBeNull();
+        selected?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+        );
+        fixture.detectChanges();
+        expect(answer?.textContent).not.toContain('Quitar respuesta');
+      });
+    }
+
+    it('shows the cemetery tombstone in pending and answered states', () => {
+      const pending = renderIn(multipleChoice, 'CEMETERY');
+      expect(
+        pending.querySelector<HTMLElement>('.cemetery-checkpoint')?.style.backgroundImage,
+      ).toContain('tombstone-pending.svg');
+      const answered = renderIn(multipleChoice, 'CEMETERY', { 2: { selectedIndex: 1 } });
+      expect(
+        answered.querySelector<HTMLElement>('.cemetery-checkpoint')?.style.backgroundImage,
+      ).toContain('tombstone-lit.svg');
+    });
+
+    it('visits the cemetery checkpoint after a question without an answer object', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'CEMETERY', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(host.querySelector('.cemetery-checkpoint')).not.toBeNull();
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('replaces the cemetery ordering altar with the tombstone', () => {
+      const host = renderIn(ordering, 'CEMETERY', { 5: { orderedIndexes: [0, 1, 2, 3] } });
+      const replay = walkway as unknown as { answerStops: (index: number) => number[] };
+      const altar = walkway.stations()[0]!.spots.findIndex(spot => spot.kind === 'altar');
+      expect(host.querySelector('.altar')).toBeNull();
+      expect(host.querySelector('.cemetery-checkpoint')).not.toBeNull();
+      expect(replay.answerStops(0).at(-1)).toBe(walkway.spotX(0, altar));
+    });
+
+    it('uses an obelisk in place of the ordering altar', () => {
+      const host = renderIn(ordering, 'DESERT');
+      expect(host.querySelector('.altar')).toBeNull();
+      expect(host.querySelector('.desert-checkpoint')).not.toBeNull();
+    });
+
+    it('shows a desert checkpoint for questions without an answer object', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explicá tu respuesta',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const pending = renderIn(question, 'DESERT');
+      expect(
+        pending.querySelector<HTMLElement>('.desert-checkpoint')?.style.backgroundImage,
+      ).toContain('obelisk-pending.png');
+      const answered = renderIn(question, 'DESERT', { 77: { answer: 'Texto' } });
+      expect(
+        answered.querySelector<HTMLElement>('.desert-checkpoint')?.style.backgroundImage,
+      ).toContain('obelisk-answered.png');
+    });
+
+    for (const [type, payload] of [
+      ['SHORT_ANSWER', {}],
+      ['NUMERIC', {}],
+      ['MATCHING', { left: ['A', 'B'], right: ['1', '2'] }],
+      ['MISSING_WORD', { text: 'Completa ___', gaps: [{ options: ['A', 'B'] }] }],
+      ['CLOZE', { text: 'Completa ___', blanks: [{ type: 'NUMERIC', payload: {} }] }],
+    ] as const) {
+      it(`draws a desert checkpoint for ${type}`, () => {
+        const host = renderIn(
+          { itemVersionId: 78, statement: 'Pregunta', type, points: 0, payload },
+          'DESERT',
+        );
+        expect(host.querySelector('.desert-checkpoint')).not.toBeNull();
+      });
+    }
 
     it('draws each scroll as a bottle and the altar as an anchor', () => {
       const host = renderIn(ordering, 'PIRATE_ISLAND');
