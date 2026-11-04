@@ -473,6 +473,52 @@ describe('ComposeQuizPageComponent', () => {
         );
     });
 
+    it('HU110 - drops the filter of a deleted category, or of one of its subcategories, and reloads the bank', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onCategoryChange('8');
+      TestBed.tick();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+
+      page.onCategoryDeleted([7, 8]);
+      TestBed.tick();
+
+      expect(page.bankCategory()).toBeUndefined();
+      expect(page.bankPage()).toBe(0);
+      const reads = http.match(candidate => candidate.url === bankEndpoint);
+      expect(reads.length).toBeGreaterThan(0);
+      expect(reads.every(read => !read.request.params.has('categoryId'))).toBe(true);
+      reads.forEach(read =>
+        read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+      );
+    });
+
+    it('HU110 - keeps the filter when the category deleted is another one', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onCategoryChange('9');
+      TestBed.tick();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+
+      page.onCategoryDeleted([7, 8]);
+      TestBed.tick();
+
+      expect(page.bankCategory()).toBe('9');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
     it('opens the panel of the categories from the bank drawer', () => {
       page.bankOpen.set(true);
       fixture.detectChanges();

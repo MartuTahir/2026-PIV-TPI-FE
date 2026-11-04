@@ -1416,6 +1416,20 @@ export class ComposeQuizPageComponent {
     this.openEditor({ key: null, type: null, visited: [], fieldErrors: {}, intoBank: true });
   }
 
+  /**
+   * HU110: a category was deleted from the panel, with its subcategories. A filter by any of them
+   * would ask the backend for a category that is gone: go back to every question, on the first page.
+   * @param removedIds the category deleted and its subcategories
+   */
+  onCategoryDeleted(removedIds: readonly number[]): void {
+    const filter = this.bankCategory();
+    if (filter !== undefined && removedIds.includes(Number(filter))) {
+      this.bankCategory.set(undefined);
+      this.bankPage.set(0);
+    }
+    this.bank.reload();
+  }
+
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */
   onBankSearchInput(value: string): void {
     this.bankSearchInput.set(value);

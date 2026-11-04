@@ -123,7 +123,7 @@ describe('ItemCategoriesDrawerComponent', () => {
     internals().deleteCategory();
 
     expect(categoryStub.delete).toHaveBeenCalledWith(3);
-    expect(deleted).toHaveBeenCalledWith(sql);
+    expect(deleted).toHaveBeenCalledWith([3]);
     expect(internals().status()).toContain('Sus preguntas siguen en el banco');
     expect(internals().deleting()).toBeNull();
   });
@@ -160,6 +160,18 @@ describe('ItemCategoriesDrawerComponent', () => {
     internals().createCategory('signals');
 
     expect(internals().createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
+  });
+
+  it('a deleted category tells the ids of its subcategories too, which go with it', () => {
+    categories.set([java, theory, sql]);
+    categoryStub.delete.mockReturnValue(of(undefined));
+    const deleted = vi.fn();
+    drawer.deleted.subscribe(deleted);
+    internals().deleting.set(java);
+
+    internals().deleteCategory();
+
+    expect(deleted).toHaveBeenCalledWith([1, 2]);
   });
 
   describe('subcategories', () => {

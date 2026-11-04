@@ -532,7 +532,11 @@
 </generic-drawer>
 
 <!-- HU110: the categories of the course, created and managed from the bank without leaving the quiz. -->
-<app-item-categories-drawer [(open)]="categoriesOpen" />
+<app-item-categories-drawer
+  [(open)]="categoriesOpen"
+  (renamed)="bank.reload()"
+  (deleted)="onCategoryDeleted($event)"
+/>
 
 <!--
   HU122: the question is written beside the panel of types, over the quiz that stays blurred

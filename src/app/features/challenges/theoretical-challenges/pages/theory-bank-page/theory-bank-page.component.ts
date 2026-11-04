@@ -1391,12 +1391,13 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * HU110: a category was deleted from the drawer. A filter by it would list nothing: go back to
-   * every question.
-   * @param category the category deleted
+   * HU110: a category was deleted from the drawer, with its subcategories. A filter by any of
+   * them would list nothing: go back to every question.
+   * @param removedIds the category deleted and its subcategories
    */
-  onCategoryDeleted(category: ItemCategory): void {
-    if (this.service.selectedCategory() === String(category.id)) {
+  onCategoryDeleted(removedIds: readonly number[]): void {
+    const selected = this.service.selectedCategory();
+    if (selected !== undefined && removedIds.includes(Number(selected))) {
       this.service.filterByCategory(undefined);
     }
     this.service.reload();

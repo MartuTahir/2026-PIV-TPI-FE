@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { GenericConfirmModal, GenericDrawer } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { errorCodeMessage } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -32,7 +33,13 @@ import {
  */
 @Component({
   selector: 'app-item-categories-drawer',
-  imports: [GenericConfirmModal, GenericDrawer, ItemCategoriesManagerComponent, TPipe],
+  imports: [
+    GenericConfirmModal,
+    GenericDrawer,
+    ItemCategoriesManagerComponent,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   template: `
     <generic-drawer
       side="right"
@@ -86,8 +93,11 @@ export class ItemCategoriesDrawerComponent {
 
   /** A category was renamed: the questions listed show its new name once reloaded. */
   readonly renamed = output<void>();
-  /** A category was deleted, with its subcategories: a filter by it would list nothing. */
-  readonly deleted = output<ItemCategory>();
+  /**
+   * A category was deleted, and its subcategories with it: the ids of all of them, so a screen
+   * filtering by any of them can stop (the filter would list nothing).
+   */
+  readonly deleted = output<number[]>();
 
   private readonly manager = viewChild(ItemCategoriesManagerComponent);
 
@@ -191,10 +201,17 @@ export class ItemCategoriesDrawerComponent {
     if (!category) return;
     this.deleting.set(null);
     this.busy.set(true);
+    // Read before the delete: the list reloads without them right after.
+    const removed = [
+      category.id,
+      ...this.categories()
+        .filter(candidate => candidate.parentId === category.id)
+        .map(candidate => candidate.id),
+    ];
     this.categoryService.delete(category.id).subscribe({
       next: () => {
         this.busy.set(false);
-        this.deleted.emit(category);
+        this.deleted.emit(removed);
         this.status.set(this.i18n.t('theoryBankUi.categories.deleted', { name: category.name }));
         this.manager()?.focusList();
       },

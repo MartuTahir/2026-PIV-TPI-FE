@@ -1506,7 +1506,7 @@ describe('TheoryBankPageComponent', () => {
       selectedCategory.set('8');
       const page = render();
 
-      page.onCategoryDeleted(subjects);
+      page.onCategoryDeleted([8]);
 
       expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
       expect(reload).toHaveBeenCalled();
@@ -1517,9 +1517,18 @@ describe('TheoryBankPageComponent', () => {
       const page = render();
       filterByCategory.mockClear();
 
-      page.onCategoryDeleted(subjects);
+      page.onCategoryDeleted([8]);
 
       expect(filterByCategory).not.toHaveBeenCalled();
+    });
+
+    it('a filter by a subcategory goes back to every question when its category is deleted', () => {
+      selectedCategory.set('2');
+      const page = render();
+
+      page.onCategoryDeleted([1, 2]);
+
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
       expect(reload).toHaveBeenCalled();
     });
 
