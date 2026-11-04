@@ -302,7 +302,7 @@ class MockCohortParticipantsService {
   readonly error = signal<unknown>(null);
   reloaded = false;
 
-  getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+  getAllCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return {
       value: this.mockData,
       hasValue: () => this.mockData() !== undefined,
