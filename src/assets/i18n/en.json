@@ -9917,6 +9917,7 @@
         "focusHint": "Optional. Up to {{ max }} characters.",
         "materialHint": "Choose 1 to {{ max }} documents. If you do not specify pages, the whole document is used.",
         "sending": "Sending request…",
+        "updateTemplate": "Update the text to copy",
         "generate": "Generate questions",
         "pages": "{{ count }} pages",
         "onePage": "1 page",
@@ -36193,9 +36194,15 @@
       "who": {
         "manual": "Me, by hand",
         "manualHint": "You write each conversation and its score.",
-        "ai": "Platform AI",
-        "aiHint": "It proposes conversations from the levels. You review them."
+        "platform": "Platform AI",
+        "platformHint": "The platform AI proposes the conversations. You review them.",
+        "external": "With another AI",
+        "externalHint": "You copy a text into the AI you use and paste its answer. You review it."
       },
+      "promptLabel": "What cases you want",
+      "statementLabel": "Challenge statement (optional)",
+      "generate": "Generate cases",
+      "generating": "Generating cases…",
       "notYet": "Not available yet: the server does not save new test cases for an existing rubric yet.",
       "defaultName": "Cases for {{ name }} · v{{ version }} · {{ date }}",
       "nameLabel": "Name of the cases",
