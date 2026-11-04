@@ -163,7 +163,7 @@ describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21
     const providerHeader = host.querySelector('app-provider-tokens h2');
     expect(providerHeader?.textContent?.trim()).toBe('Tokens por proveedor');
 
-    const providerRows = [...host.querySelectorAll('app-provider-tokens tbody tr')].map(
+    const providerRows = [...host.querySelectorAll('app-provider-tokens .row:not(.head)')].map(
       row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
     expect(providerRows.length).toBe(2);
@@ -178,7 +178,7 @@ describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21
     const latencyHeader = host.querySelector('app-domain-latency h2');
     expect(latencyHeader?.textContent?.trim()).toBe('Latencia por dominio (p50 / p95)');
 
-    const latencyRows = [...host.querySelectorAll('app-domain-latency tbody tr')].map(
+    const latencyRows = [...host.querySelectorAll('app-domain-latency .row:not(.head)')].map(
       row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
     expect(latencyRows.length).toBe(2);
@@ -223,13 +223,13 @@ describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21
     expect(callout?.textContent).toContain('Tutor');
 
     // AND: successful domains are still displayed without blanking the screen
-    const providerRows = [...host.querySelectorAll('app-provider-tokens tbody tr')].map(
+    const providerRows = [...host.querySelectorAll('app-provider-tokens .row:not(.head)')].map(
       row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
     expect(providerRows.length).toBe(1);
     expect(providerRows[0]).toContain('anthropic');
 
-    const latencyRows = [...host.querySelectorAll('app-domain-latency tbody tr')].map(
+    const latencyRows = [...host.querySelectorAll('app-domain-latency .row:not(.head)')].map(
       row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
     expect(latencyRows.length).toBe(1);

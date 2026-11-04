@@ -273,7 +273,7 @@ describe('CommunityPostCardComponent', () => {
     const painted = render(card()).querySelector('article')!;
 
     expect(painted.classList).toContain('has-color');
-    expect(painted.getAttribute('style')?.toLowerCase()).toContain('#3a86ff');
+    expect(painted.getAttribute('style')?.toLowerCase()).toContain('var(--category-1)');
 
     fixture.componentRef.setInput('accentColor', null);
     fixture.detectChanges();

@@ -8,6 +8,9 @@ import {
 } from '../../core/organization/organization-route.util';
 import { PermissionsService } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
+import { BadgesDataPort } from '../roadmap/data-access/badges/badges-data.port';
+import { HttpBadgesAdapter } from '../roadmap/data-access/badges-http/http-badges.adapter';
 import { DashboardPageComponent } from './pages/dashboard-page/dashboard-page.component';
 
 /**
@@ -30,5 +33,10 @@ export const backofficeHomeGuard: CanActivateFn = (_route, state) => {
 };
 
 export const DASHBOARD_ROUTES: Routes = [
-  { path: '', component: DashboardPageComponent, canActivate: [backofficeHomeGuard] },
+  {
+    path: '',
+    component: DashboardPageComponent,
+    canActivate: [backofficeHomeGuard],
+    providers: [{ provide: BadgesDataPort, useClass: HttpBadgesAdapter }, ...RANKING_PROVIDERS],
+  },
 ];

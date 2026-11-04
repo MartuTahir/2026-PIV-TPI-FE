@@ -70,7 +70,10 @@ import {
   ActivationModalComponent,
   ActivationPhase,
 } from '../../ui/activation-modal/activation-modal.component';
-import { NewCasesModalComponent } from '../../ui/new-cases-modal/new-cases-modal.component';
+import {
+  CasesAuthor,
+  NewCasesModalComponent,
+} from '../../ui/new-cases-modal/new-cases-modal.component';
 import {
   RunDetail,
   RunDetailDrawerComponent,
@@ -257,11 +260,11 @@ export class LaunchCalibrationPageComponent {
       });
   }
 
-  /** P3: the new test cases of the chosen rubric are written by hand in their own screen. */
-  writeCases(count: number): void {
+  /** P3: the new test cases of the chosen rubric are written (or asked for) in their own screen. */
+  writeCases(count: number, who: CasesAuthor): void {
     void this.router.navigate(['..', 'cases'], {
       relativeTo: this.route,
-      queryParams: { rubric: this.rubricId(), count },
+      queryParams: { rubric: this.rubricId(), count, who },
     });
   }
 
@@ -392,7 +395,9 @@ export class LaunchCalibrationPageComponent {
     if (!group || !lead) return null;
     const pack = this.packs.value()?.items.find(item => item.id === lead.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
-    const named = (metrics: RunMetric[]) =>
+    const named = (
+      metrics: RunMetric[],
+    ): (ReturnType<typeof differenceByCriterion>[number] & { name: string })[] =>
       differenceByCriterion(metrics).map(item => ({
         ...item,
         name: labels.get(item.key) ?? item.key,

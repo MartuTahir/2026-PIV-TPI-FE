@@ -87,6 +87,28 @@ describe('sortCourseBases', () => {
     ).toEqual(['alg', 'bd', 'piv', 'est', 'zoo']);
   });
 
+  it('sorts by newest or oldest when requested, keeping active first', () => {
+    const older = subject({ id: 'old', name: 'A', createdAt: '2026-01-01T00:00:00Z' });
+    const newer = subject({ id: 'new', name: 'Z', createdAt: '2026-06-01T00:00:00Z' });
+    const inactiveNew = subject({
+      id: 'inact',
+      name: 'M',
+      createdAt: '2026-07-01T00:00:00Z',
+      active: false,
+    });
+
+    expect(sortCourseBases([older, newer, inactiveNew], 'NEWEST').map(s => s.id)).toEqual([
+      'new',
+      'old',
+      'inact',
+    ]);
+    expect(sortCourseBases([older, newer, inactiveNew], 'OLDEST').map(s => s.id)).toEqual([
+      'old',
+      'new',
+      'inact',
+    ]);
+  });
+
   it('does not change the list it receives', () => {
     const input = [statistics, programming];
 

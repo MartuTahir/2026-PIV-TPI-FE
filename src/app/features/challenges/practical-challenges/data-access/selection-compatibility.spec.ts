@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { stackBlockCode, stackImpliedIds, technologyBlockCode } from './selection-compatibility';
+import {
+  blockedFunctions,
+  stackBlockCode,
+  stackImpliedIds,
+  technologyBlockCode,
+} from './selection-compatibility';
 import { TechnologyOption, WebStackOption } from './technology-selection.models';
 
 function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
@@ -122,5 +127,28 @@ describe('selection compatibility', () => {
       expect(technologyBlockCode(JAVA, input(['java', 'csharp']))).toBeNull();
       expect(technologyBlockCode(H2, input(['java', 'h2'], SPRING))).toBeNull();
     });
+  });
+});
+describe('blockedFunctions', () => {
+  it('leaves only the frontend when a backend language is already picked', () => {
+    expect(blockedFunctions(['java', 'javascript'], OPTIONS, 'javascript')).toEqual(['BACKEND']);
+  });
+
+  it('leaves only the backend when a frontend is already picked', () => {
+    expect(blockedFunctions(['angular', 'javascript'], OPTIONS, 'javascript')).toEqual([
+      'FRONTEND',
+    ]);
+  });
+
+  it('leaves no function free once both halves are picked', () => {
+    expect(blockedFunctions(['java', 'angular', 'javascript'], OPTIONS, 'javascript')).toEqual([
+      'BACKEND',
+      'FRONTEND',
+    ]);
+  });
+
+  it('never blocks the language on account of itself', () => {
+    expect(blockedFunctions(['javascript'], OPTIONS, 'javascript')).toEqual([]);
+    expect(blockedFunctions(['java'], OPTIONS, 'java')).toEqual([]);
   });
 });

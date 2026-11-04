@@ -29,6 +29,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -111,6 +112,7 @@ export class InstitutionalLaunchPageComponent {
   private readonly runs = inject(CalibrationRunsService);
   private readonly profileApi = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
@@ -409,14 +411,8 @@ export class InstitutionalLaunchPageComponent {
 
   private date(value: string | undefined): string {
     if (!value) return '—';
-    const parsed = Date.parse(value);
-    if (Number.isNaN(parsed)) return '—';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(parsed));
+    if (Number.isNaN(Date.parse(value))) return '—';
+    return this.format.dateTime(value);
   }
 
   /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */

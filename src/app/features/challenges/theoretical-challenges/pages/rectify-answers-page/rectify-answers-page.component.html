@@ -5,10 +5,7 @@
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
-  <section
-    class="rectify-page"
-    [attr.aria-busy]="challenge.isLoading() || versions.isLoading() || resource.isLoading()"
-  >
+  <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
     <generic-button
       variant="secondary"
       size="sm"
@@ -43,6 +40,13 @@
     <div class="filters" [class.filters-appealed]="!showsAnswerFilters()">
       @if (showsAnswerFilters()) {
         <generic-select
+          [label]="'rectifyAnswers.filters.version' | t"
+          [disabled]="answersLoading()"
+          [options]="versionOptions()"
+          [value]="contentId() ?? ''"
+          (valueChange)="setVersion($event)"
+        />
+        <generic-select
           [label]="'rectifyAnswers.filters.question' | t"
           [disabled]="answersLoading()"
           [options]="questionOptions()"
@@ -74,11 +78,11 @@
     @if (status() === 'appealed') {
       <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
       <app-appeal-queue-page [challengeId]="challengeId()" />
-    } @else if (challenge.isLoading() || versions.isLoading()) {
+    } @else if (versions.isLoading()) {
       <div class="loading">
         <generic-spinner [label]="'rectifyAnswers.loading' | t" />
       </div>
-    } @else if (challenge.error() || versions.error()) {
+    } @else if (versions.error()) {
       <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
       <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
         <p>{{ 'rectifyAnswers.contentError' | t }}</p>
@@ -89,7 +93,7 @@
     } @else if (!contentId()) {
       <generic-empty-state
         [title]="'rectifyAnswers.emptyTitle' | t"
-        [description]="'rectifyAnswers.missingContent' | t"
+        [description]="'rectifyAnswers.noAttemptedVersions' | t"
       />
     } @else if (resource.isLoading()) {
       <div class="loading">

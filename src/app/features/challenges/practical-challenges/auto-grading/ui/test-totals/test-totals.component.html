@@ -4,16 +4,11 @@
       <p class="test-totals-counts" data-testid="totals-counts">
         {{ countsText() }}
       </p>
-      <p
-        class="test-totals-points"
-        [class.tone-danger]="statusTone() === 'danger'"
-        [class.tone-warning]="statusTone() === 'warning'"
-        [class.tone-success]="statusTone() === 'success'"
-        data-testid="totals-summary"
-      >
-        <generic-status-icon [tone]="statusTone()" [size]="16" />
-        <span>{{ pointsStatusText() }}</span>
-      </p>
+      <generic-tooltip position="top" [text]="'autoGrading.totals.weightsHint' | t">
+        <p class="test-totals-points" data-testid="totals-summary">
+          {{ weightsText() }}
+        </p>
+      </generic-tooltip>
       <p class="test-totals-overlaps" data-testid="totals-overlaps" role="status">
         {{ sandboxText() }}
       </p>

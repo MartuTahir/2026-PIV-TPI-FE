@@ -82,7 +82,10 @@ export class ChallengeRulesCardComponent {
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
-  /** `retries` is stored by the page as a string; the stepper displays attempts. */
+  /**
+   * `retries` is stored by the page as a string: the number of attempts that do not consume a
+   * life. The stepper and the select both show that number, never the paid attempts.
+   */
   readonly retries = model('0');
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
   readonly type = input<ChallengeType>('PRACTICAL');
@@ -154,9 +157,9 @@ export class ChallengeRulesCardComponent {
         : 'challengeCreate.rules.xpFlatLabel',
     );
   });
-  readonly attempts = computed(() => {
+  readonly retriesNumber = computed(() => {
     const retries = Number(this.retries());
-    return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
+    return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
   readonly xpHint = computed(() => {
@@ -284,8 +287,9 @@ export class ChallengeRulesCardComponent {
     this.settings.update(current => withXp(current, xp));
   }
 
-  updateAttempts(value: number | null): void {
-    if (value !== null) this.retries.set(String(Math.max(0, Math.trunc(value) - 1)));
+  updateRetries(value: number | null): void {
+    if (value === null) return;
+    this.retries.set(String(Math.max(0, Math.trunc(value))));
   }
 
   /** The retry choices, plus the value already held when it is not one of them (an edit). */

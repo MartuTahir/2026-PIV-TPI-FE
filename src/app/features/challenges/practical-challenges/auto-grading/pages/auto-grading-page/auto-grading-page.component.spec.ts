@@ -39,7 +39,6 @@ class GradingYamlPanelStubComponent {
   readonly compiledYaml = input.required<string>();
   readonly publishedYaml = input<string | null>(null);
   readonly cardsCount = input<number>(0);
-  readonly pointsTotal = input<number>(100);
   readonly cardErrors = input<readonly unknown[]>([]);
   readonly targetChange = input<unknown>(null);
   readonly retiredIds = input<readonly string[]>([]);
@@ -195,8 +194,6 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
           'autoGrading.saveBar.blockedErrorsMany': 'Hay {{ count }} pruebas con errores.',
           'autoGrading.saveBar.blockedEmpty': 'Agregá al menos una prueba.',
-          'autoGrading.saveBar.blockedPoints':
-            'Los puntos suman {{ total }}: tienen que sumar 100.',
           'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
           'autoGrading.yamlPanel.title': 'YAML y cambios',
           'autoGrading.yamlPanel.subtitle':
@@ -1416,6 +1413,15 @@ suites: []
 
       expect(component.isDirty()).toBe(true);
       expect(component.canLeave()).toBe(false);
+      expect(component.saveBlocker()).toBeNull();
+      expect(component.saveBarStatus()).toBe('ready');
+    });
+
+    it('is not blocked by weights that do not add up to 100', () => {
+      editSoItIsReadyToSave();
+      cardsSignal.set([{ ...validCard(), points: 3 }]);
+      fixture.detectChanges();
+
       expect(component.saveBlocker()).toBeNull();
       expect(component.saveBarStatus()).toBe('ready');
     });

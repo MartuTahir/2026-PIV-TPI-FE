@@ -198,20 +198,16 @@ function supportsWebgl(): boolean {
               [attr.title]="'courses.nav.ranking' | t"
               (click)="requestRankingScene()"
             >
-              <generic-icon name="trophy" [size]="18" />
+              <generic-icon name="trophy" [size]="18" rendering="line" />
             </a>
-            <button
-              type="button"
-              genericIconButton
-              size="sm"
-              class="worlds-action"
-              [attr.aria-label]="'worldMenu.title' | t"
-              [attr.title]="'worldMenu.title' | t"
-              [attr.aria-expanded]="settingsOpen()"
+            <generic-button
+              variant="secondary"
+              [ariaLabel]="'worldMenu.title' | t"
+              [ariaExpanded]="settingsOpen()"
               (click)="settingsOpen.set(true)"
             >
-              <generic-icon name="more-vertical" [size]="18" />
-            </button>
+              {{ 'worldMenu.title' | t }}
+            </generic-button>
           </div>
         </header>
 

@@ -257,4 +257,6 @@ export const API = {
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
+  marketCourseSalesSummary: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
 } as const;

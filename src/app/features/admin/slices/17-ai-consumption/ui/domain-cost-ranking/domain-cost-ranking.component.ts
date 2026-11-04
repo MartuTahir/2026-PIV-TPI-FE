@@ -49,6 +49,13 @@ const SLICE_COLORS = [
                 <span class="swatch" aria-hidden="true" [style.background]="row.color"></span>
                 <span class="name">{{ row.name }}</span>
                 <span class="share">{{ row.share }}</span>
+                <span class="bar" aria-hidden="true">
+                  <span
+                    class="fill"
+                    [style.inline-size.%]="row.percent"
+                    [style.background]="row.color"
+                  ></span>
+                </span>
               </li>
             }
           </ul>

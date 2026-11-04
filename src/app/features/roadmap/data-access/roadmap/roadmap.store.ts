@@ -47,10 +47,10 @@ import {
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import {
   combinedRuleOf,
-  flatRule,
   needsRuleTree,
   replaceElement,
   ruleLeaves,
+  withoutElement,
 } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
@@ -1135,15 +1135,15 @@ export class RoadmapStore {
   }
 
   /**
-   * Adds a node at the end of its unit, requiring the last node that can block until now: nodes
-   * unlock in the order of the unit unless the teacher sets other rules. An optional or recovery
-   * node is skipped, because it can never be a prerequisite.
+   * Adds a node at the end of its unit without prerequisites: the teacher asks for them, and a
+   * node that has none opens as soon as it exists. An optional or recovery node is skipped when
+   * the node that follows is re-chained, because it can never be a prerequisite.
    */
   addActivityAfterPrevious(
     sectionId: string,
     dto: NewActivity,
     onOk: (created?: Activity) => void = noop,
-    onError: () => void = noop,
+    onError: (error?: unknown) => void = noop,
     options: AddActivityOptions = {},
   ): void {
     this.addActivityAt(sectionId, dto, '__end', onOk, onError, undefined, options);
@@ -1151,20 +1151,20 @@ export class RoadmapStore {
 
   /**
    * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
-   * `__end` or the id of the node it goes after. The new node requires the last node before it
-   * that can block, and the next node that can own a rule requires the new one (preserving its
-   * prerequisite mode and any other prerequisites, replacing the previous node), so the unit still
-   * unlocks in order unless the teacher sets other rules. Optional and recovery nodes are skipped
-   * on both sides: neither can be a prerequisite, and a recovery node can own no rule either. The
-   * node is appended first and then moved to its index. If a rule cannot be saved the node stays
-   * (it is shown and the form closes) and the teacher is told, so saving again does not duplicate
-   * it.
+   * `__end` or the id of the node it goes after. The new node is born with the rule it is given,
+   * or without prerequisites when it has none, and the next node that can own a rule requires the
+   * new one (preserving its prerequisite mode and any other prerequisites, replacing the previous
+   * node), so the unit still unlocks in order unless the teacher sets other rules. Optional and
+   * recovery nodes are skipped on both sides: neither can be a prerequisite, and a recovery node
+   * can own no rule either. The node is appended first and then moved to its index. If a rule
+   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
+   * saving again does not duplicate it.
    *
-   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»),
-   * instead of the default «requires the node before it». Either one travels in the create with
-   * `dto.available`, so the node is born with its rule and its availability or not at all. The node
-   * that follows is re-chained either way. A recovery node is the exception: it has no
-   * prerequisites and cannot be one, so neither its rule nor the unit-order default is sent.
+   * `rule` is the unlock rule the teacher built for the new node («Prerrequisitos»). It travels in
+   * the create with `dto.available`, so the node is born with its rule and its availability or not
+   * at all. Without a rule the node has no prerequisites: the unit order is not imposed on it. The
+   * node that follows is re-chained either way. A recovery node is the exception: it has no
+   * prerequisites and cannot be one, so its rule is never sent.
    * `onOk` receives the created node. With `options.silent` the success is not toasted.
    */
   addActivityAt(
@@ -1172,7 +1172,7 @@ export class RoadmapStore {
     dto: NewActivity,
     position: string,
     onOk: (created?: Activity) => void = noop,
-    onError: () => void = noop,
+    onError: (error?: unknown) => void = noop,
     rule?: RuleGroup,
     options: AddActivityOptions = {},
   ): void {
@@ -1185,7 +1185,7 @@ export class RoadmapStore {
     const activities = (this.sectionById(sectionId)?.activities ?? []).filter(isEditableActivity);
     const total = activities.length;
     // A recovery node only opens when the student has no lives left, so it never blocks the unit
-    // order: the new node requires the last node before it that can actually be a prerequisite.
+    // order: the node after it is chained to the last node before it that can be a prerequisite.
     const recovery = dto.livesPolicy === 'RECOVERY';
     const blockableBefore = (index: number): string | undefined => {
       for (let i = index; i >= 0; i--) {
@@ -1229,18 +1229,17 @@ export class RoadmapStore {
     const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
     const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
-    // The teacher's own rule replaces the unit-order default; an empty one sends nothing, since a
-    // new node starts without rules. It travels in the create with `available`, in one
-    // transaction: a node that has to wait is never startable without its prerequisites.
+    // The teacher's own rule is the node's only rule: without one the node starts with no
+    // prerequisites, since the unit order is no longer imposed on it. It travels in the create with
+    // `available`, in one transaction: a node that has to wait is never startable without its
+    // prerequisites.
     const ownRule = recovery
       ? undefined
       : rule
         ? needsRuleTree(rule) || rule.operands.length > 0
           ? rule
           : undefined
-        : previousId
-          ? flatRule('AND', [previousId])
-          : undefined;
+        : undefined;
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
@@ -1337,7 +1336,7 @@ export class RoadmapStore {
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
-          onError();
+          onError(err);
         },
       });
   }
@@ -1367,30 +1366,102 @@ export class RoadmapStore {
       return;
     }
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
-    this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
-      next: saved => {
-        // An edit with nothing to write comes back as the node already on screen: it was not
-        // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
-        if (before && sameData(saved, before)) {
-          onOk();
-          return;
-        }
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
-        onOk();
-      },
-      error: err => {
-        if (isContentLinkFailure(err)) {
-          // The rest of the edit is stored: show it. The form stays open to pick the material again.
+    // A recovery node can own no rule and cannot be a prerequisite. The backend refuses the edit
+    // while other nodes still require it, so the rules that mention it are removed first; then the
+    // node is saved with the new profile.
+    const cleanup =
+      dto.livesPolicy === 'RECOVERY' && this.recoveryCleanupNeeded(activityId, before);
+    const update = (): void => {
+      this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
+        next: saved => {
+          // An edit with nothing to write comes back as the node already on screen: it was not
+          // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
+          if (before && sameData(saved, before) && !cleanup) {
+            onOk();
+            return;
+          }
           this.reload();
-          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
+          this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+          onOk();
+        },
+        error: err => {
+          if (isContentLinkFailure(err)) {
+            // The rest of the edit is stored: show it. The form stays open to pick the material again.
+            this.reload();
+            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
+            onError(err);
+            return;
+          }
+          this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
           onError(err);
-          return;
-        }
-        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
-        onError(err);
-      },
+        },
+      });
+    };
+    if (!cleanup) {
+      update();
+      return;
+    }
+    this.clearRecoveryRules(activityId, update, err => {
+      this.reload();
+      this.feedback.error(this.message(err, 'roadmapStore.recoveryRulesFailed'));
+      onError(err);
     });
+  }
+
+  /**
+   * Whether a recovery node still carries rules a legacy edit left behind: its own, or the rules
+   * of other nodes that require it. A recovery node may have none of those.
+   */
+  private recoveryCleanupNeeded(activityId: string, before: Activity | undefined): boolean {
+    if (before?.livesPolicy !== 'RECOVERY') return true;
+    // A flat rule lives only in the connections; the tree lives in the activity.
+    if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
+    const ownTree = combinedRuleOf(before);
+    if (ownTree && ruleLeaves(ownTree).length > 0) return true;
+    return withSubsections(this.sections()).some(other => {
+      if (other.id === activityId) return false;
+      const rule = combinedRuleOf(other);
+      return (
+        prerequisitesOf(this.connections(), other.id).includes(activityId) ||
+        (!!rule && ruleLeaves(rule).includes(activityId))
+      );
+    });
+  }
+
+  /**
+   * Removes the rules that a recovery node cannot keep: its own prerequisites and every reference
+   * to it as a prerequisite of another node. The backend refuses the profile change while those
+   * references exist, so this runs before the node update. The tree body is used for both cases:
+   * the backend accepts it for a flat rule too, and the flat rules request is refused (400).
+   */
+  private clearRecoveryRules(
+    activityId: string,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    const requests: Observable<unknown>[] = [
+      this.port.updateRuleTree(courseCohortId, activityId, { op: 'AND', operands: [] }),
+    ];
+    for (const other of withSubsections(this.sections()).flatMap(section => section.activities)) {
+      if (other.id === activityId) continue;
+      const rule = combinedRuleOf(other);
+      const flat = prerequisitesOf(this.connections(), other.id);
+      const inTree = !!rule && ruleLeaves(rule).includes(activityId);
+      if (!inTree && !flat.includes(activityId)) continue;
+      const repaired = inTree
+        ? withoutElement(rule, activityId)
+        : {
+            op: other.prerequisiteMode ?? 'AND',
+            operands: flat.filter(id => id !== activityId).map(id => ({ elementId: id })),
+          };
+      requests.push(this.port.updateRuleTree(courseCohortId, other.id, repaired));
+    }
+    forkJoin(requests).subscribe({ next: onOk, error: onError });
   }
 
   /**
@@ -1985,13 +2056,15 @@ export class RoadmapStore {
   }
 
   /**
-   * Marks a node available or not (T-41.3): visible but not startable while false.
+   * Marks a node available or not (T-41.3): visible but not startable while false. With
+   * `options.silent` the caller explains the outcome (the setup screen already toasts «added»).
    */
   updateAvailability(
     nodeId: string,
     available: boolean,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: { silent?: boolean } = {},
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -2001,11 +2074,13 @@ export class RoadmapStore {
     this.port.updateAvailability(courseCohortId, nodeId, available).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.availabilitySaved'));
+        if (!options.silent) this.feedback.ok(this.i18n.t('roadmapStore.availabilitySaved'));
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
+        if (!options.silent) {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
+        }
         onError(err);
       },
     });
