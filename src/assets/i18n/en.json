@@ -12830,7 +12830,8 @@
             "fieldReceivedAt": "Reached the Backoffice",
             "trace": "History of this event",
             "noFailures": "It arrived and was stored without errors.",
-            "traceFailed": "Failed: {{ reason }}"
+            "traceFailed": "Failed: {{ reason }}",
+            "rowActionsAria": "Actions for {{ name }}"
           },
           "views": {
             "label": "Monitor views",

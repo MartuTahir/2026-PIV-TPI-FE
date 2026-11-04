@@ -118,9 +118,14 @@
       }
     </ng-template>
     <ng-template genericTableCell="actions" let-row>
-      <generic-button variant="ghost" size="sm" tone="danger" (click)="promptDelete(row, $event)">
-        {{ 'admin.backoffice.ingestion.monitor.actions.deleteRow' | t }}
-      </generic-button>
+      <generic-dropdown
+        iconOnly
+        align="right"
+        [attr.data-row-id]="row.id"
+        [label]="actionsLabel(row)"
+        [items]="rowMenuItems()"
+        (itemSelect)="runRowAction(row, $event.id)"
+      />
     </ng-template>
   </generic-table>
 

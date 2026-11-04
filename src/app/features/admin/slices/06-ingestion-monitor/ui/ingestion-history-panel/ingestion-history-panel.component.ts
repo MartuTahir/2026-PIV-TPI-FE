@@ -20,7 +20,9 @@ import {
   GenericConfirmModal,
   GenericDateField,
   GenericDrawer,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -75,6 +77,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
     GenericConfirmModal,
     GenericDateField,
     GenericDrawer,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -368,6 +371,29 @@ export class IngestionHistoryPanelComponent {
 
   protected setDateTo(value: string): void {
     this.dateTo.set(value);
+  }
+
+  readonly rowMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'delete',
+        label: this.i18n.t(`${MONITOR_KEY}.actions.deleteRow`),
+        danger: true,
+      },
+    ];
+  });
+
+  protected actionsLabel(row: GenericTableRow): string {
+    return this.i18n.t('admin.backoffice.ingestion.monitor.history.rowActionsAria', {
+      name: String(row['eventLabel'] ?? row['eventType'] ?? row['id']),
+    });
+  }
+
+  runRowAction(row: GenericTableRow, actionId: string): void {
+    if (actionId === 'delete') {
+      this.promptDelete(row);
+    }
   }
 
   promptDelete(row: GenericTableRow, event?: Event): void {
