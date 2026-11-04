@@ -1251,6 +1251,15 @@ describe('OfferFormComponent', () => {
         expect(card?.querySelector('.item-effect')).not.toBeNull();
       });
 
+      it('shows the pending name when the edited offer loses its name', () => {
+        component.customName.set('   ');
+        fixture.detectChanges();
+
+        const card = host().querySelector('app-offer-preview app-market-item-card');
+        expect(card?.textContent).toContain('Nombre pendiente');
+        expect(card?.textContent).not.toContain('Escudo Rúnico');
+      });
+
       it('starts at information, with the type step done and its card locked', () => {
         expect(text()).toContain('Cómo la ven tus alumnos');
         expect(stepButtons().map(b => b.disabled)).toEqual([false, false, true, true]);

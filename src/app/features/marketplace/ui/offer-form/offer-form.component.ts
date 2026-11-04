@@ -1074,8 +1074,8 @@ export class OfferFormComponent {
     }
   });
 
-  /** Preview: the name shows once the professor wrote one (an edited offer always has it). */
-  readonly previewNamePending = computed(() => !this.isEdit() && !this.customName().trim());
+  /** Preview: the name shows once the professor wrote one, also when an edit clears it. */
+  readonly previewNamePending = computed(() => !this.customName().trim());
 
   /** Preview: the price and the stock show once pricing was reached or their field was touched. */
   private readonly pricingRevealed = computed(
