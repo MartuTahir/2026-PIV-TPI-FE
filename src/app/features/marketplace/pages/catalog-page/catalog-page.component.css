@@ -235,13 +235,16 @@
   }
 }
 
-/* Desktop: the widget is as tall as the screen leaves it and never scrolls. It shows only the offers
-   that fit at full size (the page measures `--cols` x `--rows`, up to 3 x 2), so the text keeps its
-   size; the link to the full catalog covers the rest. A row grows up to 17rem (the row the
-   dashboard's 41rem cap is made of) and no further: when the area is taller than the rows need
-   (fewer rows, or the order tracking bar above them) the cards keep their size, packed at the top,
-   instead of stretching into tall empty boxes. A card with more to say than 17rem holds (a narrow
-   card stacks its footer) grows its row, so its button is never cut. */
+/* Desktop: the showcase shows only the offers that fit its measured area at full size (the page
+   measures `--cols` x `--rows`, up to 3 x 2), so the text keeps its size; the link to the full
+   catalog covers the rest. The dashboard only lives on the course market route
+   (`/courses/:id/market`), where the page scrolls and the main layout drops
+   `.market-fixed-viewport`, so the area's height comes from its content: a row grows to fit a card
+   taller than 17rem (a narrow card stacks its footer) and nothing is cut. A row is granted 17rem
+   (the row the dashboard's 41rem cap is made of) and the cards keep their size, packed at the top,
+   instead of stretching into tall empty boxes. If the `:host-context(.market-fixed-viewport)` rules
+   ever applied here, the area would get a definite height and its `overflow: hidden` could clip a
+   row taller than 17rem. */
 @media (width > 900px) and (height > 600px) {
   /* Same room as the store's area, below and at the sides: the heading sits above the cards. */
   .is-showcase {

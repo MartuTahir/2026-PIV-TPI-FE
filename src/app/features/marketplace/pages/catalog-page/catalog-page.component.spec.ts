@@ -1080,6 +1080,23 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(cards().length).toBe(4);
     });
 
+    it('sizes the showcase cards in rem, so a larger root font fits fewer columns', () => {
+      const root = document.documentElement;
+      const previous = root.style.fontSize;
+      root.style.fontSize = '20px';
+      try {
+        // At 20px a rem is 20px: 800px is 40rem, and (40 + 0.75) / (16 + 0.75) = 2 columns. At 16px
+        // the same area fits three.
+        renderIn({ width: 800, height: 900 }, false, true);
+
+        expect(element().querySelector('.offers')?.getAttribute('style') ?? '').toContain(
+          '--cols: 2',
+        );
+      } finally {
+        root.style.fontSize = previous;
+      }
+    });
+
     it('keeps at least one showcase offer when the area is shorter than a card', () => {
       renderIn({ width: 300, height: 150 }, false, true);
 
