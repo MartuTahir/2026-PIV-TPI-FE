@@ -14,13 +14,16 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import { LocalDateTimePipe, LocalDayPipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { valueOr } from '../../../../core/http';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
@@ -37,10 +40,10 @@ const STATUS_LABELS: Record<CalibrationStatus, string> = {
 };
 
 /** Badge tone per calibration status: only an approved calibration reads as safe. */
-const STATUS_TONES: Record<CalibrationStatus, 'red' | 'gold' | 'green'> = {
-  NO_CALIBRADA: 'red',
+const STATUS_TONES: Record<CalibrationStatus, 'danger' | 'gold' | 'success'> = {
+  NO_CALIBRADA: 'danger',
   EN_PROCESO: 'gold',
-  APROBADA: 'green',
+  APROBADA: 'success',
 };
 
 /** i18n key of the label shown for each projected course lifecycle status. */
@@ -71,39 +74,38 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
+    PageComponent,
     TPipe,
   ],
   template: `
-    <main class="calibration-page" aria-labelledby="calibration-heading">
-      <header class="page-header">
-        <div class="header-titles">
-          <h1 id="calibration-heading" class="page-title">
-            {{ 'iaGovernance.calibration.title' | t }}
-          </h1>
-          <p class="course-name">{{ courseName() }}</p>
-        </div>
-        @if (canSeeAlerts()) {
-          <generic-button
+    <app-page [title]="'iaGovernance.calibration.title' | t" [subtitle]="courseName()">
+      @if (canSeeAlerts()) {
+        <div actions>
+          <a
+            genericButton
             variant="ghost"
             size="sm"
             routerLink="/admin/alerts"
             [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
           >
             {{ 'iaGovernance.calibration.seeAll' | t }}
-          </generic-button>
-        }
-      </header>
-
-      @if (calibrationResource.isLoading()) {
-        <div class="state-container" role="status" aria-live="polite">
-          <generic-spinner [label]="'iaGovernance.calibration.loading' | t" />
+          </a>
         </div>
-      } @else if (isForbidden()) {
+      }
+
+      <generic-page-loading
+        [title]="'iaGovernance.calibration.loading' | t"
+        [level]="2"
+        [loading]="calibrationResource.isLoading() && !calibration()"
+      />
+      @if (isForbidden()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" [title]="'iaGovernance.calibration.restrictedTitle' | t">
+          <generic-callout tone="danger" [title]="'iaGovernance.calibration.restrictedTitle' | t">
             <p>{{ 'iaGovernance.calibration.restrictedText' | t }}</p>
           </generic-callout>
         </div>
@@ -120,7 +122,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         </div>
       } @else if (calibrationResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" [title]="'iaGovernance.calibration.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'iaGovernance.calibration.errorTitle' | t">
             <p>{{ errorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
@@ -136,83 +138,85 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         </div>
       } @else if (calibration()) {
         @let data = calibration()!;
-        <section
-          class="calibration-card"
-          [attr.aria-label]="'iaGovernance.calibration.cardAria' | t"
-        >
-          <div class="status-row">
-            <generic-badge
-              [tone]="statusTone()"
-              appearance="solid"
-              size="sm"
-              [attr.aria-label]="
-                'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
-              "
-            >
-              {{ statusLabel() }}
-            </generic-badge>
-            <span class="course-status">{{ courseStatusLabel() }}</span>
-          </div>
+        <generic-card padding="md">
+          <section
+            class="calibration-card"
+            [attr.aria-label]="'iaGovernance.calibration.cardAria' | t"
+          >
+            <div class="status-row">
+              <generic-badge
+                [tone]="statusTone()"
+                appearance="soft"
+                size="sm"
+                [attr.aria-label]="
+                  'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
+                "
+              >
+                {{ statusLabel() }}
+              </generic-badge>
+              <span class="course-status">{{ courseStatusLabel() }}</span>
+            </div>
 
-          <dl class="facts">
-            <div class="fact">
-              <dt>{{ 'iaGovernance.calibration.lastDeviation' | t }}</dt>
-              <dd>
-                @if (data.lastDeviationScore !== null) {
-                  {{ data.lastDeviationScore | number: '1.0-2' : locale() }}%
-                } @else {
-                  {{ 'iaGovernance.calibration.noMeasurements' | t }}
-                }
-              </dd>
-            </div>
-            <div class="fact">
-              <dt>{{ 'iaGovernance.calibration.courseStart' | t }}</dt>
-              <dd>
-                {{
-                  data.startsAt
-                    ? (data.startsAt | localDay)
-                    : ('iaGovernance.calibration.noProjectedDate' | t)
-                }}
-              </dd>
-            </div>
-            <div class="fact">
-              <dt>{{ 'iaGovernance.calibration.approvedOn' | t }}</dt>
-              <dd>
-                {{
-                  data.approvedAt
-                    ? (data.approvedAt | localDateTime)
-                    : ('iaGovernance.calibration.notApproved' | t)
-                }}
-              </dd>
-            </div>
-            <div class="fact">
-              <dt>{{ 'iaGovernance.calibration.approvedBy' | t }}</dt>
-              <dd>
-                @if (data.approvedByDocenteId) {
-                  {{ personLabel(data.approvedByDocenteId) }}
-                } @else {
-                  —
-                }
-              </dd>
-            </div>
-            <div class="fact">
-              <dt>{{ 'iaGovernance.calibration.titular' | t }}</dt>
-              <dd>
-                @if (data.titularDocenteId) {
-                  {{ personLabel(data.titularDocenteId) }}
-                } @else {
-                  {{ 'iaGovernance.calibration.unassigned' | t }}
-                }
-              </dd>
-            </div>
-            <div class="fact">
-              <dt>{{ 'iaGovernance.calibration.lastUpdate' | t }}</dt>
-              <dd>{{ data.updatedAt | localDateTime }}</dd>
-            </div>
-          </dl>
-        </section>
+            <dl class="facts">
+              <div class="fact">
+                <dt>{{ 'iaGovernance.calibration.lastDeviation' | t }}</dt>
+                <dd>
+                  @if (data.lastDeviationScore !== null) {
+                    {{ data.lastDeviationScore | number: '1.0-2' : locale() }}%
+                  } @else {
+                    {{ 'iaGovernance.calibration.noMeasurements' | t }}
+                  }
+                </dd>
+              </div>
+              <div class="fact">
+                <dt>{{ 'iaGovernance.calibration.courseStart' | t }}</dt>
+                <dd>
+                  {{
+                    data.startsAt
+                      ? (data.startsAt | localDay)
+                      : ('iaGovernance.calibration.noProjectedDate' | t)
+                  }}
+                </dd>
+              </div>
+              <div class="fact">
+                <dt>{{ 'iaGovernance.calibration.approvedOn' | t }}</dt>
+                <dd>
+                  {{
+                    data.approvedAt
+                      ? (data.approvedAt | localDateTime)
+                      : ('iaGovernance.calibration.notApproved' | t)
+                  }}
+                </dd>
+              </div>
+              <div class="fact">
+                <dt>{{ 'iaGovernance.calibration.approvedBy' | t }}</dt>
+                <dd>
+                  @if (data.approvedByDocenteId) {
+                    {{ personLabel(data.approvedByDocenteId) }}
+                  } @else {
+                    —
+                  }
+                </dd>
+              </div>
+              <div class="fact">
+                <dt>{{ 'iaGovernance.calibration.titular' | t }}</dt>
+                <dd>
+                  @if (data.titularDocenteId) {
+                    {{ personLabel(data.titularDocenteId) }}
+                  } @else {
+                    {{ 'iaGovernance.calibration.unassigned' | t }}
+                  }
+                </dd>
+              </div>
+              <div class="fact">
+                <dt>{{ 'iaGovernance.calibration.lastUpdate' | t }}</dt>
+                <dd>{{ data.updatedAt | localDateTime }}</dd>
+              </div>
+            </dl>
+          </section>
+        </generic-card>
       }
-    </main>
+    </app-page>
   `,
   styles: [
     `
@@ -220,82 +224,46 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         display: block;
       }
 
-      .calibration-page {
-        display: grid;
-        gap: var(--page-gap);
-      }
-
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 1rem;
-        flex-wrap: wrap;
-      }
-
-      .page-title {
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin: 0;
-        color: var(--tpi-text, #111827);
-      }
-
-      .course-name {
-        margin: 0.25rem 0 0;
-        color: var(--tpi-text-secondary, #374151);
-      }
-
-      .state-container {
-        padding: 3rem 1rem;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-      }
-
       .callout-actions {
-        margin-top: 0.75rem;
+        margin-top: var(--space-3);
       }
 
       .calibration-card {
         display: grid;
-        gap: 1.25rem;
-        padding: 1.25rem;
-        background: var(--tpi-surface, #ffffff);
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.5rem);
+        gap: var(--space-5);
       }
 
       .status-row {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        gap: var(--space-3);
         flex-wrap: wrap;
       }
 
       .course-status {
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary, #6b7280);
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
       }
 
       .facts {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-        gap: 1rem;
+        gap: var(--space-4);
         margin: 0;
       }
 
       .fact dt {
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.02em;
-        color: var(--tpi-text-secondary, #6b7280);
+        color: var(--tpi-text-secondary);
       }
 
       .fact dd {
-        margin: 0.25rem 0 0;
-        font-size: 0.9375rem;
-        color: var(--tpi-text, #111827);
+        margin: var(--space-1) 0 0;
+        font-size: var(--fs-body);
+        color: var(--tpi-text);
       }
     `,
   ],

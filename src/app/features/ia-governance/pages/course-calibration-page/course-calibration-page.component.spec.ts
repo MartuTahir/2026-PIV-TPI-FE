@@ -172,15 +172,15 @@ describe('CourseCalibrationPageComponent', () => {
 
   it('renders the calibration status and the projected lifecycle status', () => {
     expect(fixture.componentInstance.statusLabel()).toBe('Sin calibrar');
-    expect(fixture.componentInstance.statusTone()).toBe('red');
+    expect(fixture.componentInstance.statusTone()).toBe('danger');
     expect(textOf(fixture)).toContain('En preparación');
   });
 
-  it('shows an approved calibration in green', () => {
+  it('shows an approved calibration as a success', () => {
     serviceStub.valueSignal.set({ ...CALIBRATION, status: 'APROBADA' });
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.statusTone()).toBe('green');
+    expect(fixture.componentInstance.statusTone()).toBe('success');
     expect(fixture.componentInstance.statusLabel()).toBe('Aprobada');
   });
 
