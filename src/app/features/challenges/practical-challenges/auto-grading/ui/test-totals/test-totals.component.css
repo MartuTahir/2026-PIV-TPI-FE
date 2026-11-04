@@ -18,24 +18,9 @@
 }
 
 .test-totals-points {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2, 0.5rem);
   margin: 0;
   font-weight: 500;
   color: var(--tpi-text);
-}
-
-.test-totals-points.tone-danger {
-  color: var(--tpi-danger);
-}
-
-.test-totals-points.tone-warning {
-  color: var(--tpi-warning);
-}
-
-.test-totals-points.tone-success {
-  color: var(--tpi-success);
 }
 
 .test-totals-overlaps,

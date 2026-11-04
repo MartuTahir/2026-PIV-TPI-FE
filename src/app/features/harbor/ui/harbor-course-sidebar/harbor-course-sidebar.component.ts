@@ -127,11 +127,7 @@ import { HarborCourseCardComponent } from '../harbor-course-card/harbor-course-c
           <ul class="course-list">
             @for (course of courses(); track course.id) {
               <li>
-                <app-harbor-course-card
-                  [course]="course"
-                  [active]="course.id === cohortId()"
-                  (opened)="courseOpened.emit($event)"
-                />
+                <app-harbor-course-card [course]="course" (opened)="courseOpened.emit($event)" />
               </li>
             }
           </ul>
@@ -308,9 +304,6 @@ import { HarborCourseCardComponent } from '../harbor-course-card/harbor-course-c
 export class HarborCourseSidebarComponent {
   /** Student enrolled courses to render in the right dock. */
   readonly courses = input<StudentCourse[]>([]);
-
-  /** Optional cohort id to focus/highlight. */
-  readonly cohortId = input<string | undefined>(undefined);
 
   /** True while cohorts are loading. */
   readonly isLoading = input(false);

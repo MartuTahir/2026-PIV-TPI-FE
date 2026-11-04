@@ -4,7 +4,7 @@ import { GenericButtonStyle, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /**
  * Side navigator of the cohort groups: filters the list by name on the client and marks the
@@ -30,9 +30,9 @@ export class CohortGroupsNavigatorComponent {
   readonly filter = signal('');
 
   readonly visibleGroups = computed(() => {
-    const query = foldForSearch(this.filter());
+    const query = foldText(this.filter());
     if (!query) return this.groups();
-    return this.groups().filter(group => foldForSearch(group.name).includes(query));
+    return this.groups().filter(group => foldText(group.name).includes(query));
   });
 
   countOf(groupId: string): number | undefined {

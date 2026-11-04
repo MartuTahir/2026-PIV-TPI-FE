@@ -946,4 +946,57 @@ describe('TechnologySelectionStore', () => {
       expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
     });
   });
+
+  describe('the execution function travels only when the resolver accepts it', () => {
+    it('sends it for a challenge written in that language alone', async () => {
+      store.toggle('javascript', true);
+      await settle();
+      http.expectOne(URL).flush(resolved(['javascript'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      store.chooseFunction('BACKEND');
+      await settle();
+      const request = http.expectOne(URL);
+
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        execution_function: 'BACKEND',
+      });
+      request.flush(resolved(['javascript'], { execution_function: 'BACKEND' }));
+      await settle();
+    });
+
+    it('leaves it out next to another technology, where the resolver refuses it', async () => {
+      store.toggle('java', true);
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      store.toggle('javascript', true);
+      await settle();
+      const request = http.expectOne(URL);
+
+      expect(request.request.body).toEqual({ technologies: ['java', 'javascript'] });
+      request.flush(resolved(['java', 'javascript'], { frontend_kind: 'JAVASCRIPT' }));
+      await settle();
+    });
+
+    it('refuses a function whose half the pick already fills', async () => {
+      store.toggle('java', true);
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      store.toggle('javascript', true);
+      await settle();
+      http.expectOne(URL).flush(resolved(['java', 'javascript'], { frontend_kind: 'JAVASCRIPT' }));
+      await settle();
+
+      store.chooseFunction('BACKEND');
+      await settle();
+
+      expect(store.chosenFunction()).toBeNull();
+      http.expectNone(URL);
+    });
+  });
 });

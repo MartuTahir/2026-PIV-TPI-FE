@@ -1,5 +1,5 @@
 import { TestCard } from './test-card.model';
-import { foldForSearch } from '../../../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../../../core/utils/fold-text';
 
 /**
  * Normalizes text for case- and accent-insensitive search.
@@ -7,7 +7,7 @@ import { foldForSearch } from '../../../../../../core/utils/fold-for-search';
  * @returns lowercased trimmed text with diacritics stripped
  */
 export function normalizeText(text: string): string {
-  return foldForSearch(String(text ?? ''));
+  return foldText(String(text ?? ''));
 }
 
 /**

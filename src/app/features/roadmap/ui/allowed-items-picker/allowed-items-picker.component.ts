@@ -30,7 +30,7 @@ import type {
 } from '../../../marketplace/data-access/catalog-manage.models';
 import { itemIconOf } from '../../../marketplace/data-access/item-icon';
 import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Market item types a challenge can restrict; a life is used outside the attempt. */
 export const ALLOWED_ITEM_TYPES = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'] as const;
@@ -173,12 +173,10 @@ export class AllowedItemsPickerComponent {
 
   /** Rows that pass the name search and the type filter, ordered by type and then by name. */
   readonly filteredRows = computed(() => {
-    const query = foldForSearch(this.search().trim());
+    const query = foldText(this.search().trim());
     const type = this.typeFilter();
     return this.rows()
-      .filter(
-        row => (type === 'ALL' || row.type === type) && foldForSearch(row.name).includes(query),
-      )
+      .filter(row => (type === 'ALL' || row.type === type) && foldText(row.name).includes(query))
       .sort(
         (a, b) =>
           ALLOWED_ITEM_TYPES.indexOf(a.type) - ALLOWED_ITEM_TYPES.indexOf(b.type) ||

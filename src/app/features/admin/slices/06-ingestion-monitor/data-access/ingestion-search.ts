@@ -10,7 +10,7 @@ import {
   IngestionSourceOverview,
   NO_SEARCH,
 } from './ingestion-monitor.model';
-import { foldForSearch } from '../../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Every failure reason, for the search by its visible name. */
 const REASONS: readonly IngestionFailureReason[] = [
@@ -58,8 +58,8 @@ export function resolveIngestionSearch(
   if (text === '') {
     return NO_SEARCH;
   }
-  const needle = foldForSearch(text);
-  const matches = (label: string): boolean => foldForSearch(label).includes(needle);
+  const needle = foldText(text);
+  const matches = (label: string): boolean => foldText(label).includes(needle);
   const types = new Set(sources.flatMap(source => source.eventTypes.map(count => count.eventType)));
   return {
     text,

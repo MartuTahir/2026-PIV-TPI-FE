@@ -112,7 +112,7 @@ let nextInstance = 0;
   imports: [GenericIcon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="stack" [attr.aria-labelledby]="titleId">
+    <section class="stack" [class.sm]="compact()" [attr.aria-labelledby]="titleId">
       <h3 class="title" [id]="titleId">{{ 'webStackSelector.legend' | t }}</h3>
       <p class="hint">{{ 'webStackSelector.hint' | t }}</p>
       <fieldset class="cards">
@@ -135,13 +135,21 @@ let nextInstance = 0;
             />
             <span class="art">
               @if (card.brand) {
-                <img [src]="card.brand" alt="" aria-hidden="true" width="32" height="32" />
+                <img
+                  [src]="card.brand"
+                  alt=""
+                  aria-hidden="true"
+                  [attr.width]="artSize()"
+                  [attr.height]="artSize()"
+                />
               } @else if (card.glyph) {
-                <generic-icon [name]="card.glyph" [size]="20" />
+                <generic-icon [name]="card.glyph" [size]="glyphSize()" />
               }
             </span>
             <span class="name">{{ card.title }}</span>
-            <span class="blurb" [id]="descriptionId(i)">{{ card.description }}</span>
+            @if (card.description) {
+              <span class="blurb" [id]="descriptionId(i)">{{ card.description }}</span>
+            }
             @if (card.disabled && card.disabledReason) {
               <span class="reason" [id]="reasonId(i)">{{ card.disabledReason }}</span>
             }
@@ -235,6 +243,24 @@ let nextInstance = 0;
     .reason {
       font-style: italic;
     }
+    /* The compact rows the add-component dialog asks for: a 24px art slot, tight padding and a
+       grid of two columns of rows whatever the viewport, so the whole block fits in the modal
+       without an inner scrollbar. The dialog needs the small size even on a wide screen, which a
+       viewport breakpoint cannot express. */
+    .sm .cards {
+      grid-auto-flow: row;
+      grid-template-rows: none;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sm .card {
+      min-height: 40px;
+      padding: var(--space-1) var(--space-2);
+      column-gap: var(--space-2);
+    }
+    .sm .art {
+      width: 24px;
+      height: 24px;
+    }
   `,
 })
 export class WebStackSelectorComponent {
@@ -242,6 +268,8 @@ export class WebStackSelectorComponent {
   /** Id of the stack currently chosen, or null when none is. */
   readonly value = input<string | null>(null);
   readonly disabled = input(false);
+  /** Card size: `md` is the wizard's card, `sm` the one-row card a narrow dialog needs. */
+  readonly size = input<'md' | 'sm'>('md');
   /**
    * Why each stack contradicts the current pick (its technology is not picked, it carries no
    * database the project already chose). The card stays visible, disabled, with that reason: the
@@ -256,11 +284,18 @@ export class WebStackSelectorComponent {
   protected readonly titleId = `web-stack-title-${this.instance}`;
   protected readonly groupName = `web-stack-${this.instance}`;
   private readonly idBase = `web-stack-${this.instance}`;
+  /** Whether the cards are drawn as compact rows. */
+  protected readonly compact = computed(() => this.size() === 'sm');
+  /** Art slot of the card: it shrinks with the card, so a compact row keeps its height. */
+  protected readonly artSize = computed(() => (this.compact() ? 24 : 32));
+  /** Glyph drawn inside the art slot, sized to that slot. */
+  protected readonly glyphSize = computed(() => (this.compact() ? 16 : 20));
   /** Value the group renders as checked; the card that clears the choice stands for "none". */
   protected readonly selectedValue = computed(() => this.value() ?? NO_STACK_VALUE);
 
   protected readonly cards = computed((): WebStackCard[] => {
     this.i18n.lang();
+    const compact = this.compact();
     return [
       {
         value: NO_STACK_VALUE,
@@ -276,7 +311,7 @@ export class WebStackSelectorComponent {
         return {
           value: stack.id,
           title: this.titleOf(stack),
-          description: this.summaryOf(stack),
+          description: compact ? this.compactSummaryOf(stack) : this.summaryOf(stack),
           brand: this.brandOf(stack),
           glyph: this.brandOf(stack) ? null : DEFAULT_STACK_GLYPH,
           disabled: !stack.available || blocked != null || this.disabled(),
@@ -335,10 +370,11 @@ export class WebStackSelectorComponent {
   }
 
   /** Ids the card is read with: its detail, plus the reason when the platform refused it. */
-  protected describedBy(card: WebStackCard, index: number): string {
-    const ids = [this.descriptionId(index)];
+  protected describedBy(card: WebStackCard, index: number): string | null {
+    const ids: string[] = [];
+    if (card.description) ids.push(this.descriptionId(index));
     if (card.disabled && card.disabledReason) ids.push(this.reasonId(index));
-    return ids.join(' ');
+    return ids.length > 0 ? ids.join(' ') : null;
   }
 
   /**
@@ -355,6 +391,15 @@ export class WebStackSelectorComponent {
       language: stack.technology,
       persistence: this.persistenceName(stack.persistence),
     });
+  }
+
+  /**
+   * Detail of a compact row: the persistence in words, because the card already names the
+   * framework and with it the language. A stack with no database needs no second line.
+   */
+  private compactSummaryOf(stack: WebStackOption): string {
+    const code = codeOf(stack.persistence);
+    return code && code !== 'none' ? this.persistenceName(stack.persistence) : '';
   }
 
   /**

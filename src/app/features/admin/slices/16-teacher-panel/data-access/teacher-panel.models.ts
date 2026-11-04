@@ -1,3 +1,4 @@
+import { formatPlatformNumber } from '../../../../../core/format';
 import type { I18nPort } from '../../../../../core/i18n';
 import { translatedOr } from '../../../data-access/risk-labels';
 import { UserLookup } from '../../../data-access/user-lookup.service';
@@ -8,7 +9,7 @@ import {
   TeacherPanelResponse,
 } from '../../../data-access/reports.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
-import { foldForSearch } from '../../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Endpoint of the teacher panel of one course (HU12); the id goes encoded into the path. */
 export const teacherPanelEndpoint = (courseId: string): string =>
@@ -165,7 +166,7 @@ export function filterByName<T extends StudentActivitySummary>(
   identities: ReadonlyMap<string, StudentIdentity>,
   search: string,
 ): T[] {
-  const words = foldForSearch(search)
+  const words = foldText(search)
     .split(/\s+/)
     .filter(word => word !== '');
   if (words.length === 0) {
@@ -176,7 +177,7 @@ export function filterByName<T extends StudentActivitySummary>(
     if (!name) {
       return false;
     }
-    const haystack = foldForSearch(name);
+    const haystack = foldText(name);
     return words.every(word => haystack.includes(word));
   });
 }
@@ -263,9 +264,7 @@ export function approvalRateLabel(rate: number | null, i18n?: I18nPort): string 
   if (rate === null) {
     return translatedOr(i18n, 'admin.teacherPanel.noData', NO_DATA_LABEL);
   }
-  return `${new Intl.NumberFormat(i18n?.locale() ?? 'es-AR', {
-    maximumFractionDigits: 2,
-  }).format(rate)} %`;
+  return `${formatPlatformNumber(rate, '1.0-2', i18n?.locale())} %`;
 }
 
 /**

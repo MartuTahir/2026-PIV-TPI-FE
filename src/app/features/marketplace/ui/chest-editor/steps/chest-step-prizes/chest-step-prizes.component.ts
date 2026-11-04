@@ -49,7 +49,7 @@ import { suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
-import { foldForSearch } from '../../../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../../../core/utils/fold-text';
 
 /** One course offer of the prize grid: the prize rule and the catalog card. */
 export interface ChestPickerOffer {
@@ -187,11 +187,11 @@ export class ChestStepPrizesComponent {
 
   private readonly filtered = computed<readonly ChestPickerOffer[]>(() => {
     const type = this.typeFilter()[0] ?? '';
-    const query = foldForSearch(this.search());
+    const query = foldText(this.search());
     return this.offers().filter(
       offer =>
         (!type || offer.option.itemType === type) &&
-        (!query || foldForSearch(offer.option.name).includes(query)),
+        (!query || foldText(offer.option.name).includes(query)),
     );
   });
 

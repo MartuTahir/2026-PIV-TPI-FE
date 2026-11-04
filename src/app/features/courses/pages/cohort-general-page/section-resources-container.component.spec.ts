@@ -411,6 +411,8 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentRef.setInput('courseSectionId', 'roadmap-unit-1');
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.resources()[0]?.repository).toBe(true);
+
     const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
       .componentInstance as RoadmapSectionNodesComponent;
     nodes.pickResource(fixture.componentInstance.resources()[0]);
@@ -1299,6 +1301,20 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
+  });
+
+  it('explains the block reason of a locked node in the student list', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const progress = (store as unknown as { progress: WritableSignal<unknown> }).progress;
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'locked', blockReason: 'lives_available' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
   });
 });
 

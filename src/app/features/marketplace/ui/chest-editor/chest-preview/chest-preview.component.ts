@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { ChestEditorFormValue } from '../../../data-access/chest-editor-form';
 import { ChestEditorPrizeItem } from '../../../data-access/chest-editor-prizes';
 import { ChestRaritiesView } from '../../../data-access/chest-editor-rarities';
@@ -44,6 +45,7 @@ import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
 })
 export class ChestPreviewComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -68,7 +70,7 @@ export class ChestPreviewComponent {
     const raw = this.form().coinPrice.trim();
     if (!raw) return null;
     const num = Number(raw);
-    return Number.isFinite(num) && num > 0 ? num.toLocaleString() : raw;
+    return Number.isFinite(num) && num > 0 ? this.regionalFormat.number(num) : raw;
   });
 
   readonly limitText = computed<string>(() => {

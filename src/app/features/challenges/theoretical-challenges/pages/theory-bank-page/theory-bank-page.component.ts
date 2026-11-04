@@ -99,7 +99,7 @@ import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
-import { foldForSearch } from '../../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
@@ -1000,8 +1000,8 @@ export class TheoryBankPageComponent implements OnInit {
       const ids = (item.categories ?? []).map(candidate => String(candidate.id));
       if (category === UNCATEGORIZED ? ids.length > 0 : !ids.includes(category)) return false;
     }
-    const search = foldForSearch(bankSearchText(this.service.search()));
-    return !search || foldForSearch(item.statement).includes(search);
+    const search = foldText(bankSearchText(this.service.search()));
+    return !search || foldText(item.statement).includes(search);
   }
 
   /** "Ver": drops the search and filters and the order, so the new question is in sight, marked. */

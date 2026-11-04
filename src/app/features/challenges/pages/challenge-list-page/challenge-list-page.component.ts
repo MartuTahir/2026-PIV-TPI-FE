@@ -86,7 +86,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
@@ -953,9 +953,9 @@ export class ChallengeListPageComponent {
     if (this.itemsResource.error()) return [];
     const response = this.itemsResource.value() ?? this.snapshot();
     const challenges = response?.content ?? [];
-    const search = foldForSearch(this.appliedSearch());
+    const search = foldText(this.appliedSearch());
     return search
-      ? challenges.filter(challenge => foldForSearch(challenge.title).includes(search))
+      ? challenges.filter(challenge => foldText(challenge.title).includes(search))
       : challenges;
   });
 

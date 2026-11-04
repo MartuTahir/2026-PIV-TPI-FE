@@ -70,7 +70,7 @@ import {
   PermissionBulkToggle,
   PermissionToggle,
 } from '../../ui/permission-browser/permission-browser.component';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Same limits as `PackWriteRequests` in Users. */
 const NAME_MAX_LENGTH = 120;
@@ -326,7 +326,7 @@ export class PermissionsAdminPageComponent {
       .map(item => ({ ...item, locked: !this.capabilities.has(item.code) }));
   });
   private readonly nameTaken = computed(() => {
-    const name = foldForSearch(this.packNameInput().trim());
+    const name = foldText(this.packNameInput().trim());
     if (!name || this.fieldsLocked()) return false;
     return name === this.rejectedName() || this.nameIsTaken(name, this.editingPackId());
   });
@@ -696,7 +696,7 @@ export class PermissionsAdminPageComponent {
         }
         if (error instanceof ApiError && error.slug === 'permission-pack-name-taken') {
           this.savingPack.set(false);
-          this.rejectedName.set(foldForSearch(name));
+          this.rejectedName.set(foldText(name));
           this.focusNameError();
           return;
         }
@@ -821,7 +821,7 @@ export class PermissionsAdminPageComponent {
       .filter(pack => pack.id !== editingId)
       .some(pack =>
         [pack.name, pack.nameEs, pack.nameEn].some(
-          known => known != null && foldForSearch(known) === wanted,
+          known => known != null && foldText(known) === wanted,
         ),
       );
   }

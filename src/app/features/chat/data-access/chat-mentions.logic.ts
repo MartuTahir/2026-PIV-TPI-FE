@@ -1,5 +1,5 @@
 import { compareText } from '../../../core/format';
-import { foldForSearch } from '../../../core/utils/fold-for-search';
+import { foldText } from '../../../core/utils/fold-text';
 /** Most people one message may mention (HU3/16). */
 export const MAX_MENTIONS = 10;
 
@@ -57,11 +57,11 @@ export function filterMentionCandidates(
   limit = MAX_MENTION_SUGGESTIONS,
   locale?: string,
 ): MentionCandidate[] {
-  const wanted = foldForSearch(query);
+  const wanted = foldText(query);
   return candidates
     .filter(candidate => !alreadyMentioned.has(candidate.userId))
     .filter(candidate =>
-      foldForSearch(candidate.name)
+      foldText(candidate.name)
         .split(/\s+/)
         .some(word => word.startsWith(wanted)),
     )

@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 
 import { I18nPort } from '../../../core/i18n';
-import { foldForSearch } from '../../../core/utils/fold-for-search';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** One entry of the list: the value the parent stores and the text the user reads and searches. */
 export interface SearchableSelectOption {
@@ -44,7 +44,7 @@ let nextInstanceId = 0;
   },
   template: `
     <div class="field tpi-field">
-      <label [for]="id + '-input'">
+      <label [for]="id + '-input'" [class.tpi-sr-only]="labelHidden()">
         {{ label() }}
         @if (required()) {
           <span class="field-required">({{ requiredText() }})</span>
@@ -327,6 +327,9 @@ export class SearchableSelectComponent {
   private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('inputRef');
 
   readonly label = input.required<string>();
+
+  /** Hides the label visually; it still names the control through `<label for>`. */
+  readonly labelHidden = input(false);
   readonly options = input<SearchableSelectOption[]>([]);
   /** Value of the picked option; empty when nothing is picked. */
   readonly value = input('');
@@ -376,10 +379,10 @@ export class SearchableSelectComponent {
   readonly text = computed(() => (this.isOpen() ? this.query() : this.selectedLabel()));
 
   readonly filtered = computed(() => {
-    const query = foldForSearch(this.query().trim());
+    const query = foldText(this.query().trim());
     return query === '' || !this.filterLocally()
       ? this.options()
-      : this.options().filter(option => foldForSearch(option.label).includes(query));
+      : this.options().filter(option => foldText(option.label).includes(query));
   });
 
   readonly activeOptionId = computed(() =>

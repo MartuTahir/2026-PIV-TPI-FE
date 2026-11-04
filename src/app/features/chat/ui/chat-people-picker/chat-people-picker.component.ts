@@ -11,7 +11,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** A person the picker can offer. */
 export interface PickablePerson {
@@ -272,11 +272,11 @@ export class ChatPeoplePickerComponent {
 
   /** Candidates matching the search, without distinguishing case or accents. */
   readonly visiblePeople = computed(() => {
-    const text = foldForSearch(this.query());
+    const text = foldText(this.query());
     if (!text) {
       return this.uniquePeople();
     }
-    return this.uniquePeople().filter(person => foldForSearch(person.name).includes(text));
+    return this.uniquePeople().filter(person => foldText(person.name).includes(text));
   });
 
   /** The chosen people, in the order the candidates were offered. */

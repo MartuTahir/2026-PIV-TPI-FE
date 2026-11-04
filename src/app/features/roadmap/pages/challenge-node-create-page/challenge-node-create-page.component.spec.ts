@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
@@ -85,7 +85,7 @@ type AddActivity = (
   sectionId: string,
   dto: NewActivity,
   onOk?: (created?: Activity) => void,
-  onError?: () => void,
+  onError?: (error?: unknown) => void,
   options?: { silent?: boolean },
 ) => void;
 type AddActivityAt = (
@@ -93,28 +93,35 @@ type AddActivityAt = (
   dto: NewActivity,
   position: string,
   onOk?: (created?: Activity) => void,
-  onError?: () => void,
+  onError?: (error?: unknown) => void,
   rule?: RuleGroup,
   options?: { silent?: boolean },
 ) => void;
 
 class RoadmapStoreStub {
   readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
-  readonly sections = signal([{ id: UNIT_ID, name: 'Unidad 1', activities: [] }]);
+  readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
+    { id: UNIT_ID, name: 'Unidad 1', activities: [] },
+  ]);
   readonly connections = signal([]);
   readonly ensureOpen = vi.fn();
   /** Whether the next node create fails. */
   failNode = false;
+  /** Error handed to the create callbacks when `failNode` is on. */
+  nodeError: unknown = undefined;
   readonly addActivityAfterPrevious = vi.fn<AddActivity>((_unit, _dto, onOk, onError) => {
-    if (this.failNode) onError?.();
+    if (this.failNode) onError?.(this.nodeError);
     else onOk?.({ id: 'node-1' } as Activity);
   });
-  readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk) =>
-    onOk?.({ id: 'node-1' } as Activity),
+  readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk, onError) => {
+    if (this.failNode) onError?.(this.nodeError);
+    else onOk?.({ id: 'node-1' } as Activity);
+  });
+  readonly reload = vi.fn((onOk?: () => void) => onOk?.());
+  /** Spied to prove the page enables the created node and never turns it off. */
+  readonly updateAvailability = vi.fn(
+    (_nodeId: string, _available: boolean, onOk?: () => void, _onError?: () => void) => onOk?.(),
   );
-  /** Spied to prove the page never turns the node off after creating it. */
-  readonly updateAvailability =
-    vi.fn<(nodeId: string, available: boolean, onOk?: () => void, onError?: () => void) => void>();
   sectionById(id: string): unknown {
     return this.sections().find(section => section.id === id);
   }
@@ -146,6 +153,8 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+const publishChallenge = vi.fn<(id: string, status: string) => Observable<Challenge>>();
+const getChallenge = vi.fn();
 const urls = new DefaultUrlSerializer();
 const success = vi.fn();
 const poolEnable = vi.fn();
@@ -164,6 +173,8 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
   navigateByUrl.mockReset().mockResolvedValue(true);
   ensureFromMotor.mockClear();
   provisioningStatus.mockClear();
+  publishChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+  getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
   sessionStorage.clear();
 
@@ -212,7 +223,14 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
         provide: ChallengePoolStore,
         useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
       },
-      { provide: ChallengesService, useValue: { createChallenge } },
+      {
+        provide: ChallengesService,
+        useValue: {
+          createChallenge,
+          updateChallengeStatus: publishChallenge,
+          getChallenge,
+        },
+      },
       { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
       {
         provide: TeachingOptionsService,
@@ -288,9 +306,70 @@ function reachPracticalContent(): void {
   expect(page.step()).toBe('content');
 }
 
+/** The page as it waits in the session for the practical editor: «Contenido», generated. */
+function handedBackDraft(): string {
+  return JSON.stringify({
+    title: 'Parcial',
+    description: '',
+    type: 'PRACTICAL',
+    difficulty: 'MEDIUM',
+    retries: '0',
+    approvalThreshold: '60',
+    settings: page.form.settings(),
+    practicalType: page.form.practicalType(),
+    aiEvaluator: false,
+    technologies: ['java'],
+    executionFunction: null,
+    iconKey: page.iconKey(),
+    hasWindow: false,
+    availableFrom: page.availableFrom(),
+    availableUntil: page.availableUntil(),
+    isMandatory: true,
+    publishVisible: true,
+    livesMode: 'STANDARD',
+    prerequisiteIds: [],
+    prerequisiteMode: 'AND',
+    lastItemEffects: [],
+    reached: 3,
+    progress: {
+      challenge: { ...CREATED, type: 'PRACTICAL' },
+      practicalReady: true,
+      nodeId: null,
+      contentSaved: false,
+      published: false,
+    },
+  });
+}
+
+/** History state the practical editor returns with; `saved` when its content was saved. */
+function editorHandBack(saved: boolean): void {
+  TestBed.inject(Location).replaceState('/', '', {
+    [CREATED_CHALLENGE_STATE_KEY]: {
+      nodeUnitId: UNIT_ID,
+      challengeId: CREATED.id,
+      ...(saved ? { contentSaved: true } : {}),
+    },
+  });
+}
+
+/** Answers the course read, whose AI switch the page waits for before it saves by itself. */
+async function answerCourse(): Promise<void> {
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController)
+    .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}`))
+    .forEach(request => request.flush({ id: COHORT_ID, aiEnabled: false }));
+  // The resource takes the answer after the current task, as the XP read above does.
+  await settle();
+  fixture.detectChanges();
+  expect(page.aiPermission()).not.toBe('checking');
+}
+
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
     await createPage();
+    // Most suites here are about the node, not about publishing: leaving the content optional keeps
+    // their flow short. The publishing suite turns the checkbox back on.
+    page.publishVisible.set(false);
   });
 
   afterEach(() => {
@@ -401,39 +480,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
-    sessionStorage.setItem(
-      DRAFT_KEY,
-      JSON.stringify({
-        title: 'Parcial',
-        description: '',
-        type: 'PRACTICAL',
-        difficulty: 'MEDIUM',
-        retries: '0',
-        approvalThreshold: '60',
-        settings: page.form.settings(),
-        practicalType: page.form.practicalType(),
-        aiEvaluator: false,
-        technologies: ['java'],
-        executionFunction: null,
-        iconKey: page.iconKey(),
-        hasWindow: false,
-        availableFrom: page.availableFrom(),
-        availableUntil: page.availableUntil(),
-        isMandatory: true,
-        publishVisible: true,
-        livesMode: 'STANDARD',
-        prerequisiteIds: [],
-        prerequisiteMode: 'AND',
-        lastItemEffects: [],
-        reached: 3,
-        progress: {
-          challenge: { ...CREATED, type: 'PRACTICAL' },
-          practicalReady: true,
-          nodeId: null,
-          contentSaved: false,
-        },
-      }),
-    );
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
 
     page.ngOnInit();
@@ -444,6 +491,65 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
     expect(page.contentState()).toBe('generated');
+  });
+
+  it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    // As «Siguiente» and «Guardar» on «Revisión»: the node goes into the unit, hidden and linked.
+    expect(page.step()).toBe('review');
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious.mock.calls[0][0]).toBe(UNIT_ID);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+      state: {
+        [CREATED_CHALLENGE_STATE_KEY]: {
+          nodeUnitId: UNIT_ID,
+          challengeId: CREATED.id,
+          nodeId: 'node-1',
+          publishVisible: true,
+        },
+      },
+    });
+    // The hand-back is taken: a reload reopens «Contenido» instead of saving again.
+    const state = TestBed.inject(Location).getState() as Record<string, unknown> | null;
+    expect(state?.[CREATED_CHALLENGE_STATE_KEY]).toBeUndefined();
+  });
+
+  it('only reopens «Contenido» when the editor was left without saving', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('waits on «Contenido» when the saved challenge’s repository is not ready yet', async () => {
+    provisioningStatus.mockReturnValueOnce(of({ status: 'PROVISIONING' }));
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.practicalGeneration()).toBe('provisioning');
+    expect(page.step()).toBe('content');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('refuses a node name longer than the roadmap accepts', () => {
@@ -507,7 +613,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
           nodeUnitId: UNIT_ID,
           challengeId: CREATED.id,
           nodeId: 'node-1',
-          publishVisible: true,
+          publishVisible: false,
         },
       },
     });
@@ -726,12 +832,14 @@ describe('ChallengeNodeCreatePageComponent', () => {
   it('adds an existing challenge to the course without creating one or opening its content', async () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
+    page.publishVisible.set(true);
     reachReview();
 
     page.submit();
     await settle();
 
     expect(createChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
     expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
       challengeId: 'existing-1',
       available: true,
@@ -1068,6 +1176,146 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('invalid');
   });
 
+  describe('publishing the new challenge', () => {
+    it('requires the content before adding a challenge that will be published', () => {
+      fillTheoretical();
+      page.setPublishVisible(true);
+      page.next();
+      page.next();
+      page.next();
+
+      expect(page.step()).toBe('content');
+      expect(page.mustPublish()).toBe(true);
+      expect(page.contentStepValid()).toBe(false);
+
+      page.next();
+
+      expect(page.step()).toBe('content');
+    });
+
+    it('publishes the challenge before leaving, so its node is enabled with it', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledWith(CREATED.id, 'PUBLISHED');
+      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+    });
+
+    it('keeps the challenge a draft when the teacher unchecks the box', async () => {
+      fillTheoretical();
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).not.toHaveBeenCalled();
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: false });
+      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+    });
+
+    it('shows the refusal and retries the publication without creating anything twice', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+
+      page.submit();
+      await settle();
+
+      expect(page.errorMessage()).not.toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(page.saving()).toBe(false);
+
+      page.submit();
+      await settle();
+
+      expect(createChallenge).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(publishChallenge).toHaveBeenCalledTimes(2);
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on when the challenge was already published by an earlier attempt', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      publishChallenge.mockReturnValue(
+        throwError(() => ({ status: 409, code: 'INVALID_STATE_TRANSITION' })),
+      );
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+      expect(getChallenge).toHaveBeenCalledWith(CREATED.id, expect.anything());
+      expect(page.errorMessage()).toBe('');
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('reuses the node a previous attempt already created for the same challenge', async () => {
+    fillTheoretical();
+    const existing = {
+      id: 'existing-node',
+      name: 'Recursión',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      challengeId: CREATED.id,
+      positionX: 0,
+      positionY: 0,
+    } as Activity;
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    const state = navigateByUrl.mock.calls.at(-1)?.[1]?.state as Record<
+      string,
+      CreatedChallengeForNode
+    >;
+    expect(state[CREATED_CHALLENGE_STATE_KEY]?.nodeId).toBe('existing-node');
+  });
+
+  it('recovers the node after a duplicate-name refusal and goes on with it', async () => {
+    fillTheoretical();
+    const existing = {
+      id: 'existing-node',
+      name: 'Recursión',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      challengeId: CREATED.id,
+      positionX: 0,
+      positionY: 0,
+    } as Activity;
+    store.failNode = true;
+    store.nodeError = { backendCode: 'ROADMAP_NODE_DUPLICATE_NAME' };
+    store.reload.mockImplementation((onOk?: () => void) => {
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+      onOk?.();
+    });
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.reload).toHaveBeenCalled();
+    expect(page.errorMessage()).toBe('');
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 
@@ -1294,6 +1542,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
           practicalReady: true,
           nodeId: null,
           contentSaved: false,
+          published: false,
         },
         openedAt,
       });
@@ -1365,6 +1614,8 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });
+    // The stack suite drives «Contenido», including leaving it for later: no publication involved.
+    page.publishVisible.set(false);
   });
 
   afterEach(() => {
@@ -1504,6 +1755,16 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     reason: null,
     combinations: [],
   };
+  const JAVASCRIPT: TechnologyOption = {
+    id: 'javascript',
+    name: 'JavaScript',
+    language: 'JAVASCRIPT',
+    framework: null,
+    kind: 'dual',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
 
   const selection = (): FakeTechnologySelectionStore =>
     page.form.selection as unknown as FakeTechnologySelectionStore;
@@ -1518,6 +1779,25 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('draws the function control only on the standalone language that is picked', () => {
+    publishCatalog([JAVA, JAVASCRIPT]);
+    selection().selection.set(['javascript']);
+
+    const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
+    const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
+
+    expect(picked.length).toBe(1);
+    expect(others.length).toBe(0);
+  });
+
+  it('leaves the control out when the pick already fills both halves', () => {
+    publishCatalog([JAVA, JAVASCRIPT]);
+    selection().selection.set(['javascript']);
+    selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
+
+    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+  });
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });

@@ -1619,7 +1619,7 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle(withOverview());
 
-      expect(pickerOptions()[0]).toEqual({ value: '', label: 'Toda la plataforma' });
+      expect(pickerOptions()[0]).toEqual({ value: '', label: 'Todos los cursos' });
     });
 
     it('selectCourse_emptyValue_showsThePlatformRiskWithoutReadingAnyCoursePanel', async () => {

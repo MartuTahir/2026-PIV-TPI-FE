@@ -20,7 +20,7 @@ const MIN_SAMPLE = 5;
  */
 const COURSES = [
   {
-    id: 'c-101',
+    id: '3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b',
     stars: [3, 5, 12, 38, 52],
     abstentions: 4,
     nps: [2, 1, 2, 3, 4, 6, 14, 18, 30, 30],
@@ -28,7 +28,7 @@ const COURSES = [
     closed: true,
   },
   {
-    id: 'c-102',
+    id: '9a1d4e2f-7b6c-4a8d-8e5f-2b3c4d5e6f7a',
     stars: [1, 3, 9, 20, 27],
     abstentions: 2,
     nps: [0, 1, 1, 2, 3, 5, 8, 10, 15, 15],
@@ -36,10 +36,17 @@ const COURSES = [
     closed: true,
   },
   // Closed, but under the minimum sample: the values stay hidden.
-  { id: 'c-103', stars: [1, 1, 1, 1, 0], abstentions: 0, nps: [], eligible: 40, closed: true },
+  {
+    id: '5c7e9a1b-2d3f-4a6b-8c9d-0e1f2a3b4c5d',
+    stars: [1, 1, 1, 1, 0],
+    abstentions: 0,
+    nps: [],
+    eligible: 40,
+    closed: true,
+  },
   // Still open: the values appear only when the survey closes.
   {
-    id: 'c-104',
+    id: '7d9f1b3c-4e5a-4b7c-9d0e-1f2a3b4c5d6e',
     stars: [0, 2, 3, 6, 7],
     abstentions: 1,
     nps: [],
@@ -138,8 +145,52 @@ const consolidatedEntry = () => {
   );
 };
 
+/** The open question of the demo surveys. */
+const COMMENTS_QUESTION = '¿Qué cambiarías o mejorarías de la cursada?';
+
+/** Demo comments, newest first as T02 sends them: 25 for the first visible course, 8 for the second. */
+const COMMENT_TEXTS = [
+  'Más ejemplos resueltos en clase, sobre todo en los temas de arquitectura.',
+  'Los trabajos prácticos estuvieron muy bien pensados.',
+  'Me gustaría que las consultas tuvieran un horario fijo.',
+  'El material de la plataforma es claro, pero falta más práctica de testing.',
+  'Las clases grabadas me ayudaron mucho a ponerme al día.',
+  'Sería bueno tener las rúbricas de corrección desde el principio.',
+  'El ritmo de la segunda mitad fue demasiado rápido.',
+  'Excelente la dinámica de trabajo en equipo.',
+  'Faltó tiempo para profundizar en bases de datos.',
+  'Los desafíos prácticos me parecieron muy motivadores.',
+  'Algunas consignas eran ambiguas y costó interpretarlas.',
+  'Agradezco la disponibilidad de los docentes fuera del horario de clase.',
+  'Más devoluciones sobre las entregas, aunque sean breves.',
+  'El tutor de IA ayudó, pero a veces daba respuestas demasiado genéricas.',
+  'La carga de trabajo fue razonable.',
+  'Me hubiera gustado más ejemplos de proyectos reales.',
+  'Las evaluaciones reflejaron bien lo que se vio en clase.',
+  'Mejorar la comunicación de las fechas de entrega.',
+  'Muy buena la integración entre teoría y práctica.',
+  'Costó configurar el entorno de desarrollo al principio.',
+  'Las presentaciones de los compañeros fueron muy enriquecedoras.',
+  'Sería útil una guía de estudio por unidad.',
+  'El foro de la comunidad resolvió muchas dudas.',
+  'Más tiempo para el trabajo final.',
+  'Recomendaría la cursada, aprendí muchísimo.',
+];
+
+const COMMENT_COUNTS = [25, 8];
+
+/** Comments of a course: only a visible one has any, since T02 answers an empty page otherwise. */
+const commentsOf = course => {
+  const visible = COURSES.filter(entry => status(entry) === 'AVAILABLE');
+  const count = status(course) === 'AVAILABLE' ? COMMENT_COUNTS[visible.indexOf(course)] : 0;
+  return COMMENT_TEXTS.slice(0, count ?? 0);
+};
+
+const fakeAnswerId = index => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+
 /**
- * Registers the platform KPI endpoint of the Backoffice reports.
+ * Registers the platform KPI endpoint of the Backoffice reports and the open comments of the
+ * survey of a cohort (T02, Cursos), which the KPI screen reads for the course picked.
  *
  * @param {import('express').Express} app mock server
  * @param {{ requireSession: Function }} helpers session check of the mock server.
@@ -148,5 +199,26 @@ export function registerCsatKpiMock(app, { requireSession }) {
   app.get('/api/backoffice/reports/platform', (req, res) => {
     if (!requireSession(req, res)) return;
     res.json([consolidatedEntry(), ...COURSES.map(courseEntry)]);
+  });
+
+  // T02 answers a plain array, with no total: the screen asks for the next page while one comes full.
+  app.get('/api/course/course-cohorts/:cohortId/survey/analytics/comments', (req, res) => {
+    if (!requireSession(req, res)) return;
+    const course = COURSES.find(entry => entry.id === req.params.cohortId);
+    if (!course) {
+      res.status(404).json({ title: 'not-found', status: 404 });
+      return;
+    }
+    const page = Math.max(0, Number.parseInt(req.query.page ?? '0', 10) || 0);
+    const size = Math.max(1, Number.parseInt(req.query.size ?? '20', 10) || 20);
+    res.json(
+      commentsOf(course)
+        .map((text, index) => ({
+          answer_id: fakeAnswerId(index),
+          question_text: COMMENTS_QUESTION,
+          text_value: text,
+        }))
+        .slice(page * size, page * size + size),
+    );
   });
 }

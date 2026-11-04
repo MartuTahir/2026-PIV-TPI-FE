@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { releaseRenderer } from '../../../../core/three/release-renderer';
+
 /**
  * Draws the avatar running on the loading screen of the roadmap. Split from the component so the
  * stage logic is covered by tests without WebGL: they inject a fake through
@@ -291,8 +293,7 @@ export function createAvatarRunRenderer(canvas: HTMLCanvasElement): AvatarRunRen
       stripeMaterial.dispose();
       dustGeometry.dispose();
       for (const puff of dust) puff.material.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
+      releaseRenderer(renderer);
     },
   };
 }

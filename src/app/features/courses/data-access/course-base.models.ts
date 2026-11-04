@@ -1,5 +1,5 @@
 import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
-import { foldForSearch } from '../../../core/utils/fold-for-search';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** Maximum character length allowed for a course base short name / sigla. */
 export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
@@ -44,6 +44,9 @@ export interface CourseBaseResponse {
 /** Which subjects the management screen shows. */
 export type CourseBaseStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
 
+/** Criteria to sort the subjects list. */
+export type CourseBaseSortOrder = 'NAME' | 'NEWEST' | 'OLDEST';
+
 /**
  * Course of a subject as GET /course-base/{id}/course-cohorts lists it: any status but removed,
  * the ones in use first. `settings` carries the display name of the course.
@@ -67,25 +70,37 @@ export function filterCourseBases(
   status: CourseBaseStatusFilter,
   query: string,
 ): CourseBaseResponse[] {
-  const needle = foldForSearch(query);
+  const needle = foldText(query);
   return courseBases.filter(courseBase => {
     const active = isCourseBaseActive(courseBase);
     if (status === 'ACTIVE' && !active) return false;
     if (status === 'INACTIVE' && active) return false;
     if (!needle) return true;
     return [courseBase.name, courseBase.shortName, courseBase.shortDescription].some(text =>
-      foldForSearch(text ?? '').includes(needle),
+      foldText(text ?? '').includes(needle),
     );
   });
 }
 
-/** Active subjects first, then by name, so a reactivated one does not jump around. */
-export function sortCourseBases(courseBases: readonly CourseBaseResponse[]): CourseBaseResponse[] {
-  return [...courseBases].sort(
-    (a, b) =>
-      Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a)) ||
-      a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
-  );
+/** Active subjects first, then by name or creation date, so a reactivated one does not jump around. */
+export function sortCourseBases(
+  courseBases: readonly CourseBaseResponse[],
+  sortOrder: CourseBaseSortOrder = 'NAME',
+): CourseBaseResponse[] {
+  return [...courseBases].sort((a, b) => {
+    const activeDiff = Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a));
+    if (activeDiff !== 0) return activeDiff;
+
+    if (sortOrder === 'NEWEST') {
+      const timeDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+    } else if (sortOrder === 'OLDEST') {
+      const timeDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+    }
+
+    return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+  });
 }
 
 /** Institution returned by the name lookup endpoint. */

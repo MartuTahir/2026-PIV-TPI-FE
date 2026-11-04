@@ -9,7 +9,7 @@ import type {
 } from './chat.models';
 import { chatRole, courseChatPeople } from './course-people.logic';
 import type { CourseChatPerson, RosterPerson } from './course-people.logic';
-import { foldForSearch } from '../../../core/utils/fold-for-search';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** One course row of the floating chat panel, with its total unread count. */
 export interface PanelCourse {
@@ -328,7 +328,7 @@ export interface SearchPeopleArgs {
  * order. A blank query returns nothing.
  */
 export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult[] {
-  const needle = foldForSearch(args.query);
+  const needle = foldText(args.query);
   if (!needle) {
     return [];
   }
@@ -412,7 +412,7 @@ function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
 
 /** Whether the name or the legajo contains the already normalised needle. */
 function queryMatches(name: string, legajo: string | null, needle: string): boolean {
-  return foldForSearch(name).includes(needle) || foldForSearch(legajo ?? '').includes(needle);
+  return foldText(name).includes(needle) || foldText(legajo ?? '').includes(needle);
 }
 
 /**

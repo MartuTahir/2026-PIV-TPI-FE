@@ -87,7 +87,7 @@ import {
 } from '../../domain/requirement-picker';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /**
  * Id of the root group: it is the rule itself, not one of its groups. The domain helpers read 0 as
@@ -490,13 +490,12 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * picked yet.
    */
   readonly candidates = computed(() => {
-    const query = foldForSearch(this.search());
+    const query = foldText(this.search());
     const filter = this.listFilter();
     return this.allCandidates().flatMap(candidate => {
-      const unitMatches =
-        !query || foldForSearch(`${candidate.name} ${candidate.meta}`).includes(query);
+      const unitMatches = !query || foldText(`${candidate.name} ${candidate.meta}`).includes(query);
       const nodeMatches = query
-        ? candidate.contents.filter(node => foldForSearch(node.name).includes(query))
+        ? candidate.contents.filter(node => foldText(node.name).includes(query))
         : [];
       if (!unitMatches && nodeMatches.length === 0) return [];
       if (filter === 'picked' && !candidate.picked && !candidate.contents.some(node => node.picked))
@@ -513,7 +512,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
       const contents = candidate.contents.filter(
         node =>
           (filter !== 'picked' || !autoOpen || node.picked) &&
-          (!query || nodeMatches.length === 0 || foldForSearch(node.name).includes(query)),
+          (!query || nodeMatches.length === 0 || foldText(node.name).includes(query)),
       );
       return [
         {

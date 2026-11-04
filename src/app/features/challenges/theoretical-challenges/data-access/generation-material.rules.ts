@@ -1,6 +1,6 @@
 import { GenerationMaterialDocument } from './question-generator.models';
 import { GenerationFormDocument, MAX_DOCUMENTS } from './question-generator.rules';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Longest material list shown without a search field: a short one is read at a glance. */
 export const MATERIAL_SEARCH_THRESHOLD = 8;
@@ -21,10 +21,8 @@ export const filterMaterial = (
   material: readonly GenerationMaterialDocument[],
   query: string,
 ): GenerationMaterialDocument[] => {
-  const text = foldForSearch(query);
-  return text
-    ? material.filter(document => foldForSearch(document.name).includes(text))
-    : [...material];
+  const text = foldText(query);
+  return text ? material.filter(document => foldText(document.name).includes(text)) : [...material];
 };
 
 /**

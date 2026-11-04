@@ -115,7 +115,7 @@ import { injectInsigniaThemeKey } from '../../ui/badge-icons/insignia-theme-key'
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 const DUPLICATE_RULE_KEY = 'badges.catalog.errors.duplicateRule';
@@ -443,7 +443,7 @@ export class BadgesCatalogPageComponent {
    */
   protected readonly visibleBadges = computed(() => {
     const lang = this.i18n.lang();
-    const wanted = foldForSearch(this.query());
+    const wanted = foldText(this.query());
     const category = this.categoryFilter();
     const origin = this.originFilter();
     const direction = this.sort() === 'name-desc' ? -1 : 1;
@@ -454,7 +454,7 @@ export class BadgesCatalogPageComponent {
           (!category || badgeCategory(b) === category) &&
           (!origin || b.origin === origin) &&
           (!wanted ||
-            foldForSearch(
+            foldText(
               [
                 badgeName(this.i18n, b),
                 badgeDescription(this.i18n, this.withNode(b)),

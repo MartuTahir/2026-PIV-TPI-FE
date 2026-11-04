@@ -34,7 +34,7 @@ import {
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { injectCurrentUrl, NavItem, primaryRole } from '../navigation/navigation';
-import { foldForSearch } from '../../utils/fold-for-search';
+import { foldText } from '../../utils/fold-text';
 
 interface QuickSearchEntry {
   readonly path: string;
@@ -161,11 +161,9 @@ export class QuickSearchComponent {
   }
 
   protected readonly results = computed(() => {
-    const query = foldForSearch(this.query().trim());
+    const query = foldText(this.query().trim());
     return this.entries()
-      .filter(({ label, description }) =>
-        foldForSearch(`${label} ${description ?? ''}`).includes(query),
-      )
+      .filter(({ label, description }) => foldText(`${label} ${description ?? ''}`).includes(query))
       .slice(0, MAX_RESULTS);
   });
 

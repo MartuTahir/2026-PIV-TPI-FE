@@ -195,7 +195,7 @@ import {
 import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
 import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
 import { GraphEditorSession } from './graph-editor-session';
-import { foldForSearch } from '../../../../core/utils/fold-for-search';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
@@ -1237,6 +1237,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const current = this.editingNode();
     const owner = this.nodesById().get(current?.id ?? '');
     if (!current || !owner || this.editingNodeSaving()) return;
+    const dto = editedNodeFromEditor(result, current);
     this.editingNodeSaving.set(true);
     this.editingNodeError.set('');
     const fail = (): void => {
@@ -1281,7 +1282,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       else this.store.updateItemEffects(current.id, effects, saveAi, fail);
     };
     const saveRules = (): void => {
-      if (result.ruleIds === undefined) {
+      // A recovery node keeps no rules: the store removes them after the edit, so the rule the
+      // drawer still holds must not be written back.
+      if (dto.livesPolicy === 'RECOVERY' || result.ruleIds === undefined) {
         saveEffects();
         return;
       }
@@ -1302,14 +1305,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         saveRules();
       else this.store.updateAvailability(current.id, result.available, saveRules, fail);
     };
-    this.store.editActivity(
-      owner.unitId,
-      current.id,
-      editedNodeFromEditor(result, current),
-      saveAvailability,
-      failInline,
-      { inlineError: true },
-    );
+    this.store.editActivity(owner.unitId, current.id, dto, saveAvailability, failInline, {
+      inlineError: true,
+    });
   }
 
   cancelNodeDelete(): void {
@@ -2492,14 +2490,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly searchQuery = signal('');
   readonly searchResults = computed<GraphTreeSelection[]>(() => {
-    const query = foldForSearch(this.searchQuery());
+    const query = foldText(this.searchQuery());
     if (!query) return [];
     return [
       ...this.allSections()
-        .filter(section => foldForSearch(section.name).includes(query))
+        .filter(section => foldText(section.name).includes(query))
         .map(section => ({ id: section.id, kind: 'section' as const })),
       ...this.nodes()
-        .filter(node => foldForSearch(node.name).includes(query))
+        .filter(node => foldText(node.name).includes(query))
         .map(node => ({ id: node.id, kind: 'node' as const })),
     ];
   });
