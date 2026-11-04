@@ -85,7 +85,8 @@
 
 @switch (state()) {
   @case ('loading') {
-    <p class="status" role="status">{{ loadingKey() | t }}</p>
+    <p class="tpi-sr-only" role="status">{{ loadingKey() | t }}</p>
+    <generic-skeleton variant="text" [lines]="6" />
   }
   @case ('ready') {
     @if (view() === 'changes' && diff()?.truncated) {

@@ -3210,7 +3210,10 @@ describe('PracticalReviewPageComponent', () => {
       http
         .match(PRACTICAL('a1', 'ai-evaluation'))
         .forEach(request => request.flush({}, { status: 404, statusText: 'Not found' }));
-      expect(text()).toContain('practicalReview.breakdown.loading');
+      const spinner = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-spinner [role="status"]',
+      );
+      expect(spinner?.getAttribute('aria-label')).toBe('practicalReview.breakdown.loading');
       http.expectOne(CRITERIA).flush({}, { status: 503, statusText: 'Unavailable' });
       await tick();
       expect(text()).toContain('practicalReview.breakdown.labelsFailed');

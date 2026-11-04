@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
+  GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSpinner,
@@ -93,6 +94,7 @@ interface EvaluatorFailure {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericPageLoading,
     GenericSegmented,
     GenericSpinner,
     GradingPlanTabComponent,
@@ -124,9 +126,7 @@ interface EvaluatorFailure {
             />
           </div>
           @if (evaluatorLoading()) {
-            <p class="evaluator-status" role="status">
-              {{ 'llmGradingRubric.evaluator.loading' | t }}
-            </p>
+            <generic-spinner size="sm" [label]="'llmGradingRubric.evaluator.loading' | t" />
           } @else if (evaluatorFailure(); as failure) {
             <generic-callout tone="warning" [title]="failure.title">
               <p>{{ failure.message }}</p>
@@ -185,7 +185,7 @@ interface EvaluatorFailure {
       } @else if (aiPending() || evaluatorLoading()) {
         <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
         <div class="rubric-loading" aria-live="polite">
-          <generic-spinner [label]="'llmGradingRubric.evaluator.loading' | t" />
+          <generic-spinner size="sm" [label]="'llmGradingRubric.evaluator.loading' | t" />
         </div>
       } @else if (evaluatorUnknown()) {
         <!-- The evaluator could not be read: the callout above offers to try again. -->
@@ -259,10 +259,11 @@ interface EvaluatorFailure {
           </generic-button>
         </generic-callout>
       } @else {
-        <div class="rubric-loading" aria-live="polite">
-          <generic-spinner [label]="'rubricAuthoring.loading' | t" />
-          <p>{{ 'rubricAuthoring.loading' | t }}</p>
-        </div>
+        <generic-page-loading
+          [title]="'rubricAuthoring.loading' | t"
+          [level]="2"
+          [loading]="true"
+        />
       }
 
       @if (!planMode && aiEnabled()) {
@@ -318,11 +319,6 @@ interface EvaluatorFailure {
       gap: 0.5rem;
     }
 
-    .evaluator-status {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-
     .cost-list {
       margin: 0;
       padding-left: 1.1rem;
@@ -333,10 +329,6 @@ interface EvaluatorFailure {
       align-items: center;
       gap: 0.75rem;
       color: var(--tpi-text-secondary);
-    }
-
-    .rubric-loading p {
-      margin: 0;
     }
 
     .saved-rubric h3 {

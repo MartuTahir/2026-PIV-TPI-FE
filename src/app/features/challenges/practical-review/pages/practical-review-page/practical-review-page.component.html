@@ -423,7 +423,7 @@
       } @else if (codeOpen() && isSqlReview()) {
         <section [attr.aria-busy]="sqlAnswerResource.isLoading()" aria-live="polite">
           @if (sqlAnswerResource.isLoading()) {
-            <p role="status">{{ 'practicalReview.sql.loading' | t }}</p>
+            <p class="tpi-sr-only" role="status">{{ 'practicalReview.sql.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="4" />
           } @else if (sqlAnswerResource.error()) {
             <generic-callout tone="danger" [title]="'practicalReview.sql.failed' | t">
@@ -543,7 +543,7 @@
               (rowHovered)="hoverCriterion($event)"
             />
           } @else if (breakdownLoading() || correctionLoading()) {
-            <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
+            <p class="tpi-sr-only" role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (breakdownFailed() || correctionFailure()) {
             <generic-callout tone="danger" [title]="'practicalReview.breakdown.failed' | t">
@@ -556,7 +556,7 @@
             <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
           }
           @if (breakdown() && llmCriteria.isLoading()) {
-            <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
+            <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />
           } @else if (breakdown() && llmCriteria.error()) {
             <generic-callout tone="danger" [title]="'practicalReview.breakdown.labelsFailed' | t">
               <generic-button action variant="secondary" size="sm" (click)="llmCriteria.reload()">
@@ -577,7 +577,7 @@
             </div>
             @if (detailsOpen()) {
               @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">
+                <p class="tpi-sr-only" role="status">
                   {{ 'practicalReview.aiEvaluation.loading' | t }}
                 </p>
                 <generic-skeleton variant="text" [lines]="3" />

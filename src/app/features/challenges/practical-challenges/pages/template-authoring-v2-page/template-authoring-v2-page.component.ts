@@ -44,7 +44,6 @@ import {
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericTabItem,
   GenericTabs,
   GenericTextarea,
@@ -295,7 +294,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericBadge,
     GenericDisclosure,
     GenericPageLoading,
-    GenericSpinner,
     GenericTitle,
     GenericTooltip,
     GenericStatusIcon,
@@ -803,10 +801,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               </generic-button>
             </generic-callout>
           } @else if (!filesResource.hasValue()) {
-            <section class="state state-loading" aria-live="polite">
-              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-            </section>
+            <generic-page-loading
+              [title]="'practicalAuthoringV2.loading' | t"
+              [level]="2"
+              [loading]="true"
+            />
           } @else if (filesResource.hasValue()) {
             <section
               class="editor-layout"
