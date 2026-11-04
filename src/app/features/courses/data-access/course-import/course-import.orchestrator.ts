@@ -293,9 +293,16 @@ function serviceOf(kind: CourseImportElementKind): CourseImportStepService | und
   }
 }
 
-/** The 429 and network answers are worth another attempt; anything else is the answer. */
+/** A 503 Practical answers while its workspace is not configured: no retry can succeed. */
+const PRACTICAL_WORKSPACE_NOT_CONFIGURED = 'PRACTICAL_WORKSPACE_NOT_CONFIGURED';
+
+/**
+ * Network failures and 5xx answers are worth another attempt; anything else is the answer. A 503
+ * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts.
+ */
 function isTransient(error: unknown): boolean {
   const status = errorStatus(error);
+  if (status === 503 && errorCode(error) === PRACTICAL_WORKSPACE_NOT_CONFIGURED) return false;
   return status === 0 || status >= 500;
 }
 

@@ -559,6 +559,29 @@ describe('CourseImportOrchestrator', () => {
     expect(last.phase).toBe('incomplete');
   });
 
+  it('does not retry a 503 of an unconfigured Practical workspace and keeps the practical pending', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
+        return refused(503, { code: 'PRACTICAL_WORKSPACE_NOT_CONFIGURED' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.filter(entry => entry.line.startsWith('POST /practical-challenge'))).toHaveLength(1);
+    expect(bodyOf(stepPath('practical:p1'))).toEqual({
+      service: 'practical',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+    });
+    const last = lastOf(states);
+    expect(statusOf(last, 'practical:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+    });
+    expect(last.phase).not.toBe('interrupted');
+  });
+
   it('reports a 409 on the first attempt of a theory step as a failed step, not a conflict', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {
