@@ -507,7 +507,8 @@
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "Já existe um grupo com esse nome. Escolha outro nome.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "Não é possível aumentar a permissão de uma credencial já emitida. Crie uma nova no desafio.",
       "GIT_CREDENTIAL_INACTIVE": "A credencial está vencida ou revogada, então sua permissão não pode ser alterada.",
-      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Esse desafio foi criado por outro docente: você só pode atribuir os seus."
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Esse desafio foi criado por outro docente: você só pode atribuir os seus.",
+      "UNAUTHENTICATED": "A sua sessão é inválida ou expirou. Inicie sessão novamente para continuar."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -1537,7 +1538,8 @@
       "sqlHint": "É resolvido no navegador: o servidor roda e corrige o script do aluno com os dados que você carregar. Você os carrega na tela seguinte.",
       "contextUnavailable": "Não conseguimos verificar a comissão deste curso. Tente a consulta de novo ou volte ao curso; nenhuma outra comissão será atribuída automaticamente.",
       "prepareFailed": "O desafio já foi criado, mas não conseguimos preparar o seu conteúdo. Use Continuar para o conteúdo para tentar novamente sem criar outro desafio.",
-      "openFailed": "O desafio já foi criado, mas não conseguimos abrir seu conteúdo. Use Continuar para o conteúdo para tentar novamente."
+      "openFailed": "O desafio já foi criado, mas não conseguimos abrir seu conteúdo. Use Continuar para o conteúdo para tentar novamente.",
+      "chooseCohort": "Escolha a comissão à qual associar o desafio prático."
     },
     "createTitle": "Criar desafio",
     "createSubtitle": "Defina os parâmetros acadêmicos e de configuração do enunciado.",
@@ -3489,7 +3491,8 @@
       "unavailable": "Não foi possível carregar o catálogo de desafios neste momento. Por favor, tente novamente mais tarde.",
       "network": "Não foi possível carregar o catálogo de desafios. Verifique sua conexão com a Internet e tente novamente.",
       "generic": "Não foi possível carregar o catálogo de desafios. Por favor, tente novamente em alguns instantes."
-    }
+    },
+    "actionsOf": "Ações de {{ title }}"
   },
   "submissionTracking": {
     "title": "Acompanhamento de entrega",
@@ -5971,7 +5974,6 @@
       "questionAdded": "Adicionada ao questionário: «{{ statement }}». Você pode escrever a próxima.",
       "keepChanges": "Salvar alterações",
       "pendingBankWrite": "Será salvo no banco",
-      "questionAdded": "Adicionada ao questionário: «{{ statement }}». Você pode escrever a próxima.",
       "lockPoints": "Definir a pontuação da pergunta {{ position }}",
       "unlockPoints": "Liberar a pontuação da pergunta {{ position }}: volta à distribuição automática",
       "fixed": "Fixo",
@@ -6056,7 +6058,8 @@
       },
       "previousStep": "Voltar ao passo anterior",
       "classicOnly": "Somente Clássico",
-      "classicOnlyHint": "Tem texto longo ou código: não cabe no arcade, então o aluno responde na vista Clássica."
+      "classicOnlyHint": "Tem texto longo ou código: não cabe no arcade, então o aluno responde na vista Clássica.",
+      "exit": "Sair"
     },
     "back": "Catálogo de Desafios",
     "title": "Meu questionário",
@@ -6073,7 +6076,10 @@
       "openCount": "{{ count }} tentativas abertas mantêm as perguntas e pontuações com que começaram.",
       "openCountOne": "1 tentativa aberta mantém as perguntas e pontuações com que começou.",
       "addingQuestions": "Adicionar perguntas não muda as notas já dadas: as tentativas iniciadas depois as recebem.",
-      "correctingKey": "Corrigir o gabarito de uma pergunta recalcula as notas das suas entregas: podem subir ou cair. Antes de salvar você verá quantas."
+      "correctingKey": "Corrigir o gabarito de uma pergunta recalcula as notas das suas entregas: podem subir ou cair. Antes de salvar você verá quantas.",
+      "forbidden": "Somente o autor ou um administrador podem modificá-lo. Você pode visualizá-lo ou voltar ao catálogo.",
+      "forbiddenTitle": "Você não pode editar este desafio",
+      "forbiddenView": "Ver desafio"
     },
     "information": {
       "title": "Informações do questionário",
@@ -6845,7 +6851,13 @@
       "saveFallback": "Não foi possível salvar as alterações.",
       "saved": "Você salvou as alterações em \"{{ name }}\".",
       "searchLabel": "Pesquisar ofertas",
-      "clearSearch": "Limpar pesquisa"
+      "clearSearch": "Limpar pesquisa",
+      "cancel": "Cancelar",
+      "pauseConfirm": {
+        "confirm": "Pausar oferta",
+        "message": "A oferta sai da loja para os alunos; quem já a comprou mantém-na. Podes ativá-la de novo quando quiseres.",
+        "title": "Pausar \"{{ name }}\"?"
+      }
     },
     "misc": {
       "list": {
@@ -22229,7 +22241,8 @@
     },
     "rejected": "O frontend escolhido só pode ser usado com desafios Java. Escolha Java ou “Sem frontend”.",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "O desafio usa {{ kind }}, mas ainda não tem arquivos em frontend/. Crie os arquivos do frontend dentro dessa pasta."
+    "emptyFolder": "O desafio usa {{ kind }}, mas ainda não tem arquivos em frontend/. Crie os arquivos do frontend dentro dessa pasta.",
+    "requiresJava": "Frontend somente está disponível com Java."
   },
   "writeError": {
     "connection": "{{ action }}. Verifique sua conexão e tente de novo.",
@@ -24071,7 +24084,8 @@
     "openGraphEditor": "Editar no mapa de aprendizagem",
     "openGraphEditorAria": "Editar a regra de «{{ name }}» no mapa de aprendizagem",
     "cannotConnectReason": "Não é possível criar o pré-requisito: o nó de origem {{ reason }}.",
-    "moveRejected": "Não é possível mover o nó: {{ reason }}."
+    "moveRejected": "Não é possível mover o nó: {{ reason }}.",
+    "toGeneral": "Ir para Geral"
   },
   "entityEditor": {
     "challengeCreatedTitle": "Desafio criado com sucesso",
@@ -24497,7 +24511,10 @@
       "recovery": "Recuperação de vida",
       "exam": "Tipo exame",
       "examHint": "Deixa o nó pronto para ser realizado: 90 minutos, janela de 3 horas a partir de agora, sem tentativas que não consumam vidas, dificuldade alta, sem IA e sem itens. Depois você pode alterar cada valor."
-    }
+    },
+    "challengeValueOverride": "Substitui o valor do desafio ({{ value }})",
+    "minutesValue": "{{ n }} min",
+    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)"
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",
@@ -33242,7 +33259,10 @@
       "timeMinutes": "Minutos",
       "timeHoursUnit": "h",
       "timeMinutesUnit": "min",
-      "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto."
+      "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto.",
+      "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
+      "thresholdOver": "Aprova com mais de {{ value }}.",
+      "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar."
     },
     "ui": {
       "difficultyCarousel": {
@@ -33281,7 +33301,8 @@
         "type": "Tipo de desafio",
         "practical": "Prático",
         "theoretical": "Teórico",
-        "difficulty": "Dificuldade"
+        "difficulty": "Dificuldade",
+        "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível."
       },
       "dateTime": {
         "weekdays": {

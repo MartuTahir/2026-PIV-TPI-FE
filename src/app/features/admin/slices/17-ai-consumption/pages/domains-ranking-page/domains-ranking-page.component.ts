@@ -75,8 +75,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
             labelHidden
             [prefix]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
-            [value]="from() ?? ''"
-            [max]="to() ?? ''"
+            [value]="from()"
+            [max]="to()"
             (valueChange)="onFromChange($event)"
           />
 
@@ -86,8 +86,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
             labelHidden
             [prefix]="'admin.aiConsumption.domainsRanking.filterTo' | t"
-            [value]="to() ?? ''"
-            [min]="from() ?? ''"
+            [value]="to()"
+            [min]="from()"
             [max]="today"
             (valueChange)="onToChange($event)"
           />
