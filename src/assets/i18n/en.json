@@ -32078,6 +32078,7 @@
           "student": "Student",
           "wholeCohort": "Whole cohort",
           "studentNotFound": "The student in the link isn't in this cohort: showing the whole cohort.",
+          "upcomingStart": "The cohort starts on {{ date }}. Until then there are no classes or XP in the period; enrollment and staff are already shown.",
           "studentsLoading": "Loading students…",
           "studentsError": {
             "title": "We couldn't load the students",
@@ -32089,13 +32090,13 @@
           },
           "from": "From",
           "to": "To",
-          "periodHint": "Up to 53 weeks, no later than today. It changes the weekly XP and the attendance of the chosen student.",
+          "periodHint": "Up to 366 days, no later than today. It changes XP, attendance and AI usage; the rest is current.",
           "outOfRange": "Pick a date up to today.",
           "problem": {
             "incomplete": "Check both dates: they must be complete and no later than today.",
             "inverted": "The start date must be on or before the end date.",
             "future": "Pick dates up to today.",
-            "tooLong": "The period can cover up to 53 weeks."
+            "tooLong": "The period can cover up to 366 days, counting the first and the last."
           },
           "stale": {
             "title": "We didn't update the summary",
@@ -32105,8 +32106,8 @@
           "viewProgress": "View full progress",
           "applied": "Showing {{ scope }}, from {{ from }} to {{ to }}.",
           "appliedCohort": "the whole cohort",
-          "cohortOnly": "Enrollment, cohort attendance and progress cover the whole cohort: they don't depend on the chosen period.",
-          "cohortOnlyStudent": "Enrollment, cohort attendance and progress still cover the whole cohort, not {{ name }}, and don't depend on the chosen period."
+          "cohortOnly": "Enrollment, cohort attendance and progress cover the whole cohort. Each block says which figures belong to the period and which are current.",
+          "cohortOnlyStudent": "Enrollment, cohort attendance and progress still cover the whole cohort, not {{ name }}. Each block says which figures belong to the period and which are current."
         },
         "studentAttendance": {
           "title": "Attendance of {{ name }}",
@@ -32130,6 +32131,7 @@
           }
         },
         "updatedAt": "Courses data as of {{ date }}",
+        "currentFigures": "Current figures: they don't depend on the period.",
         "progress": {
           "title": "Progress and activity",
           "summary": "Average progress: {{ progress }} · Active in 7 days: {{ active }}",
@@ -32139,6 +32141,9 @@
           "averageXp": "Average XP",
           "active": "Active in the last 7 days",
           "activeHint": "Out of {{ total }} students of the roadmap. It counts learning activity, not logins.",
+          "xpPeriodHint": "Net XP earned in the period: corrections subtract from it.",
+          "periodNote": "Average XP from {{ from }} to {{ to }}. Average progress and active in 7 days are current.",
+          "cumulativeNote": "Cumulative average XP. Average progress and active in 7 days are current.",
           "notAvailable": "Not available",
           "reason": {
             "noData": "This cohort has no activity or completed nodes yet.",
@@ -32163,6 +32168,8 @@
           "updatedAt": "Community data as of {{ date }}",
           "posts": "Posts",
           "questionsUnanswered": "Unanswered questions",
+          "questionsResolved": "Resolved questions",
+          "questionsResolvedHint": "With an accepted answer.",
           "answersValidated": "Answers validated by teachers",
           "openReports": "Open reports",
           "activeParticipants": "Active participants (7 days)",
@@ -32173,6 +32180,7 @@
           "reason": {
             "insufficientSample": "Hidden because there are still few answers.",
             "noAnswers": "No question has been answered yet.",
+            "noQuestions": "There are no questions yet.",
             "unavailable": "The service did not report this figure."
           },
           "duration": {
@@ -32266,9 +32274,12 @@
           "classes": "Classes given",
           "flagged": "Students flagged for attendance",
           "flaggedHint": "They reached the cohort's absence threshold.",
+          "periodNote": "Only counts the classes from {{ from }} to {{ to }}.",
+          "cumulativeNote": "Counts every class of the cohort, with no period.",
           "notAvailable": "Not available",
           "reason": {
             "noData": "No classes have been given yet.",
+            "noClassesInPeriod": "No classes in the period.",
             "insufficientSample": "Average not available because of the minimum sample rule.",
             "unavailable": "The service did not report the average."
           }
