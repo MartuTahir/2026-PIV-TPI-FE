@@ -59,6 +59,7 @@ describe('TestCardComponent', () => {
       total?: number;
       errors?: CardErrors;
       allTouched?: boolean;
+      totalWeight?: number;
     } = {},
   ): void {
     fixture.componentRef.setInput('card', { ...CARD, ...options.card });
@@ -69,6 +70,9 @@ describe('TestCardComponent', () => {
     fixture.componentRef.setInput('treeStatus', 'manual');
     fixture.componentRef.setInput('classes', []);
     fixture.componentRef.setInput('allTouched', options.allTouched ?? false);
+    if (options.totalWeight !== undefined) {
+      fixture.componentRef.setInput('totalWeight', options.totalWeight);
+    }
     fixture.detectChanges();
   }
 
@@ -112,7 +116,7 @@ describe('TestCardComponent', () => {
     });
     expect(host.textContent).not.toContain('Indicá el puntaje.');
 
-    const pointsInput = inputByLabel('Puntos');
+    const pointsInput = inputByLabel('Peso');
     pointsInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     fixture.detectChanges();
 
@@ -164,9 +168,28 @@ describe('TestCardComponent', () => {
     expect(host.querySelector('.card-num')?.textContent?.trim()).toBe('2');
     expect(host.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
     const header = host.querySelector('.test-card-header')?.textContent ?? '';
-    expect(header).toContain('30 pts');
+    expect(header).toContain('Peso 30');
+    expect(header).not.toContain('pts');
     expect(header).toContain('2 errores');
     expect(inputByLabel('Nombre')).toBeNull();
+  });
+
+  it('shows the effective percentage next to the weight and in the collapsed header', () => {
+    render({ card: { points: 1 }, totalWeight: 3 });
+    expect(host.querySelector('[data-testid="points-percentage"]')?.textContent?.trim()).toBe(
+      '≈ 33,33 %',
+    );
+
+    render({ card: { collapsed: true, points: 30 }, totalWeight: 60 });
+    expect(host.querySelector('.test-card-header')?.textContent).toContain('Peso 30 · ≈ 50,00 %');
+  });
+
+  it('shows no percentage without a weight or without a positive total', () => {
+    render({ card: { points: null }, totalWeight: 3 });
+    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
+
+    render({ card: { points: 5 }, totalWeight: 0 });
+    expect(host.querySelector('[data-testid="points-percentage"]')).toBeNull();
   });
 
   it('counts the class and method errors too', () => {
@@ -179,7 +202,7 @@ describe('TestCardComponent', () => {
     render();
 
     const name = inputByLabel('Nombre');
-    const points = inputByLabel('Puntos');
+    const points = inputByLabel('Peso');
     if (!name || !points) {
       throw new Error('fields not rendered');
     }

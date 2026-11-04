@@ -1,72 +1,55 @@
 import { METHODS_CARD_TYPE_ID, TestCard } from '../cards/test-card.model';
 
-/** Points every grading configuration must add up to (HU-8.3-T1). */
-export const TARGET_POINTS = 100;
-
 /** Sandbox cap on methods across all suites (`GradingYamlParser`). */
 export const MAX_TOTAL_METHODS = 500;
 
 /** Sandbox cap on classes across all suites (`GradingYamlParser`). */
 export const MAX_TOTAL_CLASSES = 500;
 
-/** Most cards the points can be split across: each one is worth at least 1 point. */
-export const MAX_SPLIT_CARDS = 100;
+/**
+ * Most tests a configuration can have. The points are relative weights now, so nothing implies the
+ * cap any more: this is the single source for the add buttons, the bulk adds, the split and the
+ * `tooManyTests` limit error.
+ */
+export const MAX_TESTS = 100;
 
 /** Counters shown in the header of the tests section. */
 export interface GradingTotals {
   readonly tests: number;
   readonly methods: number;
   readonly classes: number;
+  /** Sum of the weights of the cards (not a percentage: the Sandbox normalizes it to 100). */
   readonly points: number;
 }
 
-/** How the points total compares with {@link TARGET_POINTS}. */
-export interface TotalsStatus {
-  readonly kind: 'complete' | 'missing' | 'over';
-  readonly amount: number;
-}
-
-/** Total caps of the Sandbox that the cards exceed. */
-export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses';
+/** Total caps that the cards exceed. */
+export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses' | 'tooManyTests';
 
 /**
- * Splits {@link TARGET_POINTS} across `n` cards as evenly as a cent allows: the division is done
- * in hundredths (e.g. 100 / 3 is 33.34/33.33/33.33, not 34/33/33), so the cards are worth the same
- * up to a cent and the sum is still exactly {@link TARGET_POINTS}. The first cards get the leftover
- * cent each, same rule as before, just at cent precision instead of whole points.
+ * Gives every card the same weight (1), so they are worth exactly the same for any number of tests.
  * @param n number of cards
- * @returns the points of each card in order, or `null` when `n` is 0 or above {@link MAX_SPLIT_CARDS}
+ * @returns the weight of each card in order, or `null` when `n` is 0 or above {@link MAX_TESTS}
  */
 export function splitEvenly(n: number): number[] | null {
-  if (!Number.isInteger(n) || n < 1 || n > MAX_SPLIT_CARDS) {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_TESTS) {
     return null;
   }
 
-  const totalCents = Math.round(TARGET_POINTS * 100);
-  const baseCents = Math.floor(totalCents / n);
-  const remainderCents = totalCents - baseCents * n;
-
-  return Array.from(
-    { length: n },
-    (_, index) => (index < remainderCents ? baseCents + 1 : baseCents) / 100,
-  );
+  return Array.from({ length: n }, () => 1);
 }
 
 /**
- * Compares the points total with {@link TARGET_POINTS}.
- * @param points sum of the card points
- * @returns whether it is complete, missing points or over, and by how much
+ * What a card will be worth once the Sandbox normalizes the weights to 100.
+ * @param weight weight of the card
+ * @param total sum of the weights of all the cards
+ * @returns `weight / total * 100` rounded to 2 decimals, or `null` without a weight or a positive total
  */
-export function totalsStatus(points: number): TotalsStatus {
-  const safePoints = Number.isFinite(points) ? points : 0;
-  // Rounded: raw float subtraction (100 - 93.33 === 6.670000000000002) would both fail the exact
-  // === check on an actually-complete sum and show a noisy decimal tail in the "faltan N" message.
-  const diff = Math.round((TARGET_POINTS - safePoints) * 100) / 100;
-  if (diff === 0) {
-    return { kind: 'complete', amount: 0 };
+export function effectivePercentage(weight: number | null, total: number): number | null {
+  if (weight === null || !Number.isFinite(weight) || !Number.isFinite(total) || total <= 0) {
+    return null;
   }
 
-  return diff > 0 ? { kind: 'missing', amount: diff } : { kind: 'over', amount: -diff };
+  return Math.round((weight / total) * 10000) / 100;
 }
 
 /**
@@ -81,7 +64,7 @@ export function methodsCount(cards: readonly TestCard[]): number {
 }
 
 /**
- * Counters of the tests section: cards, methods, classes and points (a null point counts 0).
+ * Counters of the tests section: cards, methods, classes and the sum of weights (a null weight counts 0).
  * @param cards test cards
  * @returns the totals
  */
@@ -94,8 +77,8 @@ export function computeTotals(cards: readonly TestCard[]): GradingTotals {
     tests: cards.length,
     methods: methodsCount(cards),
     classes: cards.filter(card => card.className !== '').length,
-    // Rounded once here so every consumer (header, "faltan N", the 100% check) gets a clean number
-    // instead of an accumulated float artifact (e.g. 33.33 + 66.67 can land on 99.99999999999999).
+    // Rounded once here so every consumer (header, percentages) gets a clean number instead of an
+    // accumulated float artifact (e.g. 0.1 + 0.2 lands on 0.30000000000000004).
     points: Math.round(rawPoints * 100) / 100,
   };
 }
@@ -113,6 +96,9 @@ export function totalsLimitErrors(totals: GradingTotals): TotalsLimitError[] {
   }
   if (totals.classes > MAX_TOTAL_CLASSES) {
     errors.push('tooManyClasses');
+  }
+  if (totals.tests > MAX_TESTS) {
+    errors.push('tooManyTests');
   }
 
   return errors;

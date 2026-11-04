@@ -101,7 +101,7 @@
             <legend>{{ 'autoGrading.cardUi.groupScoring' | t }}</legend>
             <generic-input
               type="number"
-              inputmode="numeric"
+              inputmode="decimal"
               [label]="'autoGrading.cards.fields.points' | t"
               [value]="pointsValue()"
               [error]="pointsError()"
@@ -111,6 +111,9 @@
               (valueChange)="onPointsChange($event)"
               (focusout)="markTouched('points')"
             />
+            @if (percentageText(); as percentage) {
+              <p class="points-percentage" data-testid="points-percentage">{{ percentage }}</p>
+            }
             <div class="field-with-help">
               <generic-select
                 [label]="'autoGrading.cards.fields.scoring' | t"

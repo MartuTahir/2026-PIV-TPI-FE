@@ -139,6 +139,14 @@ describe('compileGradingYaml', () => {
     expect(suites[2]).toContain('    scoring: proportional\n    visibility: score\n    select:\n');
   });
 
+  it('writesWeightsAsTheyAreWhateverTheyAddUpTo', () => {
+    const yaml = compileGradingYaml(
+      model([card({ points: 1 }), card({ id: 'b', points: 2.5 }), card({ id: 'c', points: 0.01 })]),
+    );
+
+    expect(yaml.match(/points: [\d.]+/g)).toEqual(['points: 1', 'points: 2.5', 'points: 0.01']);
+  });
+
   it('omitsEmptyValues', () => {
     const yaml = compileGradingYaml(
       model([card({ id: '', name: '', points: null, className: '', methods: [] })]),

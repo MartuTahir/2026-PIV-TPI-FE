@@ -139,6 +139,13 @@
  * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
  * the label line; the kit has no smaller spacing token.
  */
+.points-percentage {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
 .field-with-help {
   position: relative;
   min-width: 0;

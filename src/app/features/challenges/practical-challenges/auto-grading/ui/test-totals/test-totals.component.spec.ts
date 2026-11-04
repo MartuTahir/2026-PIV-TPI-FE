@@ -60,26 +60,20 @@ describe('TestTotalsComponent', () => {
   const splitButton = (): HTMLButtonElement | null =>
     host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button');
 
-  it('says the points as "N / 100" with what is missing or what is over, and nothing else when they add up', () => {
+  it('says how the weights add up and that they are normalized to 100, with no 100-based status', () => {
     render([card(1, 50, ['a', 'b']), card(2, 40)]);
     expect(counts()).toBe('2 pruebas · 3 métodos');
-    expect(summary()).toBe('90 / 100 puntos. Faltan 10 para llegar a 100');
+    expect(summary()).toBe('Los pesos suman 90 y se normalizan a 100.');
 
-    render([card(1, 60), card(2, 40)]);
-    expect(counts()).toBe('2 pruebas · 2 métodos');
-    expect(summary()).toBe('100 / 100 puntos');
+    render([card(1, 1), card(2, 2), card(3, 3)]);
+    expect(summary()).toBe('Los pesos suman 6 y se normalizan a 100.');
 
-    render([card(1, 59), card(2, 40)]);
-    expect(summary()).toBe('99 / 100 puntos. Falta 1 para llegar a 100');
-
-    render([card(1, 61), card(2, 40)]);
-    expect(summary()).toBe('101 / 100 puntos. Sobra 1: tienen que sumar 100');
-
-    render([card(1, 80), card(2, 40)]);
-    expect(summary()).toBe('120 / 100 puntos. Sobran 20: tienen que sumar 100');
+    render([card(1, 120), card(2, 40)]);
+    expect(summary()).toBe('Los pesos suman 160 y se normalizan a 100.');
+    expect(host.textContent).not.toMatch(/Faltan|Falta |Sobra|100 puntos/);
 
     render([card(1, null), card(2, NaN)]);
-    expect(summary()).toBe('0 / 100 puntos. Faltan 100 para llegar a 100');
+    expect(summary()).toBe('Los pesos suman 0 y se normalizan a 100.');
   });
 
   it('uses the singular for one test and one method, and marks the maximum of 100 tests', () => {
@@ -118,12 +112,18 @@ describe('TestTotalsComponent', () => {
     ).toMatch(/secondary/);
   });
 
+  it('shows a limit callout and no 100-based wording when there are more than 100 tests', () => {
+    render(Array.from({ length: 101 }, (_, index) => card(index, 1)));
+
+    expect(host.textContent).toContain('Hay más de 100 pruebas');
+  });
+
   it('disables the split button with 0 cards and says why', () => {
     render([]);
 
     expect(splitButton()?.disabled).toBe(true);
     expect(fixture.componentInstance.splitDisabledReason()).toContain(
-      'Agregá al menos una prueba para repartir los puntos.',
+      'Agregá al menos una prueba para repartir los pesos.',
     );
     expect(host.querySelector('generic-tooltip button[disabled]')).not.toBeNull();
   });
@@ -132,9 +132,7 @@ describe('TestTotalsComponent', () => {
     render(Array.from({ length: 101 }, (_, index) => card(index, null)));
 
     expect(splitButton()?.disabled).toBe(true);
-    expect(fixture.componentInstance.splitDisabledReason()).toContain(
-      'Máximo 100 pruebas (cada una vale al menos 1 punto)',
-    );
+    expect(fixture.componentInstance.splitDisabledReason()).toContain('Máximo 100 pruebas');
   });
 
   it('keeps the tooltip disabled while the split is possible, so it never shows an empty bubble', () => {
@@ -165,7 +163,7 @@ describe('TestTotalsComponent', () => {
     splitButton()?.click();
 
     expect(splitButton()?.disabled).toBe(false);
-    expect(emitted).toEqual([[33.34, 33.33, 33.33]]);
+    expect(emitted).toEqual([[1, 1, 1]]);
   });
 
   it('shows a text error when the methods exceed the Sandbox cap', () => {

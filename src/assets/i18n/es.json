@@ -29553,16 +29553,13 @@
       "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos."
     },
     "totals": {
-      "complete": "{{ p }} / 100 puntos",
-      "missing": "{{ p }} / 100 puntos. Faltan {{ n }} para llegar a 100",
-      "missingOne": "{{ p }} / 100 puntos. Falta 1 para llegar a 100",
-      "over": "{{ p }} / 100 puntos. Sobran {{ n }}: tienen que sumar 100",
-      "overOne": "{{ p }} / 100 puntos. Sobra 1: tienen que sumar 100",
+      "weights": "Los pesos suman {{ p }} y se normalizan a 100.",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
+      "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",
       "splitEvenly": "Repartir en partes iguales",
-      "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
-      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "splitNoCards": "Agregá al menos una prueba para repartir los pesos.",
+      "splitTooMany": "Máximo 100 pruebas",
       "counts": "{{ tests }} · {{ methods }}",
       "testsOne": "1 prueba",
       "testsMany": "{{ n }} pruebas",
@@ -29607,7 +29604,7 @@
       "unsupportedDescription": "Editalo desde el archivo tests/grading.yml; el formulario no lo va a sobrescribir.",
       "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
       "points": "{{ n }} pts",
-      "pointsUnset": "sin puntaje",
+      "pointsUnset": "sin peso",
       "errorCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "typeUnavailable": "tipo no disponible",
@@ -29622,7 +29619,7 @@
         "name": "Nombre",
         "id": "ID",
         "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
-        "points": "Puntos",
+        "points": "Peso",
         "scoring": "Modo de puntaje"
       },
       "scoring": {
@@ -29650,8 +29647,8 @@
       "testNumberSr": "Prueba {{ n }}",
       "untitled": "Sin nombre",
       "noClass": "Sin clase",
-      "pts": "{{ n }} pts",
-      "pt": "1 pt",
+      "weight": "Peso {{ n }}",
+      "percentage": "≈ {{ p }} %",
       "errorsCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "groupIdentity": "Qué prueba es",
@@ -29700,7 +29697,6 @@
       "blockedErrorsOne": "Este YAML todavía no se puede guardar: 1 prueba tiene errores.",
       "blockedErrorsMany": "Este YAML todavía no se puede guardar: {{ count }} pruebas tienen errores.",
       "noTests": "No hay pruebas. El YAML no tiene suites todavía.",
-      "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
       "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
@@ -29876,8 +29872,7 @@
       "profileAvailableClasses": "Las pruebas con clases que este perfil no tiene quedan marcadas con error.",
       "profileAvailableFiles": "Las pruebas con archivos que este perfil no tiene quedan marcadas con error.",
       "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
-      "blockedEmpty": "Agregá al menos una prueba",
-      "blockedPoints": "Los puntos suman {{ total }}: tienen que sumar 100"
+      "blockedEmpty": "Agregá al menos una prueba"
     },
     "limitOtherTimeout": "Otro tiempo límite",
     "limitOtherMemory": "Otra memoria límite"

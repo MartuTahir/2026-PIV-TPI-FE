@@ -143,6 +143,7 @@
             [card]="card"
             [position]="store.cards().indexOf(card) + 1"
             [total]="store.cards().length"
+            [totalWeight]="totalWeight()"
             [typeLabel]="typeLabels().get(card.typeId) ?? ''"
             [errors]="store.cardErrors()[card.uid] ?? {}"
             [canDuplicate]="store.canAddCard()"

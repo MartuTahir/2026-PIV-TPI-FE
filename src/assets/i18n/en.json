@@ -29553,16 +29553,13 @@
       "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
-      "complete": "{{ p }} / 100 points",
-      "missing": "{{ p }} / 100 points. {{ n }} more to reach 100",
-      "missingOne": "{{ p }} / 100 points. 1 more to reach 100",
-      "over": "{{ p }} / 100 points. {{ n }} too many: they must add up to 100",
-      "overOne": "{{ p }} / 100 points. 1 too many: they must add up to 100",
+      "weights": "Weights add up to {{ p }} and are normalized to 100.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
+      "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
       "splitEvenly": "Split evenly",
-      "splitNoCards": "Add at least one test to split the points.",
-      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
+      "splitNoCards": "Add at least one test to split the weights.",
+      "splitTooMany": "At most 100 tests",
       "counts": "{{ tests }} · {{ methods }}",
       "testsOne": "1 test",
       "testsMany": "{{ n }} tests",
@@ -29607,7 +29604,7 @@
       "unsupportedDescription": "Edit it in the tests/grading.yml file; the form will not overwrite it.",
       "header": "Test {{ i }} of {{ n }}: {{ name }}",
       "points": "{{ n }} pts",
-      "pointsUnset": "no score",
+      "pointsUnset": "no weight",
       "errorCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "typeUnavailable": "type not available",
@@ -29622,7 +29619,7 @@
         "name": "Name",
         "id": "ID",
         "idHint": "Generated from the name; once you edit it, it stops following it.",
-        "points": "Points",
+        "points": "Weight",
         "scoring": "Scoring mode"
       },
       "scoring": {
@@ -29650,8 +29647,8 @@
       "testNumberSr": "Test {{ n }}",
       "untitled": "Untitled",
       "noClass": "No class",
-      "pts": "{{ n }} pts",
-      "pt": "1 pt",
+      "weight": "Weight {{ n }}",
+      "percentage": "≈ {{ p }} %",
       "errorsCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "groupIdentity": "What test it is",
@@ -29700,7 +29697,6 @@
       "blockedErrorsOne": "This YAML cannot be saved yet: 1 test has errors.",
       "blockedErrorsMany": "This YAML cannot be saved yet: {{ count }} tests have errors.",
       "noTests": "No tests. The YAML has no suites yet.",
-      "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
       "review": "Review",
       "moreErrors": "...and {{ count }} more",
       "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
@@ -29876,8 +29872,7 @@
       "profileAvailableClasses": "Tests with classes this profile does not have are marked with an error.",
       "profileAvailableFiles": "Tests with files this profile does not have are marked with an error.",
       "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
-      "blockedEmpty": "Add at least one test",
-      "blockedPoints": "Points add up to {{ total }}: they must add up to 100"
+      "blockedEmpty": "Add at least one test"
     },
     "limitOtherTimeout": "Other time limit",
     "limitOtherMemory": "Other memory limit"
