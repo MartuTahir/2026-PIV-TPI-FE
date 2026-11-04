@@ -934,6 +934,8 @@ export class World3dService {
   private selectedNodeId: string | null = null;
   private selectionRing: UnlockRing | null = null;
   private selectionRingTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The walk to a node, held while the camera shows the node; dropped if it never starts. */
+  private pendingWalk: { walk: () => void; until: number } | null = null;
   private callbacks: WorldCallbacks | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
@@ -3211,12 +3213,30 @@ export class World3dService {
     return true;
   }
 
-  /** Locate any map node, including locked ones, without changing access or progress. */
+  /**
+   * Locate any map node, including locked ones, without changing access or progress. A walk that
+   * was asked for meanwhile (see {@link goToNode}) starts when the camera is back on the character.
+   */
   focusNode(nodeId: string): boolean {
     const point = this.nodeRingPoint(nodeId);
     if (!point || this.isDestroyed || !this.camController) return false;
+    this.pendingWalk = null;
     this.camController.focusOn(point, { duration: this.reducedMotion ? 0 : 0.45, hold: 2 });
     return true;
+  }
+
+  /**
+   * While the camera shows something (and while it comes back) the character is held and its route
+   * is cleared on every frame, so a walk has to start once the camera is back on the character.
+   */
+  private startPendingWalk(): void {
+    if (this.pendingWalk && this.camController?.mode === 'follow') this.runPendingWalk();
+  }
+
+  private runPendingWalk(): void {
+    const pending = this.pendingWalk;
+    this.pendingWalk = null;
+    if (pending && performance.now() < pending.until) pending.walk();
   }
 
   /**
@@ -3251,17 +3271,27 @@ export class World3dService {
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
    * on the moon, to the character that is the theoretical challenge). A character it goes to waves
    * under the arrow. On arrival the proximity check opens the same panel as walking there by hand.
-   * Says why when it cannot go: the node's stretch is under the fog, or it has no place in this
-   * world (e.g. a milestone).
+   * A node under the fog is walked to as well, to show where it is, and the result says it is
+   * locked so the page can tell why. It says there is no place for a node the map does not have
+   * (e.g. a milestone). If the camera is showing a node, the character sets off when it is done.
    */
   goToNode(nodeId: string): NodeTrip {
     if (!this.layout || !this.charController?.char) return 'notReady';
     const spot = this.nodeSpot(nodeId);
     if (!spot) return 'nowhere';
-    if (!this.callbacks?.isOpenNode(spot.fogNode)) return 'fogged';
-    this.walkTo(spot.x, spot.z);
-    if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
-    return 'walking';
+    const open = Boolean(this.callbacks?.isOpenNode(spot.fogNode));
+    // A node under the fog is walked to as well, to show where it is: its road stays open and only
+    // the node itself is sealed. The camera shows the node first and the character sets off after.
+    const walk = (): void => {
+      this.walkTo(spot.x, spot.z);
+      if (open && spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
+    };
+    if (this.camController && this.camController.mode !== 'follow') {
+      this.pendingWalk = { walk, until: performance.now() + 8000 };
+    } else {
+      walk();
+    }
+    return open ? 'walking' : 'fogged';
   }
 
   /**
@@ -4179,6 +4209,7 @@ export class World3dService {
       const layout = this.layout;
       if (!char || !cam || !layout || !this.camController || !this.charController) return;
 
+      this.startPendingWalk();
       const isLocked = this.camController.mode !== 'follow';
       this.charController.update(
         dt,
@@ -7056,6 +7087,7 @@ export class World3dService {
       (r.ring.material as THREE.Material).dispose();
     }
     this.recoveryRings = [];
+    this.pendingWalk = null;
     this.clearSelectionRing();
     this.clearNodeMarks();
     this.nodeSpots.clear();
