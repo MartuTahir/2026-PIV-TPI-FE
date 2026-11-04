@@ -22490,6 +22490,7 @@
     "mcLegend": "Opciones y clave de corrección",
     "howGraded": "Cómo se corrige",
     "weightsRange": "Cada peso tiene que ser un entero de -100 a 100 %",
+    "optionWeight": "Peso de la opción {{ n }}, en %",
     "splitEvenly": "Repartir equitativamente",
     "removeOption": "Eliminar la opción {{ n }}",
     "addOption": "+ Agregar opción",

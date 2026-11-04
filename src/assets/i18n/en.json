@@ -22490,6 +22490,7 @@
     "mcLegend": "Options and answer key",
     "howGraded": "How it is graded",
     "weightsRange": "Each weight must be a whole number from -100 to 100 %",
+    "optionWeight": "Weight of option {{ n }}, in %",
     "splitEvenly": "Split evenly",
     "removeOption": "Remove option {{ n }}",
     "addOption": "+ Add option",

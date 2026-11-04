@@ -94,10 +94,15 @@ import {
           />
         }
         @case ('SHORT_ANSWER') {
-          <generic-input [placeholder]="'theoryQuestion.viewShort' | t" [disabled]="true" />
+          <generic-input
+            [ariaLabel]="'theoryQuestion.viewShort' | t"
+            [placeholder]="'theoryQuestion.viewShort' | t"
+            [disabled]="true"
+          />
         }
         @case ('NUMERIC') {
           <generic-input
+            [ariaLabel]="'theoryQuestion.viewNumeric' | t"
             type="number"
             [placeholder]="'theoryQuestion.viewNumeric' | t"
             [disabled]="true"
@@ -108,6 +113,7 @@ import {
             <p class="open-answer-instructions">{{ openInstructions() }}</p>
           }
           <generic-textarea
+            [label]="'theoryQuestion.viewOpen' | t"
             [placeholder]="'theoryQuestion.viewOpen' | t"
             [rows]="4"
             [disabled]="true"
@@ -187,7 +193,7 @@ import {
                   @case ('SHORT_ANSWER') {
                     <generic-input
                       class="cloze-blank"
-                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       [placeholder]="'theoryQuestion.viewShort' | t"
                       [disabled]="true"
                     />
@@ -195,7 +201,7 @@ import {
                   @case ('NUMERIC') {
                     <generic-input
                       class="cloze-blank cloze-number"
-                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       type="number"
                       [placeholder]="'theoryQuestion.number' | t"
                       [disabled]="true"
@@ -241,6 +247,7 @@ import {
           />
         } @else {
           <generic-input
+            [ariaLabel]="'theoryQuestion.viewNumeric' | t"
             type="number"
             [placeholder]="'theoryQuestion.viewNumeric' | t"
             [disabled]="true"
