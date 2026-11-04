@@ -1,8 +1,9 @@
 /**
- * Notification categories supported by the platform catalog.
+ * Notification categories supported by the platform catalog. `COMMUNITY` only sends answers,
+ * comments, accepted answers and moderation to the personal channels; the rest stays in the bell.
  */
 export type NotificationCategory =
-  'GRADES' | 'CHALLENGES' | 'ALERTS' | 'CHAT' | 'MARKET' | 'SYSTEM';
+  'GRADES' | 'CHALLENGES' | 'ALERTS' | 'CHAT' | 'MARKET' | 'COMMUNITY' | 'SYSTEM';
 
 /**
  * All official notification categories.
@@ -13,6 +14,7 @@ export const ALL_NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
   'ALERTS',
   'CHAT',
   'MARKET',
+  'COMMUNITY',
   'SYSTEM',
 ] as const;
 

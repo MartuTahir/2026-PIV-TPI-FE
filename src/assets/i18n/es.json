@@ -28931,6 +28931,7 @@
       "COURSES": "Cursos",
       "CHAT": "Mensajes",
       "MARKET": "Mercado",
+      "COMMUNITY": "Comunidad",
       "ACCOUNT": "Cuenta",
       "SYSTEM": "Sistema",
       "OTHER": "Otros"
@@ -28947,6 +28948,7 @@
         "ALERTS": "Alertas",
         "CHAT": "Mensajes",
         "MARKET": "Mercado",
+        "COMMUNITY": "Comunidad",
         "SYSTEM": "Sistema"
       },
       "search": "Buscar notificaciones",
@@ -29156,6 +29158,7 @@
           "ALERTS": "Alertas",
           "CHAT": "Mensajes",
           "MARKET": "Mercado",
+          "COMMUNITY": "Comunidad",
           "SYSTEM": "Sistema"
         },
         "categoryHints": {
@@ -29164,6 +29167,7 @@
           "ALERTS": "Avisos importantes de tus cursos",
           "CHAT": "Mensajes directos y grupos",
           "MARKET": "Ofertas e intercambio de ítems",
+          "COMMUNITY": "Respuestas, comentarios y moderación de tus publicaciones",
           "SYSTEM": "Rachas, recordatorios y avisos de la plataforma"
         }
       },
