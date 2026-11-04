@@ -438,6 +438,18 @@ export class AccountingPageComponent {
     );
   });
 
+  /**
+   * True when the page is embedded in a course the economy does not offer because it is archived.
+   * Accounting closed its account when it was archived, so the page says the economy is closed
+   * instead of "Sin cursos", which would tell the student to enroll in a course they are in.
+   */
+  protected readonly archivedCourse = computed(() => {
+    const embedded = this.embeddedCourseId();
+    if (!embedded || this.selected()) return false;
+    const cohort = valueOr(this.cohorts, undefined)?.content.find(c => c.id === embedded);
+    return cohort?.status === 'ARCHIVED';
+  });
+
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
   private readonly activeCourseId = computed(() => this.selected()?.courseId);
 

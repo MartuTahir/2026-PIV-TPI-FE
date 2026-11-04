@@ -16234,6 +16234,8 @@
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
+      "archivedTitle": "This course's economy is closed",
+      "archivedDescription": "It closed when the course was archived: items can no longer be bought, equipped or used here.",
       "movements": "Movements",
       "auctions": "Auctions",
       "backToWallet": "Back to the inventory",

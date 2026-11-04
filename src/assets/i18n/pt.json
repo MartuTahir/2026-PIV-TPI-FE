@@ -16234,6 +16234,8 @@
       "loadingEconomy": "Carregando sua economia...",
       "noCoursesTitle": "Nenhum curso",
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
+      "archivedTitle": "A economia deste curso está encerrada",
+      "archivedDescription": "Ela foi encerrada quando o curso foi arquivado: não é mais possível comprar, equipar nem usar itens aqui.",
       "movements": "Movimentos",
       "auctions": "Leilões",
       "backToWallet": "Retornar ao inventário",

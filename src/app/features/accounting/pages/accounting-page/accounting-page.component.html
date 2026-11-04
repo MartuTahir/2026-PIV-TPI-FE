@@ -261,6 +261,11 @@
     } @else {
       <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />
     }
+  } @else if (archivedCourse()) {
+    <generic-empty-state
+      [title]="'accounting.page.archivedTitle' | t"
+      [description]="'accounting.page.archivedDescription' | t"
+    />
   } @else {
     <generic-empty-state
       [title]="'accounting.page.noCoursesTitle' | t"

@@ -33,7 +33,10 @@ import {
   CourseAccountingRef,
   CourseAccountingService,
 } from '../../data-access/course-accounting.service';
-import type { BackendMyCohortsPage } from '../../data-access/course-http/course-cohorts-api.service';
+import type {
+  BackendMyCohort,
+  BackendMyCohortsPage,
+} from '../../data-access/course-http/course-cohorts-api.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type {
   BackendXpHistoryPage,
@@ -154,6 +157,8 @@ interface Options {
   xpState?: State;
   /** State of the cohorts request, the list of courses. */
   cohorts?: State;
+  /** Cohorts Course answers, with their status; none when unset. */
+  cohortsContent?: BackendMyCohort[];
   /** State of the picked course request. */
   accounting?: State;
   /** State of the coins ledger request. */
@@ -207,7 +212,10 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const asked = {} as Asked;
   const courses = options.courses ?? COURSES_FIXTURE;
   const listed = !options.cohorts?.loading && !options.cohorts?.error;
-  const cohorts = stubResource<BackendMyCohortsPage>({ content: [] }, options.cohorts);
+  const cohorts = stubResource<BackendMyCohortsPage>(
+    { content: options.cohortsContent ?? [] },
+    options.cohorts,
+  );
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
   let accountingAsks = 0;
@@ -353,6 +361,30 @@ describe('AccountingPageComponent', () => {
 
       expect(host.querySelector('generic-empty-state')).not.toBeNull();
       expect(host.querySelector('app-economy-nav')).toBeNull();
+    });
+
+    it('says the economy of an archived course is closed, instead of "Sin cursos"', async () => {
+      const archived: BackendMyCohort = {
+        id: 'archived-cohort',
+        courseBaseName: 'Programación III',
+        status: 'ARCHIVED',
+        startDate: '2026-03-01',
+        endDate: '2026-07-31',
+      };
+      const { host } = await open('/courses/archived-cohort/inventory', {
+        cohortsContent: [archived],
+      });
+
+      expect(host.textContent).toContain('La economía de este curso está cerrada');
+      expect(host.textContent).not.toContain('Sin cursos');
+      expect(host.querySelector('app-economy-nav')).toBeNull();
+    });
+
+    it('keeps "Sin cursos" for a course the student does not have at all', async () => {
+      const { host } = await open('/courses/gone/inventory');
+
+      expect(host.textContent).toContain('Sin cursos');
+      expect(host.textContent).not.toContain('está cerrada');
     });
 
     it('opens the course named by the URL', async () => {
