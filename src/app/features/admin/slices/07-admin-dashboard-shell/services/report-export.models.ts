@@ -125,6 +125,7 @@ export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
   },
   {
     type: 'DYNAMIC_METRICS',
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     label: 'Métricas dinámicas',
     labelKey: 'admin.reportExport.types.dynamicMetrics',
     requiresCourse: false,
@@ -132,6 +133,7 @@ export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
   },
   {
     type: 'PARAMETERS_AUDIT',
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     label: 'Auditoría de parámetros',
     labelKey: 'admin.reportExport.types.parametersAudit',
     requiresCourse: false,

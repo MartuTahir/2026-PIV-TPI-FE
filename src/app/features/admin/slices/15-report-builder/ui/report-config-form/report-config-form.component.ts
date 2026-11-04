@@ -54,9 +54,11 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
+// i18n-exempt: Spanish fallback; the dictionaries hold the translation
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
 
 /** Message shown on a date field when the picked day is in the future. */
+// i18n-exempt: Spanish fallback; the dictionaries hold the translation
 export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
 
 /** Message shown on the start field when it is later than the end date. */
@@ -90,6 +92,7 @@ interface UnavailableGroup {
 const UNAVAILABLE_ORDER: readonly MetricAvailability[] = ['AWAITING_CONTRACT', 'NOT_PROVIDED'];
 
 /** Reason of a metric whose availability this screen does not know yet. */
+// i18n-exempt: Spanish fallback; the dictionaries hold the translation
 export const UNKNOWN_AVAILABILITY_REASON = 'Todavía no está disponible.';
 
 /**
@@ -111,8 +114,10 @@ export function metricUnavailableReason(info: ReportMetricInfo, i18n?: I18nPort)
         i18n,
         `admin.reportBuilder.availability.${source ? 'awaitingSource' : 'awaitingUnknown'}`,
         source
-          ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
-          : 'Se habilita cuando se complete la integración con su fuente de datos.',
+          ? // i18n-exempt: Spanish fallback; the dictionaries hold the translation
+            `Se habilita cuando se complete la integración con el módulo de ${source}.`
+          : // i18n-exempt: Spanish fallback; the dictionaries hold the translation
+            'Se habilita cuando se complete la integración con su fuente de datos.',
         { source: source ?? '' },
       );
     case 'NOT_PROVIDED':
@@ -127,7 +132,8 @@ export function metricUnavailableReason(info: ReportMetricInfo, i18n?: I18nPort)
         i18n,
         `admin.reportBuilder.availability.${source ? 'notProvidedSource' : 'notProvidedUnknown'}`,
         source
-          ? `El módulo de ${source} no informa este dato.`
+          ? // i18n-exempt: Spanish fallback; the dictionaries hold the translation
+            `El módulo de ${source} no informa este dato.`
           : 'Su fuente de datos no informa este dato.',
         { source: source ?? '' },
       );

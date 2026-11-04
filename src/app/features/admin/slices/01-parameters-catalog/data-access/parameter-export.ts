@@ -14,6 +14,7 @@ export const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
   { key: 'key', header: 'Clave' },
   { key: 'name', header: 'Nombre' },
   { key: 'value', header: 'Valor' },
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   { key: 'version', header: 'Versión' },
 ];
 

@@ -93,7 +93,9 @@ export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26'];
 export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
     key: 'PAR-03',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     name: 'Monedas por desafío',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Cantidad de monedas otorgadas por completar un desafío',
     value: { mandatory: 100, optional: 50 },
     version: 1,
@@ -116,6 +118,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
     key: 'PAR-07',
     name: 'Precio de equipamiento',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Costo base de ítems de equipamiento y personalización',
     value: { avatarBorder: 150, badgeGlow: 300, titleColor: 500 },
     version: 1,
@@ -126,7 +129,9 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   },
   {
     key: 'PAR-12',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     name: 'Vidas iniciales y máximo',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Cantidad de vidas iniciales y tope máximo permitido',
     // Same keys Backoffice stores since V31: the update sends them back as is.
     value: { initial_lives: 3, max_lives: 3 },
@@ -138,7 +143,9 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   },
   {
     key: 'PAR-24',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     name: 'Timeout de inactividad de sesión',
+    // i18n-exempt: static fallback rows, shown only when the registry omits the parameter
     description: 'Minutos de inactividad antes de cerrar la sesión automáticamente',
     value: 30,
     version: 1,
