@@ -534,7 +534,8 @@
       "COURSE_IMPORT_SUBJECT_NOT_FOUND": "A matéria escolhida não existe ou não está mais disponível. Escolha outra no seletor de matéria.",
       "COURSE_IMPORT_SUBJECT_CREATE_FORBIDDEN": "Você não tem permissão para criar matérias. Escolha uma existente no seletor de matéria.",
       "COURSE_IMPORT_GITHUB_RATE_LIMITED": "O GitHub limitou as solicitações por um momento. Aguarde {{ retryAfterSeconds }} segundos e tente de novo.",
-      "UNAUTHENTICATED": "A sua sessão é inválida ou expirou. Inicie sessão novamente para continuar."
+      "UNAUTHENTICATED": "A sua sessão é inválida ou expirou. Inicie sessão novamente para continuar.",
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "Os {{ minutes }} minutos que você tem para editar o que publicou já passaram, então não é mais possível alterá-lo. Para esclarecer algo, adicione um comentário."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -2135,7 +2136,7 @@
       "minute": "Minutos",
       "hourHint": "0–23, formato de 24 horas",
       "localTime": "Hora local",
-      "timeHint": "Escolha a hora no seu fuso horário. O formato depende do seu navegador.",
+      "timeHint": "Escolha a hora no seu fuso horário, no formato de 24 horas.",
       "reviewSignals": {
         "priority": {
           "info": "Sinais automáticos da tentativa",
@@ -17843,10 +17844,8 @@
       },
       "startTime": "Hora de início da aula (opcional)",
       "startTimeHint": "A hora em que cada aula começa.",
-      "startTimePlaceholder": "Ex. 18h30",
       "endTime": "Hora de término da aula (opcional)",
       "endTimeHint": "A hora em que cada aula termina.",
-      "endTimePlaceholder": "Ex. 22:30",
       "classroom": "Sala / Espaço ou link da reunião (opcional)",
       "classroomPlaceholder": "Ex. Sala 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumo do curso clonado",
@@ -31019,7 +31018,7 @@
         "conflict": "O estado da pergunta mudou enquanto você a olhava. Foi atualizado para você ver como ficou.",
         "forbidden": "Você não tem permissão para moderar esta pergunta.",
         "readOnly": "A comunidade está arquivada: não pode ser moderada.",
-        "notFound": "Essa questão não existe mais.",
+        "notFound": "Essa pergunta não está disponível.",
         "invalid": "Não foi possível aplicar a ação com esses dados. Verifique o motivo e tente novamente.",
         "generic": "Não foi possível aplicar a ação. Tente novamente daqui a pouco."
       },
@@ -31050,7 +31049,7 @@
         "invalid": "A pergunta original não serve: precisa ser outra pergunta da mesma coorte, visível e que não seja duplicada. Escolha outra.",
         "forbidden": "Você não tem permissão para marcar duplicadas nesta coorte.",
         "readOnly": "A comunidade está arquivada: não pode ser moderada.",
-        "notFound": "Essa questão ou seu original não existe mais.",
+        "notFound": "Essa pergunta ou sua original não estão disponíveis.",
         "generic": "Não foi possível marcar a pergunta. Tente novamente daqui a pouco."
       },
       "notice": "Esta pergunta já tem resposta em:",
@@ -31125,7 +31124,7 @@
         "offline": "Não foi possível enviar o relatório: não há conexão com o servidor. Verifique sua internet e tente novamente.",
         "session": "Sua sessão terminou antes de enviar a denúncia. Faça login de novo e denuncie novamente.",
         "forbidden": "Você não pode denunciar nesta coorte porque não é membro ativo.",
-        "notFound": "Este conteúdo não existe mais (foi apagado), então não é preciso denunciá-lo.",
+        "notFound": "Este conteúdo não está disponível, então não pode ser denunciado.",
         "conflict": "Você já denunciou este conteúdo",
         "readOnly": "A comunidade é arquivada e não recebe mais denúncias.",
         "invalid": "Revise o motivo e a descrição: se você escolheu «Outro», conte o que acontece na descrição.",
@@ -31139,7 +31138,7 @@
         "offline": "Não conseguimos ocultar o conteúdo: não há conexão com o servidor. Verifique sua internet e tente novamente.",
         "session": "Sua sessão terminou antes de ocultar o conteúdo. Faça login novamente para continuar moderando.",
         "forbidden": "Você não tem mais permissão para moderar esta coorte; talvez sua designação como moderador tenha vencido.",
-        "notFound": "Esse conteúdo não existe mais, então não é preciso ocultá-lo. Atualize a caixa de entrada.",
+        "notFound": "Esse conteúdo não está disponível, então não pode ser ocultado. Atualize a caixa de entrada.",
         "conflict": "Outro moderador já resolveu esta denúncia. Atualize a caixa de entrada para ver como ficou.",
         "readOnly": "A comunidade está arquivada: o conteúdo não pode ser ocultado.",
         "invalid": "Não conseguimos ocultar o conteúdo com esses dados. Verifique o motivo e tente novamente.",
@@ -31167,7 +31166,7 @@
         "offline": "Não foi possível restaurar o conteúdo: não há conexão com o servidor. Verifique sua internet e tente novamente.",
         "session": "Sua sessão terminou antes de restaurar o conteúdo. Faça login novamente para continuar moderando.",
         "forbidden": "Você não tem mais permissão para restaurar conteúdo nesta coorte; talvez sua designação como moderador tenha vencido.",
-        "notFound": "Esse conteúdo não existe mais, portanto não pode ser restaurado.",
+        "notFound": "Esse conteúdo não está disponível, então não pode ser restaurado.",
         "conflict": "Outro moderador já alterou este conteúdo. Atualize para ver como ficou.",
         "readOnly": "A comunidade está arquivada - o conteúdo não pode ser restaurado.",
         "invalid": "Não foi possível restaurar o conteúdo com esses dados. Verifique o motivo e tente novamente.",
@@ -31459,7 +31458,9 @@
         "readOnly": "A comunidade está no modo somente leitura.",
         "accessDenied": "Você não tem permissões para executar esta ação.",
         "notAuthor": "Só o autor da pergunta ou um docente pode aceitar uma solução.",
-        "validateFailed": "A validação do professor não pôde ser atualizada. Tente novamente mais tarde."
+        "validateFailed": "A validação do professor não pôde ser atualizada. Tente novamente mais tarde.",
+        "hidden": "Este conteúdo foi ocultado pela moderação e não pode ser editado.",
+        "unavailable": "Este conteúdo não está mais disponível."
       },
       "report": "Denunciar",
       "reportSent": "Denúncia enviada para moderação.",

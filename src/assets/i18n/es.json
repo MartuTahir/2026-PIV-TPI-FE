@@ -534,7 +534,8 @@
       "COURSE_IMPORT_SUBJECT_NOT_FOUND": "La materia elegida no existe o ya no está disponible. Elegí otra en el selector de materia.",
       "COURSE_IMPORT_SUBJECT_CREATE_FORBIDDEN": "No tenés permiso para crear materias. Elegí una existente en el selector de materia.",
       "COURSE_IMPORT_GITHUB_RATE_LIMITED": "GitHub limitó las solicitudes por un momento. Esperá {{ retryAfterSeconds }} segundos y volvé a intentar.",
-      "UNAUTHENTICATED": "Tu sesión no es válida o venció. Iniciá sesión de nuevo para continuar."
+      "UNAUTHENTICATED": "Tu sesión no es válida o venció. Iniciá sesión de nuevo para continuar.",
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -2135,7 +2136,7 @@
       "minute": "Minutos",
       "hourHint": "0–23, formato de 24 horas",
       "localTime": "Horario local",
-      "timeHint": "Elegí el horario en tu zona horaria. El formato depende de tu navegador.",
+      "timeHint": "Elegí el horario en tu zona horaria, en formato de 24 horas.",
       "reviewSignals": {
         "priority": {
           "info": "Señales automáticas del intento",
@@ -17843,10 +17844,8 @@
       },
       "startTime": "Hora de inicio de clase (opcional)",
       "startTimeHint": "A qué hora empieza cada clase.",
-      "startTimePlaceholder": "Ej. 18:30",
       "endTime": "Hora de fin de clase (opcional)",
       "endTimeHint": "A qué hora termina cada clase.",
-      "endTimePlaceholder": "Ej. 22:30",
       "classroom": "Aula / Espacio o enlace de reunión (opcional)",
       "classroomPlaceholder": "Ej. Aula 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumen del curso clonado",
@@ -30887,7 +30886,7 @@
         "conflict": "El estado de la pregunta cambió mientras la mirabas. Se actualizó para que veas cómo quedó.",
         "forbidden": "No tenés permiso para moderar esta pregunta.",
         "readOnly": "La comunidad está archivada: no se puede moderar.",
-        "notFound": "Esa pregunta ya no existe.",
+        "notFound": "Esa pregunta no está disponible.",
         "invalid": "No pudimos aplicar la acción con esos datos. Revisá el motivo y probá de nuevo.",
         "generic": "No pudimos aplicar la acción. Probá de nuevo en un rato."
       },
@@ -30918,7 +30917,7 @@
         "invalid": "La pregunta original no sirve: tiene que ser otra pregunta de la misma cohorte, visible y que no sea duplicada. Elegí otra.",
         "forbidden": "No tenés permiso para marcar duplicadas en esta cohorte.",
         "readOnly": "La comunidad está archivada: no se puede moderar.",
-        "notFound": "Esa pregunta o su original ya no existen.",
+        "notFound": "Esa pregunta o su original no están disponibles.",
         "generic": "No pudimos marcar la pregunta. Probá de nuevo en un rato."
       },
       "notice": "Esta pregunta ya tiene respuesta en:",
@@ -30993,7 +30992,7 @@
         "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
         "forbidden": "No podés reportar en esta cohorte porque no sos miembro activo.",
-        "notFound": "Este contenido ya no existe (lo borraron), así que no hace falta reportarlo.",
+        "notFound": "Este contenido no está disponible, así que no se puede reportar.",
         "conflict": "Ya reportaste este contenido",
         "readOnly": "La comunidad está archivada y ya no recibe reportes.",
         "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
@@ -31007,7 +31006,7 @@
         "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
         "forbidden": "Ya no tenés permiso para moderar esta cohorte; puede que tu designación como moderador haya vencido.",
-        "notFound": "Ese contenido ya no existe, así que no hace falta ocultarlo. Actualizá la bandeja.",
+        "notFound": "Ese contenido no está disponible, así que no se puede ocultar. Actualizá la bandeja.",
         "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
         "readOnly": "La comunidad está archivada: no se puede ocultar contenido.",
         "invalid": "No pudimos ocultar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
@@ -31035,7 +31034,7 @@
         "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de restaurar el contenido. Iniciá sesión otra vez para seguir moderando.",
         "forbidden": "Ya no tenés permiso para restaurar contenido en esta cohorte; puede que tu designación como moderador haya vencido.",
-        "notFound": "Ese contenido ya no existe, así que no se puede restaurar.",
+        "notFound": "Ese contenido no está disponible, así que no se puede restaurar.",
         "conflict": "Otro moderador ya cambió este contenido. Actualizá para ver cómo quedó.",
         "readOnly": "La comunidad está archivada: no se puede restaurar contenido.",
         "invalid": "No pudimos restaurar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
@@ -31327,7 +31326,9 @@
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
         "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
-        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde."
+        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde.",
+        "hidden": "Este contenido fue ocultado por moderación y no se puede editar.",
+        "unavailable": "Este contenido ya no está disponible."
       },
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",

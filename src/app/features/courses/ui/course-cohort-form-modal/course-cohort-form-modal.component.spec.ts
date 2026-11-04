@@ -189,6 +189,45 @@ describe('CourseCohortFormModalComponent', () => {
     expect(host.textContent).toContain('Copiando preguntas: 2 de 5');
   });
 
+  it('opens the enrollment of a new cohort today and leaves its deadline empty (no limit)', () => {
+    expect(component.enrollmentStartDate()).toBe(component.todayIso);
+    expect(component.enrollmentDeadline()).toBe('');
+  });
+
+  it('starts a clone opened from a specific cohort on the usual new-cohort dates', () => {
+    const cloneFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    cloneFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    cloneFixture.componentRef.setInput('existingCohorts', MOCK_EXISTING_COHORTS);
+    cloneFixture.componentRef.setInput('cloneOriginCohort', MOCK_EXISTING_COHORTS[0]);
+    cloneFixture.detectChanges();
+    const clone = cloneFixture.componentInstance;
+
+    const tomorrowIso = addDaysIso(clone.todayIso, 1);
+    expect(clone.creationMode()).toBe('CLONE');
+    expect(clone.startDate()).toBe(tomorrowIso);
+    expect(clone.endDate()).toBe(addMonthsIso(tomorrowIso, 4));
+    expect(clone.startDateError()).toBe('');
+    expect(clone.endDateError()).toBe('');
+  });
+
+  it('keeps the saved dates of a cohort being edited, an empty enrollment start included', () => {
+    const editFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    editFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    editFixture.componentRef.setInput('initialCohort', {
+      ...MOCK_EXISTING_COHORTS[0],
+      startDate: '2027-03-01',
+      endDate: '2027-07-01',
+      settings: { enrollmentDeadline: '2027-03-15' },
+    } satisfies CourseCohortItem);
+    editFixture.detectChanges();
+    const edit = editFixture.componentInstance;
+
+    expect(edit.startDate()).toBe('2027-03-01');
+    expect(edit.endDate()).toBe('2027-07-01');
+    expect(edit.enrollmentStartDate()).toBe('');
+    expect(edit.enrollmentDeadline()).toBe('2027-03-15');
+  });
+
   it('hides the new subject action unless the parent allows it', () => {
     const findAction = (): HTMLButtonElement | undefined =>
       Array.from(
@@ -724,6 +763,7 @@ describe('CourseCohortFormModalComponent', () => {
         endTime: '22:30',
         classroom: 'Aula 304',
         maxStudents: 45,
+        enrollmentStartDate: component.todayIso,
         enrollmentDeadline: '2027-04-15',
         professors: [
           {
