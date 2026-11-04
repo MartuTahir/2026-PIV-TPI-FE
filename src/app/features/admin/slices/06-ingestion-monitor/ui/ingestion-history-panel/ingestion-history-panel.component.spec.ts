@@ -309,26 +309,4 @@ describe('IngestionHistoryPanelComponent', () => {
     // THEN
     expect(fixture.componentInstance.detail()).toBeNull();
   });
-  it('rowMenuItems_includesDeleteAction', async () => {
-    // GIVEN
-    await createFixture();
-
-    // WHEN
-    const menu = fixture.componentInstance.rowMenuItems();
-
-    // THEN
-    expect(menu).toEqual([{ id: 'delete', label: 'Eliminar', danger: true }]);
-  });
-
-  it('runRowAction_delete_opensConfirmModal', async () => {
-    // GIVEN
-    await createFixture();
-    const row: GenericTableRow = { id: 'evt-123' };
-
-    // WHEN
-    fixture.componentInstance.runRowAction(row, 'delete');
-
-    // THEN
-    expect(fixture.componentInstance.eventToDelete()).toBe(row);
-  });
 });

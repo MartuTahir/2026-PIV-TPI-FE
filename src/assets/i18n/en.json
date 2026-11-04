@@ -12830,26 +12830,13 @@
             "fieldReceivedAt": "Reached the Backoffice",
             "trace": "History of this event",
             "noFailures": "It arrived and was stored without errors.",
-            "traceFailed": "Failed: {{ reason }}",
-            "rowActionsAria": "Actions for {{ name }}"
+            "traceFailed": "Failed: {{ reason }}"
           },
           "views": {
             "label": "Monitor views",
             "sources": "Sources",
             "failures": "Errors",
             "history": "Received events"
-          },
-          "actions": {
-            "delete": "Delete",
-            "deleteEventTitle": "Delete this event?",
-            "deleteEventMessage": "This action will permanently delete the ingested event record.",
-            "deleteFailureTitle": "Delete this ingestion failure?",
-            "deleteFailureMessage": "This action will permanently delete the ingestion failure record.",
-            "deleteSuccess": "Record deleted successfully.",
-            "deleteError": "Failed to delete record.",
-            "confirm": "Delete",
-            "cancel": "Cancel",
-            "deleteRow": "Delete"
           }
         }
       },

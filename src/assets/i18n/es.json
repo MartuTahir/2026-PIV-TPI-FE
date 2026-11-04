@@ -12830,26 +12830,13 @@
             "fieldReceivedAt": "Llegó al Backoffice",
             "trace": "Historial de este evento",
             "noFailures": "Llegó y se guardó sin errores.",
-            "traceFailed": "Falló: {{ reason }}",
-            "rowActionsAria": "Acciones de {{ name }}"
+            "traceFailed": "Falló: {{ reason }}"
           },
           "views": {
             "label": "Vistas del monitor",
             "sources": "Fuentes",
             "failures": "Errores",
             "history": "Eventos recibidos"
-          },
-          "actions": {
-            "delete": "Eliminar",
-            "deleteEventTitle": "¿Eliminar este evento?",
-            "deleteEventMessage": "Esta acción eliminará el registro de evento ingerido de forma permanente.",
-            "deleteFailureTitle": "¿Eliminar este fallo de ingesta?",
-            "deleteFailureMessage": "Esta acción eliminará el registro del fallo de ingesta de forma permanente.",
-            "deleteSuccess": "Registro eliminado con éxito.",
-            "deleteError": "No se pudo eliminar el registro.",
-            "confirm": "Eliminar",
-            "cancel": "Cancelar",
-            "deleteRow": "Eliminar"
           }
         }
       },

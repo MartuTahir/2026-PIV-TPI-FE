@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -11,18 +10,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
   GenericDateField,
   GenericDrawer,
-  GenericDropdown,
   GenericEmptyState,
-  GenericMenuItem,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -39,7 +34,6 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ToastService } from '../../../../../../core/services/toast.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { eventScope, IngestedEvent } from '../../data-access/ingestion-event.model';
 import {
@@ -74,10 +68,8 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericConfirmModal,
     GenericDateField,
     GenericDrawer,
-    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -98,8 +90,6 @@ export class IngestionHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
-  private readonly toast = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly courses = inject(CourseLookupService);
 
   /** Period chosen by the admin; changing it goes back to the first page. */
@@ -116,10 +106,6 @@ export class IngestionHistoryPanelComponent {
   /** Custom date range filters */
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
-
-  /** Row pending deletion confirmation; null keeps modal closed. */
-  readonly eventToDelete = signal<GenericTableRow | null>(null);
-  readonly isDeleting = signal(false);
 
   readonly eventType = signal('');
   /** What the admin types in the search box; the list searches once they stop typing. */
@@ -266,7 +252,6 @@ export class IngestionHistoryPanelComponent {
       { key: 'sourceTeam', header: header('colSource'), sortable: true },
       { key: 'eventType', header: header('colEventType'), priority: 'primary', sortable: true },
       { key: 'scope', header: header('colScope'), priority: 'secondary' },
-      { key: 'actions', header: '', align: 'right', width: '1%' },
     ];
   });
 
@@ -371,63 +356,6 @@ export class IngestionHistoryPanelComponent {
 
   protected setDateTo(value: string): void {
     this.dateTo.set(value);
-  }
-
-  readonly rowMenuItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        id: 'delete',
-        label: this.i18n.t(`${MONITOR_KEY}.actions.deleteRow`),
-        danger: true,
-      },
-    ];
-  });
-
-  protected actionsLabel(row: GenericTableRow): string {
-    return this.i18n.t('admin.backoffice.ingestion.monitor.history.rowActionsAria', {
-      name: String(row['eventLabel'] ?? row['eventType'] ?? row['id']),
-    });
-  }
-
-  runRowAction(row: GenericTableRow, actionId: string): void {
-    if (actionId === 'delete') {
-      this.promptDelete(row);
-    }
-  }
-
-  promptDelete(row: GenericTableRow, event?: Event): void {
-    event?.stopPropagation();
-    this.eventToDelete.set(row);
-  }
-
-  cancelDelete(): void {
-    if (this.isDeleting()) return;
-    this.eventToDelete.set(null);
-  }
-
-  confirmDelete(): void {
-    const row = this.eventToDelete();
-    if (!row || this.isDeleting()) return;
-    const id = String(row['id']);
-    this.isDeleting.set(true);
-    this.service
-      .deleteEvent(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.isDeleting.set(false);
-          this.eventToDelete.set(null);
-          this.toast.success(
-            this.i18n.t('admin.backoffice.ingestion.monitor.actions.deleteSuccess'),
-          );
-          this.reload();
-        },
-        error: () => {
-          this.isDeleting.set(false);
-          this.toast.error(this.i18n.t('admin.backoffice.ingestion.monitor.actions.deleteError'));
-        },
-      });
   }
 
   protected open(row: GenericTableRow): void {

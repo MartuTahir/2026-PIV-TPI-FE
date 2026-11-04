@@ -117,16 +117,6 @@
         <span>{{ row.scope }}</span>
       }
     </ng-template>
-    <ng-template genericTableCell="actions" let-row>
-      <generic-dropdown
-        iconOnly
-        align="right"
-        [attr.data-row-id]="row.id"
-        [label]="actionsLabel(row)"
-        [items]="rowMenuItems()"
-        (itemSelect)="runRowAction(row, $event.id)"
-      />
-    </ng-template>
   </generic-table>
 
   <div class="pager-row">
@@ -218,16 +208,3 @@
     </div>
   }
 </generic-drawer>
-
-<generic-confirm-modal
-  destructive
-  [open]="eventToDelete() !== null"
-  [title]="'admin.backoffice.ingestion.monitor.actions.deleteEventTitle' | t"
-  [message]="'admin.backoffice.ingestion.monitor.actions.deleteEventMessage' | t"
-  [confirmLabel]="'admin.backoffice.ingestion.monitor.actions.confirm' | t"
-  [cancelLabel]="'admin.backoffice.ingestion.monitor.actions.cancel' | t"
-  [confirmDisabled]="isDeleting()"
-  [cancelDisabled]="isDeleting()"
-  (confirmed)="confirmDelete()"
-  (cancelled)="cancelDelete()"
-/>

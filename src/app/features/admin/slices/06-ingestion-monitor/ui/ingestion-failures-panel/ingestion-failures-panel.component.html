@@ -138,11 +138,6 @@
     <ng-template genericTableCell="status" let-row>
       <generic-status-label [label]="row.statusLabel" [tone]="row.tone" />
     </ng-template>
-    <ng-template genericTableCell="actions" let-row>
-      <generic-button variant="ghost" size="sm" tone="danger" (click)="promptDelete(row, $event)">
-        {{ 'admin.backoffice.ingestion.monitor.actions.deleteRow' | t }}
-      </generic-button>
-    </ng-template>
   </generic-table>
 
   <!-- Full width, as in users and the audit: the summary left, the pages in the middle and the
@@ -237,16 +232,3 @@
     </div>
   }
 </generic-drawer>
-
-<generic-confirm-modal
-  destructive
-  [open]="failureToDelete() !== null"
-  [title]="'admin.backoffice.ingestion.monitor.actions.deleteFailureTitle' | t"
-  [message]="'admin.backoffice.ingestion.monitor.actions.deleteFailureMessage' | t"
-  [confirmLabel]="'admin.backoffice.ingestion.monitor.actions.confirm' | t"
-  [cancelLabel]="'admin.backoffice.ingestion.monitor.actions.cancel' | t"
-  [confirmDisabled]="isDeleting()"
-  [cancelDisabled]="isDeleting()"
-  (confirmed)="confirmDelete()"
-  (cancelled)="cancelDelete()"
-/>

@@ -1,8 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
-import { Observable } from 'rxjs';
-
 import { HttpGenericService, skipErrorToast, withSkipErrorToast } from '../../../../../core/http';
 
 import { IngestedEvent, SourceIngestionStats } from './ingestion-event.model';
@@ -74,20 +72,6 @@ export class IngestionMonitorService {
       return current === ''
         ? undefined
         : withSkipErrorToast(`${BASE}/history/${encodeURIComponent(current)}`);
-    });
-  }
-
-  /** Deletes an accepted event by id. */
-  deleteEvent(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${BASE}/history/${encodeURIComponent(id)}`, {
-      context: skipErrorToast(),
-    });
-  }
-
-  /** Deletes an ingestion failure by id. */
-  deleteFailure(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${BASE}/failures/${encodeURIComponent(id)}`, {
-      context: skipErrorToast(),
     });
   }
 }

@@ -156,12 +156,7 @@ describe('IngestionFailuresPanelComponent', () => {
     // THEN
     expect(query().sort).toEqual({ column: 'reasonCode', direction: 'ASC' });
     expect(query().page).toBe(0);
-    expect(
-      fixture.componentInstance
-        .columns()
-        .filter(c => c.key !== 'actions')
-        .every(column => column.sortable),
-    ).toBe(true);
+    expect(fixture.componentInstance.columns().every(column => column.sortable)).toBe(true);
   });
 
   it('search_sendsTheNamesItMatchedNeverAnIdentifier', async () => {
@@ -400,7 +395,6 @@ describe('IngestionFailuresPanelComponent', () => {
       'eventType',
       'reasonCode',
       'status',
-      'actions',
     ]);
   });
 
