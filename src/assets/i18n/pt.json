@@ -32225,13 +32225,13 @@
           },
           "from": "De",
           "to": "Até",
-          "periodHint": "Até 53 semanas, sem passar de hoje. Muda o XP, a presença e o uso de IA; o resto é do momento.",
+          "periodHint": "Até 366 dias, sem passar de hoje. Muda o XP, a presença e o uso de IA; o resto é do momento.",
           "outOfRange": "Escolha uma data até hoje.",
           "problem": {
             "incomplete": "Revise as duas datas: elas devem estar completas e não passar de hoje.",
             "inverted": "A data de início deve ser anterior ou igual à de fim.",
             "future": "Escolha datas até hoje.",
-            "tooLong": "O período pode abranger até 53 semanas."
+            "tooLong": "O período pode abranger até 366 dias, contando o primeiro e o último."
           },
           "stale": {
             "title": "Não atualizamos o resumo",

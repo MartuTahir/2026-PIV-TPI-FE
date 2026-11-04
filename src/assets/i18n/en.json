@@ -32093,13 +32093,13 @@
           },
           "from": "From",
           "to": "To",
-          "periodHint": "Up to 53 weeks, no later than today. It changes XP, attendance and AI usage; the rest is current.",
+          "periodHint": "Up to 366 days, no later than today. It changes XP, attendance and AI usage; the rest is current.",
           "outOfRange": "Pick a date up to today.",
           "problem": {
             "incomplete": "Check both dates: they must be complete and no later than today.",
             "inverted": "The start date must be on or before the end date.",
             "future": "Pick dates up to today.",
-            "tooLong": "The period can cover up to 53 weeks."
+            "tooLong": "The period can cover up to 366 days, counting the first and the last."
           },
           "stale": {
             "title": "We didn't update the summary",

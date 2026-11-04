@@ -1,7 +1,11 @@
 import { XpWeekRange, lastIsoWeeksRange } from './cohort-xp-weeks';
 
-/** Longest period Roadmap answers: it refuses a start before `to` minus 53 weeks. */
-export const MAX_PERIOD_WEEKS = 53;
+/**
+ * Longest period, in days counting the first and the last, that every block of the tab answers.
+ * The AI usage is the shortest: LLM refuses 366 days or more between the two ends
+ * (`CourseConsumptionQuery.MAX_DAYS`), while Roadmap takes up to 53 weeks and Courses has no cap.
+ */
+export const MAX_PERIOD_DAYS = 366;
 
 /** Query parameters that keep the filters of the summary tab in the URL. */
 export const STUDENT_QUERY_PARAM = 'student';
@@ -74,7 +78,8 @@ function cohortDay(value: string | null | undefined): string | null {
  * The period the tab opens with: the course of the cohort, so a cohort that ended months ago does
  * not open on weeks without classes or XP. It ends on the last day of the cohort or today,
  * whichever comes first (the future cannot be asked), and starts on the first day of the cohort,
- * or 53 weeks before the end when the cohort is longer, the longest period Roadmap answers.
+ * or `MAX_PERIOD_DAYS` before the end, counting both, when the cohort is longer: the longest period
+ * every block answers.
  *
  * - Without a readable start: the last twelve ISO weeks, the period the tab always had.
  * - Without an end: up to today.
@@ -94,7 +99,7 @@ export function defaultPeriod(today: string, cohort?: CohortDates | null): XpWee
   }
   const end = cohortDay(cohort?.endDate);
   const to = end && end < today ? end : today;
-  const earliest = dayText((dayNumber(to) ?? last) - MAX_PERIOD_WEEKS * 7);
+  const earliest = dayText((dayNumber(to) ?? last) - (MAX_PERIOD_DAYS - 1));
   const from = start > earliest ? start : earliest;
   // A cohort that has not started (or a start after its end) leaves a period of one day.
   return { from: from < to ? from : to, to };
@@ -146,7 +151,8 @@ export function periodProblem(from: string, to: string, today: string): PeriodPr
   if (start > end) {
     return 'inverted';
   }
-  return end - start > MAX_PERIOD_WEEKS * 7 ? 'tooLong' : null;
+  // Both ends count: `end - start` is one less than the days of the period.
+  return end - start >= MAX_PERIOD_DAYS ? 'tooLong' : null;
 }
 
 /**

@@ -91,12 +91,15 @@ describe('CohortDashboardFiltersComponent', () => {
     expect(description).toContain(message);
   });
 
-  it('filters_periodLongerThanFiftyThreeWeeks_isRefusedWithItsReason', () => {
+  it('filters_periodLongerThan366Days_isRefusedWithItsReason', () => {
     // GIVEN / WHEN
-    render({ studentId: '', from: '2025-01-01', to: '2026-10-27' });
+    // 367 days counting both ends: one more than the AI usage answers
+    render({ studentId: '', from: '2025-10-26', to: '2026-10-27' });
 
     // THEN
-    expect(text()).toContain('El período puede abarcar hasta 53 semanas.');
+    expect(text()).toContain(
+      'El período puede abarcar hasta 366 días, contando el de inicio y el de fin.',
+    );
   });
 
   it('filters_dateBeingTyped_waitsUntilTheFieldIsLeftToWarn', () => {

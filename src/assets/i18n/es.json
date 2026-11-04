@@ -32093,13 +32093,13 @@
           },
           "from": "Desde",
           "to": "Hasta",
-          "periodHint": "Hasta 53 semanas, sin pasar de hoy. Cambia la XP, la asistencia y el uso de IA; lo demás es del momento.",
+          "periodHint": "Hasta 366 días, sin pasar de hoy. Cambia la XP, la asistencia y el uso de IA; lo demás es del momento.",
           "outOfRange": "Elegí una fecha hasta hoy.",
           "problem": {
             "incomplete": "Revisá las dos fechas: tienen que estar completas y no pasar de hoy.",
             "inverted": "La fecha de inicio tiene que ser anterior o igual a la de fin.",
             "future": "Elegí fechas hasta hoy.",
-            "tooLong": "El período puede abarcar hasta 53 semanas."
+            "tooLong": "El período puede abarcar hasta 366 días, contando el de inicio y el de fin."
           },
           "stale": {
             "title": "No actualizamos el resumen",
