@@ -54,6 +54,12 @@ const PARTICIPATING_STATUSES: ReadonlySet<string> = new Set([
 const CONFIRMED_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID', 'WINNING']);
 
 /**
+ * Bids whose coins Accounting still holds: an outbid one keeps its hold until closing. WINNING is
+ * left out: tpi-market sets it at settlement, together with the charge, so those coins are spent.
+ */
+const HELD_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID']);
+
+/**
  * Determines whether an auction is already closed.
  */
 export function isAuctionClosed(auction: StudentAuctionItem, now: number = Date.now()): boolean {
@@ -378,7 +384,7 @@ export class CourseAuctionsStudentPageComponent {
 
   protected readonly myBidsCount = computed(() => Object.keys(this.ownBids()).length);
 
-  /** Coins held by the student's bids in the course's open auctions. */
+  /** Coins still held by the student's bids across the listed auctions. */
   protected readonly reservedInBids = computed(() =>
     Object.values(this.heldBids()).reduce((sum, amount) => sum + amount, 0),
   );
@@ -537,7 +543,7 @@ export class CourseAuctionsStudentPageComponent {
             if (bidRes && PARTICIPATING_STATUSES.has(bidRes.status)) {
               mapped[id] = bidRes.amount;
             }
-            if (bidRes && CONFIRMED_STATUSES.has(bidRes.status)) {
+            if (bidRes && HELD_STATUSES.has(bidRes.status)) {
               held[id] = bidRes.amount;
             }
           }

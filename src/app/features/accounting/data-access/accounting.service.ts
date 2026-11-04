@@ -103,6 +103,7 @@ function balanceOf(account: BackendAccountState): Omit<CourseBalance, 'courseId'
     coins: account.availableBalance,
     lives: account.currentLives,
     maxLives: account.maxLives,
-    ...(account.reservedLives === undefined ? {} : { reservedLives: account.reservedLives }),
+    // Always set, so an account without it never keeps a previous course's stale count.
+    reservedLives: account.reservedLives ?? 0,
   };
 }

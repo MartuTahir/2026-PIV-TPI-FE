@@ -250,14 +250,15 @@ describe('CourseAuctionsStudentPageComponent', () => {
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
   });
 
-  it('sums the coins held by own bids, an outbid one included, but not a hold still requested', () => {
+  it('sums the coins held by own bids, an outbid one included, but not a hold still requested nor a settled win', () => {
     mockOwnBids = {
+      'won-closed': { bidId: 4, auctionId: 'won-closed', amount: 80, status: 'WINNING' },
       'open-no-bid': { bidId: 1, auctionId: 'open-no-bid', amount: 100, status: 'ACTIVE' },
       'bid-z': { bidId: 2, auctionId: 'bid-z', amount: 50, status: 'OUTBID' },
       'bid-a': { bidId: 3, auctionId: 'bid-a', amount: 30, status: 'HOLD_REQUESTED' },
     };
     auctionsSignal.set(
-      ['open-no-bid', 'bid-z', 'bid-a'].map(id => ({
+      ['open-no-bid', 'bid-z', 'bid-a', 'won-closed'].map(id => ({
         id,
         status: 'OPEN',
         mode: 'VISIBLE',
