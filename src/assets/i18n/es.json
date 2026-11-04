@@ -30367,7 +30367,7 @@
         "posts": "Publicaciones",
         "unanswered": "Preguntas sin responder",
         "active": "Participantes activos (7 días)",
-        "median": "Primera respuesta (mediana)",
+        "median": "Primera respuesta",
         "noMedian": "Todavía no hay respuestas",
         "loading": "Cargando la actividad de la comunidad…",
         "error": "No pudimos cargar la actividad de la comunidad."
@@ -30558,6 +30558,10 @@
         "title": "Cómo responder",
         "step1": "Escribí tu respuesta de forma clara y respetuosa.",
         "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
+      },
+      "firstResponse": {
+        "title": "Primera respuesta",
+        "step1": "La mitad de las preguntas recibió su primera respuesta en este tiempo o menos."
       },
       "reports": {
         "title": "Reportes",

@@ -30499,7 +30499,7 @@
         "posts": "Publicações",
         "unanswered": "Perguntas não respondidas",
         "active": "Participantes ativos (7 dias)",
-        "median": "Primeira resposta (mediana)",
+        "median": "Primeira resposta",
         "noMedian": "Ainda não há respostas",
         "loading": "Carregando atividade da comunidade…",
         "error": "Não foi possível carregar a atividade da comunidade."
@@ -30690,6 +30690,10 @@
         "title": "Como responder",
         "step1": "Escreva sua resposta de forma clara e respeitosa.",
         "step2": "Você pode incluir explicações detalhadas e trechos de código para ajudar seus colegas."
+      },
+      "firstResponse": {
+        "title": "Primeira resposta",
+        "step1": "Metade das perguntas recebeu a primeira resposta neste tempo ou menos."
       },
       "audit": {
         "step1": "Cada ação de moderação sobre o conteúdo (ocultar, restaurar, fechar, bloquear, destacar ou editar) fica registrada e não pode ser apagada.",

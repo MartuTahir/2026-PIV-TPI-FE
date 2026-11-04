@@ -30367,7 +30367,7 @@
         "posts": "Posts",
         "unanswered": "Unanswered questions",
         "active": "Active participants (7 days)",
-        "median": "First response (median)",
+        "median": "First response",
         "noMedian": "No answers yet",
         "loading": "Loading community activity…",
         "error": "We could not load the community activity."
@@ -30558,6 +30558,10 @@
         "title": "How to answer",
         "step1": "Write your answer clearly and respectfully.",
         "step2": "You can include detailed explanations and code snippets to help your peers."
+      },
+      "firstResponse": {
+        "title": "First response",
+        "step1": "Half of the questions got their first answer in this time or less."
       },
       "reports": {
         "title": "Reports",
