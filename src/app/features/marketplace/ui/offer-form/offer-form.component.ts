@@ -645,6 +645,8 @@ function cardOf(
 
       <app-offer-preview
         [offer]="previewView()"
+        [namePending]="previewNamePending()"
+        [showStock]="previewShowsStock()"
         [paused]="!active()"
         [description]="customDescription().trim()"
       >
@@ -713,6 +715,11 @@ export class OfferFormComponent {
 
   readonly activeStepId = signal<StepId>('template');
   readonly activeStepIndex = computed(() => STEP_IDS.indexOf(this.activeStepId()));
+  /** Furthest step the professor has been on; going back keeps what the preview already revealed. */
+  private readonly furthestStepIndex = linkedSignal<number, number>({
+    source: this.activeStepIndex,
+    computation: (index, previous) => Math.max(index, previous?.value ?? 0),
+  });
   readonly isLastStep = computed(() => this.activeStepIndex() === STEP_IDS.length - 1);
 
   /** Done steps can be revisited; the ones still ahead are locked until "Siguiente" validates. */
@@ -1027,25 +1034,29 @@ export class OfferFormComponent {
       : null;
   });
 
+  /**
+   * The effect line of the preview. A value the line is built on that is still empty leaves the
+   * line out ('' ) instead of an invented one; a boost mode without its number just drops the mode.
+   */
   readonly previewEffectSummary = computed(() => {
     this.i18n.lang();
     switch (this.itemType()) {
       case 'SHIELD': {
-        const c = this.charges().trim() || '1';
-        return this.i18n.t('marketplace.offerForm.summaryShield', { n: c });
+        const c = this.charges().trim();
+        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
-        const m = withOneDecimal(this.multiplier().trim() || '1');
+        const raw = this.multiplier().trim();
+        if (!raw) return '';
+        const m = withOneDecimal(raw);
         let mode = '';
-        if (this.boostMode() === 'TTL') {
-          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', {
-            n: this.durationMinutes().trim() || '?',
-          });
-        } else if (this.boostMode() === 'PER_EXAM') {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', {
-            n: this.attempts().trim() || '?',
-          });
+        const minutes = this.durationMinutes().trim();
+        const attempts = this.attempts().trim();
+        if (this.boostMode() === 'TTL' && minutes) {
+          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
+        } else if (this.boostMode() === 'PER_EXAM' && attempts) {
+          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1055,12 +1066,33 @@ export class OfferFormComponent {
         return this.i18n.t('marketplace.offerForm.summaryBoost', { target, factor: m, mode });
       }
       case 'LIFE': {
-        const l = this.livesGranted().trim() || '1';
-        return this.i18n.t('marketplace.offerForm.summaryLife', { n: l });
+        const l = this.livesGranted().trim();
+        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
       }
       default:
         return '';
     }
+  });
+
+  /** Preview: the name shows once the professor wrote one (an edited offer always has it). */
+  readonly previewNamePending = computed(() => !this.isEdit() && !this.customName().trim());
+
+  /** Preview: the price and the stock show once pricing was reached or their field was touched. */
+  private readonly pricingRevealed = computed(
+    () => this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('pricing'),
+  );
+  readonly previewShowsPrice = computed(
+    () => this.pricingRevealed() || this.touchedFields().has('coinPrice'),
+  );
+  readonly previewShowsStock = computed(
+    () => this.pricingRevealed() || this.touchedFields().has('totalStock'),
+  );
+
+  /** Preview: the effect shows once mechanics was reached or one of its fields was touched. */
+  readonly previewShowsEffect = computed(() => {
+    if (this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('mechanics')) return true;
+    const touched = this.touchedFields();
+    return STEP_FIELDS.mechanics.some(field => touched.has(field));
   });
 
   /** Whether there is something to preview: a type is picked, or the offer already has one. */
@@ -1093,15 +1125,15 @@ export class OfferFormComponent {
         courseId: offer?.courseId ?? '',
         templateId: this.templateId(),
         itemType: this.itemType(),
-        customName: this.customName().trim() || this.i18n.t('marketplace.offerForm.unnamed'),
-        coinPrice: this.parsedCoinPrice(),
+        customName: this.customName().trim(),
+        coinPrice: this.previewShowsPrice() ? this.parsedCoinPrice() : null,
         totalStock,
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
         active: true,
         configuration: this.buildConfiguration(),
         icon: { shape: this.iconShape(), variant: this.iconVariant() },
-        effectSummary: this.previewEffectSummary(),
+        effectSummary: this.previewShowsEffect() ? this.previewEffectSummary() : '',
       },
       'ACTIVE',
     );
