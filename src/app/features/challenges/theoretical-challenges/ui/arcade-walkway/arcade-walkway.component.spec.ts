@@ -2096,6 +2096,54 @@ describe('ArcadeWalkwayComponent', () => {
       });
     }
 
+    it('leaves 15% more space before zombie checkpoints', () => {
+      renderIn(multipleChoice, 'CEMETERY');
+      const doorDistance = walkway.spotX(0, 0) - walkway.npcX(0);
+      renderIn(multipleChoice, 'ZOMBIE');
+      expect(walkway.spotX(0, 0) - walkway.npcX(0)).toBeCloseTo(doorDistance * 1.15);
+
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      renderIn(question, 'CEMETERY');
+      let geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      const scenicDistance = geometry.desertCheckpointX(0) - walkway.npcX(0);
+      renderIn(question, 'ZOMBIE');
+      geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      expect(geometry.desertCheckpointX(0) - walkway.npcX(0)).toBeCloseTo(scenicDistance * 1.15);
+    });
+
+    it('shows the zombie quarantine checkpoint in pending and answered states', () => {
+      const pending = renderIn(multipleChoice, 'ZOMBIE');
+      expect(
+        pending.querySelector<HTMLElement>('.zombie-checkpoint')?.style.backgroundImage,
+      ).toContain('quarantine-pending.png');
+      const answered = renderIn(multipleChoice, 'ZOMBIE', { 2: { selectedIndex: 1 } });
+      expect(
+        answered.querySelector<HTMLElement>('.zombie-checkpoint')?.style.backgroundImage,
+      ).toContain('quarantine-answered.png');
+    });
+
+    it('places a zombie checkpoint after an open answer', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'ZOMBIE', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(host.querySelector('.zombie-checkpoint')).not.toBeNull();
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
     it('shows the cemetery tombstone in pending and answered states', () => {
       const pending = renderIn(multipleChoice, 'CEMETERY');
       expect(

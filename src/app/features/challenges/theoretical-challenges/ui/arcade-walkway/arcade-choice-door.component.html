@@ -20,7 +20,7 @@
       ></i>
     }
   </span>
-} @else if (gold() && !desert()) {
+} @else if (gold() && !desert() && !zombie()) {
   <span class="gold" aria-hidden="true">
     <i class="glint"></i>
     @for (coin of coins; track $index) {

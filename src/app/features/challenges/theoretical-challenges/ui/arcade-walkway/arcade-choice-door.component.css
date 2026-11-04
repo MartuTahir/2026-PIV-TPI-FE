@@ -409,3 +409,24 @@
     display: none;
   }
 }
+
+/* Keep the quarantine post legible beside the character in both states. */
+:host(.door.choice-door.skinned.zombie-checkpoint) {
+  width: calc(var(--px) * 78);
+  height: calc(var(--px) * 52);
+  margin-bottom: calc(var(--px) * -5);
+  filter: saturate(0.7) brightness(0.82);
+}
+
+:host(.door.choice-door.skinned.zombie-checkpoint.zombie-elevated) {
+  margin-bottom: calc(var(--px) * -6);
+}
+
+:host(.choice-door.skinned.zombie-checkpoint.chosen),
+:host(.choice-door.skinned.zombie-checkpoint.near) {
+  filter: saturate(0.7) brightness(0.82);
+}
+
+:host(.choice-door.skinned.zombie-checkpoint.locked) {
+  filter: grayscale(0.8) brightness(0.65);
+}
