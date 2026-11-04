@@ -228,6 +228,16 @@ describe('TestCardsSectionComponent', () => {
     http.verify();
   });
 
+  it('shows the manual-class notice once for all the cards, not once per card', async () => {
+    await loadProfiles();
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('[data-testid="manual-notice"]').length).toBe(1);
+    expect(host.querySelectorAll('app-test-card generic-callout[tone="warning"]').length).toBe(0);
+  });
+
   it('switches the cards to typed names when the template has no private test class', async () => {
     await loadProfiles();
     store.addCard('class', 'Uno');

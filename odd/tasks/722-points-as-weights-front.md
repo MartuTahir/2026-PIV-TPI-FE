@@ -73,3 +73,14 @@ What changed (template and CSS only; same behavior, texts, `data-testid`s and i1
   asserts the flat row and the single named radio group.
 
 Result (first expanded card, same mock, 1100 px): 603 px to 421 px.
+
+## Round 3: notice once, no redundant sub-line
+
+- The manual-class warning depends on the template tree status (`treeStatus() !== 'tree'`), shared by
+  every card, so it is rendered once at the top of `test-cards-section` as one tight line (small
+  icon, `--fs-small`, light warning tint, no kit callout box) and removed from each card. The
+  per-field `classManualHint` stays under the class input.
+- The "Peso N · ≈ x %" sub-line under the title is only rendered while the card is collapsed; expanded,
+  the percentage already sits next to the weight input.
+- Specs: one test per change (single notice for two cards; no meta line or callout in an expanded
+  card); the class-path spec now asserts the meta line is absent while expanded.

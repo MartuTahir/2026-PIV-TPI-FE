@@ -6,6 +6,13 @@
     <app-help-hint [topic]="help.tests" />
   </div>
 
+  @if (treeStatus() !== 'tree' && store.cards().length > 0 && !store.suitesUnsupported()) {
+    <p class="test-cards-section-notice" data-testid="manual-notice">
+      <generic-icon name="alert" [size]="14" />
+      <span>{{ 'autoGrading.testTree.manualNotice' | t }}</span>
+    </p>
+  }
+
   @if (store.suitesUnsupported()) {
     <generic-callout tone="warning" [title]="'autoGrading.cards.unsupportedTitle' | t">
       <generic-text>{{ 'autoGrading.cards.unsupportedDescription' | t }}</generic-text>

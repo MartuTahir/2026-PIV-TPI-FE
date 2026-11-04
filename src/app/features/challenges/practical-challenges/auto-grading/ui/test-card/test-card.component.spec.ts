@@ -154,7 +154,7 @@ describe('TestCardComponent', () => {
     expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe(
       'ar.edu.utn.SumaTest',
     );
-    expect(host.querySelector('.test-card-meta')?.textContent).not.toContain('ar.edu.utn.SumaTest');
+    expect(host.querySelector('.test-card-meta')).toBeNull();
   });
 
   it('shows the card number and name in header and error count in badge when collapsed', () => {
@@ -182,6 +182,12 @@ describe('TestCardComponent', () => {
 
     render({ card: { collapsed: true, points: 30 }, totalWeight: 60 });
     expect(host.querySelector('.test-card-header')?.textContent).toContain('Peso 30 · ≈ 50,00 %');
+  });
+
+  it('hides the summary line while expanded and keeps the manual notice out of the card', () => {
+    render({ card: { collapsed: false, points: 1 }, totalWeight: 3 });
+    expect(host.querySelector('.test-card-meta')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
   });
 
   it('shows no percentage without a weight or without a positive total', () => {

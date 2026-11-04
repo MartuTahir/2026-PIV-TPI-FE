@@ -37,16 +37,17 @@
           </generic-title>
           <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
         </div>
-        <p class="test-card-meta">
-          @if (card().collapsed && errorCount() > 0) {
-            <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
-          }
-          <span>{{ pointsText() }}</span>
-          @if (card().collapsed) {
+        <!-- Expanded, the weight and its percentage live in the field, so the summary line is only for the collapsed card. -->
+        @if (card().collapsed) {
+          <p class="test-card-meta">
+            @if (errorCount() > 0) {
+              <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
+            }
+            <span>{{ pointsText() }}</span>
             <span>{{ scoringText() }}</span>
             <span data-testid="visibility-summary">{{ visibilityText() }}</span>
-          }
-        </p>
+          </p>
+        }
       </div>
 
       <div class="test-card-actions">
@@ -125,11 +126,6 @@
             />
             <app-help-hint class="field-help-slot" [topic]="help.scoring" />
           </div>
-          @if (treeStatus() !== 'tree') {
-            <generic-callout class="field-notice" tone="warning" [live]="false">
-              {{ 'autoGrading.testTree.manualNotice' | t }}
-            </generic-callout>
-          }
           <app-visibility-selector
             class="field-visibility"
             [cardUid]="card().uid"
