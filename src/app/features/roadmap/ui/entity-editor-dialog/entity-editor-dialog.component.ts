@@ -1609,8 +1609,11 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   canReplaceResource(resource: PublishedResource): boolean {
     if (resource.id !== this.contentId()) return false;
+    const contentType = resource.contentType ?? this.initialResourceType();
     return (
-      resource.contentType === 'FILE' &&
+      contentType !== 'GITHUB_REPO' &&
+      contentType !== 'LINK' &&
+      contentType !== 'VIDEO_EXTERNAL' &&
       !resource.externalType &&
       !resource.richContentFormat &&
       !this.url().trim() &&
@@ -1985,10 +1988,13 @@ export class EntityEditorDialogComponent implements OnInit {
         service
           .replaceExternal(cohortId, sectionId, editingResource.id, {
             type: resolution.type,
-            title: this.title().trim(),
+            title: this.title().trim() || editingResource.title,
             url: resolution.url,
           })
-          .pipe(finalize(() => this.uploadingResource.set(false)))
+          .pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.uploadingResource.set(false)),
+          )
           .subscribe({
             next: content => {
               this.contentId.set(content.id);
