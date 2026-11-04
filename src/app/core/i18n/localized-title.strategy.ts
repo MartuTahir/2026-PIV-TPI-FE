@@ -27,6 +27,11 @@ export class LocalizedTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
+  /**
+   * The document's own title (`index.html`), for a screen whose routes declare none. Without it the
+   * tab would keep the title of the previous screen, which names a page the person left.
+   */
+  private readonly defaultTitle = this.title.getTitle();
   private snapshot: RouterStateSnapshot | null = null;
 
   constructor() {
@@ -39,8 +44,7 @@ export class LocalizedTitleStrategy extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     this.snapshot = snapshot;
-    const title = this.buildTitle(snapshot);
-    if (title !== undefined) this.title.setTitle(title);
+    this.title.setTitle(this.buildTitle(snapshot) ?? this.defaultTitle);
   }
 
   /** Evaluates the `title` functions of the current route chain again, in the active language. */
@@ -53,6 +57,8 @@ export class LocalizedTitleStrategy extends TitleStrategy {
       title = this.evaluate(route, snapshot) ?? title;
       route = route.children.find(child => child.outlet === PRIMARY_OUTLET);
     }
+    // Without a route title the tab shows what the page set itself (a post title) or the default
+    // from the navigation: a language change leaves it as it is.
     if (title !== undefined) this.title.setTitle(title);
   }
 
