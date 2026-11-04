@@ -5,6 +5,7 @@ import { debounceTime, map } from 'rxjs';
 
 import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { errorCodeMessage } from '../../../core/http/user-error-message';
 import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
 import { VoteValue } from './community.models';
@@ -236,7 +237,7 @@ export class CommunityFeedStore {
         error: err => {
           patch(postId, previous);
           this.endVote(postId);
-          this.toast.error(this.i18n.t(voteErrorKey(err)));
+          this.toast.error(errorCodeMessage(err, this.i18n) ?? this.i18n.t(voteErrorKey(err)));
         },
       });
   }

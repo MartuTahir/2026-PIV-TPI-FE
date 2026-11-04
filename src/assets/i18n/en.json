@@ -508,7 +508,8 @@
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
       "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed.",
       "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Another teacher created that challenge: you can only assign your own.",
-      "UNAUTHENTICATED": "Your session is invalid or has expired. Sign in again to continue."
+      "UNAUTHENTICATED": "Your session is invalid or has expired. Sign in again to continue.",
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -30641,7 +30642,7 @@
         "conflict": "The question state changed while you were looking at it. It was refreshed so you can see the result.",
         "forbidden": "You do not have permission to moderate this question.",
         "readOnly": "The community is archived: it cannot be moderated.",
-        "notFound": "That question no longer exists.",
+        "notFound": "That question is not available.",
         "invalid": "We could not apply the action with that data. Check the reason and try again.",
         "generic": "We could not apply the action. Try again in a moment."
       },
@@ -30672,7 +30673,7 @@
         "invalid": "That original does not work: it has to be another visible question of the same cohort that is not a duplicate itself. Pick another one.",
         "forbidden": "You do not have permission to mark duplicates in this cohort.",
         "readOnly": "The community is archived: it cannot be moderated.",
-        "notFound": "That question or its original no longer exists.",
+        "notFound": "That question or its original is not available.",
         "generic": "We could not mark the question. Try again in a moment."
       },
       "notice": "This question already has an answer in:",
@@ -30747,7 +30748,7 @@
         "offline": "We could not send the report: there is no connection to the server. Check your internet and try again.",
         "session": "Your session ended before the report was sent. Sign in again and report it again.",
         "forbidden": "You cannot report in this cohort because you are not an active member.",
-        "notFound": "This content no longer exists (it was deleted), so there is nothing to report.",
+        "notFound": "This content is not available, so it cannot be reported.",
         "conflict": "You already reported this content",
         "readOnly": "The community is archived and no longer takes reports.",
         "invalid": "Check the reason and the description: if you picked “Other”, describe what is wrong.",
@@ -30761,7 +30762,7 @@
         "offline": "We could not hide the content: there is no connection to the server. Check your internet and try again.",
         "session": "Your session ended before hiding the content. Sign in again to keep moderating.",
         "forbidden": "You can no longer moderate this cohort; your moderator assignment may have expired.",
-        "notFound": "That content no longer exists, so there is nothing to hide. Refresh the tray.",
+        "notFound": "That content is not available, so it cannot be hidden. Refresh the tray.",
         "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
         "readOnly": "The community is archived: content cannot be hidden.",
         "invalid": "We could not hide the content with that data. Check the reason and try again.",
@@ -30789,7 +30790,7 @@
         "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
         "session": "Your session ended before restoring the content. Sign in again to keep moderating.",
         "forbidden": "You can no longer restore content in this cohort; your moderator assignment may have expired.",
-        "notFound": "That content no longer exists, so it cannot be restored.",
+        "notFound": "That content is not available, so it cannot be restored.",
         "conflict": "Another moderator already changed this content. Refresh to see the outcome.",
         "readOnly": "The community is archived: content cannot be restored.",
         "invalid": "We could not restore the content with that data. Check the reason and try again.",
@@ -31081,7 +31082,9 @@
         "readOnly": "The community is in read-only mode.",
         "accessDenied": "You do not have permission to perform this action.",
         "notAuthor": "Only the question author or a teacher can accept a solution.",
-        "validateFailed": "Could not update teacher validation. Please try again later."
+        "validateFailed": "Could not update teacher validation. Please try again later.",
+        "hidden": "This content was hidden by moderation and cannot be edited.",
+        "unavailable": "This content is no longer available."
       },
       "report": "Report",
       "reportSent": "Report sent for moderation.",
