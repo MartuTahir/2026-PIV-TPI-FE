@@ -1,3 +1,4 @@
+import { errorStatus } from '../../../core/http/user-error-message';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { UserVote, VoteValue } from './community.models';
 
@@ -28,10 +29,10 @@ export function voteErrorKey(error: unknown): string {
   if (error instanceof ApiError) {
     const slug = (error.problem.type ?? '').split('/').pop() ?? '';
     if (slug === 'self-vote') return 'community.votes.errors.selfVote';
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return 'community.votes.errors.conflict';
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return 'community.votes.errors.forbidden';
     }
     if (slug === 'community-read-only') return 'community.votes.errors.readOnly';

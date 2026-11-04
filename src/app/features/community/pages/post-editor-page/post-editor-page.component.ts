@@ -27,6 +27,7 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { postEditErrorKey } from '../../data-access/post-edit-errors';
+import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -533,7 +534,9 @@ export class PostEditorPageComponent {
         error: (err: unknown) => {
           this.loading.set(false);
           this.fieldErrors.set(questionServerErrors(err));
-          this.serverError.set(this.i18n.t(postEditErrorKey(err)));
+          this.serverError.set(
+            errorCodeMessage(err, this.i18n) ?? this.i18n.t(postEditErrorKey(err)),
+          );
         },
       });
   }

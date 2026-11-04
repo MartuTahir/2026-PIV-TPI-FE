@@ -1,7 +1,6 @@
-import { Location } from '@angular/common';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
 import {
   EMPTY,
   Observable,
@@ -47,6 +46,7 @@ import {
   OpenAttemptCommand,
 } from './challenge-attempt.models';
 import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
@@ -220,8 +220,8 @@ export class ChallengeAttemptService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
   private readonly handoff = inject(PracticalLaunchHandoff);
-  private readonly location = inject(Location);
   private readonly entryItems = inject(ChallengeEntryItemsService);
 
   private readonly _opening = signal(false);
@@ -279,6 +279,7 @@ export class ChallengeAttemptService {
    * refused navigation can never open the attempt behind their back.
    */
   private reattaching: Promise<boolean> | null = null;
+  private departure: Subscription | undefined;
 
   /**
    * Whether the current student may click the node again to return to the attempt that is still
@@ -403,18 +404,16 @@ export class ChallengeAttemptService {
     this.request = undefined;
     this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
-    // A recovery node is only offered with no free lives: asking the gate first avoids opening its
-    // preparing screen just to bounce back when the student still has lives.
+    // Recovery nodes must pass eligibility before entering the attempt screen.
     const gateFirst = practical && attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES';
     if (practical && !gateFirst) {
-      // The screen is the answer to the click: it does not wait for the gate.
-      void this.showPreparing(command, studentId);
+      this.openPendingScreen(command, studentId);
     }
     this.run(
       this.evaluateGate(command.courseId, command.nodeId).pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
-            this.showBlocked(eligibility.reason);
+            this.showBlocked(eligibility.reason, command.courseId);
             if (practical && !gateFirst) {
               const reattaching = this.reattaching;
               if (reattaching) void reattaching.then(() => this.leavePreparing(command));
@@ -441,7 +440,8 @@ export class ChallengeAttemptService {
           if (gateFirst) {
             // The gate already answered: the preparing screen can be shown now, without waiting
             // for it, and the attempt is asked for right after.
-            void this.showPreparing(command, studentId, challengeId);
+            this.openPendingScreen(command, studentId, challengeId);
+            if (eligibility) this.handoff.describeAi(eligibility.aiAllowed);
           } else if (practical) {
             this.followChallenge(command, challengeId);
           }
@@ -497,13 +497,23 @@ export class ChallengeAttemptService {
     courseId: string,
     confirmed: readonly EntryItem[],
   ): void {
+    const existing = readAttemptItems(attempt.attemptId);
     const reserved = attempt.reservedItems;
-    if (reserved === undefined && readAttemptItems(attempt.attemptId)) return;
-    const items = (reserved ?? confirmed).map(item => {
+    if (reserved === undefined && existing && existing.items.length > 0) return;
+    // Preparation reserves nothing: a pending answer says `reserved_items: []` even though the
+    // student entered with the confirmed items. Keep them for the attempt screen, where the live
+    // inventory still tells whether each one is reserved, equipped or not taken yet.
+    const chosen =
+      attempt.status === 'PROVISIONING' && (reserved === undefined || reserved.length === 0)
+        ? confirmed
+        : (reserved ?? confirmed);
+    const items = chosen.map(item => {
       const known = confirmed.find(entry => entry.itemInstanceId === item.itemInstanceId);
       return { id: item.itemInstanceId, name: known?.itemName ?? '', art: known?.art };
     });
-    if (items.length === 0) return;
+    // The Engine challenge id travels with the entry even when it has no items: the launch page
+    // needs it after a reload to read the technical compensation from Motor without assuming the
+    // Practical challenge id is the Engine one.
     saveAttemptItems(attempt.attemptId, { items, courseId, challengeId: attempt.challengeId });
   }
 
@@ -616,6 +626,7 @@ export class ChallengeAttemptService {
     // The attempt already exists in the Motor and its life is spent: it is only handed over (the
     // preparing state cleared, the automatic code request armed) once the router confirms the
     // navigation. Otherwise it stays recoverable through the late notice, like a late attempt.
+    this.departure?.unsubscribe();
     this.navigate(command, attempt, studentId).then(
       opened => {
         if (opened && this.auth.currentUser()?.id === studentId) {
@@ -659,9 +670,29 @@ export class ChallengeAttemptService {
         this._detached.set(true);
       },
     });
-    return this.router.navigate(['/challenges/practical/launch', challengeId], {
-      queryParams: this.backParams(command),
+    return this.router.navigate(['/challenges/practical/attempts', 'pending'], {
+      queryParams: { desafioId: challengeId, alumnoId: studentId, ...this.backParams(command) },
     });
+  }
+
+  private openPendingScreen(
+    command: OpenAttemptCommand,
+    studentId: string,
+    challengeId?: string,
+  ): void {
+    this.reattaching = this.showPreparing(command, studentId, challengeId).then(
+      opened => {
+        this.reattaching = null;
+        if (opened && this.auth.currentUser()?.id === studentId) this.watchDeparture();
+        else this.cancelReattach();
+        return opened;
+      },
+      () => {
+        this.reattaching = null;
+        this.cancelReattach();
+        return false;
+      },
+    );
   }
 
   /**
@@ -698,6 +729,7 @@ export class ChallengeAttemptService {
         this.reattaching = null;
         if (opened && this.auth.currentUser()?.id === pending.studentId) {
           this._detached.set(false);
+          this.watchDeparture();
         } else {
           this.cancelReattach();
         }
@@ -721,40 +753,48 @@ export class ChallengeAttemptService {
     this.handoff.leave();
   }
 
-  /** The gate named another challenge than the node's own: the screen follows it. */
+  /** Keep the handoff bound to the challenge selected by the gate. */
   private followChallenge(command: OpenAttemptCommand, challengeId: string): void {
-    if (this._detached() || challengeId === command.challengeId) return;
-    this.handoff.rebind(challengeId);
-    void this.router.navigate(['/challenges/practical/launch', challengeId], {
-      queryParams: this.backParams(command),
-      replaceUrl: true,
+    if (!this._detached() && challengeId !== command.challengeId) this.handoff.rebind(challengeId);
+  }
+
+  /** Stop tracking the request when the student leaves the page that started it. */
+  private watchDeparture(): void {
+    this.departure?.unsubscribe();
+    this.departure = this.router.events.subscribe(event => {
+      if (event instanceof NavigationStart) {
+        this.handoff.leave();
+        this.departure?.unsubscribe();
+      }
     });
   }
 
-  /** The gate refused: the preparing screen has nothing to wait for, so the student goes back. */
   private leavePreparing(command: OpenAttemptCommand): void {
     if (this._detached()) return;
+    this.departure?.unsubscribe();
     this.handoff.leave();
-    if (command.sectionId) {
-      void this.router.navigate(['/roadmap/play', command.courseId, command.sectionId], {
-        replaceUrl: true,
-      });
-    } else {
-      this.location.back();
-    }
+    const destination = command.sectionId
+      ? ['/roadmap/play', command.courseId, command.sectionId]
+      : ['/courses'];
+    void this.router.navigate(destination, { replaceUrl: true });
   }
 
-  /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
   private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
-    if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
+    this.departure?.unsubscribe();
+    if (
+      command.nodeType !== 'theoretical-challenge' &&
+      this.handoff.progress() !== null &&
+      !this._detached()
+    ) {
       this.handoff.fail(
-        this.describeOpenFailure(error),
+        this.describeOpenFailure(error, command.courseId),
         error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
         error instanceof ApiError && failureKey(error) === 'preparing',
       );
+      this.watchDeparture();
       return;
     }
-    this.showOpenFailure(error);
+    this.showOpenFailure(error, command.courseId);
   }
 
   /**
@@ -802,12 +842,36 @@ export class ChallengeAttemptService {
   }
 
   /** Tells the student why the node cannot be opened, in words (HU-15 CA5, HU-48). */
-  private showBlocked(reason: GateReason | null): void {
+  private showBlocked(reason: GateReason | null, courseId?: string): void {
     this.toast.info(
-      this.i18n.t('attemptGate.blocked', {
-        reason: this.i18n.t(`attemptGate.${reason ?? 'unknown'}`),
-      }),
+      this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) }),
     );
+  }
+
+  /**
+   * The words of a gate reason. `no_lives` while lives are held by attempts waiting for their
+   * correction says so: the student does have lives, but they are reserved, and the plain
+   * sentence hides that.
+   */
+  private reasonText(reason: GateReason | null, courseId?: string): string {
+    if (reason === 'no_lives' && courseId) {
+      const balance = this.injector
+        .get(AccountingService)
+        .userAccounting.value()
+        ?.courses.find(course => course.courseId === courseId);
+      const reserved = balance?.reservedLives ?? 0;
+      if (reserved > 0) {
+        // Singular when one is left and when one is held: "1 vida", "1 está reservada".
+        const lives = balance?.lives ?? 0;
+        const key = (part: string, count: number): string =>
+          `attemptGate.no_lives_reserved_${part}_${count === 1 ? 'one' : 'other'}`;
+        return this.i18n.t('attemptGate.no_lives_reserved', {
+          lives: this.i18n.t(key('lives', lives), { count: lives }),
+          reserved: this.i18n.t(key('held', reserved), { count: reserved }),
+        });
+      }
+    }
+    return this.i18n.t(`attemptGate.${reason ?? 'unknown'}`);
   }
 
   /**
@@ -816,9 +880,9 @@ export class ChallengeAttemptService {
    * Motor error shows the message the silenced global toast would have; a network error, the
    * generic one.
    */
-  private showOpenFailure(error: unknown): void {
+  private showOpenFailure(error: unknown, courseId?: string): void {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
-      this.showBlocked(toGateReason(error.problem.reason) ?? 'unknown');
+      this.showBlocked(toGateReason(error.problem.reason) ?? 'unknown', courseId);
       return;
     }
     if (error instanceof ApiError) {
@@ -829,17 +893,14 @@ export class ChallengeAttemptService {
   }
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
-  private describeOpenFailure(error: unknown): string {
+  private describeOpenFailure(error: unknown, courseId?: string): string {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
-      return this.i18n.t('attemptGate.blocked', {
-        reason: this.i18n.t(`attemptGate.${reason}`),
-      });
+      return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
     }
-    if (error instanceof ApiError) {
-      return this.describeApiError(error);
-    }
-    return this.i18n.t('attemptGate.openFailed');
+    return error instanceof ApiError
+      ? this.describeApiError(error)
+      : this.i18n.t('attemptGate.openFailed');
   }
 
   /**
@@ -899,7 +960,7 @@ export class ChallengeAttemptService {
         })
       : this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
           queryParams: { desafioId: attempt.challengeId, alumnoId: studentId, ...back },
-          // The preparing screen was only a stop on the way: back must not return to it.
+          // The route replaces the current entry, preserving the existing return behavior.
           replaceUrl: true,
         });
   }

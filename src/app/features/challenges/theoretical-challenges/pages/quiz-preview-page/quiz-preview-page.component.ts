@@ -81,23 +81,7 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .preview-page {
-        display: grid;
-        gap: var(--page-gap);
-      }
-
-      .questions {
-        display: grid;
-        gap: 1rem;
-      }
-    `,
-  ],
+  styleUrls: ['./quiz-preview-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizPreviewPageComponent {

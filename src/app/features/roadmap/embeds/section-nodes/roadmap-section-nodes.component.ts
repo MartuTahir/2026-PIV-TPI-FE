@@ -1950,17 +1950,21 @@ export class RoadmapSectionNodesComponent {
     this.motorDefaultsRequests.next(undefined);
   }
 
-  /** Defaults of a challenge: its academic history, or the catalogue when it is not the author's. */
+  /**
+   * Defaults of a challenge: its preview, or the catalogue when even that read fails.
+   */
   private defaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
     // Retries and settings live in the academic version, and only its author (or an admin) can
-    // read the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+    // read the history, so a professor editing someone else's node used to get a 403 there
+    // (issue #302). The preview of teaching staff answers for any challenge, so the refusal
+    // never happens; the catalogue keeps covering a preview the Motor still refuses
+    // (archived, unpublished).
     return this.challenges
-      .getChallengeVersions(challengeId, {
+      .getChallengePreview(challengeId, {
         context: skipErrorToast(),
       })
       .pipe(
-        map(versions => challengeDefaultsOf(versions[0])),
+        map(preview => challengeDefaultsOf(preview)),
         catchError(() => this.catalogDefaultsOf(challengeId)),
       );
   }

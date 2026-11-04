@@ -562,6 +562,54 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     ]);
   });
 
+  describe('a sent edition', () => {
+    const openAnswer = (): DraftQuestion =>
+      question({
+        type: 'OPEN_ANSWER',
+        options: undefined,
+        expectedAnswer: 'Una estructura LIFO de datos.',
+      });
+    const statement = (): GenericTextarea =>
+      fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+
+    const sendEdit = (): void => {
+      render(openAnswer());
+      click('Editar');
+      statement().value.set('Explicá qué es una pila y para qué sirve.');
+      fixture.detectChanges();
+      click('Guardar cambios');
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+    };
+
+    it('stays open with the text while the page saves it, and keeps it when the save fails', () => {
+      sendEdit();
+      expect(statement().value()).toBe('Explicá qué es una pila y para qué sirve.');
+
+      // The page failed: it stops being busy and gives back the same question.
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
+
+      expect(button('Guardar cambios')).toBeDefined();
+      expect(statement().value()).toBe('Explicá qué es una pila y para qué sirve.');
+    });
+
+    it('closes once the page gives back the saved question', () => {
+      sendEdit();
+
+      fixture.componentRef.setInput('question', {
+        ...openAnswer(),
+        statement: 'Explicá qué es una pila y para qué sirve.',
+      });
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
+
+      expect(button('Guardar cambios')).toBeUndefined();
+      expect(button('Editar')).toBeDefined();
+    });
+  });
+
   describe('an approved question during the review (HU92)', () => {
     const approved = (): DraftQuestion => question({ reviewStatus: 'APPROVED' });
 

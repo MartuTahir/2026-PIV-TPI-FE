@@ -8,14 +8,15 @@ import { ItemCategoryPickerComponent } from './item-category-picker.component';
 
 /** A professor with many categories: the four first ones are the most used. */
 const many = (): ItemCategory[] => [
-  { id: 1, name: 'Angular – signals', itemCount: 9 },
-  { id: 2, name: 'POO', itemCount: 7 },
-  { id: 3, name: 'HTTP y REST', itemCount: 5 },
-  { id: 4, name: 'Testing', itemCount: 3 },
+  { id: 1, name: 'Angular – signals', itemCount: 9, parentId: null },
+  { id: 2, name: 'POO', itemCount: 7, parentId: null },
+  { id: 3, name: 'HTTP y REST', itemCount: 5, parentId: null },
+  { id: 4, name: 'Testing', itemCount: 3, parentId: null },
   ...Array.from({ length: 16 }, (_, index) => ({
     id: 10 + index,
     name: `${index % 2 === 0 ? 'Java' : 'Lógica'} – tema ${index}`,
     itemCount: 0,
+    parentId: null,
   })),
 ];
 
@@ -132,5 +133,29 @@ describe('ItemCategoryPickerComponent', () => {
 
     expect(chips(host)).toEqual(['Testing']);
     expect(hint(host)).toBe('');
+  });
+
+  describe('with subcategories', () => {
+    const tree = (): ItemCategory[] => [
+      { id: 1, name: 'Java', itemCount: 3, parentId: null },
+      { id: 2, name: 'SQL', itemCount: 1, parentId: null },
+      { id: 3, name: 'Teoría', itemCount: 2, parentId: 2 },
+      { id: 4, name: 'Teoría', itemCount: 1, parentId: 1 },
+    ];
+
+    it('groups each subcategory under its parent and names the parent', () => {
+      const host = render(tree());
+
+      expect(chips(host)).toEqual(['Java', 'Java › Teoría', 'SQL', 'SQL › Teoría']);
+    });
+
+    it('lets choose a parent and a subcategory, and tells two equal names apart', () => {
+      const host = render(tree(), [4, 1]);
+      const pressed = Array.from(host.querySelectorAll('generic-filter-chips button'))
+        .filter(chip => chip.getAttribute('aria-pressed') === 'true')
+        .map(chip => (chip.textContent ?? '').trim());
+
+      expect(pressed.sort()).toEqual(['Java', 'Java › Teoría']);
+    });
   });
 });

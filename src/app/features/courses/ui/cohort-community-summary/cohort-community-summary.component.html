@@ -34,6 +34,7 @@
             <generic-stat [label]="stat.label" [value]="stat.value" [hint]="stat.hint" />
           }
         </div>
+        <p class="note scope">{{ 'dashboards.course.summary.currentFigures' | t }}</p>
       }
       <div class="footer">
         @if (generatedAt(); as updated) {
@@ -49,7 +50,7 @@
       </div>
     } @else {
       <div class="stats">
-        @for (stat of [0, 1, 2, 3, 4, 5]; track stat) {
+        @for (stat of [0, 1, 2, 3, 4, 5, 6]; track stat) {
           <generic-skeleton />
         }
       </div>
