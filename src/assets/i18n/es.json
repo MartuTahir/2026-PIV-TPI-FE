@@ -5962,6 +5962,7 @@
         "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
       "editorProblems": "Antes de seguir, falta:",
+      "closeEditorProblems": "Cerrar este aviso",
       "cancelEdit": "Cancelar",
       "discardEdit": {
         "title": "¿Descartar los cambios de la pregunta?",
