@@ -38,7 +38,7 @@
   border: 1px solid var(--tpi-border);
 }
 
-/* The risk leads the drawer: it is the one block that asks the teacher to act. */
+/* The risk is the block that asks the teacher to act: its title keeps the text colour, the others are secondary. */
 .risk h3 {
   color: inherit;
 }
