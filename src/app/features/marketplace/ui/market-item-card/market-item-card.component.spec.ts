@@ -103,6 +103,12 @@ describe('MarketItemCardComponent', () => {
     expect(root.querySelector('.item-effect')?.textContent?.trim()).toBe('Absorbe un fallo.');
   });
 
+  it('titles the effect with its whole text so a clamped line stays readable', () => {
+    render();
+
+    expect(root.querySelector('.item-effect')?.getAttribute('title')).toBe('Absorbe un fallo.');
+  });
+
   it('projects badges, notes, facts and actions into their places', () => {
     render();
 

@@ -215,7 +215,8 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
  * search, sidebar filters and the view toggle, and the offers as compact cards or rows,
  * as many per page as the viewport fits. The server filters, orders and pages (type, search,
  * "Me alcanza" as a price ceiling, sort, page); the result count and the pager read its totals,
- * and each type count is a page-of-one request. Each offer's name leads to its detail page. Buying opens the
+ * and each type count is a page-of-one request. A buyable card opens the purchase
+ * confirmation from its whole surface; a blocked one has no action. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
  * order and keeps any ending other than a success. A success reopens the confirmation on its
  * success step, which closes by itself when its check animation ends (with

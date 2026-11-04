@@ -73,7 +73,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
         </div>
 
         @if (effect()) {
-          <p class="item-effect">{{ effect() }}</p>
+          <p class="item-effect" [title]="effect()">{{ effect() }}</p>
         }
 
         <div class="item-notes"><ng-content select="[notes]" /></div>
