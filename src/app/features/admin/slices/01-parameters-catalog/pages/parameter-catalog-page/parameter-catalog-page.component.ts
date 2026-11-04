@@ -240,6 +240,10 @@ export class ParameterCatalogPageComponent {
       : this.i18n.t('admin.backoffice.parameters.tabs.course'),
   );
 
+  readonly currentHelpTopic = computed(() =>
+    this.activeTab() === 'system' ? this.help.systemCatalog : this.help.catalog,
+  );
+
   readonly tabs = computed<GenericTabItem[]>(() => [
     {
       id: 'course',

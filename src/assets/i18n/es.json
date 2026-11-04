@@ -13161,6 +13161,11 @@
             "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
             "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
+          },
+          "systemCatalog": {
+            "title": "Parámetros de sistema",
+            "step1": "Son parámetros globales de configuración interna de la plataforma y servicios del sistema.",
+            "step2": "A diferencia de los parámetros de curso, se administran únicamente a nivel de plataforma y no se sobreescriben por organización."
           }
         },
         "restore": {

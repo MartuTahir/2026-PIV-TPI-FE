@@ -1,5 +1,8 @@
 <section class="parameter-catalog">
-  <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+  <header class="title-row">
+    <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+    <app-help-hint [topic]="currentHelpTopic()" />
+  </header>
 
   <generic-tabs
     idPrefix="parameters-tabs"
@@ -33,7 +36,6 @@
             + {{ 'admin.backoffice.parameters.create.button' | t }}
           </generic-button>
         }
-        <app-help-hint [topic]="help.catalog" />
       }
 
       @if (exportableRows().length > 0) {

@@ -18,6 +18,7 @@ const CREATE_DRAWER =
 
 /** The definitions were written and approved by the owner of the screen. */
 const OWNER = 'defined by Máximo Cerquatti (Group 06, Backoffice), 2026-10-22';
+const SYSTEM_OWNER = 'defined by Mateo Carballo (Group 12, Backoffice), 2026-11-04';
 
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
@@ -29,5 +30,11 @@ export const PARAMETER_CATALOG_HELP_SOURCES: Readonly<
   Record<keyof typeof PARAMETER_CATALOG_HELP_TOPICS, HelpSources>
 > = {
   catalog: [`${OWNERSHIP} (L149-164)`, PARAMETER_TABLE, `${DEFINITIONS} (L42-76)`, OWNER],
+  systemCatalog: [
+    `${OWNERSHIP} (L149-164)`,
+    PARAMETER_TABLE,
+    `${DEFINITIONS} (L42-76)`,
+    SYSTEM_OWNER,
+  ],
   validationRules: [`${CREATE_DRAWER} (L114-153)`, `${DEFINITIONS} (L20)`, OWNER],
 };

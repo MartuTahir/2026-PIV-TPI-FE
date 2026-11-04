@@ -337,17 +337,21 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
 
-    // Switching to system tab updates page title
+    const titleRow = element().querySelector('.title-row');
+    expect(titleRow).not.toBeNull();
+
+    const titleHelp = element().querySelector<HTMLButtonElement>(
+      '.title-row app-help-hint button[aria-haspopup]',
+    );
+    expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
+    expect(titleHelp?.closest('generic-title')).toBeNull();
+    expect(element().querySelectorAll('app-help-hint').length).toBe(1);
+
+    // Switching to system tab updates page title and help topic
     fixture.componentInstance.selectTab('system');
     fixture.detectChanges();
     expect(title?.textContent?.trim()).toBe('Parámetros de sistema');
-
-    const createHelp = element().querySelector<HTMLButtonElement>(
-      '.head-actions app-help-hint button[aria-haspopup]',
-    );
-    expect(createHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
-    expect(createHelp?.closest('generic-button')).toBeNull();
-    expect(element().querySelectorAll('app-help-hint').length).toBe(1);
+    expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros de sistema');
   });
 
   it('loads capabilities from the page container only while the create drawer is open', async () => {
