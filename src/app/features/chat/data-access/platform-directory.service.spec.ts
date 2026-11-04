@@ -20,12 +20,16 @@ const ANA: DirectoryUser = {
 };
 
 class HttpGenericServiceStub {
-  readonly calls: { endpoint: string; context?: HttpContext }[] = [];
+  readonly calls: { endpoint: string; context?: HttpContext; params?: Record<string, unknown> }[] =
+    [];
   response: () => Observable<unknown> = () => of([ANA]);
 
-  get<T>(endpoint: string, options?: { context?: HttpContext }): Observable<T> {
+  get<T>(
+    endpoint: string,
+    options?: { context?: HttpContext; params?: Record<string, unknown> },
+  ): Observable<T> {
     return defer(() => {
-      this.calls.push({ endpoint, context: options?.context });
+      this.calls.push({ endpoint, context: options?.context, params: options?.params });
       return this.response() as Observable<T>;
     });
   }
@@ -60,6 +64,22 @@ describe('PlatformDirectoryService', () => {
 
     expect(http.calls.map(call => call.endpoint)).toEqual(['/users']);
     expect(http.calls[0].context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('reads every page of the directory, 100 rows at a time', () => {
+    const BOB: DirectoryUser = { ...ANA, id: 'u-2' };
+    http.response = (): Observable<unknown> =>
+      of(
+        http.calls.length === 1
+          ? { items: [ANA], page: 0, size: 100, totalElements: 2, totalPages: 2 }
+          : { items: [BOB], page: 1, size: 100, totalElements: 2, totalPages: 2 },
+      );
+
+    expect(read()).toEqual([ANA, BOB]);
+    expect(http.calls.map(call => call.params)).toEqual([
+      { page: 0, size: 100 },
+      { page: 1, size: 100 },
+    ]);
   });
 
   it('accepts the directory wrapped in a page', () => {

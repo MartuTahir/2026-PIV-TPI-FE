@@ -3,14 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, shareReplay, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, MAX_DIRECTORY_PAGE_SIZE, fetchAllPages } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { DirectoryUser } from './admin-support.models';
 
 /** Platform directory of users-service, routed by the Gateway under `/api/users`. */
 const DIRECTORY_ENDPOINT = '/users';
 
-/** `GET /users` is a list, or a page under `content` / `items` / `data`. */
+/** A directory read is a list, or a page under `content` / `items` / `data`. */
 export function directoryRows(value: unknown): readonly DirectoryUser[] {
   if (Array.isArray(value)) return value as DirectoryUser[];
   if (!value || typeof value !== 'object') return [];
@@ -23,8 +23,8 @@ export function directoryRows(value: unknown): readonly DirectoryUser[] {
 
 /**
  * Single read of the platform directory, shared by the chat panel and the admin support console.
- * users-service has no page/size or search on `GET /users` yet, so instead of each screen
- * downloading the whole list, it is read once per signed-in user and replayed. A failed read is
+ * `GET /users` answers pages of at most 100 rows, so every page is read once per signed-in user
+ * (the chat resolves people by name in the client) and the result is replayed to each screen. A failed read is
  * not cached, and a different user always reads again. Callers show failures in place.
  */
 @Injectable({ providedIn: 'root' })
@@ -41,16 +41,25 @@ export class PlatformDirectoryService {
     if (this.cache && !options.refresh && this.cache.userId === userId) {
       return this.cache.users$;
     }
-    const users$: Observable<readonly DirectoryUser[]> = this.http
-      .get<unknown>(DIRECTORY_ENDPOINT, { context: skipErrorToast() })
-      .pipe(
-        map(directoryRows),
-        catchError((error: unknown) => {
-          if (this.cache?.users$ === users$) this.cache = null;
-          return throwError(() => error);
-        }),
-        shareReplay({ bufferSize: 1, refCount: false }),
-      );
+    const users$: Observable<readonly DirectoryUser[]> = fetchAllPages<DirectoryUser>(page =>
+      this.http
+        .get<unknown>(DIRECTORY_ENDPOINT, {
+          params: { page, size: MAX_DIRECTORY_PAGE_SIZE },
+          context: skipErrorToast(),
+        })
+        .pipe(
+          map(body => ({
+            items: directoryRows(body),
+            totalPages: (body as { totalPages?: number } | null)?.totalPages ?? 1,
+          })),
+        ),
+    ).pipe(
+      catchError((error: unknown) => {
+        if (this.cache?.users$ === users$) this.cache = null;
+        return throwError(() => error);
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
     this.cache = { userId, users$ };
     return users$;
   }

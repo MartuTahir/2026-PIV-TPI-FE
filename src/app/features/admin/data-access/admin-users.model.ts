@@ -97,6 +97,15 @@ export interface WhitelistEntry {
   } | null;
 }
 
+/** `GET /api/users`: one page of active accounts (envelope uses `items`, unlike `/paged`). */
+export interface UserDirectoryPage {
+  items: AdminUser[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 /** One server-side page of active whitelist entries. */
 export interface WhitelistPageResponse {
   content: WhitelistEntry[];

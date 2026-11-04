@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, MAX_DIRECTORY_PAGE_SIZE, fetchAllPages } from '../../../core/http';
 import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { AccountStatus } from '../../../core/models/auth.model';
 import { SpringPage } from '../../../core/pagination/pagination';
@@ -13,6 +13,7 @@ import {
   CreateWhitelistRequest,
   DeleteUserRequest,
   ReviewWhitelistRequest,
+  UserDirectoryPage,
   WhitelistListQuery,
   WhitelistPageResponse,
   WhitelistRequest,
@@ -25,13 +26,19 @@ export class AdminUsersService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * ADMIN directory — GET /api/users (active accounts, newest first).
+   * ADMIN directory — GET /api/users (active accounts, newest first). The endpoint answers one
+   * page envelope (`items`, max 100 per page), so every page is read: the callers sort, filter or
+   * count the whole directory in the client.
    * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
   listUsers(options: { quiet?: boolean } = {}): Observable<AdminUser[]> {
-    return this.http.get<AdminUser[]>(API.users, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
-    });
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false);
+    return fetchAllPages(page =>
+      this.http.get<UserDirectoryPage>(API.users, {
+        params: { page, size: MAX_DIRECTORY_PAGE_SIZE },
+        context,
+      }),
+    );
   }
 
   /**
@@ -117,13 +124,16 @@ export class AdminUsersService {
   }
 
   /**
-   * ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29).
+   * ADMIN/GESTOR review queue — every request, read through GET /api/users/whitelist/requests/paged
+   * (the unpaginated route is not used). The whitelist page splits pending/resolved in the client.
    * Skips the interceptor's toast: the whitelist page explains the failure in its own callout.
    */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
-    return this.http.get<WhitelistRequest[]>(API.whitelistRequests, {
-      context: skipErrorToast(),
-    });
+    return fetchAllPages(page =>
+      this.listWhitelistRequestsPage({ page, size: MAX_DIRECTORY_PAGE_SIZE, quiet: true }).pipe(
+        map(body => ({ items: body.content, totalPages: body.totalPages })),
+      ),
+    );
   }
 
   /**

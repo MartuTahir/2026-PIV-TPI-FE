@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
@@ -14,6 +13,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -32,9 +32,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
-import { API } from '../../../../core/config/api.config';
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
-import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -46,6 +44,7 @@ import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
+import { AdminUsersService } from '../../data-access/admin-users.service';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,
@@ -171,6 +170,7 @@ function statusValues(raw: string | undefined): string[] {
 })
 export class UsersListPageComponent {
   private readonly router = inject(Router);
+  private readonly adminUsers = inject(AdminUsersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
@@ -188,10 +188,9 @@ export class UsersListPageComponent {
   readonly dir = input<string>();
 
   /** The page explains a failed read in its own callout, so it raises no global toast. */
-  protected readonly users = httpResource<AdminUser[]>(() => ({
-    url: API.users,
-    context: skipErrorToast(),
-  }));
+  protected readonly users = rxResource<AdminUser[], undefined>({
+    stream: () => this.adminUsers.listUsers({ quiet: true }),
+  });
   protected readonly errorMessage = computed(() => {
     const error: unknown = this.users.error();
     if (!error) return '';

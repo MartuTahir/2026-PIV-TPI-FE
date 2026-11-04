@@ -75,6 +75,9 @@ function searchResponse(
 const isSearch = (request: HttpRequest<unknown>): boolean =>
   request.url === API.whitelist && request.method === 'GET' && request.params.has('email');
 
+const isRequestQueue = (request: HttpRequest<unknown>): boolean =>
+  request.url === '/api/users/whitelist/requests/paged';
+
 const normalize = (text: string | null | undefined): string =>
   (text ?? '').replace(/\s+/g, ' ').trim();
 
@@ -1091,7 +1094,13 @@ describe('WhitelistAdminPageComponent · requests', () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   function load(rows: WhitelistRequest[]): void {
-    http.expectOne('/api/users/whitelist/requests').flush(rows);
+    http.expectOne(isRequestQueue).flush({
+      content: rows,
+      page: 0,
+      size: 100,
+      totalElements: rows.length,
+      totalPages: 1,
+    });
     fixture.detectChanges();
   }
 
@@ -1292,7 +1301,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
   const callout = (): string => normalize(root().querySelector('generic-callout')?.textContent);
 
   it('offers a retry when the requests cannot be loaded, without claiming the service is off', () => {
-    http.expectOne('/api/users/whitelist/requests').flush(null, {
+    http.expectOne(isRequestQueue).flush(null, {
       status: 500,
       statusText: 'Server Error',
     });
@@ -1320,12 +1329,12 @@ describe('WhitelistAdminPageComponent · requests', () => {
     };
     const headers = { 'Retry-After': '0' };
     http
-      .expectOne('/api/users/whitelist/requests')
+      .expectOne(isRequestQueue)
       .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
     // The interceptor retries a 503 once, after the Retry-After delay, before giving up.
     vi.advanceTimersByTime(1);
     http
-      .expectOne('/api/users/whitelist/requests')
+      .expectOne(isRequestQueue)
       .flush(unavailable, { status: 503, statusText: 'Service Unavailable', headers });
     fixture.detectChanges();
     show('Finalizadas');

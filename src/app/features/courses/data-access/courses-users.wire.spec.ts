@@ -29,26 +29,33 @@ describe('CoursesService · users directory wire contract', () => {
     let professors: { id: string; name: string }[] | undefined;
     service.getProfessors().subscribe(value => (professors = value));
 
-    const req = http.expectOne('/api/users');
+    const req = http.expectOne(r => r.url === '/api/users');
+    expect(req.request.params.get('size')).toBe('100');
     expect(req.request.method).toBe('GET');
-    req.flush([
-      {
-        id: 'u-1',
-        first_names: 'Ana',
-        last_names: 'Paz',
-        email: 'ana@utn.edu.ar',
-        role: 'PROFESSOR',
-        account_status: 'ACTIVE',
-      },
-      {
-        id: 'u-2',
-        first_names: 'Beto',
-        last_names: 'Gil',
-        email: 'beto@utn.edu.ar',
-        role: 'PROFESSOR',
-        account_status: 'DEACTIVATED',
-      },
-    ]);
+    req.flush({
+      items: [
+        {
+          id: 'u-1',
+          first_names: 'Ana',
+          last_names: 'Paz',
+          email: 'ana@utn.edu.ar',
+          role: 'PROFESSOR',
+          account_status: 'ACTIVE',
+        },
+        {
+          id: 'u-2',
+          first_names: 'Beto',
+          last_names: 'Gil',
+          email: 'beto@utn.edu.ar',
+          role: 'PROFESSOR',
+          account_status: 'DEACTIVATED',
+        },
+      ],
+      page: 0,
+      size: 100,
+      total_elements: 2,
+      total_pages: 1,
+    });
 
     expect(professors).toEqual([
       { id: 'u-1', name: 'Ana Paz', email: 'ana@utn.edu.ar', role: 'PROFESSOR' },

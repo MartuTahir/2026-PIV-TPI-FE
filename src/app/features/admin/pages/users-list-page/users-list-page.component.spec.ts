@@ -60,8 +60,16 @@ describe('UsersListPageComponent', () => {
   const firstCells = (): string[] =>
     rows().map(row => row.querySelector('.user-name')?.textContent?.trim() ?? '');
 
+  const directoryPage = (req: { url: string }): boolean => req.url === API.users;
+
   async function load(users: AdminUser[]): Promise<void> {
-    http.expectOne(API.users).flush(users);
+    http.expectOne(directoryPage).flush({
+      items: users,
+      page: 0,
+      size: 100,
+      totalElements: users.length,
+      totalPages: 1,
+    });
     await fixture.whenStable();
   }
 
@@ -191,7 +199,7 @@ describe('UsersListPageComponent', () => {
   });
 
   it('offers a retry when loading fails', async () => {
-    const request = http.expectOne(API.users);
+    const request = http.expectOne(directoryPage);
     // The callout below is the only message: the request asks for no global toast.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush('boom', { status: 500, statusText: 'Server Error' });
@@ -660,7 +668,7 @@ describe('UsersListPageComponent', () => {
 
   describe('error handling messages (ERR-069)', () => {
     it('shows network connection advice when status is 0', async () => {
-      const req = http.expectOne(API.users);
+      const req = http.expectOne(directoryPage);
       req.error(new ProgressEvent('error'), { status: 0 });
       fixture.detectChanges();
       await fixture.whenStable();
@@ -669,7 +677,7 @@ describe('UsersListPageComponent', () => {
     });
 
     it('shows server failure advice when request fails with 500 ApiError', async () => {
-      const req = http.expectOne(API.users);
+      const req = http.expectOne(directoryPage);
       req.flush(
         { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: 'db down' },
         {

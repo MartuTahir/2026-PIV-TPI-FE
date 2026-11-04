@@ -45,24 +45,27 @@ class HttpGenericServiceStub {
       return this.getResponses.get(endpoint) as Observable<T>;
     }
     if (endpoint.includes('/users')) {
-      return of([
-        {
-          id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-          firstNames: 'Carlos',
-          lastNames: 'Casamayor',
-          email: 'carlos@frc.utn.edu.ar',
-          role: 'PROFESSOR',
-          accountStatus: 'ACTIVE',
-        },
-        {
-          id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-          firstNames: 'Joaquín',
-          lastNames: 'Almada',
-          email: 'joaquin@frc.utn.edu.ar',
-          role: 'PROFESSOR',
-          accountStatus: 'ACTIVE',
-        },
-      ] as T);
+      return of({
+        totalPages: 1,
+        items: [
+          {
+            id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+            firstNames: 'Carlos',
+            lastNames: 'Casamayor',
+            email: 'carlos@frc.utn.edu.ar',
+            role: 'PROFESSOR',
+            accountStatus: 'ACTIVE',
+          },
+          {
+            id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+            firstNames: 'Joaquín',
+            lastNames: 'Almada',
+            email: 'joaquin@frc.utn.edu.ar',
+            role: 'PROFESSOR',
+            accountStatus: 'ACTIVE',
+          },
+        ],
+      } as T);
     }
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
   }

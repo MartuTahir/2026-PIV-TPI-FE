@@ -77,23 +77,41 @@ describe('AdminUsersService (wire contract)', () => {
     expect(failed).toBeDefined();
   });
 
-  it('reads the admin directory from snake_case', () => {
+  it('reads the admin directory from snake_case, across every page', () => {
     let users: AdminUser[] | undefined;
     service.listUsers().subscribe(value => (users = value));
 
     const req = controller.expectOne(r => r.method === 'GET' && r.url === API.users);
-    req.flush([
-      {
-        id: 'u-1',
-        first_names: 'Ana',
-        last_names: 'Paz',
-        email: 'ana@utn.edu.ar',
-        role: 'ADMIN',
-        account_status: 'ACTIVE',
-        created_at: '2026-01-01T00:00:00Z',
-      },
-    ]);
+    expect(req.request.params.get('page')).toBe('0');
+    expect(req.request.params.get('size')).toBe('100');
+    req.flush({
+      items: [
+        {
+          id: 'u-1',
+          first_names: 'Ana',
+          last_names: 'Paz',
+          email: 'ana@utn.edu.ar',
+          role: 'ADMIN',
+          account_status: 'ACTIVE',
+          created_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+      page: 0,
+      size: 100,
+      total_elements: 2,
+      total_pages: 2,
+    });
+    const second = controller.expectOne(r => r.method === 'GET' && r.url === API.users);
+    expect(second.request.params.get('page')).toBe('1');
+    second.flush({
+      items: [{ id: 'u-2', first_names: 'Beto', last_names: 'Gil', role: 'ADMIN' }],
+      page: 1,
+      size: 100,
+      total_elements: 2,
+      total_pages: 2,
+    });
 
+    expect(users?.map(u => u.id)).toEqual(['u-1', 'u-2']);
     expect(users?.[0].firstNames).toBe('Ana');
     expect(users?.[0].accountStatus).toBe('ACTIVE');
     expect(users?.[0].createdAt).toBe('2026-01-01T00:00:00Z');
@@ -363,19 +381,26 @@ describe('AdminUsersService · whitelist request contract', () => {
   it('reads EXPIRED status and expires_at from the request list as camelCase', () => {
     let response: WhitelistRequest[] | undefined;
     service.listWhitelistRequests().subscribe(value => (response = value));
-    const request = http.expectOne('/api/users/whitelist/requests');
+    const request = http.expectOne(r => r.url === '/api/users/whitelist/requests/paged');
     expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('size')).toBe('100');
     // The page shows its own callout, so the interceptor must not toast the same failure.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush([
-      {
-        id: 'request-1',
-        email: 'person@utn.edu.ar',
-        status: 'EXPIRED',
-        created_at: '2030-01-01T00:00:00Z',
-        expires_at: '2030-01-08T00:00:00Z',
-      },
-    ]);
+    request.flush({
+      content: [
+        {
+          id: 'request-1',
+          email: 'person@utn.edu.ar',
+          status: 'EXPIRED',
+          created_at: '2030-01-01T00:00:00Z',
+          expires_at: '2030-01-08T00:00:00Z',
+        },
+      ],
+      page: 0,
+      size: 100,
+      total_elements: 1,
+      total_pages: 1,
+    });
     expect(response).toEqual([
       {
         id: 'request-1',
