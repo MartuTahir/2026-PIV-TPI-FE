@@ -340,6 +340,16 @@ describe('validateCourseImport', () => {
       ]);
     });
 
+    it.each(['AB', '  AB  '])('refuses a challenge title %j shorter than the minimum', title => {
+      expect(change('units[0].challenges[0].title', title)).toEqual([
+        expect.objectContaining({
+          path: 'units[0].challenges[0].title',
+          code: 'TOO_SHORT',
+          params: { min: 3 },
+        }),
+      ]);
+    });
+
     it('refuses a title longer than the limit', () => {
       expectIssue(
         change('units[0].challenges[0].title', 'x'.repeat(201)),

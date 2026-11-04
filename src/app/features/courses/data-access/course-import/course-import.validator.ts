@@ -540,9 +540,11 @@ class CourseImportValidation {
     if (!challenge) return;
     this.ref(childPath(path, 'ref'), challenge['ref']);
     this.enumValue(childPath(path, 'type'), challenge['type'], 'challengeType', true);
+    // The title becomes the name of the challenge's Roadmap node, which needs the section minimum.
     this.text(childPath(path, 'title'), challenge['title'], {
       required: true,
       max: COURSE_IMPORT_TEXT_LIMITS.title,
+      min: MIN_SECTION_NAME_LENGTH,
     });
     this.text(childPath(path, 'description'), challenge['description'], {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
