@@ -138,7 +138,7 @@ describe('AttendanceQrPageComponent', () => {
             live: liveCall,
             resolveAlert,
             closeClass,
-            reopenClass: vi.fn(),
+            reopenClass: vi.fn(() => of({ id: 'class-1', status: 'OPEN' } as AttendanceClass)),
             saveRecords,
             qrToken,
           },
@@ -363,6 +363,57 @@ describe('AttendanceQrPageComponent', () => {
     expect(host.querySelector('section.roster tbody')?.textContent).toContain('Red externa');
     // The filter is applied here, not asked of the server.
     expect(liveCall.mock.calls.slice(callsBefore).every(call => call.length === 1)).toBe(true);
+  });
+
+  describe('closing the class', () => {
+    const dialog = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+
+    it('asks before closing the class and closes it only on confirm', async () => {
+      closeClass.mockReturnValue(of({ id: 'class-1', status: 'CLOSED' } as AttendanceClass));
+      create();
+      await advance(0);
+
+      button('Cerrar clase').click();
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Los alumnos ya no podrán registrar su asistencia');
+      expect(closeClass).not.toHaveBeenCalled();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      await advance(0);
+
+      expect(closeClass).toHaveBeenCalledTimes(1);
+      expect(closeClass).toHaveBeenCalledWith('class-1');
+    });
+
+    it('keeps the class open when the closing is cancelled', async () => {
+      create();
+      await advance(0);
+
+      button('Cerrar clase').click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      await advance(0);
+
+      expect(closeClass).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+    });
+
+    it('does not ask to reopen a closed class', async () => {
+      liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+      create('CLOSED');
+      await advance(0);
+
+      button('Reabrir clase').click();
+      await advance(0);
+
+      expect(dialog()).toBeNull();
+    });
   });
 
   it('reviews an alert and takes it off the list', async () => {

@@ -19899,6 +19899,11 @@
         "renewFailedTitle": "El código QR no se está renovando",
         "renewFailedBody": "Seguimos intentando. Mientras tanto, el código en pantalla puede estar vencido: si los estudiantes no pueden registrarse, recargá la página.",
         "closedToast": "Clase cerrada. Los alumnos ya no pueden registrarse con el código.",
+        "closeConfirm": {
+          "title": "Cerrar la clase",
+          "body": "Los alumnos ya no podrán registrar su asistencia.",
+          "confirm": "Cerrar clase"
+        },
         "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
       },
       "scan": {

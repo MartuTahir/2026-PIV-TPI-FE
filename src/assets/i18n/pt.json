@@ -19896,6 +19896,11 @@
         "renewFailedTitle": "O código QR não está sendo renovado",
         "renewFailedBody": "Continuamos tentando. Enquanto isso, o código na tela pode estar vencido: se os alunos não conseguirem se registrar, recarregue a página.",
         "closedToast": "Aula encerrada. Os alunos não podem mais se registrar com o código.",
+        "closeConfirm": {
+          "title": "Encerrar a aula",
+          "body": "Os alunos não poderão mais registrar a presença.",
+          "confirm": "Encerrar aula"
+        },
         "reopenedToast": "Aula reaberta. O código volta a funcionar.",
         "tokenUnavailableTitle": "O QR não está disponível",
         "tokenUnavailableBody": "Não foi possível obter um código válido. Tente novamente ou registre a presença manualmente pelo painel.",

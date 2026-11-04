@@ -19899,6 +19899,11 @@
         "renewFailedTitle": "The QR code is not being renewed",
         "renewFailedBody": "We keep trying. Meanwhile the code on screen may have expired: if students can't check in, reload the page.",
         "closedToast": "Class closed. Students can no longer check in with the code.",
+        "closeConfirm": {
+          "title": "Close the class",
+          "body": "Students will no longer be able to record their attendance.",
+          "confirm": "Close class"
+        },
         "reopenedToast": "Class reopened. The code works again."
       },
       "scan": {

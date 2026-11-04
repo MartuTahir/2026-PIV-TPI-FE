@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericModal,
   GenericSelect,
@@ -92,6 +93,7 @@ interface PollKey {
     GenericCallout,
     GenericEmptyState,
     ErrorStateComponent,
+    GenericConfirmModal,
     GenericModal,
     GenericSelect,
     GenericSearchField,
@@ -145,7 +147,7 @@ interface PollKey {
               [variant]="isOpen() ? 'danger' : 'secondary'"
               size="sm"
               [disabled]="isChangingStatus()"
-              (click)="toggleClass()"
+              (click)="requestToggleClass()"
             >
               {{ (isOpen() ? 'courses.attendance.qr.close' : 'courses.attendance.qr.reopen') | t }}
             </generic-button>
@@ -396,6 +398,16 @@ interface PollKey {
         </generic-button>
       </div>
     </generic-modal>
+
+    <generic-confirm-modal
+      [(open)]="closeConfirmOpen"
+      [title]="'courses.attendance.qr.closeConfirm.title' | t"
+      [message]="'courses.attendance.qr.closeConfirm.body' | t"
+      [confirmLabel]="'courses.attendance.qr.closeConfirm.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="toggleClass()"
+    />
   `,
   styles: `
     .loading {
@@ -635,6 +647,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   private actionCount = 0;
 
   protected readonly isOpen = computed(() => this.classStatus() === 'OPEN');
+  /** Closing the class stops the students' check-in, so it waits for a confirmation. */
+  protected readonly closeConfirmOpen = signal(false);
   protected readonly present = computed(() => this.live()?.present ?? 0);
   protected readonly total = computed(
     () => this.live()?.total ?? this.detail.value()?.students.length ?? 0,
@@ -960,6 +974,12 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         this.cancelLeave();
       },
     });
+  }
+
+  /** Closing asks first; reopening a class does not take anything away, so it goes straight. */
+  protected requestToggleClass(): void {
+    if (this.isOpen()) this.closeConfirmOpen.set(true);
+    else this.toggleClass();
   }
 
   protected toggleClass(): void {
