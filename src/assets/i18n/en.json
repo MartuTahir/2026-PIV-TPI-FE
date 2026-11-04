@@ -12798,7 +12798,14 @@
             "searchClear": "Clear the search",
             "pageSize": "Rows per page",
             "noMatchesTitle": "No results",
-            "noMatches": "No row of the period matches “{{ text }}”. Try the name of a source, an event or a reason."
+            "noMatches": "No row of the period matches “{{ text }}”. Try the name of a source, an event or a reason.",
+            "dateFrom": "From",
+            "dateTo": "To",
+            "customRangeReplacesPeriod": "Showing the chosen date range instead of the general period.",
+            "dateRangeProblem": {
+              "inverted": "The start date must be on or before the end date.",
+              "tooLong": "The period can cover up to 31 days."
+            }
           },
           "failures": {
             "filtersLabel": "Error filters",
