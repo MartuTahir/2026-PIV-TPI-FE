@@ -16,9 +16,10 @@ import { I18nPort } from './i18n.port';
 import { TPipe } from './t.pipe';
 
 const TEXTS: Record<LangCode, Record<string, string>> = {
-  es: { 'navbar.home': 'Inicio', greeting: 'Hola {{ name }}' },
+  // `farewell` is missing in English on purpose: it is read from the default language (SYS-01).
+  es: { 'navbar.home': 'Inicio', greeting: 'Hola {{ name }}', farewell: 'Chau' },
   en: { 'navbar.home': 'Home', greeting: 'Hello {{ name }}' },
-  pt: { 'navbar.home': 'Início', greeting: 'Olá {{ name }}' },
+  pt: { 'navbar.home': 'Início', greeting: 'Olá {{ name }}', farewell: 'Tchau' },
 };
 
 /** Per-language port so the spec can observe the text changing. */
@@ -63,6 +64,7 @@ class LangAwarePort extends I18nPort {
   template: `
     <span>{{ 'navbar.home' | t }}</span>
     <b>{{ 'greeting' | t: { name: 'Ana' } }}</b>
+    <i>{{ 'farewell' | t }}</i>
   `,
 })
 class HostComponent {
@@ -86,5 +88,28 @@ describe('TPipe', () => {
 
     expect(el.querySelector('span')?.textContent).toBe('Home');
     expect(el.querySelector('b')?.textContent).toBe('Hello Ana');
+  });
+
+  it('refreshes a missing key when the default language (SYS-01) changes, with the same active language', async () => {
+    // GIVEN: English active, so `farewell` comes from the default language, Spanish
+    TestBed.configureTestingModule({
+      providers: [{ provide: I18nPort, useClass: LangAwarePort }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    const i18n = fixture.componentInstance.i18n;
+    await i18n.setLang('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('i')?.textContent).toBe('Chau');
+
+    // WHEN: SYS-01 changes to Portuguese
+    await i18n.setDefaultLang('pt');
+    await fixture.whenStable();
+
+    // THEN: the template follows the new fallback while English stays active
+    expect(i18n.lang()).toBe('en');
+    expect(el.querySelector('span')?.textContent).toBe('Home');
+    expect(el.querySelector('i')?.textContent).toBe('Tchau');
   });
 });

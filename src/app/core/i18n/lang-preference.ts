@@ -68,10 +68,14 @@ export function detectBrowserSupportedLang(
 }
 
 /**
- * Resolves the active language following the precedence:
+ * Resolves the language the app boots in, before the system settings load, following the
+ * precedence:
  * 1. User's explicitly stored preference (`stored`)
  * 2. Browser language if supported (`browser`)
  * 3. Configured platform default (`configured`, defaults to DEFAULT_LANG)
+ *
+ * Once signed in, `provideSystemLanguage()` replaces the browser's language with SYS-01 for
+ * whoever has no stored preference.
  */
 export function resolveActiveLang(
   stored: LangCode | null,
