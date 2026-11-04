@@ -126,12 +126,14 @@ export function technologyBlockCode(
   if (!standalone) return null;
   /**
    * Whether a technology can share the pick with the one that stands alone: only a frontend whose
-   * kind this deployment publishes for that language. Another backend, a query and an unpublished
-   * frontend still contradict it.
+   * kind this deployment publishes for that language. A dual language (JavaScript, TypeScript) is
+   * a frontend there too, since beside the standalone backend it can only run as the frontend.
+   * Another backend, a query and an unpublished frontend still contradict it.
    */
   const splitsThePick = (id: string): boolean => {
     const other = input.options.find(entry => entry.id === id);
-    return !(other?.kind === 'frontend' && input.standaloneFrontends.has(frontendKindOf(other)));
+    const canBeFrontend = other?.kind === 'frontend' || other?.kind === 'dual';
+    return !(canBeFrontend && input.standaloneFrontends.has(frontendKindOf(other)));
   };
   if (
     input.selection.includes(standalone.id) &&

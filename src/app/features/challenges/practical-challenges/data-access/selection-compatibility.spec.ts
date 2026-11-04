@@ -169,6 +169,67 @@ describe('selection compatibility', () => {
     });
   });
 });
+describe('a dual language next to the language that stands alone', () => {
+  const JAVASCRIPT = option('javascript', { language: 'JAVASCRIPT', kind: 'dual' });
+  const TYPESCRIPT = option('typescript', { language: 'TYPESCRIPT', kind: 'dual' });
+  const WITH_DUALS = [JAVA, CSHARP, ANGULAR, JAVASCRIPT, TYPESCRIPT, H2];
+  const ALL_KINDS = ['ANGULAR', 'TYPESCRIPT', 'JAVASCRIPT'];
+
+  function dualInput(
+    selection: readonly string[],
+    standaloneFrontends: readonly string[],
+  ): Parameters<typeof technologyBlockCode>[1] {
+    return {
+      options: WITH_DUALS,
+      selection,
+      chosenStack: null,
+      standaloneFrontends: new Set(standaloneFrontends),
+    };
+  }
+
+  const FRONTENDS: readonly [string, TechnologyOption][] = [
+    ['angular', ANGULAR],
+    ['typescript', TYPESCRIPT],
+    ['javascript', JAVASCRIPT],
+  ];
+
+  it.each(FRONTENDS)('takes %s beside C# in both orders when its kind is published', (_, tech) => {
+    const published = [tech.id.toUpperCase()];
+    expect(technologyBlockCode(tech, dualInput(['csharp'], published))).toBeNull();
+    expect(technologyBlockCode(CSHARP, dualInput([tech.id], published))).toBeNull();
+  });
+
+  it.each(FRONTENDS)(
+    'refuses %s beside C# in both orders when its kind is not published',
+    (_, tech) => {
+      const others = ALL_KINDS.filter(kind => kind !== tech.id.toUpperCase());
+      expect(technologyBlockCode(tech, dualInput(['csharp'], others))).toBe('STANDS_ALONE');
+      expect(technologyBlockCode(CSHARP, dualInput([tech.id], others))).toBe('STANDS_ALONE');
+    },
+  );
+
+  it('keeps another backend away from C# even when frontends are published', () => {
+    expect(technologyBlockCode(JAVA, dualInput(['csharp', 'javascript'], ALL_KINDS))).toBe(
+      'STANDS_ALONE',
+    );
+  });
+
+  it('does not change Java next to JavaScript or TypeScript', () => {
+    const none = dualInput(['java'], []);
+    expect(technologyBlockCode(JAVASCRIPT, none)).toBeNull();
+    expect(technologyBlockCode(TYPESCRIPT, none)).toBeNull();
+    expect(technologyBlockCode(CSHARP, dualInput(['java', 'javascript'], ALL_KINDS))).toBe(
+      'STANDS_ALONE',
+    );
+  });
+
+  it('leaves only the frontend function free for a dual language next to C#', () => {
+    expect(blockedFunctions(['csharp', 'javascript'], WITH_DUALS, 'javascript')).toEqual([
+      'BACKEND',
+    ]);
+  });
+});
+
 describe('blockedFunctions', () => {
   it('leaves only the frontend when a backend language is already picked', () => {
     expect(blockedFunctions(['java', 'javascript'], OPTIONS, 'javascript')).toEqual(['BACKEND']);
