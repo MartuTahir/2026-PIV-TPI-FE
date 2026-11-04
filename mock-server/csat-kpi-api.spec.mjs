@@ -17,9 +17,9 @@ async function withMock(run) {
   });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
-  const url = `http://127.0.0.1:${server.address().port}/api/backoffice/reports/platform`;
+  const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    await run(url);
+    await run(`${base}/api/backoffice/reports/platform`, base);
   } finally {
     server.close();
   }
@@ -85,5 +85,63 @@ test('counts of a visible course add up, and the consolidated leaves hidden cour
     }
     const visibleResponses = visible.reduce((sum, course) => sum + course.responses, 0);
     assert.equal(consolidated.responses, visibleResponses);
+  });
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const commentsUrl = (base, id, query = '') =>
+  `${base}/api/course/course-cohorts/${id}/survey/analytics/comments${query}`;
+const getJson = async url => (await fetch(url, { headers: { cookie: 'session=1' } })).json();
+
+test('the course ids are cohort ids, which T02 reads by UUID only', async () => {
+  await withMock(async url => {
+    const [, ...courses] = await getKpis(url);
+    for (const course of courses) assert.match(course.course_id, UUID);
+  });
+});
+
+test('the comments need a session', async () => {
+  await withMock(async (url, base) => {
+    const [, first] = await getKpis(url);
+    assert.equal((await fetch(commentsUrl(base, first.course_id))).status, 401);
+  });
+});
+
+test('answers a page of 20 comments as T02 does: an array of the question, the text and the answer id', async () => {
+  await withMock(async (url, base) => {
+    const [, ...courses] = await getKpis(url);
+    const visible = courses.find(course => course.status === 'AVAILABLE');
+    const first = await getJson(commentsUrl(base, visible.course_id));
+    const second = await getJson(commentsUrl(base, visible.course_id, '?page=1&size=20'));
+
+    assert.ok(Array.isArray(first));
+    assert.equal(first.length, 20);
+    assert.ok(second.length > 0 && second.length < 20, 'the last page is not full');
+    for (const item of first) {
+      assert.deepEqual(Object.keys(item).sort(), ['answer_id', 'question_text', 'text_value']);
+      assert.ok(item.text_value.length > 0);
+    }
+    const texts = new Set([...first, ...second].map(item => item.text_value));
+    assert.equal(texts.size, first.length + second.length, 'a comment is not sent twice');
+  });
+});
+
+test('answers an empty page while the values of the course are hidden, as T02 does', async () => {
+  await withMock(async (url, base) => {
+    const [, ...courses] = await getKpis(url);
+    const hidden = courses.filter(course => course.status !== 'AVAILABLE');
+    assert.ok(hidden.length > 0);
+    for (const course of hidden) {
+      assert.deepEqual(await getJson(commentsUrl(base, course.course_id)), []);
+    }
+  });
+});
+
+test('answers 404 for a cohort that is not one of the demo courses', async () => {
+  await withMock(async (url, base) => {
+    const response = await fetch(commentsUrl(base, '00000000-0000-4000-8000-000000000000'), {
+      headers: { cookie: 'session=1' },
+    });
+    assert.equal(response.status, 404);
   });
 });

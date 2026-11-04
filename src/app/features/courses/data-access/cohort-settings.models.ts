@@ -104,18 +104,17 @@ export interface CohortColorOption {
   label: string;
 }
 
-/** Color palette offered in the configuration form; the empty value means no color. Labels are i18n keys. */
+/** The ui-kit categories (`--category-1..8`), offered in the configuration form; the empty value means no color. Labels are i18n keys. */
 export const COHORT_COLOR_OPTIONS: CohortColorOption[] = [
   { value: '', label: 'courses.options.color.none' },
-  { value: '#3A86FF', label: 'courses.options.color.blue' },
-  { value: '#2A9D8F', label: 'courses.options.color.teal' },
-  { value: '#43AA8B', label: 'courses.options.color.green' },
-  { value: '#E9C46A', label: 'courses.options.color.yellow' },
-  { value: '#F4A261', label: 'courses.options.color.orange' },
-  { value: '#E76F51', label: 'courses.options.color.coral' },
-  { value: '#9B5DE5', label: 'courses.options.color.violet' },
-  { value: '#F15BB5', label: 'courses.options.color.pink' },
-  { value: '#6C757D', label: 'courses.options.color.gray' },
+  { value: '#38bdf8', label: 'courses.options.color.blue' },
+  { value: '#f472b6', label: 'courses.options.color.pink' },
+  { value: '#a3e635', label: 'courses.options.color.green' },
+  { value: '#f97316', label: 'courses.options.color.orange' },
+  { value: '#a78bfa', label: 'courses.options.color.violet' },
+  { value: '#fbbf24', label: 'courses.options.color.yellow' },
+  { value: '#2dd4bf', label: 'courses.options.color.teal' },
+  { value: '#c084fc', label: 'courses.options.color.purple' },
 ];
 
 /** Modalities offered in the configuration form; the empty value means not defined. Labels are i18n keys. */

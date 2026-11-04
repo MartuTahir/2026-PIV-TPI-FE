@@ -212,6 +212,10 @@
               />
             </div>
           }
+
+          @if (commentsCohortId(); as cohortId) {
+            <app-survey-comments-block [cohortId]="cohortId" />
+          }
         }
       } @else {
         <generic-empty-state

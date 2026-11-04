@@ -10,6 +10,7 @@ const progress = (overrides: Partial<RoadmapCohortProgress> = {}): RoadmapCohort
   activeLast7Days: 29,
   xp: { total: 31160, average: 820, median: 790, p10: 200, p90: 1500 },
   nodes: { completedPctAverage: 46.3, byStatus: { completed: 120, enabled: null, blocked: null } },
+  period: null,
   ...overrides,
 });
 

@@ -18,8 +18,8 @@ import {
   contrastOn,
   hexToHsv,
   hsvToHex,
+  moderateAccent,
   normalizeHex,
-  sidebarBackground,
 } from '../../../core/accent/accent-color';
 import { TPipe } from '../../../core/i18n';
 
@@ -40,7 +40,7 @@ import { TPipe } from '../../../core/i18n';
 export class AccentPickerComponent {
   /** Saved accent as `#rrggbb`; `null` is the theme default. */
   readonly value = input<string | null>(null);
-  /** Active theme name, to tint the sidebar preview as the shell does. */
+  /** Active theme name (kept for the parent binding; the preview no longer tints the sidebar). */
   readonly theme = input('dark');
 
   /** Emitted on every change before saving, to show it live. */
@@ -53,8 +53,9 @@ export class AccentPickerComponent {
   protected readonly hexDraft = signal(DEFAULT_ACCENT.slice(1).toUpperCase());
 
   protected readonly current = computed(() => hsvToHex(this.hsv()));
-  protected readonly onCurrent = computed(() => contrastOn(this.current()));
-  protected readonly sidebarTint = computed(() => sidebarBackground(this.current(), this.theme()));
+  /** What is applied: the picked colour kept within the palette's range (see `moderateAccent`). */
+  protected readonly shown = computed(() => moderateAccent(this.current()));
+  protected readonly onCurrent = computed(() => contrastOn(this.shown()));
   protected readonly hueDegrees = computed(() => Math.round(this.hsv().h));
   protected readonly saturationPercent = computed(() => Math.round(this.hsv().s * 100));
   protected readonly hexValid = computed(() => normalizeHex(this.hexDraft()) !== null);
@@ -120,7 +121,7 @@ export class AccentPickerComponent {
   }
 
   protected save(): void {
-    if (this.hexValid()) this.saveColor.emit(this.current());
+    if (this.hexValid()) this.saveColor.emit(this.shown());
   }
 
   protected reset(): void {
@@ -138,7 +139,7 @@ export class AccentPickerComponent {
     this.hsv.set(hsv);
     const hex = hsvToHex(hsv);
     this.hexDraft.set(hex.slice(1).toUpperCase());
-    this.previewColor.emit(hex);
+    this.previewColor.emit(moderateAccent(hex));
   }
 
   /** Sets the colour; a grey keeps the current hue so the slider does not jump to red. */
@@ -149,6 +150,6 @@ export class AccentPickerComponent {
     const keep = this.hsv();
     this.hsv.set(parsed.s === 0 ? { ...parsed, h: keep.h } : parsed);
     if (syncDraft) this.hexDraft.set(value.slice(1).toUpperCase());
-    if (emit) this.previewColor.emit(value);
+    if (emit) this.previewColor.emit(moderateAccent(value));
   }
 }

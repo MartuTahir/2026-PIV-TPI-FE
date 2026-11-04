@@ -394,9 +394,6 @@ export class CohortParticipantsPageComponent {
     ];
   });
 
-  /** Selected participant IDs for bulk actions. */
-  readonly selectedParticipantIds = signal<string[]>([]);
-
   /**
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
@@ -738,13 +735,11 @@ export class CohortParticipantsPageComponent {
   });
 
   onSearchChange(term: string): void {
-    this.selectedParticipantIds.set([]);
     this.searchTerm.set(term);
     this.page.set(0);
   }
 
   selectSort(option: string): void {
-    this.selectedParticipantIds.set([]);
     if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
       this.sortBy.set(option);
       this.sortKey.set('lastConnection');
@@ -758,7 +753,6 @@ export class CohortParticipantsPageComponent {
   }
 
   onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
-    this.selectedParticipantIds.set([]);
     this.sortKey.set(event.key);
     this.sortDir.set(event.dir);
     if (event.key === 'lastConnection') {
@@ -770,25 +764,21 @@ export class CohortParticipantsPageComponent {
   }
 
   selectRole(role: string): void {
-    this.selectedParticipantIds.set([]);
     this.roleFilter.set(role);
     this.page.set(0);
   }
 
   selectGroup(group: string): void {
-    this.selectedParticipantIds.set([]);
     this.groupFilter.set(group);
     this.page.set(0);
   }
 
   selectStatus(status: string): void {
-    this.selectedParticipantIds.set([]);
     this.statusFilter.set(status);
     this.page.set(0);
   }
 
   clearAllFilters(): void {
-    this.selectedParticipantIds.set([]);
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
@@ -990,7 +980,6 @@ export class CohortParticipantsPageComponent {
   }
 
   onPageChange(newPage: number): void {
-    this.selectedParticipantIds.set([]);
     this.page.set(newPage);
   }
 
@@ -1008,20 +997,7 @@ export class CohortParticipantsPageComponent {
       !this.isSelf(p) &&
       canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
 
-    const isBulk =
-      this.selectedParticipantIds().includes(participant.id) &&
-      this.selectedParticipantIds().length > 1;
-    const all = this.combinedParticipants();
-    const targets: CohortParticipant[] = isBulk
-      ? all.filter(
-          p =>
-            this.selectedParticipantIds().includes(p.id) &&
-            !isParticipantInactive(p.status) &&
-            canManage(p),
-        )
-      : canManage(participant)
-        ? [participant]
-        : [];
+    const targets: CohortParticipant[] = canManage(participant) ? [participant] : [];
 
     if (targets.length === 0) {
       return;
@@ -1100,35 +1076,10 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
-    const isBulk =
-      this.selectedParticipantIds().includes(participant.id) &&
-      this.selectedParticipantIds().length > 1;
-    const all = this.combinedParticipants();
-    const candidateTargets: CohortParticipant[] = isBulk
-      ? all.filter(
-          p =>
-            this.selectedParticipantIds().includes(p.id) &&
-            p.role === 'STUDENT' &&
-            !isParticipantInactive(p.status),
-        )
-      : [participant];
-
-    const targets = candidateTargets.filter(p => {
-      const isInGroup = (p.groups ?? []).some(g => g.id === group.id);
-      return selected ? !isInGroup : isInGroup;
-    });
+    const isInGroup = (participant.groups ?? []).some(g => g.id === group.id);
+    const targets = selected !== isInGroup ? [participant] : [];
 
     if (targets.length === 0) {
-      if (isBulk) {
-        this.toast.success(
-          this.i18n.t(
-            selected
-              ? 'courses.participants.toasts.groupAdded'
-              : 'courses.participants.toasts.groupRemoved',
-            { group: group.name },
-          ),
-        );
-      }
       return;
     }
 
@@ -1399,13 +1350,5 @@ export class CohortParticipantsPageComponent {
     if (outcome.channel === 'CSV' || outcome.result.addedCount > 0) {
       this.participantsResource.reload();
     }
-  }
-
-  onSelectionChange(ids: string[]): void {
-    this.selectedParticipantIds.set(ids);
-  }
-
-  clearSelection(): void {
-    this.selectedParticipantIds.set([]);
   }
 }

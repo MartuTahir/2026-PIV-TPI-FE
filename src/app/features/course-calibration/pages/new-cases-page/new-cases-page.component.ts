@@ -2,34 +2,55 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericSkeleton,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
-import { blankDraft, CaseDraft, caseProblemCount } from '../../data-access/bundle-draft';
+import { AUTHORING_SCOPE, PLATFORM_SCOPE } from '../../data-access/authoring-scope';
+import { blankDraft, CaseDraft, caseProblemCount, I18nText } from '../../data-access/bundle-draft';
+import { describeBundleError } from '../../data-access/bundle-errors';
+import { failureAnswer } from '../../data-access/calibration.models';
+import { isFinishedJob, pollJob } from '../../data-access/job-polling';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   AUTHORING_LIMITS,
+  AuthoringOrigin,
+  GoldenCasesBundle,
+  GoldenCasesProposalInput,
   GoldenSetConfirmationInput,
   RubricBundle,
+  RubricBundleError,
 } from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
+import {
+  ExternalAiPanelComponent,
+  PasteCheck,
+} from '../../ui/external-ai-panel/external-ai-panel.component';
 
 /**
- * "Casos de prueba nuevos" written by hand for a published rubric (P3): the same cases step of the
- * creation flow, on its own. Saving publishes them prepared for the rubric and starts its
- * calibration; the rubric does not change.
+ * "Casos de prueba nuevos" for a published rubric (P3): the same cases step of the creation flow,
+ * on its own. They are written by hand, proposed by the platform AI or pasted from another AI
+ * (`who`); the AI ones are reviewed in the same editor. Saving publishes them prepared for the
+ * rubric and starts its calibration; the rubric does not change.
  */
 @Component({
   selector: 'app-new-cases-page',
@@ -39,6 +60,8 @@ import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.compone
     GenericCallout,
     GenericInput,
     GenericSkeleton,
+    GenericTextarea,
+    ExternalAiPanelComponent,
     PageComponent,
     TPipe,
   ],
@@ -54,6 +77,7 @@ export class NewCasesPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   readonly courseId = this.scope.id;
@@ -104,14 +128,193 @@ export class NewCasesPageComponent {
   );
   readonly saving = signal(false);
   readonly error = signal('');
+
+  // ---- With AI: ask for the cases first, then review them in the editor -------------------
+
+  /** The institutional rubric (admin) stays by hand. */
+  readonly who = computed(() => {
+    const asked = this.query().get('who');
+    return this.courseId() !== PLATFORM_SCOPE && (asked === 'platform' || asked === 'external')
+      ? asked
+      : 'manual';
+  });
+  /** Who wrote the cases that are under review. */
+  private readonly origin = signal<AuthoringOrigin>('MANUAL');
+  /** Whether the cases of the AI are already in the editor. */
+  readonly loaded = signal(false);
+  readonly prompt = signal('');
+  readonly statement = signal('');
+  readonly loadError = signal('');
+  readonly askError = signal('');
+  readonly generating = signal(false);
+  readonly copyText = signal<string | null>(null);
+  readonly pasted = signal('');
+  readonly pasteCheck = signal<PasteCheck>(null);
+  readonly checking = signal(false);
+  private validated: GoldenCasesBundle | null = null;
+  private readonly rubricId = computed(() => this.rubric()?.id ?? null);
   /**
    * The last request and its Idempotency-Key. The same content keeps the key, so a double click or
    * a retry after a lost answer starts one run; other content takes a new one, because the server
    * refuses a key that comes back with something else.
    */
   private lastSent: { content: string; key: string } | null = null;
+  private lastProposal: { content: string; key: string } | null = null;
 
   readonly launchLink = computed(() => [...this.scope.hubLink(), 'launch']);
+
+  constructor() {
+    effect(() => {
+      this.rubricId();
+      if (this.who() !== 'manual') untracked(() => this.loadPrompt());
+    });
+  }
+
+  /** The suggested prompt, already loaded with the rubric; with another AI, its template too. */
+  loadPrompt(): void {
+    const courseId = this.courseId();
+    const id = this.rubricId();
+    if (!courseId || !id) return;
+    this.loadError.set('');
+    this.copyText.set(null);
+    this.api.previewCasesPrompt(courseId, id, this.count()).subscribe({
+      next: preview => {
+        this.prompt.set(preview.user_prompt);
+        if (this.who() === 'external') this.loadTemplate(courseId, id);
+      },
+      error: (failure: unknown) => this.loadError.set(this.failureText(failure)),
+    });
+  }
+
+  /** The teacher edited the prompt: the text to copy is built again with it. */
+  refreshTemplate(): void {
+    const courseId = this.courseId();
+    const id = this.rubricId();
+    if (!courseId || !id || !this.prompt().trim()) return;
+    this.copyText.set(null);
+    this.pasteCheck.set(null);
+    this.loadTemplate(courseId, id);
+  }
+
+  private loadTemplate(courseId: string, id: string): void {
+    this.api.casesExternalTemplate(courseId, id, this.prompt().trim(), this.count()).subscribe({
+      next: template =>
+        this.copyText.set(
+          `${template.instructions_text.trim()}\n\n${this.i18n.t(
+            'calibrationFlow.external.templateHeading',
+          )}\n${JSON.stringify(template.json_template, null, 2)}`,
+        ),
+      error: (failure: unknown) => this.loadError.set(this.failureText(failure)),
+    });
+  }
+
+  setPasted(text: string): void {
+    this.pasted.set(text.slice(0, AUTHORING_LIMITS.pastedMax));
+    this.pasteCheck.set(null);
+  }
+
+  validatePasted(): void {
+    const courseId = this.courseId();
+    const id = this.rubricId();
+    if (!courseId || !id || !this.pasted().trim()) return;
+    this.checking.set(true);
+    this.api
+      .validateCasesExternal(courseId, id, this.pasted())
+      .pipe(finalize(() => this.checking.set(false)))
+      .subscribe({
+        next: result => {
+          this.validated = result.valid ? (result.bundle ?? null) : null;
+          this.pasteCheck.set(
+            this.validated
+              ? { valid: true }
+              : { valid: false, problems: result.errors.map(error => this.problemText(error)) },
+          );
+        },
+        error: (failure: unknown) =>
+          this.pasteCheck.set({ valid: false, problems: [this.failureText(failure)] }),
+      });
+  }
+
+  /** The pasted cases passed the check: they go to the editor to be reviewed. */
+  reviewPasted(): void {
+    if (this.validated) this.useCases(this.validated, 'EXTERNAL_AI');
+  }
+
+  /** Asks the platform AI for the cases and waits for them. */
+  generate(): void {
+    const courseId = this.courseId();
+    const id = this.rubricId();
+    if (!courseId || !id || !this.prompt().trim() || this.generating()) return;
+    const statement = this.statement().trim();
+    const body: GoldenCasesProposalInput = {
+      user_prompt: this.prompt().trim(),
+      case_count: this.count(),
+      ...(statement ? { challenge_context: { statement } } : {}),
+    };
+    const content = JSON.stringify(body);
+    if (this.lastProposal?.content !== content) {
+      this.lastProposal = { content, key: crypto.randomUUID() };
+    }
+    this.generating.set(true);
+    this.askError.set('');
+    this.api
+      .requestCasesProposal(courseId, id, body, this.lastProposal.key)
+      .pipe(
+        switchMap(job => pollJob(() => this.api.casesProposal(courseId, id, job.id))),
+        finalize(() => this.generating.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: job => {
+          if (!isFinishedJob(job.status)) return;
+          if (job.status === 'COMPLETED' && job.result) this.useCases(job.result, 'AI_ASSISTED');
+          else {
+            this.askError.set(
+              this.i18n.t(`calibrationFlow.prompt.failure.${job.failure_code ?? 'UNKNOWN'}`),
+            );
+          }
+        },
+        error: (failure: unknown) =>
+          this.askError.set(
+            authoringErrorCode(failure) === 'AUTHORING_JOB_ACTIVE'
+              ? this.i18n.t('calibrationFlow.prompt.failure.JOB_ACTIVE')
+              : this.failureText(failure),
+          ),
+      });
+  }
+
+  /** Puts the cases of the AI in the editor, under the keys of the rubric. */
+  private useCases(bundle: GoldenCasesBundle, origin: AuthoringOrigin): void {
+    const keys = (this.rubric()?.dimensions ?? []).map(item => item.key);
+    this.cases.set(
+      bundle.golden_cases.map(item => ({
+        hint: item.level_hint ?? 'MEDIUM',
+        messages: item.transcript.map(message => ({ role: message.role, text: message.content })),
+        scores: keys.map(key => item.reference_scores?.[key] ?? null),
+        justifications: keys.map(key => item.score_justifications?.[key] ?? ''),
+      })),
+    );
+    this.index.set(0);
+    this.origin.set(origin);
+    this.loaded.set(true);
+  }
+
+  private problemText(error: RubricBundleError): string {
+    const problem = describeBundleError(error, this.criteria());
+    const text = (value: I18nText): string => this.i18n.t(value.key, value.params);
+    return `${text(problem.where)}: ${text(problem.what)}`;
+  }
+
+  private failureText(failure: unknown): string {
+    const status = failureAnswer(failure)?.status;
+    return this.i18n.t(
+      status === 403
+        ? 'calibrationFlow.common.forbidden'
+        : status === 404
+          ? 'calibrationFlow.common.notEnabled'
+          : 'calibrationFlow.common.failed',
+    );
+  }
 
   updateCase(change: { index: number; value: CaseDraft }): void {
     this.cases.update(list =>
@@ -134,7 +337,7 @@ export class NewCasesPageComponent {
       ),
     }));
     const body: GoldenSetConfirmationInput = {
-      origin: 'MANUAL',
+      origin: this.origin(),
       name: this.name().trim(),
       golden_cases: goldenCases,
     };

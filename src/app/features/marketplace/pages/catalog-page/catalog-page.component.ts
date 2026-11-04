@@ -796,6 +796,8 @@ export class CatalogPageComponent {
   readonly isCancellingOrder = signal(false);
   readonly cancelNotice = signal<string | null>(null);
   protected readonly isCancellableOrderStatus = isCancellableOrderStatus;
+  private lastRefreshedOrderStatus: string | null = null;
+  private wasTrackingInterrupted = false;
 
   constructor() {
     clampToLastPage(
@@ -838,18 +840,40 @@ export class CatalogPageComponent {
       this.tracking.reset();
       this.isCancellingOrder.set(false);
       this.cancelNotice.set(null);
+      this.lastRefreshedOrderStatus = null;
+      this.wasTrackingInterrupted = false;
     });
     effect(() => {
       const event = this.tracking.event();
       const state = this.purchaseState();
+      const interrupted = this.tracking.interrupted();
+      const currentCourseId = this.courseId();
       if (event && !isCancellableOrderStatus(event.status)) {
         this.cancelNotice.set(null);
+      }
+      let shouldRefresh = false;
+      if (event && event.courseId === currentCourseId) {
+        const key = `${event.orderId}:${event.status}`;
+        if (this.lastRefreshedOrderStatus !== key) {
+          this.lastRefreshedOrderStatus = key;
+          shouldRefresh = true;
+        }
+      } else if (!event) {
+        this.lastRefreshedOrderStatus = null;
+      }
+      if (interrupted) {
+        if (!this.wasTrackingInterrupted) {
+          this.wasTrackingInterrupted = true;
+          shouldRefresh = true;
+        }
+      } else {
+        this.wasTrackingInterrupted = false;
       }
       if (
         event &&
         state.status === 'accepted' &&
         event.orderId === String(state.order.orderId) &&
-        event.courseId === this.courseId() &&
+        event.courseId === currentCourseId &&
         isFinalOrderStatus(event.status)
       ) {
         // Processing stays in the confirmation; other endings use the tracking bar.
@@ -859,11 +883,13 @@ export class CatalogPageComponent {
         } else if (this.selectedOffer()?.id === state.offerId) {
           this.isConfirmOpen.set(false);
         }
-        this.catalog.reload();
-        this.resourcesChanged.emit();
-        // Every final status refreshes the shared balances (also REJECTED/EXPIRED release the
-        // reserved coins), which the shop and the header both read.
-        this.header.reloadAccount();
+      }
+      if (shouldRefresh) {
+        untracked(() => {
+          this.catalog.reload();
+          this.header.reloadAccount();
+          this.resourcesChanged.emit();
+        });
       }
     });
   }

@@ -1553,6 +1553,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     orders = new OrdersServiceStub();
     logger = new LoggerServiceStub();
     generatedKeys = 0;
+    trackingStub.event.set(null);
+    trackingStub.interrupted.set(false);
     reloadAccount.mockClear();
     vi.spyOn(crypto, 'randomUUID').mockImplementation(() => uuid(++generatedKeys));
 
@@ -1879,6 +1881,40 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(region?.textContent).toContain('La compra fue rechazada');
   });
 
+  it('reloads catalog and account when an accepted order is tracked as PROCESSING, again on a new status, not twice for the same status, and when tracking is interrupted', () => {
+    const component = fixture.componentInstance;
+    const catalogReloadSpy = vi.spyOn(component.catalog, 'reload');
+    reloadAccount.mockClear();
+
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(trackingStub.event()?.status).toBe('PROCESSING');
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(1);
+
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(1);
+
+    finishOrder('CONFIRMED');
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(2);
+
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(2);
+
+    trackingStub.interrupted.set(true);
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(3);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(3);
+
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(3);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(3);
+  });
+
   it('leaves a rejected order to the tracking bar, with no toast and no dialog', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
@@ -1893,8 +1929,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(statusRegion()?.textContent).toContain(
       'No pudimos completar la compra. No se te cobró nada.',
     );
-    // A final status still refreshes the balances: the reserved coins were released.
-    expect(reloadAccount).toHaveBeenCalledTimes(1);
+    // Both statuses refresh the balances: PROCESSING on reserve, and final status on release.
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
   });
 
   it('shows a cancellation by the student in the tracking bar without an error toast', () => {

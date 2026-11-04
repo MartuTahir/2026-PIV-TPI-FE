@@ -40,39 +40,43 @@ import {
     >
       <div class="workspace-grid">
         <div class="panel-surface" aria-hidden="true"></div>
-        <header class="types-head">
-          <h2>{{ title() }}</h2>
-          @if (subtitle()) {
-            <p>{{ subtitle() }}</p>
-          }
-        </header>
-        <app-question-type-picker
-          class="types-list"
-          [label]="typesLabel()"
-          [choices]="choices()"
-          [value]="value()"
-          [locked]="locked()"
-          [(page)]="page"
-          (picked)="picked.emit($event)"
-        />
-        @if (choices().length > pageSize) {
-          <!-- ui-kit#223: the pager cannot hide its summary yet. -->
-          <generic-pagination
-            class="types-pager"
-            [(page)]="page"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="choices().length"
-            [noun]="typesNoun()"
-            [showingLabel]="'common.pagination.showing' | t"
-            [ofLabel]="'common.pagination.of' | t"
-            [pageSizeLabel]="'common.pagination.pageSize' | t"
-            [navLabel]="'common.pagination.nav' | t"
-            [previousLabel]="'common.pagination.previous' | t"
-            [nextLabel]="'common.pagination.next' | t"
-            [pageLabel]="'common.pagination.page' | t"
-          />
-        }
+        <div class="types-panel">
+          <header class="types-head">
+            <h2>{{ title() }}</h2>
+            @if (subtitle()) {
+              <p>{{ subtitle() }}</p>
+            }
+          </header>
+          <div class="types-body">
+            <app-question-type-picker
+              class="types-list"
+              [label]="typesLabel()"
+              [choices]="choices()"
+              [value]="value()"
+              [locked]="locked()"
+              [(page)]="page"
+              (picked)="picked.emit($event)"
+            />
+            @if (choices().length > pageSize) {
+              <!-- ui-kit#223: the pager cannot hide its summary yet. -->
+              <generic-pagination
+                class="types-pager"
+                [(page)]="page"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="[]"
+                [total]="choices().length"
+                [noun]="typesNoun()"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+              />
+            }
+          </div>
+        </div>
         @if (value()) {
           <section class="editor-card" [attr.aria-label]="editorLabel()">
             <div class="editor-body">
@@ -112,7 +116,12 @@ import {
       min-height: 0;
       display: grid;
       grid-template-columns: minmax(0, 1fr) 36rem;
-      grid-template-rows: auto minmax(min-content, 1fr) auto;
+
+      /*
+       * The row is never shorter than the form: with a plain auto row a form taller than the window
+       * would overflow on both sides once it is centered, and its top could not be scrolled to.
+       */
+      grid-template-rows: minmax(min-content, 1fr);
       column-gap: 2rem;
 
       /* Nothing scrolls inside the card: when the form is taller than the window, the page does. */
@@ -130,16 +139,35 @@ import {
       background: var(--bg-surface);
     }
 
-    .types-head,
-    .types-list,
-    .types-pager {
+    /*
+     * The panel of types stays as tall as the window and follows it while the page scrolls under a
+     * long form: the title on top, and the list with its pager in the middle of what is left.
+     */
+    .types-panel {
       grid-column: 2;
-      position: relative;
+      grid-row: 1;
+      position: sticky;
+      top: 0;
+      align-self: start;
+      height: calc(100dvh - 2 * var(--space-5));
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      min-height: 0;
     }
 
     .types-head {
-      grid-row: 1;
+      flex: none;
       padding-right: 2.5rem;
+    }
+
+    .types-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space-4);
     }
 
     .types-head h2 {
@@ -153,12 +181,14 @@ import {
       color: var(--text-secondary);
     }
 
+    /* The list gives way first when the window is short; the pager always stays below it. */
     .types-list {
-      grid-row: 2;
+      flex: 0 1 auto;
+      min-height: 0;
     }
 
     .types-pager {
-      grid-row: 3;
+      flex: none;
     }
 
     .types-pager ::ng-deep .tpi-pager-summary {
@@ -167,10 +197,13 @@ import {
 
     .editor-card {
       grid-column: 1;
-      grid-row: 2;
+      grid-row: 1;
 
-      /* As tall as its form: a short form leaves no empty card, a long one grows the page. */
-      align-self: start;
+      /*
+       * As tall as its form: a short form leaves no empty card and sits in the middle of the
+       * panel of types (the row is at least as tall as the window); a long one grows the page.
+       */
+      align-self: center;
       min-height: 0;
       display: flex;
       flex-direction: column;
@@ -220,7 +253,7 @@ import {
     @media (width <= 64rem) {
       .workspace-grid {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(min-content, 1fr);
         padding: var(--space-4);
         overflow-y: auto;
       }
@@ -229,15 +262,28 @@ import {
         display: none;
       }
 
-      .types-head,
-      .types-list,
-      .types-pager,
+      /* Stacked, the panel is a plain block: no sticky, no window height, no inner scroll. */
+      .types-panel {
+        position: static;
+        height: auto;
+      }
+
+      .types-body {
+        justify-content: flex-start;
+      }
+
+      .types-list {
+        flex: none;
+      }
+
+      .types-panel,
       .editor-card {
         grid-column: 1;
       }
 
       .editor-card {
-        grid-row: 4;
+        grid-row: 2;
+        align-self: start;
       }
 
       /* Stacked, the answer does not scroll on its own, so it keeps no room for a scrollbar. */
