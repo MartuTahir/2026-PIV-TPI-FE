@@ -107,7 +107,7 @@
 </div>
 
 <generic-confirm-modal
-  [open]="confirmLeave()"
+  [(open)]="confirmLeave"
   [title]="
     (isEditMode ? 'community.questionEditor.leaveEditTitle' : 'community.questionEditor.leaveTitle')
       | t

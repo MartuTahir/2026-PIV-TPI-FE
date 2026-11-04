@@ -1,9 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal, Signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, inject, signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Route, Router, UrlTree, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -44,7 +45,7 @@ describe('PostEditorPageComponent', () => {
   let permissionsMock: { can: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof CommunityStore>;
   const cohortLoader = { retry: vi.fn() };
-  let routerMock: { navigate: ReturnType<typeof vi.fn> };
+  let routerMock: { navigate: ReturnType<typeof vi.fn>; events: Subject<unknown> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   const agentAvailable = signal(true);
   let agentCourse: (() => string | undefined) | undefined;
@@ -255,6 +256,7 @@ describe('PostEditorPageComponent', () => {
 
     routerMock = {
       navigate: vi.fn().mockResolvedValue(true),
+      events: new Subject(),
     };
 
     toastMock = {
@@ -1251,7 +1253,10 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
     await settle();
   };
 
-  beforeEach(async () => {
+  const setup = async (
+    editGuards: (typeof unsavedChangesGuard)[] = [unsavedChangesGuard],
+    extraRoutes: Route[] = [],
+  ): Promise<void> => {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -1260,11 +1265,12 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
         provideRouter([
           {
             path: 'courses/:cohortId/community/posts/:postId/edit',
-            canDeactivate: [unsavedChangesGuard],
+            canDeactivate: editGuards,
             component: PostEditorPageComponent,
           },
           { path: 'courses/:cohortId/community/posts/:postId', component: ThreadStubComponent },
           { path: 'other', component: ThreadStubComponent },
+          ...extraRoutes,
         ]),
         {
           provide: AgentAvailabilityService,
@@ -1301,9 +1307,23 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
     await harness.navigateByUrl(EDIT);
     await harness.fixture.whenStable();
     harness.detectChanges();
-  });
+  };
+
+  const alertDialogs = (): number => (text().includes('Seguir escribiendo') ? 1 : 0);
+  const waitReal = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+  /** Resolves with false when the navigation does not finish in time (never an unbounded wait). */
+  const navigatesWithin = async (url: string, ms: number): Promise<boolean> => {
+    const done = router.navigateByUrl(url);
+    return Promise.race([done, waitReal(ms).then(() => false)]);
+  };
+  const settleAll = async (): Promise<void> => {
+    await settle();
+    await waitReal(100);
+    harness.detectChanges();
+  };
 
   it('returns to the thread after confirming "Salir sin guardar" and keeps navigating', async () => {
+    await setup();
     await dirtyThenCancel();
     expect(text()).toContain('Seguir escribiendo');
 
@@ -1316,6 +1336,7 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
   });
 
   it('keeps the draft and closes the modal on "Seguir escribiendo", then still asks again', async () => {
+    await setup();
     await dirtyThenCancel();
 
     buttonByText('Seguir escribiendo').click();
@@ -1333,6 +1354,7 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
   });
 
   it('says the edit is lost, not that nothing is published, when leaving in edit mode', async () => {
+    await setup();
     await dirtyThenCancel();
 
     expect(text()).toContain('¿Salir sin guardar?');
@@ -1340,5 +1362,115 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
     expect(text()).toContain('Salir sin guardar');
     expect(text()).not.toContain('Salir sin publicar');
     expect(text()).toContain('Seguir escribiendo');
+  });
+
+  it('does not deadlock when the router checks canDeactivate twice for the same navigation', async () => {
+    await setup([unsavedChangesGuard, unsavedChangesGuard]);
+    await dirtyThenCancel();
+
+    buttonByText('Salir sin guardar').click();
+    await settleAll();
+
+    expect(router.url).toBe(THREAD);
+    expect(alertDialogs()).toBe(0);
+    expect(await navigatesWithin('/other', 500)).toBe(true);
+    expect(router.url).toBe('/other');
+  });
+
+  it('does not deadlock when a redirect navigation starts right after the confirmation', async () => {
+    await setup([unsavedChangesGuard]);
+    // The thread route redirects: a second navigation begins while the editor is still active.
+    router.resetConfig([
+      {
+        path: 'courses/:cohortId/community/posts/:postId/edit',
+        canDeactivate: [unsavedChangesGuard],
+        component: PostEditorPageComponent,
+      },
+      {
+        path: 'courses/:cohortId/community/posts/:postId',
+        canActivate: [(): UrlTree => inject(Router).parseUrl('/moved')],
+        component: ThreadStubComponent,
+      },
+      { path: 'moved', component: ThreadStubComponent },
+      { path: 'other', component: ThreadStubComponent },
+    ]);
+    await dirtyThenCancel();
+
+    buttonByText('Salir sin guardar').click();
+    await settleAll();
+
+    expect(router.url).toBe('/moved');
+    expect(alertDialogs()).toBe(0);
+    expect(await navigatesWithin('/other', 500)).toBe(true);
+  });
+
+  it('answers true again at once after the person confirmed leaving', async () => {
+    await setup();
+    editTitle();
+    harness.detectChanges();
+
+    const first = page().canLeave();
+    harness.detectChanges();
+    buttonByText('Salir sin guardar').click();
+    await expect(first).resolves.toBe(true);
+
+    expect(page().canLeave()).toBe(true);
+  });
+
+  it('asks again after the person decided to stay', async () => {
+    await setup();
+    editTitle();
+    harness.detectChanges();
+
+    const first = page().canLeave();
+    harness.detectChanges();
+    buttonByText('Seguir escribiendo').click();
+    await expect(first).resolves.toBe(false);
+    await settle();
+    const again = page().canLeave();
+    await settle();
+    expect(again).toBeInstanceOf(Promise);
+    expect(page().confirmLeave()).toBe(true);
+    expect(alertDialogs()).toBe(1);
+  });
+
+  it('asks again after an approved navigation ends cancelled by another guard', async () => {
+    await setup(
+      [unsavedChangesGuard],
+      [{ path: 'blocked', canActivate: [(): boolean => false], component: ThreadStubComponent }],
+    );
+    editTitle();
+    harness.detectChanges();
+    const blocked = router.navigateByUrl('/blocked');
+    await settle();
+    buttonByText('Salir sin guardar').click();
+    await blocked;
+    await settleAll();
+    expect(router.url).toBe(EDIT);
+
+    const again = page().canLeave();
+    await settle();
+    expect(again).toBeInstanceOf(Promise);
+    expect(alertDialogs()).toBe(1);
+  });
+
+  it('resolves the leave decision when the navigation comes from the Back button', async () => {
+    await setup();
+    await router.navigateByUrl('/other');
+    router.initialNavigation();
+    await router.navigateByUrl(EDIT);
+    harness.detectChanges();
+    editTitle();
+    harness.detectChanges();
+
+    TestBed.inject(Location).back();
+    await waitReal(100);
+    await settle();
+    expect(text()).toContain('Seguir escribiendo');
+    buttonByText('Salir sin guardar').click();
+    await settleAll();
+
+    expect(router.url).toBe('/other');
+    expect(alertDialogs()).toBe(0);
   });
 });

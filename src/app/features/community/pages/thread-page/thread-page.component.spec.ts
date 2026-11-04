@@ -5,6 +5,10 @@ import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import {
   ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
   Router,
   convertToParamMap,
   provideRouter,
@@ -4236,6 +4240,84 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
 
       expect(block()?.title()).toBe('Grafos: BFS');
+    });
+  });
+
+  describe('leaving after the person confirmed (the router may ask more than once)', () => {
+    const router = (): Router => TestBed.inject(Router);
+    const emit = (event: unknown): void => (router().events as Subject<unknown>).next(event);
+    const modalOpen = (): boolean =>
+      (fixture.nativeElement as HTMLElement).querySelector('[role=alertdialog]') !== null;
+    const confirmLeaving = (): void => {
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('button'),
+      ).find(
+        b =>
+          b.textContent?.includes('leaveConfirm.confirm') ||
+          b.textContent?.includes('Salir sin guardar'),
+      );
+      button!.click();
+    };
+
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.answerText.set('Mi respuesta a medio escribir');
+      fixture.detectChanges();
+    });
+
+    it('answers true again at once once the person confirmed leaving', async () => {
+      const first = component.canLeave();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(first).toBeInstanceOf(Promise);
+      confirmLeaving();
+      await expect(first).resolves.toBe(true);
+
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks again after the person decided to stay', async () => {
+      const first = component.canLeave();
+      component.resolveLeave(false);
+      await expect(first).resolves.toBe(false);
+      fixture.detectChanges();
+
+      const again = component.canLeave();
+      fixture.detectChanges();
+
+      expect(again).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+      expect(modalOpen()).toBe(true);
+    });
+
+    it('keeps the approval across a redirect but forgets it when the navigation ends', async () => {
+      const first = component.canLeave();
+      component.resolveLeave(true);
+      await first;
+
+      emit(new NavigationCancel(1, '/x', '', NavigationCancellationCode.Redirect));
+      expect(component.canLeave()).toBe(true);
+
+      emit(new NavigationEnd(2, '/x', '/x'));
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+
+    it.each([
+      [
+        'a cancelled navigation',
+        (): unknown => new NavigationCancel(1, '/x', '', NavigationCancellationCode.GuardRejected),
+      ],
+      ['a failed navigation', (): unknown => new NavigationError(1, '/x', new Error('boom'))],
+    ])('forgets the approval after %s', async (_label, build) => {
+      const first = component.canLeave();
+      component.resolveLeave(true);
+      await first;
+      expect(component.canLeave()).toBe(true);
+
+      emit(build());
+
+      expect(component.canLeave()).toBeInstanceOf(Promise);
     });
   });
 });

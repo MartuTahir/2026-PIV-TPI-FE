@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  Router,
+} from '@angular/router';
 
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
@@ -168,6 +175,8 @@ export class PostEditorPageComponent {
   private readonly debouncedPrefix = signal<string | null>(null);
   private leaveDecision?: Promise<boolean>;
   private leaveResolver?: (leave: boolean) => void;
+  /** The person confirmed leaving: later checks of the same leaving flow pass without asking. */
+  private leaveApproved = false;
   private publicationCompleted = false;
   readonly loading = signal(false);
   readonly serverError = signal<string | null>(null);
@@ -333,6 +342,17 @@ export class PostEditorPageComponent {
     toObservable(this.tagPrefix)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(prefix => this.debouncedPrefix.set(prefix));
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const redirected =
+        event instanceof NavigationCancel && event.code === NavigationCancellationCode.Redirect;
+      if (
+        event instanceof NavigationEnd ||
+        event instanceof NavigationError ||
+        (event instanceof NavigationCancel && !redirected)
+      ) {
+        this.leaveApproved = false;
+      }
+    });
     this.destroyRef.onDestroy(() => this.resolveLeave(false));
   }
 
@@ -549,6 +569,7 @@ export class PostEditorPageComponent {
 
   canLeave(): boolean | Promise<boolean> {
     if (this.publicationCompleted || (!this.dirty() && !this.loading())) return true;
+    if (this.leaveApproved) return true;
     this.confirmLeave.set(true);
     this.leaveDecision ??= new Promise<boolean>(resolve => {
       this.leaveResolver = resolve;
@@ -558,6 +579,7 @@ export class PostEditorPageComponent {
 
   resolveLeave(leave: boolean): void {
     this.confirmLeave.set(false);
+    this.leaveApproved = leave;
     this.leaveResolver?.(leave);
     this.leaveResolver = undefined;
     this.leaveDecision = undefined;
