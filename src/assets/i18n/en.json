@@ -5963,6 +5963,7 @@
         "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
       "editorProblems": "Before going on, this is missing:",
+      "closeEditorProblems": "Close this notice",
       "cancelEdit": "Cancel",
       "discardEdit": {
         "title": "Discard the changes to this question?",
