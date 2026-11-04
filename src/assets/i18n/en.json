@@ -33255,7 +33255,9 @@
       "aiEvaluatorReason": {
         "theoretical": "In theoretical challenges AI only suggests grading for open answers.",
         "inlinePractical": "AI grading is only available in repository practical challenges.",
-        "manual": "With manual grading AI scoring is not used."
+        "manual": "With manual grading AI scoring is not used.",
+        "planLoading": "Loading the evaluator settings…",
+        "planUnavailable": "We could not load the evaluator settings. Reopen the page to try again."
       },
       "roundingOption": {
         "HALF_UP": "Half up",

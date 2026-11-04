@@ -1392,9 +1392,11 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
 
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let countedAttempt: ReturnType<typeof vi.fn>;
+  const activities = signal<Activity[]>([]);
 
   beforeEach(async () => {
     isStudent.set(true);
+    activities.set([node('a'), node('b')]);
     progress.set({
       nodes: [
         { nodeId: 'a', status: 'enabled' },
@@ -1439,13 +1441,13 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
       ],
     }).compileComponents();
     const store = TestBed.inject(RoadmapStore);
-    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+    vi.spyOn(store, 'unitOfCourseSection').mockImplementation(() => ({
       id: 'unit-1',
       name: 'Unidad 1',
       xpThreshold: 0,
       order: 1,
-      activities: [node('a'), node('b')],
-    });
+      activities: activities(),
+    }));
     // A node without a progress row reads as blocked, so both nodes report one.
     Object.defineProperty(store, 'progress', { value: progress });
   }, 45_000);
@@ -1490,5 +1492,22 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
     fixture.detectChanges();
 
     expect(countedAttempt).not.toHaveBeenCalled();
+  });
+
+  it('reads a new challenge linked to a node whose previous challenge was refused', () => {
+    countedAttempt.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    mount();
+    countedAttempt.mockClear();
+    countedAttempt.mockReturnValue(of(counted));
+
+    activities.set([{ ...node('a'), challengeId: 'challenge-replacement' }, node('b')]);
+    fixture.detectChanges();
+
+    expect(countedAttempt).toHaveBeenCalledWith('cohort-1', 'a', 'challenge-replacement', {
+      quiet: true,
+    });
+    expect(countedAttempt).not.toHaveBeenCalledWith('cohort-1', 'b', 'challenge-b', {
+      quiet: true,
+    });
   });
 });

@@ -228,7 +228,7 @@ export class SectionResourcesContainerComponent {
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
   /**
-   * Counted attempts the engine refused with 403/404, keyed by course and node. A denial is an
+   * Counted attempts the engine refused with 403/404, keyed by course, node and challenge. A denial is an
    * answer, not a transient failure: re-running this effect would repeat the same refused request.
    */
   private readonly refusedCountedAttempts = new Set<string>();
@@ -327,7 +327,7 @@ export class SectionResourcesContainerComponent {
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
       this.countedAttempts.set(new Map());
       for (const node of nodes) {
-        const key = `${courseId}:${node.id}`;
+        const key = `${courseId}:${node.id}:${node.challengeId}`;
         if (this.refusedCountedAttempts.has(key)) continue;
         service
           .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })

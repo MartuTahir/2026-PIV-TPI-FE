@@ -3084,6 +3084,60 @@ describe('ChallengeCreatePageComponent', () => {
         expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
       });
 
+      it.each(['pending', 'error'] as const)(
+        'does not send an evaluator choice when the saved plan is %s',
+        async state => {
+          const id = `challenge-plan-${state}`;
+          const edit: Challenge = { ...mockCreatedChallenge, id };
+          const { httpMock } = await setupAiTest(
+            { origin: 'course', courseCohortId: COHORT_A, nodeUnitId: 'unit-1', usesAi: 'true' },
+            id,
+            [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+          );
+          httpMock
+            .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+            .flush({});
+          httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+          const plan = httpMock.expectOne(request =>
+            request.url.endsWith(`/practical-challenge/challenges/${id}/grading-plan`),
+          );
+          serviceStub.opening.value.set({ opensAt: null });
+          vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+          serviceStub.catalog.value.set(edit);
+          serviceStub.versions.value.set([
+            { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+          ]);
+          if (state === 'error') {
+            plan.flush({}, { status: 503, statusText: 'Unavailable' });
+            await settleAi();
+          }
+          TestBed.flushEffects();
+          fixture.detectChanges();
+
+          expect(component.evaluatorAvailable()).toBe(false);
+          expect(component.evaluatorReason()).toBe(
+            `challengeCreate.rules.aiEvaluatorReason.${state === 'error' ? 'planUnavailable' : 'planLoading'}`,
+          );
+          component.submitEdit(true);
+
+          expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+          const call = navigate.mock.calls.at(-1);
+          expect(call?.[0]).toEqual(['/challenges', 'practical', 'edit', id]);
+          expect(call?.[1]?.queryParams).not.toHaveProperty('aiEvaluator');
+
+          if (state === 'pending') {
+            plan.flush({
+              candidate: { document: { items: [{ source: 'NON_DETERMINISTIC' }] } },
+              active: null,
+              pending_prompt_item_ids: [],
+            });
+            await settleAi();
+            expect(component.aiEvaluator()).toBe(true);
+            expect(component.evaluatorAvailable()).toBe(true);
+          }
+        },
+      );
+
       it('starts the Evaluator on when the saved plan already has AI criteria', async () => {
         const id = 'challenge-with-plan';
         const edit: Challenge = {

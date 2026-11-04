@@ -360,15 +360,29 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
 
   readonly aiEvaluator = this.form.aiEvaluator;
-  readonly evaluatorAvailable = this.form.evaluatorAvailable;
-  readonly evaluatorReason = this.form.evaluatorReason;
 
   private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
   /** The saved plan of a practical challenge being edited: its AI criteria say whether the Evaluator is in use. */
   private readonly savedPlan = inject(GradingPlanService).state(() =>
     this.gradingPlanEnabled && this.isPracticalEdit() ? this.activeChallengeId() : undefined,
   );
-  private evaluatorSeeded = false;
+  private readonly evaluatorSeededFor = signal<string | undefined>(undefined);
+  private readonly evaluatorPlanUnknown = computed(
+    () =>
+      this.gradingPlanEnabled &&
+      this.isPracticalEdit() &&
+      this.evaluatorSeededFor() !== this.activeChallengeId(),
+  );
+  readonly evaluatorAvailable = computed(
+    () => this.form.evaluatorAvailable() && !this.evaluatorPlanUnknown(),
+  );
+  readonly evaluatorReason = computed(() => {
+    const reason = this.form.evaluatorReason();
+    if (reason || !this.evaluatorPlanUnknown()) return reason;
+    return this.savedPlan.error()
+      ? 'challengeCreate.rules.aiEvaluatorReason.planUnavailable'
+      : 'challengeCreate.rules.aiEvaluatorReason.planLoading';
+  });
 
   retryAiPermission(): void {
     this.aiCohortResource.reload();
@@ -857,12 +871,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
     // Editing starts the Evaluator from the saved plan, once: AI criteria already there mean it is on.
     effect(() => {
-      if (this.evaluatorSeeded || !this.savedPlan.hasValue()) return;
-      this.evaluatorSeeded = true;
+      const id = this.activeChallengeId();
+      if (!id || this.evaluatorSeededFor() === id || !this.savedPlan.hasValue()) return;
       const plan = this.savedPlan.value();
       const version = plan?.candidate ?? plan?.active;
       const usesAi = version?.document.items.some(item => item.source === 'NON_DETERMINISTIC');
-      if (usesAi) untracked(() => this.aiEvaluator.set(true));
+      untracked(() => this.aiEvaluator.set(!!usesAi));
+      this.evaluatorSeededFor.set(id);
     });
 
     // An edit takes the kind of the challenge from the service that owns it: the Evaluator only
@@ -1133,15 +1148,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const context = this.authoringContext();
     const practical = this.type() === 'PRACTICAL';
     const aiOffered = practical && this.aiPermission() === 'allowed' && !this.aiHidden();
+    const evaluatorKnown = !this.evaluatorPlanUnknown();
     const toContent = this.continueToContent();
     this.continueToContent.set(false);
-    if (practical && (toContent || (aiOffered && this.aiEvaluator()))) {
+    if (practical && (toContent || (aiOffered && evaluatorKnown && this.aiEvaluator()))) {
       const cohortId = this.aiCohortId();
       return this.router.navigate(['/challenges', 'practical', 'edit', id], {
         queryParams: {
           ...context,
           ...(cohortId && !context.courseCohortId ? { courseCohortId: cohortId } : {}),
-          ...(aiOffered ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' } : {}),
+          ...(aiOffered && evaluatorKnown
+            ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' }
+            : {}),
         },
       });
     }
