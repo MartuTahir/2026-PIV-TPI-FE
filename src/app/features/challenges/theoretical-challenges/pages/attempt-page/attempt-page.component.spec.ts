@@ -3421,6 +3421,38 @@ describe('AttemptPageComponent', () => {
       expect(modeSwitch()).not.toBeNull();
     });
 
+    [false, true].forEach(blocked => {
+      it(`switches a submitted attempt without stored mode (storage blocked: ${blocked})`, () => {
+        if (blocked) {
+          vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied');
+          });
+          vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new DOMException('denied');
+          });
+        }
+        service.view.mockReturnValue(of(view));
+        service.result.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            items: [],
+          }),
+        );
+        const page = render(false);
+        expect(modeSwitch()).not.toBeNull();
+        expect(page.arcade()).toBe(false);
+        toggleMode();
+        expect(page.arcade()).toBe(true);
+        toggleMode();
+        expect(page.arcade()).toBe(false);
+        toggleMode();
+        expect(page.arcade()).toBe(true);
+      });
+    });
+
     it('hides the switch while the delivery plays and brings it back when it ends', () => {
       service.view.mockReturnValue(of(arcadeView));
       service.submit.mockReturnValue(

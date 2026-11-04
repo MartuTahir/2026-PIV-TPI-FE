@@ -495,6 +495,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [backLabel]="'theoretical.attempt.review.backToAttempts' | t"
           >
             <app-help-hint titleAside [topic]="reviewHelp" />
+            <div actions>
+              <ng-container [ngTemplateOutlet]="modeControl" />
+            </div>
             <generic-button actions variant="quiet" size="sm" (click)="refreshResult()">
               {{ 'practicalReview.refresh' | t }}
             </generic-button>
@@ -1678,7 +1681,7 @@ export class AttemptPageComponent {
   readonly canSwitchMode = computed(
     () =>
       this.arcadeEnabled &&
-      this.chosenMode() !== null &&
+      (this.chosenMode() !== null || this.submitted()) &&
       (!this.submitted() || this.delivery() === 'idle'),
   );
 
