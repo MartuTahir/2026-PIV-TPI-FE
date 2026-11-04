@@ -1,4 +1,3 @@
-import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -75,7 +74,7 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
 import { toOrderStatusEvent } from '../../data-access/student-orders.models';
-import { ShopOffer, toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
+import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { ShopOfferCardComponent } from '../../ui/shop-offer-card/shop-offer-card.component';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { PurchaseConfirmModalComponent } from '../../ui/purchase-confirm-modal/purchase-confirm-modal.component';
@@ -139,22 +138,34 @@ const GAP = 12;
 /** Layout of the showcase before its area is measured, and on phones. */
 const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
- * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
- * its buy button: 348px measured, plus a little room. On a 1920px screen each card is 362px wide,
- * so there three columns fit.
+ * Narrowest showcase card: 16rem, above the 15rem under which a compact card drops its chip and
+ * name under the icon (market-item-card.component.css), so the showcase always keeps them beside
+ * it. Columns follow the width only (base 3); the footer of a card under 20rem stacks its price
+ * over the buy button, which is why the rows are measured with the real card height.
  */
-const SHOWCASE_CARD_WIDTH = 352;
+const SHOWCASE_CARD_WIDTH = 256;
+/** Card width under which the compact footer stacks (20rem), and the card grows taller. */
+const STACKED_CARD_WIDTH = 320;
+/**
+ * Height a stacked card is given when deciding the rows: 17rem, the row the showcase grants a card
+ * (see `.is-showcase .offers`). A fuller card (a long name, a two-line effect, notes and the expiry)
+ * can need a little more; its row then grows to fit it, so nothing is cut.
+ */
+const STACKED_CARD_MIN_HEIGHT = 272;
 
 /**
  * Showcase on a fixed screen: as many offers as fit its measured area at full size (at least one
- * row, at most 3 x 2), so the text never shrinks. The offers that do not fit are left out: the
- * Tienda tab lists them all.
+ * row, at most 3 x 2), so the text never shrinks. Rows stay 1 or 2 by height, never forced.
+ * The offers that do not fit are left out: the Tienda tab lists them all.
  */
 function showcaseLayout(width: number, height: number): { cols: number; rows: number } {
   const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
+  const cols = Math.min(FIRST_PAGE_LAYOUT.cols, Math.max(1, fit(width, SHOWCASE_CARD_WIDTH)));
+  const cardWidth = (width - GAP * (cols - 1)) / cols;
+  const cardHeight = cardWidth < STACKED_CARD_WIDTH ? STACKED_CARD_MIN_HEIGHT : CARD_MIN_HEIGHT;
   return {
-    cols: Math.min(FIRST_PAGE_LAYOUT.cols, Math.max(1, fit(width, SHOWCASE_CARD_WIDTH))),
-    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, CARD_MIN_HEIGHT))),
+    cols,
+    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, cardHeight))),
   };
 }
 
@@ -197,16 +208,6 @@ function itemTypeOf(value: string): MarketplaceOffer['itemType'] | undefined {
 /** UI state scoped to one course: it goes back to `initial` whenever the course changes. */
 function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): WritableSignal<T> {
   return linkedSignal({ source: courseId, computation: () => initial });
-}
-
-/**
- * An offer of the shop for its card: the card says nothing about unlimited stock, so that text
- * goes empty and the card leaves the line out.
- */
-function forShopCard(shop: ShopOffer): ShopOffer {
-  return shop.offer.limitedStock
-    ? shop
-    : { ...shop, view: { ...shop.view, stock: { text: '', urgent: false } } };
 }
 
 /**
@@ -461,9 +462,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                       [courseClosed]="courseClosed()"
                       [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
                       [livesRoom]="livesRoomOf(shopOffer.offer)"
-                      [detailLink]="
-                        marketLink(shopOffer.offer.courseId, 'offers', '' + shopOffer.offer.id)
-                      "
                       (buy)="openPurchaseDialog(shopOffer.offer)"
                     />
                   }
@@ -529,7 +527,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
 export class CatalogPageComponent {
   /** The owning page can place purchase feedback beside its market tabs. */
   readonly purchaseTracking = viewChild<TemplateRef<unknown>>('purchaseTracking');
-  readonly marketLink = injectStudentMarketLink();
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly marketplace = inject(MarketplaceService);
@@ -708,9 +705,7 @@ export class CatalogPageComponent {
   readonly pageOffers = computed(() => {
     const balance = this.balance();
     this.i18n.lang();
-    return this.offers().map(offer =>
-      forShopCard(toShopOffer(this.i18n, offer, balance, this.format)),
-    );
+    return this.offers().map(offer => toShopOffer(this.i18n, offer, balance, this.format));
   });
 
   readonly errorMessage = computed(() => {

@@ -225,8 +225,12 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
+  /* The padding and the matching negative margin leave the layout as it was and only move the clip
+     edge away, so the lift and shadow of a hovered card are not cut. */
   .shop:not(.is-showcase) .offers-area {
     flex: 1;
+    padding: var(--space-2);
+    margin: calc(var(--space-2) * -1);
     overflow: hidden;
   }
 }
@@ -236,9 +240,14 @@
    size; the link to the full catalog covers the rest. A row grows up to 17rem (the row the
    dashboard's 41rem cap is made of) and no further: when the area is taller than the rows need
    (fewer rows, or the order tracking bar above them) the cards keep their size, packed at the top,
-   instead of stretching into tall empty boxes. */
+   instead of stretching into tall empty boxes. A card with more to say than 17rem holds (a narrow
+   card stacks its footer) grows its row, so its button is never cut. */
 @media (width > 900px) and (height > 600px) {
+  /* Same room as the store's area, below and at the sides: the heading sits above the cards. */
   .is-showcase {
+    height: calc(100% + var(--space-2));
+    padding: 0 var(--space-2) var(--space-2);
+    margin: 0 calc(var(--space-2) * -1) calc(var(--space-2) * -1);
     overflow: hidden;
   }
 
@@ -250,7 +259,7 @@
 
   .is-showcase .offers {
     grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows, 2), minmax(0, 17rem));
+    grid-template-rows: repeat(var(--rows, 2), minmax(min-content, 17rem));
     align-content: start;
     min-height: 0;
   }
