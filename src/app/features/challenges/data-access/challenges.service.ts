@@ -11,7 +11,7 @@ import {
 
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
-import { HttpGenericService, RequestOptions } from '../../../core/http';
+import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
 import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
@@ -209,7 +209,10 @@ export class ChallengesService {
     id: string,
     options?: RequestOptions,
   ): Observable<ChallengeLookup | undefined> {
-    return forkJoin([this.getChallenge(id, options), this.getChallengeVersions(id, options)]).pipe(
+    // A failure here is absorbed below (the challenge is reported as not found), so the global
+    // toast must not tell it a second time.
+    const quiet: RequestOptions = { ...options, context: skipErrorToast() };
+    return forkJoin([this.getChallenge(id, quiet), this.getChallengeVersions(id, quiet)]).pipe(
       map(([identity, versions]): ChallengeLookup | undefined => {
         const version =
           versions.find(item => item.versionNumber === identity.currentVersion) ?? versions[0];

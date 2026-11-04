@@ -762,6 +762,17 @@ describe('ChallengesService · findChallenge', () => {
     });
   });
 
+  it('reads by id without a toast of its own: a failure is reported by whoever asked', () => {
+    service.findChallenge('old').subscribe();
+
+    expectList().flush(page([]));
+    const identity = httpTesting.expectOne(`${LIST}/old`);
+    const versions = httpTesting.expectOne(`${LIST}/old/versiones`);
+    expect(identity.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(versions.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    identity.flush({}, { status: 404, statusText: 'Not Found' });
+  });
+
   it('keeps the archived state, so the caller can tell it is gone', () => {
     let found: ChallengeLookup | undefined;
     service.findChallenge('gone').subscribe(result => (found = result));
