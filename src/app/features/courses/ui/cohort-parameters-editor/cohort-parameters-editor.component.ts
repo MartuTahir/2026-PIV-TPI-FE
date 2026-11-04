@@ -99,7 +99,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
           [searchPlaceholder]="'courses.parameters.searchPlaceholder' | t"
           [emptyMessage]="'courses.parameters.empty' | t"
           [pageSize]="8"
-          [attr.aria-label]="'courses.parameters.tableLabel' | t"
+          [caption]="'courses.parameters.tableLabel' | t"
         >
           <ng-template genericTableCell="key" let-row>
             <span class="parameter-key">{{ row.key }}</span>

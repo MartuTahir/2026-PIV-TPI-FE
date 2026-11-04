@@ -26734,7 +26734,8 @@
     "columnPoints": "Pontuação",
     "columnScale": "Escala",
     "columnQuestions": "Perguntas",
-    "columnCreated": "Criado"
+    "columnCreated": "Criado",
+    "caption": "Questionários"
   },
   "myQuizzes": {
     "title": "Meus desafios teóricos",

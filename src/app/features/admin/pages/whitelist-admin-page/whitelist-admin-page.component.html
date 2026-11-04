@@ -28,6 +28,16 @@
       [value]="roles()"
       (valueChange)="setRoles($event)"
     />
+  } @else if (view() === 'done' && resultOptions().length > 1) {
+    <!-- The result filter lives in the page bar, like the role one (not as a column filter). -->
+    <generic-filter-chips
+      class="filters"
+      [label]="'admin.whitelist.columns.result' | t"
+      [multiple]="true"
+      [options]="resultOptions()"
+      [value]="results()"
+      (valueChange)="results.set($event)"
+    />
   }
 
   @if (proposedEmail(); as email) {
@@ -255,7 +265,10 @@
       } @else {
         <generic-empty-state
           [title]="
-            (searching() ? 'admin.whitelist.noMatchRequests' : 'admin.whitelist.noneDone') | t
+            (searching() || results().length
+              ? 'admin.whitelist.noMatchRequests'
+              : 'admin.whitelist.noneDone'
+            ) | t
           "
         />
       }
