@@ -658,8 +658,8 @@ export function splitTheoryPoints(count: number): number[] {
   return Array.from({ length: count }, (_, index) => (base + (index < extra ? 1 : 0)) / 100);
 }
 
-/** Motor body of a challenge: always with `auto_publish: false` and the cohort. */
-export type CourseImportMotorBody = CreateChallengeRequest & { readonly auto_publish: false };
+/** Motor body of a challenge: always with `autoPublish: false` (`auto_publish` on the wire) and the cohort. */
+export type CourseImportMotorBody = CreateChallengeRequest & { readonly autoPublish: false };
 
 /**
  * Body of `POST /engine-challenge/challenges` for a challenge of the document. A practical challenge
@@ -680,8 +680,8 @@ export function mapChallengeToMotor(
     difficulty: challenge.difficulty,
     retries: challenge.retries,
     approvalThreshold: challenge.approvalThreshold,
-    auto_publish: false,
-    course_cohort_id: cohortId,
+    autoPublish: false,
+    courseCohortId: cohortId,
   };
 }
 

@@ -384,8 +384,8 @@ describe('CourseImportOrchestrator', () => {
       difficulty: 'BASIC',
       retries: 2,
       approvalThreshold: 60,
-      auto_publish: false,
-      course_cohort_id: COHORT_ID,
+      autoPublish: false,
+      courseCohortId: COHORT_ID,
     });
     expect(bodyOf(`imp-${IMPORT_ID}-d1-c`)).toEqual({
       challengeId: 'ch-d1',

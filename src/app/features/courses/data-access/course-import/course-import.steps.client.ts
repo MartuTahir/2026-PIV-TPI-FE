@@ -102,7 +102,7 @@ export class CourseImportStepsClient {
 
   /**
    * Step `challenge:{ref}`: creates the challenge in the Motor, as a draft.
-   * @param body the Motor body, with `auto_publish: false`
+   * @param body the Motor body, with `autoPublish: false`
    * @param key the Idempotency-Key of the step
    */
   createChallenge(body: CourseImportMotorBody, key: string): Observable<Challenge> {

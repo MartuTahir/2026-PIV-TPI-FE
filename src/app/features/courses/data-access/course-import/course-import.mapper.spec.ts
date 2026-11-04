@@ -485,8 +485,8 @@ describe('mapChallengeToMotor', () => {
       difficulty: 'BASIC',
       retries: 2,
       approvalThreshold: 60,
-      auto_publish: false,
-      course_cohort_id: 'cohort-1',
+      autoPublish: false,
+      courseCohortId: 'cohort-1',
     });
   });
 
