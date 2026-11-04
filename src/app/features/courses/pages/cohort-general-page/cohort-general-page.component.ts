@@ -1057,11 +1057,13 @@ export class CohortGeneralPageComponent {
       this.clearIntentParams();
     }
 
-    // The student's primary roadmap is read as soon as the course is known, in parallel with the
-    // sections, instead of waiting for the cards to mount and ask for it one round trip later.
+    // The primary roadmap of whoever does not edit (the student, a read-only professor, any viewer
+    // of an archived cohort) is read as soon as the course is known, in parallel with the
+    // sections. An editor's is opened by <app-roadmap-course-status>; with nobody opening it, the
+    // store would stay idle and the first loader (firstLoadWaiting) would never end.
     effect(() => {
       const cohortId = this.cohortId();
-      if (!this.isStudent() || !cohortId || this.roadmapId()) return;
+      if (this.canWrite() || !cohortId || this.roadmapId()) return;
       untracked(() => this.roadmapStore.ensureOpen(cohortId));
     });
     effect(() => {

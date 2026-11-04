@@ -494,6 +494,28 @@ describe('CohortGeneralPageComponent', () => {
     expect(fixture.componentInstance.assistantOpen()).toBe(false);
   });
 
+  const readOnlyViewers: readonly {
+    viewer: string;
+    professorRole: CourseCohortDetail['professorRole'];
+    status: CourseCohortDetail['status'];
+  }[] = [
+    { viewer: 'a gestor of an archived cohort', professorRole: 'GESTOR', status: 'ARCHIVED' },
+    { viewer: 'a read-only professor', professorRole: 'PROFESSOR_READ_ONLY', status: 'ACTIVE' },
+  ];
+  for (const { viewer, professorRole, status } of readOnlyViewers) {
+    it(`opens the roadmap for ${viewer}, so the first loader ends`, () => {
+      fixture.destroy();
+      // Another cohort: the one of beforeEach already left the shared store open.
+      facade.setCohort({ ...mockCohort, id: 'cohort-read-only', professorRole, status });
+      const open = vi.spyOn(TestBed.inject(RoadmapStore), 'open');
+      fixture = TestBed.createComponent(CohortGeneralPageComponent);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canWrite()).toBe(false);
+      expect(open).toHaveBeenCalledWith('cohort-read-only');
+    });
+  }
+
   describe('archived cohort write guards (US-06, CA6)', () => {
     beforeEach(() => {
       facade.setCohort({ ...mockCohort, professorRole: 'GESTOR', status: 'ARCHIVED' });
