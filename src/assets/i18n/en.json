@@ -22170,6 +22170,7 @@
     "helpLead": "Open the help that matches your case.",
     "nextStep": "Your next step",
     "liveBody": "Copy the command in your terminal and run it to open this attempt.",
+    "livePendingBody": "Copy the command and run it in your terminal. The attempt and its timer start when the repository is ready and the assessment app connects.",
     "pairPending": "Generate a code above and it will show up here.",
     "pairSteps": {
       "open": "In the app, open the option to link an attempt.",
@@ -22200,6 +22201,50 @@
       "courses": "My courses",
       "roadmap": "Roadmap unit",
       "current": "Practical challenge"
+    },
+    "motorPending": {
+      "title": "We are preparing the attempt",
+      "checkingTitle": "Checking the attempt",
+      "checking": "We are checking the attempt with the preparation service. No code can be requested until it answers.",
+      "unavailable": "We could not check the attempt with the preparation service. No code can be requested right now; try again in a few minutes."
+    },
+    "activation": {
+      "preparing": "We are preparing the repository. The attempt has not started yet: the academic timer is not running.",
+      "waitingDesktop": "The repository is ready. The attempt starts when the assessment app connects; the academic timer is not running yet.",
+      "activating": "The app is connected. We are confirming the start; the academic timer begins when the server confirms it.",
+      "active": "The attempt has started: the academic timer is running."
+    },
+    "aborted": {
+      "title": "We could not start the attempt",
+      "status": "Attempt cancelled by a technical problem",
+      "notStarted": "The attempt never started: no academic time was consumed.",
+      "startAgain": "Back to the challenge",
+      "recheck": "Check again",
+      "reasons": {
+        "PREPARATION_TIMEOUT": "Repository preparation exceeded the 2-minute limit.",
+        "PROVIDER_TERMINAL_FAILURE": "The Git provider rejected the repository creation.",
+        "ABSOLUTE_DEADLINE_BEFORE_ACTIVATION": "The challenge deadline arrived before the attempt could start.",
+        "ACTIVATION_REFUSED": "The attempt could not start. Go back to the challenge to try again; if you had chosen items, check they are still available.",
+        "ACTIVATION_IDENTITY_MISMATCH": "The attempt does not match your session, so it did not start.",
+        "DESKTOP_WAIT_LIFETIME_EXPIRED": "The maximum wait to connect the app expired.",
+        "generic": "We could not finish preparing the attempt because of a technical problem."
+      },
+      "cleanup": {
+        "PENDING": "The attempt repository cleanup is pending confirmation. The result will update when it finishes.",
+        "PENDING_RETRY": "The attempt repository cleanup is still pending confirmation. We keep trying.",
+        "PRESERVED_STUDENT_WORK": "We kept the repository because it contains work.",
+        "PRESERVED_OWNERSHIP": "We kept the repository because we could not prove its ownership.",
+        "CONFIRMED": "The attempt repository cleanup was confirmed.",
+        "PRESERVED": "We kept the repository for safety."
+      },
+      "compensation": {
+        "NOT_REQUIRED": "There were no reserved resources to return.",
+        "PENDING": "The return of the reserved resources is pending confirmation. The result will update when the server confirms it.",
+        "CONFIRMED": "The return of the reserved resources was confirmed.",
+        "REJECTED": "We could not confirm the return of the reserved resources. It remains pending technical review.",
+        "UNKNOWN": "We could not check the resource return status from this link. Open the attempt again from My attempts.",
+        "CHECKING": "We are checking the resource return status."
+      }
     }
   },
   "attemptWorkspace": {
@@ -25535,8 +25580,8 @@
     "emptyAction": "Go to my courses"
   },
   "attemptPreparing": {
-    "statusTitle": "We're preparing your attempt",
-    "statusBody": "This takes a few seconds. Stay on this page: as soon as it is ready we show you the command that opens the app.",
+    "statusTitle": "Generating your code",
+    "statusBody": "Stay on this page: the code will appear automatically in a few seconds.",
     "commandTitle": "Your command to open the app",
     "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
     "commandLoading": "Waiting for the command",
@@ -25574,7 +25619,7 @@
       "FAILED": "Repository: error"
     },
     "failedTitle": "We couldn't prepare your repository",
-    "failedBody": "Your attempt was not used up. You can start again from the challenge and nothing is lost.",
+    "failedBody": "This attempt has no repository. You can start a new one from the challenge.",
     "failedAction": "Start a new attempt",
     "failedRecheck": "Check again",
     "failedChecking": "Checking…"
@@ -25598,10 +25643,10 @@
   },
   "attemptEntry": {
     "title": "Enter with these items?",
-    "message": "You have equipped items that work in this challenge. If you enter, they are reserved for the attempt and spent by its result when it ends.",
+    "message": "You have equipped items that work in this challenge. They are reserved only when the attempt starts and spent by its result. When it starts we check they are still available; if one is missing, the attempt does not start and you can choose others.",
     "listLabel": "Items you enter with",
     "count": "×{{ count }}",
-    "note": "The challenge may accept fewer items: the attempt screen shows which ones you entered with.",
+    "note": "When it starts, the challenge may accept fewer items: the attempt screen shows which ones you entered with.",
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
@@ -25612,7 +25657,7 @@
       "note": "The challenge does not allow these items: they stay equipped and are not spent."
     },
     "unknown": {
-      "message": "We could not see your equipped items. If one of them works in this challenge, it is still reserved when you enter and spent by the result."
+      "message": "We could not see your equipped items. If one works in this challenge, it is reserved only when the attempt starts; when it starts we check it is still available."
     },
     "noItems": {
       "title": "Enter the challenge?",
