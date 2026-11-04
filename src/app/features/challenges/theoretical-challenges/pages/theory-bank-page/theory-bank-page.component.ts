@@ -445,6 +445,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             @if (viewMode() === 'cards') {
               <app-theory-bank-cards
                 [items]="pageItems()"
+                [parentNames]="parentNames()"
                 [columns]="cardColumns()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
@@ -455,6 +456,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               <app-theory-bank-table
                 [caption]="'theoryBankUi.title' | t"
                 [items]="pageItems()"
+                [parentNames]="parentNames()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
                 (rowClick)="openPreview($event)"
@@ -1050,6 +1052,19 @@ export class TheoryBankPageComponent implements OnInit {
     stream: ({ params }) => this.service.getItem(params),
   });
 
+  /** The name of the parent of each subcategory: the list and the panel show categories only. */
+  readonly parentNames = computed((): ReadonlyMap<number, string> => {
+    const byId = new Map(this.categories().map(category => [category.id, category.name]));
+    return new Map(
+      this.categories()
+        .filter(hasParent)
+        .flatMap(category => {
+          const parent = byId.get(category.parentId);
+          return parent === undefined ? [] : [[category.id, parent] as const];
+        }),
+    );
+  });
+
   /** The data of the open question, as the list shows them. */
   readonly previewData = computed((): GenericDataItem[] => {
     this.i18n.lang();
@@ -1059,7 +1074,10 @@ export class TheoryBankPageComponent implements OnInit {
     return [
       { label: label('versionHeader'), value: formatVersion(this.i18n, item) },
       { label: label('usage'), value: formatUsage(this.i18n, item.usedInContents) },
-      { label: label('categories'), value: formatCategories(this.i18n, item) },
+      {
+        label: label('categories'),
+        value: formatCategories(this.i18n, item, this.parentNames()),
+      },
       { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.regionalFormat) },
     ];
   });
