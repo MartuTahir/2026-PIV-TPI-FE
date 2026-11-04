@@ -44,6 +44,15 @@ class HttpGenericServiceStub {
     if (this.getResponses.has(endpoint)) {
       return this.getResponses.get(endpoint) as Observable<T>;
     }
+    if (endpoint.includes('/course-base/institution')) {
+      return of({
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 0,
+      } as T);
+    }
     if (endpoint.includes('/users')) {
       return of([
         {

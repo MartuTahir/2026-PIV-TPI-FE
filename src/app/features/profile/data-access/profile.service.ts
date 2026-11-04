@@ -54,6 +54,15 @@ export interface StudentEnrollment {
   endDate: string;
 }
 
+/** Paginated active enrollments of the signed-in student (`GET /course/enrollments/me`). */
+export interface StudentEnrollmentPageResponse {
+  content: StudentEnrollment[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 /**
  * Data-access for the Profile feature.
  *
@@ -219,9 +228,12 @@ export class ProfileService {
    * failure state with a retry, so the interceptor does not toast it.
    */
   myEnrollments(): Observable<StudentEnrollment[]> {
-    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    });
+    return this.httpService
+      .get<StudentEnrollmentPageResponse | StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
+        params: { page: 0, size: 100 },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(map(response => (Array.isArray(response) ? response : (response.content ?? []))));
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

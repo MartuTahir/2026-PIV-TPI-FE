@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { skipErrorToast } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -26,6 +26,15 @@ export interface BackendCourseEnrollment {
   enrolledDatetime: string;
 }
 
+/** Paginated enrollments response from Course (`GET /course/enrollments/me`). */
+export interface BackendCourseEnrollmentsPage {
+  content: BackendCourseEnrollment[];
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
+}
+
 /**
  * Enrollments path of the Course microservice, relative to `environment.apiUrl`
  * (gateway prefix `/api/course`, without a version segment).
@@ -42,10 +51,12 @@ export class CourseEnrollmentsApiService {
 
   /** Active enrollments of the authenticated student, with the course name. */
   getMyEnrollments(context?: HttpContext): Observable<BackendCourseEnrollment[]> {
-    return this.http.get<BackendCourseEnrollment[]>(
-      MY_ENROLLMENTS_ENDPOINT,
-      context ? { context } : undefined,
-    );
+    return this.http
+      .get<BackendCourseEnrollmentsPage | BackendCourseEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
+        params: { page: 0, size: 100 },
+        ...(context ? { context } : {}),
+      })
+      .pipe(map(page => (Array.isArray(page) ? page : (page.content ?? []))));
   }
 
   /**
@@ -56,8 +67,21 @@ export class CourseEnrollmentsApiService {
   myEnrollmentsResource(
     enabled: () => boolean,
   ): HttpResourceRef<BackendCourseEnrollment[] | undefined> {
-    return this.http.resource<BackendCourseEnrollment[]>(() =>
-      enabled() ? { url: MY_ENROLLMENTS_ENDPOINT, context: skipErrorToast() } : undefined,
+    return this.http.resource<BackendCourseEnrollment[]>(
+      () =>
+        enabled()
+          ? {
+              url: MY_ENROLLMENTS_ENDPOINT,
+              params: { page: 0, size: 100 },
+              context: skipErrorToast(),
+            }
+          : undefined,
+      {
+        parse: (response: unknown) =>
+          Array.isArray(response)
+            ? (response as BackendCourseEnrollment[])
+            : ((response as BackendCourseEnrollmentsPage | undefined)?.content ?? []),
+      },
     );
   }
 }

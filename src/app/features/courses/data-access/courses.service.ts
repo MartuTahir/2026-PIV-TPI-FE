@@ -21,6 +21,7 @@ import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
+  CourseBasePageResponse,
   CourseBaseResponse,
   CreateCourseBaseRequest,
   InstitutionResponse,
@@ -118,10 +119,12 @@ export class CoursesService {
     institutionId: string,
     options: { quiet?: boolean } = {},
   ): Observable<CourseBaseResponse[]> {
-    return this.httpService.get<CourseBaseResponse[]>(
-      `/course/course-base/institution/${institutionId}`,
-      options.quiet ? inlineErrorOptions() : undefined,
-    );
+    return this.httpService
+      .get<CourseBasePageResponse>(`/course/course-base/institution/${institutionId}`, {
+        params: { page: 0, size: 100 },
+        ...(options.quiet ? inlineErrorOptions() : {}),
+      })
+      .pipe(map(response => response.content ?? []));
   }
 
   /** Creates a Course Base in the courses microservice. */

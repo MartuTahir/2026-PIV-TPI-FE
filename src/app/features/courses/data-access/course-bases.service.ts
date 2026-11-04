@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 
 import {
   CourseBaseCourse,
+  CourseBasePageResponse,
   CourseBaseResponse,
   UpdateCourseBaseRequest,
 } from './course-base.models';
@@ -28,9 +29,34 @@ export class CourseBasesService {
    * @param institutionId institution that owns the subjects
    */
   listAll(institutionId: string): Observable<CourseBaseResponse[]> {
-    return this.http.get<CourseBaseResponse[]>(
+    return this.http
+      .get<CourseBasePageResponse>(
+        `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
+        { params: { include_inactive: true, page: 0, size: 100 }, context: skipErrorToast() },
+      )
+      .pipe(map(response => response.content ?? []));
+  }
+
+  /**
+   * Paginated subjects of the institution —
+   * GET /course-base/institution/{id}.
+   * @param institutionId institution that owns the subjects
+   * @param query pagination and filter options
+   */
+  listPage(
+    institutionId: string,
+    query: { page?: number; size?: number; includeInactive?: boolean } = {},
+  ): Observable<CourseBasePageResponse> {
+    return this.http.get<CourseBasePageResponse>(
       `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
-      { params: { include_inactive: true }, context: skipErrorToast() },
+      {
+        params: {
+          include_inactive: query.includeInactive ?? true,
+          page: query.page ?? 0,
+          size: query.size ?? 20,
+        },
+        context: skipErrorToast(),
+      },
     );
   }
 
