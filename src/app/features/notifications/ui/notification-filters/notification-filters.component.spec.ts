@@ -189,6 +189,26 @@ describe('NotificationFiltersComponent', () => {
     ]);
   });
 
+  it('opens "Hasta" on today without applying it, and keeps today out of the filters', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 3, 22, 30));
+    create('full');
+
+    expect((child(GenericInput, 0).componentInstance as GenericInput).value()).toBe('');
+    expect((child(GenericInput, 1).componentInstance as GenericInput).value()).toBe('2026-11-03');
+    expect(emitted).toEqual([]);
+
+    // "Desde" alone keeps the whole history up to now: today is not sent as the end.
+    fire(GenericInput, 'valueChange', '2026-10-01', 0);
+    expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: null }]);
+
+    // A "Desde" after the "Hasta" on screen is an inverted range, as with any other end.
+    fire(GenericInput, 'valueChange', '2026-11-10', 0);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
+    expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: null }]);
+  });
+
   it('allows filtering by only "to" date when "from" is empty', () => {
     create('full');
 
