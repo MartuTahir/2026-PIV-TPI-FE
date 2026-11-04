@@ -19399,6 +19399,9 @@
       "memberCountOne": "1 member",
       "addNoCount": "← Add",
       "removeNoCount": "Remove →",
+      "removeConfirmTitle": "Remove from group",
+      "removeConfirmBody": "The people you picked will no longer be in this group.",
+      "removeConfirmAction": "Remove",
       "inOtherGroup": "Already in: {{ groups }}",
       "selectAll": "All"
     },

@@ -19399,6 +19399,9 @@
       "memberCountOne": "1 integrante",
       "addNoCount": "← Añadir",
       "removeNoCount": "Quitar →",
+      "removeConfirmTitle": "Quitar del grupo",
+      "removeConfirmBody": "Las personas elegidas dejan de estar en este grupo.",
+      "removeConfirmAction": "Quitar",
       "inOtherGroup": "Ya en: {{ groups }}",
       "selectAll": "Todos"
     },
