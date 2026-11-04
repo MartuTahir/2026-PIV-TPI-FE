@@ -13170,8 +13170,7 @@
           "successToast": "O valor compartilhado de {{ key }} foi restaurado.",
           "requestErrorTitle": "Não foi possível restaurar o valor compartilhado",
           "forbidden": "Você não tem permissão para restaurar o valor compartilhado dos parâmetros.",
-          "noOverride": "Este parâmetro já usa o valor compartilhado: não há um valor próprio da organização para restaurar.",
-          "noOverrideTooltip": "O parâmetro já usa o valor compartilhado da plataforma"
+          "noOverride": "Este parâmetro já usa o valor compartilhado: não há um valor próprio da organização para restaurar."
         },
         "delete": {
           "actionLabel": "Excluir",

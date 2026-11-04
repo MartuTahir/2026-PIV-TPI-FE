@@ -13176,8 +13176,7 @@
           "successToast": "The shared value of {{ key }} was restored.",
           "requestErrorTitle": "Could not restore the shared value",
           "forbidden": "You do not have permission to restore the shared value of parameters.",
-          "noOverride": "This parameter already uses the shared value: there is no organization value to restore.",
-          "noOverrideTooltip": "The parameter is already using the shared platform value"
+          "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
         },
         "delete": {
           "actionLabel": "Delete",

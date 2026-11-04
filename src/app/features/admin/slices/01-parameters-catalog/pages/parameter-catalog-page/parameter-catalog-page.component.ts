@@ -212,7 +212,6 @@ export class ParameterCatalogPageComponent {
           return {
             ...item,
             disabled: true,
-            title: this.i18n.t('admin.backoffice.parameters.restore.noOverrideTooltip'),
           };
         }
       }

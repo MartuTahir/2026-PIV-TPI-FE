@@ -1739,6 +1739,99 @@ describe('ParameterCatalogPageComponent', () => {
     });
   });
 
+  describe('parameter restore and tab separation', () => {
+    it('shows delete action in course tab for organization-owned parameters', async () => {
+      // GIVEN
+      const orgParam: GlobalParameter = {
+        ...apiParameters[0],
+        key: 'PAR-99',
+        name: 'Custom Org Parameter',
+        parameterType: 'COURSE',
+        scope: 'ORGANIZATION',
+      };
+      await createFixture({ value: [orgParam] });
+
+      // WHEN
+      const row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-99');
+      const actions = fixture.componentInstance.rowMenuFor(row!);
+
+      // THEN
+      expect(actions.some(a => a.id === 'delete')).toBe(true);
+      expect(actions.some(a => a.id === 'restore')).toBe(false);
+    });
+
+    it('disables restore action in course tab when outside organization context', async () => {
+      // GIVEN
+      sessionOrganizationId.set(null);
+      await createFixture();
+
+      // WHEN
+      const row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
+      const actions = fixture.componentInstance.rowMenuFor(row!);
+      const restoreAction = actions.find(a => a.id === 'restore');
+
+      // THEN
+      expect(restoreAction).toBeDefined();
+      expect(restoreAction?.disabled).toBe(true);
+    });
+
+    it('resets status filter to ACTIVE when switching back to course tab', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.selectTab('system');
+      comp.setStatusFilter('ALL');
+      fixture.detectChanges();
+      expect(comp.statusFilter()).toBe('ALL');
+
+      // WHEN
+      comp.selectTab('course');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.statusFilter()).toBe('ACTIVE');
+    });
+
+    it('successfully confirms restore, calls deleteParameter, closes modal and reloads', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      const opened = comp.openRestoreConfirm('PAR-01');
+      expect(opened).toBe(true);
+      expect(comp.paramToRestore()?.key).toBe('PAR-01');
+
+      // WHEN
+      comp.confirmRestore();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(comp.paramToRestore()).toBeNull();
+      expect(comp.isRestoring()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('handles restore error 409 and presents noOverride error message', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 409, error: { message: 'Conflict' } }),
+      );
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.openRestoreConfirm('PAR-01');
+
+      // WHEN
+      comp.confirmRestore();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.isRestoring()).toBe(false);
+      expect(comp.paramToRestore()).not.toBeNull();
+      expect(comp.restoreError()).toBeTruthy();
+    });
+  });
+
   describe('parameter deletion', () => {
     it('opens confirm modal with parameter key when picking delete action on system tab', async () => {
       // GIVEN
