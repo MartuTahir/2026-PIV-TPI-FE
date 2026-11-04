@@ -147,7 +147,7 @@ import {
   ALL_CATEGORIES,
   CATEGORY_READ_ONLY_KEY,
   UNCATEGORIZED,
-  categoryLabels,
+  hasParent,
   categoryRows,
   isCategoryReadOnly,
 } from '../../data-access/item-category.models';
@@ -951,6 +951,8 @@ export class ComposeQuizPageComponent {
             size: this.bankPageSize(),
             q: this.bankSearch(),
             category: this.bankCategory(),
+            // The categories are the course's: the backend answers 404 to one of them without it.
+            cohortId: this.courseCohortId() ?? undefined,
           }),
         )
       : undefined,
@@ -1025,18 +1027,51 @@ export class ComposeQuizPageComponent {
     const categories = this.categoryService.categories.hasValue()
       ? this.categoryService.categories.value()
       : [];
-    const labels = categoryLabels(categories);
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      // The parent first and its subcategories under it, each naming its parent.
-      ...categoryRows(categories).map(({ category }) => ({
-        value: String(category.id),
-        label: labels.get(category.id) ?? category.name,
-      })),
+      // First level only: the subcategories of the one chosen have their own filter, as in the bank.
+      ...categoryRows(categories)
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({ value: String(category.id), label: category.name })),
     ];
   });
-  readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
+
+  /** The first-level category of the filter: the parent when a subcategory is chosen. */
+  private readonly filteredParentId = computed((): string | undefined => {
+    const selected = this.bankCategory();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    const category = categories.find(candidate => String(candidate.id) === selected);
+    return category && hasParent(category) ? String(category.parentId) : selected;
+  });
+
+  readonly selectedCategoryValue = computed(() => this.filteredParentId() ?? ALL_CATEGORIES);
+
+  /** Options of the subcategory filter: «Todas» and each subcategory of the category chosen; none if it has none. */
+  readonly subcategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const parent = this.filteredParentId();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    const children = categories
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.allSubs') },
+      ...children.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+
+  /** The subcategory chosen, or «Todas». */
+  readonly selectedSubcategoryValue = computed(() =>
+    this.bankCategory() !== this.filteredParentId()
+      ? (this.bankCategory() ?? ALL_CATEGORIES)
+      : ALL_CATEGORIES,
+  );
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore(), this.i18n.locale()));
@@ -1435,6 +1470,15 @@ export class ComposeQuizPageComponent {
   }
 
   /**
+   * HU110: filters the bank of the composer by one subcategory of the category chosen.
+   * @param value a subcategory id, or `ALL` to go back to the whole category
+   */
+  onSubcategoryChange(value: string): void {
+    this.bankCategory.set(value === ALL_CATEGORIES ? this.filteredParentId() : value);
+    this.bankPage.set(0);
+  }
+
+  /**
    * HU110 (extra): adds every question of the active filter that is not in the quiz yet, across
    * all its pages, not only the five on screen.
    */
@@ -1445,7 +1489,12 @@ export class ComposeQuizPageComponent {
     this.addAllFailed.set(false);
     this.cancelAddAll();
     this.addAllSubscription = this.bankService
-      .fetchAll({ type: this.bankType(), q: this.bankSearch(), category: this.bankCategory() })
+      .fetchAll({
+        type: this.bankType(),
+        q: this.bankSearch(),
+        category: this.bankCategory(),
+        cohortId: this.courseCohortId() ?? undefined,
+      })
       .subscribe({
         next: items => {
           this.addingAll.set(false);

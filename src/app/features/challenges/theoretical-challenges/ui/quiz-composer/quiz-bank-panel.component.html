@@ -68,6 +68,14 @@
     [value]="categoryValue()"
     (valueChange)="categoryChange.emit($event)"
   />
+  @if (subcategoryOptions().length > 0) {
+    <generic-select
+      [label]="'theoryBankUi.categories.subFilterLabel' | t"
+      [options]="subcategoryOptions()"
+      [value]="subcategoryValue()"
+      (valueChange)="subcategoryChange.emit($event)"
+    />
+  }
 </div>
 
 <div

@@ -274,6 +274,26 @@ describe('QuizBankPanelComponent', () => {
     expect(categoryChange).toHaveBeenCalledWith('7');
   });
 
+  it('HU110 - shows the subcategory filter only when the category chosen has subcategories', () => {
+    const subcategoryChange = vi.fn();
+    panel.subcategoryChange.subscribe(subcategoryChange);
+    expect(fixture.debugElement.queryAll(By.directive(GenericSelect)).length).toBe(2);
+
+    set('subcategoryOptions', [
+      { value: 'ALL', label: 'Todas las subcategorías' },
+      { value: '8', label: 'Teoría' },
+    ]);
+    set('subcategoryValue', 'ALL');
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+
+    expect(selects.length).toBe(3);
+    const subcategorySelect = selects[2].componentInstance as GenericSelect;
+    expect(subcategorySelect.label()).toBe('Subcategoría');
+    subcategorySelect.value.set('8');
+
+    expect(subcategoryChange).toHaveBeenCalledWith('8');
+  });
+
   it('shows the icon of the type in each row and no text of categories', () => {
     const type = element.querySelector('.bank-row .row-type');
 
