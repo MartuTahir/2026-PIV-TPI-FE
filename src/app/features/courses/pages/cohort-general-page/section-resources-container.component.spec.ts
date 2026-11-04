@@ -10,16 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
-import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
-import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import {
@@ -1053,8 +1050,9 @@ describe('SectionResourcesContainerComponent', () => {
       return TestBed.inject(ChallengeAttemptService);
     }
 
-    function catalogOf(type: ChallengeCatalog['type']): ChallengeCatalog {
-      return { id: 'challenge-boss', status: 'PUBLISHED', currentVersion: 1, type };
+    /** Answers the modality with the student-readable introduction endpoint. */
+    function readModality(): MockInstance<ChallengeIntroService['modality']> {
+      return vi.spyOn(TestBed.inject(ChallengeIntroService), 'modality');
     }
 
     /** The student left this exam's attempt while it was being created, so it opens directly. */
@@ -1067,7 +1065,7 @@ describe('SectionResourcesContainerComponent', () => {
     it('sends an exam without a pending attempt to its introduction, as an exam node', () => {
       const attempts = prepareBoss();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const read = vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge');
+      const read = readModality();
 
       fixture.componentInstance.openChallenge(bossNode);
 
@@ -1104,9 +1102,7 @@ describe('SectionResourcesContainerComponent', () => {
 
     it('marks the lives only once a pending exam attempt is really entered', () => {
       const attempts = pendingBoss();
-      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
-        of(catalogOf('THEORETICAL')),
-      );
+      readModality().mockReturnValue(of('THEORETICAL' as const));
       const mark = vi.spyOn(TestBed.inject(LivesNoticeService), 'markAttemptOpened');
 
       fixture.componentInstance.openChallenge(bossNode);
@@ -1121,9 +1117,7 @@ describe('SectionResourcesContainerComponent', () => {
 
     it('opens a pending theoretical exam with the theoretical screen', () => {
       const attempts = pendingBoss();
-      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
-        of(catalogOf('THEORETICAL')),
-      );
+      readModality().mockReturnValue(of('THEORETICAL' as const));
 
       fixture.componentInstance.openChallenge(bossNode);
 
@@ -1134,13 +1128,11 @@ describe('SectionResourcesContainerComponent', () => {
 
     it('opens a pending practical exam with the practical screen, not the theoretical one', () => {
       const attempts = pendingBoss();
-      const read = vi
-        .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
-        .mockReturnValue(of(catalogOf('PRACTICAL')));
+      const read = readModality().mockReturnValue(of('PRACTICAL' as const));
 
       fixture.componentInstance.openChallenge(bossNode);
 
-      expect(read).toHaveBeenCalledWith('challenge-boss', expect.anything());
+      expect(read).toHaveBeenCalledWith('cohort-1', 'challenge-boss');
       expect(attempts.open).toHaveBeenCalledWith(
         expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
       );
@@ -1150,9 +1142,7 @@ describe('SectionResourcesContainerComponent', () => {
       const attempts = pendingBoss();
       const toast = TestBed.inject(ToastService);
       const warn = vi.spyOn(toast, 'error');
-      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
-        throwError(() => new Error('403')),
-      );
+      readModality().mockReturnValue(throwError(() => new Error('403')));
 
       fixture.componentInstance.openChallenge(bossNode);
 

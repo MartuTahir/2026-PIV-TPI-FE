@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   DestroyRef,
@@ -24,13 +23,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
+import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -57,7 +56,6 @@ import {
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
@@ -158,7 +156,7 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
-  private readonly challenges = inject(ChallengesService);
+  private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
@@ -653,16 +651,15 @@ export class SectionResourcesContainerComponent {
       open(node.type);
       return;
     }
-    this.challenges
-      .getChallenge(node.challengeId!, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
-      .subscribe({
-        next: challenge =>
-          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-        error: error => {
-          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
-          this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
-        },
-      });
+    // A student may read the introduction, not the staff catalog: the catalog lookup answers 403.
+    this.challengeIntro.modality(courseId, node.challengeId!).subscribe({
+      next: modality =>
+        open(modality === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+      error: error => {
+        this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
+        this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
+      },
+    });
   }
 
   /**
