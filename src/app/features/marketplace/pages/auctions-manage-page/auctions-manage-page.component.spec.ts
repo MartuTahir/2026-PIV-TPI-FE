@@ -396,6 +396,20 @@ describe('AuctionsManagePageComponent', () => {
     await rendered();
   });
 
+  it('reads the course total from the "Todas" mode count, not from a request of its own', async () => {
+    await render();
+    // The list, 6 state-group counts and 3 mode counts: each /manage call also costs a staff check.
+    const requests = http.match(r => r.url === `${BASE}/manage`);
+    expect(requests.length).toBe(10);
+    for (const request of requests) {
+      request.flush({
+        content: [],
+        page: { size: 1, number: 0, total_elements: 0, total_pages: 0 },
+      });
+    }
+    await rendered();
+  });
+
   it('sends the state group, bidding mode and lot name to the server', async () => {
     await render();
     await answer();

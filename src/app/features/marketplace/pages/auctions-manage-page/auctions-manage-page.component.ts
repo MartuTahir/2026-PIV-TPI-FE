@@ -293,7 +293,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                   [total]="total()"
                   [pageSize]="pageSize"
                   [pageSizeOptions]="[]"
-                  [page]="page()"
+                  [page]="requestedPage()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
                   [navLabel]="'common.pagination.nav' | t"
@@ -450,8 +450,6 @@ export class AuctionsManagePageComponent {
   /** Kept while the next page loads, so the list does not flash to skeletons. */
   private readonly loaded = lastLoaded(this.list, this.courseId);
 
-  /** Every auction of the course, whatever the filters: tells "no auctions yet" from "no match". */
-  private readonly courseTotal = this.service.manageList(this.course, { size: () => 1 });
   /** Auctions of each state group in the chosen mode: a page-of-one request per option. */
   private readonly statusTotalRequests = (['ALL', ...AUCTION_STATUS_GROUPS] as const).map(value =>
     this.service.manageList(this.course, {
@@ -471,6 +469,11 @@ export class AuctionsManagePageComponent {
       size: () => 1,
     }),
   );
+  /**
+   * Every auction of the course, whatever the filters: tells "no auctions yet" from "no match".
+   * The "Todas" mode count asks exactly that, so it is reused instead of a request of its own.
+   */
+  private readonly courseTotal = this.modeTotals[0];
 
   readonly forbidden = computed(
     () =>
@@ -551,8 +554,6 @@ export class AuctionsManagePageComponent {
       toAuctionCardView(this.i18n, this.format, auction),
     );
   });
-
-  readonly page = computed(() => this.requestedPage());
 
   constructor() {
     clampToLastPage(
@@ -639,7 +640,6 @@ export class AuctionsManagePageComponent {
 
   reloadAll(): void {
     this.list.reload();
-    this.courseTotal.reload();
     this.statusTotalRequests.forEach(total => total.reload());
     this.modeTotals.forEach(total => total.reload());
   }
