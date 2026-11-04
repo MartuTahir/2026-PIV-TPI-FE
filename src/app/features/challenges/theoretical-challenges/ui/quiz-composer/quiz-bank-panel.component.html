@@ -157,7 +157,7 @@
           @if (row.previewOpen) {
             <div class="row-preview" [id]="'bank-preview-' + row.summary.itemVersionId">
               @if (row.previewLoading) {
-                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
               } @else if (row.previewError) {
                 <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
               } @else if (row.preview; as item) {

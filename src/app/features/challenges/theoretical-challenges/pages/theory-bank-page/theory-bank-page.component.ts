@@ -518,7 +518,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.preview.studentView' | t }}
             </h3>
             @if (preview.isLoading()) {
-              <generic-spinner [label]="'theoryBankUi.preview.loading' | t" />
+              <generic-spinner size="sm" [label]="'theoryBankUi.preview.loading' | t" />
             } @else if (preview.error()) {
               <generic-callout tone="danger" [title]="'theoryBankUi.preview.failed' | t">
                 <generic-button variant="ghost" size="sm" (click)="preview.reload()">

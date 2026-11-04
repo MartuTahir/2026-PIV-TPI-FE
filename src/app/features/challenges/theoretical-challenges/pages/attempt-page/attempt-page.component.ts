@@ -45,7 +45,6 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -246,7 +245,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericModal,
     GenericSegmented,
     GenericPageLoading,
-    GenericSpinner,
     GenericTooltip,
     OverlayFocusDirective,
     PresentationModePickerComponent,
@@ -407,16 +405,20 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <ng-template #deliveryStatus>
         @if (delivering()) {
           <div class="delivery-status">
+            <generic-page-loading
+              [title]="
+                (waitingForItems()
+                  ? 'theoretical.attempt.sent.waitingItems'
+                  : 'theoretical.attempt.sent.sending'
+                ) | t
+              "
+              [level]="2"
+              [loading]="delivery() !== 'sent'"
+            />
             <div class="delivery-status-message" role="status">
               @if (delivery() === 'sent') {
                 <app-sent-check size="4rem" />
                 <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
-              } @else if (waitingForItems()) {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.waitingItems' | t" />
-                <p>{{ 'theoretical.attempt.sent.waitingItems' | t }}</p>
-              } @else {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.sending' | t" />
-                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
               }
             </div>
             @if (waitingForItems()) {
