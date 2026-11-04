@@ -557,7 +557,7 @@ describe('CourseImportOrchestrator', () => {
     expect(last.phase).toBe('incomplete');
   });
 
-  it('marks a conflicting Idempotency-Key as failed with the idempotency code', () => {
+  it('reports a 409 on the first attempt of a theory step as a failed step, not a conflict', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {
       if (
@@ -573,17 +573,47 @@ describe('CourseImportOrchestrator', () => {
     expect(bodyOf(stepPath('challenge:d1'))).toEqual({
       service: 'engine',
       status: 'FAILED',
-      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+      errorCode: 'COURSE_IMPORT_STEP_FAILED',
     });
     expect(statusOf(lastOf(states), 'challenge:d1')).toMatchObject({
       status: 'failed',
-      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+      errorCode: 'COURSE_IMPORT_STEP_FAILED',
     });
   });
 
-  it('records a practical create refused with 409 as failed with the idempotency code', () => {
+  it('reports a 409 on the first practical attempt as an invalid practical, with the backend detail', () => {
+    const detail = 'stack differs: expected SPRING_BOOT';
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
+        return refused(409, { code: 'COMPOSITION_CONFLICT', detail });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('practical:p1'))).toEqual({
+      service: 'practical',
+      status: 'FAILED',
+      errorCode: 'COURSE_IMPORT_PRACTICAL_INVALID',
+    });
+    expect(statusOf(lastOf(states), 'practical:p1')).toMatchObject({
+      status: 'failed',
+      errorCode: 'COURSE_IMPORT_PRACTICAL_INVALID',
+      errorDetail: detail,
+    });
+  });
+
+  it('reports a 409 on a practical an earlier run already sent as an idempotency conflict', () => {
+    const states = collect(orchestrator.resume(IMPORT_ID));
+    serve(request => {
+      if (request.method === 'GET' && pathOf(request) === PREFIX) {
+        const steps = pendingSteps(buildExpectedSteps(FULL_DOC)).map(record =>
+          record.stepKey === 'practical:p1'
+            ? { ...record, status: 'FAILED' as const, errorCode: 'COURSE_IMPORT_UNEXPECTED' }
+            : record,
+        );
+        return ok(importResponse(steps, { payload: createRequestFor(FULL_DOC).payload }));
+      }
       if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
         return refused(409, { code: 'COMPOSITION_CONFLICT' });
       }
@@ -601,7 +631,7 @@ describe('CourseImportOrchestrator', () => {
     });
   });
 
-  it('reports a GitHub material sent again with another body as an idempotency conflict', () => {
+  it('reports a 409 on the first attempt of a GitHub material as a failed step', () => {
     const states = collect(orchestrator.start(createRequestFor(MATERIAL_DOC)));
     serve(request => {
       if (request.method === 'POST' && pathOf(request).endsWith('/contents')) {
@@ -612,7 +642,7 @@ describe('CourseImportOrchestrator', () => {
 
     expect(statusOf(lastOf(states), 'github:g1')).toMatchObject({
       status: 'failed',
-      errorCode: 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT',
+      errorCode: 'COURSE_IMPORT_STEP_FAILED',
     });
   });
 

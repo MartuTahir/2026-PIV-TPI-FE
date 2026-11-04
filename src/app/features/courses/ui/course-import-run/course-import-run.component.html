@@ -153,6 +153,11 @@
                   @if (item.message) {
                     <p class="element-message">{{ item.message }}</p>
                   }
+                  @if (item.detail) {
+                    <p class="element-detail">
+                      {{ 'courses.import.run.detailLabel' | t }}: {{ item.detail }}
+                    </p>
+                  }
                   @if (item.code) {
                     <p class="element-code">
                       {{ 'courses.import.run.codeLabel' | t }}:

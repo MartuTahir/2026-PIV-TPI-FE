@@ -347,4 +347,31 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('Escribí los tests del práctico');
     expect(textOf()).toContain('COURSE_IMPORT_PRACTICAL_PROVISIONING');
   });
+
+  it('shows the backend detail of an invalid practical as plain text, with its action', () => {
+    render({ submission: SUBMISSION });
+    const detail = '<b>stack</b> differs';
+
+    orchestrator.current.next(
+      stateOf('incomplete', [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+        {
+          stepKey: 'practical:p1',
+          ref: 'p1',
+          kind: 'practical',
+          status: 'failed',
+          errorCode: 'COURSE_IMPORT_PRACTICAL_INVALID',
+          errorDetail: detail,
+        },
+      ]),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const line = (fixture.nativeElement as HTMLElement).querySelector('.element-detail');
+    expect(line?.textContent).toContain(detail);
+    expect(line?.querySelector('b')).toBeNull();
+    expect(textOf()).toContain('courses.import.run.detailLabel');
+    expect(textOf()).toContain('courses.import.run.actions.practicalInvalid');
+  });
 });

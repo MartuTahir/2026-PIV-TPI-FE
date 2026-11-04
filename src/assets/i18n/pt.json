@@ -515,6 +515,7 @@
       "COURSE_IMPORT_STEP_RECORD_FAILED": "Não foi possível registrar o andamento de uma etapa. Tente de novo para continuar dali.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Esta etapa já foi enviada com outros dados. Verifique o elemento no curso antes de tentar de novo.",
       "COURSE_IMPORT_STEP_FAILED": "A etapa não pôde ser concluída. Verifique os dados do documento e tente de novo.",
+      "COURSE_IMPORT_PRACTICAL_INVALID": "O desafio prático não é válido para essa combinação de linguagem, frontend ou stack. Verifique esses campos no JSON.",
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "Não foi possível criar o repositório porque falta o material ou a seção. Crie o repositório pelo curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "O desafio não foi posicionado no roadmap. Posicione-o pelo editor do roadmap do curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
@@ -17048,6 +17049,7 @@
         },
         "blockedMessage": "Não foi criado porque depende de um elemento que falhou ou ainda está pendente.",
         "unknownError": "Aconteceu algo inesperado. Tente de novo ou verifique o elemento no curso.",
+        "detailLabel": "Detalhe do servidor",
         "codeLabel": "Código",
         "actionLabel": "O que fazer",
         "actions": {
@@ -17055,7 +17057,8 @@
           "github": "Crie o repositório pela seção do curso.",
           "roadmap": "Posicione o desafio no roadmap pelo editor do curso.",
           "blocked": "Resolvido quando o elemento do qual depende for criado.",
-          "retry": "Tente a importação de novo para concluir esta etapa."
+          "retry": "Tente a importação de novo para concluir esta etapa.",
+          "practicalInvalid": "Corrija a linguagem, o frontend ou o stack do prático no JSON e importe-o de novo."
         },
         "goToCourse": "Ir para o curso",
         "leaveTitle": "Fechar a importação?",

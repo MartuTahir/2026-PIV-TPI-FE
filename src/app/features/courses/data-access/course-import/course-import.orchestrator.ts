@@ -20,7 +20,7 @@ import {
   timer,
 } from 'rxjs';
 
-import { errorCode, errorStatus } from '../../../../core/http';
+import { errorCode, errorDetail, errorStatus } from '../../../../core/http';
 import { snakeToCamel } from '../../../../core/utils/case-converter.util';
 import type {
   BackendRoadmapResponse,
@@ -85,6 +85,8 @@ export interface CourseImportElementState {
   readonly resourceId?: string;
   /** `COURSE_IMPORT_*` code of a pending or failed element. */
   readonly errorCode?: string;
+  /** Untranslated detail the backend gave for the refusal, shown as plain text. */
+  readonly errorDetail?: string;
 }
 
 /**
@@ -123,6 +125,7 @@ export type CourseImportChange =
       readonly status: CourseImportElementStatus;
       readonly resourceId?: string;
       readonly errorCode?: string;
+      readonly errorDetail?: string;
     }
   | {
       readonly kind: 'phase';
@@ -250,6 +253,7 @@ function applyElementChange(
     status: change.status,
     ...(resourceId !== undefined ? { resourceId } : {}),
     ...(change.errorCode !== undefined ? { errorCode: change.errorCode } : {}),
+    ...(change.errorDetail !== undefined ? { errorDetail: change.errorDetail } : {}),
   };
 }
 
@@ -258,6 +262,7 @@ function elementChange(
   status: CourseImportElementStatus,
   resourceId?: string,
   errorCode?: string,
+  errorDetail?: string,
 ): CourseImportChange {
   return {
     kind: 'element',
@@ -265,6 +270,7 @@ function elementChange(
     status,
     ...(resourceId !== undefined ? { resourceId } : {}),
     ...(errorCode !== undefined ? { errorCode } : {}),
+    ...(errorDetail !== undefined ? { errorDetail } : {}),
   };
 }
 
@@ -391,6 +397,11 @@ interface RunContext {
   readonly challenges: readonly PlannedChallenge[];
   /** Step keys recorded as done, in this run or an earlier one. */
   readonly done: Set<string>;
+  /**
+   * Step keys an earlier run already sent: recorded FAILED, or PENDING with a code. Courses creates
+   * every step PENDING without a code, so PENDING without one was never attempted.
+   */
+  readonly attempted: Set<string>;
   /** Challenge ref -> Motor challenge id. */
   readonly challengeIds: Map<string, string>;
   /** Question ref -> item version id, as the composition needs it. */
@@ -800,8 +811,11 @@ export class CourseImportOrchestrator {
   /**
    * Runs one remote step: marks it running, makes the call, records the outcome in Courses (for the
    * steps Courses records), and reports the element. A refusal is recorded as PENDING or FAILED with
-   * its code; a 409 (a replay that does not match what was stored) is always FAILED with
-   * COURSE_IMPORT_IDEMPOTENCY_CONFLICT, the practical create included.
+   * its code, and the backend detail is kept for the report. A 409 is always FAILED, and its code
+   * depends on whether an earlier run already sent the step: on a replay it is a body that does not
+   * match what was stored (COURSE_IMPORT_IDEMPOTENCY_CONFLICT); on a first attempt it is a validation
+   * refusal, as Practical answers an invalid composition (COURSE_IMPORT_PRACTICAL_INVALID for a
+   * practical, COURSE_IMPORT_STEP_FAILED for any other step).
    */
   private runStep<T>(ctx: RunContext, spec: StepSpec<T>): Observable<CourseImportChange> {
     const { stepKey } = spec;
@@ -821,11 +835,11 @@ export class CourseImportOrchestrator {
               elementChange(stepKey, 'done', resourceId),
             );
           }
-          // A 409 is a replay that does not match what was stored (same key or same challenge id).
           const conflict = errorStatus(result.error) === 409;
           const failed = conflict || spec.failure.status === 'failed';
-          const code = conflict ? 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT' : spec.failure.code;
-          return this.settle(ctx, spec, failed ? 'failed' : 'pending', code);
+          const code = conflict ? conflictCode(ctx, spec) : spec.failure.code;
+          const detail = errorDetail(result.error) ?? undefined;
+          return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
         }),
       ),
     );
@@ -840,6 +854,7 @@ export class CourseImportOrchestrator {
     step: StepRef,
     status: 'pending' | 'failed' | 'blocked',
     errorCode: string,
+    errorDetail?: string,
   ): Observable<CourseImportChange> {
     const wire: CourseImportStepStatus = status === 'pending' ? 'PENDING' : 'FAILED';
     // A blocked element says why in the report through its own text, not through the code.
@@ -848,7 +863,7 @@ export class CourseImportOrchestrator {
       ctx,
       step,
       { status: wire, errorCode },
-      elementChange(step.stepKey, status, undefined, shownCode),
+      elementChange(step.stepKey, status, undefined, shownCode, errorDetail),
     );
   }
 
@@ -916,6 +931,17 @@ interface StepSpec<T> extends StepRef {
   readonly resourceOf?: (value: T) => string | undefined;
 }
 
+/**
+ * Code of a 409. Practical answers COMPOSITION_CONFLICT both to a replay with a different body and
+ * to an invalid composition, so only a step an earlier run already sent is an idempotency conflict.
+ */
+function conflictCode(ctx: RunContext, step: StepRef): string {
+  if (ctx.attempted.has(step.stepKey)) return 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT';
+  return step.kind === 'practical'
+    ? 'COURSE_IMPORT_PRACTICAL_INVALID'
+    : 'COURSE_IMPORT_STEP_FAILED';
+}
+
 /** Whether every step Courses expects is done in this run or in an earlier one. */
 function allDone(ctx: RunContext): boolean {
   return ctx.plan.filter(isExpectedStep).every(step => ctx.done.has(step.stepKey));
@@ -944,6 +970,13 @@ function contextOf(
 ): RunContext {
   const done = new Set(
     response.steps.filter(record => record.status === 'COMPLETED').map(record => record.stepKey),
+  );
+  const attempted = new Set(
+    response.steps
+      .filter(
+        record => record.status === 'FAILED' || (record.status === 'PENDING' && !!record.errorCode),
+      )
+      .map(record => record.stepKey),
   );
   const challengeIds = new Map<string, string>();
   const itemVersionIds = new Map<string, number>();
@@ -976,6 +1009,7 @@ function contextOf(
     materials,
     challenges,
     done,
+    attempted,
     challengeIds,
     itemVersionIds,
     roadmapSections: new Map<string, string>(),

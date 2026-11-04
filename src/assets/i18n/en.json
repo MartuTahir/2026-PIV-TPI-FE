@@ -515,6 +515,7 @@
       "COURSE_IMPORT_STEP_RECORD_FAILED": "The progress of a step could not be recorded. Retry to continue from there.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "This step was already sent with different data. Check the element in the course before retrying.",
       "COURSE_IMPORT_STEP_FAILED": "The step could not be completed. Check the document data and try again.",
+      "COURSE_IMPORT_PRACTICAL_INVALID": "The practical challenge is not valid for that combination of language, frontend or stack. Check those fields in the JSON.",
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
@@ -17048,6 +17049,7 @@
         },
         "blockedMessage": "Not created because it depends on an element that failed or is still pending.",
         "unknownError": "Something unexpected happened. Retry or check the element in the course.",
+        "detailLabel": "Server detail",
         "codeLabel": "Code",
         "actionLabel": "What to do",
         "actions": {
@@ -17055,7 +17057,8 @@
           "github": "Create the repository from the course section.",
           "roadmap": "Place the challenge in the roadmap from the course editor.",
           "blocked": "Resolved when the element it depends on is created.",
-          "retry": "Retry the import to complete this step."
+          "retry": "Retry the import to complete this step.",
+          "practicalInvalid": "Fix the language, frontend or stack of the practical in the JSON and import it again."
         },
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",

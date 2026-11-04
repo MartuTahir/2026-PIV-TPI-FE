@@ -37,6 +37,7 @@
 
 .hint,
 .element-message,
+.element-detail,
 .element-code,
 .element-action,
 .element-status {
@@ -88,6 +89,7 @@
 }
 
 .element-message,
+.element-detail,
 .element-code,
 .element-action {
   overflow-wrap: anywhere;

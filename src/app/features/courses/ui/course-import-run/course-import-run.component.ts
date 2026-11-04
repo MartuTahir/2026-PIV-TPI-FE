@@ -92,7 +92,7 @@ const STATUS_TONE: Readonly<Record<CourseImportElementStatus, GenericStatusTone 
 };
 
 /** Suggested action per kind of element, as keys under `courses.import.run.actions`. */
-type ActionKey = 'practical' | 'github' | 'roadmap' | 'blocked' | 'retry';
+type ActionKey = 'practical' | 'practicalInvalid' | 'github' | 'roadmap' | 'blocked' | 'retry';
 
 /** One element of the report, with its texts already resolved. */
 interface ElementView {
@@ -107,6 +107,8 @@ interface ElementView {
   readonly tone: GenericStatusTone | 'neutral';
   readonly code: string;
   readonly message: string;
+  /** Untranslated backend detail, shown as plain text under the message; empty when none. */
+  readonly detail: string;
   readonly action: string;
 }
 
@@ -451,6 +453,7 @@ export class CourseImportRunComponent implements OnInit {
       tone: STATUS_TONE[element.status],
       code: element.errorCode ?? '',
       message: this.messageOfElement(element),
+      detail: element.status === 'blocked' ? '' : (element.errorDetail ?? ''),
       action: this.actionOf(element),
     };
   }
@@ -493,6 +496,7 @@ export class CourseImportRunComponent implements OnInit {
 /** Suggested action of an element that is not done, by the kind of work it is. */
 function actionKeyOf(element: CourseImportElementState): ActionKey {
   if (element.status === 'blocked') return 'blocked';
+  if (element.errorCode === 'COURSE_IMPORT_PRACTICAL_INVALID') return 'practicalInvalid';
   if (element.kind === 'practical') return 'practical';
   if (element.kind === 'github') return 'github';
   if (element.kind === 'roadmap-node' || element.kind === 'roadmap-sync') return 'roadmap';
