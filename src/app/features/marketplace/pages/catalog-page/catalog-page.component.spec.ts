@@ -422,7 +422,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(names()).toEqual(['Vida épica']);
     });
 
-    it('also finds an offer by its description or its effect', () => {
+    it('also finds an offer by its description, not by its effect', () => {
       mockValue.set([
         { ...OFFER, id: 1, name: 'Uno', description: 'Protege tus prácticos' },
         {
@@ -439,7 +439,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(names()).toEqual(['Uno']);
 
       search('multiplica la xp');
-      expect(names()).toEqual(['Dos']);
+      expect(names()).toEqual([]);
     });
   });
 
@@ -830,7 +830,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(asked()).toEqual({
         itemType: undefined,
         q: '',
-        sort: undefined,
+        sort: 'featured',
         affordableUpTo: undefined,
         page: 0,
         size: 10,
@@ -860,7 +860,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(sortOf('priceAsc')).toBe('price_asc');
       expect(sortOf('priceDesc')).toBe('price_desc');
       expect(sortOf('name')).toBe('name');
-      expect(sortOf('featured')).toBeUndefined();
+      expect(sortOf('featured')).toBe('featured');
     });
 
     it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {

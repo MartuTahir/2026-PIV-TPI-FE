@@ -161,9 +161,9 @@ function showcaseLayout(width: number, height: number): { cols: number; rows: nu
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
 const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
 
-/** The order the server applies for each sort of the menu; `featured` is its own order. */
+/** The order the server applies for each sort of the menu; `featured` is most purchased first. */
 const SORT_PARAM: Record<string, StorefrontSort | undefined> = {
-  featured: undefined,
+  featured: 'featured',
   priceAsc: 'price_asc',
   priceDesc: 'price_desc',
   name: 'name',
