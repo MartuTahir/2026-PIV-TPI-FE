@@ -140,6 +140,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        nodeId: 'n-1',
         exam: false,
         nodeEffects: undefined,
         itemsAllowed: undefined,
@@ -149,6 +150,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [shield],
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
@@ -262,6 +264,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: null,
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
       expect(service.entryConfirmationItems()).toBeNull();
     });
@@ -270,6 +273,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open({ ...command, isExam: true });
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        nodeId: 'n-1',
         exam: true,
         nodeEffects: undefined,
         itemsAllowed: undefined,
@@ -282,6 +286,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open({ ...command, allowedItemEffects: ['BOOST_XP'] });
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        nodeId: 'n-1',
         exam: false,
         nodeEffects: ['BOOST_XP'],
         itemsAllowed: undefined,
@@ -339,7 +344,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-      reading.next({ items: [], blocked: [], acceptsItems: true });
+      reading.next({ items: [], blocked: [], acceptsItems: true, exact: false });
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
@@ -348,6 +353,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [],
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
     });
 
@@ -372,7 +378,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
 
       service.cancelEntry();
-      reading.next({ items: [shield], blocked: [], acceptsItems: true });
+      reading.next({ items: [shield], blocked: [], acceptsItems: true, exact: false });
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -389,6 +395,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [],
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
