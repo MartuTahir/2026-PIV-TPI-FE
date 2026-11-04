@@ -174,6 +174,11 @@ interface EvaluatorFailure {
         />
       }
 
+      <generic-page-loading
+        [title]="'rubricAuthoring.loading' | t"
+        [level]="2"
+        [loading]="rubricPending()"
+      />
       @if (planMode) {
         <!-- The hybrid plan holds both kinds of evaluation: there is no evaluator to choose. -->
         <app-grading-plan-tab
@@ -183,10 +188,12 @@ interface EvaluatorFailure {
           [challengeType]="challengeType()"
         />
       } @else if (aiPending() || evaluatorLoading()) {
-        <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
-        <div class="rubric-loading" aria-live="polite">
+        <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. While
+             the evaluator is read, the spinner of the switch above says so; this one only covers
+             the moment before the challenge tells whether it grades with AI, when there is no switch. -->
+        @if (aiPending()) {
           <generic-spinner size="sm" [label]="'llmGradingRubric.evaluator.loading' | t" />
-        </div>
+        }
       } @else if (evaluatorUnknown()) {
         <!-- The evaluator could not be read: the callout above offers to try again. -->
       } @else if (showLlm()) {
@@ -258,12 +265,6 @@ interface EvaluatorFailure {
             {{ 'rubricAuthoring.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else {
-        <generic-page-loading
-          [title]="'rubricAuthoring.loading' | t"
-          [level]="2"
-          [loading]="true"
-        />
       }
 
       @if (!planMode && aiEnabled()) {
@@ -322,13 +323,6 @@ interface EvaluatorFailure {
     .cost-list {
       margin: 0;
       padding-left: 1.1rem;
-    }
-
-    .rubric-loading {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      color: var(--tpi-text-secondary);
     }
 
     .saved-rubric h3 {
@@ -552,6 +546,22 @@ export class RubricAuthoringTabComponent {
   );
   readonly hasError = computed(
     () => !!this.service.document.error() || !!this.service.catalog.error(),
+  );
+  /**
+   * The rubric is still on its way: none of the branches of the template applies yet. It mirrors
+   * that chain, so the page loading can stay mounted outside it.
+   */
+  readonly rubricPending = computed(
+    () =>
+      !this.planMode &&
+      !this.aiPending() &&
+      !this.evaluatorLoading() &&
+      !this.evaluatorUnknown() &&
+      !this.showLlm() &&
+      !this.isReady() &&
+      !this.languageReadOnly() &&
+      !this.languageCatalog.failed() &&
+      !this.hasError(),
   );
   readonly isLoading = computed(
     () =>

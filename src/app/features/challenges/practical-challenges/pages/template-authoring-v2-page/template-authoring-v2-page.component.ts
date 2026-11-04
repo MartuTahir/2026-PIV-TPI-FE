@@ -785,10 +785,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           <generic-page-loading
             [title]="'practicalAuthoringV2.loading' | t"
             [level]="2"
-            [loading]="filesResource.isLoading()"
+            [loading]="filesPending()"
           />
           @if (filesResource.isLoading()) {
-            <!-- The page loading above covers the first load. -->
+            <!-- The page loading above covers the load, and the wait for the files below. -->
           } @else if (service.challenge.error() || filesResource.error()) {
             <generic-callout
               class="state"
@@ -800,12 +800,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 {{ 'practicalAuthoringV2.retry' | t }}
               </generic-button>
             </generic-callout>
-          } @else if (!filesResource.hasValue()) {
-            <generic-page-loading
-              [title]="'practicalAuthoringV2.loading' | t"
-              [level]="2"
-              [loading]="true"
-            />
           } @else if (filesResource.hasValue()) {
             <section
               class="editor-layout"
@@ -1588,6 +1582,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly provisioning = inject(ChallengeProvisioningPoller);
   private readonly destroyRef = inject(DestroyRef);
   readonly filesResource = this.service.templateFiles;
+  /** The files are on their way, or not asked for yet while nothing failed. */
+  readonly filesPending = computed(
+    () =>
+      this.filesResource.isLoading() ||
+      (!this.service.challenge.error() &&
+        !this.filesResource.error() &&
+        !this.filesResource.hasValue()),
+  );
   readonly activeTab = signal<AuthoringTab>('content');
   /**
    * The tab the tab bar shows. It follows the clicks and the active tab.
