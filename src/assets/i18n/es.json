@@ -11531,7 +11531,23 @@
         "server": "El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.",
         "generic": "No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes."
       },
-      "rowActionsAria": "Acciones para {{ name }}"
+      "rowActionsAria": "Acciones para {{ name }}",
+      "loading": "Cargando usuarios…",
+      "sort": {
+        "label": "Ordenar por",
+        "options": {
+          "createdAtDesc": "Alta: más recientes primero",
+          "createdAtAsc": "Alta: más antiguas primero",
+          "nameAsc": "Usuario: de la A a la Z",
+          "nameDesc": "Usuario: de la Z a la A",
+          "emailAsc": "Email: de la A a la Z",
+          "emailDesc": "Email: de la Z a la A",
+          "roleAsc": "Rol: de Alumno a Administrador",
+          "roleDesc": "Rol: de Administrador a Alumno",
+          "statusAsc": "Estado: de Activo a Desactivado",
+          "statusDesc": "Estado: de Desactivado a Activo"
+        }
+      }
     },
     "whitelist": {
       "title": "Solicitudes de acceso",

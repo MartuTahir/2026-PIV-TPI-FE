@@ -11531,7 +11531,23 @@
         "server": "The server could not process the request. Please try again in a few moments.",
         "generic": "We could not load the users. If your internet connection works, try again in a few moments."
       },
-      "rowActionsAria": "Actions for {{ name }}"
+      "rowActionsAria": "Actions for {{ name }}",
+      "loading": "Loading users…",
+      "sort": {
+        "label": "Sort by",
+        "options": {
+          "createdAtDesc": "Created: newest first",
+          "createdAtAsc": "Created: oldest first",
+          "nameAsc": "User: A to Z",
+          "nameDesc": "User: Z to A",
+          "emailAsc": "Email: A to Z",
+          "emailDesc": "Email: Z to A",
+          "roleAsc": "Role: Student to Administrator",
+          "roleDesc": "Role: Administrator to Student",
+          "statusAsc": "Status: Active to Deactivated",
+          "statusDesc": "Status: Deactivated to Active"
+        }
+      }
     },
     "whitelist": {
       "title": "Access requests",

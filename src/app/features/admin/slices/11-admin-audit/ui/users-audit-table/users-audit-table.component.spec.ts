@@ -108,22 +108,24 @@ describe('UsersAuditTableComponent', () => {
     expect(requested).toEqual([ROLE_CHANGE.rowId]);
   });
 
-  it('everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
+  it('noColumn_isSortable_sinceTheTableHoldsOnlyOneServerPage', () => {
     // GIVEN / WHEN
-    render([ROLE_CHANGE]);
+    const element = render([ROLE_CHANGE]);
 
     // THEN
     const sortable = fixture.componentInstance
       .columns()
       .map(column => [column.key, !!column.sortable]);
     expect(sortable).toEqual([
-      ['changedAt', true],
-      ['actor', true],
-      ['action', true],
-      ['kind', true],
-      ['subject', true],
+      ['changedAt', false],
+      ['actor', false],
+      ['action', false],
+      ['kind', false],
+      ['subject', false],
       ['actions', false],
     ]);
+    expect(element.querySelectorAll('thead th button').length).toBe(0);
+    expect(element.querySelectorAll('thead th[aria-sort]').length).toBe(0);
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
