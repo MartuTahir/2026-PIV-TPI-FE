@@ -11168,6 +11168,20 @@
         "passives": "Passives",
         "detractors": "Detractors"
       },
+      "comments": {
+        "title": "Comments",
+        "notice": "Comments are anonymous, but the texts can identify who wrote them. They are shown in random order and without a date.",
+        "loading": "Loading comments…",
+        "empty": {
+          "title": "No comments yet",
+          "description": "Comments appear once the survey closes and enough students answered it."
+        },
+        "error": "The comments could not be loaded. Check your connection.",
+        "moreError": "More comments could not be loaded.",
+        "loadMore": "Load more comments",
+        "loadedMore": "New comments loaded: {{ count }}. Total shown: {{ total }}.",
+        "truncated": "There are more comments than can be read: only the 1000 most recent are shown."
+      },
       "empty": {
         "title": "No KPIs",
         "description": "There are no satisfaction metrics to show yet."
@@ -11913,6 +11927,14 @@
         "shareSourceLink": "See detail by feature",
         "otherDomains": "Other",
         "viewCards": "Cards",
+        "pagination": {
+          "noun": "features",
+          "nav": "Feature navigation",
+          "previous": "Previous page",
+          "next": "Next page",
+          "showing": "Showing",
+          "of": "of"
+        },
         "viewList": "List",
         "viewMode": "View mode",
         "filterFrom": "From",
@@ -12099,6 +12121,14 @@
         "withoutKey": "{{ amount }} without a key"
       },
       "keys": {
+        "pagination": {
+          "noun": "keys",
+          "nav": "Key navigation",
+          "previous": "Previous page",
+          "next": "Next page",
+          "showing": "Showing",
+          "of": "of"
+        },
         "title": "Balance per key",
         "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",
         "tableCaption": "Approximate balance of each global and course key",

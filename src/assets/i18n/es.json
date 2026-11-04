@@ -11168,6 +11168,20 @@
         "passives": "Pasivos",
         "detractors": "Detractores"
       },
+      "comments": {
+        "title": "Opiniones",
+        "notice": "Las opiniones son anónimas, pero los textos pueden identificar a quien los escribió. Se muestran en orden aleatorio y sin fecha.",
+        "loading": "Cargando opiniones…",
+        "empty": {
+          "title": "Todavía no hay opiniones",
+          "description": "Las opiniones aparecen cuando la encuesta cierra y hay suficientes respuestas."
+        },
+        "error": "No se pudieron cargar las opiniones. Revisá tu conexión.",
+        "moreError": "No se pudieron cargar más opiniones.",
+        "loadMore": "Cargar más opiniones",
+        "loadedMore": "Opiniones nuevas cargadas: {{ count }}. Total mostrado: {{ total }}.",
+        "truncated": "Hay más opiniones de las que se pueden leer: se muestran solo las 1000 más recientes."
+      },
       "empty": {
         "title": "Sin KPIs",
         "description": "Todavía no hay métricas de satisfacción para mostrar."
@@ -11913,6 +11927,14 @@
         "shareSourceLink": "Ver detalle por funcionalidad",
         "otherDomains": "Otras",
         "viewCards": "Tarjetas",
+        "pagination": {
+          "noun": "funcionalidades",
+          "nav": "Navegación de funcionalidades",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "showing": "Mostrando",
+          "of": "de"
+        },
         "viewList": "Lista",
         "viewMode": "Modo de vista",
         "filterFrom": "Desde",
@@ -12099,6 +12121,14 @@
         "withoutKey": "{{ amount }} sin key"
       },
       "keys": {
+        "pagination": {
+          "noun": "keys",
+          "nav": "Navegación de keys",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "showing": "Mostrando",
+          "of": "de"
+        },
         "title": "Saldo por key",
         "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan. El gasto del período es lo que usó cada key entre las fechas elegidas; cada proveedor suma el de sus keys.",
         "tableCaption": "Saldo aproximado de cada key global y de curso",

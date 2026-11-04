@@ -247,7 +247,7 @@ function errorCode(error: unknown): string | undefined {
           </generic-callout>
         }
 
-        @if (isStudent() && (isContentLoading() || studentWaiting())) {
+        @if (firstLoadWaiting() || (isStudent() && isContentLoading())) {
           <!-- One loader for the whole wait: the cards load hidden below, so they show complete. -->
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
@@ -287,7 +287,7 @@ function errorCode(error: unknown): string | undefined {
         } @else {
           <div
             class="section-list"
-            [class.waiting]="studentWaiting()"
+            [class.waiting]="firstLoadWaiting()"
             cdkDropList
             [cdkDropListDisabled]="!canWrite() || isReordering()"
             (cdkDropListDropped)="onSectionDrop($event)"
@@ -456,7 +456,7 @@ function errorCode(error: unknown): string | undefined {
       display: flex;
       flex-direction: column;
     }
-    /* The cards load out of sight while the student's loading screen is up. */
+    /* The cards load out of sight while the first loading screen is up. */
     .section-list.waiting {
       display: none;
     }
@@ -812,19 +812,20 @@ export class CohortGeneralPageComponent {
   });
 
   /**
-   * The student waits for the roadmap and the progress before seeing the cards: drawn as each one
-   * arrived, the units showed the bare files first and only then the challenges and their states.
+   * Everyone waits for the roadmap and the files of the cards (the student, for the progress too)
+   * before seeing them: drawn as each one arrived, the units showed the bare files first and only
+   * then the nodes, and every arrival pushed the page down (the layout shift Lighthouse reported).
    */
-  readonly studentWaiting = computed(() => {
+  readonly firstLoadWaiting = computed(() => {
     // The cards open the roadmap store: with none, nothing would ever end the wait.
-    if (!this.isStudent() || !this.cardSections().length) return false;
+    if (!this.cardSections().length) return false;
     // Only the first opening: a unit expanded later loads inside its own card, so hiding the
-    // whole list again would shrink the page and send the student back to the top.
+    // whole list again would shrink the page and send the user back to the top.
     if (this.sectionLoads.settled()) return false;
     const store = this.roadmapStore;
     const status = store.roadmapStatus();
     if ((status === 'idle' || status === 'loading') && !store.sections().length) return true;
-    if (!store.progress() && store.progressLoading()) return true;
+    if (this.isStudent() && !store.progress() && store.progressLoading()) return true;
     return this.sectionLoads.busy();
   });
 
@@ -986,15 +987,11 @@ export class CohortGeneralPageComponent {
     });
 
     effect(() => {
-      if (!this.isStudent()) {
-        this.sectionLoads.markSettled();
-        return;
-      }
       if (
         (this.sectionsResource.hasValue() || this.sectionsResource.error()) &&
         !this.roadmapsResource.isLoading() &&
         !this.isContentLoading() &&
-        !this.studentWaiting()
+        !this.firstLoadWaiting()
       ) {
         this.sectionLoads.markSettled();
       }
@@ -1026,11 +1023,13 @@ export class CohortGeneralPageComponent {
       this.clearIntentParams();
     }
 
-    // The student's primary roadmap is read as soon as the course is known, in parallel with the
-    // sections, instead of waiting for the cards to mount and ask for it one round trip later.
+    // The primary roadmap of whoever does not edit (the student, a read-only professor, any viewer
+    // of an archived cohort) is read as soon as the course is known, in parallel with the
+    // sections. An editor's is opened by <app-roadmap-course-status>; with nobody opening it, the
+    // store would stay idle and the first loader (firstLoadWaiting) would never end.
     effect(() => {
       const cohortId = this.cohortId();
-      if (!this.isStudent() || !cohortId || this.roadmapId()) return;
+      if (this.canWrite() || !cohortId || this.roadmapId()) return;
       untracked(() => this.roadmapStore.ensureOpen(cohortId));
     });
     effect(() => {

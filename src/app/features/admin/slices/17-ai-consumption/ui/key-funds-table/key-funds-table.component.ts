@@ -8,8 +8,9 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericDropdown, GenericMenuItem, GenericPagination } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { RegionalFormatService } from '../../../../../../core/format';
@@ -50,7 +51,14 @@ export interface KeyFundsRow {
  */
 @Component({
   selector: 'app-key-funds-table',
-  imports: [GenericBadge, GenericDropdown, SortHeaderComponent, TPipe],
+  imports: [
+    AnnouncePaginationDirective,
+    GenericBadge,
+    GenericDropdown,
+    GenericPagination,
+    SortHeaderComponent,
+    TPipe,
+  ],
   template: `
     <div class="balance">
       <div
@@ -99,7 +107,7 @@ export interface KeyFundsRow {
           </span>
         </div>
 
-        @for (row of rows(); track row.id) {
+        @for (row of pageRows(); track row.id) {
           <div class="row" role="row">
             <span class="name" role="cell">
               <span class="name-main">{{ row.displayName }}</span>
@@ -140,6 +148,26 @@ export interface KeyFundsRow {
         }
       </div>
     </div>
+
+    @if (rows().length > pageSize()) {
+      <div class="pagination-row">
+        <generic-pagination
+          appAnnouncePagination
+          [noun]="'admin.aiConsumption.keys.pagination.noun' | t"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[10, 12, 20]"
+          [total]="rows().length"
+          [navLabel]="'admin.aiConsumption.keys.pagination.nav' | t"
+          [previousLabel]="'admin.aiConsumption.keys.pagination.previous' | t"
+          [nextLabel]="'admin.aiConsumption.keys.pagination.next' | t"
+          [showingLabel]="'admin.aiConsumption.keys.pagination.showing' | t"
+          [ofLabel]="'admin.aiConsumption.keys.pagination.of' | t"
+          (pageChange)="requestedPage.set($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        />
+      </div>
+    }
   `,
   styleUrls: ['../balance-rows.css', './key-funds-table.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -159,6 +187,28 @@ export class KeyFundsTableComponent {
     direction: 'asc',
   });
 
+  protected readonly pageSize = signal(10);
+  protected readonly requestedPage = signal(0);
+
+  /** Zero-based page, kept inside the pages the keys still fill. */
+  protected readonly page = computed(() =>
+    Math.min(
+      this.requestedPage(),
+      Math.max(0, Math.ceil(this.rows().length / this.pageSize()) - 1),
+    ),
+  );
+
+  /** The rows of the current page, once every key is ordered. */
+  protected readonly pageRows = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  protected onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.requestedPage.set(0);
+  }
+
   protected directionOf(field: KeySortField): SortDirection | null {
     return this.order().field === field ? this.order().direction : null;
   }
@@ -166,6 +216,7 @@ export class KeyFundsTableComponent {
   /** A click on a title: ascending first, descending when it is already the ordering one. */
   protected sortBy(field: KeySortField): void {
     const { field: current, direction } = this.order();
+    this.requestedPage.set(0);
     this.order.set({
       field,
       direction: current === field && direction === 'asc' ? 'desc' : 'asc',
