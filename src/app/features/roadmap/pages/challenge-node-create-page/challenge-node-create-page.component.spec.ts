@@ -469,6 +469,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await settle();
 
     expect(createChallenge).toHaveBeenCalledTimes(1);
+    // The practical flow sends its course to the practical service, not to Motor's creation.
+    expect(createChallenge.mock.calls[0][0]).not.toHaveProperty('courseCohortId');
     expect(ensureFromMotor).toHaveBeenCalledTimes(1);
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
     const [commands, extras] = navigate.mock.calls[0] ?? [];
@@ -584,6 +586,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
       // One attempt unless the teacher picks retries; the XP of the difficulty, written flat.
       retries: 0,
       settings: { xp: 250, xpSemantics: 'FLAT' },
+      // Motor keeps the course, so the theoretical service binds the quiz to it and not to the request.
+      courseCohortId: COHORT_ID,
     });
     const [unitId, dto, , , options] = store.addActivityAfterPrevious.mock.calls[0];
     expect(unitId).toBe(UNIT_ID);
