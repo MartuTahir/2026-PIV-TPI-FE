@@ -30396,7 +30396,7 @@
         "posts": "Publicaciones",
         "unanswered": "Preguntas sin responder",
         "active": "Participantes activos (7 días)",
-        "median": "Primera respuesta (mediana)",
+        "median": "Primera respuesta",
         "noMedian": "Todavía no hay respuestas",
         "loading": "Cargando la actividad de la comunidad…",
         "error": "No pudimos cargar la actividad de la comunidad."
@@ -30455,7 +30455,7 @@
         "answersCountOne": "1 respuesta",
         "feature": "Destacar",
         "unfeature": "Quitar destacado",
-        "share": "Compartir",
+        "share": "Copiar enlace",
         "shareCopied": "Copiamos el enlace de la publicación.",
         "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones.",
         "images": "Imágenes de la publicación",
@@ -30546,7 +30546,10 @@
     "accessDenied": {
       "title": "No tenés acceso a esta comunidad",
       "description": "Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad.",
-      "backToCourses": "Volver a Cursos"
+      "backToCourses": "Volver a Cursos",
+      "moderationTitle": "Esta sección es solo para el equipo de moderación",
+      "moderationDescription": "Podés seguir participando de la comunidad, pero la bandeja de moderación solo la ven quienes moderan esta cohorte.",
+      "backToCommunity": "Volver a la comunidad"
     },
     "errorState": {
       "title": "No pudimos cargar la comunidad",
@@ -30587,6 +30590,10 @@
         "title": "Cómo responder",
         "step1": "Escribí tu respuesta de forma clara y respetuosa.",
         "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
+      },
+      "firstResponse": {
+        "title": "Primera respuesta",
+        "step1": "La mitad de las preguntas recibió su primera respuesta en este tiempo o menos."
       },
       "reports": {
         "title": "Reportes",
@@ -31451,6 +31458,8 @@
       "titleCount": "{{ count }}/{{ max }} caracteres",
       "removeTag": "Quitar etiqueta {{ tag }}",
       "maxTagsReached": "Límite de 5 etiquetas alcanzado",
+      "tagTooLong": "Cada etiqueta debe tener entre 1 y 50 caracteres. Acortá el texto o borralo.",
+      "tagPending": "Terminá la etiqueta con una coma o Enter, o borrá el texto, antes de publicar.",
       "tagUsage": "{{ count }} preguntas",
       "tagsCount": "{{ current }}/{{ max }} etiquetas"
     },
@@ -31481,6 +31490,9 @@
       "leaveTitle": "¿Salir sin publicar?",
       "leaveMessage": "Vas a perder el contenido de esta pregunta.",
       "leaveConfirm": "Salir sin publicar",
+      "leaveEditTitle": "¿Salir sin guardar?",
+      "leaveEditMessage": "Vas a perder los cambios de esta publicación.",
+      "leaveEditConfirm": "Salir sin guardar",
       "leaveCancel": "Seguir escribiendo",
       "validation": {
         "summary": "Revisá los campos marcados antes de publicar.",

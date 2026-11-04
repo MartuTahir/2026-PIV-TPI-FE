@@ -15,7 +15,15 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import type { Subscription } from 'rxjs';
 
 import {
@@ -215,6 +223,17 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   /** Ordered list of answers for the thread. */
   readonly answers = signal<ThreadAnswer[]>([]);
 
+  /**
+   * Status shown in the header badge. The backend never sets `SOLVED`, so an open post with an
+   * accepted answer reads as solved, like the feed card. Moderation states keep priority.
+   */
+  readonly displayStatus = computed<PostStatus | null>(() => {
+    const post = this.post();
+    if (!post) return null;
+    const isOpenLike = post.status === 'OPEN' || post.status === 'ANSWERED';
+    return isOpenLike && this.answers().some(a => a.isAccepted) ? 'SOLVED' : post.status;
+  });
+
   /** Visible answers that have not been deleted. */
   readonly visibleAnswers = computed(() => this.answers().filter(a => !a.isDeleted));
 
@@ -256,6 +275,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     const cause = this.loadFailureCause();
     return cause ? `community.errorState.${cause}` : 'community.errorState';
   });
+
+  /** A thread that does not exist stays missing: retrying only helps for the other failures. */
+  readonly canRetryLoad = computed(() => this.loadFailureCause() !== 'notFound');
 
   readonly reactions = inject(ThreadReactionsCoordinator);
 
@@ -629,6 +651,8 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   readonly confirmLeave = signal(false);
   private leaveDecision?: Promise<boolean>;
   private leaveResolver?: (leave: boolean) => void;
+  /** The person confirmed leaving: later checks of the same leaving flow pass without asking. */
+  private leaveApproved = false;
   /** Set once the post is deleted: the page leaves on its own and nothing is left to keep. */
   private postDeleted = false;
 
@@ -638,6 +662,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
    */
   canLeave(): boolean | Promise<boolean> {
     if (this.postDeleted || !this.hasUnsavedWork()) return true;
+    if (this.leaveApproved) return true;
     this.confirmLeave.set(true);
     this.leaveDecision ??= new Promise<boolean>(resolve => {
       this.leaveResolver = resolve;
@@ -647,6 +672,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   resolveLeave(leave: boolean): void {
     this.confirmLeave.set(false);
+    this.leaveApproved = leave;
     this.leaveResolver?.(leave);
     this.leaveResolver = undefined;
     this.leaveDecision = undefined;
@@ -1117,6 +1143,17 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       const postTitle = this.post()?.title;
       const communityLabel = this.i18n.t('community.title');
       this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
+    });
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const redirected =
+        event instanceof NavigationCancel && event.code === NavigationCancellationCode.Redirect;
+      if (
+        event instanceof NavigationEnd ||
+        event instanceof NavigationError ||
+        (event instanceof NavigationCancel && !redirected)
+      ) {
+        this.leaveApproved = false;
+      }
     });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);

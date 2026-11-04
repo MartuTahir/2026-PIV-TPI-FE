@@ -55,38 +55,37 @@
         </div>
         <span class="icon-actions">
           @if (showFeature()) {
+            <generic-tooltip [text]="featureKey() | t" position="top">
+              <button
+                genericButton
+                class="action"
+                [class.is-featured]="card().isFeatured"
+                variant="ghost"
+                size="sm"
+                iconOnly
+                type="button"
+                [attr.aria-label]="featureKey() | t"
+                [attr.aria-pressed]="card().isFeatured"
+                (click)="featureRequested.emit()"
+              >
+                <generic-icon name="star" [size]="16" />
+              </button>
+            </generic-tooltip>
+          }
+          <generic-tooltip [text]="'community.feed.card.share' | t" position="top">
             <button
               genericButton
               class="action"
-              [class.is-featured]="card().isFeatured"
               variant="ghost"
               size="sm"
               iconOnly
               type="button"
-              [attr.aria-label]="
-                (card().isFeatured
-                  ? 'community.feed.card.unfeature'
-                  : 'community.feed.card.feature'
-                ) | t
-              "
-              [attr.aria-pressed]="card().isFeatured"
-              (click)="featureRequested.emit()"
+              [attr.aria-label]="'community.feed.card.share' | t"
+              (click)="share()"
             >
-              <generic-icon name="star" [size]="16" />
+              <generic-icon name="link" [size]="16" />
             </button>
-          }
-          <button
-            genericButton
-            class="action"
-            variant="ghost"
-            size="sm"
-            iconOnly
-            type="button"
-            [attr.aria-label]="'community.feed.card.share' | t"
-            (click)="share()"
-          >
-            <generic-icon name="link" [size]="16" />
-          </button>
+          </generic-tooltip>
           @if (menuItems().length > 0) {
             <generic-dropdown
               [iconOnly]="true"

@@ -30528,7 +30528,7 @@
         "posts": "Publicações",
         "unanswered": "Perguntas não respondidas",
         "active": "Participantes ativos (7 dias)",
-        "median": "Primeira resposta (mediana)",
+        "median": "Primeira resposta",
         "noMedian": "Ainda não há respostas",
         "loading": "Carregando atividade da comunidade…",
         "error": "Não foi possível carregar a atividade da comunidade."
@@ -30587,7 +30587,7 @@
         "answersCountOne": "1 resposta",
         "feature": "Destacar",
         "unfeature": "Remover destaque",
-        "share": "Compartilhar",
+        "share": "Copiar link",
         "shareCopied": "Copiamos o link da publicação.",
         "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço.",
         "images": "Imagens da publicação",
@@ -30678,7 +30678,10 @@
     "accessDenied": {
       "title": "Você não tem acesso a esta comunidade",
       "description": "Só os alunos matriculados e os docentes designados a esta coorte podem participar da comunidade.",
-      "backToCourses": "Voltar aos cursos"
+      "backToCourses": "Voltar aos cursos",
+      "moderationTitle": "Esta seção é apenas para a equipe de moderação",
+      "moderationDescription": "Você pode continuar participando da comunidade, mas a bandeja de moderação só é vista por quem modera esta coorte.",
+      "backToCommunity": "Voltar à comunidade"
     },
     "errorState": {
       "title": "Não foi possível carregar a comunidade",
@@ -30719,6 +30722,10 @@
         "title": "Como responder",
         "step1": "Escreva sua resposta de forma clara e respeitosa.",
         "step2": "Você pode incluir explicações detalhadas e trechos de código para ajudar seus colegas."
+      },
+      "firstResponse": {
+        "title": "Primeira resposta",
+        "step1": "Metade das perguntas recebeu a primeira resposta neste tempo ou menos."
       },
       "audit": {
         "step1": "Cada ação de moderação sobre o conteúdo (ocultar, restaurar, fechar, bloquear, destacar ou editar) fica registrada e não pode ser apagada.",
@@ -31569,6 +31576,8 @@
       "titleCount": "{{ count }} / {{ max }} caracteres",
       "removeTag": "Remover etiqueta {{ tag }}",
       "maxTagsReached": "Limite de 5 tags atingido",
+      "tagTooLong": "Cada tag deve ter entre 1 e 50 caracteres. Encurte o texto ou apague-o.",
+      "tagPending": "Termine a tag com vírgula ou Enter, ou apague o texto, antes de publicar.",
       "tagUsage": "{{ count }} perguntas",
       "tagsCount": "{{ current }}/{{ max }} etiquetas",
       "backToThread": "Voltar à publicação",
@@ -31613,6 +31622,9 @@
       "leaveTitle": "Sair sem publicar?",
       "leaveMessage": "Você vai perder o conteúdo desta pergunta.",
       "leaveConfirm": "Sair sem publicar",
+      "leaveEditTitle": "Sair sem salvar?",
+      "leaveEditMessage": "Você vai perder as alterações desta publicação.",
+      "leaveEditConfirm": "Sair sem salvar",
       "leaveCancel": "Continuar escrevendo",
       "validation": {
         "summary": "Verifique os campos marcados antes de publicar.",

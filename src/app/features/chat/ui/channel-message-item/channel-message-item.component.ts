@@ -830,7 +830,7 @@ export class ChannelMessageItemComponent {
       this.reportable() &&
       !this.message().agent &&
       !this.message().reported &&
-      this.message().review !== 'cleared' &&
+      this.message().review === undefined &&
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       SERVER_MESSAGE_ID.test(this.message().id),
