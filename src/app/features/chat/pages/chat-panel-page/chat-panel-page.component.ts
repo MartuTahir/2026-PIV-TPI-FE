@@ -26,8 +26,10 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericPagination,
   GenericSearchField,
   GenericSegmentedOption,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
@@ -47,7 +49,7 @@ import {
   DifusionHistoryItem,
 } from '../../data-access/chat-difusion-history.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
-import { ChatService } from '../../data-access/chat.service';
+import { BROADCAST_MESSAGES_PAGE_SIZE, ChatService } from '../../data-access/chat.service';
 import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -134,7 +136,9 @@ interface PanelTabOption extends GenericSegmentedOption {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericPagination,
     GenericSearchField,
+    GenericSkeleton,
     ChatBroadcastIconComponent,
     MultiSelectDropdownComponent,
     GenericTextarea,
@@ -975,6 +979,8 @@ export class ChatPanelPageComponent {
   readonly difusionThreadFailed = this.difusionHistoryStore.threadFailed;
   readonly difusionMessagePage = computed(() => this.difusionThread()?.page ?? 0);
   readonly difusionPageCount = computed(() => this.difusionThread()?.totalPages ?? 1);
+  /** Messages per page of a campaign, as the history store reads them. */
+  readonly difusionPageSize = BROADCAST_MESSAGES_PAGE_SIZE;
   readonly difusionVisibleMessages = computed(() => this.difusionThread()?.messages ?? []);
   /** True while a message of the diffusion is on its way. */
   readonly difusionSending = signal(false);
