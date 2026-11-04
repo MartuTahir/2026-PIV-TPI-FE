@@ -50,6 +50,7 @@ import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-d
 import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+import { SectionLoadTracker } from './section-load-tracker';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 /** Every capability granted: the embedded roadmap editor reads the gates of the session. */
@@ -551,6 +552,27 @@ describe('CohortGeneralPageComponent', () => {
     expect(hostEl).toBeTruthy();
     expect(compiled.querySelector('.section-card')).toBeTruthy();
     expect(compiled.textContent).toContain('Unidad 1');
+  });
+
+  it('keeps the cards of an editor behind one loader until their files arrive (no layout shift)', () => {
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    const loads = fixture.debugElement.injector.get(SectionLoadTracker);
+    const card = {};
+    loads.set(card, true);
+    fixture.detectChanges();
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.firstLoadWaiting()).toBe(true);
+    expect(root().querySelector('.loading-state generic-spinner')).toBeTruthy();
+    expect(root().querySelector('.section-list.waiting')).toBeTruthy();
+
+    loads.set(card, false);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.firstLoadWaiting()).toBe(false);
+    expect(root().querySelector('.loading-state')).toBeNull();
+    expect(root().querySelector('.section-list.waiting')).toBeNull();
   });
 
   it('expands and collapses every root section from the course overview controls', () => {
