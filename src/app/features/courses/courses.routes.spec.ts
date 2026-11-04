@@ -445,6 +445,11 @@ describe('COURSES_ROUTES', () => {
     expect(parameters.children).toBeUndefined();
   });
 
+  it('asks before leaving the general page, where a resumed import can run', () => {
+    const general = (routeAt(':cohortId').children ?? []).find(child => child.path === 'general');
+    expect(general?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const index = settings?.children?.find(child => child.path === '');
@@ -497,6 +502,10 @@ describe('COURSES_ROUTES', () => {
     expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
   });
 
+  it('keeps the unsaved-changes guard on the course list route', () => {
+    expect(routeAt('').canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('hangs every calibration screen from AI calibration, under one professor guard', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
@@ -507,6 +516,7 @@ describe('COURSES_ROUTES', () => {
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
       'launch',
+      'cases',
       'history',
       'assignments',
       'skills',

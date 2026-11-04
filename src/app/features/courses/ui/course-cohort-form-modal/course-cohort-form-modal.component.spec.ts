@@ -1,11 +1,16 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { addDaysIso, addMonthsIso } from '../../data-access/cohort-dates';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import { COURSE_JSON_IMPORT_ENABLED } from '../../data-access/course-import/course-import.flag';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import type { CourseImportDocument } from '../../data-access/course-import/course-import.schema';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -1183,5 +1188,352 @@ describe('CourseCohortFormModalComponent', () => {
     expect(delayedComp.assignedProfessors().length).toBe(1);
     expect(delayedComp.assignedProfessors()[0].id).toBe('prof-user-delayed');
     expect(delayedComp.assignedProfessors()[0].name).toBe('María Gómez');
+  });
+});
+
+/** A document for a new course: subject "Programación IV" (one match in MOCK_COURSE_BASES). */
+const IMPORTED_DOCUMENT: CourseImportDocument = {
+  format: 'tpi.course-create/v1',
+  subject: { name: 'Programación IV' },
+  cohort: {
+    displayName: 'Cohorte 2027',
+    shortDescription: 'Desarrollo web',
+    startDate: '2027-03-01',
+    endDate: '2027-07-15',
+    modality: 'PRESENTIAL',
+    startTime: '19:00',
+    endTime: '22:00',
+    maxStudents: 30,
+    tags: ['web', 'angular'],
+    visibility: 'PUBLIC',
+    aiEnabled: false,
+    professors: ['casamayor@utn.edu.ar', 'nadie@utn.edu.ar'],
+  },
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      isVisible: true,
+      sections: [
+        {
+          ref: 's1',
+          name: 'Componentes',
+          isVisible: true,
+          materials: [{ ref: 'm1', type: 'LINK', title: 'Guía', url: 'https://angular.dev' }],
+          quizzes: [],
+          pendingFiles: [{ name: 'guia.pdf' }],
+        },
+      ],
+      challenges: [],
+    },
+  ],
+};
+
+describe('CourseCohortFormModalComponent: course import', () => {
+  let fixture: ComponentFixture<CourseCohortFormModalComponent>;
+  let component: CourseCohortFormModalComponent;
+  let dryRun: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    dryRun = vi.fn(() => of({ valid: true, violations: [] }));
+    await TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: CourseImportApi, useValue: { create: dryRun } },
+        { provide: COURSE_JSON_IMPORT_ENABLED, useValue: true },
+      ],
+      imports: [CourseCohortFormModalComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    fixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    fixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    fixture.detectChanges();
+    component = fixture.componentInstance;
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  /** Walks the wizard forward to the last step, the way a teacher does. */
+  function goToLastStep(): void {
+    component.nextStep();
+    component.nextStep();
+    component.nextStep();
+    fixture.detectChanges();
+  }
+
+  it('fills the form from the document and does not create anything', () => {
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    expect(component.displayName()).toBe('Cohorte 2027');
+    expect(component.description()).toBe('Desarrollo web');
+    expect(component.courseBaseId()).toBe('course-base-1');
+    expect(component.assignedProfessors().map(prof => prof.id)).toEqual(['prof-1']);
+    expect(component.tags()).toBe('web, angular');
+    expect(component.visibility()).toBe('PUBLIC');
+    expect(component.startDate()).toBe('2027-03-01');
+    expect(component.endDate()).toBe('2027-07-15');
+    expect(component.modality()).toBe('PRESENTIAL');
+    expect(component.maxStudents()).toBe('30');
+    expect(component.importedDocument()).toBe(IMPORTED_DOCUMENT);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(submittedImport).not.toHaveBeenCalled();
+  });
+
+  it('lists the professors without an account and the subject choice in the summary', () => {
+    component.onImportApply(IMPORTED_DOCUMENT);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('nadie@utn.edu.ar');
+    expect(host().textContent).toContain('Se completaron');
+  });
+
+  it('leaves the subject empty and lists the candidates when several subjects match', () => {
+    fixture.componentRef.setInput('courseBases', [
+      { id: 'a', institutionId: 'i', name: 'Programación IV', createdAt: '2026-09-20T00:00:00Z' },
+      { id: 'b', institutionId: 'i', name: 'programacion iv', createdAt: '2026-09-20T00:00:00Z' },
+    ]);
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe('');
+    expect(component.importSubjectNotice()).toBe('multiple');
+    expect(component.importSubjectCandidates()).toBe('Programación IV, programacion iv');
+    expect(host().textContent).toContain('Hay varias materias');
+  });
+
+  it('creates an unknown subject with the course when the user may create subjects', () => {
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    component.onImportApply({
+      ...IMPORTED_DOCUMENT,
+      subject: { name: 'Redes' },
+    });
+    fixture.detectChanges();
+
+    expect(component.importSubjectNotice()).toBe('create');
+    expect(component.courseImportSubject()).toEqual({ create: { name: 'Redes' } });
+    expect(host().textContent).toContain('Se creará la materia «Redes»');
+  });
+
+  it('asks the user to pick a subject when an unknown one cannot be created', () => {
+    component.onImportApply({ ...IMPORTED_DOCUMENT, subject: { name: 'Redes' } });
+    fixture.detectChanges();
+
+    expect(component.importSubjectNotice()).toBe('missing');
+    expect(component.courseImportSubject()).toBeNull();
+    expect(host().textContent).toContain('No existe la materia «Redes»');
+  });
+
+  it('shows the content step only once a document is imported', () => {
+    expect(component.steps().map(step => step.id)).not.toContain('content');
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    expect(component.steps().map(step => step.id)).toEqual([
+      'basics',
+      'schedule',
+      'enrollment',
+      'content',
+    ]);
+  });
+
+  it('asks the server to check the document on entering the content step, without creating', () => {
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    component.nextStep();
+    component.nextStep();
+    expect(dryRun).not.toHaveBeenCalled();
+    component.nextStep();
+    fixture.detectChanges();
+
+    expect(dryRun).toHaveBeenCalledTimes(1);
+    const [request, options] = dryRun.mock.calls[0] as [
+      {
+        importId: string;
+        payload: { subject: unknown; units: { ref: string }[] };
+      },
+      { dryRun: boolean },
+    ];
+    expect(options).toEqual({ dryRun: true });
+    expect(request.importId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(request.payload.subject).toEqual({ id: 'course-base-1' });
+    expect(request.payload.units.map(unit => unit.ref)).toEqual(
+      IMPORTED_DOCUMENT.units.map(unit => unit.ref),
+    );
+    expect(component.importCheck().status).toBe('valid');
+    expect(host().textContent).toContain('Validado con el servidor');
+  });
+
+  it('says it is validating while the server has not answered', () => {
+    dryRun.mockReturnValue(new Subject<{ valid: boolean; violations: [] }>().asObservable());
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(component.importCheck().status).toBe('checking');
+    expect(host().textContent).toContain('Validando con el servidor');
+    const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(true);
+  });
+
+  it('shows a warning and still lets the teacher continue when the server cannot validate', () => {
+    dryRun.mockReturnValue(throwError(() => ({ status: 404 })));
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(component.importCheck().status).toBe('unavailable');
+    expect(host().textContent).toContain('No se pudo validar con el servidor');
+    const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(false);
+  });
+
+  it('lists the problems the server found and blocks the creation', () => {
+    dryRun.mockReturnValue(
+      of({ valid: false, violations: [{ path: 'cohort.maxStudents', code: 'REQUIRED' }] }),
+    );
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('cohort.maxStudents');
+    expect(host().textContent).toContain('Falta un campo obligatorio.');
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(submittedImport).not.toHaveBeenCalled();
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('reads the backend codes without their prefix, then the code dictionary, then the generic text', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_INVALID_REF' },
+          { path: 'subject', code: 'COURSE_IMPORT_STEPS_INCOMPLETE' },
+          { path: 'units', code: 'COURSE_IMPORT_SOMETHING_NEW' },
+        ],
+      }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('La referencia solo admite letras');
+    expect(host().textContent).toContain('Todavía quedan pasos sin resolver');
+    expect(host().textContent).toContain('El servidor rechazó este dato.');
+  });
+
+  it('emits importSubmitted with the document, the subject and the cohort payload', () => {
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submittedImport).toHaveBeenCalledTimes(1);
+    const [payload] = submittedImport.mock.calls[0] as [
+      { document: CourseImportDocument; subject: unknown; cohort: CreateCourseCohortRequest },
+    ];
+    expect(payload.document).toBe(IMPORTED_DOCUMENT);
+    expect(payload.subject).toEqual({ id: 'course-base-1' });
+    expect(payload.cohort.courseBaseId).toBe('course-base-1');
+    expect(payload.cohort.startDate).toBe('2027-03-01');
+    expect(payload.cohort.endDate).toBe('2027-07-15');
+    expect(payload.cohort.aiEnabled).toBe(false);
+    expect(payload.cohort.professorId).toBe('prof-1');
+    const settings = payload.cohort.settings ?? {};
+    expect(settings['displayName']).toBe('Cohorte 2027');
+    expect(settings['modality']).toBe('PRESENTIAL');
+    expect(settings['visibility']).toBe('PUBLIC');
+    expect(settings['maxStudents']).toBe(30);
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('sends the document subject to create when no existing subject was picked', () => {
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    const submittedImport = vi.fn();
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply({ ...IMPORTED_DOCUMENT, subject: { name: 'Redes' } });
+    goToLastStep();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const [payload] = submittedImport.mock.calls[0] as [CourseImportSubmission];
+    expect(payload.subject).toEqual({ create: { name: 'Redes' } });
+    expect(payload.cohort.courseBaseId).toBe('');
+  });
+
+  it('lets a subject picked by the user win over the one the import would create', () => {
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    const submittedImport = vi.fn();
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply({ ...IMPORTED_DOCUMENT, subject: { name: 'Redes' } });
+    component.courseBaseId.set('course-base-2');
+    goToLastStep();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const [payload] = submittedImport.mock.calls[0] as [CourseImportSubmission];
+    expect(payload.subject).toEqual({ id: 'course-base-2' });
+  });
+
+  it('removes the import: the content step goes away and the form is no longer an import', () => {
+    component.onImportApply(IMPORTED_DOCUMENT);
+    component.clearImport();
+
+    expect(component.importedDocument()).toBeNull();
+    expect(component.steps().map(step => step.id)).not.toContain('content');
+  });
+
+  it('still emits submitted for a new course typed by hand', () => {
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submitted).toHaveBeenCalledTimes(1);
+    expect(submittedImport).not.toHaveBeenCalled();
+    expect(dryRun).not.toHaveBeenCalled();
+  });
+
+  it('shows the import entry only for new courses', () => {
+    expect(host().querySelector('#openCourseImport')).not.toBeNull();
+
+    component.setCreationMode('CLONE');
+    fixture.detectChanges();
+
+    expect(host().querySelector('#openCourseImport')).toBeNull();
+  });
+});
+
+describe('CourseCohortFormModalComponent: course import switched off', () => {
+  it('offers no import entry', async () => {
+    await TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: COURSE_JSON_IMPORT_ENABLED, useValue: false },
+      ],
+      imports: [CourseCohortFormModalComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    fixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('#openCourseImport')).toBeNull();
   });
 });
