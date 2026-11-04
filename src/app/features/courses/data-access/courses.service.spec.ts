@@ -374,6 +374,20 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
 
+  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
+    service.getMyCohortsResource(() => 'ALL');
+    expect(httpService.resourceContext).toBeUndefined();
+
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('loads every page of my cohorts without a status filter', async () => {
     const pageZero: CourseCohortPageResponse = {
       content: [
@@ -413,20 +427,6 @@ describe('CoursesService', () => {
     expect(cohorts.map(cohort => cohort.id)).toEqual(['cohort-active', 'cohort-archived']);
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/me?page=1&size=1');
     expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
-  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
-    service.getMyCohortsResource(() => 'ALL');
-    expect(httpService.resourceContext).toBeUndefined();
-
-    service.getMyCohortsResource(
-      () => 'ALL',
-      () => 0,
-      () => 10,
-      { quiet: true },
-    );
-    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
-    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the roster resource with pagination and search parameters', () => {

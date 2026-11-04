@@ -217,13 +217,11 @@ button.add-row.tone-gold.tpi-btn-ghost:hover {
 
 /* A short answer the student types, big and in the middle of the card. */
 .hero-answer {
-  position: absolute;
-
-  /* Half the card's footer lower, so it sits in the middle of the card and not of the column. */
-  top: calc(50% + var(--space-4));
-  left: 0;
-  right: 0;
-  transform: translateY(-50%);
+  /*
+   * In the flow, centered only by the room left: the card grows with its form, so an absolute
+   * answer had no room of its own and covered the heading and the footer.
+   */
+  margin-block: auto;
 }
 
 /* A block of its own inside the answer: a gap, a variable, a pair. */

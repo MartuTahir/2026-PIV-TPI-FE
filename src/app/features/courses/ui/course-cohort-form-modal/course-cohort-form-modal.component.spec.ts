@@ -12,10 +12,12 @@ import {
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import {
+  CloneCourseContentSelection,
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from './course-cohort-form-modal.component';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { TheoryItemSummary } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 
 class MockAuthService {
   readonly currentUser = signal<{
@@ -92,6 +94,18 @@ const MOCK_CLONE_ROADMAP: Roadmap = {
   ],
 };
 
+const MOCK_QUESTIONS: TheoryItemSummary[] = [1, 2].map(itemId => ({
+  itemId,
+  itemVersionId: itemId + 10,
+  versionNumber: 1,
+  statement: `Question ${itemId}`,
+  type: 'TRUE_FALSE',
+  authorId: 'professor-1',
+  totalVersions: 1,
+  createdAt: '2026-11-01T00:00:00Z',
+  usedInContents: 0,
+}));
+
 describe('CourseCohortFormModalComponent', () => {
   let component: CourseCohortFormModalComponent;
   let fixture: ComponentFixture<CourseCohortFormModalComponent>;
@@ -157,6 +171,17 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.endDate()).toBe(addMonthsIso(tomorrowIso, 4));
     expect(component.startTime()).toBe('08:00');
     expect(component.endTime()).toBe('14:00');
+  });
+
+  it('shows question-copy progress while a cohort clone is being submitted', () => {
+    component.setCreationMode('CLONE');
+    fixture.componentRef.setInput('submitting', true);
+    fixture.componentRef.setInput('cloneQuestionsProgress', { completed: 2, total: 5 });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-progress')).not.toBeNull();
+    expect(host.textContent).toContain('Copiando preguntas: 2 de 5');
   });
 
   it('hides the new subject action unless the parent allows it', () => {
@@ -380,6 +405,85 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.selectedCloneSectionIds()).toEqual(new Set(['section-1']));
     expect(component.selectedCloneMaterialIds()).toEqual(new Set(['material-1']));
     expect(component.selectedCloneActivityIds()).toEqual(new Set(['challenge-node-1']));
+  });
+
+  it('lists the source question bank and allows selecting any subset independently', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
+    component.isCloneQuestionsDisclosureOpen.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Question 1');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Question 2');
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2]));
+
+    component.setCloneQuestionSelected(2, false);
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1]));
+    component.clearCloneQuestionsSelection();
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set());
+    component.selectAllCloneQuestions();
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2]));
+  });
+
+  it('allows cloning without questions when the source question bank failed to load', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('Programación IV - copia');
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.currentStep.set(1);
+    fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('originQuestionsError', 'No se pudo cargar el banco.');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(false);
+
+    // The warning lives in the first step, next to the question picker it replaces.
+    component.currentStep.set(0);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Podés continuar sin copiar preguntas.');
+    component.currentStep.set(1);
+    fixture.detectChanges();
+
+    let submittedSelection: CloneCourseContentSelection | undefined;
+    component.cloneSubmitted.subscribe(event => (submittedSelection = event.selection));
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submittedSelection?.questionIds).toEqual([]);
+  });
+
+  it('filters and paginates source questions without changing selections on other pages', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    const questions = Array.from({ length: 8 }, (_, index) => ({
+      ...MOCK_QUESTIONS[0],
+      itemId: index + 1,
+      statement: `Question ${index + 1}`,
+      type: index === 7 ? ('OPEN_ANSWER' as const) : ('TRUE_FALSE' as const),
+    }));
+    fixture.componentRef.setInput('originQuestions', questions);
+    fixture.detectChanges();
+
+    expect(component.pagedCloneQuestions().map(question => question.itemId)).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
+    component.cloneQuestionPage.set(1);
+    expect(component.pagedCloneQuestions().map(question => question.itemId)).toEqual([7, 8]);
+
+    component.setCloneQuestionSelected(8, false);
+    component.setCloneQuestionType('TRUE_FALSE');
+    expect(component.cloneQuestionPage()).toBe(0);
+    expect(component.filteredCloneQuestions().length).toBe(7);
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
+
+    component.setCloneQuestionSearch('question 3');
+    expect(component.filteredCloneQuestions().map(question => question.itemId)).toEqual([3]);
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
   });
 
   it('shows a reading node with linked material even when the content list is empty', () => {
@@ -621,13 +725,13 @@ describe('CourseCohortFormModalComponent', () => {
             id: 'prof-1',
             name: 'Prof. Casamayor',
             email: 'casamayor@utn.edu.ar',
-            role: 'Profesor',
+            role: 'PROFESSOR',
           },
           {
             id: 'prof-2',
             name: 'Prof. Martín González',
             email: 'mgonzalez@utn.edu.ar',
-            role: 'Profesor',
+            role: 'PROFESSOR',
           },
         ],
         visibility: 'PRIVATE',
@@ -873,6 +977,7 @@ describe('CourseCohortFormModalComponent', () => {
             sectionIds: readonly string[];
             materialIds: readonly string[];
             activityIds: readonly string[];
+            questionIds: readonly number[];
           };
         }
       | undefined;
@@ -905,7 +1010,9 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
     fixture.detectChanges();
+    component.setCloneQuestionSelected(2, false);
 
     component.submit(new Event('submit') as SubmitEvent);
 
@@ -932,6 +1039,7 @@ describe('CourseCohortFormModalComponent', () => {
         sectionIds: ['section-1'],
         materialIds: ['material-1'],
         activityIds: ['challenge-node-1'],
+        questionIds: [1],
       },
     });
   });

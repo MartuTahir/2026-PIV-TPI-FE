@@ -42,11 +42,11 @@ describe('ChallengeRulesCardComponent', () => {
     expect(retried).toHaveBeenCalledTimes(1);
   });
 
-  it('translates retries to attempts and back', () => {
+  it('shows the attempts that do not consume lives and writes them back', () => {
     fixture.componentRef.setInput('retries', '2');
-    expect(component.attempts()).toBe(3);
-    component.updateAttempts(5);
-    expect(component.retries()).toBe('4');
+    expect(component.retriesNumber()).toBe(2);
+    component.updateRetries(5);
+    expect(component.retries()).toBe('5');
   });
 
   describe('choices instead of steppers (course challenge page)', () => {
@@ -62,7 +62,7 @@ describe('ChallengeRulesCardComponent', () => {
       fixture.componentRef.setInput('retries', '5');
       fixture.detectChanges();
 
-      expect(labels().some(label => label.startsWith('Reintentos'))).toBe(true);
+      expect(labels().some(label => label.startsWith('Intentos que no consumen vidas'))).toBe(true);
       expect(component.retryOptions().map(option => option.value)).toEqual([
         '0',
         '1',
@@ -237,7 +237,9 @@ describe('ChallengeRulesCardComponent', () => {
       root.querySelector(`[aria-describedby~="${id}"]`)?.tagName.toLowerCase();
 
     // The testing dictionary leaves `{{count}}` as it is; the app fills it in.
-    expect(root.querySelector('#attemptsHint')?.textContent).toContain('Puede entregar');
+    expect(root.querySelector('#attemptsHint')?.textContent).toContain(
+      'intentos que no consumen vidas',
+    );
     expect(described('attemptsHint')).toBe('input');
     expect(root.querySelector('#timeHint')?.textContent?.trim()).toBe('Sin límite de tiempo.');
     expect(described('timeHint')).toBe('input');

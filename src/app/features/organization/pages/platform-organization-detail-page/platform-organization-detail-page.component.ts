@@ -32,11 +32,15 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
 import { latched } from '../../data-access/latched-permission';
 import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
 import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
-import { DISPLAY_NAME_MAX_LENGTH } from '../../data-access/organization-branding.models';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  isValidPrimaryColor,
+} from '../../data-access/organization-branding.models';
 import { logoFileProblemKey, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   platformOrganizationErrorKind,
@@ -60,6 +64,7 @@ const DOMAINS_MAX_COUNT = 100;
   selector: 'app-platform-organization-detail-page',
   standalone: true,
   imports: [
+    AccentPickerComponent,
     AllowedDomainListComponent,
     GenericBadge,
     GenericButton,
@@ -119,6 +124,10 @@ export class PlatformOrganizationDetailPageComponent {
   protected readonly logoBusy = computed(() => this.logoUploading() || this.logoRemoving());
   protected readonly organization = this.organizations.organization(() => this.organizationId());
   readonly displayName = this.draftOf(organization => organization?.displayName ?? '');
+  /** Default accent as `#rrggbb`, or `null` to use the theme's own. */
+  readonly primaryColor = this.draftOf<string | null>(
+    organization => organization?.primaryColor ?? null,
+  );
   readonly allowedEmailDomains = this.draftOf(organization => [
     ...(organization?.allowedEmailDomains ?? []),
   ]);
@@ -158,6 +167,11 @@ export class PlatformOrganizationDetailPageComponent {
       ? 'organization.platform.brand.displayNameTooLong'
       : '',
   );
+  protected readonly primaryColorErrorText = computed(() =>
+    !isValidPrimaryColor(this.primaryColor()) || this.brandServerFields().includes('primaryColor')
+      ? 'organization.platform.brand.colorInvalid'
+      : '',
+  );
   protected readonly previewName = computed(() => {
     const displayName = this.displayName().trim();
     return displayName ? displayName : (this.organization.value()?.name ?? '');
@@ -176,7 +190,10 @@ export class PlatformOrganizationDetailPageComponent {
   );
   protected readonly brandChanged = computed(() => {
     const organization = this.organization.value();
-    return this.displayName().trim() !== (organization?.displayName ?? '');
+    return (
+      this.displayName().trim() !== (organization?.displayName ?? '') ||
+      this.primaryColor() !== (organization?.primaryColor ?? null)
+    );
   });
   protected readonly domainsChanged = computed(() => {
     const saved = this.organization.value()?.allowedEmailDomains ?? [];
@@ -234,6 +251,7 @@ export class PlatformOrganizationDetailPageComponent {
     if (this.logoBusy()) return;
     const organization = this.organization.value();
     this.displayName.set(organization?.displayName ?? '');
+    this.primaryColor.set(organization?.primaryColor ?? null);
     this.allowedEmailDomains.set([...(organization?.allowedEmailDomains ?? [])]);
     this.allowedDomainDraft.set('');
     this.allowedDomainDraftError.set(null);
@@ -277,6 +295,12 @@ export class PlatformOrganizationDetailPageComponent {
 
   protected updateDisplayName(value: string): void {
     this.displayName.set(value);
+    this.brandServerFields.set([]);
+  }
+
+  /** `null` clears the colour: users-service reads it as "no colour". */
+  protected updatePrimaryColor(hex: string | null): void {
+    this.primaryColor.set(hex);
     this.brandServerFields.set([]);
   }
 
@@ -362,6 +386,7 @@ export class PlatformOrganizationDetailPageComponent {
       this.allowedDomainDraft().trim() ||
       this.allowedDomainDraftError() ||
       this.displayNameErrorText() ||
+      this.primaryColorErrorText() ||
       this.parsedDomains().invalid.length > 0
     ) {
       this.toast.error(this.i18n.t('organization.platform.detail.fixFields'));
@@ -373,7 +398,7 @@ export class PlatformOrganizationDetailPageComponent {
       requests.push(
         this.organizations.updateBranding(id, {
           displayName: this.displayName().trim() || null,
-          primaryColor: this.organization.value()?.primaryColor ?? null,
+          primaryColor: this.primaryColor(),
         }),
       );
     }

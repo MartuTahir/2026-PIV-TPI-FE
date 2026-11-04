@@ -47,13 +47,6 @@
   gap: var(--space-1);
 }
 
-/* The exam mark sits above the node name, like a storm over the tower. */
-.exam-cloud {
-  display: inline-flex;
-  justify-self: start;
-  margin-bottom: -0.1rem;
-}
-
 /* The state on the right carries the color: every title reads the same. */
 .node-title,
 .node-name {
