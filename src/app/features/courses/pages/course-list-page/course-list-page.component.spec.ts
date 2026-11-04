@@ -41,6 +41,9 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import { CourseImportOrchestrator } from '../../data-access/course-import/course-import.orchestrator';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import { CourseListPageComponent } from './course-list-page.component';
 
 const es = spanishI18n();
@@ -335,6 +338,11 @@ describe('CourseListPageComponent', () => {
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
+        { provide: CourseImportApi, useValue: { get: vi.fn(() => new Subject()) } },
+        {
+          provide: CourseImportOrchestrator,
+          useValue: { start: vi.fn(() => new Subject()), resume: vi.fn(() => new Subject()) },
+        },
       ],
     }).compileComponents();
 
@@ -1306,6 +1314,79 @@ describe('CourseListPageComponent', () => {
 
       expect(component.cohortNameConflict()).toBe(true);
       expect(component.cohortRequestError()).toBe('');
+    });
+  });
+
+  describe('Course import hand-off', () => {
+    const submission = {
+      document: {
+        format: 'tpi.course-create/v1',
+        subject: { name: 'Programación IV' },
+        cohort: {
+          displayName: 'Cohorte 2026',
+          startDate: '2026-03-01',
+          endDate: '2026-07-15',
+          modality: 'VIRTUAL',
+          tags: [],
+          visibility: 'PRIVATE',
+          aiEnabled: false,
+          professors: [],
+        },
+        units: [],
+      },
+      subject: { id: 'base-1' },
+      cohort: { displayName: 'Cohorte 2026' },
+    } as unknown as CourseImportSubmission;
+
+    it('closes the cohort form and opens the import run when the form hands a document over', () => {
+      component.isCreateCohortModalOpen.set(true);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css('app-course-cohort-form-modal'))
+        .triggerEventHandler('importSubmitted', submission);
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+      expect(component.importSubmission()).toBe(submission);
+      expect(component.importRunning()).toBe(true);
+      expect(fixture.debugElement.query(By.css('app-course-import-run'))).not.toBeNull();
+    });
+
+    it('refreshes the cohort list when the run finishes', () => {
+      const reload = vi.spyOn(component.facade, 'reload');
+      component.startImport(submission);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css('app-course-import-run'))
+        .triggerEventHandler('finished', { phase: 'completed', importId: 'imp-1', elements: [] });
+
+      expect(reload).toHaveBeenCalled();
+      expect(component.importRunning()).toBe(false);
+    });
+
+    it('asks before leaving while the import runs, and leaves once the user confirms', async () => {
+      component.startImport(submission);
+
+      const decision = component.canLeave();
+      expect(component.leaveImportConfirmOpen()).toBe(true);
+
+      component.confirmLeaveImport();
+      expect(await decision).toBe(true);
+    });
+
+    it('stays on the page when the user keeps the import open', async () => {
+      component.startImport(submission);
+
+      const decision = component.canLeave();
+      component.cancelLeaveImport();
+
+      expect(await decision).toBe(false);
+    });
+
+    it('leaves without asking when no import runs', () => {
+      expect(component.canLeave()).toBe(true);
     });
   });
 

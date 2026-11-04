@@ -482,6 +482,10 @@ describe('COURSES_ROUTES', () => {
     expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
   });
 
+  it('keeps the unsaved-changes guard on the course list route', () => {
+    expect(routeAt('').canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('hangs every calibration screen from AI calibration, under one professor guard', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
@@ -492,6 +496,7 @@ describe('COURSES_ROUTES', () => {
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
       'launch',
+      'cases',
       'history',
       'assignments',
       'skills',

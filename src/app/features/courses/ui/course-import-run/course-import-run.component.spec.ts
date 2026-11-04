@@ -1,0 +1,350 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Observable, Subject, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FakeI18nPort, provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import type { CourseImportResponse } from '../../data-access/course-import/course-import.api.models';
+import { buildCourseImportRequest } from '../../data-access/course-import/course-import.mapper';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import type { CourseImportDocument } from '../../data-access/course-import/course-import.schema';
+import type { CreateCourseCohortRequest } from '../../data-access/course-cohort.models';
+import {
+  CourseImportElementState,
+  CourseImportOrchestrator,
+  CourseImportRunState,
+} from '../../data-access/course-import/course-import.orchestrator';
+
+import { CourseImportRunComponent } from './course-import-run.component';
+
+/** Orchestrator stand-in: each start or resume opens its own run, driven by the test. */
+class OrchestratorStub {
+  readonly runs: Subject<CourseImportRunState>[] = [];
+  readonly start = vi.fn((_request: unknown) => this.openRun());
+  readonly resume = vi.fn((_importId: string) => this.openRun());
+
+  /** The run the component is following now. */
+  get current(): Subject<CourseImportRunState> {
+    const run = this.runs[this.runs.length - 1];
+    if (!run) throw new Error('no run was started');
+    return run;
+  }
+
+  private openRun(): Observable<CourseImportRunState> {
+    const run = new Subject<CourseImportRunState>();
+    this.runs.push(run);
+    return run.asObservable();
+  }
+}
+
+const DOCUMENT: CourseImportDocument = {
+  format: 'tpi.course-create/v1',
+  subject: { name: 'Programación IV' },
+  cohort: {
+    displayName: 'Cohorte 2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-15',
+    modality: 'VIRTUAL',
+    tags: [],
+    visibility: 'PRIVATE',
+    aiEnabled: false,
+    professors: [],
+  },
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad 1',
+      isVisible: true,
+      challenges: [
+        {
+          ref: 'p1',
+          type: 'PRACTICAL',
+          title: 'Práctico 1',
+          difficulty: 'BASIC',
+          retries: 1,
+          approvalThreshold: 60,
+          statement: 'Implementá una lista.',
+          language: 'python',
+          technologies: [],
+        },
+      ],
+      sections: [
+        {
+          ref: 's1',
+          name: 'Sección 1',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [{ name: 'diagrama-clases.png', description: 'Diagrama de clases' }],
+        },
+      ],
+    },
+  ],
+};
+
+/** The payload Courses stores for the import: what the run reads back when it resumes. */
+const STORED_PAYLOAD = buildCourseImportRequest(DOCUMENT, {
+  importId: 'imp-9',
+  subject: { id: 'base-1' },
+  cohort: {
+    courseBaseId: 'base-1',
+    displayName: 'Cohorte 2026',
+  } as unknown as CreateCourseCohortRequest,
+}).payload;
+
+const SUBMISSION: CourseImportSubmission = {
+  document: DOCUMENT,
+  subject: { id: 'base-1' },
+  cohort: {
+    courseBaseId: 'base-1',
+    displayName: 'Cohorte 2026',
+  } as unknown as CreateCourseCohortRequest,
+};
+
+const ELEMENTS_RUNNING: readonly CourseImportElementState[] = [
+  { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+  { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'running' },
+  { stepKey: 'roadmap-sync', ref: '', kind: 'roadmap-sync', status: 'waiting' },
+];
+
+const ELEMENTS_WITH_PENDING: readonly CourseImportElementState[] = [
+  { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+  { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
+  {
+    stepKey: 'practical:p1',
+    ref: 'p1',
+    kind: 'practical',
+    status: 'pending',
+    errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+  },
+  { stepKey: 'roadmap-node:p1', ref: 'p1', kind: 'roadmap-node', status: 'blocked' },
+];
+
+const ALL_DONE: readonly CourseImportElementState[] = [
+  { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+  { stepKey: 'challenge:p1', ref: 'p1', kind: 'challenge', status: 'done', resourceId: '11' },
+];
+
+describe('CourseImportRunComponent', () => {
+  let fixture: ComponentFixture<CourseImportRunComponent>;
+  let orchestrator: OrchestratorStub;
+  let api: { get: ReturnType<typeof vi.fn> };
+
+  const textOf = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  function render(inputs: { submission?: CourseImportSubmission; resumeImportId?: string }): void {
+    fixture = TestBed.createComponent(CourseImportRunComponent);
+    if (inputs.submission) fixture.componentRef.setInput('submission', inputs.submission);
+    if (inputs.resumeImportId) {
+      fixture.componentRef.setInput('resumeImportId', inputs.resumeImportId);
+    }
+    fixture.detectChanges();
+  }
+
+  function stateOf(
+    phase: CourseImportRunState['phase'],
+    elements: readonly CourseImportElementState[],
+    extra: Partial<CourseImportRunState> = {},
+  ): CourseImportRunState {
+    return { importId: 'imp-1', cohortId: 'cohort-1', phase, elements, ...extra };
+  }
+
+  beforeEach(() => {
+    orchestrator = new OrchestratorStub();
+    api = {
+      get: vi.fn(() =>
+        of({
+          importId: 'imp-9',
+          cohortId: 'cohort-9',
+          status: 'IN_PROGRESS',
+          sectionIds: {},
+          materialIds: {},
+          steps: [],
+          payload: STORED_PAYLOAD,
+        } satisfies CourseImportResponse),
+      ),
+    };
+    TestBed.configureTestingModule({
+      imports: [CourseImportRunComponent],
+      providers: [
+        { provide: CourseImportOrchestrator, useValue: orchestrator },
+        { provide: CourseImportApi, useValue: api },
+        provideFakeI18n(),
+        provideRouter([]),
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('starts the import from the submission and shows progress and the warning while it runs', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    render({ submission: SUBMISSION });
+
+    expect(orchestrator.start).toHaveBeenCalledTimes(1);
+    const request = orchestrator.start.mock.calls[0]?.[0] as { importId: string };
+    expect(request.importId).toMatch(/^[0-9a-f-]{36}$/);
+
+    orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-progress')).not.toBeNull();
+    expect(textOf()).toContain('courses.import.run.working');
+    expect(textOf()).toContain('p1');
+    expect(textOf()).toContain('Práctico 1');
+    expect(textOf()).toContain('courses.import.run.status.running');
+    expect(add).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+  });
+
+  it('removes the beforeunload warning once the run stops', () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+    fixture.detectChanges();
+    orchestrator.current.next(stateOf('completed', ALL_DONE));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(remove).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+  });
+
+  it('lists the pending files and the practicals that need tests when the run finished', () => {
+    render({ submission: SUBMISSION });
+    const finished = vi.fn();
+    fixture.componentInstance.finished.subscribe(finished);
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(finished).toHaveBeenCalledWith(expect.objectContaining({ phase: 'incomplete' }));
+    expect(textOf()).toContain('diagrama-clases.png');
+    expect(textOf()).toContain('courses.import.run.pending.files');
+    expect(textOf()).toContain('courses.import.run.pending.practicals');
+    expect(textOf()).toContain('courses.import.run.pending.practicalRepoMissing');
+  });
+
+  it('never calls the course complete while anything is pending', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(stateOf('completed', ALL_DONE));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    // The practical still needs its tests and starter, so nothing is complete.
+    expect(textOf()).toContain('courses.import.run.pendingTitle');
+    expect(textOf()).not.toContain('courses.import.run.completeTitle');
+  });
+
+  it('reports an incomplete import with its pending work and no complete title', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('courses.import.run.incompleteTitle');
+    expect(textOf()).not.toContain('courses.import.run.completeTitle');
+    expect(textOf()).not.toContain('courses.import.run.pendingTitle');
+  });
+
+  it('shows the fatal error with Reintentar, and Reintentar resumes the same import', () => {
+    render({ submission: SUBMISSION });
+    const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
+
+    orchestrator.current.next(
+      stateOf('interrupted', ELEMENTS_RUNNING, {
+        fatalError: { code: 'COURSE_IMPORT_UNREACHABLE', status: 0 },
+      }),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('courses.import.run.interruptedTitle');
+    expect(textOf()).toContain('courses.import.run.interruptedHint');
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(button => button.textContent?.includes('courses.import.run.retry'));
+    expect(retry).toBeDefined();
+
+    retry?.click();
+
+    expect(orchestrator.resume).toHaveBeenCalledWith(importId);
+  });
+
+  it('resumes an open import by its id and reads its stored document for the pending files', () => {
+    render({ resumeImportId: 'imp-9' });
+
+    expect(orchestrator.resume).toHaveBeenCalledWith('imp-9');
+    expect(api.get).toHaveBeenCalledWith('imp-9');
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('diagrama-clases.png');
+  });
+
+  it('asks before closing while the run goes on, and closing stops it', () => {
+    render({ submission: SUBMISSION });
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+    fixture.detectChanges();
+    fixture.componentInstance.requestClose();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.leaveConfirmOpen()).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+
+    fixture.componentInstance.confirmClose();
+
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(orchestrator.current.observed).toBe(false);
+  });
+
+  it('closes right away once the run has stopped', () => {
+    render({ submission: SUBMISSION });
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.componentInstance.requestClose();
+
+    expect(fixture.componentInstance.leaveConfirmOpen()).toBe(false);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the dictionary text of a failed element code, and the raw code next to it', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [CourseImportRunComponent],
+      providers: [
+        { provide: CourseImportOrchestrator, useValue: orchestrator },
+        { provide: CourseImportApi, useValue: api },
+        provideRouter([]),
+        {
+          provide: I18nPort,
+          useValue: new FakeI18nPort({
+            'errors.byCode.COURSE_IMPORT_PRACTICAL_PROVISIONING': 'Escribí los tests del práctico',
+          }),
+        },
+      ],
+    });
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('Escribí los tests del práctico');
+    expect(textOf()).toContain('COURSE_IMPORT_PRACTICAL_PROVISIONING');
+  });
+});

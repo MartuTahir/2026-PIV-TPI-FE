@@ -1,0 +1,192 @@
+<generic-drawer
+  [open]="open()"
+  side="right"
+  size="lg"
+  [title]="title()"
+  [closeLabel]="'courses.import.run.close' | t"
+  [ariaLabel]="'courses.import.run.aria' | t"
+  [confirmClose]="true"
+  (closeRequested)="requestClose()"
+>
+  <div class="run" [attr.aria-busy]="running()">
+    <p class="sr-only" role="status" aria-live="polite">{{ liveText() }}</p>
+
+    @if (running()) {
+      <generic-callout tone="info">{{ 'courses.import.run.working' | t }}</generic-callout>
+
+      @if (total() > 0) {
+        <generic-progress
+          [value]="settledCount()"
+          [max]="total()"
+          [label]="'courses.import.run.progressLabel' | t"
+          [valueText]="progressText()"
+          [showValue]="true"
+        />
+      } @else {
+        <generic-spinner [label]="'courses.import.run.creating' | t" />
+      }
+    }
+
+    @if (phase() === 'interrupted') {
+      <generic-callout tone="danger">
+        <p>{{ fatalMessage() }}</p>
+        <p>{{ 'courses.import.run.interruptedHint' | t }}</p>
+        <generic-button action variant="primary" size="sm" (click)="retry()">
+          {{ 'courses.import.run.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
+    @if (documentError()) {
+      <generic-callout tone="warning">{{ 'courses.import.run.documentError' | t }}</generic-callout>
+    }
+
+    @if (!running() && total() > 0) {
+      <section class="summary" [attr.aria-label]="'courses.import.run.summaryTitle' | t">
+        <generic-title [level]="3">{{ 'courses.import.run.summaryTitle' | t }}</generic-title>
+        <ul class="summary-list">
+          @for (line of summaryLines(); track line.key) {
+            <li>{{ line.text }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (showPending()) {
+      <section class="pending" [attr.aria-label]="'courses.import.run.pending.title' | t">
+        <generic-title [level]="3">{{ 'courses.import.run.pending.title' | t }}</generic-title>
+        @if (!hasPendingWork()) {
+          <p>{{ 'courses.import.run.pending.none' | t }}</p>
+        }
+
+        @if (pendingFiles().length > 0) {
+          <p class="pending-heading">{{ 'courses.import.run.pending.files' | t }}</p>
+          <p class="hint">{{ 'courses.import.run.pending.filesHint' | t }}</p>
+          @for (group of pendingFiles(); track group.key) {
+            <p class="pending-heading">{{ group.heading }}</p>
+            <ul class="pending-list">
+              @for (file of group.files; track file.name) {
+                <li class="pending-item">
+                  <span class="item-title">{{ file.name }}</span>
+                  @if (file.description) {
+                    <span class="sep" aria-hidden="true">·</span>
+                    <span>{{ file.description }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+
+        @if (practicalViews().length > 0) {
+          <p class="pending-heading">{{ 'courses.import.run.pending.practicals' | t }}</p>
+          <p class="hint">{{ 'courses.import.run.pending.practicalsHint' | t }}</p>
+          <ul class="pending-list">
+            @for (item of practicalViews(); track item.stepKey) {
+              <li class="pending-item">
+                <span class="item-title">{{ item.title || item.ref }}</span>
+                @if (item.title) {
+                  <span class="ref">{{ item.ref }}</span>
+                }
+                @if (item.status !== 'done') {
+                  <span class="sep" aria-hidden="true">·</span>
+                  <span>{{ 'courses.import.run.pending.practicalRepoMissing' | t }}</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (githubViews().length > 0) {
+          <p class="pending-heading">{{ 'courses.import.run.pending.github' | t }}</p>
+          <ul class="pending-list">
+            @for (item of githubViews(); track item.stepKey) {
+              <li class="pending-item">
+                <span class="item-title">{{ item.title || item.ref }}</span>
+                @if (item.title) {
+                  <span class="ref">{{ item.ref }}</span>
+                }
+                <span class="sep" aria-hidden="true">·</span>
+                <span>{{ item.message }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (roadmapViews().length > 0) {
+          <p class="pending-heading">{{ 'courses.import.run.pending.roadmap' | t }}</p>
+          <ul class="pending-list">
+            @for (item of roadmapViews(); track item.stepKey) {
+              <li class="pending-item">
+                <span class="item-title">{{ item.title || item.ref }}</span>
+                @if (item.title) {
+                  <span class="ref">{{ item.ref }}</span>
+                }
+                <span class="sep" aria-hidden="true">·</span>
+                <span>{{ item.action }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    @for (group of groups(); track group.key) {
+      <section class="group" [attr.aria-label]="group.label">
+        <generic-title [level]="3">{{ group.label }}</generic-title>
+        <ul class="elements">
+          @for (item of group.items; track item.stepKey) {
+            <li class="element" [attr.data-status]="item.status">
+              <generic-status-icon class="icon" aria-hidden="true" [tone]="item.tone" [size]="16" />
+              <div class="element-body">
+                <p class="element-head">
+                  <span class="element-kind">{{ item.kindLabel }}</span>
+                  @if (item.title) {
+                    <span class="item-title">{{ item.title }}</span>
+                  }
+                  @if (item.ref) {
+                    <span class="ref">{{ item.ref }}</span>
+                  }
+                  <span class="element-status">{{ item.statusLabel }}</span>
+                </p>
+                @if (!running()) {
+                  @if (item.message) {
+                    <p class="element-message">{{ item.message }}</p>
+                  }
+                  @if (item.code) {
+                    <p class="element-code">
+                      {{ 'courses.import.run.codeLabel' | t }}:
+                      <span class="ref">{{ item.code }}</span>
+                    </p>
+                  }
+                  @if (item.action) {
+                    <p class="element-action">
+                      {{ 'courses.import.run.actionLabel' | t }}: {{ item.action }}
+                    </p>
+                  }
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (cohortId()) {
+      <p class="course-link">
+        <a genericButton variant="secondary" size="sm" [routerLink]="['/courses', cohortId()]">
+          {{ 'courses.import.run.goToCourse' | t }}
+        </a>
+      </p>
+    }
+  </div>
+</generic-drawer>
+
+<generic-confirm-modal
+  [(open)]="leaveConfirmOpen"
+  [title]="'courses.import.run.leaveTitle' | t"
+  [message]="'courses.import.run.leaveMessage' | t"
+  [confirmLabel]="'courses.import.run.leaveConfirm' | t"
+  [cancelLabel]="'courses.import.run.leaveCancel' | t"
+  (confirmed)="confirmClose()"
+/>
