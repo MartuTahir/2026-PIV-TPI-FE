@@ -1108,8 +1108,9 @@ export class ChatPanelPageComponent {
     return this.regional.dateTime(sentAt);
   }
 
-  shiftDifusionPage(delta: number): void {
-    this.difusionHistoryStore.showPage(this.difusionMessagePage() + delta);
+  /** Shows a page of the open campaign, counted from 0 like the pager. */
+  showDifusionPage(page: number): void {
+    this.difusionHistoryStore.showPage(page);
   }
 
   /** Reads the history again after it failed. */

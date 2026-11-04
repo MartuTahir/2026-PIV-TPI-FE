@@ -533,6 +533,11 @@
             [attr.aria-label]="'chat.difusion.messageHistory' | t"
           >
             <h3 class="difusion-card-title">{{ 'chat.difusion.messageHistory' | t }}</h3>
+            <p class="tpi-sr-only" role="status">
+              @if (difusionThreadLoading()) {
+                {{ 'chat.difusion.loading' | t }}
+              }
+            </p>
             @if (difusionThreadFailed()) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.threadTitle' | t">
                 <p>{{ 'chat.difusion.errors.thread' | t }}</p>
@@ -548,7 +553,6 @@
               </generic-callout>
             } @else if (difusionThreadLoading() && difusionVisibleMessages().length === 0) {
               <div aria-busy="true">
-                <p class="tpi-sr-only" role="status">{{ 'chat.difusion.loading' | t }}</p>
                 <generic-skeleton variant="text" [lines]="3" />
               </div>
             } @else if (difusionVisibleMessages().length === 0) {
@@ -574,7 +578,7 @@
               @if (difusionPageCount() > 1) {
                 <generic-pagination
                   [page]="difusionMessagePage()"
-                  (pageChange)="shiftDifusionPage($event - difusionMessagePage())"
+                  (pageChange)="showDifusionPage($event)"
                   [pageSize]="difusionPageSize"
                   [pageSizeOptions]="[]"
                   [total]="difusionThread()?.messageCount ?? 0"
@@ -632,6 +636,11 @@
             <generic-icon name="plus" [size]="16" />
           </button>
         </header>
+        <p class="tpi-sr-only" role="status">
+          @if (difusionHistoryStatus() === 'loading') {
+            {{ 'chat.difusion.loading' | t }}
+          }
+        </p>
         @if (difusionHistoryStatus() === 'error') {
           <generic-callout tone="danger" [title]="'chat.difusion.errors.historyTitle' | t">
             <p>{{ 'chat.difusion.errors.history' | t }}</p>
@@ -647,7 +656,6 @@
           </generic-callout>
         } @else if (difusionHistoryStatus() !== 'ready' && difusionHistory().length === 0) {
           <div aria-busy="true">
-            <p class="tpi-sr-only" role="status">{{ 'chat.difusion.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="3" />
           </div>
         } @else if (difusionHistory().length === 0) {
