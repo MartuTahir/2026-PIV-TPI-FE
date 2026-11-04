@@ -1203,7 +1203,7 @@ export class TheoryItemFormComponent {
       case 'NUMERIC': {
         const rawExpected = this.numExpectedValue().trim();
         const rawTolerance = this.numTolerance().trim();
-        if (rawExpected === '' || isNaN(Number(rawExpected))) {
+        if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
           found.push(i18n.t('theoryForm.problem.numExpected'));
         }
         if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
@@ -1849,10 +1849,10 @@ export class TheoryItemFormComponent {
     const found: string[] = [];
     const rawExpected = this.numExpectedValue().trim();
     const rawTolerance = this.numTolerance().trim();
-    if (rawExpected === '' || isNaN(Number(rawExpected))) {
+    if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
       found.push(this.i18n.t('theoryForm.problem.numExpected'));
     }
-    if (rawTolerance !== '' && isNaN(Number(rawTolerance))) {
+    if (rawTolerance !== '' && !Number.isFinite(Number(rawTolerance))) {
       found.push(this.i18n.t('theoryForm.problem.numToleranceInvalid'));
     } else if (Number(rawTolerance) < 0) {
       found.push(this.i18n.t('theoryForm.problem.numToleranceNegative'));
