@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   booleanAttribute,
   inject,
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
@@ -41,6 +43,7 @@ import {
 export class CohortMaterialCreatePageComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
 
   readonly cohortId = input<string>();
@@ -103,7 +106,7 @@ export class CohortMaterialCreatePageComponent {
     const publication = sectionId
       ? this.contentService.publish(cohortId, draft, sectionId)
       : this.contentService.publish(cohortId, draft);
-    publication.subscribe({
+    publication.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.goBack(),
       error: (error: unknown) => {
         this.uploading.set(false);

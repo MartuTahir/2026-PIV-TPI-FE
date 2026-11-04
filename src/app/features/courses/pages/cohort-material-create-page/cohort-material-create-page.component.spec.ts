@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -45,6 +45,30 @@ describe('CohortMaterialCreatePageComponent', () => {
     expect(host.querySelector('header h1')?.textContent?.trim()).toBeTruthy();
     expect(host.querySelector('header p')?.textContent?.trim()).toBeTruthy();
     expect(host.querySelector('app-section-resources-editor')).not.toBeNull();
+  });
+
+  it('disables Volver while the material is being uploaded', () => {
+    contentService.publish.mockReturnValue(new Subject());
+    const back = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('footer button')!;
+    expect(back().disabled).toBe(false);
+
+    component.publishFile(new File(['content'], 'syllabus.pdf', { type: 'application/pdf' }));
+    fixture.detectChanges();
+
+    expect(back().disabled).toBe(true);
+  });
+
+  it('does not navigate when the upload ends after the person already left', () => {
+    const upload = new Subject<unknown>();
+    contentService.publish.mockReturnValue(upload);
+    component.publishFile(new File(['content'], 'syllabus.pdf', { type: 'application/pdf' }));
+
+    fixture.destroy();
+    upload.next({ id: 'content-1' });
+    upload.complete();
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('publishes a file directly delegating to CourseContentService', () => {
