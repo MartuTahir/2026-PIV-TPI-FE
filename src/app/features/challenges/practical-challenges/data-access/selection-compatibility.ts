@@ -74,9 +74,25 @@ export function stackImpliedIds(
   options: readonly TechnologyOption[],
 ): readonly string[] {
   const implied = [stack.technologyId];
-  const persistence = persistenceOption(options);
-  if (persistence && stack.persistence === H2_STACK_PERSISTENCE) implied.push(persistence.id);
+  const carried = stackPersistenceId(stack, options);
+  if (carried) implied.push(carried);
   return implied;
+}
+
+/**
+ * Id of the persistence a stack carries inside itself, when it carries the in-process H2. The stack
+ * is what the platform builds that database from, so the technology resolver is never asked about
+ * it as a technology of its own.
+ * @param stack the stack the author chose
+ * @param options the catalog entries
+ * @returns the catalog id of the persistence, null when the stack carries none
+ */
+export function stackPersistenceId(
+  stack: WebStackOption | null,
+  options: readonly TechnologyOption[],
+): string | null {
+  if (stack?.persistence !== H2_STACK_PERSISTENCE) return null;
+  return persistenceOption(options)?.id ?? null;
 }
 
 /**
