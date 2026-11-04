@@ -390,7 +390,7 @@ export class CohortLayoutPageComponent {
     return (directory ?? []).map(p => ({
       id: p.id,
       fullName: p.name,
-      role: p.role === 'student' ? 'student' : 'teacher',
+      role: candidateRole(p.role),
     }));
   });
   readonly selectedCandidateIds = signal<string[]>([]);
