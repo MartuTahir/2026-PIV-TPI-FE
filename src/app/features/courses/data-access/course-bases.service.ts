@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
@@ -12,6 +12,17 @@ import {
 } from './course-base.models';
 
 const COURSE_BASE_PATH = '/course/course-base';
+const PAGE_SIZE_ALL = 100;
+const MAX_PAGES = 50;
+
+function totalPagesOf(response: unknown): number {
+  if (!response || typeof response !== 'object' || Array.isArray(response)) {
+    return 1;
+  }
+  const page = response as { totalPages?: number; total_pages?: number };
+  const total = page.totalPages ?? page.total_pages;
+  return typeof total === 'number' && Number.isFinite(total) ? total : 1;
+}
 
 /**
  * Subject (Course Base) management: the full catalogue of an institution, its edition and its
@@ -29,12 +40,30 @@ export class CourseBasesService {
    * @param institutionId institution that owns the subjects
    */
   listAll(institutionId: string): Observable<CourseBaseResponse[]> {
-    return this.http
-      .get<CourseBasePageResponse>(
+    const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
+      this.http.get<CourseBasePageResponse>(
         `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
-        { params: { include_inactive: true, page: 0, size: 100 }, context: skipErrorToast() },
-      )
-      .pipe(map(response => response.content ?? []));
+        {
+          params: { include_inactive: true, page, size: PAGE_SIZE_ALL },
+          context: skipErrorToast(),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap((first: CourseBasePageResponse): Observable<CourseBaseResponse[]> => {
+        const total = totalPagesOf(first);
+        if (total <= 1) {
+          return of(first.content ?? []);
+        }
+        const pagesToFetch = Math.min(total, MAX_PAGES);
+        const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+        return forkJoin(rest).pipe(
+          map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
+            [first, ...others].flatMap(p => p.content ?? []),
+          ),
+        );
+      }),
+    );
   }
 
   /**

@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, switchMap } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService, putFileToPresignedUrl, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
@@ -59,8 +59,10 @@ export interface StudentEnrollmentPageResponse {
   content: StudentEnrollment[];
   page: number;
   size: number;
-  totalElements: number;
-  totalPages: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
 }
 
 /**
@@ -228,12 +230,41 @@ export class ProfileService {
    * failure state with a retry, so the interceptor does not toast it.
    */
   myEnrollments(): Observable<StudentEnrollment[]> {
-    return this.httpService
-      .get<StudentEnrollmentPageResponse | StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
-        params: { page: 0, size: 100 },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .pipe(map(response => (Array.isArray(response) ? response : (response.content ?? []))));
+    const fetchPage = (
+      page: number,
+    ): Observable<StudentEnrollmentPageResponse | StudentEnrollment[]> =>
+      this.httpService.get<StudentEnrollmentPageResponse | StudentEnrollment[]>(
+        MY_ENROLLMENTS_ENDPOINT,
+        {
+          params: { page, size: 100 },
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap(
+        (
+          first: StudentEnrollmentPageResponse | StudentEnrollment[],
+        ): Observable<StudentEnrollment[]> => {
+          if (Array.isArray(first)) {
+            return of(first);
+          }
+          const total = first.totalPages ?? first.total_pages ?? 1;
+          if (total <= 1) {
+            return of(first.content ?? []);
+          }
+          const pagesToFetch = Math.min(total, 50);
+          const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+          return forkJoin(rest).pipe(
+            map((others): StudentEnrollment[] =>
+              [first, ...others].flatMap((p): StudentEnrollment[] =>
+                Array.isArray(p) ? p : (p.content ?? []),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

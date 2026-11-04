@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { skipErrorToast } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -33,6 +33,8 @@ export interface BackendCourseEnrollmentsPage {
   size?: number;
   totalElements?: number;
   totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
 }
 
 /**
@@ -51,12 +53,41 @@ export class CourseEnrollmentsApiService {
 
   /** Active enrollments of the authenticated student, with the course name. */
   getMyEnrollments(context?: HttpContext): Observable<BackendCourseEnrollment[]> {
-    return this.http
-      .get<BackendCourseEnrollmentsPage | BackendCourseEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
-        params: { page: 0, size: 100 },
-        ...(context ? { context } : {}),
-      })
-      .pipe(map(page => (Array.isArray(page) ? page : (page.content ?? []))));
+    const fetchPage = (
+      page: number,
+    ): Observable<BackendCourseEnrollmentsPage | BackendCourseEnrollment[]> =>
+      this.http.get<BackendCourseEnrollmentsPage | BackendCourseEnrollment[]>(
+        MY_ENROLLMENTS_ENDPOINT,
+        {
+          params: { page, size: 100 },
+          ...(context ? { context } : {}),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap(
+        (
+          first: BackendCourseEnrollmentsPage | BackendCourseEnrollment[],
+        ): Observable<BackendCourseEnrollment[]> => {
+          if (Array.isArray(first)) {
+            return of(first);
+          }
+          const total = first.totalPages ?? first.total_pages ?? 1;
+          if (total <= 1) {
+            return of(first.content ?? []);
+          }
+          const pagesToFetch = Math.min(total, 50);
+          const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+          return forkJoin(rest).pipe(
+            map((others): BackendCourseEnrollment[] =>
+              [first, ...others].flatMap((p): BackendCourseEnrollment[] =>
+                Array.isArray(p) ? p : (p.content ?? []),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /**

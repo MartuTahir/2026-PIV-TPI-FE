@@ -50,6 +50,63 @@ describe('CourseBasesService', () => {
     expect(answer?.[0]).toMatchObject({ id: 'piv', active: false });
   });
 
+  it('walks every page when an institution has more than one page of subjects', () => {
+    let answer: CourseBaseResponse[] | undefined;
+    service.listAll('institution-1').subscribe(value => (answer = value));
+
+    const req0 = http.expectOne(
+      r =>
+        r.method === 'GET' &&
+        r.url === '/api/course/course-base/institution/institution-1' &&
+        r.params.get('page') === '0',
+    );
+    expect(req0.request.params.get('include_inactive')).toBe('true');
+    expect(req0.request.params.get('size')).toBe('100');
+    req0.flush({
+      content: [
+        {
+          id: 'piv-1',
+          institutionId: 'institution-1',
+          name: 'Programación IV - Parte 1',
+          createdAt: '2026-03-01T00:00:00Z',
+          active: true,
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 2,
+      totalPages: 2,
+    });
+
+    const req1 = http.expectOne(
+      r =>
+        r.method === 'GET' &&
+        r.url === '/api/course/course-base/institution/institution-1' &&
+        r.params.get('page') === '1',
+    );
+    expect(req1.request.params.get('include_inactive')).toBe('true');
+    expect(req1.request.params.get('size')).toBe('100');
+    req1.flush({
+      content: [
+        {
+          id: 'piv-2',
+          institutionId: 'institution-1',
+          name: 'Programación IV - Parte 2',
+          createdAt: '2026-03-02T00:00:00Z',
+          active: true,
+        },
+      ],
+      page: 1,
+      size: 100,
+      totalElements: 2,
+      totalPages: 2,
+    });
+
+    expect(answer).toHaveLength(2);
+    expect(answer?.[0].id).toBe('piv-1');
+    expect(answer?.[1].id).toBe('piv-2');
+  });
+
   it('lists paginated subjects of the institution', () => {
     let page: CourseBasePageResponse | undefined;
     service

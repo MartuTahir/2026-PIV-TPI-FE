@@ -119,12 +119,30 @@ export class CoursesService {
     institutionId: string,
     options: { quiet?: boolean } = {},
   ): Observable<CourseBaseResponse[]> {
-    return this.httpService
-      .get<CourseBasePageResponse>(`/course/course-base/institution/${institutionId}`, {
-        params: { page: 0, size: 100 },
-        ...(options.quiet ? inlineErrorOptions() : {}),
-      })
-      .pipe(map(response => response.content ?? []));
+    const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
+      this.httpService.get<CourseBasePageResponse>(
+        `/course/course-base/institution/${encodeURIComponent(institutionId)}`,
+        {
+          params: { page, size: 100 },
+          ...(options.quiet ? inlineErrorOptions() : {}),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap((first: CourseBasePageResponse): Observable<CourseBaseResponse[]> => {
+        const total = first.totalPages ?? first.total_pages ?? 1;
+        if (total <= 1) {
+          return of(first.content ?? []);
+        }
+        const pagesToFetch = Math.min(total, 50);
+        const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+        return forkJoin(rest).pipe(
+          map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
+            [first, ...others].flatMap(p => p.content ?? []),
+          ),
+        );
+      }),
+    );
   }
 
   /** Creates a Course Base in the courses microservice. */
