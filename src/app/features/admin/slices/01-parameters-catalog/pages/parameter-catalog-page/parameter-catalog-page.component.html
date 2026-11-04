@@ -41,8 +41,8 @@
       @if (exportableRows().length > 0) {
         <generic-dropdown
           align="right"
-          [label]="'admin.backoffice.parameters.export' | t"
-          [items]="exportFormats"
+          [label]="exportLabel()"
+          [items]="exportFormats()"
           (itemSelect)="exportCatalog($event.id)"
         />
       }

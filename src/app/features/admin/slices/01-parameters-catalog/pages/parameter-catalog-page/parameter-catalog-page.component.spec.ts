@@ -157,7 +157,10 @@ describe('ParameterCatalogPageComponent', () => {
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
+    saveBlob: ReturnType<typeof vi.fn>;
   };
+  let downloadCalls: { type: string; format: string }[];
+  let downloadResult: Observable<Blob>;
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -204,6 +207,10 @@ describe('ParameterCatalogPageComponent', () => {
             ): Observable<ParameterDefinitionResponse> => {
               createCalls.push(payload);
               return createResult;
+            },
+            downloadParametersExport: (type: string, format: string): Observable<Blob> => {
+              downloadCalls.push({ type, format });
+              return downloadResult;
             },
           },
         },
@@ -268,7 +275,9 @@ describe('ParameterCatalogPageComponent', () => {
       parameter_type: 'COURSE',
       value_type: 'INTEGER',
     } as ParameterDefinitionResponse);
-    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
+    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn(), saveBlob: vi.fn() };
+    downloadCalls = [];
+    downloadResult = of(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
   });
 
   function element(): HTMLElement {
@@ -581,7 +590,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 6);
   });
 
-  it('should keep PAR-27 in the download too', async () => {
+  it('should keep PAR-27 in the download of the system tab too', async () => {
     await createFixture({
       value: [...apiParameters, { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED' }],
     });
@@ -589,8 +598,9 @@ describe('ParameterCatalogPageComponent', () => {
     expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual([
       'PAR-01',
       'PAR-19',
-      'PAR-27',
     ]);
+    fixture.componentInstance.activeTab.set('system');
+    expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual(['PAR-27']);
   });
 
   it('should keep PAR-26 out of the table and CSV/JSON exports while retaining other parameters', async () => {
@@ -1486,7 +1496,7 @@ describe('ParameterCatalogPageComponent', () => {
           { key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 },
           { key: 'PAR-19', name: '', value: 5, version: 2 },
         ],
-        expect.stringMatching(/^parametros-globales-\d{4}-\d{2}-\d{2}$/),
+        expect.stringMatching(/^parametros-curso-\d{4}-\d{2}-\d{2}$/),
       );
     });
 
@@ -1497,7 +1507,7 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(exportService.exportToCsv).toHaveBeenCalledWith(
         expect.any(Array),
-        expect.stringMatching(/^parametros-globales-/),
+        expect.stringMatching(/^parametros-curso-/),
         [
           { key: 'key', header: 'Clave' },
           { key: 'name', header: 'Nombre' },
@@ -1512,7 +1522,250 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
       fixture.componentInstance.exportCatalog('json');
+      fixture.componentInstance.exportCatalog('pdf');
       expect(exportService.exportToJson).not.toHaveBeenCalled();
+      expect(downloadCalls).toEqual([]);
+    });
+
+    describe('by tab', () => {
+      const systemParameter: GlobalParameter = {
+        key: 'PAR-24',
+        name: 'Timeout de sesión',
+        value: 30,
+        version: 1,
+        status: 'CONFIRMED',
+        parameterType: 'SYSTEM',
+      };
+
+      async function openSystemTab(): Promise<void> {
+        await createFixture({ value: [...apiParameters, systemParameter] });
+        fixture.componentInstance.selectTab('system');
+        fixture.detectChanges();
+      }
+
+      it('offers JSON, CSV, PDF and Excel in the course tab', async () => {
+        await createFixture({ value: [...apiParameters, systemParameter] });
+
+        element().querySelector<HTMLButtonElement>('.page-head generic-dropdown button')?.click();
+        fixture.detectChanges();
+
+        expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+          'JSON',
+          'CSV',
+          'PDF',
+          'Excel (XLSX)',
+        ]);
+      });
+
+      it('offers the same menu in the system tab', async () => {
+        await openSystemTab();
+
+        element().querySelector<HTMLButtonElement>('.page-head generic-dropdown button')?.click();
+        fixture.detectChanges();
+
+        expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+          'JSON',
+          'CSV',
+          'PDF',
+          'Excel (XLSX)',
+        ]);
+      });
+
+      it('downloads only the system parameters as JSON and CSV in the system tab', async () => {
+        await openSystemTab();
+
+        fixture.componentInstance.exportCatalog('json');
+        fixture.componentInstance.exportCatalog('csv');
+
+        expect(exportService.exportToJson).toHaveBeenCalledWith(
+          [{ key: 'PAR-24', name: 'Timeout de sesión', value: 30, version: 1 }],
+          expect.stringMatching(/^parametros-sistema-\d{4}-\d{2}-\d{2}$/),
+        );
+        const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
+        expect(csvRows.map(row => row.key)).toEqual(['PAR-24']);
+        expect(exportService.exportToCsv.mock.calls[0]?.[1]).toMatch(/^parametros-sistema-/);
+      });
+
+      it('lists the parameters in the order of the table, whatever order the registry came in', async () => {
+        await createFixture({
+          value: [
+            { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' },
+            { key: 'PAR-13', value: 3, version: 1, status: 'CONFIRMED' },
+            { key: 'PAR-02', value: 20, version: 1, status: 'CONFIRMED' },
+          ],
+        });
+
+        fixture.componentInstance.exportCatalog('json');
+
+        const rows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+        expect(rows.map(row => row.key)).toEqual(['PAR-02', 'PAR-13', 'PAR-19']);
+      });
+
+      it('ignores the search and the status filter: the file holds the whole tab', async () => {
+        await createFixture();
+        fixture.componentInstance.searchQuery.set('intentos');
+        fixture.detectChanges();
+        expect(rowKeys()).toEqual(['PAR-01']);
+
+        fixture.componentInstance.exportCatalog('json');
+
+        const rows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+        expect(rows.map(row => row.key)).toEqual(['PAR-01', 'PAR-19']);
+      });
+
+      it('shows nothing to export in a tab the registry has no parameters for', async () => {
+        await createFixture();
+        fixture.componentInstance.selectTab('system');
+        fixture.detectChanges();
+
+        expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
+        fixture.componentInstance.exportCatalog('xlsx');
+        expect(downloadCalls).toEqual([]);
+      });
+    });
+
+    describe('PDF and Excel from the Backoffice', () => {
+      const systemParameter: GlobalParameter = {
+        key: 'PAR-24',
+        value: 30,
+        version: 1,
+        status: 'CONFIRMED',
+        parameterType: 'SYSTEM',
+      };
+
+      it('asks for the course parameters as PDF and saves the file under the tab name', async () => {
+        await createFixture();
+
+        pickFormat('PDF');
+
+        expect(downloadCalls).toEqual([{ type: 'COURSE', format: 'PDF' }]);
+        expect(exportService.saveBlob).toHaveBeenCalledTimes(1);
+        const [blob, filename] = exportService.saveBlob.mock.calls[0] as [Blob, string];
+        expect(blob.size).toBeGreaterThan(0);
+        expect(filename).toMatch(/^parametros-curso-\d{4}-\d{2}-\d{2}\.pdf$/);
+        expect(toast.success).toHaveBeenCalledWith(
+          'Parámetros descargados',
+          'Se descargó el archivo de parámetros de curso en PDF',
+        );
+        expect(exportService.exportToJson).not.toHaveBeenCalled();
+        expect(exportService.exportToCsv).not.toHaveBeenCalled();
+      });
+
+      it('asks for the system parameters as Excel and saves the file as xlsx', async () => {
+        await createFixture({ value: [...apiParameters, systemParameter] });
+        fixture.componentInstance.selectTab('system');
+        fixture.detectChanges();
+
+        pickFormat('Excel (XLSX)');
+
+        expect(downloadCalls).toEqual([{ type: 'SYSTEM', format: 'XLSX' }]);
+        const [, filename] = exportService.saveBlob.mock.calls[0] as [Blob, string];
+        expect(filename).toMatch(/^parametros-sistema-\d{4}-\d{2}-\d{2}\.xlsx$/);
+        expect(toast.success).toHaveBeenCalledWith(
+          'Parámetros descargados',
+          'Se descargó el archivo de parámetros de sistema en Excel',
+        );
+      });
+
+      it('tells the admin when the request fails and saves nothing', async () => {
+        await createFixture();
+        downloadResult = throwError(() => new HttpErrorResponse({ status: 500 }));
+
+        pickFormat('PDF');
+
+        expect(exportService.saveBlob).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al descargar',
+          'No se pudo descargar el archivo. Probá de nuevo en unos minutos.',
+        );
+        expect(fixture.componentInstance.isDownloading()).toBe(false);
+      });
+
+      it('tells the admin when the file is empty', async () => {
+        await createFixture();
+        downloadResult = of(new Blob([], { type: 'application/pdf' }));
+
+        pickFormat('PDF');
+
+        expect(exportService.saveBlob).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith('Error al descargar', 'El archivo está vacío.');
+      });
+
+      it('does not save an error that came back as JSON', async () => {
+        await createFixture();
+        downloadResult = of(new Blob(['{"status":400}'], { type: 'application/json' }));
+
+        pickFormat('PDF');
+
+        expect(exportService.saveBlob).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al descargar',
+          'No se pudo generar el archivo.',
+        );
+      });
+
+      it('tells the admin when the browser cannot save the file', async () => {
+        await createFixture();
+        exportService.saveBlob.mockImplementation(() => {
+          throw new Error('blocked');
+        });
+
+        pickFormat('PDF');
+
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+          'Error al guardar',
+          'No se pudo guardar el archivo en el navegador.',
+        );
+        expect(fixture.componentInstance.isDownloading()).toBe(false);
+      });
+
+      it('shows that a file is on its way and does not ask for it twice', async () => {
+        await createFixture();
+        const pending = new Subject<Blob>();
+        downloadResult = pending;
+
+        fixture.componentInstance.exportCatalog('pdf');
+        fixture.componentInstance.exportCatalog('xlsx');
+        fixture.detectChanges();
+
+        expect(downloadCalls).toEqual([{ type: 'COURSE', format: 'PDF' }]);
+        expect(fixture.componentInstance.isDownloading()).toBe(true);
+        expect(element().querySelector('.page-head generic-dropdown')?.textContent).toContain(
+          'Descargando…',
+        );
+        const disabled = Object.fromEntries(
+          fixture.componentInstance.exportFormats().map(item => [item.id, item.disabled]),
+        );
+        expect(disabled).toEqual({
+          json: undefined,
+          csv: undefined,
+          pdf: true,
+          xlsx: true,
+        });
+
+        pending.next(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+        pending.complete();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.isDownloading()).toBe(false);
+        expect(element().querySelector('.page-head generic-dropdown')?.textContent).toContain(
+          'Exportar',
+        );
+        expect(exportService.saveBlob).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps JSON and CSV available while a file is on its way', async () => {
+        await createFixture();
+        downloadResult = new Subject<Blob>();
+        fixture.componentInstance.exportCatalog('pdf');
+
+        fixture.componentInstance.exportCatalog('json');
+        fixture.componentInstance.exportCatalog('csv');
+
+        expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
+        expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

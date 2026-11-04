@@ -12958,6 +12958,29 @@
       },
       "parameters": {
         "export": "Exportar",
+        "download": {
+          "inProgress": "Baixando…",
+          "scope": {
+            "course": "parâmetros de curso",
+            "system": "parâmetros de sistema"
+          },
+          "toast": {
+            "downloaded": {
+              "title": "Parâmetros baixados",
+              "body": "Arquivo de {{ scope }} baixado em {{ format }}"
+            },
+            "downloadFailed": {
+              "title": "Erro ao baixar",
+              "emptyFile": "O arquivo está vazio.",
+              "notFile": "O arquivo não pôde ser gerado.",
+              "requestFailed": "Não foi possível baixar o arquivo. Tente novamente em alguns minutos."
+            },
+            "saveFailed": {
+              "title": "Erro ao salvar",
+              "body": "O arquivo não pôde ser salvo no navegador."
+            }
+          }
+        },
         "edit": {
           "title": "Modificar parâmetro",
           "close": "Fechar edição",
