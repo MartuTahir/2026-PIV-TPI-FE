@@ -916,6 +916,33 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
   });
 
+  it.each([
+    ['theoretical-content-not-ready', 'ENGINE_THEORETICAL_CONTENT_NOT_READY'],
+    ['practical-content-not-ready', 'ENGINE_PRACTICAL_CONTENT_NOT_READY'],
+  ])('says the teacher has not confirmed the content when the Motor answers %s', (slug, code) => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/' + slug,
+        title: 'Conflict',
+        status: 409,
+        code,
+        detail: 'The request conflicts with the current resource state.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    // not the generic "a problem happened, try again": trying again does not help until the
+    // teacher confirms the content
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+    );
+  });
+
   it('tells the student that a challenge just saved is still being prepared', () => {
     openConfirmed(theoretical);
     skipTheGate();
