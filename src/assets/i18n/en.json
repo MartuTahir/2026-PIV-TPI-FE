@@ -28834,6 +28834,7 @@
       "COURSES": "Courses",
       "CHAT": "Messages",
       "MARKET": "Market",
+      "COMMUNITY": "Community",
       "ACCOUNT": "Account",
       "SYSTEM": "System",
       "OTHER": "Other"
@@ -28850,6 +28851,7 @@
         "ALERTS": "Alerts",
         "CHAT": "Messages",
         "MARKET": "Market",
+        "COMMUNITY": "Community",
         "SYSTEM": "System"
       },
       "search": "Search notifications",
@@ -29059,6 +29061,7 @@
           "ALERTS": "Alerts",
           "CHAT": "Messages",
           "MARKET": "Market",
+          "COMMUNITY": "Community",
           "SYSTEM": "System"
         },
         "categoryHints": {
@@ -29067,6 +29070,7 @@
           "ALERTS": "Important notices from your courses",
           "CHAT": "Direct messages and groups",
           "MARKET": "Offers and item trades",
+          "COMMUNITY": "Answers, comments and moderation of your posts",
           "SYSTEM": "Streaks, reminders and platform notices"
         }
       },

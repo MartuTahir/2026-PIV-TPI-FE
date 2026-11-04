@@ -24,6 +24,8 @@ const CATEGORY_VISUALS: Readonly<Record<string, NotificationVisual>> = {
   MARKET: { icon: 'coin', tone: 'warning' },
   SUBASTAS: { icon: 'coin', tone: 'warning' },
   AUCTIONS: { icon: 'coin', tone: 'warning' },
+  COMMUNITY: { icon: 'users', tone: 'info' },
+  COMUNIDAD: { icon: 'users', tone: 'info' },
   ACCOUNT: { icon: 'user', tone: 'neutral' },
   ALERTS: { icon: 'alert', tone: 'danger' },
   SYSTEM: { icon: 'alert', tone: 'warning' },

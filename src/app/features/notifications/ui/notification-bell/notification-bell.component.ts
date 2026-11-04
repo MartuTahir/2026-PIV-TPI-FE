@@ -269,7 +269,7 @@ export class NotificationBellComponent {
     return presentedCategory(item);
   }
 
-  /** Category name of an item, one of the six short labels. */
+  /** Category name of an item, one of the seven short labels. */
   itemCategory(item: UserNotification): string | null {
     const code = presentedCategory(item);
     return code ? filterTabLabel(this.i18n, code) : null;
