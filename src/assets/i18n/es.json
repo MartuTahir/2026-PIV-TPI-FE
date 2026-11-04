@@ -31422,6 +31422,8 @@
       "titleCount": "{{ count }}/{{ max }} caracteres",
       "removeTag": "Quitar etiqueta {{ tag }}",
       "maxTagsReached": "Límite de 5 etiquetas alcanzado",
+      "tagTooLong": "Cada etiqueta debe tener entre 1 y 50 caracteres. Acortá el texto o borralo.",
+      "tagPending": "Terminá la etiqueta con una coma o Enter, o borrá el texto, antes de publicar.",
       "tagUsage": "{{ count }} preguntas",
       "tagsCount": "{{ current }}/{{ max }} etiquetas"
     },

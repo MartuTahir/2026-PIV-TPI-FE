@@ -31422,6 +31422,8 @@
       "titleCount": "{{ count }}/{{ max }} characters",
       "removeTag": "Remove tag {{ tag }}",
       "maxTagsReached": "Maximum of 5 tags reached",
+      "tagTooLong": "Each tag must be between 1 and 50 characters. Shorten the text or delete it.",
+      "tagPending": "Finish the tag with a comma or Enter, or delete the text, before publishing.",
       "tagUsage": "{{ count }} questions",
       "tagsCount": "{{ current }}/{{ max }} tags"
     },
