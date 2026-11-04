@@ -54,4 +54,15 @@ generic-radio-group ::ng-deep .tpi-radio {
     float: none;
     margin: 0;
   }
+
+  /* The stacked options leave the help alone on a line, so it moves up to the legend line. */
+  .field-with-help {
+    position: relative;
+  }
+
+  .field-help-slot {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
 }
