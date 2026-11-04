@@ -1957,9 +1957,8 @@ export class RoadmapSectionNodesComponent {
     challengeId: string,
     publishVisible: boolean | undefined,
   ): void {
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
-      next: page => {
-        const challenge = page.content.find(c => c.id === challengeId);
+    this.challenges.findChallenge(challengeId).subscribe({
+      next: challenge => {
         if (!challenge || challenge.status === 'ARCHIVED') {
           this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
           return;
@@ -1992,9 +1991,8 @@ export class RoadmapSectionNodesComponent {
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
     // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
     const quiet = { context: skipErrorToast() };
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }, quiet).subscribe({
-      next: page => {
-        const challenge = page.content.find(c => c.id === created.challengeId);
+    this.challenges.findChallenge(created.challengeId, quiet).subscribe({
+      next: challenge => {
         if (!challenge || challenge.status === 'ARCHIVED') {
           missing();
           return;

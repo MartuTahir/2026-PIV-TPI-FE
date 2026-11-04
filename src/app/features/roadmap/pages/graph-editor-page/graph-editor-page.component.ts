@@ -2119,11 +2119,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
     this.location.replaceState(this.location.path(true), '', rest);
     // The editor says a failed lookup in its alert region (createdChallengeMissing).
-    this.challenges.getOwnChallenges({ size: 100 }, { context: skipErrorToast() }).subscribe({
-      next: page => {
-        const challenge = page.content.find(
-          item => item.id === created.challengeId && item.status !== 'ARCHIVED',
-        );
+    this.challenges.findChallenge(created.challengeId, { context: skipErrorToast() }).subscribe({
+      next: found => {
+        const challenge = found?.status === 'ARCHIVED' ? undefined : found;
         const draft = this.wizardDraft();
         if (!challenge || !draft) {
           this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing'));

@@ -9,13 +9,14 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
 import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
   ChallengeCatalog,
+  ChallengeLookup,
   ChallengeOpening,
   ChallengeOpeningMode,
   ChallengeQueryFilters,
@@ -29,6 +30,9 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
+
+/** Page of the catalogue the lookup by id reads first: the biggest one the endpoint gives. */
+const CATALOG_LOOKUP_SIZE = 100;
 
 interface ChallengeCatalogResource {
   readonly value: WritableSignal<ChallengeResponse | undefined>;
@@ -179,6 +183,47 @@ export class ChallengesService {
   ): Observable<ChallengeResponse> {
     const params = this.buildHttpParams(filters);
     return this.httpService.get<ChallengeResponse>(this.endpoint, { ...options, params });
+  }
+
+  /**
+   * Finds one challenge of the catalogue by id. The list only carries its newest page, so a
+   * challenge the teacher edits again, an older one, is not in it: then it is read by its identity
+   * and its versions instead of being reported as missing.
+   *
+   * @param id Challenge UUID.
+   * @param options Optional request options, e.g. a context that silences the error toast.
+   * @returns The challenge, or undefined when it cannot be read.
+   */
+  findChallenge(id: string, options?: RequestOptions): Observable<ChallengeLookup | undefined> {
+    return this.getOwnChallenges({ size: CATALOG_LOOKUP_SIZE }, options).pipe(
+      switchMap(page => {
+        const listed = page.content.find(item => item.id === id);
+        return listed
+          ? of<ChallengeLookup | undefined>(listed)
+          : this.readChallengeById(id, options);
+      }),
+    );
+  }
+
+  private readChallengeById(
+    id: string,
+    options?: RequestOptions,
+  ): Observable<ChallengeLookup | undefined> {
+    return forkJoin([this.getChallenge(id, options), this.getChallengeVersions(id, options)]).pipe(
+      map(([identity, versions]): ChallengeLookup | undefined => {
+        const version =
+          versions.find(item => item.versionNumber === identity.currentVersion) ?? versions[0];
+        if (!version) return undefined;
+        return {
+          id: identity.id,
+          type: identity.type,
+          status: identity.status,
+          title: version.title,
+          difficulty: version.difficulty,
+        };
+      }),
+      catchError(() => of(undefined)),
+    );
   }
 
   /** Reads the identity and type of a challenge, for callers that only need its modality. */

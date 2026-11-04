@@ -11,7 +11,9 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { RequestOptions } from '../../../../core/http';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeLookup } from '../../../challenges/types/challenge-response';
 import type {
   CourseContent,
   CourseContentDraft,
@@ -57,6 +59,16 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
           useValue: {
             getChallengeVersions: (): Observable<{ retries: number }[]> => of([{ retries: 2 }]),
             getOwnChallenges: (): Observable<{ content: never[] }> => of({ content: [] }),
+            // The lookup of the real service on the list page; the tests spy on getOwnChallenges.
+            findChallenge(
+              this: Pick<ChallengesService, 'getOwnChallenges'>,
+              id: string,
+              options?: RequestOptions,
+            ): Observable<ChallengeLookup | undefined> {
+              return this.getOwnChallenges({ size: 100 }, options).pipe(
+                map(page => page.content.find(item => item.id === id)),
+              );
+            },
           },
         },
       ],
