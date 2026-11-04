@@ -26480,6 +26480,8 @@
       "subLimit": "Atingiu o máximo de {{ max }} subcategorias.",
       "subFilterLabel": "Subcategoria",
       "allSubs": "Todas as subcategorias",
+      "subPickerLabel": "Subcategorias",
+      "noneSub": "Sem subcategoria",
       "assignFailedDetail": "As categorias de perguntas não puderam ser atualizadas. Revise a seleção e tente novamente.",
       "prevPage": "Categorias anteriores",
       "nextPage": "Mais categorias"
