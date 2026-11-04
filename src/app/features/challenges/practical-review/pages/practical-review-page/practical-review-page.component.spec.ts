@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { MeResponse } from '../../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import {
   problemBody,
@@ -2750,6 +2752,38 @@ describe('PracticalReviewPageComponent', () => {
           '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
         )
         .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      await drain();
+    });
+
+    it("reads the reviewed student's counted attempt when a non-owner opens the student route", async () => {
+      await open();
+      TestBed.inject(TokenStoreService).setFromMe({ id: 'professor-1' } as MeResponse);
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      http.expectNone(COUNTED('n1'));
+      await answerList();
+      await tick();
+      await drain();
+    });
+
+    it('leaves the card empty when the counted attempt answers 403 and asks only once', async () => {
+      await openTeacher({ ...DELIVERED, node_id: 'n1' });
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({}, { status: 403, statusText: 'Forbidden' });
+      await tick();
+      expect(fixture.componentInstance.counted()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="counted-attempt"]'),
+      ).toBeNull();
+      http.expectNone(req => req.url.includes('/counted-attempt'));
       await drain();
     });
 
