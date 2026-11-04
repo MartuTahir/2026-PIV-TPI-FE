@@ -81,6 +81,13 @@
       (filtersChange)="applyFilters($event)"
     />
 
+    <!-- Always mounted inside the panel's polite region and outside the busy list, so the text
+         that appears is what gets announced. -->
+    <p class="tpi-sr-only">
+      @if (service.isLoading() && service.notifications().length === 0) {
+        {{ 'notifications.loading' | t }}
+      }
+    </p>
     @if (service.loadError(); as message) {
       <!-- Inside the panel's polite region, so the callout adds no live role of its own. -->
       <generic-callout tone="danger" density="compact" [live]="false">
@@ -92,9 +99,7 @@
     }
 
     @if (service.isLoading() && service.notifications().length === 0) {
-      <!-- Inside the panel's polite region: the hidden text is the announcement. -->
       <div class="bell-loading" aria-busy="true">
-        <p class="tpi-sr-only">{{ 'notifications.loading' | t }}</p>
         @for (placeholder of [0, 1, 2]; track placeholder) {
           <generic-skeleton variant="text" [lines]="2" />
         }
