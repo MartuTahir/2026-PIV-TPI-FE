@@ -44,6 +44,7 @@ import {
   KpiExportRequest,
   kpiExportFileName,
 } from '../../data-access/kpi-dashboard.service';
+import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
@@ -104,6 +105,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KpiDashboardPageComponent {
+  private readonly commentsEnabled = inject(SURVEY_COMMENTS_ENABLED);
   private readonly service = inject(KpiDashboardService);
   private readonly courses = inject(CourseLookupService);
   private readonly exportService = inject(ExportService);
@@ -285,11 +287,14 @@ export class KpiDashboardPageComponent {
   /**
    * Cohort whose open comments are shown: the course picked, when it is a cohort id (T02 reads a
    * cohort by UUID only) and its values are visible. T02 would answer an empty page otherwise, so
-   * the block is not offered at all while the sample is short or the survey is still open.
+   * the block is not offered at all while the sample is short or the survey is still open, nor while
+   * the {@link SURVEY_COMMENTS_ENABLED} flag is off (then nothing is asked of T02).
    */
   protected readonly commentsCohortId = computed<string | null>(() => {
     const id = this.course();
-    return id !== '' && isCohortId(id) && this.status() === 'AVAILABLE' ? id : null;
+    return this.commentsEnabled && id !== '' && isCohortId(id) && this.status() === 'AVAILABLE'
+      ? id
+      : null;
   });
 
   constructor() {

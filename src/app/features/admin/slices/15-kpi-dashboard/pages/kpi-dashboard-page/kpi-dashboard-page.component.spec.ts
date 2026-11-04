@@ -15,6 +15,7 @@ import { CourseLookupService } from '../../../../data-access/course-lookup.servi
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
@@ -68,7 +69,7 @@ describe('KpiDashboardPageComponent', () => {
   const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
   /** Mounts the page with the given i18n provider, so a spec can run it in another language. */
-  async function setup(i18n: Provider): Promise<void> {
+  async function setup(i18n: Provider, extra: Provider[] = []): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
     isLoading = signal(false);
@@ -84,6 +85,7 @@ describe('KpiDashboardPageComponent', () => {
       imports: [KpiDashboardPageComponent],
       providers: [
         i18n,
+        ...extra,
         { provide: HttpGenericService, useValue: { get: readComments } },
         {
           provide: KpiDashboardService,
@@ -282,6 +284,16 @@ describe('KpiDashboardPageComponent', () => {
 
     it('shows no comments for a course id that is not a cohort id', () => {
       pick(COURSE_KPI);
+
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('creates no block and asks nothing of T02 while the flag is off, even for a visible cohort', async () => {
+      TestBed.resetTestingModule();
+      await setup(provideSpanishI18n(), [{ provide: SURVEY_COMMENTS_ENABLED, useValue: false }]);
+
+      pick(COHORT_KPI);
 
       expect(block()).toBeUndefined();
       expect(readComments).not.toHaveBeenCalled();
