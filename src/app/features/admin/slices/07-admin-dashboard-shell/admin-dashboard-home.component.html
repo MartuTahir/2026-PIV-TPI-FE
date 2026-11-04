@@ -10,6 +10,7 @@
         <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
+          [allLabel]="'admin.courseCatalog.allCourses' | t"
           [allowAll]="canReadPlatformOverview()"
           [value]="selectedCourse() ?? ''"
           [extraIds]="seenCourseIds()"
@@ -171,7 +172,13 @@
                   {{ 'admin.backoffice.home.dashboards.subtitle' | t }}
                 </p>
               </div>
-              <a genericButton variant="secondary" size="sm" routerLink="/admin/dashboards">
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="scopePath('/admin/dashboards')"
+                [queryParams]="dashboardAllQueryParams()"
+              >
                 {{ 'admin.backoffice.home.dashboards.all' | t }}
               </a>
             </div>
@@ -182,7 +189,7 @@
                   <a
                     class="dashboard-shortcut"
                     aria-labelledby="dashboard-users-title"
-                    routerLink="/admin/dashboards"
+                    [routerLink]="scopePath('/admin/dashboards')"
                     [queryParams]="{ tab: 'users' }"
                   >
                     <generic-card class="dashboard-tile" padding="sm">
@@ -229,7 +236,7 @@
                   <a
                     class="dashboard-shortcut"
                     aria-labelledby="dashboard-courses-title"
-                    routerLink="/admin/dashboards"
+                    [routerLink]="scopePath('/admin/dashboards')"
                     [queryParams]="dashboardCourseQueryParams()"
                   >
                     <generic-card class="dashboard-tile" padding="sm">
@@ -279,7 +286,7 @@
                     <a
                       class="dashboard-shortcut"
                       aria-labelledby="dashboard-accounting-title"
-                      routerLink="/admin/dashboards"
+                      [routerLink]="scopePath('/admin/dashboards')"
                       [queryParams]="{ tab: 'accounting' }"
                     >
                       <generic-card class="dashboard-tile" padding="sm">
@@ -321,7 +328,7 @@
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
               @if (riskState() === 'ready' && riskFacts()) {
-                <span class="meta sub">{{ riskFacts() }}</span>
+                <span class="meta sub" role="status">{{ riskFacts() }}</span>
               }
             </div>
             @switch (riskState()) {
@@ -622,7 +629,7 @@
 }
 
 <ng-template #loadingBlock let-lines="lines">
-  <span class="tpi-sr-only">{{ 'admin.backoffice.home.state.loading' | t }}</span>
+  <span class="tpi-sr-only" role="status">{{ 'admin.backoffice.home.state.loading' | t }}</span>
   <generic-skeleton variant="text" [lines]="lines" />
 </ng-template>
 

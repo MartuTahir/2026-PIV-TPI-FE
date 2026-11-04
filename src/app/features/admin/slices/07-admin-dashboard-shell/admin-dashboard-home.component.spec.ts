@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
@@ -195,6 +195,7 @@ describe('AdminDashboardHomeComponent', () => {
   function create(
     allowed: readonly Capability[] | 'all',
     dashboardOverrides: Partial<AdminDashboardsService> = {},
+    initialQueryParams: Record<string, string> = {},
   ): void {
     TestBed.resetTestingModule();
     granted = signal(allowed);
@@ -202,6 +203,14 @@ describe('AdminDashboardHomeComponent', () => {
       imports: [AdminDashboardHomeComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap(initialQueryParams),
+            },
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -1953,6 +1962,154 @@ describe('AdminDashboardHomeComponent', () => {
       // THEN: it asked again, and the changes of the first organization are not left on screen
       expect(requested.some(url => url.includes(AUDIT))).toBe(true);
       expect(fixture.componentInstance.recentChanges()).toEqual([]);
+    });
+  });
+  describe('course picker synchronization and dashboard navigation', () => {
+    it('propagates courseId when a specific course is selected and omits it for all courses in dashboardCourseQueryParams and dashboardAllQueryParams', async () => {
+      create('all');
+      await settle();
+
+      // Platform mode (All courses)
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({ tab: 'courses' });
+      expect(fixture.componentInstance.dashboardAllQueryParams()).toBeUndefined();
+
+      const viewAllLink = host().querySelector<HTMLAnchorElement>(
+        '.dashboard-shortcuts .panel-head a',
+      );
+      expect(viewAllLink?.getAttribute('href')).toBe('/admin/dashboards');
+
+      const courseShortcut = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(courseShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=courses');
+
+      // Specific course selected
+      fixture.componentInstance.selectCourse('C-1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-1',
+      });
+      expect(fixture.componentInstance.dashboardAllQueryParams()).toEqual({
+        courseId: 'C-1',
+      });
+
+      expect(viewAllLink?.getAttribute('href')).toBe('/admin/dashboards?courseId=C-1');
+      expect(courseShortcut?.getAttribute('href')).toBe(
+        '/admin/dashboards?tab=courses&courseId=C-1',
+      );
+
+      // Other tabs preserve their queryParams
+      const userShortcut = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      const accountingShortcut =
+        host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[2];
+      expect(userShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      expect(accountingShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=accounting');
+    });
+
+    it('consumes overviewResource in platform mode and does not request panelResource', async () => {
+      create('all');
+      await settle();
+
+      expect(fixture.componentInstance.canReadPlatformOverview()).toBe(true);
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(requested.some(url => url.includes('/reports/courses/'))).toBe(false);
+    });
+
+    it('consumes panelResource with specific course and does not request overviewResource', async () => {
+      create('all', {}, { courseId: 'C-1' });
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+
+      expect(requested.some(url => url.includes(panelOf('C-1')))).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+    });
+
+    it('handles reactive transitions across Course A -> Course B -> All courses while discarding stale data immediately', async () => {
+      create('all', {}, { courseId: 'C-1' });
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.highRiskStudents()).toBe(6);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-1',
+      });
+
+      // Transition to Course B
+      requested = [];
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(fixture.componentInstance.highRiskStudents()).toBe(1);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-2',
+      });
+      expect(requested.some(url => url.includes(panelOf('C-2')))).toBe(true);
+      expect(requested.some(url => url.includes(panelOf('C-1')))).toBe(false);
+
+      // Transition to All courses
+      requested = [];
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.highRiskStudents()).toBe(4);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({ tab: 'courses' });
+      expect(fixture.componentInstance.dashboardAllQueryParams()).toBeUndefined();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+    });
+
+    it('performs silent fallback to default view when initial URL courseId is invalid', async () => {
+      create('all', {}, { courseId: 'INVALID-COHORT-ID' });
+      await settle();
+
+      // Silent fallback to platform overview for global admin
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+
+      // No panel request was made for the invalid course
+      http.expectNone(request => request.url.includes('INVALID-COHORT-ID'));
+      expect(host().querySelector('.generic-callout[tone="danger"]')).toBeNull();
+    });
+
+    it('preserves multi-organization scope path on dashboard links for organization admins', async () => {
+      const url = vi.spyOn(Router.prototype, 'url', 'get').mockReturnValue('/o/tup/admin');
+      try {
+        create(['editGlobalConfig']);
+        await settle();
+
+        const viewAllLink = host().querySelector<HTMLAnchorElement>(
+          '.dashboard-shortcuts .panel-head a',
+        );
+        expect(viewAllLink?.getAttribute('href')).toBe('/o/tup/admin/dashboards?courseId=C-1');
+
+        const shortcuts = Array.from(
+          host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'),
+        );
+        expect(shortcuts.map(link => link.getAttribute('href'))).toEqual([
+          '/o/tup/admin/dashboards?tab=users',
+          '/o/tup/admin/dashboards?tab=courses&courseId=C-1',
+          '/o/tup/admin/dashboards?tab=accounting',
+        ]);
+      } finally {
+        url.mockRestore();
+      }
     });
   });
 });
