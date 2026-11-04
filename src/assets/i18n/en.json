@@ -30517,7 +30517,10 @@
     "accessDenied": {
       "title": "You do not have access to this community",
       "description": "Only enrolled students and assigned teachers of this cohort can participate in the community.",
-      "backToCourses": "Back to Courses"
+      "backToCourses": "Back to Courses",
+      "moderationTitle": "This section is only for the moderation team",
+      "moderationDescription": "You can keep taking part in the community, but only the moderators of this cohort can see the moderation tray.",
+      "backToCommunity": "Back to the community"
     },
     "errorState": {
       "title": "Could not load community",

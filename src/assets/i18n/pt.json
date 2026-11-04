@@ -30649,7 +30649,10 @@
     "accessDenied": {
       "title": "Você não tem acesso a esta comunidade",
       "description": "Só os alunos matriculados e os docentes designados a esta coorte podem participar da comunidade.",
-      "backToCourses": "Voltar aos cursos"
+      "backToCourses": "Voltar aos cursos",
+      "moderationTitle": "Esta seção é apenas para a equipe de moderação",
+      "moderationDescription": "Você pode continuar participando da comunidade, mas a bandeja de moderação só é vista por quem modera esta coorte.",
+      "backToCommunity": "Voltar à comunidade"
     },
     "errorState": {
       "title": "Não foi possível carregar a comunidade",

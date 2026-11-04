@@ -24,17 +24,19 @@
       <div class="thread-error-container">
         <generic-callout tone="danger" role="alert" [title]="loadErrorKey() + '.title' | t">
           <p>{{ loadErrorKey() + '.description' | t }}</p>
-          <div class="retry-action">
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="loadThread()"
-            >
-              <span>{{ 'community.errorState.retry' | t }}</span>
-            </button>
-          </div>
+          @if (canRetryLoad()) {
+            <div class="retry-action">
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadThread()"
+              >
+                <span>{{ 'community.errorState.retry' | t }}</span>
+              </button>
+            </div>
+          }
         </generic-callout>
       </div>
     } @else {

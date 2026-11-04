@@ -4436,4 +4436,59 @@ describe('ThreadPageComponent', () => {
       expect(group?.querySelector('#post-actions-dropdown')).not.toBeNull();
     });
   });
+
+  describe('retry of a thread that failed to load', () => {
+    const failWith = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: '',
+          status,
+          detail: 'raw backend text',
+          instance: '/api/community/posts/post-1',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    const openFailing = async (error: unknown): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(throwError(() => error));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const retryButton = (root: HTMLElement): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll<HTMLButtonElement>('.thread-error-container button')].find(
+        button => button.textContent.trim() === 'Reintentar',
+      );
+
+    it('offers no retry when the thread does not exist (404)', async () => {
+      const root = await openFailing(failWith(404));
+
+      expect(root.querySelector('.thread-error-container')?.textContent).toContain(
+        'No encontramos este hilo',
+      );
+      expect(retryButton(root)).toBeUndefined();
+    });
+
+    it.each([500, 503, 403])('keeps the retry for a %i and reloads the thread', async status => {
+      const root = await openFailing(failWith(status));
+      const loads = communityService.getPostThread.mock.calls.length;
+
+      expect(retryButton(root)).toBeDefined();
+      retryButton(root)!.click();
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(loads + 1);
+    });
+
+    it('keeps the retry on a network error', async () => {
+      const root = await openFailing(new Error('Network error'));
+
+      expect(retryButton(root)).toBeDefined();
+    });
+  });
 });

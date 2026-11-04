@@ -276,6 +276,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     return cause ? `community.errorState.${cause}` : 'community.errorState';
   });
 
+  /** A thread that does not exist stays missing: retrying only helps for the other failures. */
+  readonly canRetryLoad = computed(() => this.loadFailureCause() !== 'notFound');
+
   readonly reactions = inject(ThreadReactionsCoordinator);
 
   /** Double-click guard for accepting an answer. */

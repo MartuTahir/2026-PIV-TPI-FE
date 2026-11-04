@@ -30517,7 +30517,10 @@
     "accessDenied": {
       "title": "No tenés acceso a esta comunidad",
       "description": "Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad.",
-      "backToCourses": "Volver a Cursos"
+      "backToCourses": "Volver a Cursos",
+      "moderationTitle": "Esta sección es solo para el equipo de moderación",
+      "moderationDescription": "Podés seguir participando de la comunidad, pero la bandeja de moderación solo la ven quienes moderan esta cohorte.",
+      "backToCommunity": "Volver a la comunidad"
     },
     "errorState": {
       "title": "No pudimos cargar la comunidad",
