@@ -100,9 +100,6 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
               <span class="card-date">{{ row.occurredAtText }}</span>
             </div>
             <h3 class="card-subject">{{ row.resource }}</h3>
-            @if (row.resourceKey) {
-              <span class="card-line cell-key">{{ row.resourceKey }}</span>
-            }
             <span class="card-line">
               {{ row.actor }}
               @if (row.role) {
