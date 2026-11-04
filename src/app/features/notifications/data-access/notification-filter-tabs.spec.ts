@@ -10,12 +10,11 @@ import {
 } from './notification-filter-tabs';
 
 describe('notification filter tabs', () => {
-  it('lists seven tabs, with Comunidad between Mercado and Sistema', () => {
+  it('lists six tabs, without Mensajes and with Comunidad between Mercado and Sistema', () => {
     expect(NOTIFICATION_FILTER_TABS.map(tab => tab.id)).toEqual([
       'GRADES',
       'CHALLENGES',
       'ALERTS',
-      'CHAT',
       'MARKET',
       'COMMUNITY',
       'SYSTEM',
@@ -42,5 +41,12 @@ describe('notification filter tabs', () => {
     expect(tabAccent('COMMUNITY')).toBe('var(--tpi-text)');
     expect(categoryAccent('COMUNIDAD')).toBe('var(--tpi-text)');
     expect(tabAccent('SYSTEM')).toBe('var(--tpi-text-secondary)');
+  });
+
+  it('keeps message requests in the Mensajes group, which no tab selects', () => {
+    expect(tabForCategory('CHAT')).toBe('CHAT');
+    expect(tabForCategory('MENSAJES')).toBe('CHAT');
+    expect(tabAccent('CHAT')).toBe('var(--tpi-success)');
+    expect(activeFilterTab(['CHAT'])).toBeNull();
   });
 });

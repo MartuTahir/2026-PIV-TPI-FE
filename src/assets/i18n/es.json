@@ -29027,7 +29027,7 @@
       "discordName": "Discord personal",
       "configure": "Configurar",
       "matrixTitle": "Preferencias por categoría",
-      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. La campanita web las recibe siempre.",
+      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita.",
       "dataProtected": "Tus datos están protegidos",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29152,6 +29152,7 @@
         "telegramHeader": "Telegram Personal",
         "discordHeader": "Discord Personal",
         "webAlwaysActive": "Siempre activa",
+        "webInChat": "En el botón del chat",
         "categoryLabels": {
           "GRADES": "Calificaciones",
           "CHALLENGES": "Desafíos",
@@ -29337,7 +29338,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
         "step3Title": "3. Elegí qué querés recibir",
-        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
+        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad o Sistema en cada canal. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita."
       },
       "alerts": {
         "step1Title": "1. Avisos si el curso se enfría",

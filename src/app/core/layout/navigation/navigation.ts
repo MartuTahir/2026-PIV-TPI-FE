@@ -81,9 +81,11 @@ export const CHAT_ITEM: NavItem = {
   icon: 'chat',
 };
 
-/** Roles that get the chat shortcut in the top bar. */
-/** Gestor has no conversations, so the chat icon stays hidden for that role. */
-export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
+/**
+ * Roles that get the chat shortcut in the top bar. Admins and gestores have no chat: the backend
+ * refuses them every chat route, so the icon, the panel and its polling stay off for them.
+ */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
 
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the

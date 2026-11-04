@@ -29159,7 +29159,7 @@
       "discordName": "Discord pessoal",
       "configure": "Configurar",
       "matrixTitle": "Preferências por categoria",
-      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. O sininho da web sempre as recebe.",
+      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. Na web elas sempre chegam: as mensagens no botão do chat e o resto no sininho.",
       "dataProtected": "Seus dados estão protegidos",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29284,6 +29284,7 @@
         "telegramHeader": "Telegram pessoal",
         "discordHeader": "Discord pessoal",
         "webAlwaysActive": "Sempre ativo",
+        "webInChat": "No botão do chat",
         "categoryLabels": {
           "GRADES": "Avaliações",
           "CHALLENGES": "Desafios",
@@ -29469,7 +29470,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "Em Configuração de canais, toque em Vincular Telegram e depois em Abrir no Telegram. No app, pressione Iniciar antes que o link expire.",
         "step3Title": "3. Escolha o que deseja receber",
-        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
+        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado, Comunidade ou Sistema em cada canal. Na web eles sempre chegam: as mensagens no botão do chat e o resto no sininho."
       },
       "alerts": {
         "step1Title": "1. Avisos se o curso esfriar",
