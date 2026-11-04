@@ -177,6 +177,26 @@ describe('AttemptItemsComponent', () => {
     expect(rowsText()[0]).toContain('Ítem reservado');
   });
 
+  it('stops the placeholder of the state when the inventory fails, instead of loading forever', async () => {
+    saveAttemptItems('att-1', {
+      items: [{ id: 'a', name: 'Escudo' }],
+      courseId: 'c-1',
+      challengeId: 'chal-1',
+    });
+    render();
+    toggle()?.click();
+    fixture.detectChanges();
+    expect(box()?.querySelector('.items .badge-placeholder')).not.toBeNull();
+
+    http.expectOne(ITEMS_URL).flush('down', { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Its state is unknown: no badge, like a reserved item, and nothing that reads as loading.
+    expect(box()?.querySelector('.items .badge-placeholder')).toBeNull();
+    expect(box()?.querySelector('.items generic-badge')).toBeNull();
+  });
+
   it('shows nothing when Accounting has no entry for the attempt, whatever it reserved', async () => {
     render();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
