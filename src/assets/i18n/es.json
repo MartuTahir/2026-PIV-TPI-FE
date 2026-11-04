@@ -5240,11 +5240,13 @@
       "edit": "Editar datos",
       "country": "País",
       "countryPlaceholder": "Elegí un país",
+      "countryNoMatch": "Ningún país coincide con lo que escribiste.",
       "province": "Provincia",
       "provincePlaceholder": "Elegí una provincia",
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "timeZoneNoMatch": "Ninguna zona horaria coincide con lo que escribiste.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguay",
