@@ -373,6 +373,7 @@
       "BACKOFFICE_EXPORT_EXPIRED": "El enlace de la exportación venció. Pedí una nueva descarga.",
       "BACKOFFICE_EXPORT_NOT_READY": "La exportación todavía se está generando. Esperá unos segundos y volvé a intentar.",
       "BACKOFFICE_EXPORT_FAILED": "No se pudo generar la exportación. Pedí una nueva.",
+      "BACKOFFICE_EXPORT_NO_DATA": "No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "La evaluación con IA todavía no está configurada. Configurá un proveedor de IA e intentá de nuevo.",
@@ -7133,7 +7134,7 @@
       },
       "clearFilters": "Limpiar filtros",
       "stats": {
-        "myBids": "{{ count }} participando",
+        "reservedInBids": "{{ amount }} reservadas en pujas",
         "closingSoon": "{{ count }} cierran pronto"
       },
       "filtersAria": "Filtros de subastas",
@@ -11445,6 +11446,10 @@
         "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
         "enforcementDateRequired": "Indicá la fecha límite para aceptar.",
         "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
+      },
+      "toasts": {
+        "draftDeleted": "Borrador eliminado.",
+        "scheduleCancelled": "Programación cancelada: la versión volvió a borrador."
       }
     },
     "userCreate": {
@@ -18808,6 +18813,12 @@
         "contentForbidden": "No tenés permisos para administrar recursos en esta sección.",
         "contentInvalid": "El recurso no es válido. Revisá sus datos e intentá nuevamente.",
         "contentGeneric": "No se pudo publicar el recurso."
+      },
+      "leave": {
+        "title": "¿Salir sin guardar los cambios?",
+        "message": "Tenés cambios sin guardar en la configuración de la sección. Si salís ahora, se pierden.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     },
     "sectionForm": {
@@ -25074,6 +25085,7 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
+    "createdChallengeLookupFailed": "No pudimos leer el desafío creado en este momento. Probá de nuevo en unos instantes o asignalo desde la lista.",
     "courseNotLoaded": "El curso todavía se está cargando. Probá de nuevo en unos segundos.",
     "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito",
     "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito",
@@ -25088,6 +25100,7 @@
     "newTab": "en una pestaña nueva",
     "rulesAria": "Reglas del nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
+    "notAvailable": "No disponible: los alumnos no lo ven",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "noNodeYet": "Los alumnos lo ven en la lista, pero no en el mapa hasta que lo conviertas en nodo",
     "resourceOnlyBadge": "Recurso sin nodo",
@@ -25119,6 +25132,12 @@
       "prerequisite": "Requisito",
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "En otras unidades: {{ list }}"
+    },
+    "turnOff": {
+      "title": "«{{ name }}» es prerrequisito de otros nodos",
+      "lead": "Al apagarlo, los alumnos dejan de verlo y se quita de los prerrequisitos de estos nodos:",
+      "note": "Si lo volvés a encender, tenés que agregarlo de nuevo como prerrequisito.",
+      "confirm": "Apagar y quitar"
     },
     "removeConfirmTitle": "¿Eliminar el nodo {{ name }}?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
@@ -25305,6 +25324,7 @@
     "rulesFailed": "No se pudieron guardar las reglas. Revisá las condiciones y los grupos, quitá repeticiones o ciclos y volvé a guardar.",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad. Actualizá el roadmap para comprobar su estado y volvé a cambiarla si hace falta.",
+    "turnOffFailed": "No pudimos quitar el nodo de los prerrequisitos; no se apagó.",
     "itemEffectsSaved": "Ítems permitidos guardados",
     "itemEffectsFailed": "No se pudieron guardar los ítems permitidos",
     "aiSaved": "Uso de IA guardado",
@@ -26503,6 +26523,8 @@
       "subLimit": "Llegó al máximo de {{ max }} subcategorías.",
       "subFilterLabel": "Subcategoría",
       "allSubs": "Todas las subcategorías",
+      "subPickerLabel": "Subcategorías",
+      "noneSub": "Sin subcategoría",
       "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
       "prevPage": "Categorías anteriores",
       "nextPage": "Más categorías"
@@ -26784,7 +26806,8 @@
     "columnPoints": "Puntaje",
     "columnScale": "Escala",
     "columnQuestions": "Preguntas",
-    "columnCreated": "Creado"
+    "columnCreated": "Creado",
+    "caption": "Cuestionarios"
   },
   "myQuizzes": {
     "title": "Mis desafíos teóricos",
@@ -28242,7 +28265,14 @@
       "pending": "Pendiente",
       "solved": "Resuelto",
       "score": "Puntaje",
-      "scoreNote": "Informativo: no cuenta para la nota."
+      "scoreNote": "Informativo: no cuenta para la nota.",
+      "pad": "Mover al personaje",
+      "move": {
+        "up": "Mover arriba",
+        "down": "Mover abajo",
+        "left": "Mover a la izquierda",
+        "right": "Mover a la derecha"
+      }
     },
     "gate": {
       "subtitle": "Resolvé el código para poder pisar este bloque.",
@@ -34076,6 +34106,7 @@
       },
       "detail": {
         "data": "Datos",
+        "color": "Color",
         "edit": "Editar",
         "save": "Guardar cambios",
         "saving": "Guardando…",

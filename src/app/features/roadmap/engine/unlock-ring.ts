@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 /** How long the unlocked target pulses its ring after the camera arrives. */
 export const UNLOCK_PULSE_SECONDS = 4;
+/** How long the sky-blue ring of a picked node stays on the map before it goes away. */
+export const SELECTION_RING_SECONDS = 10;
 /** How long the camera takes to reach the target of an unlock. */
 export const UNLOCK_TRAVEL_SECONDS = 1.6;
 

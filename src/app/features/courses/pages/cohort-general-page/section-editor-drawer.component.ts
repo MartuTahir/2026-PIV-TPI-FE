@@ -87,7 +87,7 @@ import {
   ruleOperandRowId,
   type RequirementsRuleOperand,
 } from '../../../roadmap/ui/requirements-rule-panel/requirements-rule-panel.component';
-import { BIOME_LABEL } from '../../../roadmap/ui/labels';
+import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
 /** Tabs of the section drawer. */
 type SectionTab = 'identity' | 'rules';
@@ -167,7 +167,7 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly biome = linkedSignal<Biome>(() => this.unit()?.biome ?? 'Forest');
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(value => ({
+    return SELECTABLE_BIOMES.map(value => ({
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));

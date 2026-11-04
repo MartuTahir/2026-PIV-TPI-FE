@@ -86,6 +86,13 @@ const replaceHtml = vi.fn(() =>
   of({ content: PUBLISHED_CONTENT, relinkedNodes: 1, previousRemoved: true }),
 );
 const replaceFile = vi.fn(() => of(PUBLISHED_CONTENT));
+const PUBLISHED_EXTERNAL_CONTENT = {
+  id: 'replacement-link-1',
+  title: 'Enlace actualizado',
+  type: 'LINK',
+  externalUrl: 'https://example.com/guide-v2',
+} as CourseContent;
+const replaceExternal = vi.fn(() => of(PUBLISHED_EXTERNAL_CONTENT));
 const sourceHtml = vi.fn(() => of('<p>Contenido existente</p>'));
 const deleteContent = vi.fn(() => of(undefined));
 
@@ -3397,7 +3404,14 @@ describe('EntityEditorDialogComponent — resources already published for a read
   async function open(initialContentId: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+      providers: [
+        provideSpanishI18n(),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: { replaceExternal, deleteContent },
+        },
+      ],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3461,18 +3475,38 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.externalModalOpen()).toBe(false);
   });
 
-  it('offers to replace an uploaded file, which has no in-place edit', async () => {
+  it('offers the edit pencil to replace an uploaded file', async () => {
     await open('mat-1');
 
     const file = component.visibleResources()[0];
-    expect(component.canEditResource(file)).toBe(false);
+    expect(component.canEditResource(file)).toBe(true);
     expect(component.canReplaceResource(file)).toBe(true);
 
-    component.replaceResource(file);
+    component.editResource(file);
     expect(component.uploadModalOpen()).toBe(true);
 
     component.closeUploadModal();
     expect(component.uploadModalOpen()).toBe(false);
+  });
+
+  it('keeps the published title when replacing an external link with an empty node title', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
+    fixture.detectChanges();
+    component.title.set('');
+
+    component.editResource(component.visibleResources()[0]);
+    component.externalUrl.set('https://example.com/guide-v2');
+    replaceExternal.mockClear();
+    component.submitExternalResource();
+
+    expect(replaceExternal).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'mat-1',
+      expect.objectContaining({ title: 'Guía de lectura' }),
+    );
   });
 
   it('warns about a legacy link to the YouTube home and does not save it', async () => {

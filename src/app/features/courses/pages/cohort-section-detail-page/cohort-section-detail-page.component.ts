@@ -202,7 +202,7 @@ import {
               }
             </article>
           } @else {
-            <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
+            <generic-callout tone="warning" [title]="'courses.sectionDetail.unavailableTitle' | t">
               <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
             </generic-callout>
           }
@@ -486,11 +486,20 @@ export class CohortSectionDetailPageComponent {
       });
   }
 
-  /** «Añadir contenido → Actividad o recurso»: the page that publishes a material in this section. */
+  /** Opens the node creation page for the selected section. */
   openResourceUpload(section: SectionResponse): void {
-    void this.router.navigate(['/courses', section.courseCohortId, 'general', 'resources', 'new'], {
-      queryParams: { sectionId: section.id, returnUrl: this.router.url },
-    });
+    void this.router.navigate(
+      [
+        '/courses',
+        section.courseCohortId,
+        'general',
+        'sections',
+        section.id,
+        'content',
+        'new',
+      ],
+      { queryParams: { returnUrl: this.router.url } },
+    );
   }
 
   /** Section or subsection whose repository side sheet is open; null when it is closed. */

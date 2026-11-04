@@ -169,9 +169,13 @@ function failureKey(
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
   if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
+  // A challenge whose content the teacher has not confirmed yet: the Motor refuses the attempt
+  // with 409 until it is. Retrying does not help, so the copy says who has to act.
   if (
     error.slug === 'refactoring-baseline-not-ready' ||
-    error.slug === 'bug-fix-baseline-not-ready'
+    error.slug === 'bug-fix-baseline-not-ready' ||
+    error.slug === 'theoretical-content-not-ready' ||
+    error.slug === 'practical-content-not-ready'
   ) {
     return 'contentPending';
   }

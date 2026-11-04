@@ -373,6 +373,7 @@
       "BACKOFFICE_EXPORT_EXPIRED": "The export link expired. Request a new download.",
       "BACKOFFICE_EXPORT_NOT_READY": "The export is still being generated. Wait a few seconds and try again.",
       "BACKOFFICE_EXPORT_FAILED": "The export could not be generated. Request a new one.",
+      "BACKOFFICE_EXPORT_NO_DATA": "There is no data to export for this selection. Choose another course or adjust the report filters.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "The course of the export does not match the course of the report. Request the export again from the report on screen.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "This type of report does not take its own definition. To export a report from the builder, choose “Dynamic metrics”.",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "AI evaluation is not configured yet. Configure an AI provider and try again.",
@@ -7133,7 +7134,7 @@
       },
       "clearFilters": "Clear filters",
       "stats": {
-        "myBids": "{{ count }} participating",
+        "reservedInBids": "{{ amount }} held in bids",
         "closingSoon": "{{ count }} closing soon"
       },
       "filtersAria": "Auction filters",
@@ -11445,6 +11446,10 @@
         "enforcementDateBeforeEffectiveFrom": "The deadline to accept can't be earlier than the active date.",
         "enforcementDateRequired": "Set the deadline to accept.",
         "enforcementDateOutOfRange": "The deadline to accept is invalid or too far from the active date."
+      },
+      "toasts": {
+        "draftDeleted": "Draft deleted.",
+        "scheduleCancelled": "Schedule cancelled: the version is a draft again."
       }
     },
     "userCreate": {
@@ -18808,6 +18813,12 @@
         "contentForbidden": "You don't have permission to manage resources in this section.",
         "contentInvalid": "The resource isn't valid. Check its data and try again.",
         "contentGeneric": "Couldn't publish the resource."
+      },
+      "leave": {
+        "title": "Leave without saving the changes?",
+        "message": "You have unsaved changes in the section settings. If you leave now, they are lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "sectionForm": {
@@ -25074,6 +25085,7 @@
     "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
+    "createdChallengeLookupFailed": "We could not read the created challenge right now. Try again in a moment or pick it from the list.",
     "courseNotLoaded": "The course is still loading. Try again in a few seconds.",
     "challengeCreatedOk": "Challenge “{{ name }}” created successfully",
     "challengeUpdatedOk": "Challenge “{{ name }}” updated successfully",
@@ -25088,6 +25100,7 @@
     "newTab": "in a new tab",
     "rulesAria": "Rules of the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
+    "notAvailable": "Not available: students do not see it",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Students see it in the list, but not on the map until you turn it into a node",
     "resourceOnlyBadge": "Resource without node",
@@ -25119,6 +25132,12 @@
       "prerequisite": "Prerequisite",
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "In other units: {{ list }}"
+    },
+    "turnOff": {
+      "title": "«{{ name }}» is a prerequisite for other nodes",
+      "lead": "Turning it off hides it from students and removes it from these nodes' prerequisites:",
+      "note": "If you turn it on again, you will need to add it back as a prerequisite.",
+      "confirm": "Turn off and remove"
     },
     "removeConfirmTitle": "Delete the node {{ name }}?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
@@ -25305,6 +25324,7 @@
     "rulesFailed": "The rules could not be saved. Check conditions and groups, remove duplicates or cycles and save again.",
     "availabilitySaved": "Availability saved",
     "availabilityFailed": "Availability could not be saved. Refresh the roadmap to check its state and change it again if needed.",
+    "turnOffFailed": "We could not remove the node from the prerequisites; it was not turned off.",
     "itemEffectsSaved": "Allowed items saved",
     "itemEffectsFailed": "The allowed items could not be saved",
     "aiSaved": "AI usage saved",
@@ -26503,6 +26523,8 @@
       "subLimit": "It reached the maximum of {{ max }} subcategories.",
       "subFilterLabel": "Subcategory",
       "allSubs": "All subcategories",
+      "subPickerLabel": "Subcategories",
+      "noneSub": "No subcategory",
       "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
       "prevPage": "Previous categories",
       "nextPage": "More categories"
@@ -26784,7 +26806,8 @@
     "columnPoints": "Score",
     "columnScale": "Scale",
     "columnQuestions": "Questions",
-    "columnCreated": "Created"
+    "columnCreated": "Created",
+    "caption": "Quizzes"
   },
   "myQuizzes": {
     "title": "My theoretical challenges",
@@ -28242,7 +28265,14 @@
       "pending": "Pending",
       "solved": "Solved",
       "score": "Score",
-      "scoreNote": "For information only: it does not count towards the grade."
+      "scoreNote": "For information only: it does not count towards the grade.",
+      "pad": "Move the character",
+      "move": {
+        "up": "Move up",
+        "down": "Move down",
+        "left": "Move left",
+        "right": "Move right"
+      }
     },
     "gate": {
       "subtitle": "Solve the code to be able to step on this block.",
@@ -34076,6 +34106,7 @@
       },
       "detail": {
         "data": "Data",
+        "color": "Color",
         "edit": "Edit",
         "save": "Save changes",
         "saving": "Saving…",

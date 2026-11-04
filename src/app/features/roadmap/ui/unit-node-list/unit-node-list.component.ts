@@ -96,6 +96,8 @@ export interface NodeRow {
   /** The rule marked with what the student did, when the backend says what is left (T-59.3). */
   missingRule?: { explained: ExplainedGroup; missing: MissingRule };
   action?: RowAction;
+  /** Shows where a locked node is on the map; the compact arrow of a locked row uses it. */
+  locate?: RowAction;
 }
 
 /** A titled block of rows. */
@@ -296,14 +298,15 @@ export class UnitNodeListComponent {
       return !!entry && entry.status !== 'locked' && !!names.get(id);
     });
     const targetName = target ? names.get(target) : undefined;
+    const title = this.i18n.t('unitNodeList.lockedTitle', {
+      type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+      position,
+    });
     return {
       id: node.id,
       group: 'locked',
       locked: true,
-      title: this.i18n.t('unitNodeList.lockedTitle', {
-        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-        position,
-      }),
+      title,
       meta: '',
       detailMeta: this.i18n.t('unitNodeList.meta', {
         type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
@@ -323,6 +326,7 @@ export class UnitNodeListComponent {
       fog: '',
       missingRule,
       action: target && targetName ? this.goToAction(target, targetName) : undefined,
+      locate: this.locateAction(node.id, title),
     };
   }
 
@@ -368,17 +372,18 @@ export class UnitNodeListComponent {
     const label = this.i18n.t(
       node.type === 'theory' ? 'unitNodeList.goContent' : 'unitNodeList.goChallenge',
     );
+    const title =
+      fogged && lockedPosition
+        ? this.i18n.t('unitNodeList.lockedTitle', {
+            type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+            position: lockedPosition,
+          })
+        : (node.title ?? '');
     return {
       id: node.id,
       group: done ? 'done' : fogged ? 'locked' : 'open',
       locked: false,
-      title:
-        fogged && lockedPosition
-          ? this.i18n.t('unitNodeList.lockedTitle', {
-              type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-              position: lockedPosition,
-            })
-          : (node.title ?? ''),
+      title,
       meta: this.i18n.t('unitNodeList.meta', {
         type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
         requirement: this.i18n.t(
@@ -410,6 +415,18 @@ export class UnitNodeListComponent {
         ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: node.title ?? '' }),
         button: false,
       },
+      locate: fogged ? this.locateAction(node.id, title) : undefined,
+    };
+  }
+
+  /** The arrow of a locked node: it shows where the node itself is, without opening it. */
+  private locateAction(targetId: string, title: string): RowAction {
+    const label = this.i18n.t('nodeMenu.go');
+    return {
+      targetId,
+      label,
+      ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title }),
+      button: false,
     };
   }
 
