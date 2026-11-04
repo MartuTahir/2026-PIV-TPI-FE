@@ -379,9 +379,9 @@ describe('TeacherPanelStudentDetailComponent', () => {
       section.querySelector(`h3#${section.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
     );
     expect(names).toEqual([
-      'Riesgo y evolución',
       'Alumno',
       'Desafíos',
+      'Riesgo y evolución',
       'Gamificación',
       'Resumen de actividad',
       'Recordatorio pedagógico',

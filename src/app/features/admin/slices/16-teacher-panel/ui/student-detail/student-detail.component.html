@@ -8,41 +8,6 @@
 >
   @if (row(); as student) {
     <div class="detail">
-      <section class="block wide panel risk" aria-labelledby="detail-risk">
-        <h3 id="detail-risk">{{ 'admin.teacherPanel.detail.riskSection' | t }}</h3>
-        <div class="risk-meta-row">
-          <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>
-          <div class="trend" [attr.data-trend]="student.evolution.trend">
-            @if (student.evolution.trend === 'SAME') {
-              <generic-badge tone="neutral">{{ student.evolution.words }}</generic-badge>
-            } @else {
-              <span aria-hidden="true">{{ student.evolution.symbol }}</span>
-              {{ student.evolution.words }}
-              @if (student.evolution.from && student.evolution.from !== student.evolution.to) {
-                <span class="muted">
-                  ({{ student.evolution.from }}
-                  <generic-icon name="arrow-right" [size]="12" />
-                  <span class="tpi-sr-only">{{ 'admin.teacherPanel.detail.movedTo' | t }}</span>
-                  {{ student.evolution.to }})
-                </span>
-              }
-            }
-          </div>
-          <span class="muted risk-computed">
-            {{ 'admin.teacherPanel.detail.comparedPrefix' | t }}{{ student.computedAt }}.
-          </span>
-        </div>
-        @if (student.factorList.length > 0) {
-          <ul class="factors">
-            @for (factor of student.factorList; track factor) {
-              <li>{{ factor }}</li>
-            }
-          </ul>
-        } @else {
-          <p class="muted">{{ 'admin.teacherPanel.detail.noRiskFactors' | t }}</p>
-        }
-      </section>
-
       <section class="block panel identity" aria-labelledby="detail-identity">
         <h3 id="detail-identity">{{ 'admin.teacherPanel.detail.studentSection' | t }}</h3>
         <div class="who">
@@ -134,6 +99,41 @@
           <p class="muted lives-unavailable">
             {{ 'admin.teacherPanel.detail.livesUnavailable' | t }}
           </p>
+        }
+      </section>
+
+      <section class="block wide panel risk" aria-labelledby="detail-risk">
+        <h3 id="detail-risk">{{ 'admin.teacherPanel.detail.riskSection' | t }}</h3>
+        <div class="risk-meta-row">
+          <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>
+          <div class="trend" [attr.data-trend]="student.evolution.trend">
+            @if (student.evolution.trend === 'SAME') {
+              <generic-badge tone="neutral">{{ student.evolution.words }}</generic-badge>
+            } @else {
+              <span aria-hidden="true">{{ student.evolution.symbol }}</span>
+              {{ student.evolution.words }}
+              @if (student.evolution.from && student.evolution.from !== student.evolution.to) {
+                <span class="muted">
+                  ({{ student.evolution.from }}
+                  <generic-icon name="arrow-right" [size]="12" />
+                  <span class="tpi-sr-only">{{ 'admin.teacherPanel.detail.movedTo' | t }}</span>
+                  {{ student.evolution.to }})
+                </span>
+              }
+            }
+          </div>
+          <span class="muted risk-computed">
+            {{ 'admin.teacherPanel.detail.comparedPrefix' | t }}{{ student.computedAt }}.
+          </span>
+        </div>
+        @if (student.factorList.length > 0) {
+          <ul class="factors">
+            @for (factor of student.factorList; track factor) {
+              <li>{{ factor }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">{{ 'admin.teacherPanel.detail.noRiskFactors' | t }}</p>
         }
       </section>
 
