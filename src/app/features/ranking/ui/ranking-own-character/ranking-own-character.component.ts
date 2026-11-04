@@ -13,6 +13,8 @@ import {
 } from '@angular/core';
 
 import * as THREE from 'three';
+
+import { releaseRenderer } from '../../../../core/three/release-renderer';
 import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
 
 // Avatar assembly stays owned by the harbor editor; reuse its cache and backend contract here.
@@ -272,8 +274,7 @@ export class RankingOwnCharacterComponent {
     this.build = null;
     this.scene.clear();
     if (this.renderer) {
-      this.renderer.forceContextLoss();
-      this.renderer.dispose();
+      releaseRenderer(this.renderer);
       this.renderer = null;
     }
   }

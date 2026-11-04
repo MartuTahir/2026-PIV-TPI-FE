@@ -101,6 +101,7 @@
         [busy]="creatingGroup() || opening()"
         [error]="newGroupError()"
         (write)="writeTo($event)"
+        (back)="closeNewGroup()"
         (create)="createGroup($event)"
       />
     } @else if (isSearching()) {
@@ -119,6 +120,8 @@
         [invitations]="invitations.invitations()"
         [spamCount]="requests.spam().total"
         [pendingIds]="answering()"
+        [failed]="requestsFailed()"
+        (retry)="retryRequests()"
         (folderChange)="requestsFolder.set($event)"
         (acceptRequest)="acceptRequest($event)"
         (declineRequest)="declineRequest($event)"
@@ -143,6 +146,7 @@
         [individualRows]="data.allIndividualRows()"
         [groupRows]="groupRows()"
         [status]="listStatus()"
+        [partial]="data.coursesIncomplete()"
         [presence]="presenceByUser()"
         [directory]="null"
         (rowSelect)="state.openTarget($event.target)"
@@ -316,6 +320,7 @@
             [busy]="creatingGroup() || opening()"
             [error]="newGroupError()"
             (write)="writeTo($event)"
+            (back)="closeNewGroup()"
             (create)="createGroup($event)"
           />
         } @else if (expandedTab() === 'difusion') {
@@ -407,6 +412,8 @@
             [invitations]="invitations.invitations()"
             [spamCount]="requests.spam().total"
             [pendingIds]="answering()"
+            [failed]="requestsFailed()"
+            (retry)="retryRequests()"
             (folderChange)="requestsFolder.set($event)"
             (acceptRequest)="acceptRequest($event)"
             (declineRequest)="declineRequest($event)"
@@ -438,6 +445,7 @@
             [individualRows]="data.allIndividualRows()"
             [groupRows]="groupRows()"
             [status]="listStatus()"
+            [partial]="data.coursesIncomplete()"
             [presence]="presenceByUser()"
             [directory]="null"
             (rowSelect)="state.openTarget($event.target)"

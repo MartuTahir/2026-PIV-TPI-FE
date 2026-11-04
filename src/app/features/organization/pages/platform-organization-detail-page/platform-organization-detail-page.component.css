@@ -102,6 +102,11 @@ h2 {
   min-width: 0;
 }
 
+.color-error {
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
 @media (width <= 48rem) {
   .cards {
     grid-template-columns: minmax(0, 1fr);

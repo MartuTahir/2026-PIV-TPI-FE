@@ -26,7 +26,7 @@ describe('NodeInspectorComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Entrega');
-    expect(element.textContent).toContain('Reintentos permitidos');
+    expect(element.textContent).toContain('Intentos que no consumen vidas');
     expect(element.textContent).toContain('2');
     expect(element.querySelector('input, select')).toBeNull();
     const back = element.querySelector('button[genericIconButton]');

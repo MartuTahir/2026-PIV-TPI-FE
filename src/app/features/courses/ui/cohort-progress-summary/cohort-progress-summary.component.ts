@@ -77,10 +77,6 @@ export class CohortProgressSummaryComponent {
       return null;
     }
     const view = toProgressView(data);
-    // Reading the locale makes every text below follow the language.
-    const locale = this.i18n.locale();
-    const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-    const whole = new Intl.NumberFormat(locale);
     const text = (
       metric: ProgressMetric,
       format: (value: number) => string,
@@ -97,17 +93,21 @@ export class CohortProgressSummaryComponent {
     };
     const period = data.period;
     return {
-      progress: text(view.averageProgressPercent, value => formatPercent(value, locale)),
+      progress: text(view.averageProgressPercent, value =>
+        formatPercent(value, this.regionalFormat.numberLocale()),
+      ),
       // With a period the XP is the net one of those days, so a negative value has its reason.
       xp: text(
         view.averageXp,
-        value => oneDecimal.format(value),
+        value => this.regionalFormat.number(value, '1.0-1'),
         period ? this.i18n.t(`${KEYS}.xpPeriodHint`) : '',
       ),
       active: text(
         view.activeLast7Days,
-        value => whole.format(value),
-        this.i18n.t(`${KEYS}.activeHint`, { total: whole.format(view.totalEnrolled) }),
+        value => this.regionalFormat.number(value),
+        this.i18n.t(`${KEYS}.activeHint`, {
+          total: this.regionalFormat.number(view.totalEnrolled),
+        }),
       ),
       note: view.blockReason ? this.i18n.t(`${KEYS}.reason.${view.blockReason}`) : '',
       // What Roadmap said it applied, not what was asked: only the XP follows the period.

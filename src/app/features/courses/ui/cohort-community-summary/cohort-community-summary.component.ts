@@ -11,8 +11,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import {
   organizationPathPrefix,
@@ -114,8 +114,7 @@ export class CohortCommunitySummaryComponent {
     if (!data || data.status === 'NO_DATA') {
       return [];
     }
-    // Reading the locale makes every text below follow the language.
-    const whole = new Intl.NumberFormat(this.i18n.locale());
+
     const missing = (
       reason: 'insufficientSample' | 'noAnswers' | 'noQuestions' | 'unavailable',
     ): Omit<CommunityStatText, 'key' | 'label'> => ({
@@ -125,7 +124,9 @@ export class CohortCommunitySummaryComponent {
     const count = (key: string, value: number | null): CommunityStatText => ({
       key,
       label: this.i18n.t(`${KEYS}.${key}`),
-      ...(value === null ? missing('unavailable') : { value: whole.format(value), hint: '' }),
+      ...(value === null
+        ? missing('unavailable')
+        : { value: this.regionalFormat.number(value), hint: '' }),
     });
     const duration = humanDuration(data.medianFirstResponseSeconds);
     const median: CommunityStatText = {
@@ -133,7 +134,9 @@ export class CohortCommunitySummaryComponent {
       label: this.i18n.t(`${KEYS}.medianFirstResponse`),
       ...(duration
         ? {
-            value: this.i18n.t(`${KEYS}.duration.${duration.unit}`, { count: duration.count }),
+            value: this.i18n.t(`${KEYS}.duration.${duration.unit}`, {
+              count: this.regionalFormat.number(duration.count),
+            }),
             hint: '',
           }
         : missing(medianReason(data.status))),

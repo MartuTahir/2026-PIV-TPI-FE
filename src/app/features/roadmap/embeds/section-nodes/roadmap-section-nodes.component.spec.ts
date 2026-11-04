@@ -543,6 +543,39 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.allowedRetries).toBe(node.allowedRetries);
   });
 
+  it('saves the configuration tab of an existing node as overrides of that node', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      allowedRetries: 3,
+      timeLimitMinutes: 45,
+      difficulty: 'hard',
+      livesPolicy: 'STANDARD',
+      availableFrom: '2026-11-10T10:00:00.000Z',
+      availableUntil: '2026-11-20T10:00:00.000Z',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+      usesAi: false,
+      aiRoles: ['TUTOR'],
+    });
+
+    const saved = store()
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(saved?.allowedRetries).toBe(3);
+    expect(saved?.timeLimitMinutes).toBe(45);
+    expect(saved?.difficulty).toBe('hard');
+    expect(saved?.availableFrom).toBe('2026-11-10T10:00:00.000Z');
+    expect(saved?.availableUntil).toBe('2026-11-20T10:00:00.000Z');
+    expect(saved?.allowedItemEffects).toEqual(['ABSORB_FAILURE']);
+    expect(saved?.usesAi).toBe(false);
+    expect(saved?.aiRoles).toEqual(['TUTOR']);
+  });
+
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
     const { fixture, section, node } = firstNodeWhere(a => a.type === 'theory');
     const component = fixture.componentInstance;
@@ -1426,24 +1459,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(store().sectionById(second.id)?.rule).toBeUndefined();
   });
 
-  it('makes a new node require the last node of its unit', () => {
+  it('creates a new node without prerequisites, open from the start', () => {
     const { fixture, section } = unitWhere(s => s.activities.length > 0);
     const component = fixture.componentInstance;
-    const previous = section.activities.at(-1);
 
     openNewChallenge(fixture);
-    component.onSave({ title: 'Nodo encadenado', description: '', nodeType: 'theory' });
+    component.onSave({ title: 'Nodo suelto', description: '', nodeType: 'theory' });
     fixture.detectChanges();
 
     const created = store().sectionById(section.id)?.activities.at(-1);
-    expect(created?.name).toBe('Nodo encadenado');
+    expect(created?.name).toBe('Nodo suelto');
     expect(
       store()
         .connections()
-        .filter(c => c.nodeDestinationId === created?.id)
-        .map(c => c.nodeOriginId),
-    ).toEqual([previous?.id]);
-    expect(component.detailsOf(nodeRow(created!))).toContain(`Requiere: ${previous?.name}`);
+        .some(c => c.nodeDestinationId === created?.id),
+    ).toBe(false);
+    expect(component.detailsOf(nodeRow(created!))).not.toContain('Requiere:');
   });
 
   it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', () => {
@@ -2042,6 +2073,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const linked = component.rows().find(r => r.kind === 'node' && r.resource?.id === FILE.id);
       expect(linked).toBeDefined();
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
+    });
+
+    it('identifies a GitHub repository when opening its node editor', () => {
+      const repository = { ...FILE, repository: true };
+      const { fixture, section } = mountWith([repository]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(entry => entry.resource?.id === repository.id);
+      if (!row) throw new Error('no repository row');
+
+      component.edit(row);
+      expect(component.editing()?.repositoryContentId).toBe(repository.id);
+
+      const existingNode = section.activities.find(activity => activity.type === 'theory');
+      if (!existingNode) throw new Error('no node in section');
+      component.editNode(section.id, { ...existingNode, contentId: repository.id });
+      expect(component.editing()?.repositoryContentId).toBe(repository.id);
     });
 
     it('deletes a unique attached resource when its node is deleted', () => {

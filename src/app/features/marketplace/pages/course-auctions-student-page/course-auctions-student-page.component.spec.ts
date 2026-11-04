@@ -13,6 +13,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import {
+  AuctionBidAttemptStatus,
   AuctionOwnBidResponse,
   StudentAuctionItem,
 } from '../../data-access/course-auctions-student.models';
@@ -92,7 +93,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
         bids: { ...mockOwnBids },
         hasErrors: false,
       }),
-    placeBid: (): Observable<{ attemptId: number; status: 'PENDING' }> =>
+    placeBid: (): Observable<{ attemptId: number; status: AuctionBidAttemptStatus }> =>
       of({ attemptId: 10, status: 'PENDING' as const }),
     withdrawBid: (): Observable<{ bidId: number; status: 'WITHDRAWN' }> =>
       of({ bidId: 1, status: 'WITHDRAWN' as const }),
@@ -105,8 +106,12 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   let wallet: { available: number; reserved: number } | undefined;
   const mockHeaderData = {
+    accountErrorOf: (): boolean => false,
+    accountOf: (): undefined => undefined,
+    accountLoadingOf: (): boolean => false,
     walletOf: (): { available: number; reserved: number } | undefined => wallet,
     reloadAccount: vi.fn(),
+    refreshOpenAccount: vi.fn(),
     courses: signal([]),
     assigned: { isLoading: signal(false) },
     openAccount: (): void => {
@@ -507,6 +512,22 @@ describe('CourseAuctionsStudentPageComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reloads account and auctions when the first response has status REJECTED', () => {
+    vi.spyOn(mockAuctionService, 'placeBid').mockReturnValueOnce(
+      of({ attemptId: 10, status: 'REJECTED' as const }),
+    );
+
+    const card = fixture.debugElement.query(By.directive(StudentAuctionCardComponent));
+    card.triggerEventHandler('bid', 50);
+
+    expect(mockToast.error).toHaveBeenCalledWith(
+      'marketplace.studentAuctions.bidErrorTitle',
+      'marketplace.studentAuctions.bidErrorDetail',
+    );
+    expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+    expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
   });
 
   it('stops pending poll timer and avoids firing requests when component is destroyed', () => {

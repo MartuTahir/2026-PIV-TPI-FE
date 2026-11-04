@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -20,6 +21,9 @@ import { CohortDashboardStudentService } from '../../data-access/cohort-dashboar
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { StudentXpTimeline } from '../../data-access/cohort-student-period';
 import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
+import { CourseStreakProgress } from '../../data-access/course-streaks.models';
+import { streakProgressFixture } from '../../data-access/course-streaks.testing';
 import { StudentProgressPageComponent } from './student-progress-page.component';
 
 const xpTimeline: StudentXpTimeline = {
@@ -145,6 +149,8 @@ const ranking = {
 
 describe('StudentProgressPageComponent', () => {
   let fixture: ComponentFixture<StudentProgressPageComponent>;
+  let streakResource: RequestMock<CourseStreakProgress>;
+  let mayReadAttempts: ReturnType<typeof signal<boolean>>;
   let progressResource: RequestMock<typeof progress>;
   let levelResource: RequestMock<typeof level>;
   let accountResource: RequestMock<{ courses: (typeof balance)[] }>;
@@ -161,6 +167,8 @@ describe('StudentProgressPageComponent', () => {
   let xpResource: RequestMock<StudentXpTimeline>;
 
   beforeEach(async () => {
+    streakResource = requestMock(streakProgressFixture());
+    mayReadAttempts = signal(true);
     progressResource = requestMock(progress);
     levelResource = requestMock(level);
     accountResource = requestMock({ courses: [balance] });
@@ -184,6 +192,13 @@ describe('StudentProgressPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: PermissionsService, useValue: { can: () => mayReadAttempts() } },
+        {
+          provide: CourseStreaksService,
+          useValue: {
+            progressResource: () => streakResource,
+          },
+        },
         {
           provide: CohortContextFacade,
           useValue: { cohort: cohort.asReadonly(), membership: membership.asReadonly() },

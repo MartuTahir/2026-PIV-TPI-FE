@@ -53,24 +53,47 @@
 .me-card {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-5);
   padding: var(--space-2) var(--space-3) var(--space-1);
 }
 
-/* The place stands apart from the numbers, as the headline of the card. */
+/* The place is a tile of its own: the number the card is about. */
 .me-pos {
-  padding-inline-end: var(--space-5);
-  border-inline-end: var(--border-width) solid var(--tpi-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 6rem;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
   font-size: var(--fs-h1);
   font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .me-summary {
   display: grid;
-  flex: 1 1 16rem;
-  gap: var(--space-2);
+  flex: 1 1 20rem;
+  align-content: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Two short meters side by side instead of two bars the width of the page. */
+.me-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-3) var(--space-6);
+}
+
+.me-meter {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
   min-width: 0;
 }
 
