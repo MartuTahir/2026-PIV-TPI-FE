@@ -28285,7 +28285,14 @@
       "pending": "Pendiente",
       "solved": "Resuelto",
       "score": "Puntaje",
-      "scoreNote": "Informativo: no cuenta para la nota."
+      "scoreNote": "Informativo: no cuenta para la nota.",
+      "pad": "Mover al personaje",
+      "move": {
+        "up": "Mover arriba",
+        "down": "Mover abajo",
+        "left": "Mover a la izquierda",
+        "right": "Mover a la derecha"
+      }
     },
     "gate": {
       "subtitle": "Resolvé el código para poder pisar este bloque.",

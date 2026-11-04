@@ -28417,7 +28417,14 @@
       "pending": "Pendente",
       "solved": "Resolvido",
       "score": "Pontuação",
-      "scoreNote": "Informativo: não conta para a nota."
+      "scoreNote": "Informativo: não conta para a nota.",
+      "pad": "Mover o personagem",
+      "move": {
+        "up": "Mover para cima",
+        "down": "Mover para baixo",
+        "left": "Mover para a esquerda",
+        "right": "Mover para a direita"
+      }
     },
     "gate": {
       "subtitle": "Resolva o código para poder pisar neste bloco.",

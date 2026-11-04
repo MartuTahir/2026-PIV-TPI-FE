@@ -28285,7 +28285,14 @@
       "pending": "Pending",
       "solved": "Solved",
       "score": "Score",
-      "scoreNote": "For information only: it does not count towards the grade."
+      "scoreNote": "For information only: it does not count towards the grade.",
+      "pad": "Move the character",
+      "move": {
+        "up": "Move up",
+        "down": "Move down",
+        "left": "Move left",
+        "right": "Move right"
+      }
     },
     "gate": {
       "subtitle": "Solve the code to be able to step on this block.",
