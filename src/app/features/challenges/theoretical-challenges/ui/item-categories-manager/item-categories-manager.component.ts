@@ -31,6 +31,7 @@ import {
   ItemCategory,
   MAX_SUBCATEGORIES,
   categoryRows,
+  hasParent,
 } from '../../data-access/item-category.models';
 
 /** Height of one category row and the space between rows, as drawn. */
@@ -413,7 +414,7 @@ export class ItemCategoriesManagerComponent {
   private readonly subCounts = computed(() => {
     const counts = new Map<number, number>();
     for (const { category, depth } of this.rows()) {
-      if (depth === 1 && category.parentId !== null) {
+      if (depth === 1 && hasParent(category)) {
         counts.set(category.parentId, (counts.get(category.parentId) ?? 0) + 1);
       }
     }

@@ -47,6 +47,19 @@ describe('ItemCategoryService (categories of a course)', () => {
     http.match(r => isList(r.url));
   });
 
+  it('does not call the backend to create without a course', () => {
+    let failed: unknown;
+
+    service.create('Angular').subscribe({
+      error: (error: unknown) => {
+        failed = error;
+      },
+    });
+
+    http.expectNone(r => r.method === 'POST');
+    expect(failed).toBeInstanceOf(Error);
+  });
+
   it('creates a subcategory with ?parentId= next to the course', () => {
     service.useCourse('c-1');
     tick();

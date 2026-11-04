@@ -25903,7 +25903,7 @@
             "required": "Escribí un nombre para la categoría",
             "too_long": "El nombre puede tener hasta 60 caracteres"
           },
-          "name_taken": "Ya tenés una categoría con ese nombre",
+          "name_taken": "Ya hay una categoría con ese nombre en el curso",
           "limit_reached": "El curso ya tiene 100 categorías. Borrá alguna para crear otra.",
           "subcategory_limit_reached": "Una categoría puede tener hasta 20 subcategorías.",
           "too_deep": "Una subcategoría no puede tener subcategorías: solo hay un nivel.",

@@ -27,9 +27,14 @@ export interface ItemCategory {
   id: number;
   name: string;
   itemCount: number;
-  /** The parent category, or null in a first-level category. */
-  parentId: number | null;
+  /** The parent category; null (or absent, from a backend without subcategories) in a first-level category. */
+  parentId?: number | null;
 }
+
+/** Whether it is a subcategory: the one place that reads `parentId`, whichever way a first-level one comes. */
+export const hasParent = (
+  category: ItemCategory,
+): category is ItemCategory & { parentId: number } => category.parentId != null;
 
 /** A first-level category with its subcategories, by name. */
 export interface CategoryNode {
@@ -48,7 +53,7 @@ const byName = (a: ItemCategory, b: ItemCategory): number => a.name.localeCompar
 export const categoryTree = (categories: readonly ItemCategory[]): CategoryNode[] => {
   const ids = new Set(categories.map(category => category.id));
   const isChild = (category: ItemCategory): boolean =>
-    category.parentId !== null && category.parentId !== undefined && ids.has(category.parentId);
+    hasParent(category) && ids.has(category.parentId);
   return categories
     .filter(category => !isChild(category))
     .sort(byName)
@@ -84,9 +89,7 @@ export const categoryRows = (categories: readonly ItemCategory[]): CategoryRow[]
  * @returns the same categories, each followed by its subcategories
  */
 export const inTreeOrder = (categories: readonly ItemCategory[]): readonly ItemCategory[] =>
-  categories.some(category => category.parentId !== null)
-    ? categoryRows(categories).map(row => row.category)
-    : categories;
+  categories.some(hasParent) ? categoryRows(categories).map(row => row.category) : categories;
 
 /**
  * The label of every category for a list where the parent is not drawn above it: a subcategory
@@ -98,7 +101,7 @@ export const categoryLabels = (categories: readonly ItemCategory[]): Map<number,
   const names = new Map(categories.map(category => [category.id, category.name]));
   return new Map(
     categories.map(category => {
-      const parent = category.parentId === null ? undefined : names.get(category.parentId);
+      const parent = hasParent(category) ? names.get(category.parentId) : undefined;
       return [category.id, parent ? `${parent} › ${category.name}` : category.name];
     }),
   );

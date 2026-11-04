@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, tap, throwError } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
@@ -50,7 +50,12 @@ export class ItemCategoryService {
    * @returns the new category, without questions
    */
   create(name: string, parentId?: number): Observable<ItemCategory> {
-    const params: Record<string, string> = { [COHORT_PARAM]: this.course() ?? '' };
+    const cohortId = this.course();
+    if (!cohortId) {
+      // Without the course the backend would answer 400: better to say what is missing.
+      return throwError(() => new Error('A category is created in a course: call useCourse first'));
+    }
+    const params: Record<string, string> = { [COHORT_PARAM]: cohortId };
     if (parentId !== undefined) {
       params['parentId'] = String(parentId);
     }

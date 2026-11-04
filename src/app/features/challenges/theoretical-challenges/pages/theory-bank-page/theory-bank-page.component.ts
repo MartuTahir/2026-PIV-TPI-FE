@@ -70,6 +70,7 @@ import {
   ItemCategory,
   UNCATEGORIZED,
   categoryRows,
+  hasParent,
   isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
@@ -1207,7 +1208,7 @@ export class TheoryBankPageComponent implements OnInit {
   private readonly filteredParentId = computed((): string | undefined => {
     const selected = this.service.selectedCategory();
     const category = this.categories().find(candidate => String(candidate.id) === selected);
-    return category?.parentId != null ? String(category.parentId) : selected;
+    return category && hasParent(category) ? String(category.parentId) : selected;
   });
 
   /** Value shown by the category filter. */
@@ -1218,7 +1219,7 @@ export class TheoryBankPageComponent implements OnInit {
     this.i18n.lang();
     const parent = this.filteredParentId();
     const children = this.categories()
-      .filter(category => category.parentId !== null && String(category.parentId) === parent)
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
       .sort((a, b) => a.name.localeCompare(b.name));
     if (children.length === 0) return [];
     return [

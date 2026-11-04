@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ItemCategory, categoryLabels, categoryRows, categoryTree } from './item-category.models';
+import {
+  ItemCategory,
+  categoryLabels,
+  categoryRows,
+  categoryTree,
+  inTreeOrder,
+} from './item-category.models';
 
 const category = (id: number, name: string, parentId: number | null = null): ItemCategory => ({
   id,
@@ -64,5 +70,16 @@ describe('categoryLabels', () => {
 
   it('shows the plain name when the parent is not in the list', () => {
     expect(categoryLabels([category(9, 'Huérfana', 99)]).get(9)).toBe('Huérfana');
+  });
+
+  it('treats a category without parentId (backend without subcategories) as first level', () => {
+    const old = [
+      { id: 2, name: 'SQL', itemCount: 0 },
+      { id: 1, name: 'Java', itemCount: 0 },
+    ];
+
+    expect(inTreeOrder(old)).toBe(old);
+    expect(categoryRows(old).map(row => row.depth)).toEqual([0, 0]);
+    expect(categoryLabels(old).get(1)).toBe('Java');
   });
 });

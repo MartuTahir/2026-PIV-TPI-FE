@@ -1459,7 +1459,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.createCategory('signals');
 
-      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
+      expect(page.createError()).toBe('Ya hay una categoría con ese nombre en el curso');
       expect(page.managerOpen()).toBe(true);
       expect(page.newCategoryName()).toBe('signals');
     });
@@ -1589,7 +1589,7 @@ describe('TheoryBankPageComponent', () => {
 
         page.createSubcategory({ parentId: 1, name: 'Teoría' });
 
-        expect(page.childError()).toBe('Ya tenés una categoría con ese nombre');
+        expect(page.childError()).toBe('Ya hay una categoría con ese nombre en el curso');
       });
 
       it('warns that deleting a category also deletes its subcategories, and how many', () => {
@@ -1718,7 +1718,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.createCategory('signals');
 
-      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
+      expect(page.createError()).toBe('Ya hay una categoría con ese nombre en el curso');
       expect(page.createError()).not.toContain('item.category.name_taken');
     });
 

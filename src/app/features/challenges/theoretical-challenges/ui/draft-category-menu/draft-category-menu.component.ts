@@ -24,6 +24,7 @@ import {
   MAX_CATEGORIES_PER_ITEM,
   categoryLabels,
   categoryRows,
+  hasParent,
 } from '../../data-access/item-category.models';
 
 /** A category checked or unchecked in the menu. */
@@ -73,7 +74,7 @@ export class DraftCategoryMenuComponent {
 
   /** The categories in tree order: each one followed by its subcategories, indented. */
   protected readonly rows = computed((): CategoryRow[] =>
-    this.categories().some(category => category.parentId !== null)
+    this.categories().some(hasParent)
       ? categoryRows(this.categories())
       : this.categories().map(category => ({ category, depth: 0 as const })),
   );
