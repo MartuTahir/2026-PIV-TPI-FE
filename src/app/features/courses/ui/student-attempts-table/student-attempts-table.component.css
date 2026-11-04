@@ -52,20 +52,41 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Three equal columns and equal rows (the host pages 6 cards: 3 + 3), so every card has the
+   same size whatever its content. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.cards > li {
+  display: grid;
+  min-width: 0;
+}
+
 .card {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-3);
-  height: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 64rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 36rem) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .card.selected {
@@ -95,10 +116,22 @@
   margin: 0;
 }
 
+/* Score, state, XP and coins in a 2x2 grid that spans the whole card width. */
 .facts {
-  display: flex;
-  gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
   margin: 0;
+}
+
+/* Attempts count on the left and the detail action on the right, on one line at the bottom. */
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
 }
 
 .fact {
@@ -117,8 +150,26 @@
 }
 
 .card-detail {
-  align-self: flex-start;
-  margin-top: auto;
+  flex: none;
+}
+
+/* Small lift on hover/focus on top of the kit's own hover colors; motion only when allowed. */
+.card-detail:hover,
+.card-detail:focus-visible {
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-detail {
+    transition:
+      transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
+      box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .card-detail:hover,
+  .card-detail:focus-visible {
+    transform: translateY(-2px);
+  }
 }
 
 .reward {

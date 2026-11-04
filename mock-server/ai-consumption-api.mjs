@@ -98,6 +98,13 @@ const parseDate = text => {
 
 const isoDate = date => date.toISOString().slice(0, 10);
 const addDays = (date, days) => new Date(date.getTime() + days * 86400000);
+
+/** Moves the dataset's `today` and its usage days forward so the last day is today (UTC). */
+function shiftDatasetToToday(dataset) {
+  const days = Math.round((parseDate(isoDate(new Date())) - parseDate(dataset.today)) / 86400000);
+  dataset.today = isoDate(addDays(parseDate(dataset.today), days));
+  for (const row of dataset.usage) row.date = isoDate(addDays(parseDate(row.date), days));
+}
 const monthStart = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 const monthEnd = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
 const isoWeekStart = date => addDays(date, -((date.getUTCDay() + 6) % 7));
@@ -629,7 +636,11 @@ export function loadDataset() {
 export function registerAiConsumptionMock(app, { requireSession }) {
   const scenario = process.env.AI_MOCK_SCENARIO ?? 'ok';
   const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
-  const api = createAiConsumptionApi(loadDataset(), { scenario });
+  const dataset = loadDataset();
+  // AI_MOCK_LIVE_DATES=1 slides the dataset so its last day is today: the screens that open on the
+  // last days (Funcionalidades, Sistemas) show data without picking dates by hand.
+  if (process.env.AI_MOCK_LIVE_DATES === '1') shiftDatasetToToday(dataset);
+  const api = createAiConsumptionApi(dataset, { scenario });
 
   const send = (res, status, body, type = 'application/json') =>
     setTimeout(() => res.status(status).type(type).send(JSON.stringify(body)), delayMs);

@@ -29,7 +29,6 @@ import type {
   BackendNodeRequest,
   BackendNodeResponse,
   BackendRuleTreeRequest,
-  BackendRulesRequest,
   BackendSectionRulesRequest,
 } from '../roadmap-http/backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
@@ -202,20 +201,20 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
    */
   describe('saveRules (node rules)', () => {
     /*
-     * Contract: a choice without `rule` is saved with the flat body (DTO `BackendRulesRequest`), and
-     * a success re-reads the roadmap before telling the teacher (store `updateRules`).
+     * Contract: a choice without `rule` is saved as a one-level tree (`BackendRuleTreeRequest`),
+     * because the live backend rejects the flat `{ mode, prerequisite_node_ids }` body with
+     * `ROADMAP_RULE_REQUEST_INCOMPLETE`; a success re-reads the roadmap before telling the teacher.
      * Given the teacher saves n-3 as "n-1 OR n-2"
      * When the backend accepts it
-     * Then the PATCH carries the flat body, the roadmap is read again and «Reglas guardadas» shows.
+     * Then the PATCH carries the one-level tree, the roadmap is read again and «Reglas guardadas» shows.
      */
-    it('sends a flat choice with the flat body, then reloads and confirms', () => {
+    it('sends a flat choice as a one-level tree, then reloads and confirms', () => {
       const onOk = vi.fn();
       store.saveRules('n-3', { mode: 'OR', prerequisiteIds: ['n-1', 'n-2'] }, onOk);
 
       const request = expectRequest('PATCH', '/nodes/n-3/rules');
-      const expected: Wire<BackendRulesRequest> = {
-        mode: 'OR',
-        prerequisite_node_ids: ['n-1', 'n-2'],
+      const expected: Wire<BackendRuleTreeRequest> = {
+        rule: { op: 'OR', operands: [{ element_id: 'n-1' }, { element_id: 'n-2' }] },
       };
       expect(sentJson(request)).toEqual(expected);
       request.flush(envelope({ mode: 'OR', prerequisite_node_ids: ['n-1', 'n-2'] }));
@@ -383,7 +382,7 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     /*
      * Contract: GET (the adapter reads the unit), POST the node with the next `sort_order` and the
      * tree rule in the same body, then reload (store `addActivityAt`, DTO `BackendNodeRequest`).
-     * The wizard rule replaces the "requires the previous node" default.
+     * The wizard rule travels in the create, never as a second request.
      * Given the wizard adds a reading at the end of s-1 requiring n-1 AND (n-2 OR n-4)
      * When the backend creates it as n-9
      * Then the POST carries `{ rule }`, no PATCH /rules follows, and the roadmap is read again.
@@ -412,6 +411,23 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     });
 
     /*
+     * Given a screen that says «added» on its own and asks the store to stay silent
+     * When the node is created
+     * Then the node is created and handed back, and the store toasts nothing.
+     */
+    it('does not toast the success when the screen asks for silence', () => {
+      const onOk = vi.fn();
+      store.addActivityAt('s-1', NEW_READING, '__end', onOk, vi.fn(), COMBINED, { silent: true });
+
+      flushRoadmapRead();
+      expectRequest('POST', '/sections/s-1/nodes').flush(envelope(CREATED_READING));
+      flushRoadmapRead();
+
+      expect(onOk).toHaveBeenCalledTimes(1);
+      expect(okSpy).not.toHaveBeenCalled();
+    });
+
+    /*
      * Contract: a flat wizard rule travels in the create too, as a one-level tree (store
      * `addActivityAt`).
      * Given the wizard adds a reading requiring n-1 OR n-2
@@ -435,8 +451,8 @@ describe('RoadmapStore wire contract (editor flows over HTTP)', () => {
     });
 
     /*
-     * Contract: an empty wizard rule sends no rule at all: a new node starts without rules, and the
-     * "requires the previous node" default is not applied either (store `addActivityAt`).
+     * Contract: an empty wizard rule sends no rule at all: a new node starts without rules, and no
+     * unit-order default is applied (store `addActivityAt`).
      * Given the wizard adds a reading with no prerequisites marked
      * When the backend creates it
      * Then the POST has no `rule` and is followed directly by the reload, with no PATCH /rules.

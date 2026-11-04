@@ -1,6 +1,7 @@
 import { convertToParamMap, DefaultUrlSerializer } from '@angular/router';
 
 import {
+  handsBackSavedContent,
   nodeHandBackState,
   readChallengeAuthoringContext,
   returnsToNode,
@@ -216,6 +217,20 @@ describe('nodeHandBackState', () => {
     expect(
       nodeHandBackState({ nodeUnitId: 'u1', returnUrl: '/courses/1' }, undefined),
     ).toBeUndefined();
+  });
+
+  it('says the content was saved only when the editor saved it before leaving', () => {
+    const context = { nodeUnitId: 'u1', returnUrl: '/courses/1' };
+    const saved = nodeHandBackState(context, 'c1', true);
+
+    expect(saved).toEqual({
+      createdChallengeForNode: { nodeUnitId: 'u1', challengeId: 'c1', contentSaved: true },
+    });
+    expect(handsBackSavedContent(saved, 'c1')).toBe(true);
+    expect(handsBackSavedContent(saved, 'c2')).toBe(false);
+    expect(handsBackSavedContent(nodeHandBackState(context, 'c1'), 'c1')).toBe(false);
+    expect(handsBackSavedContent(null, 'c1')).toBe(false);
+    expect(handsBackSavedContent({ navigationId: 3 }, 'c1')).toBe(false);
   });
 
   it('carries the node already created for the challenge and whether it shows once published', () => {

@@ -8,6 +8,7 @@ import {
   GenericStat,
 } from '@2026-p4-fe/ui';
 
+import { AppNumberPipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -27,6 +28,7 @@ import type { CourseAiSummary } from '../../data-access/course-ai-consumption.mo
     GenericEmptyState,
     GenericSkeleton,
     GenericStat,
+    AppNumberPipe,
     TPipe,
   ],
   templateUrl: './cohort-ai-summary.component.html',

@@ -1,5 +1,4 @@
-import { DEFAULT_SYSTEM_SETTINGS } from '../../../core/config/system-settings';
-import { formatInstant } from '../../../core/format/regional-format';
+import type { RegionalFormatService } from '../../../core/format/regional-format.service';
 import { formatAutoRelative } from '../../../core/format/relative-time';
 import type { UserNotification } from './models/notification.model';
 
@@ -11,9 +10,15 @@ const JUST_NOW = 45_000;
 /** From this age on, a notice shows its date instead of "n days ago". */
 const DATE_FROM = 7 * DAY;
 
+/**
+ * What these helpers need from the regional formatter. They are plain functions, so the caller
+ * hands it over and every date follows the system settings (SYS-02 zone, SYS-03 pattern).
+ */
+export type NotificationFormatter = Pick<RegionalFormatService, 'date' | 'dateTime' | 'dayKey'>;
+
 /** Notices of one calendar day, as the history lists them under a day heading. */
 export interface NotificationDayGroup {
-  /** Local calendar day, `yyyy-MM-dd`. */
+  /** Calendar day in the SYS-02 zone, `yyyy-MM-dd`. */
   readonly key: string;
   /** Day heading in the active language: "hoy", "ayer" or the date. */
   readonly label: string;
@@ -31,29 +36,30 @@ function parse(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Local calendar day of a date, `yyyy-MM-dd`. */
-export function localDayKey(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+/** Whole calendar days between two `yyyy-MM-dd` keys; civil arithmetic, so daylight saving cannot skew it. */
+function daysBetweenKeys(earlier: string, later: string): number {
+  const utc = (key: string): number => {
+    const [year, month, day] = key.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((utc(later) - utc(earlier)) / DAY);
 }
 
-/** Whole calendar days between two dates, counted in local time. */
-function calendarDaysBetween(earlier: Date, later: Date): number {
-  const start = new Date(earlier.getFullYear(), earlier.getMonth(), earlier.getDate());
-  const end = new Date(later.getFullYear(), later.getMonth(), later.getDate());
-  return Math.round((end.getTime() - start.getTime()) / DAY);
+/** Whole calendar days between two dates, counted in the SYS-02 zone and not in the browser's. */
+function calendarDaysBetween(format: NotificationFormatter, earlier: Date, later: Date): number {
+  return daysBetweenKeys(format.dayKey(earlier), format.dayKey(later));
 }
 
 /**
  * How long ago a notice arrived, as people say it: "Ahora", "Hace 4 min", "Ayer", and the
- * date once it is a week old. `short` abbreviates the units, for the bell panel.
+ * date (SYS-03) once it is a week old. `short` abbreviates the units, for the bell panel.
  * An unreadable date is returned as it came.
  */
 export function relativeTime(
   value: string,
   now: Date,
   locale: string,
+  format: NotificationFormatter,
   style: 'long' | 'short' = 'long',
 ): string {
   const date = parse(value);
@@ -69,39 +75,43 @@ export function relativeTime(
       formatAutoRelative(-Math.max(1, Math.floor(elapsed / MINUTE)), 'minute', locale, style),
     );
   }
-  if (elapsed < DAY && calendarDaysBetween(date, now) === 0) {
+  if (elapsed < DAY && calendarDaysBetween(format, date, now) === 0) {
     return capitalize(formatAutoRelative(-Math.floor(elapsed / HOUR), 'hour', locale, style));
   }
   if (elapsed < DATE_FROM) {
     return capitalize(
-      formatAutoRelative(-Math.max(1, calendarDaysBetween(date, now)), 'day', locale, style),
+      formatAutoRelative(
+        -Math.max(1, calendarDaysBetween(format, date, now)),
+        'day',
+        locale,
+        style,
+      ),
     );
   }
-  return formatInstant(date, 'd MMM y', locale, DEFAULT_SYSTEM_SETTINGS.timeZone);
+  return format.date(date);
 }
 
-/** Full date and time of a notice, for the tooltip of its relative time. */
-export function absoluteTime(value: string, locale: string): string {
+/** Full date and time of a notice (SYS-03, SYS-02), for the tooltip of its relative time. */
+export function absoluteTime(value: string, format: NotificationFormatter): string {
   const date = parse(value);
   if (!date) {
     return value;
   }
-  return formatInstant(
-    date,
-    DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
-    locale,
-    DEFAULT_SYSTEM_SETTINGS.timeZone,
-  );
+  return format.dateTime(date);
 }
 
-/** Heading of a calendar day: "hoy", "ayer", or the date (with the year when it is not this one). */
-export function dayLabel(date: Date, now: Date, locale: string): string {
-  const days = calendarDaysBetween(date, now);
+/** Heading of a calendar day: "hoy", "ayer", or its date with the SYS-03 pattern. */
+export function dayLabel(
+  date: Date,
+  now: Date,
+  locale: string,
+  format: NotificationFormatter,
+): string {
+  const days = calendarDaysBetween(format, date, now);
   if (days === 0 || days === 1) {
     return formatAutoRelative(-days, 'day', locale);
   }
-  const pattern = date.getFullYear() === now.getFullYear() ? 'EEEE d MMMM' : 'EEEE d MMMM y';
-  return formatInstant(date, pattern, locale, DEFAULT_SYSTEM_SETTINGS.timeZone);
+  return format.date(date);
 }
 
 /**
@@ -112,14 +122,15 @@ export function groupByDay(
   items: readonly UserNotification[],
   now: Date,
   locale: string,
+  format: NotificationFormatter,
 ): NotificationDayGroup[] {
   const groups: { key: string; label: string; items: UserNotification[] }[] = [];
   for (const item of items) {
     const date = parse(item.createdAt);
-    const key = date ? localDayKey(date) : (groups.at(-1)?.key ?? 'unknown');
+    const key = date ? format.dayKey(date) : (groups.at(-1)?.key ?? 'unknown');
     let group = groups.at(-1);
     if (group?.key !== key) {
-      group = { key, label: date ? dayLabel(date, now, locale) : '', items: [] };
+      group = { key, label: date ? dayLabel(date, now, locale, format) : '', items: [] };
       groups.push(group);
     }
     group.items.push(item);

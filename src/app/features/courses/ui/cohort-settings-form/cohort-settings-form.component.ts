@@ -16,8 +16,10 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDateField,
   GenericIconName,
   GenericInput,
+  GenericTimeField,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -116,7 +118,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDateField,
     GenericInput,
+    GenericTimeField,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -282,28 +286,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="four-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.startDate' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="startDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.endDate' | t"
-                type="date"
                 [error]="datesError()"
+                [min]="startDate()"
                 [disabled]="locked()"
                 [(value)]="endDate"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.startTime' | t"
-                type="time"
                 [disabled]="locked()"
                 [(value)]="startTime"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.endTime' | t"
-                type="time"
                 [error]="timesError()"
                 [disabled]="locked()"
                 [(value)]="endTime"
@@ -335,16 +336,15 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="two-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentStart' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="enrollmentStartDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentDeadline' | t"
-                type="date"
                 [error]="enrollmentDatesError()"
+                [min]="enrollmentStartDate()"
                 [disabled]="locked()"
                 [(value)]="enrollmentDeadline"
               />

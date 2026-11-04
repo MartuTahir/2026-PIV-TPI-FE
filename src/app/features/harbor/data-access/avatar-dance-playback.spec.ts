@@ -1,4 +1,4 @@
-import { AnimationClip, AnimationMixer, Bone, Group, NumberKeyframeTrack } from 'three';
+import { AnimationClip, AnimationMixer, Bone, Group, NumberKeyframeTrack, Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { AvatarDancePlayback } from './avatar-dance-playback';
@@ -73,5 +73,35 @@ describe('personal celebrations', () => {
     playback.update(0.6);
     expect(playback.playing).toBe(false);
     expect(chest.rotation.z).toBeCloseTo(0.2);
+  });
+});
+
+describe('dance props on the shared playback', () => {
+  function handRig(): { playback: AvatarDancePlayback; hand: Object3D } {
+    const root = new Group();
+    const hand = new Object3D();
+    hand.name = 'handslotr';
+    root.add(hand);
+    const mixer = new AnimationMixer(root);
+    return { playback: new AvatarDancePlayback(mixer, null), hand };
+  }
+
+  it('holds the ball for the goalkeeper kick and lets it go when the dance ends', () => {
+    const { playback, hand } = handRig();
+    playback.play(new AnimationClip('emote-goalkeeper-kick', 1, []));
+    expect(hand.getObjectByName('emote-prop-ball')).toBeDefined();
+    playback.update(1.2);
+    expect(hand.getObjectByName('emote-prop-ball')).toBeUndefined();
+  });
+
+  it('drops the object when the dance is cut short or changes', () => {
+    const { playback, hand } = handRig();
+    playback.play(new AnimationClip('emote-fishing', 2, []));
+    expect(hand.getObjectByName('emote-prop-fishing-rod')).toBeDefined();
+    playback.play(new AnimationClip('silver-thriller', 2, []));
+    expect(hand.children).toHaveLength(0);
+    playback.play(new AnimationClip('emote-fishing', 2, []));
+    playback.stop(true);
+    expect(hand.children).toHaveLength(0);
   });
 });

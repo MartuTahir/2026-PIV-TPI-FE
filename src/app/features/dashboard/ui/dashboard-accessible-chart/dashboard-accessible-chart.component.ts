@@ -21,6 +21,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService, formatPlatformNumber } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
@@ -79,6 +80,7 @@ export class DashboardAccessibleChartComponent {
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService, { optional: true });
 
   /** Active view mode: donut, bar, bar-horizontal, line, or table. */
   protected readonly activeView = linkedSignal<DashboardChartView>(() => this.chartType());
@@ -133,7 +135,12 @@ export class DashboardAccessibleChartComponent {
 
   protected readonly formattedValue = computed<(value: number) => string>(() => {
     const format = this.valueFormat();
-    return (value: number): string => (format ? format(value) : String(value));
+    return (value: number): string =>
+      format
+        ? format(value)
+        : this.regionalFormat
+          ? this.regionalFormat.number(value)
+          : formatPlatformNumber(value);
   });
 
   protected readonly scaleMax = computed<number>(() => {
@@ -172,10 +179,10 @@ export class DashboardAccessibleChartComponent {
     if (custom) {
       return custom;
     }
-    const format = this.valueFormat();
+    const format = this.formattedValue();
     return this.chartData().map(point => ({
       label: point.label,
-      value: format ? format(point.value) : point.value,
+      value: format(point.value),
     }));
   });
 

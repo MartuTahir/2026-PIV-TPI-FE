@@ -416,6 +416,43 @@ describe('RepositorySelectionPageComponent', () => {
   describe('a published repository', () => {
     beforeEach(() => fixture.componentRef.setInput('contentId', 'k1'));
 
+    it('saves an inline selection and keeps the node editor open', () => {
+      service.contents = [published('PUBLIC')];
+      fixture.componentRef.setInput('inline', true);
+      let saved = 0;
+      page.saved.subscribe(() => saved++);
+      const element = host();
+
+      expect(element.querySelector('app-page')).toBeNull();
+      expect(element.querySelector('footer.actions')).toBeNull();
+      page.selectAll();
+      page.save();
+
+      expect(saved).toBe(1);
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('keeps a failed inline update dirty and shows its error', () => {
+      service.contents = [published('PUBLIC')];
+      service.updateRepositorySelection.mockReturnValue(
+        throwError(() => new Error('Selection update failed')),
+      );
+      fixture.componentRef.setInput('inline', true);
+      let saved = false;
+      page.saved.subscribe(() => (saved = true));
+      host();
+      page.selectAll();
+
+      page.save();
+
+      expect(page.saving()).toBe(false);
+      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(page.saveError()).not.toBe('');
+      expect(saved).toBe(false);
+      expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('opens what it publishes at its pinned commit, and saves only a change', () => {
       service.contents = [published('PUBLIC')];
 

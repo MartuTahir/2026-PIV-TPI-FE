@@ -42,6 +42,7 @@ import {
   ParentCrumb,
 } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -131,6 +132,7 @@ export class SubmissionTrackingPageComponent {
     }
     return null;
   });
+
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });

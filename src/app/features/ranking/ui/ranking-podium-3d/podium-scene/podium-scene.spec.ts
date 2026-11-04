@@ -485,7 +485,6 @@ describe('buildBoard', () => {
     title: 'Clasificación',
     xp: 'XP',
     score: 'Nota',
-    you: 'Vos',
     cutP90: 'Corte P90',
     cutP10: 'Corte P10',
     level: 'Nivel',
@@ -549,7 +548,7 @@ describe('buildBoard', () => {
     expect(board.group.children.filter(child => child instanceof THREE.Mesh)).toHaveLength(4);
   });
 
-  it('marks the own row with the tag and the cutoffs with their captions', () => {
+  it('marks the cutoffs with their captions and writes the own row', () => {
     const fillText = stubCanvasContext();
     const board = buildBoard();
     board.setRows(
@@ -563,7 +562,7 @@ describe('buildBoard', () => {
     );
 
     const written = fillText.mock.calls.map(call => call[0]);
-    expect(written).toEqual(expect.arrayContaining(['Corte P90', 'Alias 5 · Vos', 'Corte P10']));
+    expect(written).toEqual(expect.arrayContaining(['Corte P90', 'Alias 5', 'Corte P10']));
   });
 });
 

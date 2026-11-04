@@ -23,6 +23,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AppNumberPipe, RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
@@ -58,6 +59,7 @@ interface DashboardQueryRange {
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    AppNumberPipe,
     TPipe,
     DashboardAccessibleChartComponent,
     HelpHintComponent,
@@ -71,6 +73,7 @@ export class AdminDashboardsPageComponent {
   private readonly router = inject(Router);
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
 
@@ -160,12 +163,11 @@ export class AdminDashboardsPageComponent {
   };
 
   private readonly initialMarketMetrics: MarketMetricsData = {
-    coursesWithSales: 0,
-    totalSales: 0,
-    confirmedOrders: 0,
-    failedOrders: 0,
-    grossRevenue: 0,
-    activeOffers: 0,
+    status: 'OK',
+    coursesWithSales: null,
+    coinsSpent: null,
+    confirmedOrders: null,
+    failedOrders: null,
     orderStatusDistribution: [],
   };
 
@@ -449,15 +451,18 @@ export class AdminDashboardsPageComponent {
     return Math.round((spent / earned) * 100);
   });
 
+  /** Coins spent per confirmed purchase: every confirmed purchase is a sale. */
   readonly avgTicket = computed<number | null>(() => {
-    const rev = this.marketMetrics().grossRevenue;
-    const sales = this.marketMetrics().totalSales;
-    if (!sales || sales <= 0) return null;
-    return Math.round((rev / sales) * 10) / 10;
+    const spent = this.marketMetrics().coinsSpent;
+    const sales = this.marketMetrics().confirmedOrders;
+    if (spent === null || sales === null || sales <= 0) return null;
+    return Math.round((spent / sales) * 10) / 10;
   });
+
   readonly orderSuccessRate = computed<number | null>(() => {
     const confirmed = this.marketMetrics().confirmedOrders;
     const failed = this.marketMetrics().failedOrders;
+    if (confirmed === null || failed === null) return null;
     const total = confirmed + failed;
     if (total <= 0) return null;
     return Math.round((confirmed / total) * 100);
@@ -492,7 +497,9 @@ export class AdminDashboardsPageComponent {
    */
   figure(value: number | null, suffix = ''): string {
     this.i18n.lang();
-    return value === null ? this.i18n.t('admin.dashboards.unavailable') : `${value}${suffix}`;
+    return value === null
+      ? this.i18n.t('admin.dashboards.unavailable')
+      : `${this.regionalFormat.number(value)}${suffix}`;
   }
 
   onTabSelected(tabId: string): void {

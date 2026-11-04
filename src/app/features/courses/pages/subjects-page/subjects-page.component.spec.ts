@@ -265,6 +265,21 @@ describe('SubjectsPageComponent', () => {
       expect(component.status()).toBe('ACTIVE');
       expect(visibleIds()).toEqual(['bd', 'piv']);
     });
+    it('sorts by newest or oldest, updating the visible list', () => {
+      component.subjects.set([
+        subject({ id: 'older', name: 'Materia Antigua', createdAt: '2026-01-01T00:00:00Z' }),
+        subject({ id: 'newer', name: 'Materia Nueva', createdAt: '2026-06-01T00:00:00Z' }),
+      ]);
+      fixture.detectChanges();
+
+      component.onSortChange('NEWEST');
+      fixture.detectChanges();
+      expect(visibleIds()).toEqual(['newer', 'older']);
+
+      component.onSortChange('OLDEST');
+      fixture.detectChanges();
+      expect(visibleIds()).toEqual(['older', 'newer']);
+    });
 
     it('announces how many subjects are on screen', () => {
       expect(page().querySelector('[role="status"]')?.textContent).toContain(

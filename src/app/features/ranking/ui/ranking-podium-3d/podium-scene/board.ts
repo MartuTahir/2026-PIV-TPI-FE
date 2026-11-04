@@ -47,8 +47,6 @@ export interface BoardTexts {
   title: string;
   xp: string;
   score: string;
-  /** "You": the tag of the own row. */
-  you: string;
   cutP90: string;
   cutP10: string;
   /** Names of the columns: level, badges and mandatory challenges passed. */
@@ -260,7 +258,7 @@ export function buildBoard(): Board {
         context.textAlign = 'left';
         context.font = `${row.isMe ? 800 : 600} ${px(0.29)}px ${family}`;
         const room = px(col.level - 0.55 - col.name);
-        const name = row.isMe ? `${row.label} · ${texts.you}` : row.label;
+        const name = row.label;
         context.font = `600 ${px(0.23)}px ${family}`;
         const lines = wrapLines(context, name, room, 2);
         lines.forEach((line, index) =>
