@@ -11446,6 +11446,10 @@
         "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
         "enforcementDateRequired": "Indicá la fecha límite para aceptar.",
         "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
+      },
+      "toasts": {
+        "draftDeleted": "Borrador eliminado.",
+        "scheduleCancelled": "Programación cancelada: la versión volvió a borrador."
       }
     },
     "userCreate": {
@@ -18786,6 +18790,12 @@
         "contentForbidden": "No tenés permisos para administrar recursos en esta sección.",
         "contentInvalid": "El recurso no es válido. Revisá sus datos e intentá nuevamente.",
         "contentGeneric": "No se pudo publicar el recurso."
+      },
+      "leave": {
+        "title": "¿Salir sin guardar los cambios?",
+        "message": "Tenés cambios sin guardar en la configuración de la sección. Si salís ahora, se pierden.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     },
     "sectionForm": {
@@ -26764,7 +26774,8 @@
     "columnPoints": "Puntaje",
     "columnScale": "Escala",
     "columnQuestions": "Preguntas",
-    "columnCreated": "Creado"
+    "columnCreated": "Creado",
+    "caption": "Cuestionarios"
   },
   "myQuizzes": {
     "title": "Mis desafíos teóricos",
@@ -28222,7 +28233,14 @@
       "pending": "Pendiente",
       "solved": "Resuelto",
       "score": "Puntaje",
-      "scoreNote": "Informativo: no cuenta para la nota."
+      "scoreNote": "Informativo: no cuenta para la nota.",
+      "pad": "Mover al personaje",
+      "move": {
+        "up": "Mover arriba",
+        "down": "Mover abajo",
+        "left": "Mover a la izquierda",
+        "right": "Mover a la derecha"
+      }
     },
     "gate": {
       "subtitle": "Resolvé el código para poder pisar este bloque.",

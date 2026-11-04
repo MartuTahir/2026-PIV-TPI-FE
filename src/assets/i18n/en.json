@@ -11446,6 +11446,10 @@
         "enforcementDateBeforeEffectiveFrom": "The deadline to accept can't be earlier than the active date.",
         "enforcementDateRequired": "Set the deadline to accept.",
         "enforcementDateOutOfRange": "The deadline to accept is invalid or too far from the active date."
+      },
+      "toasts": {
+        "draftDeleted": "Draft deleted.",
+        "scheduleCancelled": "Schedule cancelled: the version is a draft again."
       }
     },
     "userCreate": {
@@ -18786,6 +18790,12 @@
         "contentForbidden": "You don't have permission to manage resources in this section.",
         "contentInvalid": "The resource isn't valid. Check its data and try again.",
         "contentGeneric": "Couldn't publish the resource."
+      },
+      "leave": {
+        "title": "Leave without saving the changes?",
+        "message": "You have unsaved changes in the section settings. If you leave now, they are lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "sectionForm": {
@@ -26764,7 +26774,8 @@
     "columnPoints": "Score",
     "columnScale": "Scale",
     "columnQuestions": "Questions",
-    "columnCreated": "Created"
+    "columnCreated": "Created",
+    "caption": "Quizzes"
   },
   "myQuizzes": {
     "title": "My theoretical challenges",
@@ -28222,7 +28233,14 @@
       "pending": "Pending",
       "solved": "Solved",
       "score": "Score",
-      "scoreNote": "For information only: it does not count towards the grade."
+      "scoreNote": "For information only: it does not count towards the grade.",
+      "pad": "Move the character",
+      "move": {
+        "up": "Move up",
+        "down": "Move down",
+        "left": "Move left",
+        "right": "Move right"
+      }
     },
     "gate": {
       "subtitle": "Solve the code to be able to step on this block.",
