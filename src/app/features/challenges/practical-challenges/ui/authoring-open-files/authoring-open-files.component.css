@@ -15,8 +15,8 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-1);
+  gap: 0.125rem;
+  padding: 0.125rem 0.25rem;
   border-right: 1px solid var(--tpi-border);
   border-top: 2px solid transparent;
 }

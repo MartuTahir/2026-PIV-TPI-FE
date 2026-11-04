@@ -43,7 +43,7 @@
 }
 
 :host ::ng-deep .worktree-path-separator {
-  padding-inline: var(--space-1);
+  padding-inline: 0.15em;
   color: var(--tpi-text-secondary);
 }
 

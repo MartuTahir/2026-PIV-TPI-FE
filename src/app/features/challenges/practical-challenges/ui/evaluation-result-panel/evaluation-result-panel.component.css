@@ -25,5 +25,5 @@
 
 .result-panel-feedback {
   margin: var(--space-2) 0 0;
-  padding-left: var(--space-4);
+  padding-left: 1.25rem;
 }
