@@ -595,7 +595,6 @@ export class RoadmapStore {
    * `roadmapId` opens one of its non-primary roadmaps instead (T-57.3); without it, the primary.
    * The previous course's roadmap is cleared right away, so a screen never shows it under the
    * new course while loading, nor if the new course has no roadmap yet.
-   *
    */
   open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
