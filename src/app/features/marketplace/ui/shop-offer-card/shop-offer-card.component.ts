@@ -17,10 +17,11 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
 
 /**
  * Offer of the student's shop. The cards view feeds the marketplace item card: a compact icon
- * module with the category chip, a name of up to two lines, a two-line effect, optional notes (limited
- * stock, lives, deadline, coins missing), then a footer with the price (and expiry) beside the buy
- * action. The cards keep enough width for long amounts. The `list` view draws one row with fixed
- * columns. Presentational: the purchase itself is the page's.
+ * module with the category chip, a name of up to two lines, a two-line effect, a notes chain (the
+ * lives message when a lives cap applies, else the stock; then a close deadline and the coins
+ * missing), then a footer with the price (and expiry) beside the buy action. The cards keep
+ * enough width for long amounts. The `list` view draws one row with fixed columns. Presentational:
+ * the purchase itself is the page's.
  */
 @Component({
   selector: 'app-shop-offer-card',
@@ -70,8 +71,8 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
       </generic-button>
     </ng-template>
 
-    <!-- The lives notice, which replaces the stock line when the lives cap applies. -->
-    <ng-template #livesNotice>
+    <!-- The status line: the lives message when the lives cap applies, else the stock. -->
+    <ng-template #stockNotice>
       @if (maxLivesReached()) {
         <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
       } @else if (livesRoom(); as count) {
@@ -83,6 +84,8 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             ) | t: { count }
           }}
         </p>
+      } @else {
+        <p class="info">{{ offer().stock.text }}</p>
       }
     </ng-template>
 
@@ -113,7 +116,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             genericButton
             variant="link"
             [attr.aria-label]="buyLabel()"
-            [attr.title]="offer().name"
+            [attr.title]="overlayTitle()"
             (click)="onBuy()"
           ></button>
         }
@@ -137,35 +140,30 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
           </h3>
           <p class="tpi-offer-effect" [title]="offer().effect">{{ offer().effect }}</p>
 
-          @if (!blocked() || offer().stock.text || urgentDeal()) {
-            <div class="row-status">
-              @if (!blocked() && discount()) {
-                <generic-badge size="sm" tone="success">
-                  {{ 'marketplace.shop.discountPercent' | t: { percent: percent() } }}
-                </generic-badge>
-              } @else if (!blocked() && missing() === 0) {
-                <generic-badge size="sm" tone="success">
-                  {{ 'marketplace.shop.available' | t }}
-                </generic-badge>
-              }
-              <ng-container [ngTemplateOutlet]="livesNotice" />
-              @if (offer().stock.text) {
-                <p class="info">{{ offer().stock.text }}</p>
-              }
-              @if (urgentDeal(); as deal) {
-                <p class="info row-deadline">
-                  <generic-icon name="clock" [size]="16" />
-                  {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
-                </p>
-              }
-              @if (missing() > 0) {
-                <generic-badge class="row-lack" size="sm" appearance="soft" tone="danger">
-                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                  {{ lackText().verb }} {{ missingText() }} {{ lackText().unit }}
-                </generic-badge>
-              }
-            </div>
-          }
+          <div class="row-status">
+            @if (!blocked() && discount()) {
+              <generic-badge size="sm" tone="success">
+                {{ 'marketplace.shop.discountPercent' | t: { percent: percent() } }}
+              </generic-badge>
+            } @else if (!blocked() && missing() === 0) {
+              <generic-badge size="sm" tone="success">
+                {{ 'marketplace.shop.available' | t }}
+              </generic-badge>
+            }
+            <ng-container [ngTemplateOutlet]="stockNotice" />
+            @if (urgentDeal(); as deal) {
+              <p class="info row-deadline">
+                <generic-icon name="clock" [size]="16" />
+                {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
+              </p>
+            }
+            @if (missing() > 0) {
+              <generic-badge class="row-lack" size="sm" appearance="soft" tone="danger">
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                {{ lackText().verb }} {{ missingText() }} {{ lackText().unit }}
+              </generic-badge>
+            }
+          </div>
           <div class="bottom">
             <ng-container [ngTemplateOutlet]="prices" />
             @if (offer().publicationExpiry) {
@@ -189,7 +187,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
         [tier]="offer().tier"
         [variant]="offer().variant"
         [effect]="offer().effect"
-        [density]="isCompact() ? 'compact' : 'full'"
+        density="compact"
       >
         @if (canBuy()) {
           <button
@@ -199,7 +197,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             genericButton
             variant="link"
             [attr.aria-label]="buyLabel()"
-            [attr.title]="offer().name"
+            [attr.title]="overlayTitle()"
             (click)="onBuy()"
           ></button>
         }
@@ -208,45 +206,25 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             -{{ percent() }}%
           </generic-badge>
         }
-        @if (discount() && !isCompact()) {
-          <generic-badge badges size="sm" tone="gold">
-            {{ 'marketplace.shop.dealLabel' | t }}
-          </generic-badge>
-        }
 
         <span heading><ng-container [ngTemplateOutlet]="nameContent" /></span>
 
-        @if (hasNotes()) {
-          <div notes class="card-notes">
-            <ng-container [ngTemplateOutlet]="livesNotice" />
-            @if (isCompact()) {
-              @if (offer().stock.text) {
-                <p class="info">{{ offer().stock.text }}</p>
-              }
-              <ng-container [ngTemplateOutlet]="deadline" />
-            } @else if (!maxLivesReached() && livesRoom() === null) {
-              @if (urgentDeal()) {
-                <ng-container [ngTemplateOutlet]="deadline" />
-              } @else if (offer().stock.text && !soldOut()) {
-                <p class="info">{{ offer().stock.text }}</p>
-              } @else if (offer().publicationExpiry) {
-                <p class="info">{{ offer().publicationExpiry }}</p>
-              }
-            }
-            @if (missing() > 0) {
-              <p class="info lack lack-short">
-                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                {{ lackText().verb }}
-                <b class="tpi-num">{{ missingText() }}</b>
-                {{ lackText().unit }}
-              </p>
-            }
-          </div>
-        }
+        <div notes class="card-notes">
+          <ng-container [ngTemplateOutlet]="stockNotice" />
+          <ng-container [ngTemplateOutlet]="deadline" />
+          @if (missing() > 0) {
+            <p class="info lack">
+              <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+              {{ lackText().verb }}
+              <b class="tpi-num">{{ missingText() }}</b>
+              {{ lackText().unit }}
+            </p>
+          }
+        </div>
 
         <div facts class="facts">
           <ng-container [ngTemplateOutlet]="prices" />
-          @if (isCompact() && offer().publicationExpiry) {
+          @if (offer().publicationExpiry) {
             <p class="info expiry">
               <generic-icon name="calendar" [size]="16" />
               {{ offer().publicationExpiry }}
@@ -267,11 +245,6 @@ export class ShopOfferCardComponent {
   readonly offer = input.required<CatalogOfferView>();
   /** 'list' draws one row with fixed columns: text, price, info, coins missing, action. */
   readonly view = input<ViewMode>('cards');
-  /**
-   * Cards view only: the dense tile (name of up to two lines, the notes line above the footer, the expiry
-   * beside the price) instead of the roomier card.
-   */
-  readonly compact = input(false);
   /**
    * Old price and hours left of a deal. The UI is ready for it, but the backend carries no
    * discount yet, so the real shop never passes it.
@@ -295,7 +268,6 @@ export class ShopOfferCardComponent {
   readonly livesRoom = input<number | null>(null);
   readonly buy = output();
 
-  protected readonly isCompact = computed(() => this.compact() && this.view() === 'cards');
   /** Why the offer cannot be bought, named by its `marketplace.shop` label key. */
   protected readonly blocked = computed(() => {
     if (this.courseClosed()) return 'courseClosed';
@@ -314,15 +286,6 @@ export class ShopOfferCardComponent {
   protected readonly urgentDeal = computed(() => {
     const deal = this.discount();
     return deal && deal.endsInHours <= 24 ? deal : undefined;
-  });
-  /** Whether the cards view has any note to say: lives, stock, a close deadline or missing coins. */
-  protected readonly hasNotes = computed(() => {
-    const offer = this.offer();
-    if (this.maxLivesReached() || this.livesRoom() !== null || this.missing() > 0) return true;
-    if (this.urgentDeal()) return true;
-    return this.isCompact()
-      ? !!offer.stock.text
-      : (!!offer.stock.text && !this.soldOut()) || !!offer.publicationExpiry;
   });
   protected readonly lackText = computed(() => {
     this.i18n.lang();
@@ -352,6 +315,12 @@ export class ShopOfferCardComponent {
           unit,
         })
       : this.i18n.t('marketplace.shop.buyAria', { name });
+  });
+
+  /** Hover text of the buy overlay: it covers the clamped name and effect, so it repeats both. */
+  protected readonly overlayTitle = computed(() => {
+    const { name, effect } = this.offer();
+    return effect ? `${name}\n${effect}` : name;
   });
 
   /** Whether the purchase can open now: on sale, and the coins reach. */

@@ -6444,7 +6444,6 @@
       "stockAvailable": "{{ available }} disponíveis",
       "available": "Disponível",
       "discountPercent": "{{ percent }} % DE DESCONTO",
-      "dealLabel": "Oferta",
       "dealWasTerm": "Preço anterior",
       "dealEndsIn": "Termina em {{ hours }} h",
       "sold": "{{ n }} vendidas",

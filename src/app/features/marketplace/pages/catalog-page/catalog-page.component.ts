@@ -456,7 +456,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                       role="listitem"
                       [offer]="shopOffer.view"
                       [view]="showcase() ? 'cards' : view()"
-                      [compact]="true"
                       [soldOut]="shopOffer.soldOut"
                       [unavailable]="shopOffer.unavailable"
                       [lack]="shopOffer.lack"

@@ -90,10 +90,6 @@ app-market-item-card.is-buyable,
   color: var(--text-secondary);
 }
 
-.art {
-  position: relative;
-}
-
 .prices {
   display: flex;
   flex-wrap: wrap;
@@ -124,13 +120,6 @@ app-market-item-card.is-buyable,
   color: var(--text-secondary);
 }
 
-/* A close deadline is urgent: full colour and weight, not a whisper. */
-.ends {
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  color: var(--urgent);
-}
-
 .lack b {
   color: var(--urgent);
 }
@@ -152,6 +141,11 @@ app-market-item-card.is-buyable,
   flex-basis: 100%;
   font-size: var(--fs-small);
   color: var(--urgent);
+}
+
+/* A close deadline is urgent: full colour and weight, not a whisper. */
+.card-notes .ends {
+  font-weight: 700;
 }
 
 .facts {

@@ -6444,7 +6444,6 @@
       "stockAvailable": "{{ available }} available",
       "available": "Available",
       "discountPercent": "{{ percent }}% OFF",
-      "dealLabel": "Deal",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
       "sold": "{{ n }} sold",
