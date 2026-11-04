@@ -363,7 +363,7 @@ describe('DirectConversationPageComponent', () => {
       return view.reportable();
     }
 
-    it.each(['STUDENT_TEACHER', 'FRIEND_GROUP', 'GROUP'] as const)(
+    it.each(['STUDENT_TEACHER', 'GROUP'] as const)(
       'lets the messages of a %s room be reported',
       kind => {
         expect(reportableFor(kind)).toBe(true);
@@ -371,7 +371,7 @@ describe('DirectConversationPageComponent', () => {
       },
     );
 
-    it.each(['STUDENT_PAIR', 'DIRECT', 'STAFF', 'ADMIN_DIRECT'] as const)(
+    it.each(['STUDENT_PAIR', 'DIRECT', 'FRIEND_GROUP', 'STAFF', 'ADMIN_DIRECT'] as const)(
       'does not let the messages of a %s room be reported',
       kind => {
         expect(reportableFor(kind)).toBe(false);
@@ -379,12 +379,12 @@ describe('DirectConversationPageComponent', () => {
       },
     );
 
-    it('lets a friend group be reported by its title before the access answers', () => {
+    it('does not let a friend group be reported, even when it is known only by its title', () => {
       chatService.accessValue.set(undefined);
       fixture.componentRef.setInput('groupTitle', 'Estudio');
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.reportable()).toBe(true);
+      expect(fixture.componentInstance.reportable()).toBe(false);
     });
 
     it('does not let messages be reported while the access of the room is unavailable', () => {

@@ -47,11 +47,11 @@ describe('reviewOf', () => {
 });
 
 describe('isReportableRoomKind', () => {
-  it.each(['GROUP', 'FRIEND_GROUP', 'STUDENT_TEACHER'])('accepts %s', kind => {
+  it.each(['GROUP', 'STUDENT_TEACHER'])('accepts %s', kind => {
     expect(isReportableRoomKind(kind)).toBe(true);
   });
 
-  it.each(['STUDENT_PAIR', 'DIRECT', 'STAFF', 'ADMIN_DIRECT', '', null, undefined])(
+  it.each(['STUDENT_PAIR', 'DIRECT', 'FRIEND_GROUP', 'STAFF', 'ADMIN_DIRECT', '', null, undefined])(
     'refuses %s',
     kind => {
       expect(isReportableRoomKind(kind)).toBe(false);

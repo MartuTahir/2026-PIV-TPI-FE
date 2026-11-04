@@ -597,7 +597,7 @@ export class DirectConversationViewComponent {
   readonly unblockRequested = output<void>();
   /** Whether this room is a friend group (HU-06): it offers inviting more people and leaving. */
   readonly friendGroup = input(false);
-  /** Whether the room accepts reports: a social group or a student-teacher room, not the other directs. */
+  /** Whether the room accepts reports: only the student-teacher room, not the other directs. */
   readonly reportable = input(false);
   /** The person asked to invite more people to the friend group. */
   readonly inviteRequested = output<void>();

@@ -238,13 +238,14 @@ export class DirectConversationPageComponent {
   );
 
   /**
-   * Whether this room's messages can be reported: a social group with no course and the
-   * student-teacher room. The backend refuses a report in the other direct rooms.
+   * Whether this room's messages can be reported: only the student-teacher room, which belongs to a
+   * course. The backend refuses a report in the other direct rooms, social groups included.
    */
   readonly reportable = computed(
     () =>
-      this.groupTitle() !== null ||
-      (!this.accessResource.error() && isReportableRoomKind(this.accessResource.value()?.kind)),
+      this.groupTitle() === null &&
+      !this.accessResource.error() &&
+      isReportableRoomKind(this.accessResource.value()?.kind),
   );
 
   /** True while the "invite people" picker is open. */

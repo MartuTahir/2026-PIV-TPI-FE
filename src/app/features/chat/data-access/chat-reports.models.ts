@@ -52,16 +52,12 @@ export interface ChatMessageModeratedEvent {
 }
 
 /** Room kinds where a member can report a message; the backend refuses the report anywhere else. */
-const REPORTABLE_ROOM_KINDS: ReadonlySet<string> = new Set([
-  'GROUP',
-  'FRIEND_GROUP',
-  'STUDENT_TEACHER',
-]);
+const REPORTABLE_ROOM_KINDS: ReadonlySet<string> = new Set(['GROUP', 'STUDENT_TEACHER']);
 
 /**
- * Whether messages of a room kind can be reported: the course group, a social group with no course
- * and the student-teacher room. Student pairs, requested directs, staff and support rooms cannot.
- * An unknown kind (the access is still loading) is not reportable yet.
+ * Whether messages of a room kind can be reported: the course group and the student-teacher room,
+ * both bound to a course. Student pairs, requested directs, social groups, staff and support rooms
+ * cannot. An unknown kind (the access is still loading) is not reportable yet.
  */
 export function isReportableRoomKind(kind: string | null | undefined): boolean {
   return kind != null && REPORTABLE_ROOM_KINDS.has(kind);
