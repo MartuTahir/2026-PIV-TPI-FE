@@ -358,9 +358,9 @@ describe('DirectConversationPageComponent', () => {
     }
 
     function viewReportable(): boolean {
-      return fixture.debugElement
-        .query(By.directive(DirectConversationViewComponent))
-        .componentInstance.reportable() as boolean;
+      const view = fixture.debugElement.query(By.directive(DirectConversationViewComponent))
+        .componentInstance as DirectConversationViewComponent;
+      return view.reportable();
     }
 
     it.each(['STUDENT_TEACHER', 'FRIEND_GROUP', 'GROUP'] as const)(
