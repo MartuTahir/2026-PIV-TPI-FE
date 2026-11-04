@@ -1261,9 +1261,9 @@ function cohortYear(startDate: string): number {
                     [attr.aria-label]="'courses.import.ui.content.issuesTitle' | t"
                   >
                     @for (issue of serverIssueRows(); track $index) {
-                      <li>
-                        <code>{{ issue.path }}</code>
-                        <span>{{ issue.message }}</span>
+                      <li class="import-issue">
+                        <code class="import-issue-path">{{ issue.path }}</code>
+                        <span class="import-issue-message">{{ issue.message }}</span>
                       </li>
                     }
                   </ul>
@@ -1809,6 +1809,28 @@ function cohortYear(startDate: string): number {
       .subject-input-row generic-button {
         margin-top: 0;
       }
+    }
+
+    /* Course import, content step: server issues, path above its message. */
+    .import-issue {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
+    }
+    .import-issue + .import-issue {
+      margin-top: var(--space-2);
+    }
+    .import-issue-path {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      padding: 0.1em 0.4em;
+      border-radius: var(--radius-card);
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      font-family: inherit;
+    }
+    .import-issue-message {
+      overflow-wrap: anywhere;
     }
 
     /* Course import, content step: the document read as a tree (unit, section, items). */
