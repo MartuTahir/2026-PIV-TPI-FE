@@ -22,6 +22,8 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
  * Slots: `[badges]` (extra chips such as a deal), `[heading]` (replaces the plain name, e.g.
  * with a pending placeholder), `[overlay]` (a control that stretches over the whole card, placed first so it comes
  * first in keyboard order), `[notes]`, `[facts]` (price and stock) and `[actions]`.
+ *
+ * TODO(ui-kit#378): replace with the GenericOfferCard art-less variant once it ships.
  */
 @Component({
   selector: 'app-market-item-card',
