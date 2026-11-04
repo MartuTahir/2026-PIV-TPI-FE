@@ -80,6 +80,22 @@
   white-space: nowrap;
 }
 
+/* A subcategory hangs under its parent. */
+.category-row.is-sub {
+  margin-left: var(--space-5);
+}
+
+.sub-limit {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.sub-form {
+  flex-basis: 100%;
+}
+
 .category-count {
   margin: 0;
   color: var(--tpi-text-secondary);

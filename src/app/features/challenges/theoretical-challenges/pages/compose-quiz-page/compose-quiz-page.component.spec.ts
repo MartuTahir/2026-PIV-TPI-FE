@@ -249,7 +249,10 @@ describe('ComposeQuizPageComponent', () => {
         { provide: ActivatedRoute, useValue: route },
         {
           provide: ItemCategoryService,
-          useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
+          useValue: {
+            categories: { value: (): never[] => [], hasValue: (): boolean => true },
+            useCourse: vi.fn(),
+          },
         },
       ],
     }).compileComponents();

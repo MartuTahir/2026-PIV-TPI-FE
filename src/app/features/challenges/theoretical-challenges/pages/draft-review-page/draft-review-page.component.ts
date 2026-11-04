@@ -1,14 +1,15 @@
 import {
+  afterEveryRender,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   signal,
   viewChild,
-  afterEveryRender,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
@@ -39,7 +40,12 @@ import {
   CategoryToggle,
   DraftCategoryMenuComponent,
 } from '../../ui/draft-category-menu/draft-category-menu.component';
-import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
+import {
+  CATEGORY_READ_ONLY_KEY,
+  ItemCategory,
+  MAX_CATEGORIES_PER_ITEM,
+  isCategoryReadOnly,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -648,6 +654,11 @@ export class DraftReviewPageComponent {
 
   /** The cohort of the request, from the route. */
   readonly cohortId = input.required<string>();
+
+  /** HU110: the categories are those of the course of the request. */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.cohortId()),
+  );
   /** The generation request, from the route. */
   readonly requestId = input.required<string>();
 
@@ -1015,7 +1026,8 @@ export class DraftReviewPageComponent {
       error: (error: unknown) => {
         this.categoryBusy.set(false);
         this.categoryError.set(
-          parseBackendError(this.i18n, error).fieldErrors['name'] ??
+          (isCategoryReadOnly(error) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
+            parseBackendError(this.i18n, error).fieldErrors['name'] ??
             errorCodeMessage(error, this.i18n) ??
             this.t('theoryBankUi.categories.saveFailed'),
         );

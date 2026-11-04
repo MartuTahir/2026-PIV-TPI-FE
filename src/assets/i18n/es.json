@@ -484,6 +484,7 @@
       "THEORY_ITEM_TYPE_DEFERRED": "Este tipo de pregunta no está disponible para esta operación.",
       "THEORY_ITEM_CATEGORY_NAME_TAKEN": "Ya hay una categoría con ese nombre. Elegí otro.",
       "THEORY_ITEM_CATEGORY_LIMIT_EXCEEDED": "Se alcanzó el límite de {{ max }} categorías para esta operación.",
+      "THEORY_ITEM_CATEGORY_TOO_DEEP": "Una subcategoría no puede tener subcategorías: solo hay un nivel.",
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Revisá y confirmá el impacto del recálculo antes de guardar.",
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está archivado y no admite cambios en sus preguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "No tenés permiso para completar esta acción en el curso.",
@@ -26081,8 +26082,10 @@
             "required": "Escribí un nombre para la categoría",
             "too_long": "El nombre puede tener hasta 60 caracteres"
           },
-          "name_taken": "Ya tenés una categoría con ese nombre",
-          "limit_reached": "Llegaste al máximo de 100 categorías. Borrá alguna para crear otra.",
+          "name_taken": "Ya hay una categoría con ese nombre en el curso",
+          "limit_reached": "El curso ya tiene 100 categorías. Borrá alguna para crear otra.",
+          "subcategory_limit_reached": "Una categoría puede tener hasta 20 subcategorías.",
+          "too_deep": "Una subcategoría no puede tener subcategorías: solo hay un nivel.",
           "too_many": "Una pregunta puede estar en hasta 20 categorías"
         },
         "category_ids": {
@@ -26415,7 +26418,7 @@
     "categories": {
       "manage": "Categorías",
       "title": "Categorías del banco",
-      "subtitle": "Son solo tuyas. Borrar una no borra sus preguntas.",
+      "subtitle": "Son del curso y las comparten sus docentes. Borrar una no borra sus preguntas.",
       "filterLabel": "Categoría",
       "all": "Todas",
       "none": "Sin categoría",
@@ -26447,6 +26450,7 @@
       "deleteConfirm": {
         "title": "¿Borrar la categoría {{ name }}?",
         "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
+        "messageWithSubs": "También se borran sus {{ n }} subcategorías. Las preguntas no se borran ni cambian: las que solo estaban en estas categorías pasan a «Sin categoría». No se puede deshacer.",
         "confirm": "Borrar categoría"
       },
       "rowAction": "Categorías",
@@ -26468,6 +26472,14 @@
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
+      "readOnly": "Tu rol en este curso es de solo lectura: podés ver las categorías, pero no cambiarlas.",
+      "addSub": "Agregar subcategoría",
+      "addSubAction": "Agregar una subcategoría a {{ name }}",
+      "subLabel": "Nueva subcategoría de {{ name }}",
+      "subHint": "Solo hay un nivel: una subcategoría no tiene otras dentro.",
+      "subLimit": "Llegó al máximo de {{ max }} subcategorías.",
+      "subFilterLabel": "Subcategoría",
+      "allSubs": "Todas las subcategorías",
       "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
       "prevPage": "Categorías anteriores",
       "nextPage": "Más categorías"

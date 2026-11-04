@@ -44,14 +44,15 @@ describe('QuestionEditorPageComponent', () => {
 
   /** HU110: the professor's categories and the call that saves those of a question. */
   const CATEGORIES: ItemCategory[] = [
-    { id: 7, name: 'Angular moderno – signals', itemCount: 0 },
-    { id: 8, name: 'Angular moderno – subjects', itemCount: 0 },
+    { id: 7, name: 'Angular moderno – signals', itemCount: 0, parentId: null },
+    { id: 8, name: 'Angular moderno – subjects', itemCount: 0, parentId: null },
   ];
   const assign = vi.fn();
   const reloadCategories = vi.fn();
   const categoryStub = {
     categories: { value: (): ItemCategory[] => CATEGORIES, hasValue: (): boolean => true },
     assign,
+    useCourse: vi.fn(),
     reload: reloadCategories,
   };
 
