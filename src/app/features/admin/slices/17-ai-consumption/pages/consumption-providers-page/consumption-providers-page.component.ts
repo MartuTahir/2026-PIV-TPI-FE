@@ -13,7 +13,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
-  GenericButtonStyle,
   GenericCard,
   GenericInput,
   GenericPagination,
@@ -117,7 +116,6 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   imports: [
     AnnouncePaginationDirective,
     GenericBadge,
-    GenericButtonStyle,
     GenericCard,
     GenericInput,
     GenericPagination,
@@ -228,8 +226,6 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
         } @else if (viewMode() === 'list') {
           <app-provider-balance-list
             [items]="cards()"
-            [activeKey]="keyFilter()"
-            (keyPick)="onKeyPick($event)"
             [sort]="sortState()"
             (sortBy)="onColumnSort($event)"
           />
@@ -336,20 +332,6 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
             {{ 'admin.aiConsumption.keys.title' | t }}
           </h2>
           <app-help-hint [topic]="help.balanceByProvider" />
-          @if (activeKey(); as key) {
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              class="key-filter"
-              (click)="onKeyPick(key.credentialId)"
-            >
-              {{ 'admin.aiConsumption.keys.filteredBy' | t: { name: key.displayName } }}
-              <span aria-hidden="true">×</span>
-              <span class="tpi-sr-only">{{ 'admin.aiConsumption.keys.clearFilter' | t }}</span>
-            </button>
-          }
         </div>
         <app-consumption-state
           [loading]="credentials.isLoading()"
@@ -420,9 +402,6 @@ export class ConsumptionProvidersPageComponent {
 
   readonly sortState = computed(() => parseSort(this.sortBy()));
 
-  /** The key "Saldo por key" is filtered by (`key=<credentialId>` in the URL), or null. */
-  readonly keyFilter = computed(() => this.queryParamMap().get('key'));
-
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());
     // The box follows the URL only on external changes (deep link, back/forward). Our own writes
@@ -440,6 +419,12 @@ export class ConsumptionProvidersPageComponent {
       const status = this.queryParamMap().get('status');
       if (status && status !== 'DECLARED_ONLY') {
         this.navigate({ status: null });
+      }
+    });
+    // The key filter is gone: an old bookmark's `?key=` must not ride along on every navigation.
+    effect(() => {
+      if (this.queryParamMap().has('key')) {
+        this.navigate({ key: null });
       }
     });
   }
@@ -535,31 +520,14 @@ export class ConsumptionProvidersPageComponent {
     this.credentials.hasValue() ? (this.credentials.value()?.items ?? []) : [],
   );
 
-  /** The key of the filter, once it is known to exist. */
-  readonly activeKey = computed(
-    () => this.allKeys().find(key => key.credentialId === this.keyFilter()) ?? null,
-  );
-
-  /** The keys of each provider, as the chips of its row. */
-  private readonly keysByProvider = computed(() => {
-    const byProvider = new Map<string, { id: string; name: string }[]>();
-    for (const key of this.allKeys()) {
-      const chips = byProvider.get(key.providerKey) ?? [];
-      chips.push({ id: key.credentialId, name: key.displayName });
-      byProvider.set(key.providerKey, chips);
-    }
-    return byProvider;
-  });
-
   /** Whether the providers differ in their balance state: otherwise the state filter has no use. */
   readonly hasSeveralStatuses = computed(
     () => new Set(this.rawItems().map(provider => provider.liveStatus)).size > 1,
   );
 
-  /** The keys the search finds, by key name, provider name or protocol; one key when picked. */
+  /** The keys the search finds, by key name, provider name or protocol. */
   readonly filteredKeys = computed<CredentialFunds[]>(() => {
-    const picked = this.activeKey();
-    const items = picked ? [picked] : this.allKeys();
+    const items = this.allKeys();
     const search = this.searchTerm().trim().toLowerCase();
     if (!search) {
       return items;
@@ -642,13 +610,6 @@ export class ConsumptionProvidersPageComponent {
       periodWithoutKey: this.periodWithoutKey(item, locale),
       liveStatus: item.liveStatus,
       lastUpdate: item.lastFundsUpdate ? this.format.dateTime(item.lastFundsUpdate.at) : null,
-      keys: this.keysByProvider().get(item.providerKey) ?? [],
-      withoutKey:
-        item.withoutKeyUsd && Number(item.withoutKeyUsd) > 0
-          ? this.i18n.t('admin.aiConsumption.providers.withoutKey', {
-              amount: formatUsd(item.withoutKeyUsd, locale),
-            })
-          : null,
       keysSummary: this.keysSummary(item, locale),
     }));
   });
@@ -670,11 +631,6 @@ export class ConsumptionProvidersPageComponent {
 
   onSortChange(sort: string): void {
     this.navigate({ sort: sort !== DEFAULT_SORT ? sort : null, page: null });
-  }
-
-  /** A key chip: its balance is the only one below; the same chip again shows them all. */
-  onKeyPick(credentialId: string): void {
-    this.navigate({ key: credentialId === this.keyFilter() ? null : credentialId });
   }
 
   /** A click on a column title: ascending first, flipped when it already orders the list. */

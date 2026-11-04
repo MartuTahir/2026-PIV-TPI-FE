@@ -11928,6 +11928,14 @@
         "shareSourceLink": "Ver detalle por funcionalidad",
         "otherDomains": "Otras",
         "viewCards": "Tarjetas",
+        "pagination": {
+          "noun": "funcionalidades",
+          "nav": "Navegación de funcionalidades",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "showing": "Mostrando",
+          "of": "de"
+        },
         "viewList": "Lista",
         "viewMode": "Modo de vista",
         "filterFrom": "Desde",
@@ -12114,6 +12122,14 @@
         "withoutKey": "{{ amount }} sin key"
       },
       "keys": {
+        "pagination": {
+          "noun": "keys",
+          "nav": "Navegación de keys",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "showing": "Mostrando",
+          "of": "de"
+        },
         "title": "Saldo por key",
         "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan. El gasto del período es lo que usó cada key entre las fechas elegidas; cada proveedor suma el de sus keys.",
         "tableCaption": "Saldo aproximado de cada key global y de curso",

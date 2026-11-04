@@ -11928,6 +11928,14 @@
         "shareSourceLink": "See detail by feature",
         "otherDomains": "Other",
         "viewCards": "Cards",
+        "pagination": {
+          "noun": "features",
+          "nav": "Feature navigation",
+          "previous": "Previous page",
+          "next": "Next page",
+          "showing": "Showing",
+          "of": "of"
+        },
         "viewList": "List",
         "viewMode": "View mode",
         "filterFrom": "From",
@@ -12114,6 +12122,14 @@
         "withoutKey": "{{ amount }} without a key"
       },
       "keys": {
+        "pagination": {
+          "noun": "keys",
+          "nav": "Key navigation",
+          "previous": "Previous page",
+          "next": "Next page",
+          "showing": "Showing",
+          "of": "of"
+        },
         "title": "Balance per key",
         "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",
         "tableCaption": "Approximate balance of each global and course key",
