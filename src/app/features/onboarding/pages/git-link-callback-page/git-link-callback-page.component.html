@@ -1,7 +1,7 @@
 @if (mismatchMessage(); as message) {
   <div class="mismatch">
     <p class="working">{{ message }}</p>
-    <generic-button variant="cyan" size="md" [disabled]="retrying()" (click)="retry()">
+    <generic-button variant="primary" size="md" [disabled]="retrying()" (click)="retry()">
       {{ (retrying() ? 'onboarding.gitLink.retrying' : 'common.actions.retry') | t }}
     </generic-button>
   </div>

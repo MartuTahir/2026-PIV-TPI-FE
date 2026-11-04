@@ -202,7 +202,7 @@ import {
               }
             </article>
           } @else {
-            <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
+            <generic-callout tone="warning" [title]="'courses.sectionDetail.unavailableTitle' | t">
               <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
             </generic-callout>
           }
