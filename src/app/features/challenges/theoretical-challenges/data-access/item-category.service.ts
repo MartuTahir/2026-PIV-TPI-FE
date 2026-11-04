@@ -1,35 +1,59 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { ItemCategory, ItemCategorySummary } from './item-category.models';
+import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH, THEORETICAL_CHALLENGE_API_PATH } from './theory-bank.service';
 
-/** HU110: the professor's own categories of the bank. */
+/** HU110: the categories of the bank of a course. */
 export const ITEM_CATEGORIES_PATH = `${THEORETICAL_CHALLENGE_API_PATH}/item-categories`;
 
 /**
- * The professor's categories of the bank (HU110). The backend scopes them to the authenticated
- * professor: a category of another one answers 404, as a question of another one does.
+ * The categories of the bank of a course (HU110). They belong to the course and all its professors
+ * share them; list and create ask for the course (`?cohortId=`, 400 without it). Rename, delete and
+ * assign do not: the backend takes the course from the category or the question. A read-only
+ * professor lists them, but create, rename, delete and assign answer 403.
  */
 @Injectable({ providedIn: 'root' })
 export class ItemCategoryService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** The professor's categories by name, with their number of questions. */
-  readonly categories = this.httpService.resource<ItemCategory[]>(() => ({
-    url: ITEM_CATEGORIES_PATH,
-  }));
+  private readonly course = signal<string | undefined>(undefined);
+
+  /** The course whose categories are listed, or undefined outside a course. */
+  readonly cohortId = this.course.asReadonly();
+
+  /** The categories of the course by name, with their number of questions; nothing without a course. */
+  readonly categories = this.httpService.resource<ItemCategory[]>(() => {
+    const cohortId = this.course();
+    return cohortId
+      ? { url: ITEM_CATEGORIES_PATH, params: { [COHORT_PARAM]: cohortId } }
+      : undefined;
+  });
 
   /**
-   * Creates a category. A repeated name answers 409 with `name: item.category.name_taken`.
+   * Works on the categories of a course, as `TheoryBankService.useCourse` does for the bank.
+   * @param cohortId the course, or undefined outside a course (nothing is requested)
+   */
+  useCourse(cohortId: string | undefined): void {
+    this.course.set(cohortId);
+  }
+
+  /**
+   * Creates a category in the course in use. A repeated name answers 409 with
+   * `name: item.category.name_taken`; the 101st answers 422.
    * @param name the name; the backend trims it
    * @returns the new category, without questions
    */
   create(name: string): Observable<ItemCategory> {
     return this.httpService
-      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name }, { context: skipErrorToast() })
+      .post<ItemCategory>(
+        ITEM_CATEGORIES_PATH,
+        { name },
+        { params: { [COHORT_PARAM]: this.course() ?? '' }, context: skipErrorToast() },
+      )
       .pipe(tap(() => this.reload()));
   }
 

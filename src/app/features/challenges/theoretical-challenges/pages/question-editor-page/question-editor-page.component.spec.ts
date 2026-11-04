@@ -52,6 +52,7 @@ describe('QuestionEditorPageComponent', () => {
   const categoryStub = {
     categories: { value: (): ItemCategory[] => CATEGORIES, hasValue: (): boolean => true },
     assign,
+    useCourse: vi.fn(),
     reload: reloadCategories,
   };
 

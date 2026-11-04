@@ -1,3 +1,5 @@
+import { errorStatus } from '../../../../core/http';
+
 /** Longest name of a category, once trimmed (`ItemCategoryEntity.NAME_MAX_LENGTH`). */
 export const CATEGORY_NAME_MAX_LENGTH = 60;
 
@@ -38,3 +40,14 @@ export const categoryFilterParams = (filter: string | undefined): Record<string,
   }
   return filter === UNCATEGORIZED ? { uncategorized: 'true' } : { categoryId: filter };
 };
+
+/** i18n key of the message for a read-only professor who tries to change the categories of a course. */
+export const CATEGORY_READ_ONLY_KEY = 'theoryBankUi.categories.readOnly';
+
+/**
+ * Whether a create, rename, delete or assign was refused because the professor only reads the
+ * course (403). Those calls skip the error toast, so the screen has to say it.
+ * @param error the failed call
+ * @returns true for a 403
+ */
+export const isCategoryReadOnly = (error: unknown): boolean => errorStatus(error) === 403;

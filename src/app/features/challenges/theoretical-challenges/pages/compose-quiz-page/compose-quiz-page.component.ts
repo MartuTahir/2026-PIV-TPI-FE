@@ -133,7 +133,12 @@ import {
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
-import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
+import {
+  ALL_CATEGORIES,
+  CATEGORY_READ_ONLY_KEY,
+  UNCATEGORIZED,
+  isCategoryReadOnly,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
@@ -396,6 +401,11 @@ export class ComposeQuizPageComponent {
   });
 
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  /** HU110: the categories are those of the course of the context; none outside a course. */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.courseCohortId() ?? undefined),
+  );
 
   private readonly crumbCourse = rxResource({
     params: () => this.courseCohortId() ?? undefined,
@@ -1322,7 +1332,8 @@ export class ComposeQuizPageComponent {
       error: (error: unknown) => {
         this.categoryBusy.set(false);
         this.categoryError.set(
-          parseBackendError(this.i18n, error).fieldErrors['name'] ??
+          (isCategoryReadOnly(error) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
+            parseBackendError(this.i18n, error).fieldErrors['name'] ??
             errorCodeMessage(error, this.i18n) ??
             this.i18n.t('theoryBankUi.categories.saveFailed'),
         );

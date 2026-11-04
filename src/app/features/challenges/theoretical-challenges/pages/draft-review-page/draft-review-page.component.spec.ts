@@ -93,6 +93,7 @@ const openReview = (fixture: ComponentFixture<DraftReviewPageComponent>): void =
 };
 
 const categoryService = {
+  useCourse: vi.fn(),
   categories: {
     hasValue: (): boolean => true,
     value: (): { id: number; name: string; itemCount: number }[] => [

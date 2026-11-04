@@ -66,8 +66,10 @@ import {
 } from '../../data-access/theory-bank.models';
 import {
   ALL_CATEGORIES,
+  CATEGORY_READ_ONLY_KEY,
   ItemCategory,
   UNCATEGORIZED,
+  isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -246,18 +248,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [description]="'theoryBankUi.subtitle' | t"
       >
         <ng-container ngProjectAs="[actions]">
-          <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
-          <button
-            genericButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            aria-haspopup="dialog"
-            [attr.aria-expanded]="managerOpen()"
-            (click)="managerOpen.set(true)"
-          >
-            {{ 'theoryBankUi.categories.manage' | t }}
-          </button>
+          <!-- HU110: the categories are the course's; the bank without a course has none. -->
+          @if (cohortId()) {
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="managerOpen()"
+              (click)="managerOpen.set(true)"
+            >
+              {{ 'theoryBankUi.categories.manage' | t }}
+            </button>
+          }
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
             <!-- HU108: questions can also be imported from a file, into this course's bank. -->
@@ -309,14 +313,16 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.categories.filterLabel' | t"
-            [options]="categoryOptions()"
-            [value]="selectedCategoryValue()"
-            (valueChange)="onCategoryChange($event)"
-          />
-        </div>
+        @if (cohortId()) {
+          <div class="bank-filter">
+            <generic-select
+              [label]="'theoryBankUi.categories.filterLabel' | t"
+              [options]="categoryOptions()"
+              [value]="selectedCategoryValue()"
+              (valueChange)="onCategoryChange($event)"
+            />
+          </div>
+        }
         <div class="bank-filter">
           <generic-select
             [label]="'theoryBankUi.sortLabel' | t"
@@ -896,7 +902,10 @@ export class TheoryBankPageComponent implements OnInit {
    * the first render, too late for the reload in ngOnInit, which would list the course seen before;
    * ngOnInit runs once, and this effect covers moving to another course, which reuses this page.
    */
-  private readonly followCourse = effect(() => this.service.useCourse(this.cohortId()));
+  private readonly followCourse = effect(() => {
+    this.service.useCourse(this.cohortId());
+    this.categoryService.useCourse(this.cohortId());
+  });
 
   /** Item ID of a question the editor just created: the bank lists it from the start, marked. */
   readonly created = input<string | undefined>();
@@ -1293,7 +1302,10 @@ export class TheoryBankPageComponent implements OnInit {
       { id: ROW_ACTIONS.view, label: label('view') },
       { id: ROW_ACTIONS.edit, label: label('edit') },
       { id: ROW_ACTIONS.duplicate, label: label('duplicate') },
-      { id: ROW_ACTIONS.categories, label: this.i18n.t('theoryBankUi.categories.rowAction') },
+      // The categories belong to a course: the bank without one has none to assign.
+      ...(this.cohortId()
+        ? [{ id: ROW_ACTIONS.categories, label: this.i18n.t('theoryBankUi.categories.rowAction') }]
+        : []),
       { id: ROW_ACTIONS.discard, label: label('discard'), danger: true },
     ];
   });
@@ -1591,7 +1603,10 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         this.categoryStatus.set(
-          errorCodeMessage(err, this.i18n) ?? this.i18n.t('theoryBankUi.categories.deleteFailed'),
+          isCategoryReadOnly(err)
+            ? this.i18n.t(CATEGORY_READ_ONLY_KEY)
+            : (errorCodeMessage(err, this.i18n) ??
+                this.i18n.t('theoryBankUi.categories.deleteFailed')),
         );
         this.manager()?.focusList();
       },
@@ -1759,7 +1774,8 @@ export class TheoryBankPageComponent implements OnInit {
         // ERR-060: the server wording never reaches the professor; the drawer explains what to
         // check with the copy of its own dictionary.
         this.assignError.set(
-          parsed.fieldErrors['category_ids'] ??
+          (isCategoryReadOnly(err) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
+            parsed.fieldErrors['category_ids'] ??
             errorCodeMessage(err, this.i18n) ??
             this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
@@ -1774,6 +1790,7 @@ export class TheoryBankPageComponent implements OnInit {
    */
   private nameError(err: unknown): string {
     const parsed = parseBackendError(this.i18n, err);
+    if (isCategoryReadOnly(err)) return this.i18n.t(CATEGORY_READ_ONLY_KEY);
     return (
       parsed.fieldErrors['name'] ??
       errorCodeMessage(err, this.i18n) ??

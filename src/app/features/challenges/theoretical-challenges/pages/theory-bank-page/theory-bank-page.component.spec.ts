@@ -101,6 +101,7 @@ describe('TheoryBankPageComponent', () => {
       isLoading: signal(false),
       error: signal<Error | undefined>(undefined),
     },
+    useCourse: vi.fn(),
     create: vi.fn(),
     rename: vi.fn(),
     delete: vi.fn(),

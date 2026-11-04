@@ -25903,7 +25903,7 @@
             "too_long": "El nombre puede tener hasta 60 caracteres"
           },
           "name_taken": "Ya tenés una categoría con ese nombre",
-          "limit_reached": "Llegaste al máximo de 100 categorías. Borrá alguna para crear otra.",
+          "limit_reached": "El curso ya tiene 100 categorías. Borrá alguna para crear otra.",
           "too_many": "Una pregunta puede estar en hasta 20 categorías"
         },
         "category_ids": {
@@ -26289,6 +26289,7 @@
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
+      "readOnly": "Tu rol en este curso es de solo lectura: podés ver las categorías, pero no cambiarlas.",
       "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
       "prevPage": "Categorías anteriores",
       "nextPage": "Más categorías"
