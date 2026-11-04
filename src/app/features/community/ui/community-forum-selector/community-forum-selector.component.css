@@ -98,12 +98,7 @@ generic-list-item:has(:focus-visible) {
   gap: var(--space-2);
 }
 
-/*
- * Rows with controls: the reorder mode (handle on the left, two arrows on the right) and the plain
- * list with the ⋮ menu of each row. The column is narrow, so these rows take the room of the kit's
- * gaps.
- */
-.is-reordering generic-list-item,
+/* Rows with the ⋮ menu of each row: the column is narrow, so they take the room of the kit's gaps. */
 .has-menus generic-list-item {
   gap: var(--space-1);
   padding-inline-end: var(--space-1);
@@ -128,9 +123,7 @@ generic-list-item:has(:focus-visible) {
 }
 
 /* ui-review: UI-004; GenericListItem has no input to clamp its title to two lines. */
-.forum-list ::ng-deep .title,
-/* ui-review: UI-004; the drag preview is a clone of the kit row, so it needs the same clamp. */
-.cdk-drag-preview ::ng-deep .title {
+.forum-list ::ng-deep .title {
   display: -webkit-box;
   min-width: 0;
   overflow: hidden;
@@ -142,41 +135,4 @@ generic-list-item:has(:focus-visible) {
 
 .show-all {
   justify-self: start;
-}
-
-.move-controls {
-  display: inline-flex;
-  align-items: center;
-}
-
-.drag-handle {
-  cursor: grab;
-  touch-action: none;
-}
-
-.drag-handle:disabled {
-  cursor: default;
-}
-
-.cdk-drag-preview {
-  box-sizing: border-box;
-  background: var(--tpi-surface);
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-card);
-}
-
-.cdk-drag-placeholder {
-  opacity: 0.35;
-}
-
-.cdk-drag-animating,
-.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
-  transition: transform 200ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cdk-drag-animating,
-  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
-    transition: none;
-  }
 }

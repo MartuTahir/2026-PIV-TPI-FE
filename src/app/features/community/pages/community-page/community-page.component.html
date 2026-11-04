@@ -122,10 +122,9 @@
           [selectedForumId]="selectedForumId()"
           [manageable]="canWriteForums()"
           [sortable]="canWriteForums()"
-          [busy]="isReordering()"
           (forumSelected)="onForumSelected($event)"
           (forumAction)="onForumAction($event)"
-          (orderChanged)="onForumsReordered($event)"
+          (reorderRequested)="openReorder()"
         >
           <app-community-forum-actions
             actions
@@ -345,6 +344,25 @@
       [formErrorParams]="formErrorParams()"
       (submitted)="submitForm($event)"
       (cancelled)="closeForm()"
+    />
+  }
+</generic-drawer>
+
+<!-- Reorder drawer. The list is rendered only while open, so it always starts from the current order. -->
+<generic-drawer
+  [open]="isReorderOpen()"
+  side="right"
+  size="md"
+  [title]="'community.forums.reorder.drawerTitle' | t"
+  [subtitle]="'community.forums.reorder.drawerSubtitle' | t"
+  [closeLabel]="'community.forums.reorder.drawerClose' | t"
+  (closed)="closeReorder()"
+>
+  @if (isReorderOpen()) {
+    <app-community-forum-reorder
+      [forums]="forums()"
+      [busy]="isReordering()"
+      (orderChanged)="onForumsReordered($event)"
     />
   }
 </generic-drawer>

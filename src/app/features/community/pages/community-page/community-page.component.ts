@@ -73,6 +73,7 @@ import { CommunityDiscoveryComponent } from '../../ui/community-discovery/commun
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
+import { CommunityForumReorderComponent } from '../../ui/community-forum-reorder/community-forum-reorder.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { ForumActionRequest } from '../../ui/community-forum-selector/forum-menu';
 import { CommunityHeroSearchComponent } from '../../ui/community-hero-search/community-hero-search.component';
@@ -143,6 +144,7 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityFeedComponent,
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
+    CommunityForumReorderComponent,
     CommunityForumSelectorComponent,
     CommunityHeroSearchComponent,
     CommunitySideBlocksComponent,
@@ -198,6 +200,8 @@ export class CommunityPageComponent {
    * creating one, and a community that is not read-only.
    */
   readonly canWriteForums = computed(() => this.canManageForums() && !this.isReadOnly());
+  /** Reordering needs a forum to move past: at least two, and the permission to write them. */
+  readonly canReorderForums = computed(() => this.canWriteForums() && this.forums().length > 1);
 
   /** Person shown next to the composer prompt; null until the session is known (icon instead). */
   readonly composerUser = computed(() => {
@@ -322,7 +326,9 @@ export class CommunityPageComponent {
   readonly isForumDiscardConfirmOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
   readonly isSubmitting = signal(false);
-  /** True while a new forum order is being saved: the selector ignores new drops. */
+  /** The reorder drawer is open. */
+  readonly isReorderOpen = signal(false);
+  /** True while a new forum order is being saved: the reorder list cannot be moved. */
   readonly isReordering = signal(false);
   readonly fieldErrors = signal<ForumFieldErrors>({});
   readonly formError = signal<string | null>(null);
@@ -573,6 +579,16 @@ export class CommunityPageComponent {
 
   cancelForumDiscard(): void {
     this.isForumDiscardConfirmOpen.set(false);
+  }
+
+  openReorder(): void {
+    if (!this.canReorderForums()) return;
+    this.isReorderOpen.set(true);
+  }
+
+  /** The drawer closed itself (X, Escape, backdrop). A save in flight goes on. */
+  closeReorder(): void {
+    this.isReorderOpen.set(false);
   }
 
   /**
@@ -835,6 +851,11 @@ export class CommunityPageComponent {
       if (pending.selectId) this.onForumSelected(pending.selectId);
       this.pendingForumsRefresh.set(null);
     });
+  });
+
+  /** The reorder drawer cannot stay open once there is nothing to reorder or no permission. */
+  private readonly closeReorderWhenUnavailable = effect(() => {
+    if (!this.canReorderForums()) this.isReorderOpen.set(false);
   });
 
   private navigateToForum(forumId: string | null): void {

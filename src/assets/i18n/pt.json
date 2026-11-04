@@ -31284,13 +31284,17 @@
       },
       "reorder": {
         "start": "Ordenar fóruns",
-        "done": "Concluir ordenação",
-        "modeOn": "Modo de ordenação ativado: use os botões de subir e descer de cada fórum ou arraste a alça.",
-        "modeOff": "Modo de ordenação desativado.",
-        "dragAria": "Arrastar «{{ title }}» para reordená-lo",
         "upAria": "Subir «{{ title }}»",
         "downAria": "Descer «{{ title }}»",
-        "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}"
+        "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}",
+        "listAria": "Ordem dos fóruns",
+        "handleAria": "Reordenar «{{ title }}», posição {{ position }} de {{ total }}",
+        "grabbed": "Selecionado «{{ title }}», posição {{ position }} de {{ total }}. Use a seta para cima ou para baixo para mover, Espaço ou Enter para soltar, ou Escape para cancelar.",
+        "dropped": "«{{ title }}» solto na posição {{ position }} de {{ total }}.",
+        "cancelled": "Reordenação cancelada. «{{ title }}» voltou à posição inicial.",
+        "drawerTitle": "Ordenar fóruns",
+        "drawerSubtitle": "Arraste os fóruns ou use as setas. Cada alteração é salva na hora.",
+        "drawerClose": "Fechar o painel de ordenação"
       },
       "list": {
         "showAll": "Ver todos ({{ count }})",

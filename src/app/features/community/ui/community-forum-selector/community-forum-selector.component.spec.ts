@@ -1,4 +1,3 @@
-import { CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -10,7 +9,7 @@ try {
   // Already initialized
 }
 
-import { GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { Forum } from '../../data-access/community.models';
@@ -67,13 +66,6 @@ describe('CommunityForumSelectorComponent', () => {
     'community.forums.list.showAll': 'Ver todos ({{ count }})',
     'community.forums.list.showLess': 'Ver menos',
     'community.forums.reorder.start': 'Ordenar foros',
-    'community.forums.reorder.done': 'Terminar de ordenar',
-    'community.forums.reorder.modeOn': 'Modo ordenar activado',
-    'community.forums.reorder.modeOff': 'Modo ordenar desactivado',
-    'community.forums.reorder.dragAria': 'Arrastrar {{ title }}',
-    'community.forums.reorder.upAria': 'Subir {{ title }}',
-    'community.forums.reorder.downAria': 'Bajar {{ title }}',
-    'community.forums.reorder.moved': '{{ title }} movido a {{ position }} de {{ total }}',
   };
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -181,336 +173,99 @@ describe('CommunityForumSelectorComponent', () => {
     fixture.detectChanges();
   };
 
-  describe('reordering', () => {
-    const control = (index: number, kind: 'handle' | 'up' | 'down'): HTMLButtonElement | null =>
-      root().querySelector<HTMLButtonElement>(
-        `[data-forum-control="${mockForums[index].id}:${kind}"]`,
-      );
-    /** The icon-only button of the header: «Ordenar foros» when off, «Terminar de ordenar» when on. */
-    const reorderToggle = (): HTMLButtonElement | null =>
+  describe('reorder button', () => {
+    /** The icon-only button of the header, which only asks the page to open the reorder drawer. */
+    const reorderButton = (): HTMLButtonElement | null =>
       root().querySelector<HTMLButtonElement>('.forum-nav-head [data-action="reorder"]');
     /** The icon is bound through the kit's `name` input, so it is read from the component. */
-    const toggleIconName = (): string | undefined =>
+    const buttonIconName = (): string | undefined =>
       (
         fixture.debugElement.query(By.css('.forum-nav-head [data-action="reorder"] generic-icon'))
           ?.componentInstance as GenericIcon | undefined
       )?.name();
-    /** The kit tooltip wrapping the toggle carries its visible help text. */
-    const toggleTooltipText = (): string | undefined =>
-      (
-        fixture.debugElement.query(By.css('.forum-nav-head generic-tooltip'))?.componentInstance as
-          GenericTooltip | undefined
-      )?.text();
-    const liveRegion = (): HTMLElement | null => root().querySelector('[role="status"]');
-    const dropList = (): CdkDropList =>
-      fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
-    const drop = (previousIndex: number, currentIndex: number): void =>
-      dropList().dropped.emit({ previousIndex, currentIndex } as CdkDragDrop<Forum[]>);
     const setSortable = (value = true): void => {
       fixture.componentRef.setInput('sortable', value);
       fixture.detectChanges();
     };
-    /** Turns reordering on and enters the reorder mode with the button of the header. */
-    const enterReorderMode = (): void => {
-      setSortable();
-      reorderToggle()?.click();
-      fixture.detectChanges();
-    };
 
-    describe('default view', () => {
-      it('renders exactly the plain list when it is not sortable', () => {
-        expect(reorderToggle()).toBeNull();
-        expect(root().querySelector('[data-forum-control]')).toBeNull();
-        expect(root().querySelector('.move-controls')).toBeNull();
-        expect(liveRegion()).toBeNull();
-      });
-
-      it('offers only the reorder button, no handles or arrows, even when sortable', () => {
-        setSortable();
-
-        expect(reorderToggle()?.getAttribute('aria-label')).toBe('Ordenar foros');
-        expect(toggleTooltipText()).toBe('Ordenar foros');
-        expect(reorderToggle()?.getAttribute('aria-pressed')).toBe('false');
-        expect(toggleIconName()).toBe('sort');
-        expect(root().querySelector('[data-forum-control]')).toBeNull();
-        expect(root().querySelector('.drag-handle')).toBeNull();
-        expect(
-          root().querySelector('generic-list-item generic-icon[name="grip-vertical"]'),
-        ).toBeNull();
-        expect(items().every(item => item.querySelector(':scope > button') !== null)).toBe(true);
-      });
-
-      it('puts the button in the header, before the projected actions', () => {
-        setSortable();
-
-        const head = root().querySelector('.forum-nav-head');
-        expect(head?.querySelector('.forum-nav-actions [data-action="reorder"]')).not.toBeNull();
-        expect(head?.querySelector('generic-dropdown')).toBeNull();
-      });
-
-      it('renders no reorder button with a single forum', () => {
-        fixture.componentRef.setInput('forums', [mockForums[0]]);
-        setSortable();
-
-        expect(reorderToggle()).toBeNull();
-      });
-
-      it('ignores drops until the mode is on', () => {
-        setSortable();
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        drop(0, 2);
-
-        expect(spy).not.toHaveBeenCalled();
-      });
-
-      it('ignores drops when it is not sortable', () => {
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        drop(0, 2);
-
-        expect(spy).not.toHaveBeenCalled();
-      });
+    it('is absent when reordering is not allowed', () => {
+      expect(reorderButton()).toBeNull();
     });
 
-    describe('reorder mode', () => {
-      it('shows a drag handle per row and move up / down buttons, and turns the header button into the ✓ one', () => {
-        enterReorderMode();
+    it('is an icon-only «Ordenar foros» button in the header when sortable', () => {
+      setSortable();
 
-        expect(reorderToggle()?.getAttribute('aria-label')).toBe('Terminar de ordenar');
-        expect(toggleTooltipText()).toBe('Terminar de ordenar');
-        expect(reorderToggle()?.getAttribute('aria-pressed')).toBe('true');
-        expect(toggleIconName()).toBe('check');
-        expect(root().querySelectorAll('.drag-handle')).toHaveLength(3);
-        expect(control(0, 'handle')?.getAttribute('aria-label')).toBe('Arrastrar General');
-        expect(control(1, 'up')?.getAttribute('aria-label')).toBe('Subir Dudas TP');
-        expect(control(1, 'down')?.getAttribute('aria-label')).toBe('Bajar Dudas TP');
-        expect(liveRegion()).not.toBeNull();
-      });
+      expect(reorderButton()?.getAttribute('aria-label')).toBe('Ordenar foros');
+      expect(buttonIconName()).toBe('sort');
+      expect(reorderButton()?.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(reorderButton()?.hasAttribute('aria-pressed')).toBe(false);
+    });
 
-      it('puts the handle in the leading slot, in place of the folder / lock icon', () => {
-        enterReorderMode();
+    it('sits in the header before the projected actions, as a plain button and no menu', () => {
+      setSortable();
 
-        for (const item of items()) {
-          expect(item.querySelector('.lead-slot .drag-handle')).not.toBeNull();
-        }
-      });
+      const head = root().querySelector('.forum-nav-head');
+      expect(head?.querySelector('.forum-nav-actions [data-action="reorder"]')).not.toBeNull();
+      expect(head?.querySelector('generic-dropdown')).toBeNull();
+    });
 
-      it('keeps the title and the archived text of every row', () => {
-        enterReorderMode();
+    it('is absent with a single forum', () => {
+      fixture.componentRef.setInput('forums', [mockForums[0]]);
+      setSortable();
 
-        expect(items().map(item => item.querySelector('.title')?.textContent?.trim())).toEqual([
-          'General',
-          'Dudas TP',
-          'Foro viejo',
-        ]);
-        expect(items()[2].textContent).toContain('Archivado');
-        expect(items()[1].getAttribute('title')).toBe('Dudas TP');
-      });
+      expect(reorderButton()).toBeNull();
+    });
 
-      it('announces that the mode is on and off', () => {
-        enterReorderMode();
-        expect(liveRegion()?.textContent?.trim()).toBe('Modo ordenar activado');
+    it('is absent again when sortable turns off', () => {
+      setSortable();
 
-        reorderToggle()?.click();
-        fixture.detectChanges();
+      setSortable(false);
 
-        expect(liveRegion()?.textContent?.trim()).toBe('Modo ordenar desactivado');
-      });
+      expect(reorderButton()).toBeNull();
+    });
 
-      it('does not select a forum when its row is clicked, and keeps the selected one', () => {
-        fixture.componentRef.setInput('selectedForumId', 'f-2');
-        enterReorderMode();
-        const spy = vi.fn();
-        component.forumSelected.subscribe(spy);
+    it('emits reorderRequested and leaves the list exactly as it was', () => {
+      setSortable();
+      const spy = vi.fn();
+      component.reorderRequested.subscribe(spy);
 
-        items()[0].querySelector<HTMLElement>('.row')?.click();
-        control(1, 'handle')?.click();
-        control(1, 'down')?.click();
+      reorderButton()?.click();
+      fixture.detectChanges();
 
-        expect(spy).not.toHaveBeenCalled();
-        expect(items()[1].classList).toContain('is-selected');
-      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(reorderButton()?.getAttribute('aria-label')).toBe('Ordenar foros');
+      expect(items()).toHaveLength(3);
+      expect(root().querySelector('generic-reorder-list')).toBeNull();
+      expect(items().every(item => item.querySelector(':scope > button') !== null)).toBe(true);
+    });
 
-      it('the ✓ button goes back to the plain list and selecting works again', () => {
-        enterReorderMode();
+    it('still selects a forum from its row after the button was used', () => {
+      setSortable();
+      reorderButton()?.click();
+      const spy = vi.fn();
+      component.forumSelected.subscribe(spy);
 
-        reorderToggle()?.click();
-        fixture.detectChanges();
+      itemButton(1)?.click();
 
-        expect(reorderToggle()?.getAttribute('aria-label')).toBe('Ordenar foros');
-        expect(reorderToggle()?.getAttribute('aria-pressed')).toBe('false');
-        expect(root().querySelector('[data-forum-control]')).toBeNull();
-        const spy = vi.fn();
-        component.forumSelected.subscribe(spy);
-        itemButton(1)?.click();
-        expect(spy).toHaveBeenCalledWith('f-2');
-      });
+      expect(spy).toHaveBeenCalledWith('f-2');
+    });
 
-      it('leaves the mode when sortable turns off, and does not come back with it', () => {
-        enterReorderMode();
+    it('keeps aria-current on the selected forum after the list is reordered', () => {
+      fixture.componentRef.setInput('selectedForumId', 'f-2');
+      setSortable();
 
-        setSortable(false);
-        expect(reorderToggle()).toBeNull();
-        expect(root().querySelector('[data-forum-control]')).toBeNull();
+      fixture.componentRef.setInput('forums', [mockForums[1], mockForums[0], mockForums[2]]);
+      fixture.detectChanges();
 
-        setSortable(true);
-        expect(reorderToggle()?.getAttribute('aria-pressed')).toBe('false');
-        expect(root().querySelector('[data-forum-control]')).toBeNull();
-      });
-
-      it('keeps aria-current on the selected forum when the mode ends', () => {
-        fixture.componentRef.setInput('selectedForumId', 'f-2');
-        enterReorderMode();
-        expect(items().some(item => item.querySelector('[aria-current]') !== null)).toBe(false);
-
-        reorderToggle()?.click();
-        fixture.detectChanges();
-
-        expect(itemButton(1)?.getAttribute('aria-current')).toBe('page');
-        expect(itemButton(0)?.hasAttribute('aria-current')).toBe(false);
-      });
-
-      it('keeps aria-current on the selected forum after the list is reordered', () => {
-        fixture.componentRef.setInput('selectedForumId', 'f-2');
-        setSortable();
-
-        fixture.componentRef.setInput('forums', [mockForums[1], mockForums[0], mockForums[2]]);
-        fixture.detectChanges();
-
-        expect(itemButton(0)?.getAttribute('aria-current')).toBe('page');
-        expect(items()[0].classList).toContain('is-selected');
-        expect(itemButton(1)?.hasAttribute('aria-current')).toBe(false);
-      });
-
-      it('cannot move the first forum up or the last one down', () => {
-        enterReorderMode();
-
-        expect(control(0, 'up')?.disabled).toBe(true);
-        expect(control(0, 'down')?.disabled).toBe(false);
-        expect(control(2, 'down')?.disabled).toBe(true);
-        expect(control(2, 'up')?.disabled).toBe(false);
-      });
-
-      it('emits the full order, archived forums included, when a forum moves down', () => {
-        enterReorderMode();
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        control(0, 'down')?.click();
-
-        expect(spy).toHaveBeenCalledTimes(1);
-        expect(spy).toHaveBeenCalledWith(['f-2', 'f-1', 'f-3']);
-      });
-
-      it('emits the full order when a forum moves up, and announces the move', () => {
-        enterReorderMode();
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        control(2, 'up')?.click();
-        fixture.detectChanges();
-
-        expect(spy).toHaveBeenCalledWith(['f-1', 'f-3', 'f-2']);
-        expect(liveRegion()?.textContent?.trim()).toBe('Foro viejo movido a 2 de 3');
-      });
-
-      it('does not reorder by itself: the list stays as the parent gave it', () => {
-        enterReorderMode();
-
-        control(0, 'down')?.click();
-        fixture.detectChanges();
-
-        expect(items().map(item => item.querySelector('.title')?.textContent?.trim())).toEqual([
-          'General',
-          'Dudas TP',
-          'Foro viejo',
-        ]);
-      });
-
-      it('emits the full order when a forum is dropped in another place', () => {
-        enterReorderMode();
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        drop(0, 2);
-
-        expect(spy).toHaveBeenCalledWith(['f-2', 'f-3', 'f-1']);
-      });
-
-      it('emits nothing when a forum is dropped where it was', () => {
-        enterReorderMode();
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        drop(1, 1);
-
-        expect(spy).not.toHaveBeenCalled();
-      });
-
-      it('ignores drops and disables every control while busy, but the ✓ button still works', () => {
-        enterReorderMode();
-        fixture.componentRef.setInput('busy', true);
-        fixture.detectChanges();
-        const spy = vi.fn();
-        component.orderChanged.subscribe(spy);
-
-        drop(0, 2);
-
-        expect(spy).not.toHaveBeenCalled();
-        for (const kind of ['handle', 'up', 'down'] as const) {
-          expect(control(1, kind)?.disabled).toBe(true);
-        }
-        expect(reorderToggle()?.disabled).toBe(false);
-
-        reorderToggle()?.click();
-        fixture.detectChanges();
-        expect(root().querySelector('[data-forum-control]')).toBeNull();
-      });
-
-      it('puts the focus back on the control used once the new order is rendered', async () => {
-        enterReorderMode();
-        control(1, 'down')?.click();
-
-        fixture.componentRef.setInput('forums', [mockForums[0], mockForums[2], mockForums[1]]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        // The moved forum is now the last one, so «down» is disabled and the focus falls back to «up».
-        expect(document.activeElement).toBe(control(1, 'up'));
-      });
-
-      it('waits for the save to finish before moving the focus', async () => {
-        enterReorderMode();
-        control(1, 'down')?.click();
-        fixture.componentRef.setInput('busy', true);
-        fixture.componentRef.setInput('forums', [mockForums[0], mockForums[2], mockForums[1]]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(document.activeElement).not.toBe(control(1, 'up'));
-
-        fixture.componentRef.setInput('busy', false);
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        expect(document.activeElement).toBe(control(1, 'up'));
-      });
+      expect(itemButton(0)?.getAttribute('aria-current')).toBe('page');
+      expect(items()[0].classList).toContain('is-selected');
+      expect(itemButton(1)?.hasAttribute('aria-current')).toBe(false);
     });
   });
 
   describe('row menus', () => {
     const rowMenuTrigger = (index: number): HTMLButtonElement | null =>
       items()[index]?.querySelector<HTMLButtonElement>('generic-dropdown button') ?? null;
-    const reorderToggle = (): HTMLButtonElement | null =>
-      root().querySelector<HTMLButtonElement>('.forum-nav-head [data-action="reorder"]');
-    const enterReorderMode = (): void => {
-      fixture.componentRef.setInput('sortable', true);
-      fixture.detectChanges();
-      reorderToggle()?.click();
-      fixture.detectChanges();
-    };
     const setManageable = (value = true): void => {
       fixture.componentRef.setInput('manageable', value);
       fixture.detectChanges();
@@ -606,16 +361,13 @@ describe('CommunityForumSelectorComponent', () => {
       expect(rowMenuTrigger(1)?.hasAttribute('aria-current')).toBe(false);
     });
 
-    it('hides the row menus in the reorder mode and brings them back afterwards', () => {
+    it('keeps the row menus when the reorder button is there too', () => {
       setManageable();
-      enterReorderMode();
-
-      expect(root().querySelector('generic-list-item generic-dropdown')).toBeNull();
-
-      reorderToggle()?.click();
+      fixture.componentRef.setInput('sortable', true);
       fixture.detectChanges();
 
       expect(root().querySelectorAll('generic-list-item generic-dropdown')).toHaveLength(3);
+      expect(root().querySelector('.forum-nav-head [data-action="reorder"]')).not.toBeNull();
     });
   });
 
@@ -704,57 +456,6 @@ describe('CommunityForumSelectorComponent', () => {
       fixture.detectChanges();
 
       expect(items()).toHaveLength(8);
-    });
-
-    it('lists every forum in the reorder mode, hides the toggle, and brings it back after', () => {
-      setForums(forumList(11));
-      fixture.componentRef.setInput('sortable', true);
-      fixture.detectChanges();
-
-      root().querySelector<HTMLButtonElement>('[data-action="reorder"]')?.click();
-      fixture.detectChanges();
-      expect(items()).toHaveLength(11);
-      expect(showAll()).toBeNull();
-
-      root().querySelector<HTMLButtonElement>('[data-action="reorder"]')?.click();
-      fixture.detectChanges();
-      expect(items()).toHaveLength(8);
-      expect(showAll()?.textContent?.trim()).toBe('Ver todos (11)');
-    });
-
-    it('moves by the index in the full list and emits every id, whatever the list was showing', () => {
-      const forums = forumList(11);
-      setForums(forums);
-      fixture.componentRef.setInput('sortable', true);
-      fixture.detectChanges();
-      root().querySelector<HTMLButtonElement>('[data-action="reorder"]')?.click();
-      fixture.detectChanges();
-      const spy = vi.fn();
-      component.orderChanged.subscribe(spy);
-
-      root().querySelector<HTMLButtonElement>('[data-forum-control="g-10:up"]')?.click();
-
-      const expected = forums.map(forum => forum.id);
-      [expected[8], expected[9]] = [expected[9], expected[8]];
-      expect(spy).toHaveBeenCalledWith(expected);
-    });
-
-    it('drops a row dragged below the first 8 using full-list indices', () => {
-      const forums = forumList(11);
-      setForums(forums);
-      fixture.componentRef.setInput('sortable', true);
-      fixture.detectChanges();
-      root().querySelector<HTMLButtonElement>('[data-action="reorder"]')?.click();
-      fixture.detectChanges();
-      const spy = vi.fn();
-      component.orderChanged.subscribe(spy);
-
-      fixture.debugElement
-        .query(By.directive(CdkDropList))
-        .injector.get(CdkDropList)
-        .dropped.emit({ previousIndex: 0, currentIndex: 10 } as CdkDragDrop<Forum[]>);
-
-      expect(spy).toHaveBeenCalledWith([...forums.slice(1), forums[0]].map(forum => forum.id));
     });
   });
 });

@@ -9,23 +9,21 @@
       {{ 'community.forums.listTitle' | t }}
     </h2>
     <div class="forum-nav-actions">
-      @if (reordering() || canSort()) {
-        <!-- ui-review: UI-080; both labels go through the `t` pipe, the key is picked by state. -->
-        @let reorderLabel =
-          (reordering() ? 'community.forums.reorder.done' : 'community.forums.reorder.start') | t;
+      @if (canReorder()) {
+        @let reorderLabel = 'community.forums.reorder.start' | t;
         <generic-tooltip [text]="reorderLabel" position="bottom">
           <button
             genericButton
             type="button"
-            [variant]="reordering() ? 'primary' : 'secondary'"
+            variant="secondary"
             size="sm"
             iconOnly
             data-action="reorder"
-            [attr.aria-pressed]="reordering()"
+            aria-haspopup="dialog"
             [attr.aria-label]="reorderLabel"
-            (click)="reordering() ? finishReordering() : startReordering()"
+            (click)="reorderRequested.emit()"
           >
-            <generic-icon [name]="reordering() ? 'check' : 'sort'" [size]="16" />
+            <generic-icon name="sort" [size]="16" />
           </button>
         </generic-tooltip>
       }
@@ -33,30 +31,11 @@
     </div>
   </div>
   @if (forums().length > 0) {
-    @if (canSort()) {
-      <p class="tpi-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
-    }
-    <div
-      class="forum-list"
-      role="list"
-      [id]="listId"
-      [class.is-reordering]="reordering()"
-      [class.has-menus]="showRowMenus()"
-      cdkDropList
-      cdkDropListLockAxis="y"
-      [cdkDropListDisabled]="dragDisabled()"
-      (cdkDropListDropped)="onDrop($event)"
-    >
-      @for (
-        forum of visibleForums();
-        track forum.id;
-        let index = $index, isFirst = $first, isLast = $last
-      ) {
+    <div class="forum-list" role="list" [id]="listId" [class.has-menus]="manageable()">
+      @for (forum of visibleForums(); track forum.id) {
         <!-- ui-kit#221: GenericListItem has no current state; own style + aria-current (see TS). -->
         <generic-list-item
-          cdkDrag
-          [clickable]="!reordering()"
-          [cdkDragDisabled]="dragDisabled()"
+          clickable
           [icon]="forum.isArchived ? 'lock' : 'folder'"
           [title]="forum.title"
           [attr.title]="forum.title"
@@ -64,28 +43,7 @@
           [class.is-selected]="forum.id === resolvedActiveId()"
           (itemClick)="selectForum(forum.id)"
         >
-          <!--
-            Reorder mode only. The handle takes the place of the folder / lock icon (the kit hides
-            its icon when the leading slot has content) and is the only thing that starts a drag.
-          -->
-          @if (reordering()) {
-            <button
-              leading
-              genericButton
-              class="drag-handle"
-              variant="quiet"
-              size="sm"
-              iconOnly
-              type="button"
-              cdkDragHandle
-              [disabled]="busy()"
-              [attr.data-forum-control]="forum.id + ':handle'"
-              [attr.aria-label]="'community.forums.reorder.dragAria' | t: { title: forum.title }"
-            >
-              <generic-icon name="grip-vertical" [size]="20" />
-            </button>
-          }
-          @if (showRowMenus()) {
+          @if (manageable()) {
             <!-- Outside the row button, so opening or using the menu never selects the forum. -->
             <generic-dropdown
               trailing
@@ -96,36 +54,6 @@
               [items]="rowMenus().get(forum.id)?.items ?? []"
               (itemSelect)="onRowMenuSelect($event, forum)"
             />
-          }
-          @if (reordering()) {
-            <span trailing class="move-controls">
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                iconOnly
-                type="button"
-                [disabled]="busy() || isFirst"
-                [attr.data-forum-control]="forum.id + ':up'"
-                [attr.aria-label]="'community.forums.reorder.upAria' | t: { title: forum.title }"
-                (click)="moveUp(index)"
-              >
-                <generic-icon name="arrow-up" [size]="16" />
-              </button>
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                iconOnly
-                type="button"
-                [disabled]="busy() || isLast"
-                [attr.data-forum-control]="forum.id + ':down'"
-                [attr.aria-label]="'community.forums.reorder.downAria' | t: { title: forum.title }"
-                (click)="moveDown(index)"
-              >
-                <generic-icon name="arrow-down" [size]="16" />
-              </button>
-            </span>
           }
         </generic-list-item>
       }

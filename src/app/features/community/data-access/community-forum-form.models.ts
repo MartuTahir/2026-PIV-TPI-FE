@@ -18,6 +18,9 @@ export interface ForumFormValue {
  * Most forums a cohort can have, archived ones included. It mirrors the backend limit (409
  * `forum-limit-reached` past it); the screen uses it to explain the disabled «Nuevo foro» before
  * the request, and as the `max` of the message when the problem carries no `params`.
+ *
+ * Mirror of `ForumService.MAX_FORUMS_PER_COHORT` in tpi-community, added by the backend PR
+ * https://github.com/2026-P4-BE/tpi-community/pull/299: change both together.
  */
 export const FORUM_MAX_PER_COHORT = 50;
 

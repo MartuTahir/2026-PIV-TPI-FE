@@ -31152,13 +31152,17 @@
       },
       "reorder": {
         "start": "Ordenar foros",
-        "done": "Terminar de ordenar",
-        "modeOn": "Modo ordenar activado: usá los botones de subir y bajar de cada foro, o arrastrá su control.",
-        "modeOff": "Modo ordenar desactivado.",
-        "dragAria": "Arrastrar «{{ title }}» para reordenarlo",
         "upAria": "Subir «{{ title }}»",
         "downAria": "Bajar «{{ title }}»",
-        "moved": "«{{ title }}» movido a la posición {{ position }} de {{ total }}"
+        "moved": "«{{ title }}» movido a la posición {{ position }} de {{ total }}",
+        "listAria": "Orden de los foros",
+        "handleAria": "Reordenar «{{ title }}», posición {{ position }} de {{ total }}",
+        "grabbed": "Tomado «{{ title }}», posición {{ position }} de {{ total }}. Usá flecha arriba o abajo para moverlo, Espacio o Enter para soltarlo, o Escape para cancelar.",
+        "dropped": "«{{ title }}» soltado en la posición {{ position }} de {{ total }}.",
+        "cancelled": "Reordenamiento cancelado. «{{ title }}» volvió a su posición inicial.",
+        "drawerTitle": "Ordenar foros",
+        "drawerSubtitle": "Arrastrá los foros o usá las flechas. Cada cambio se guarda al momento.",
+        "drawerClose": "Cerrar el panel para ordenar foros"
       },
       "list": {
         "showAll": "Ver todos ({{ count }})",

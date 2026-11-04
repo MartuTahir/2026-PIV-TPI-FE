@@ -30,6 +30,7 @@ import { FeedCard } from '../../data-access/feed-view';
 import { CommunityDiscoveryComponent } from '../../ui/community-discovery/community-discovery.component';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { PostModerationPanelComponent } from '../../ui/post-moderation-panel/post-moderation-panel.component';
+import { CommunityForumReorderComponent } from '../../ui/community-forum-reorder/community-forum-reorder.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunitySideBlocksComponent } from '../../ui/community-side-blocks/community-side-blocks.component';
 import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
@@ -1167,6 +1168,17 @@ describe('CommunityPageComponent', () => {
     const grantForumPermission = (): void =>
       store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
     const ids = (): string[] => store.forums().map(f => f.id);
+    const reorderButton = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>(
+        'app-community-forum-selector [data-action="reorder"]',
+      );
+    const reorderList = (): CommunityForumReorderComponent | null =>
+      (fixture.debugElement.query(By.directive(CommunityForumReorderComponent))
+        ?.componentInstance as CommunityForumReorderComponent | undefined) ?? null;
+    const openDrawer = (): void => {
+      reorderButton()?.click();
+      fixture.detectChanges();
+    };
     const reordered = ['f-archived', 'f-1', 'f-2'];
     const serverList: Forum[] = reordered.map((id, index) => ({
       ...mockForums.find(f => f.id === id)!,
@@ -1198,23 +1210,25 @@ describe('CommunityPageComponent', () => {
 
     it('shows the new order at once, saves the full list and adopts the server list', () => {
       grantForumPermission();
+      fixture.detectChanges();
+      openDrawer();
       const pending = new Subject<Forum[]>();
       communityService.reorderForums.mockReturnValue(pending);
 
-      selector().orderChanged.emit(reordered);
+      reorderList()?.orderChanged.emit(reordered);
       fixture.detectChanges();
 
       expect(communityService.reorderForums).toHaveBeenCalledWith(mockCohortId, reordered);
       expect(ids()).toEqual(reordered);
       expect(component.isReordering()).toBe(true);
-      expect(selector().busy()).toBe(true);
+      expect(reorderList()?.busy()).toBe(true);
 
       pending.next(serverList);
       pending.complete();
       fixture.detectChanges();
 
       expect(component.isReordering()).toBe(false);
-      expect(selector().busy()).toBe(false);
+      expect(reorderList()?.busy()).toBe(false);
       expect(store.forums()).toEqual(serverList);
       expect(store.selectedForumId()).toBe('f-1');
     });
@@ -1299,20 +1313,141 @@ describe('CommunityPageComponent', () => {
       expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
     });
 
-    it('offers «Ordenar» to staff and shows the handles only once the mode is on', () => {
+    it('offers «Ordenar foros» to staff, and the drawer with the list only once it is used', () => {
       grantForumPermission();
       fixture.detectChanges();
-      const toggle = root().querySelector<HTMLButtonElement>(
-        'app-community-forum-selector [data-action="reorder"]',
-      );
 
-      expect(toggle).not.toBeNull();
-      expect(root().querySelector('app-community-forum-selector .drag-handle')).toBeNull();
+      expect(reorderButton()).not.toBeNull();
+      expect(component.isReorderOpen()).toBe(false);
+      expect(reorderList()).toBeNull();
+      expect(root().querySelector('generic-reorder-list')).toBeNull();
+      // The forum column keeps its plain rows whatever happens in the drawer.
+      expect(
+        root().querySelectorAll('app-community-forum-selector generic-list-item'),
+      ).toHaveLength(3);
 
-      toggle?.click();
+      openDrawer();
+
+      expect(component.isReorderOpen()).toBe(true);
+      expect(reorderList()).not.toBeNull();
+      expect(root().querySelector('app-community-forum-selector generic-reorder-list')).toBeNull();
+      expect(
+        root().querySelectorAll('app-community-forum-selector generic-list-item'),
+      ).toHaveLength(3);
+    });
+
+    it('titles the drawer with the dictionary and lists every forum, archived included', () => {
+      grantForumPermission();
       fixture.detectChanges();
 
-      expect(root().querySelectorAll('app-community-forum-selector .drag-handle')).toHaveLength(3);
+      openDrawer();
+
+      const drawer = root().querySelector('generic-drawer [role="dialog"]');
+      expect(drawer?.textContent).toContain('community.forums.reorder.drawerTitle');
+      expect(drawer?.textContent).toContain('community.forums.reorder.drawerSubtitle');
+      expect(
+        reorderList()
+          ?.forums()
+          .map(f => f.id),
+      ).toEqual(['f-1', 'f-2', 'f-archived']);
+      expect(root().querySelectorAll('generic-drawer .tpi-reorder-item')).toHaveLength(3);
+    });
+
+    it('saves the order of a move made in the kit list of the drawer', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(new Observable<Forum[]>());
+      fixture.detectChanges();
+      openDrawer();
+
+      root()
+        .querySelectorAll<HTMLElement>('generic-drawer .tpi-reorder-item')[0]
+        .querySelectorAll<HTMLButtonElement>('.tpi-move-btn')[1]
+        .click();
+
+      expect(communityService.reorderForums).toHaveBeenCalledWith(mockCohortId, [
+        'f-2',
+        'f-1',
+        'f-archived',
+      ]);
+      expect(ids()).toEqual(['f-2', 'f-1', 'f-archived']);
+    });
+
+    it('disables the list of the drawer while the order is being saved', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(new Observable<Forum[]>());
+      fixture.detectChanges();
+      openDrawer();
+
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      expect(reorderList()?.busy()).toBe(true);
+      const handles = root().querySelectorAll<HTMLButtonElement>('generic-drawer .tpi-drag-handle');
+      expect(handles.length).toBe(3);
+      expect(Array.from(handles).every(handle => handle.disabled)).toBe(true);
+    });
+
+    it('puts the list of the drawer back to the previous order when saving fails', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      fixture.detectChanges();
+      openDrawer();
+
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
+      const labels = Array.from(root().querySelectorAll('generic-drawer .tpi-item-label'), label =>
+        label.textContent?.trim(),
+      );
+      expect(labels).toEqual(['General', 'Dudas TP', 'Foro Viejo']);
+    });
+
+    it('lets the drawer be closed, even while saving, and the save goes on', () => {
+      grantForumPermission();
+      const pending = new Subject<Forum[]>();
+      communityService.reorderForums.mockReturnValue(pending);
+      fixture.detectChanges();
+      openDrawer();
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      component.closeReorder();
+      fixture.detectChanges();
+      expect(component.isReorderOpen()).toBe(false);
+      expect(reorderList()).toBeNull();
+      expect(component.isReordering()).toBe(true);
+
+      pending.next(serverList);
+      pending.complete();
+      expect(component.isReordering()).toBe(false);
+      expect(store.forums()).toEqual(serverList);
+    });
+
+    it('closes the drawer when reordering stops being possible', () => {
+      grantForumPermission();
+      fixture.detectChanges();
+      openDrawer();
+      expect(component.isReorderOpen()).toBe(true);
+
+      store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
+      fixture.detectChanges();
+
+      expect(component.isReorderOpen()).toBe(false);
+      expect(reorderList()).toBeNull();
+    });
+
+    it('does not open the drawer without permission or with a single forum', () => {
+      component.openReorder();
+      expect(component.isReorderOpen()).toBe(false);
+
+      grantForumPermission();
+      store.setForums([mockForums[0]]);
+      component.openReorder();
+
+      expect(component.isReorderOpen()).toBe(false);
     });
 
     it('offers no «Ordenar» button to people who cannot manage forums', () => {

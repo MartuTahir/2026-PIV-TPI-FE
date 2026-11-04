@@ -31152,13 +31152,17 @@
       },
       "reorder": {
         "start": "Reorder forums",
-        "done": "Finish reordering",
-        "modeOn": "Reorder mode on: use the move up and move down buttons of each forum, or drag its handle.",
-        "modeOff": "Reorder mode off.",
-        "dragAria": "Drag {{ title }} to reorder it",
         "upAria": "Move {{ title }} up",
         "downAria": "Move {{ title }} down",
-        "moved": "{{ title }} moved to position {{ position }} of {{ total }}"
+        "moved": "{{ title }} moved to position {{ position }} of {{ total }}",
+        "listAria": "Order of the forums",
+        "handleAria": "Reorder {{ title }}, position {{ position }} of {{ total }}",
+        "grabbed": "Picked up {{ title }}, position {{ position }} of {{ total }}. Use the up or down arrow to move it, Space or Enter to drop it, or Escape to cancel.",
+        "dropped": "{{ title }} dropped at position {{ position }} of {{ total }}.",
+        "cancelled": "Reordering cancelled. {{ title }} went back to its original position.",
+        "drawerTitle": "Reorder forums",
+        "drawerSubtitle": "Drag the forums or use the arrows. Every change is saved right away.",
+        "drawerClose": "Close the reorder panel"
       },
       "list": {
         "showAll": "Show all ({{ count }})",
