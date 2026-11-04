@@ -18,6 +18,8 @@ export function postEditErrorKey(error: unknown): string {
     if (slug === 'access-denied' || errorStatus(error) === 403) {
       return 'community.thread.errors.accessDenied';
     }
+    // Moderation hid or deleted the post after the form loaded: the backend answers 404.
+    if (errorStatus(error) === 404) return 'community.thread.errors.unavailable';
   }
   return 'community.thread.edit.error';
 }
