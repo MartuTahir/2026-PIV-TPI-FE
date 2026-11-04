@@ -337,6 +337,32 @@ describe('ComposeQuizPageComponent', () => {
     }
   });
 
+  it('reads the hand-over again when a new one reaches the same challenge id', async () => {
+    fixture.componentRef.setInput('challengeId', 'handover-1');
+    await answerCourse();
+    expect(page.headingTitle()).toBe('Mi cuestionario');
+
+    // The same challenge, handed over again with a different title: the navigation replaces the
+    // router state, and the heading must follow it instead of keeping the previous reading.
+    await router.navigate(['/challenges/theoretical/quizzes'], {
+      state: {
+        challenge: {
+          id: 'handover-1',
+          title: 'Paradigmas de programación',
+          type: 'THEORETICAL',
+          difficulty: 'MEDIUM',
+          retries: 3,
+          approvalThreshold: 70,
+          currentVersion: 1,
+        },
+      },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.headingTitle()).toBe('Paradigmas de programación');
+  });
+
   it('leaves the composer through the bar when the professor asks to exit', () => {
     fixture.detectChanges();
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

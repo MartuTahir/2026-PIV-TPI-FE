@@ -25,7 +25,13 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  NavigationEnd,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -37,6 +43,7 @@ import {
   catchError,
   concatMap,
   EMPTY,
+  filter,
   forkJoin,
   from,
   map,
@@ -462,11 +469,18 @@ export class ComposeQuizPageComponent {
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
   readonly saveFailed = output<void>();
   readonly isEditing = computed(() => this.edit() === '1');
+  /**
+   * Bumped on every finished navigation: a hand-over that reuses the same challenge id carries a
+   * fresh state, and the title below must read it again instead of keeping the previous one.
+   */
+  private readonly handOverTick = signal(0);
   /** Challenge handed over by the screen that navigated here; none on a direct visit or refresh. */
-  private readonly authoredTitle = computed(
-    () =>
-      readChallengeFromState(this.location?.getState() ?? null, this.challengeId())?.title ?? '',
-  );
+  private readonly authoredTitle = computed(() => {
+    this.handOverTick();
+    return (
+      readChallengeFromState(this.location?.getState() ?? null, this.challengeId())?.title ?? ''
+    );
+  });
   /** Heading and tab name: the title the professor wrote when known, the screen name otherwise. */
   readonly headingTitle = computed(() => {
     this.i18n.lang();
@@ -1209,6 +1223,14 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
+    // A new hand-over to the same challenge replaces the router state: notice it so the real title
+    // is read again rather than the one of the previous visit.
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.handOverTick.update(tick => tick + 1));
     // The course may come from the URL or, embedded, from the page that holds the composer once its
     // input is set: its context decides whether the quiz can be written.
     effect(() => {
