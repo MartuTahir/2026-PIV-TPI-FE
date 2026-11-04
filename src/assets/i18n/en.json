@@ -10239,7 +10239,7 @@
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     },
     "blocks": {
-      "STANDS_ALONE": "It stands alone: it is never combined with another technology.",
+      "STANDS_ALONE": "It is not combined with the chosen technology.",
       "STACK_WITHOUT_DATABASE": "The chosen stack has no database. Pick a stack that includes one, or drop the database from the project."
     }
   },
@@ -36785,7 +36785,7 @@
           "java": "Server language: the student codes and the tests grade it.",
           "javascript": "Runs on the server (Node) or in the browser: choose which.",
           "typescript": "JavaScript with types, for the web interface.",
-          "csharp": ".NET server language; picked alone.",
+          "csharp": ".NET server language; it can carry a frontend when the platform publishes one.",
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
           "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
