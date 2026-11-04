@@ -13,12 +13,10 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericIcon,
-  GenericModal,
-  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -37,10 +35,8 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericIcon,
-    GenericModal,
-    GenericSpinner,
-    OverlayFocusDirective,
     HelpHintComponent,
     TPipe,
   ],
