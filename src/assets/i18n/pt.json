@@ -16128,7 +16128,8 @@
         "resume": "Registro pendente"
       },
       "errors": {
-        "loadFailed": "Não foi possível obter os convites do curso."
+        "loadFailed": "Não foi possível obter os convites do curso.",
+        "summaryFailed": "Não conseguimos carregar o resumo dos convites. A lista abaixo está atualizada; tente de novo para ver os totais."
       },
       "actions": {
         "sendSuccessTitle": "Convites enviados",
