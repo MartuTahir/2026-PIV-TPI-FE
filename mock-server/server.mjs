@@ -79,6 +79,18 @@ let db;
 async function loadDb() {
   const raw = await readFile(DB_PATH, 'utf-8');
   db = JSON.parse(raw);
+  // ONBOARDING_EMAILS=a@x,b@y starts those users on their first login, so the onboarding wizard
+  // can be walked again on every restart without registering a new account.
+  const pending = (process.env.ONBOARDING_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim())
+    .filter(Boolean);
+  for (const user of db.users) {
+    if (pending.includes(user.email)) {
+      user.first_login = true;
+      user.guided_tour_completed = false;
+    }
+  }
 }
 
 function saveUser(user) {
