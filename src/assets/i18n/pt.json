@@ -31212,8 +31212,7 @@
         "validation": "Verifique os dados do fórum e tente novamente.",
         "field": {
           "title": "Verifique o título: deve ter entre 1 e 150 caracteres e algum conteúdo.",
-          "description": "Verifique a descrição: contém caracteres que não podem ser salvos.",
-          "displayOrder": "Verifique a ordem: deve ser um número inteiro igual ou maior que 0."
+          "description": "Verifique a descrição: contém caracteres que não podem ser salvos."
         },
         "readOnly": "Esta comunidade está arquivada e em modo somente leitura: não é possível criar, editar nem excluir fóruns.",
         "forbidden": "Você não tem permissão para criar, editar ou excluir fóruns neste coorte.",
@@ -31221,7 +31220,9 @@
         "deleteUnknown": "Não foi possível excluir o fórum. Tente novamente.",
         "notFound": "Não encontramos o fórum ou a comunidade. Recarregue a página e tente de novo.",
         "unavailable": "O serviço da comunidade não está disponível no momento. Tente de novo em alguns minutos.",
-        "unknown": "Não foi possível salvar o fórum. Tente novamente."
+        "unknown": "Não foi possível salvar o fórum. Tente novamente.",
+        "limitReached": "Este coorte já tem o máximo de {{ max }} fóruns. Arquive ou exclua um para criar outro.",
+        "reorderFailed": "Não foi possível salvar a nova ordem dos fóruns e a ordem anterior foi restaurada. Se o problema continuar, recarregue a página: a lista pode ter mudado."
       },
       "form": {
         "fields": {
@@ -31231,24 +31232,7 @@
           },
           "description": {
             "label": "Descrição (opcional)"
-          },
-          "displayOrder": {
-            "label": "Ordem",
-            "hint": "Mostram-se do menor para o maior. Se dois fóruns têm o mesmo número, vão em ordem alfabética."
           }
-        },
-        "order": {
-          "decrease": "Diminuir o número de ordem: o fórum passa antes",
-          "increase": "Subir o número de ordem: o fórum passa depois"
-        },
-        "preview": {
-          "title": "Assim ficará a lista de fóruns",
-          "position": "Posição {{ position }} de {{ total }}",
-          "thisForum": "Este fórum",
-          "archived": "Arquivado",
-          "untitled": "Sem título",
-          "moreBefore": "… mais {{ count }} antes",
-          "moreAfter": "… mais {{ count }} depois"
         },
         "summary": {
           "title": "Revise estes campos para poder salvar"
@@ -31269,9 +31253,6 @@
           "description": {
             "tooLong": "A descrição pode ter até {{ max }} caracteres. Encurte-a para continuar.",
             "invalidCharacter": "A descrição possui um caractere que não pode ser salvo. Exclua-o e tente novamente."
-          },
-          "displayOrder": {
-            "invalid": "Insira um número inteiro, 0 ou maior. Se deixar vazio, é usado 0."
           }
         }
       },
@@ -31283,6 +31264,7 @@
         "restore": "Restaurar",
         "delete": "Excluir",
         "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns.",
+        "limitHint": "Você chegou ao máximo de {{ max }} fóruns.",
         "createShort": "+ Novo fórum",
         "editShort": "Editar fórum",
         "archiveShort": "Arquivar"
@@ -31299,6 +31281,20 @@
         "archived": "Fórum «{{ title }}» arquivado.",
         "restored": "Fórum «{{ title }}» restaurado.",
         "deleted": "Fórum «{{ title }}» excluído."
+      },
+      "reorder": {
+        "start": "Ordenar fóruns",
+        "done": "Concluir ordenação",
+        "modeOn": "Modo de ordenação ativado: use os botões de subir e descer de cada fórum ou arraste a alça.",
+        "modeOff": "Modo de ordenação desativado.",
+        "dragAria": "Arrastar «{{ title }}» para reordená-lo",
+        "upAria": "Subir «{{ title }}»",
+        "downAria": "Descer «{{ title }}»",
+        "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}"
+      },
+      "list": {
+        "showAll": "Ver todos ({{ count }})",
+        "showLess": "Ver menos"
       },
       "drawer": {
         "createTitle": "Novo fórum",

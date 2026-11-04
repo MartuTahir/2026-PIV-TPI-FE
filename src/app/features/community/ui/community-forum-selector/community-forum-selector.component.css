@@ -1,5 +1,6 @@
 :host {
   display: block;
+  min-width: 0;
 }
 
 .forum-nav {
@@ -9,9 +10,16 @@
 
 .forum-nav-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The ⋮ menu (or the ✓ of the reorder mode) sits right before the projected «Nuevo foro». */
+.forum-nav-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
   gap: var(--space-2);
 }
 
@@ -88,4 +96,84 @@ generic-list-item:has(:focus-visible) {
 .forum-list {
   display: grid;
   gap: var(--space-2);
+}
+
+/*
+ * Rows with controls: the reorder mode (handle on the left, two arrows on the right) and the plain
+ * list with the ⋮ menu of each row. The column is narrow, so these rows take the room of the kit's
+ * gaps.
+ */
+.is-reordering generic-list-item,
+.has-menus generic-list-item {
+  gap: var(--space-1);
+  padding-inline-end: var(--space-1);
+}
+
+/*
+ * Titles of every row: up to two lines, an ellipsis at the end of the second, lines broken at the
+ * spaces and inside a word only when that single word does not fit. The full title is in the row's
+ * title attribute. Nothing in a row may widen the column: the row, its text block and the title can
+ * shrink below their content, so a long title is clamped instead of pushing the card wider than
+ * the grid track.
+ */
+.forum-list generic-list-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.forum-list ::ng-deep .text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.forum-list ::ng-deep .title,
+.cdk-drag-preview ::ng-deep .title {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.show-all {
+  justify-self: start;
+}
+
+.move-controls {
+  display: inline-flex;
+  align-items: center;
+}
+
+.drag-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.drag-handle:disabled {
+  cursor: default;
+}
+
+.cdk-drag-preview {
+  box-sizing: border-box;
+  background: var(--tpi-surface);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drag-animating,
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drag-animating,
+  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
 }

@@ -52,19 +52,6 @@
                   <p class="hero-description">{{ selectedForum()?.description }}</p>
                 }
               </div>
-              @if (selectedForum(); as forum) {
-                <app-community-forum-actions
-                  class="hero-actions"
-                  part="forum"
-                  [canManage]="canManageForums()"
-                  [readOnly]="isReadOnly()"
-                  [forum]="forum"
-                  (editRequested)="openEditForm()"
-                  (archiveRequested)="requestArchive()"
-                  (restoreRequested)="restoreForum()"
-                  (deleteRequested)="requestForumDelete()"
-                />
-              }
             </div>
 
             <app-community-hero-search
@@ -133,14 +120,18 @@
           [accent]="cohortColor()"
           [forums]="forums()"
           [selectedForumId]="selectedForumId()"
+          [manageable]="canWriteForums()"
+          [sortable]="canWriteForums()"
+          [busy]="isReordering()"
           (forumSelected)="onForumSelected($event)"
+          (forumAction)="onForumAction($event)"
+          (orderChanged)="onForumsReordered($event)"
         >
           <app-community-forum-actions
             actions
-            part="create"
             [canManage]="canManageForums()"
             [readOnly]="isReadOnly()"
-            [forum]="selectedForum()"
+            [limitReached]="isForumLimitReached()"
             (createRequested)="openCreateForm()"
           />
         </app-community-forum-selector>
@@ -348,10 +339,10 @@
   @if (isFormOpen()) {
     <app-community-forum-form
       [forum]="editingForum()"
-      [forums]="forums()"
       [isSubmitting]="isSubmitting()"
       [fieldErrors]="fieldErrors()"
       [formError]="formError()"
+      [formErrorParams]="formErrorParams()"
       (submitted)="submitForm($event)"
       (cancelled)="closeForm()"
     />

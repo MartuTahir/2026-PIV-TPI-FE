@@ -593,15 +593,14 @@ export interface ModerationAuditQuery {
 
 /**
  * Body of POST /api/community/cohorts/{cohortId}/forums (serialized as snake_case by the
- * case-converter interceptor).
+ * case-converter interceptor). The backend appends the new forum at the end of the order; the
+ * position is changed afterwards by reordering the forums.
  */
 export interface CreateForumRequest {
   /** 1 to 150 characters with some non-whitespace content. */
   title: string;
   /** Optional; blank is stored as null by the backend. */
   description?: string;
-  /** Integer >= 0; the backend uses 0 when absent. */
-  displayOrder?: number;
 }
 
 /**
@@ -611,9 +610,16 @@ export interface CreateForumRequest {
 export interface UpdateForumRequest {
   title?: string;
   description?: string;
-  displayOrder?: number;
   /** `true` archives the forum, `false` restores it. */
   isArchived?: boolean;
+}
+
+/**
+ * Body of PUT /api/community/cohorts/{cohortId}/forums/order. It must list every forum of the
+ * cohort, archived ones included, exactly once, in the order they should be shown.
+ */
+export interface ReorderForumsRequest {
+  forumIds: readonly string[];
 }
 
 /** One moderator assignment of a cohort, active or in the history. */

@@ -31080,8 +31080,7 @@
         "validation": "Check the forum data and try again.",
         "field": {
           "title": "Check the title: it must be 1 to 150 characters long with some content.",
-          "description": "Check the description: it contains characters that cannot be saved.",
-          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+          "description": "Check the description: it contains characters that cannot be saved."
         },
         "readOnly": "This community is archived and read-only: forums cannot be created, edited or deleted.",
         "forbidden": "You do not have permission to create, edit or delete forums in this cohort.",
@@ -31089,7 +31088,9 @@
         "deleteUnknown": "We could not delete the forum. Try again.",
         "notFound": "We could not find the forum or the community. Reload the page and try again.",
         "unavailable": "The community service is not available right now. Try again in a few minutes.",
-        "unknown": "We could not save the forum. Try again."
+        "unknown": "We could not save the forum. Try again.",
+        "limitReached": "This cohort already has the maximum of {{ max }} forums. Archive or delete one to create another.",
+        "reorderFailed": "We could not save the new order of the forums, so the previous order was restored. If the problem continues, reload the page: the list may have changed."
       },
       "form": {
         "fields": {
@@ -31099,24 +31100,7 @@
           },
           "description": {
             "label": "Description (optional)"
-          },
-          "displayOrder": {
-            "label": "Order",
-            "hint": "Shown from lowest to highest. Forums with the same number are sorted alphabetically."
           }
-        },
-        "order": {
-          "decrease": "Lower the order number: the forum moves earlier",
-          "increase": "Raise the order number: the forum moves later"
-        },
-        "preview": {
-          "title": "How the forum list will look",
-          "position": "Position {{ position }} of {{ total }}",
-          "thisForum": "This forum",
-          "archived": "Archived",
-          "untitled": "Untitled",
-          "moreBefore": "… {{ count }} more before",
-          "moreAfter": "… {{ count }} more after"
         },
         "summary": {
           "title": "Review these fields to be able to save"
@@ -31137,9 +31121,6 @@
           "description": {
             "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
             "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
-          },
-          "displayOrder": {
-            "invalid": "Enter a whole number, 0 or higher. If you leave it empty, 0 is used."
           }
         }
       },
@@ -31151,6 +31132,7 @@
         "restore": "Restore",
         "delete": "Delete",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "limitHint": "You reached the maximum of {{ max }} forums.",
         "createShort": "+ New forum",
         "editShort": "Edit forum",
         "archiveShort": "Archive"
@@ -31167,6 +31149,20 @@
         "archived": "Forum \"{{ title }}\" archived.",
         "restored": "Forum \"{{ title }}\" restored.",
         "deleted": "Forum \"{{ title }}\" deleted."
+      },
+      "reorder": {
+        "start": "Reorder forums",
+        "done": "Finish reordering",
+        "modeOn": "Reorder mode on: use the move up and move down buttons of each forum, or drag its handle.",
+        "modeOff": "Reorder mode off.",
+        "dragAria": "Drag {{ title }} to reorder it",
+        "upAria": "Move {{ title }} up",
+        "downAria": "Move {{ title }} down",
+        "moved": "{{ title }} moved to position {{ position }} of {{ total }}"
+      },
+      "list": {
+        "showAll": "Show all ({{ count }})",
+        "showLess": "Show less"
       },
       "drawer": {
         "createTitle": "New forum",

@@ -3,7 +3,7 @@
  */
 
 /** Editable fields of a forum, keyed as the form and the server errors refer to them. */
-export type ForumFieldKey = 'title' | 'description' | 'displayOrder';
+export type ForumFieldKey = 'title' | 'description';
 
 /** Per-field error messages as i18n keys (never raw backend text). */
 export type ForumFieldErrors = Partial<Record<ForumFieldKey, string>>;
@@ -12,8 +12,14 @@ export type ForumFieldErrors = Partial<Record<ForumFieldKey, string>>;
 export interface ForumFormValue {
   title: string;
   description: string;
-  displayOrder: number;
 }
+
+/**
+ * Most forums a cohort can have, archived ones included. It mirrors the backend limit (409
+ * `forum-limit-reached` past it); the screen uses it to explain the disabled «Nuevo foro» before
+ * the request, and as the `max` of the message when the problem carries no `params`.
+ */
+export const FORUM_MAX_PER_COHORT = 50;
 
 /** Longest title the backend accepts (VARCHAR(150) of forums.title). */
 export const FORUM_TITLE_MAX_LENGTH = 150;
