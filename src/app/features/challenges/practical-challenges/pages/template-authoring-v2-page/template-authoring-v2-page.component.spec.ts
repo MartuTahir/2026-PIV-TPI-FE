@@ -3453,18 +3453,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('previews the complete editor draft, tests included', () => {
+    it('previews the sources of the editor draft and leaves the test files out', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderRefactoring();
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
-      expect(previewFiles).toEqual([
-        { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
-        { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
-      ]);
+      expect(previewFiles).toEqual([{ path: 'Main.java', content: 'class Main {}' }]);
       expect(typeof previewSignature).toBe('string');
     });
 
@@ -3654,7 +3650,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('sends a file under a tests folder too, since the complete draft includes the tests', () => {
+    it('refuses a production file under a tests folder, which the backend reserves for tests', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
       renderRefactoring([
@@ -3664,12 +3660,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
-      expect(toast.error).not.toHaveBeenCalled();
-      const [previewFiles] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
-      expect(previewFiles).toEqual([
-        { path: 'Main.java', content: 'class Main {}' },
-        { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
-      ]);
+      expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'El archivo src/main/java/app/tests/Helper.java está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.',
+      );
     });
 
     it('still refuses an unsafe path before sending the draft', () => {
