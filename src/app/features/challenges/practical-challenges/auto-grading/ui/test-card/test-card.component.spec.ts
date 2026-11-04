@@ -291,13 +291,18 @@ describe('TestCardComponent', () => {
     expect(scoringLabel).toContain('Modo de puntaje');
   });
 
-  it('organizes card in three groups and places methods block below them', () => {
+  it('lays the fields out in one flat row, with the visibility group named, and the methods below', () => {
     render();
 
-    const groups = host.querySelectorAll('.test-card-groups .test-group');
-    expect(groups.length).toBe(3);
-    const legends = Array.from(groups).map(g => g.querySelector('legend')?.textContent?.trim());
-    expect(legends).toEqual(['Qué prueba es', 'Cuánto vale', 'Qué ve el alumno']);
+    const fields = host.querySelector('.test-card-fields');
+    expect(fields).not.toBeNull();
+    expect(
+      fields?.querySelectorAll('.field-name, .field-class, .field-weight, .field-scoring').length,
+    ).toBe(4);
+    // No boxed group around the fields: the only fieldset is the radio group of the visibility.
+    const fieldsets = fields?.querySelectorAll('fieldset') ?? [];
+    expect(fieldsets.length).toBe(1);
+    expect(fieldsets[0].querySelector('legend')?.textContent?.trim()).toBeTruthy();
 
     const methodsBlock = host.querySelector('.methods-block');
     expect(methodsBlock).not.toBeNull();

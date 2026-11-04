@@ -1,29 +1,57 @@
 /*
- * The help button sits on the label line, at the end of its field, over the field box, so the
- * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
- * the label line; the kit has no smaller spacing token.
+ * One line: the label of the group, its options side by side and the help at the end. The row wraps
+ * only when the width runs out.
  */
+:host {
+  display: block;
+}
+
 .field-with-help {
-  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
   min-width: 0;
 }
 
-.field-help-slot {
-  position: absolute;
-  top: calc(var(--space-1) / -2);
-  right: 0;
+/*
+ * ui-review: UI-004; the kit's radio group lays its legend out as a block above the options. Here
+ * the legend is the inline label of the row, so the fieldset becomes a wrapping flex row.
+ */
+generic-radio-group {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
-/*
- * ui-review: UI-004; the group of options is already titled by the "Qué ve el alumno" block of the
- * card, as in the mock, so its own legend is only for assistive technology. The kit's radio group
- * has no input to hide it.
- */
+/* ui-review: UI-004; the kit radio group has no inline layout, see above. */
+generic-radio-group ::ng-deep fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ui-review: UI-004; a floated legend stays on the options line, which a flex fieldset does not allow. */
 generic-radio-group ::ng-deep legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  float: left;
+  margin: 0 var(--space-3, 0.75rem) 0 0;
+  padding: var(--space-1, 0.25rem) 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
+/* ui-review: UI-004; the kit radio group has no inline layout, see above. */
+generic-radio-group ::ng-deep .tpi-radio {
+  display: inline-flex;
+  margin-inline-end: var(--space-4, 1rem);
+  vertical-align: middle;
+}
+
+@media (width <= 40rem) {
+  /* ui-review: UI-004; same reason, on a phone the legend takes its own line. */
+  generic-radio-group ::ng-deep legend {
+    float: none;
+    margin: 0;
+  }
 }

@@ -1,7 +1,7 @@
 .test-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-2, 0.5rem);
 }
 
 .test-card-header {
@@ -91,36 +91,72 @@
 .test-card-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-2, 0.5rem);
 }
 
-.test-card-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--space-3, 0.75rem);
-}
-
-.test-group {
+/*
+ * One flat, wrapping row of fields: no boxes, and no stretching to the tallest item, so each field
+ * is as tall as its own content. The widths are bases, so the row wraps by itself and on a phone
+ * every field takes the whole line.
+ */
+.test-card-fields {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3, 0.75rem);
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-3, 0.75rem);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
 }
 
-.test-group > legend {
-  padding: 0 var(--space-1, 0.25rem);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  color: var(--tpi-text);
+.field-name {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.field-class {
+  flex: 1.4 1 14rem;
+  min-width: 0;
+}
+
+.field-weight {
+  display: flex;
+  flex: 0 1 11rem;
+  align-items: flex-end;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+
+.field-weight-input {
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+
+.field-scoring {
+  flex: 0 1 12rem;
+}
+
+.field-notice,
+.field-visibility {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+@media (width <= 40rem) {
+  .field-name,
+  .field-class {
+    flex-basis: 100%;
+  }
+
+  /* Weight and scoring mode still share a line on a phone. */
+  .field-weight {
+    flex-basis: 45%;
+  }
+
+  .field-scoring {
+    flex: 1 1 45%;
+  }
 }
 
 .methods-block {
-  margin-top: var(--space-3, 0.75rem);
+  margin-top: 0;
 }
 
 .methods-block > generic-callout {
@@ -141,6 +177,8 @@
  */
 .points-percentage {
   margin: 0;
+  padding-block: var(--space-2, 0.5rem);
+  white-space: nowrap;
   font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);

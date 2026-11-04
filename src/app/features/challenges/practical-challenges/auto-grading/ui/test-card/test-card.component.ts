@@ -10,6 +10,7 @@ import {
 
 import {
   GenericBadge,
+  GenericCallout,
   GenericCard,
   GenericDropdown,
   GenericIcon,
@@ -78,6 +79,7 @@ const ERROR_KEYS: {
   imports: [
     ClassMethodsSelectorComponent,
     GenericBadge,
+    GenericCallout,
     GenericCard,
     GenericDropdown,
     GenericIcon,

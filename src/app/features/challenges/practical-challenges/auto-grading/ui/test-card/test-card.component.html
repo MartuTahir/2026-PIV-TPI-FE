@@ -73,33 +73,31 @@
           </div>
         }
 
-        <div class="test-card-groups">
-          <fieldset class="test-group">
-            <legend>{{ 'autoGrading.cardUi.groupIdentity' | t }}</legend>
+        <div class="test-card-fields">
+          <generic-input
+            class="field-name"
+            [label]="'autoGrading.cards.fields.name' | t"
+            [value]="card().name"
+            [error]="nameError()"
+            [required]="true"
+            autocomplete="off"
+            (valueChange)="onNameChange($event)"
+            (focusout)="markTouched('name')"
+          />
+          <app-class-methods-selector
+            class="field-class"
+            mode="class-only"
+            [treeStatus]="treeStatus()"
+            [classes]="classes()"
+            [selectsMethods]="selectsMethods()"
+            [className]="card().className"
+            [classServerError]="classServerError()"
+            [allTouched]="allTouched()"
+            (classNameChange)="onClassChange($event)"
+          />
+          <div class="field-weight">
             <generic-input
-              [label]="'autoGrading.cards.fields.name' | t"
-              [value]="card().name"
-              [error]="nameError()"
-              [required]="true"
-              autocomplete="off"
-              (valueChange)="onNameChange($event)"
-              (focusout)="markTouched('name')"
-            />
-            <app-class-methods-selector
-              mode="class-only"
-              [treeStatus]="treeStatus()"
-              [classes]="classes()"
-              [selectsMethods]="selectsMethods()"
-              [className]="card().className"
-              [classServerError]="classServerError()"
-              [allTouched]="allTouched()"
-              (classNameChange)="onClassChange($event)"
-            />
-          </fieldset>
-
-          <fieldset class="test-group">
-            <legend>{{ 'autoGrading.cardUi.groupScoring' | t }}</legend>
-            <generic-input
+              class="field-weight-input"
               type="number"
               inputmode="decimal"
               [label]="'autoGrading.cards.fields.points' | t"
@@ -114,29 +112,31 @@
             @if (percentageText(); as percentage) {
               <p class="points-percentage" data-testid="points-percentage">{{ percentage }}</p>
             }
-            <div class="field-with-help">
-              <generic-select
-                [label]="'autoGrading.cards.fields.scoring' | t"
-                [options]="scoringOptions()"
-                [value]="card().scoring"
-                [error]="scoringError()"
-                [required]="true"
-                (valueChange)="onScoringChange($event)"
-                (focusout)="markTouched('scoring')"
-              />
-              <app-help-hint class="field-help-slot" [topic]="help.scoring" />
-            </div>
-          </fieldset>
-
-          <fieldset class="test-group">
-            <legend>{{ 'autoGrading.cardUi.groupVisibility' | t }}</legend>
-            <app-visibility-selector
-              [cardUid]="card().uid"
-              [value]="card().visibility"
-              [error]="visibilityServerError()"
-              (valueChange)="visibilityChange.emit($event)"
+          </div>
+          <div class="field-with-help field-scoring">
+            <generic-select
+              [label]="'autoGrading.cards.fields.scoring' | t"
+              [options]="scoringOptions()"
+              [value]="card().scoring"
+              [error]="scoringError()"
+              [required]="true"
+              (valueChange)="onScoringChange($event)"
+              (focusout)="markTouched('scoring')"
             />
-          </fieldset>
+            <app-help-hint class="field-help-slot" [topic]="help.scoring" />
+          </div>
+          @if (treeStatus() !== 'tree') {
+            <generic-callout class="field-notice" tone="warning" [live]="false">
+              {{ 'autoGrading.testTree.manualNotice' | t }}
+            </generic-callout>
+          }
+          <app-visibility-selector
+            class="field-visibility"
+            [cardUid]="card().uid"
+            [value]="card().visibility"
+            [error]="visibilityServerError()"
+            (valueChange)="visibilityChange.emit($event)"
+          />
         </div>
 
         <div class="methods-block" data-slot="methods">

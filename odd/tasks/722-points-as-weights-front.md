@@ -53,3 +53,23 @@ The implicit 100-test cap (each card >= 1 point and sum = 100) disappears, so it
 
 Focused Vitest specs while working; at the end `npm run lint:all` and `npm run test` with real
 numbers, compared against `origin/develop` if develop is red. Local commits only, no push, no PR.
+
+## Round 2: compact inline test card
+
+Why: the expanded card was a tall block of three bordered columns stretched to the tallest one, with
+the manual-class warning wrapping into five lines in a narrow column and the percentage on its own line.
+
+What changed (template and CSS only; same behavior, texts, `data-testid`s and i18n keys):
+
+- The three boxed fieldsets are gone. One flat, wrapping flex row (`align-items: flex-start`, no
+  stretching): name, class, weight with its percentage inline, scoring mode. Phones stack it, keeping
+  weight and mode on one line.
+- The manual-class warning is rendered by `test-card` as a full-width one-line callout (same key and
+  condition); `class-methods-selector` still shows it in mode `all`, no longer in `class-only`.
+- "What the student sees" is one line: the radio group legend inline, the three options side by side
+  (`orientation="horizontal"`), wrapping only when the width runs out. It stays a real radio group.
+- Vertical gaps use the smaller spacing token.
+- Spec adapted: `test-card.component.spec.ts` asserted the three `.test-group` fieldsets; it now
+  asserts the flat row and the single named radio group.
+
+Result (first expanded card, same mock, 1100 px): 603 px to 421 px.
