@@ -53,6 +53,7 @@ import {
 import {
   buildDeadTree,
   buildFallenTrunk,
+  buildFire,
   buildWreckedCar,
   disposeSmokeTexture,
   seededRand,
@@ -80,6 +81,7 @@ import type { NpcKind } from '../domain/npc/npc-dialogue';
 import { biomeAccessory, type MentorProp, mentorAvatarConfig } from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
+  ZOMBIE_WRECK,
   ZOMBIE_WRECK_FIRE,
   ZOMBIE_CITY_LOW,
   ZOMBIE_CITY_TALL,
@@ -165,6 +167,11 @@ interface ZombiePatrol {
 interface Disposable {
   dispose(): void;
 }
+
+/** The procedural wreck is 1.25 long: this scale brings it to the 1.9 of the "Broken Car" model. */
+const PROCEDURAL_CAR_SCALE = 1.5;
+/** Wasteland wrecks are drawn about 13% larger than the decor ones (as they were before the model). */
+const WASTELAND_CAR_SCALE = 1.7 / 1.5;
 
 /** Resting intensity of a campfire's light (it flickers around it). */
 const CAMPFIRE_LIGHT = 7;
@@ -1232,6 +1239,66 @@ export class World3dService {
     return wrap;
   }
 
+  /**
+   * Wrecked car of the zombie biome, built from the "Broken Car" model (random heading). Burning
+   * ones carry the shared fire on the roof. If `load` cannot provide the model (it returns
+   * `null`), the procedural wreck takes its place so the biome never loses its cars.
+   *
+   * `owned` receives only what this call creates (the fire, or the whole procedural fallback):
+   * the model's geometry and materials are shared with the asset cache.
+   *
+   * Both the model and the fallback come out at the same size (`scale` 1 = the size of a decor
+   * car, about 1.9 units long), so callers only say how much bigger they want it.
+   */
+  private async buildBrokenCar(
+    load: (model: string) => Promise<THREE.Group | null>,
+    rand: () => number,
+    burning: boolean,
+    withLight: boolean,
+    owned?: Set<Disposable>,
+    scale = 1,
+  ): Promise<THREE.Group> {
+    const car = await load(ZOMBIE_MODELS.brokenCar);
+    if (!car) {
+      const wreck = buildWreckedCar(rand, burning, withLight);
+      wreck.scale.setScalar(PROCEDURAL_CAR_SCALE * scale);
+      if (owned) this.ownZombieTree(owned, wreck);
+      return wreck;
+    }
+    car.rotation.y = rand() * Math.PI * 2;
+    const root = new THREE.Group();
+    root.scale.setScalar(scale);
+    root.add(car);
+    if (burning) {
+      const roof = new THREE.Box3().setFromObject(car).max.y;
+      const fire = buildFire(1.0, withLight, true);
+      fire.position.set(0, roof * 0.8, 0);
+      root.add(fire);
+      if (owned) this.ownZombieTree(owned, fire);
+    }
+    return root;
+  }
+
+  /**
+   * Loads a model, logging a failure once per model and returning `null` instead of throwing.
+   * Models in `failed` (shared with whoever else loads them) are skipped without trying again.
+   */
+  private createSafeLoader(
+    failed = new Set<string>(),
+  ): (model: string) => Promise<THREE.Group | null> {
+    return async model => {
+      if (failed.has(model)) return null;
+      try {
+        return await this.loadModel(model);
+      } catch (err) {
+        if (isAssetLoadCancelled(err)) throw err;
+        failed.add(model);
+        this.logger.warn(`Zombie model skipped: ${model}`, err);
+        return null;
+      }
+    };
+  }
+
   /** Challenge "tower" of the zombie biome: two shipping containers stacked crosswise. */
   private async buildContainerStack(): Promise<THREE.Group> {
     const bottom = await this.loadModel(ZOMBIE_MODELS.containerGreen);
@@ -1981,17 +2048,7 @@ export class World3dService {
 
     // Models that cannot be loaded (network error, 404, damaged file) are skipped, not fatal
     const failed = new Set<string>();
-    const loadSafe = async (model: string): Promise<THREE.Group | null> => {
-      if (failed.has(model)) return null;
-      try {
-        return await this.loadModel(model);
-      } catch (err) {
-        if (isAssetLoadCancelled(err)) throw err;
-        failed.add(model);
-        this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
-        return null;
-      }
-    };
+    const loadSafe = this.createSafeLoader(failed);
 
     /** Places one city block: leaning and/or snapped, with a shadow pool and rubble at its base. */
     const addBlock = async (
@@ -2112,7 +2169,7 @@ export class World3dService {
     loads.forEach((res, i) => {
       if (res.status === 'rejected') {
         failed.add(distinct[i]);
-        this.logger.warn(`Zombie skyline model skipped: ${distinct[i]}`, res.reason);
+        this.logger.warn(`Zombie model skipped: ${distinct[i]}`, res.reason);
       }
     });
     if (aborted()) return release();
@@ -2194,9 +2251,14 @@ export class World3dService {
       if (kind < 0.3) {
         const burn = burning < 7 && rnd() < 0.5;
         if (burn) burning++;
-        prop = buildWreckedCar(rnd, burn, burn && burning <= 2);
-        prop.scale.setScalar(1.7);
-        this.ownZombieTree(owned, prop);
+        prop = await this.buildBrokenCar(
+          loadSafe,
+          rnd,
+          burn,
+          burn && burning <= 2,
+          owned,
+          WASTELAND_CAR_SCALE,
+        );
         if (burn) this.registerCampfire(prop, root);
       } else if (kind < 0.5) {
         prop = rnd() < 0.75 ? buildDeadTree(rnd) : buildFallenTrunk(rnd);
@@ -2770,11 +2832,20 @@ export class World3dService {
     const flames: THREE.Vector3[] = [];
     /** Japan plum trees (world position), to drop cherry petals around them. */
     const japanTrees: { x: number; z: number }[] = [];
+    const loadCarModel = this.createSafeLoader();
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
-      const g = d.model.startsWith('proc:')
-        ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
-        : await this.loadModel(d.model);
+      const g =
+        d.model === ZOMBIE_WRECK || d.model === ZOMBIE_WRECK_FIRE
+          ? await this.buildBrokenCar(
+              loadCarModel,
+              seededRand(this.decorSeed(d)),
+              d.model === ZOMBIE_WRECK_FIRE,
+              false,
+            )
+          : d.model.startsWith('proc:')
+            ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
+            : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);
