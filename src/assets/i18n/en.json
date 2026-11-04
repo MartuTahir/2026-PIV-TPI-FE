@@ -12888,7 +12888,7 @@
       "sections": {
         "users": "Users",
         "whitelist": "Access requests",
-        "parameters": "Course parameters",
+        "parameters": "Parameters",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",
@@ -13194,6 +13194,11 @@
             "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones. The base ones (Easy, Medium and Hard) cannot be deleted because challenges use them to work out the XP; the ones you added can, and all of them sort themselves by the XP they grant.",
             "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
             "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
+          },
+          "systemCatalog": {
+            "title": "System parameters",
+            "step1": "Internal settings of the platform and other services, which no cohort can modify.",
+            "step2": "They are created only from the platform. Each organization can have its own value, except those marked as platform scope."
           }
         },
         "restore": {

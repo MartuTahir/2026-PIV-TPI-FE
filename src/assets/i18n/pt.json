@@ -12888,7 +12888,7 @@
       "sections": {
         "users": "Usuários",
         "whitelist": "Solicitações de acesso",
-        "parameters": "Parâmetros do curso",
+        "parameters": "Parâmetros",
         "legalTerms": "Termos e Condições",
         "providers": "Fornecedores LLM",
         "models": "Modelos LLM",
@@ -13194,6 +13194,11 @@
             "step1": "No PAR-01 e no PAR-02 você pode somar novas dificuldades além das básicas. As básicas (Fácil, Médio e Difícil) não podem ser excluídas porque os desafios as usam para calcular o XP; as que você somou podem, e todas se ordenam sozinhas pelo XP que dão.",
             "step2": "Se uma nova dá menos XP que alguma das básicas, será pedido que você confirme antes de salvar.",
             "step3": "A curva de níveis (PAR-09) pode ter de 1 a 10 níveis. O nível 1 sempre começa em 0 XP e não pode ser excluído nem alterado; o XP dos demais é definido por você, e ao excluir um nível os seguintes são renumerados."
+          },
+          "systemCatalog": {
+            "title": "Parâmetros do sistema",
+            "step1": "Ajustes internos da plataforma e de outros serviços, que nenhuma coorte pode alterar.",
+            "step2": "São criados apenas a partir da plataforma. Cada organização pode ter seu próprio valor, exceto aqueles marcados como de plataforma."
           }
         },
         "restore": {
