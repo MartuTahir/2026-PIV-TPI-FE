@@ -182,6 +182,7 @@ interface Editing extends Pick<
   challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  repositoryContentId?: string;
   difficulty?: Difficulty;
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
   richContentFormat?: 'html' | 'markdown';
@@ -1449,6 +1450,7 @@ export class RoadmapSectionNodesComponent {
       url: resource.url ?? '',
       isMandatory: true,
       contentId: resource.id,
+      repositoryContentId: resource.repository ? resource.id : undefined,
     });
   }
 
@@ -1894,6 +1896,10 @@ export class RoadmapSectionNodesComponent {
       challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      repositoryContentId: this.resources().find(resource => resource.id === node.contentId)
+        ?.repository
+        ? node.contentId
+        : undefined,
       difficulty: node.difficulty,
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,
@@ -1916,17 +1922,21 @@ export class RoadmapSectionNodesComponent {
     this.motorDefaultsRequests.next(undefined);
   }
 
-  /** Defaults of a challenge: its academic history, or the catalogue when it is not the author's. */
+  /**
+   * Defaults of a challenge: its preview, or the catalogue when even that read fails.
+   */
   private defaultsOf(challengeId: string): Observable<MotorChallengeDefaults | null> {
     // Retries and settings live in the academic version, and only its author (or an admin) can
-    // read the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+    // read the history, so a professor editing someone else's node used to get a 403 there
+    // (issue #302). The preview of teaching staff answers for any challenge, so the refusal
+    // never happens; the catalogue keeps covering a preview the Motor still refuses
+    // (archived, unpublished).
     return this.challenges
-      .getChallengeVersions(challengeId, {
+      .getChallengePreview(challengeId, {
         context: skipErrorToast(),
       })
       .pipe(
-        map(versions => challengeDefaultsOf(versions[0])),
+        map(preview => challengeDefaultsOf(preview)),
         catchError(() => this.catalogDefaultsOf(challengeId)),
       );
   }
@@ -1971,11 +1981,19 @@ export class RoadmapSectionNodesComponent {
             { name: challenge.title },
           ),
         );
-        if (published && publishVisible) this.store.updateAvailability(nodeId, true);
-        else this.store.reload();
+        if (published && publishVisible && this.nodeAvailable(nodeId) !== true) {
+          this.store.updateAvailability(nodeId, true);
+        } else {
+          this.store.reload();
+        }
       },
       error: () => this.store.reload(),
     });
+  }
+
+  /** Whether the store already reads the node as available; undefined when it does not know it. */
+  private nodeAvailable(nodeId: string): boolean | undefined {
+    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.available;
   }
 
   private assignCreatedChallenge(unitId: string): void {
@@ -2238,8 +2256,8 @@ export class RoadmapSectionNodesComponent {
     if (e.isNew) {
       if (!r.title.trim()) return;
       this.nodeSaving.set(true);
-      // A rule only comes when the teacher opened the rules tab; without it the node keeps the
-      // default of unlocking after the previous one. An empty rule means "no prerequisites".
+      // A rule only comes when the teacher opened the rules tab; without it the node is created
+      // without prerequisites and opens as soon as it exists. An empty rule means the same.
       if (r.ruleIds === undefined) {
         this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close, failed);
       } else {
@@ -2274,7 +2292,9 @@ export class RoadmapSectionNodesComponent {
         this.store.updateAiUsage(nodeId, usesAi, close, failed);
       };
       const saveRules = (): void => {
-        if (r.ruleIds === undefined) {
+        // A recovery node keeps no rules: the store removes its prerequisites (and every reference
+        // to it) after the edit, so the rule the dialog still holds must not be written back.
+        if (dto.livesPolicy === 'RECOVERY' || r.ruleIds === undefined) {
           saveEffects();
           return;
         }

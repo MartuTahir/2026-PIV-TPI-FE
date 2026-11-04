@@ -8,9 +8,10 @@ export type ProfessorAssignmentRole = 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_O
 
 /**
  * Roles that can be granted when assigning a new professor through the
- * invitation endpoint. GESTOR is excluded because it is the owner role.
+ * invitation endpoint. GESTOR is only offered to who may grant it (see the modal's
+ * `canGrantManager`).
  */
-export type AssignableProfessorRole = 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
+export type AssignableProfessorRole = 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
 /** Payload accepted by the course cohort professor invitation endpoint. */
 export interface InviteProfessorRequest {
@@ -79,5 +80,5 @@ export function toCourseCohortProfessorsPaginatedResponse(
 export interface ProfessorCandidate {
   id: string;
   fullName: string;
-  role: 'teacher' | 'student';
+  role: 'teacher' | 'manager' | 'student';
 }

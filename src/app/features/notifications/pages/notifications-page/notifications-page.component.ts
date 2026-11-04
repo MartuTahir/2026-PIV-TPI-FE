@@ -32,6 +32,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { valueOr } from '../../../../core/http';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -128,6 +129,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
   private readonly tabsRef = viewChild(GenericTabs);
   /** The channels tab, while it is open: its matrix keeps changes until they are saved. */
@@ -145,10 +147,11 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
   protected readonly invitationGuideOpen = signal(false);
   protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
-  protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
+  /** Invitaciones a grupos externos desactivadas para priorizar notificaciones 1:1. */
+  protected readonly hasInvitations = computed(() => false);
 
   /** Pending invitations of a student, for the list and the count on the tab. */
-  readonly invitations = this.invitationsApi.pending(this.isStudent);
+  readonly invitations = this.invitationsApi.pending(this.hasInvitations);
   /** Invitations answered in this visit, hidden at once while the list reloads. */
   private readonly answered = signal<ReadonlySet<string>>(new Set());
   protected readonly pendingInvitations = computed(() =>
@@ -217,7 +220,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   /** The page of notices split by calendar day, newest first. */
   protected readonly dayGroups = computed(() =>
-    groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
+    groupByDay(this.visibleItems(), this.now(), this.i18n.locale(), this.format),
   );
 
   constructor() {

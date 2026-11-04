@@ -27,6 +27,7 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
@@ -148,7 +149,11 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
-const previewLocale = (language: string): string => (language === 'en' ? 'en-US' : 'es-AR');
+const previewLocale = (language: string): string => {
+  if (language === 'en') return 'en-US';
+  if (language === 'pt') return 'pt-BR';
+  return 'es-AR';
+};
 
 /**
  * Translation key of the message shown next to a setting the backend did not save. The error
@@ -690,7 +695,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
-    withCurrent(['es', 'en'], this.draft().language).map(language => ({
+    withCurrent(SUPPORTED_LANGUAGES, this.draft().language).map(language => ({
       value: language,
       label: this.labelOr(`admin.settings.languages.${language}`, language),
     })),

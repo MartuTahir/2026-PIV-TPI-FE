@@ -1,52 +1,70 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericChart,
-  GenericChartPoint,
-  GenericTable,
-  GenericTableColumn,
-  GenericTableRow,
-} from '@2026-p4-fe/ui';
-
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { ProviderTokens } from '../../data-access/systems-aggregate';
 
 const KEY = 'admin.aiConsumption.systems';
 
 /**
- * Tokens of each provider in the period: a bar chart of the total tokens and, as its text
- * alternative, a table with the calls and the input, output and total tokens of every provider.
+ * Tokens of each provider in the period: one row per provider with its calls and its input,
+ * output and total tokens. The bar under the total says how much it is against the busiest
+ * provider, so the chart and the table of before are one thing and nothing is said twice.
  */
 @Component({
   selector: 'app-provider-tokens',
   standalone: true,
-  imports: [GenericChart, GenericTable, TPipe],
+  imports: [HelpHintComponent, TPipe],
   template: `
     <section class="provider-tokens" aria-labelledby="provider-tokens-heading">
-      <h2 id="provider-tokens-heading" class="section-title">
-        {{ 'admin.aiConsumption.systems.providersTitle' | t }}
-      </h2>
-      <div class="layout">
-        <generic-chart
-          type="bar"
-          valueAxis
-          [caption]="'admin.aiConsumption.systems.providersChart' | t"
-          [data]="points()"
-          [valueFormat]="formatNumber"
-          [summaryText]="summary"
-        />
-        <generic-table
-          [columns]="columns()"
-          [rows]="rows()"
-          [searchable]="false"
-          [pageSize]="rows().length"
-          [caption]="'admin.aiConsumption.systems.providersCaption' | t"
-        />
+      <div class="section-head">
+        <h2 id="provider-tokens-heading" class="section-title">
+          {{ 'admin.aiConsumption.systems.providersTitle' | t }}
+        </h2>
+        <app-help-hint [title]="hintTitle()" [steps]="hintSteps()" />
+      </div>
+      <div class="card">
+        <div
+          class="table"
+          role="table"
+          [attr.aria-label]="'admin.aiConsumption.systems.providersCaption' | t"
+        >
+          <div class="row head" role="row">
+            <span role="columnheader">{{ 'admin.aiConsumption.systems.provider' | t }}</span>
+            <span class="num" role="columnheader">
+              {{ 'admin.aiConsumption.systems.calls' | t }}
+            </span>
+            <span class="num" role="columnheader">
+              {{ 'admin.aiConsumption.systems.tokensIn' | t }}
+            </span>
+            <span class="num" role="columnheader">
+              {{ 'admin.aiConsumption.systems.tokensOut' | t }}
+            </span>
+            <span class="num" role="columnheader">
+              {{ 'admin.aiConsumption.systems.tokensTotal' | t }}
+            </span>
+          </div>
+          @for (row of rows(); track row.providerKey) {
+            <div class="row" role="row">
+              <span class="name" role="cell">{{ row.providerKey }}</span>
+              <span class="num" role="cell">{{ row.calls }}</span>
+              <span class="num" role="cell">{{ row.tokensIn }}</span>
+              <span class="num" role="cell">{{ row.tokensOut }}</span>
+              <span class="meter" role="cell">
+                <span class="value">{{ row.tokens }}</span>
+                <span class="bar" aria-hidden="true">
+                  <span class="fill" [style.inline-size.%]="row.share"></span>
+                </span>
+              </span>
+            </div>
+          }
+        </div>
       </div>
     </section>
   `,
-  styleUrl: './provider-tokens.component.css',
+  styleUrls: ['../systems-rows.css', './provider-tokens.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProviderTokensComponent {
@@ -54,35 +72,28 @@ export class ProviderTokensComponent {
   readonly providers = input.required<readonly ProviderTokens[]>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
-  protected readonly points = computed<GenericChartPoint[]>(() =>
-    this.providers().map(provider => ({ label: provider.providerKey, value: provider.tokens })),
-  );
-
-  protected readonly columns = computed<GenericTableColumn[]>(() => {
+  protected readonly hintTitle = computed(() => {
     this.i18n.lang();
-    return [
-      { key: 'providerKey', header: this.i18n.t(`${KEY}.provider`) },
-      { key: 'calls', header: this.i18n.t(`${KEY}.calls`), align: 'right' },
-      { key: 'tokensIn', header: this.i18n.t(`${KEY}.tokensIn`), align: 'right' },
-      { key: 'tokensOut', header: this.i18n.t(`${KEY}.tokensOut`), align: 'right' },
-      { key: 'tokens', header: this.i18n.t(`${KEY}.tokensTotal`), align: 'right' },
-    ];
+    return this.i18n.t(`${KEY}.providersTitle`);
   });
 
-  protected readonly rows = computed<GenericTableRow[]>(() =>
-    this.providers().map(provider => ({
+  protected readonly hintSteps = computed(() => {
+    this.i18n.lang();
+    return [1, 2].map(step => this.i18n.t(`${KEY}.hints.providers.step${step}`));
+  });
+
+  protected readonly rows = computed(() => {
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
+    const top = Math.max(1, ...this.providers().map(provider => provider.tokens));
+    return this.providers().map(provider => ({
       providerKey: provider.providerKey,
-      calls: this.formatNumber(provider.calls),
-      tokensIn: this.formatNumber(provider.tokensIn),
-      tokensOut: this.formatNumber(provider.tokensOut),
-      tokens: this.formatNumber(provider.tokens),
-    })),
-  );
-
-  protected readonly formatNumber = (value: number): string =>
-    new Intl.NumberFormat(this.i18n.locale()).format(value);
-
-  protected readonly summary = (count: number, max: string): string =>
-    this.i18n.t(`${KEY}.chartSummary`, { count, max });
+      calls: format.format(provider.calls),
+      tokensIn: format.format(provider.tokensIn),
+      tokensOut: format.format(provider.tokensOut),
+      tokens: format.format(provider.tokens),
+      share: Math.round((provider.tokens / top) * 100),
+    }));
+  });
 }

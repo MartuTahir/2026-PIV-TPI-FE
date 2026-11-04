@@ -103,6 +103,12 @@ export class ChallengeIntroPageComponent {
   readonly nodeType = input<string>();
   readonly sectionId = input<string>();
   readonly livesPolicy = input<string>();
+  /** Node overrides of the challenge settings; absent means the challenge's own value. */
+  readonly nodeAllowedRetries = input<string>();
+  readonly nodeTimeLimitMinutes = input<string>();
+  readonly nodeUsesAi = input<string>();
+  readonly nodeAiRoles = input<string>();
+  readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
 
@@ -148,22 +154,36 @@ export class ChallengeIntroPageComponent {
     () => this.ownChallenge()?.attemptsUsed ?? this.ownChallenge()?.attempts.length ?? 0,
   );
 
+  /** Free attempts: the node override, or the challenge's own value when it sets none. */
+  readonly effectiveRetries = computed<number | null>(() => {
+    const override = countOrNull(this.nodeAllowedRetries());
+    return override ?? this.data()?.retries ?? null;
+  });
+
   /** Whether an attempt of this challenge is still running, so the button resumes it. */
   readonly running = computed(
     () =>
       this.ownChallenge()?.attempts.some(attempt => RUNNING_STATUSES.has(attempt.status)) ?? false,
   );
 
-  /** No attempt left: the Motor would refuse it, so the screen says it before trying. */
+  /**
+   * No attempt left. That hard limit exists only for an exam, which never risks a life and cannot
+   * pay for one: a normal attempt past its free ones is always admitted and stakes a life.
+   */
   readonly exhausted = computed(() => {
-    const retries = this.data()?.retries;
+    if (!this.isExam()) return false;
+    const retries = this.effectiveRetries();
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
-    if (!this.historyReady() || this.running() || retries === null || retries === undefined) {
-      return false;
+    if (!this.historyReady() || this.running() || retries === null) return false;
+    // The node override is the truth for this node: the challenge gradebook counts the challenge,
+    // not the node, so its attemptsLeft can still be positive when this node is already spent.
+    if (countOrNull(this.nodeAllowedRetries()) !== null) {
+      return this.attemptsUsed() >= retries + 1;
     }
     const left = this.ownChallenge()?.attemptsLeft;
     if (left !== null && left !== undefined) return left <= 0;
-    return this.attemptsUsed() >= retries;
+    // An exam never pays with a life, so it keeps one attempt per retry plus the first one.
+    return this.attemptsUsed() >= retries + 1;
   });
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
@@ -205,8 +225,35 @@ export class ChallengeIntroPageComponent {
   });
 
   readonly difficultyLabel = computed(() => {
-    const difficulty = this.data()?.difficulty;
-    return difficulty ? this.i18n.t('challengePreview.difficulty.' + difficulty) : '';
+    const difficulty = this.nodeDifficulty()?.trim() ?? this.data()?.difficulty;
+    if (!difficulty) return '';
+    const key = 'challengePreview.difficulty.' + catalogDifficultyOf(difficulty);
+    // A custom PAR-01 key has no dictionary entry: show it as saved instead of a missing label.
+    return this.i18n.has(key) ? this.i18n.t(key) : difficulty;
+  });
+
+  /** Items the node allows, or the challenge's own value when the node sets no override. */
+  readonly itemsAllowed = computed(() => {
+    const effects = nodeItemEffects(this.itemEffects());
+    const override =
+      effects.allowedItemEffects === undefined ? null : effects.allowedItemEffects.length > 0;
+    return override ?? this.data()?.itemsAllowed === true;
+  });
+
+  /** Whether the attempt can use the AI assistants, under the same node/challenge precedence. */
+  readonly llmAllowed = computed(() => {
+    const override = triState(this.nodeUsesAi());
+    if (override === false) return false;
+    const roles = rolesOrNull(this.nodeAiRoles());
+    if (roles?.length === 0) return false;
+    if (override === true) return true;
+    return this.data()?.llmAllowed === true;
+  });
+
+  /** Time limit the node overrides, or the challenge's own one. */
+  private readonly effectiveTimeLimitMinutes = computed<number | null>(() => {
+    const override = countOrNull(this.nodeTimeLimitMinutes());
+    return override ?? this.data()?.timeLimitMinutes ?? null;
   });
 
   /** The rules that decide how the attempt goes, only the ones the challenge defines. */
@@ -219,16 +266,25 @@ export class ChallengeIntroPageComponent {
     const facts: IntroFact[] = [];
     facts.push({
       key: 'attempts',
-      label: t('facts.attempts'),
-      value: this.attemptsValue(intro.retries, t),
+      // A recovery node is about lives, and an exam counts every attempt: only a normal challenge
+      // says how many attempts do not consume a life.
+      label: t(
+        this.livesPolicy() === 'RECOVERY'
+          ? 'facts.lives'
+          : this.isExam()
+            ? 'facts.attempts'
+            : 'facts.freeAttempts',
+      ),
+      value: this.attemptsValue(t),
     });
+    const minutes = this.effectiveTimeLimitMinutes();
     facts.push({
       key: 'time',
       label: t('facts.time'),
       value:
-        intro.timeLimitMinutes === null
+        minutes === null || minutes === 0
           ? t('facts.noTimeLimit')
-          : t('facts.minutes', { minutes: intro.timeLimitMinutes }),
+          : t('facts.minutes', { minutes }),
     });
     if (intro.approvalThreshold !== null) {
       facts.push({
@@ -310,19 +366,29 @@ export class ChallengeIntroPageComponent {
   }
 
   /**
-   * Attempts in words: unlimited, used of total once the history is read, or only the total while
-   * it is not, so the screen never claims «0 used» it does not know.
-   * @param retries attempts the challenge allows, or null when unlimited
+   * Attempts in words. A normal challenge shows how many of its attempts do not consume a life;
+   * an exam keeps a hard total and never pays with a life.
    * @param t translator of the introduction keys
    * @returns the attempts fact value
    */
-  private attemptsValue(
-    retries: number | null,
-    t: (key: string, params?: I18nParams) => string,
-  ): string {
-    if (retries === null) return t('facts.unlimited');
-    if (!this.historyReady()) return t('facts.attemptsTotal', { total: retries });
-    return t('facts.attemptsOf', { used: this.attemptsUsed(), total: retries });
+  private attemptsValue(t: (key: string, params?: I18nParams) => string): string {
+    // A recovery node is offered only without lives and gives one back: its budget is not the
+    // normal free/paid series, so the normal attempt copy would be the opposite of its policy.
+    if (this.livesPolicy() === 'RECOVERY') return t('facts.recoveryAttempts');
+    const free = this.effectiveRetries();
+    if (free === null) return t('facts.unlimited');
+    if (this.isExam()) {
+      const total = free + 1;
+      return this.historyReady()
+        ? t('facts.attemptsOf', { used: this.attemptsUsed(), total })
+        : t('facts.attemptsTotal', { total });
+    }
+    if (free === 0) return t('facts.attemptsFreeNone');
+    if (!this.historyReady()) return t('facts.attemptsFreeTotal', { total: free });
+    const used = this.attemptsUsed();
+    return used < free
+      ? t('facts.attemptsFreeOf', { used, total: free })
+      : t('facts.attemptsFreeUsed');
   }
 
   retry(): void {
@@ -334,6 +400,38 @@ export class ChallengeIntroPageComponent {
     if (Number.isNaN(date.getTime())) return value;
     return this.regionalFormat.dateTime(date);
   }
+}
+
+/** A query-param count: blank or missing means no override, and zero is a real value. */
+function countOrNull(value: string | undefined): number | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+/** A query-param tri-state: missing is no override; `false` is a real override. */
+function triState(value: string | undefined): boolean | null {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return null;
+}
+
+/** Node assistants: missing means inherit; empty means none. */
+function rolesOrNull(value: string | undefined): string[] | null {
+  if (value === undefined) return null;
+  return value
+    .split(',')
+    .map(role => role.trim())
+    .filter(Boolean);
+}
+
+/** The roadmap's front difficulty keys translated to the catalog keys the intro labels use. */
+function catalogDifficultyOf(value: string): string {
+  const key = value.trim().toUpperCase();
+  if (key === 'EASY') return 'BASIC';
+  if (key === 'HARD') return 'ADVANCED';
+  return key;
 }
 
 /**

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { LoggerService } from '../../../core/logger/logger.service';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import type { AvatarBuild } from './avatar-modular.service';
 import { JAPAN_KIT } from '../domain/world-gen/japan-kit';
 import type { Avatar } from '../domain/world-gen/world-gen';
@@ -1398,6 +1399,6 @@ export class DungeonShop3dService {
       }
     });
 
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
   }
 }

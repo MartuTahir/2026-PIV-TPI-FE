@@ -99,6 +99,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'COURSE',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -109,6 +110,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -119,6 +121,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -130,6 +133,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'COURSE',
     sourceTeam: 'Tema 08 (Banco)',
   },
   {
@@ -140,6 +144,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'SECURITY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 01 (Usuarios)',
   },
 ];

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { releaseRenderer } from '../../../../../core/three/release-renderer';
+
 import type { RankingPodiumListRow, RankingPodiumStageStep } from '../ranking-podium-3d.models';
 import { CLEARING_TOP } from './environment/clearing';
 import { CameraRig, CAMERA_FOV } from './camera-rig';
@@ -48,7 +50,6 @@ export interface PodiumSceneContent {
   texts: PodiumStageTexts & {
     title: string;
     board: string;
-    you: string;
     cutP90: string;
     cutP10: string;
     level: string;
@@ -228,7 +229,6 @@ export class PodiumScene {
       title: content.texts.board,
       xp: content.texts.xp,
       score: content.texts.score,
-      you: content.texts.you,
       cutP90: content.texts.cutP90,
       cutP10: content.texts.cutP10,
       level: content.texts.level,
@@ -409,8 +409,7 @@ export class PodiumScene {
     for (const tier of ['gold', 'silver', 'bronze'] as const) this.releaseAvatar(tier);
     this.environment.dispose();
     disposeObject(this.scene);
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    releaseRenderer(this.renderer);
     this.canvas.remove();
   }
 

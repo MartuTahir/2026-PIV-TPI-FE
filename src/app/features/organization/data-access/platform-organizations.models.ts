@@ -48,6 +48,8 @@ export interface CreatePlatformOrganizationRequest {
   readonly displayName?: string;
   /** Storage key of a logo already uploaded with a presigned url. */
   readonly logoKey?: string;
+  /** Default accent as `#rrggbb`; without it the organization uses the theme's own. */
+  readonly primaryColor?: string;
 }
 
 /** Presigned upload target returned by users-service for an organization logo PUT. */
