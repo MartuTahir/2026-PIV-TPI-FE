@@ -10716,21 +10716,6 @@
         }
       },
       "createThreshold": "New threshold",
-      "new": "New",
-      "newItem": {
-        "title": "New",
-        "subtitle": "Choose what you want to create.",
-        "question": "What do you want to create?",
-        "close": "Close",
-        "alert": {
-          "title": "New alert",
-          "description": "A notice for the students of a course, with no threshold behind it."
-        },
-        "threshold": {
-          "title": "New threshold",
-          "description": "The acceptable range of an indicator; outside it, an alert is raised."
-        }
-      },
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {
         "create": "New alert",

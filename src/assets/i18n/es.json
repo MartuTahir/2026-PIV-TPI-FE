@@ -10716,21 +10716,6 @@
         }
       },
       "createThreshold": "Nuevo umbral",
-      "new": "Nuevo",
-      "newItem": {
-        "title": "Nuevo",
-        "subtitle": "Elige qué quieres crear.",
-        "question": "¿Qué quieres crear?",
-        "close": "Cerrar",
-        "alert": {
-          "title": "Nueva alerta",
-          "description": "Un aviso para alumnos de un curso, sin umbral de por medio."
-        },
-        "threshold": {
-          "title": "Nuevo umbral",
-          "description": "El rango aceptable de un indicador; si se sale, se dispara una alerta."
-        }
-      },
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",
