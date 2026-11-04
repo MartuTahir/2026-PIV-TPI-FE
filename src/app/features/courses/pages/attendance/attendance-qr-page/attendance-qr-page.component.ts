@@ -274,6 +274,7 @@ interface PollKey {
                               <generic-button
                                 variant="secondary"
                                 size="sm"
+                                [disabled]="resolving().has(alert.id)"
                                 (click)="resolve(alert, 'CONFIRM_PRESENT')"
                               >
                                 {{ 'courses.attendance.qr.alerts.confirmPresent' | t }}
@@ -283,6 +284,7 @@ interface PollKey {
                                   variant="ghost"
                                   size="sm"
                                   [destructive]="true"
+                                  [disabled]="resolving().has(alert.id)"
                                   (click)="resolve(alert, 'SET_ABSENT', target.id)"
                                 >
                                   @if (alertTargets(alert).length > 1) {
@@ -643,6 +645,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   }>();
   /** Alerts reviewed by the professor, hidden until the next poll agrees. */
   private readonly resolvedAlerts = signal<ReadonlySet<string>>(new Set());
+  /** Alerts whose review is in flight: a second click must not send it again. */
+  protected readonly resolving = signal<ReadonlySet<string>>(new Set());
   /** Counts the professor's confirmed actions, to tell which live responses are older than them. */
   private actionCount = 0;
 
@@ -882,15 +886,22 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     studentId?: string,
   ): void {
     const classId = this.classId();
-    if (!classId) return;
+    if (!classId || this.resolving().has(alert.id)) return;
+    this.resolving.update(current => new Set([...current, alert.id]));
+    const release = (): void =>
+      this.resolving.update(current => new Set([...current].filter(id => id !== alert.id)));
     this.service.resolveAlert(classId, alert.id, action, studentId).subscribe({
       next: () => {
+        release();
         this.actionCount++;
         this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
         this.resolvedAlerts.update(current => new Set([...current, alert.id]));
         if (action === 'SET_ABSENT') this.refreshLive();
       },
-      error: (error: unknown) => this.showError(error),
+      error: (error: unknown) => {
+        release();
+        this.showError(error);
+      },
     });
   }
 

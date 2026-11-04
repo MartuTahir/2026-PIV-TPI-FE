@@ -416,6 +416,29 @@ describe('AttendanceQrPageComponent', () => {
     });
   });
 
+  it('sends the review of an alert once even if the button is pressed twice', async () => {
+    const pending = new Subject<void>();
+    resolveAlert.mockReturnValueOnce(pending);
+    create();
+    await advance(0);
+    fixture.detectChanges();
+    openAlerts();
+
+    const confirm = button('Confirmar presente');
+    confirm.click();
+    fixture.detectChanges();
+    expect(button('Confirmar presente').hasAttribute('disabled')).toBe(true);
+    button('Confirmar presente').click();
+    fixture.detectChanges();
+
+    expect(resolveAlert).toHaveBeenCalledTimes(1);
+
+    pending.next();
+    pending.complete();
+    fixture.detectChanges();
+    expect(text()).not.toContain('Red externa');
+  });
+
   it('reviews an alert and takes it off the list', async () => {
     create();
     await advance(0);
