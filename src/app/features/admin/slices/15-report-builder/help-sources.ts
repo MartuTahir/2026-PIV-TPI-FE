@@ -61,6 +61,6 @@ export const REPORT_BUILDER_HELP_SOURCES: Readonly<
   surveyMetrics: [
     `${ENGINE}/SurveyQueryStrategy.java (L36-60)`,
     `${ENGINE}/MetricRules.java (L106-107, L122-125)`,
-    'drafted from the code above and shown to the person on screen; pending the approval of Joaquín Cortez (Group 06, Backoffice)',
+    'drafted from the code above and shown to the person on screen; approved by Joaquín Cortez (Group 06, Backoffice), 2026-11-04',
   ],
 };
