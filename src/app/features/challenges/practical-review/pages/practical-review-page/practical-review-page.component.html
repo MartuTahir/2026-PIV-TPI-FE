@@ -82,12 +82,17 @@
                 </generic-callout>
               }
               <div class="tab-actions">
+                @if (hasReview()) {
+                  <generic-button variant="primary" (click)="selectTab('review')">
+                    {{ 'practicalReview.tabs.openTechnical' | t }}
+                  </generic-button>
+                }
                 @if (hasDelivery()) {
                   <generic-button variant="primary" (click)="selectTab('technical')">
                     {{
                       (isTeacher
                         ? 'practicalReview.teacher.openDelivery'
-                        : 'practicalReview.tabs.openTechnical'
+                        : 'practicalReview.tabs.openSubmission'
                       ) | t
                     }}
                   </generic-button>
@@ -322,6 +327,19 @@
                 }
               </div>
             </div>
+            @if (current()?.experience === 0) {
+              <div class="summary-resource">
+                <span class="summary-resource-icon" aria-hidden="true">
+                  <generic-icon name="star" [size]="22" />
+                </span>
+                <div>
+                  <span class="summary-resource-label">
+                    {{ 'attemptResult.reward.xpLabel' | t }}
+                  </span>
+                  <span>{{ 'attemptResult.reward.xp.none' | t }}</span>
+                </div>
+              </div>
+            }
           </section>
           <section
             class="summary-items"
@@ -355,22 +373,24 @@
             }
           </section>
         </div>
-        <app-result-summary
-          [barOnly]="true"
-          [textAnimationActive]="activeTab() === 'summary'"
-          [textAnimationKey]="attemptId()"
-          [breakdown]="breakdown()"
-          [verdict]="current()?.verdict ?? null"
-          [score]="current()?.score ?? null"
-          [maxScore]="maxScore()"
-          [experience]="current()?.experience ?? null"
-          [maxExperience]="current()?.maxExperience ?? null"
-          [experienceBreakdown]="current()?.experienceBreakdown ?? null"
-          [selectedCriterionId]="selectedCriterionId()"
-          [activeCriterionId]="activeCriterionId()"
-          [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
-          (criterionSelected)="navigateToReview()"
-        />
+        @if (current()?.experience !== 0) {
+          <app-result-summary
+            [barOnly]="true"
+            [textAnimationActive]="activeTab() === 'summary'"
+            [textAnimationKey]="attemptId()"
+            [breakdown]="breakdown()"
+            [verdict]="current()?.verdict ?? null"
+            [score]="current()?.score ?? null"
+            [maxScore]="maxScore()"
+            [experience]="current()?.experience ?? null"
+            [maxExperience]="current()?.maxExperience ?? null"
+            [experienceBreakdown]="current()?.experienceBreakdown ?? null"
+            [selectedCriterionId]="selectedCriterionId()"
+            [activeCriterionId]="activeCriterionId()"
+            [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
+            (criterionSelected)="navigateToReview()"
+          />
+        }
       </div>
     </generic-card>
   </ng-template>

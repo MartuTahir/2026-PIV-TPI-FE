@@ -790,6 +790,7 @@
       },
       "openReview": "Read feedback",
       "openTechnical": "View review",
+      "openSubmission": "View your submission",
       "markNotice": "A teacher mark is available",
       "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
       "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",

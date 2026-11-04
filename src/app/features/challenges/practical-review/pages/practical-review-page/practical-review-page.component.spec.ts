@@ -748,6 +748,35 @@ describe('PracticalReviewPageComponent', () => {
     expect(card?.querySelector('.summary-action-hint')).toBeNull();
   });
 
+  it('routes the summary review and delivery buttons to their matching tabs', async () => {
+    await openReady();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const select = vi.spyOn(fixture.componentInstance, 'selectTab').mockReturnValue(undefined);
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.tab-actions button',
+      ),
+    );
+    expect(buttons).toHaveLength(2);
+    buttons[0].click();
+    buttons[1].click();
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['review', 'technical']);
+  });
+
+  it('shows the theoretical no-XP message when no XP was awarded', async () => {
+    await openReady([], review({ experience: 0 }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.summary-card');
+    expect(card?.textContent).toContain('attemptResult.reward.xp.none');
+    expect(card?.querySelector('app-result-summary')).toBeNull();
+  });
+
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(review());

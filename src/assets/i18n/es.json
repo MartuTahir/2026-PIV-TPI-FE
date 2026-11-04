@@ -790,6 +790,7 @@
       },
       "openReview": "Ver devolución",
       "openTechnical": "Ver revisión",
+      "openSubmission": "Ver tu entrega",
       "markNotice": "Hay una marca docente para consultar",
       "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
       "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",

@@ -399,6 +399,7 @@ export class PracticalReviewPageComponent {
     return this.current()?.submittedAt ? TEACHER_PANELS : TEACHER_PANELS_WITHOUT_DELIVERY;
   });
   readonly hasDelivery = computed(() => this.panels().some(panel => panel.id === 'technical'));
+  readonly hasReview = computed(() => this.panels().some(panel => panel.id === 'review'));
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return this.panels().map(panel => ({ id: panel.id, label: this.i18n.t(panel.titleKey) }));

@@ -202,6 +202,13 @@ const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
 const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
 app.use((req, res, next) => {
+  if (
+    process.env.PRACTICAL_REVIEW_MOCK === '1' &&
+    /^\/api\/practical-challenge\/attempts\/attempt-review-demo(?:-[^/]+)?\/inline(?:\/result)?$/.test(
+      req.path,
+    )
+  )
+    return next();
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();

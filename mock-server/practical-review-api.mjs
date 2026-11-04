@@ -15,6 +15,32 @@ const STUDENT_ID = 'student-review-demo';
 const CORRECTION_ID = 'correction-review-demo';
 const SUBMITTED_AT = '2026-10-20T14:30:00.000Z';
 
+// Distinct ids keep the mock challenge metadata consistent with each preview attempt.
+const modalities = {
+  algorithms: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'Algoritmos con pruebas automáticas'],
+  refactoring: ['REFACTORING', 'Refactorización'],
+  hackathon: ['TIMED_HACKATHON', 'Hackatón con tiempo'],
+  architecture: ['ARCHITECTURE_AND_MICROSERVICES_MODELING', 'Arquitectura y microservicios'],
+  completion: ['CODE_COMPLETION', 'Completar código'],
+  'completion-zero': ['CODE_COMPLETION', 'Completar código · sin XP'],
+  bugs: ['BUG_HUNTING', 'Encontrar errores'],
+  bugfix: ['BUG_FIXING', 'Corregir errores'],
+  peer: ['VIRTUAL_PEER_CODE_REVIEW', 'Revisión entre pares'],
+  sokoban: ['SOKOBAN_CODE_GATES', 'Sokoban con código'],
+  sql: ['SQL_QUERY', 'Consulta SQL'],
+};
+const modalityOf = id =>
+  modalities[
+    String(id ?? '')
+      .replace(/^attempt-review-demo-/, '')
+      .replace(/^challenge-review-demo-/, '')
+  ];
+const challengeIdFor = attemptId =>
+  modalityOf(attemptId)
+    ? `challenge-review-demo-${attemptId.replace(/^attempt-review-demo-/, '')}`
+    : CHALLENGE_ID;
+const isInlineModality = id => ['CODE_COMPLETION', 'BUG_HUNTING'].includes(modalityOf(id)?.[0]);
+
 const aiEvaluationFor = attemptId => ({
   attempt_id: attemptId,
   course_cohort_id: COURSE_ID,
@@ -106,6 +132,14 @@ const criteria = [
 ];
 
 const scenarios = {
+  'completion-zero': {
+    score: 0,
+    verdict: 'FAILED',
+    experience: 0,
+    baseRowExperience: [0, 0, 0],
+    criteriaScores: [0, 0, 0],
+    modifiers: [],
+  },
   'passed-streak': {
     score: 83,
     verdict: 'PASSED',
@@ -175,6 +209,14 @@ function scenarioFor(attemptId) {
   return scenarios[name] ?? scenarios['passed-boost-80'];
 }
 
+function attemptFromRequest(req) {
+  return (
+    /attempts\/(attempt-review-demo(?:-[a-z0-9-]+)?)\//.exec(
+      String(req.headers.referer ?? ''),
+    )?.[1] ?? ATTEMPT_ID
+  );
+}
+
 /** A deduction of one life in the student's ledger, kept with the attempt that cost it. */
 const lifeDeduction = (attemptId, livesAfter, createdAt) => ({
   id: `lives-${attemptId}`,
@@ -213,7 +255,7 @@ const resultFor = attemptId => {
   });
   return {
     attempt_id: attemptId,
-    challenge_id: CHALLENGE_ID,
+    challenge_id: challengeIdFor(attemptId),
     course_id: COURSE_ID,
     student_id: STUDENT_ID,
     attempt_number: 2,
@@ -316,26 +358,27 @@ export function registerPracticalReviewMock(app, { requireSession }) {
     const result = resultFor(attemptId);
     res.json({
       attempt_id: attemptId,
-      challenge_id: CHALLENGE_ID,
+      challenge_id: challengeIdFor(attemptId),
       correction_id: CORRECTION_ID,
-      feedback_state: 'AVAILABLE',
+      feedback_state: isInlineModality(attemptId) ? 'NO_HISTORICAL_REFERENCE' : 'AVAILABLE',
       result,
-      correction,
+      correction: isInlineModality(attemptId) ? null : correction,
     });
   });
 
   app.get(`${ENGINE}/attempts/me`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
-    const scenario = scenarioFor(req.query.attemptId ?? ATTEMPT_ID);
+    const attemptId = req.query.attemptId ?? attemptFromRequest(req);
+    const scenario = scenarioFor(attemptId);
     res.json({
       content: [
         {
-          challenge_id: CHALLENGE_ID,
+          challenge_id: challengeIdFor(attemptId),
           course_id: COURSE_ID,
-          title: 'Desafío práctico · Colecciones',
+          title: modalityOf(attemptId)?.[1] ?? 'Desafío práctico · Colecciones',
           type: 'PRACTICAL',
           detail: {
-            attempt_id: req.query.attemptId ?? ATTEMPT_ID,
+            attempt_id: attemptId,
             attempt_number: 2,
             status: 'COMPLETED',
             score: scenario.score,
@@ -356,7 +399,7 @@ export function registerPracticalReviewMock(app, { requireSession }) {
   // Accounting's ledger, not the Motor prediction, confirms which item charges were spent.
   app.get(`${ACCOUNTING}/courses/:courseId/accounts/me/items-movements`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
-    const content = Object.entries(scenarios).flatMap(([name]) => {
+    const content = [...Object.keys(scenarios), ...Object.keys(modalities)].flatMap(name => {
       const attemptId = `${ATTEMPT_ID}-${name}`;
       return resultFor(attemptId).reserved_items.map((item, index) => ({
         id: `${attemptId}-movement-${index}`,
@@ -396,10 +439,11 @@ export function registerPracticalReviewMock(app, { requireSession }) {
 
   app.get(`${ENGINE}/courses/:courseId/progress`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
+    const attemptId = attemptFromRequest(req);
     res.json({
       content: [
         {
-          challenge_id: CHALLENGE_ID,
+          challenge_id: challengeIdFor(attemptId),
           attempts_used: 2,
           attempts_left: 1,
           counted_score: 83,
@@ -412,12 +456,75 @@ export function registerPracticalReviewMock(app, { requireSession }) {
 
   app.get(`${PRACTICAL}/challenges/:challengeId`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
+    const modality = modalityOf(req.params.challengeId);
     res.json({
       id: req.params.challengeId,
-      title: 'Desafío práctico · Colecciones',
-      type: 'PRACTICAL',
-      language: 'JAVA',
+      title: modality?.[1] ?? 'Desafío práctico · Colecciones',
+      type: modality?.[0] ?? 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      language: modality?.[0] === 'SQL_QUERY' ? 'SQL' : 'JAVA',
       description: 'Revisá una colección de valores y devolvé el resultado ordenado.',
+    });
+  });
+
+  app.get(`${PRACTICAL}/attempts/:attemptId/inline/result`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const type = modalityOf(req.params.attemptId)?.[0];
+    res.json({
+      attempt_id: req.params.attemptId,
+      status: 'GRADED',
+      quality: 75,
+      items:
+        type === 'SQL_QUERY'
+          ? [
+              {
+                item_id: 'visible',
+                correct: true,
+                feedback: {
+                  verdict: 'MATCH',
+                  expected: {
+                    columns: ['nombre'],
+                    rows: [['Ana']],
+                    total_rows: 1,
+                    truncated: false,
+                  },
+                  actual: { columns: ['nombre'], rows: [['Ana']], total_rows: 1, truncated: false },
+                },
+              },
+            ]
+          : [{ item_id: type === 'BUG_HUNTING' ? 'bugs' : 'condicion', correct: true }],
+    });
+  });
+
+  app.get(`${PRACTICAL}/attempts/:attemptId/inline`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const attemptId = req.params.attemptId;
+    const type = modalityOf(attemptId)?.[0] ?? 'CODE_COMPLETION';
+    res.json({
+      attempt_id: attemptId,
+      challenge_id: challengeIdFor(attemptId),
+      challenge_type: type,
+      title: modalityOf(attemptId)?.[1] ?? 'Ejercicio',
+      statement: 'Revisá la solución entregada.',
+      source: 'if ([[1]]) { return true; }',
+      line_count: 1,
+      blanks: [],
+      answer:
+        type === 'SQL_QUERY'
+          ? { sql: 'SELECT nombre FROM estudiantes;' }
+          : { blanks: { condicion: 'x > 0' }, bug_ranges: [{ from: 1, to: 1 }] },
+      revision: 1,
+      status: 'SUBMITTED',
+      submitted_at: SUBMITTED_AT,
+    });
+  });
+
+  app.get(`${PRACTICAL}/attempts/:attemptId`, (req, res, next) => {
+    if (!isInlineModality(req.params.attemptId)) return next();
+    if (!requireMockSession(req, res, requireSession)) return;
+    res.json({
+      id: req.params.attemptId,
+      practical_challenge_id: challengeIdFor(req.params.attemptId),
+      resolution_mode: 'INLINE',
     });
   });
 
@@ -440,7 +547,7 @@ export function registerPracticalReviewMock(app, { requireSession }) {
     if (!requireMockSession(req, res, requireSession)) return;
     res.json({
       attempt_id: req.params.attemptId,
-      challenge_id: CHALLENGE_ID,
+      challenge_id: challengeIdFor(req.params.attemptId),
       submitted_sha: 'd'.repeat(40),
       created_at: '2026-10-20T13:45:00.000Z',
       submitted_at: SUBMITTED_AT,
