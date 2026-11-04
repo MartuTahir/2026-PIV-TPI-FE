@@ -2136,7 +2136,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         });
         this.challengePoolStore.reload();
       },
-      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing')),
+      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeLookupFailed')),
     });
   }
 

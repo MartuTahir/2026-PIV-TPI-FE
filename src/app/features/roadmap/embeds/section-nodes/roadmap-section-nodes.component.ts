@@ -1963,7 +1963,8 @@ export class RoadmapSectionNodesComponent {
     challengeId: string,
     publishVisible: boolean | undefined,
   ): void {
-    this.challenges.findChallenge(challengeId).subscribe({
+    // Quiet: a failed lookup is told below, once
+    this.challenges.findChallenge(challengeId, { context: skipErrorToast() }).subscribe({
       next: challenge => {
         if (!challenge || challenge.status === 'ARCHIVED') {
           this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
@@ -1982,7 +1983,10 @@ export class RoadmapSectionNodesComponent {
           this.store.reload();
         }
       },
-      error: () => this.store.reload(),
+      error: () => {
+        this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeLookupFailed'));
+        this.store.reload();
+      },
     });
   }
 
@@ -2003,7 +2007,7 @@ export class RoadmapSectionNodesComponent {
     }
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-    // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
+    // Quiet: a challenge that does not exist and a lookup that failed are each told below, once.
     const quiet = { context: skipErrorToast() };
     this.challenges.findChallenge(created.challengeId, quiet).subscribe({
       next: challenge => {
@@ -2089,7 +2093,7 @@ export class RoadmapSectionNodesComponent {
         // The new challenge decides the retries an empty field inherits.
         this.loadRetriesFromMotor(challenge.id);
       },
-      error: missing,
+      error: () => this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeLookupFailed')),
     });
   }
 

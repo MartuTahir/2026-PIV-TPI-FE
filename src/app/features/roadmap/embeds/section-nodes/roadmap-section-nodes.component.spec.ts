@@ -2963,7 +2963,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expectMissingToast(errorToast);
     });
 
-    it('tells so when the catalogue read fails, once: the read raises no toast of its own', () => {
+    it('says it could not read it when the catalogue read fails, once: no toast of its own', () => {
       const section = handBack('PUBLISHED');
       const read = vi
         .spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges')
@@ -2972,7 +2972,11 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       mount(section.name);
 
-      expectMissingToast(errorToast);
+      // a failed read is not "it does not exist": it says it could not be read, once
+      const failed = spanishI18n().t('roadmapNodes.createdChallengeLookupFailed');
+      expect(errorToast).toHaveBeenCalledTimes(1);
+      expect(errorToast.mock.calls[0][0]).toBe(failed);
+      expect(failed).not.toBe(CREATED_MISSING());
       const options = read.mock.calls[0][1];
       expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });

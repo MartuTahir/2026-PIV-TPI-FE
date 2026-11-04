@@ -773,6 +773,42 @@ describe('ChallengesService · findChallenge', () => {
     identity.flush({}, { status: 404, statusText: 'Not Found' });
   });
 
+  it('falls back to the newest version, not the first, when the identity points to none', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('old').subscribe(result => (found = result));
+
+    expectList().flush(page([]));
+    httpTesting
+      .expectOne(`${LIST}/old`)
+      .flush({ id: 'old', status: 'PUBLISHED', current_version: 9, type: 'THEORETICAL' });
+    httpTesting.expectOne(`${LIST}/old/versiones`).flush([
+      { id: 'v1', version_number: 1, title: 'First name', difficulty: 'EASY' },
+      { id: 'v3', version_number: 3, title: 'Newest name', difficulty: 'ADVANCED' },
+      { id: 'v2', version_number: 2, title: 'Middle name', difficulty: 'MEDIUM' },
+    ]);
+
+    expect(found?.title).toBe('Newest name');
+    expect(found?.difficulty).toBe('ADVANCED');
+  });
+
+  it('lets a server failure through: it is not "the challenge does not exist"', () => {
+    let found: ChallengeLookup | undefined | 'pending' = 'pending';
+    let failure: unknown;
+    service.findChallenge('old').subscribe({
+      next: result => (found = result),
+      error: (error: unknown) => (failure = error),
+    });
+
+    expectList().flush(page([]));
+    httpTesting
+      .expectOne(`${LIST}/old`)
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
+    httpTesting.match(`${LIST}/old/versiones`);
+
+    expect(found).toBe('pending');
+    expect((failure as { status?: number }).status).toBe(503);
+  });
+
   it('keeps the archived state, so the caller can tell it is gone', () => {
     let found: ChallengeLookup | undefined;
     service.findChallenge('gone').subscribe(result => (found = result));

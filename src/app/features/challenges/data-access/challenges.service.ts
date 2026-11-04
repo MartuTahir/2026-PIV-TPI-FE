@@ -1,4 +1,4 @@
-import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpParams, HttpResourceRef } from '@angular/common/http';
 import {
   Injectable,
   Signal,
@@ -9,7 +9,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
 import { inlineErrors } from './challenge-error-message';
@@ -192,7 +192,8 @@ export class ChallengesService {
    *
    * @param id Challenge UUID.
    * @param options Optional request options, e.g. a context that silences the error toast.
-   * @returns The challenge, or undefined when it cannot be read.
+   * @returns The challenge, or undefined when it does not exist (404). Any other failure (a 5xx,
+   *   a timeout, a 403) is not "not found": it reaches the caller as an error.
    */
   findChallenge(id: string, options?: RequestOptions): Observable<ChallengeLookup | undefined> {
     return this.getOwnChallenges({ size: CATALOG_LOOKUP_SIZE }, options).pipe(
@@ -209,13 +210,14 @@ export class ChallengesService {
     id: string,
     options?: RequestOptions,
   ): Observable<ChallengeLookup | undefined> {
-    // A failure here is absorbed below (the challenge is reported as not found), so the global
-    // toast must not tell it a second time.
+    // The callers tell a failure in their own words, so the global toast must not tell it twice.
     const quiet: RequestOptions = { ...options, context: skipErrorToast() };
     return forkJoin([this.getChallenge(id, quiet), this.getChallengeVersions(id, quiet)]).pipe(
       map(([identity, versions]): ChallengeLookup | undefined => {
+        // Its current version; if the identity points to none, the newest one, not the first
         const version =
-          versions.find(item => item.versionNumber === identity.currentVersion) ?? versions[0];
+          versions.find(item => item.versionNumber === identity.currentVersion) ??
+          [...versions].sort((a, b) => b.versionNumber - a.versionNumber)[0];
         if (!version) return undefined;
         return {
           id: identity.id,
@@ -225,7 +227,12 @@ export class ChallengesService {
           difficulty: version.difficulty,
         };
       }),
-      catchError(() => of(undefined)),
+      // Only a challenge that does not exist is "not found"; the rest is a failure to retry
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 404
+          ? of(undefined)
+          : throwError(() => error),
+      ),
     );
   }
 
