@@ -10212,7 +10212,7 @@
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
     "blocks": {
-      "STANDS_ALONE": "É usado sozinho: não se combina com outra tecnologia.",
+      "STANDS_ALONE": "Não se combina com a tecnologia escolhida.",
       "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
     }
   },

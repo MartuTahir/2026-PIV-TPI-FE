@@ -731,15 +731,8 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
-  it('prepares a C# challenge with the frontend the deployment publishes for it', () => {
+  it('prepares a C# challenge with the frontend the resolver answered', () => {
     catalogWith('CSHARP');
-    fakeLanguageCatalog().languages.update(list =>
-      list.map(language =>
-        language.code === 'CSHARP'
-          ? { ...language, availableFrontendKinds: ['none', 'ANGULAR'] }
-          : language,
-      ),
-    );
     fakeSelection().resolveAs(
       resolvedSelection(['csharp', 'angular'], {
         language: 'CSHARP',

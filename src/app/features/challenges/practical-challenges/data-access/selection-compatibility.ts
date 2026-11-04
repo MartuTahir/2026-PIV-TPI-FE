@@ -3,7 +3,8 @@ import { ExecutionFunction, TechnologyOption, WebStackOption } from './technolog
 /**
  * Why a technology cannot be added to the current pick, or null when it can. The rules are the
  * ones the resolver enforces, read from the catalog instead of guessed: a technology that only
- * stands alone never joins another one, and a chosen stack names the persistence the project has.
+ * stands alone joins nothing but the frontends the catalog publishes for it, and a chosen stack
+ * names the persistence the project has.
  */
 export type TechnologyBlockCode = 'STANDS_ALONE' | 'STACK_WITHOUT_DATABASE';
 

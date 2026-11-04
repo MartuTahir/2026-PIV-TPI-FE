@@ -10212,7 +10212,7 @@
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     },
     "blocks": {
-      "STANDS_ALONE": "It stands alone: it is never combined with another technology.",
+      "STANDS_ALONE": "It is not combined with the chosen technology.",
       "STACK_WITHOUT_DATABASE": "The chosen stack has no database. Pick a stack that includes one, or drop the database from the project."
     }
   },

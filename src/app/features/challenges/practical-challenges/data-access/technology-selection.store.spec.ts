@@ -943,7 +943,7 @@ describe('TechnologySelectionStore', () => {
           ...JAVA_LANGUAGE,
           code: 'CSHARP',
           name: 'C#',
-          availableFrontendKinds: ['none', 'ANGULAR'],
+          availableFrontendKinds: ['none', 'angular'],
         },
       ]);
       store.toggle('csharp', true);
