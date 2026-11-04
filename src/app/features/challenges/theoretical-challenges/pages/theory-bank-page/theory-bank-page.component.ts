@@ -69,6 +69,8 @@ import {
   CATEGORY_READ_ONLY_KEY,
   ItemCategory,
   UNCATEGORIZED,
+  categoryLabels,
+  categoryRows,
   isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
@@ -86,6 +88,7 @@ import { TheoryBankService, bankSearchText } from '../../data-access/theory-bank
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import {
   CategoryRename,
+  SubcategoryCreate,
   ItemCategoriesManagerComponent,
 } from '../../ui/item-categories-manager/item-categories-manager.component';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
@@ -317,6 +320,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           <div class="bank-filter">
             <generic-select
               [label]="'theoryBankUi.categories.filterLabel' | t"
+              [hint]="'theoryBankUi.categories.filterHint' | t"
               [options]="categoryOptions()"
               [value]="selectedCategoryValue()"
               (valueChange)="onCategoryChange($event)"
@@ -575,10 +579,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [busy]="categoryBusy()"
         [createError]="createError()"
         [renameError]="renameError()"
+        [childError]="childError()"
         [status]="categoryStatus()"
         [(newName)]="newCategoryName"
         [(editingId)]="renamingId"
+        [(addingToId)]="addingToId"
+        [(childName)]="childName"
         (create)="createCategory($event)"
+        (createSub)="createSubcategory($event)"
         (rename)="renameCategory($event)"
         (remove)="deleting.set($event)"
         (retry)="categoryService.reload()"
@@ -628,7 +636,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       destructive
       [open]="deleting() !== null"
       [title]="'theoryBankUi.categories.deleteConfirm.title' | t: { name: deleting()?.name ?? '' }"
-      [message]="'theoryBankUi.categories.deleteConfirm.message' | t"
+      [message]="deleteMessage()"
       [confirmLabel]="'theoryBankUi.categories.deleteConfirm.confirm' | t"
       [cancelLabel]="'theoryBankUi.categories.cancel' | t"
       (confirmed)="deleteCategory()"
@@ -1170,13 +1178,15 @@ export class TheoryBankPageComponent implements OnInit {
   /** Options of the category filter: every question, the ones without a category, then each one. */
   readonly categoryOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
+    const labels = categoryLabels(this.categories());
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.all') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      ...this.categories().map(category => ({
+      // A subcategory says its parent; a category counts the questions of its subcategories.
+      ...categoryRows(this.categories()).map(({ category }) => ({
         value: String(category.id),
         label: this.i18n.t('theoryBankUi.categories.optionWithCount', {
-          name: category.name,
+          name: labels.get(category.id) ?? category.name,
           n: category.itemCount,
         }),
       })),
@@ -1196,10 +1206,26 @@ export class TheoryBankPageComponent implements OnInit {
   readonly renamingId = signal<number | null>(null);
   readonly createError = signal('');
   readonly renameError = signal('');
+  /** The category a subcategory is being added to, its typed name and why it could not be created. */
+  readonly addingToId = signal<number | null>(null);
+  readonly childName = signal('');
+  readonly childError = signal('');
   /** Result of the last action on the categories, for screen readers. */
   readonly categoryStatus = signal('');
   /** The category waiting for its delete confirmation, or null. */
   readonly deleting = signal<ItemCategory | null>(null);
+
+  /** The confirmation of a deletion: it says that the subcategories go too, and how many. */
+  readonly deleteMessage = computed((): string => {
+    this.i18n.lang();
+    const id = this.deleting()?.id;
+    const n = this.categories().filter(
+      category => id !== undefined && category.parentId === id,
+    ).length;
+    return n > 0
+      ? this.i18n.t('theoryBankUi.categories.deleteConfirm.messageWithSubs', { n })
+      : this.i18n.t('theoryBankUi.categories.deleteConfirm.message');
+  });
   /** The question whose categories are being chosen from its row, or null. */
   readonly assigning = signal<TheoryItemSummary | null>(null);
   readonly assignedIds = signal<number[]>([]);
@@ -1559,6 +1585,30 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
+   * HU110: creates a subcategory. Its errors (a repeated name among its siblings, the limit of 20)
+   * stay on its own form.
+   * @param create the parent and the trimmed name
+   */
+  createSubcategory({ parentId, name }: SubcategoryCreate): void {
+    this.childError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.create(name, parentId).subscribe({
+      next: created => {
+        this.categoryBusy.set(false);
+        this.childName.set('');
+        this.addingToId.set(null);
+        this.categoryStatus.set(
+          this.i18n.t('theoryBankUi.categories.created', { name: created.name }),
+        );
+      },
+      error: err => {
+        this.categoryBusy.set(false);
+        this.childError.set(this.nameError(err));
+      },
+    });
+  }
+
+  /**
    * HU110: renames a category; the rows show the new name once the bank reloads.
    * @param rename the category and its new name
    */
@@ -1793,6 +1843,7 @@ export class TheoryBankPageComponent implements OnInit {
     if (isCategoryReadOnly(err)) return this.i18n.t(CATEGORY_READ_ONLY_KEY);
     return (
       parsed.fieldErrors['name'] ??
+      parsed.fieldErrors['parent_id'] ??
       errorCodeMessage(err, this.i18n) ??
       this.i18n.t('theoryBankUi.categories.saveFailed')
     );

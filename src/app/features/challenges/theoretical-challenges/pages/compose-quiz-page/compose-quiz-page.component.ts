@@ -137,6 +137,8 @@ import {
   ALL_CATEGORIES,
   CATEGORY_READ_ONLY_KEY,
   UNCATEGORIZED,
+  categoryLabels,
+  categoryRows,
   isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
@@ -989,10 +991,15 @@ export class ComposeQuizPageComponent {
     const categories = this.categoryService.categories.hasValue()
       ? this.categoryService.categories.value()
       : [];
+    const labels = categoryLabels(categories);
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      ...categories.map(category => ({ value: String(category.id), label: category.name })),
+      // The parent first and its subcategories under it, each naming its parent.
+      ...categoryRows(categories).map(({ category }) => ({
+        value: String(category.id),
+        label: labels.get(category.id) ?? category.name,
+      })),
     ];
   });
   readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);

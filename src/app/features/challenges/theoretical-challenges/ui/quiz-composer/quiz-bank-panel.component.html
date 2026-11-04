@@ -64,6 +64,7 @@
   />
   <generic-select
     [label]="'myQuiz.bank.categoryLabel' | t"
+    [hint]="'theoryBankUi.categories.filterHint' | t"
     [options]="categoryOptions()"
     [value]="categoryValue()"
     (valueChange)="categoryChange.emit($event)"

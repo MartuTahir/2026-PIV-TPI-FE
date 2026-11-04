@@ -42,23 +42,25 @@ export class ItemCategoryService {
   }
 
   /**
-   * Creates a category in the course in use. A repeated name answers 409 with
-   * `name: item.category.name_taken`; the 101st answers 422.
+   * Creates a category in the course in use, or a subcategory of one. A repeated name among its
+   * siblings answers 409 with `name: item.category.name_taken`; past the limit, 422; a parent that
+   * is a subcategory, 422 `parent_id: item.category.too_deep`; a missing parent, 404.
    * @param name the name; the backend trims it
+   * @param parentId the first-level category it goes in; none creates a first-level category
    * @returns the new category, without questions
    */
-  create(name: string): Observable<ItemCategory> {
+  create(name: string, parentId?: number): Observable<ItemCategory> {
+    const params: Record<string, string> = { [COHORT_PARAM]: this.course() ?? '' };
+    if (parentId !== undefined) {
+      params['parentId'] = String(parentId);
+    }
     return this.httpService
-      .post<ItemCategory>(
-        ITEM_CATEGORIES_PATH,
-        { name },
-        { params: { [COHORT_PARAM]: this.course() ?? '' }, context: skipErrorToast() },
-      )
+      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name }, { params, context: skipErrorToast() })
       .pipe(tap(() => this.reload()));
   }
 
   /**
-   * Renames a category; its questions do not change.
+   * Renames a category or a subcategory; its questions do not change.
    * @param id the category
    * @param name the new name
    * @returns the renamed category with its number of questions
@@ -70,8 +72,8 @@ export class ItemCategoryService {
   }
 
   /**
-   * Deletes a category. Its questions stay in the bank; the ones that had only this one end up
-   * without a category.
+   * Deletes a category, and its subcategories with it. Its questions stay in the bank; the ones
+   * that had only these end up without a category.
    * @param id the category
    * @returns completes once deleted
    */

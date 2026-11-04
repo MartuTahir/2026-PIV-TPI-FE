@@ -25,7 +25,13 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 import { arrowPaging } from '../arrow-paging';
-import { CATEGORY_NAME_MAX_LENGTH, ItemCategory } from '../../data-access/item-category.models';
+import {
+  CATEGORY_NAME_MAX_LENGTH,
+  CategoryRow,
+  ItemCategory,
+  MAX_SUBCATEGORIES,
+  categoryRows,
+} from '../../data-access/item-category.models';
 
 /** Height of one category row and the space between rows, as drawn. */
 const ROW_HEIGHT = 50;
@@ -39,8 +45,16 @@ export interface CategoryRename {
   name: string;
 }
 
+/** A subcategory the professor asked to create. */
+export interface SubcategoryCreate {
+  parentId: number;
+  name: string;
+}
+
 /**
- * HU110: creates, renames and deletes the professor's categories, inside the drawer of the bank.
+ * HU110: creates, renames and deletes the categories of the course, inside the drawer of the bank.
+ * A category can have subcategories (one level): they are listed under it, indented, and only a
+ * first-level category offers «Agregar subcategoría», disabled with a notice at the limit.
  * Presentational: the page calls the backend and hands back the errors, which stay next to their
  * field without closing anything (a repeated name is shown on the form). "Sin categoría" is not
  * listed: it is not a category, so it cannot be renamed nor deleted. The list never scrolls: it
@@ -109,8 +123,9 @@ export interface CategoryRename {
           tabindex="-1"
           [attr.aria-label]="'theoryBankUi.categories.listLabel' | t"
         >
-          @for (category of pageCategories(); track category.id) {
-            <li class="category-row">
+          @for (row of pageRows(); track row.category.id) {
+            <li class="category-row" [class.is-sub]="row.depth === 1">
+              @let category = row.category;
               @if (editingId() === category.id) {
                 <form
                   class="rename-form"
@@ -148,6 +163,19 @@ export interface CategoryRename {
                   }}
                 </span>
                 <div class="row-actions">
+                  @if (row.depth === 0) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy() || atSubcategoryLimit(category)"
+                      [ariaLabel]="
+                        'theoryBankUi.categories.addSubAction' | t: { name: category.name }
+                      "
+                      (click)="startAddSub(category)"
+                    >
+                      {{ 'theoryBankUi.categories.addSub' | t }}
+                    </generic-button>
+                  }
                   <generic-button
                     variant="ghost"
                     size="sm"
@@ -172,14 +200,47 @@ export interface CategoryRename {
                     {{ 'theoryBankUi.categories.delete' | t }}
                   </generic-button>
                 </div>
+                @if (row.depth === 0 && atSubcategoryLimit(category)) {
+                  <p class="sub-limit">
+                    {{ 'theoryBankUi.categories.subLimit' | t: { max: subMax } }}
+                  </p>
+                }
+              }
+              @if (addingToId() === category.id) {
+                <form
+                  class="rename-form sub-form"
+                  (submit)="$event.preventDefault(); submitSub(category)"
+                >
+                  <generic-input
+                    [label]="'theoryBankUi.categories.subLabel' | t: { name: category.name }"
+                    [hint]="'theoryBankUi.categories.subHint' | t"
+                    [maxlength]="nameMax"
+                    [error]="childError()"
+                    [disabled]="busy()"
+                    [(value)]="childName"
+                  />
+                  <div class="row-actions">
+                    <generic-button variant="ghost" size="sm" (click)="addingToId.set(null)">
+                      {{ 'theoryBankUi.categories.cancel' | t }}
+                    </generic-button>
+                    <generic-button
+                      variant="primary"
+                      size="sm"
+                      [type]="'submit'"
+                      [disabled]="busy() || !childName().trim()"
+                    >
+                      {{ 'theoryBankUi.categories.add' | t }}
+                    </generic-button>
+                  </div>
+                </form>
               }
             </li>
           }
         </ul>
-        @if (categories().length > pageSize()) {
+        @if (rows().length > pageSize()) {
           <generic-pagination
             [(page)]="page"
-            [total]="categories().length"
+            [total]="rows().length"
             [pageSize]="pageSize()"
             [pageSizeOptions]="[]"
             [noun]="'theoryBankUi.categories.noun' | t"
@@ -278,6 +339,22 @@ export interface CategoryRename {
         white-space: nowrap;
       }
 
+      /* A subcategory hangs under its parent. */
+      .category-row.is-sub {
+        margin-left: var(--space-5);
+      }
+
+      .sub-limit {
+        flex-basis: 100%;
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .sub-form {
+        flex-basis: 100%;
+      }
+
       .category-count {
         margin: 0;
         color: var(--tpi-text-secondary);
@@ -294,7 +371,7 @@ export interface CategoryRename {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemCategoriesManagerComponent {
-  /** The professor's categories, by name. */
+  /** The categories of the course, flat as the backend lists them; the tree is built here. */
   readonly categories = input.required<readonly ItemCategory[]>();
   readonly loading = input(false);
   readonly failed = input(false);
@@ -304,6 +381,8 @@ export class ItemCategoriesManagerComponent {
   readonly createError = input('');
   /** Why the last rename failed, next to its field. */
   readonly renameError = input('');
+  /** Why the last subcategory could not be created, next to its field. */
+  readonly childError = input('');
   /** Result of the last action, read by screen readers. */
   readonly status = input('');
 
@@ -313,13 +392,33 @@ export class ItemCategoriesManagerComponent {
   readonly editingId = model<number | null>(null);
   /** Name typed for the rename. */
   readonly editName = model('');
+  /** The category a subcategory is being added to, or null (two-way: the page closes it once created). */
+  readonly addingToId = model<number | null>(null);
+  /** Name typed for the new subcategory. */
+  readonly childName = model('');
 
   readonly create = output<string>();
+  readonly createSub = output<SubcategoryCreate>();
   readonly rename = output<CategoryRename>();
   readonly remove = output<ItemCategory>();
   readonly retry = output<void>();
 
   protected readonly nameMax = CATEGORY_NAME_MAX_LENGTH;
+  protected readonly subMax = MAX_SUBCATEGORIES;
+
+  /** The rows in tree order: each category followed by its subcategories. */
+  protected readonly rows = computed((): CategoryRow[] => categoryRows(this.categories()));
+
+  /** How many subcategories each first-level category has. */
+  private readonly subCounts = computed(() => {
+    const counts = new Map<number, number>();
+    for (const { category, depth } of this.rows()) {
+      if (depth === 1 && category.parentId !== null) {
+        counts.set(category.parentId, (counts.get(category.parentId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  });
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly rowGap = ROW_GAP;
@@ -330,15 +429,15 @@ export class ItemCategoriesManagerComponent {
 
   /** Zero-based page shown; back within range when the categories or the page size change. */
   protected readonly page = linkedSignal<{ total: number; size: number }, number>({
-    source: () => ({ total: this.categories().length, size: this.pageSize() }),
+    source: () => ({ total: this.rows().length, size: this.pageSize() }),
     computation: ({ total, size }, previous) =>
       Math.min(previous?.value ?? 0, Math.max(0, Math.ceil(total / size) - 1)),
   });
 
-  /** The categories of the page shown. */
-  protected readonly pageCategories = computed(() => {
+  /** The rows of the page shown. */
+  protected readonly pageRows = computed(() => {
     const start = this.page() * this.pageSize();
-    return this.categories().slice(start, start + this.pageSize());
+    return this.rows().slice(start, start + this.pageSize());
   });
 
   /**
@@ -366,7 +465,7 @@ export class ItemCategoriesManagerComponent {
    * @param delta -1 for the previous page, 1 for the next one
    */
   protected stepPage(delta: -1 | 1): void {
-    const pages = Math.ceil(this.categories().length / this.pageSize());
+    const pages = Math.ceil(this.rows().length / this.pageSize());
     const next = this.page() + delta;
     if (next >= 0 && next < pages) {
       this.page.set(next);
@@ -382,6 +481,27 @@ export class ItemCategoriesManagerComponent {
     const name = this.newName().trim();
     if (name) {
       this.create.emit(name);
+    }
+  }
+
+  /**
+   * Whether a category already has the most subcategories it can hold.
+   * @param category a first-level category
+   * @returns true at the limit
+   */
+  protected atSubcategoryLimit(category: ItemCategory): boolean {
+    return (this.subCounts().get(category.id) ?? 0) >= MAX_SUBCATEGORIES;
+  }
+
+  protected startAddSub(category: ItemCategory): void {
+    this.childName.set('');
+    this.addingToId.set(category.id);
+  }
+
+  protected submitSub(category: ItemCategory): void {
+    const name = this.childName().trim();
+    if (name) {
+      this.createSub.emit({ parentId: category.id, name });
     }
   }
 

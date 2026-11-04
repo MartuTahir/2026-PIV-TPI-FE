@@ -484,6 +484,7 @@
       "THEORY_ITEM_TYPE_DEFERRED": "This question type is not available for this operation.",
       "THEORY_ITEM_CATEGORY_NAME_TAKEN": "A category with that name already exists. Choose another name.",
       "THEORY_ITEM_CATEGORY_LIMIT_EXCEEDED": "The limit of {{ max }} categories for this operation was reached.",
+      "THEORY_ITEM_CATEGORY_TOO_DEEP": "A subcategory cannot have subcategories: there is only one level.",
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Review and confirm the recalculation impact before saving.",
       "THEORY_ITEM_COURSE_ARCHIVED": "This course is archived and its questions cannot be changed.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "You do not have permission to complete this action in the course.",
@@ -25904,6 +25905,8 @@
           },
           "name_taken": "You already have a category with that name",
           "limit_reached": "The course already has 100 categories. Delete one to create another.",
+          "subcategory_limit_reached": "A category can have up to 20 subcategories.",
+          "too_deep": "A subcategory cannot have subcategories: there is only one level.",
           "too_many": "A question can be in up to 20 categories"
         },
         "category_ids": {
@@ -26268,6 +26271,7 @@
       "deleteConfirm": {
         "title": "Delete the category {{ name }}?",
         "message": "Its questions are neither deleted nor changed: the ones only in this category become “Uncategorized”. This cannot be undone.",
+        "messageWithSubs": "Its {{ n }} subcategories are deleted too. The questions are not deleted or changed: the ones only in these categories move to “No category”. This cannot be undone.",
         "confirm": "Delete category"
       },
       "rowAction": "Categories",
@@ -26290,6 +26294,12 @@
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}.",
       "readOnly": "Your role in this course is read-only: you can see the categories but not change them.",
+      "addSub": "Add subcategory",
+      "addSubAction": "Add a subcategory to {{ name }}",
+      "subLabel": "New subcategory of {{ name }}",
+      "subHint": "There is only one level: a subcategory has no others inside.",
+      "subLimit": "It reached the maximum of {{ max }} subcategories.",
+      "filterHint": "Choosing a category includes the questions of its subcategories.",
       "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
       "prevPage": "Previous categories",
       "nextPage": "More categories"

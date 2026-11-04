@@ -18,7 +18,12 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
-import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
+import {
+  ItemCategory,
+  MAX_CATEGORIES_PER_ITEM,
+  categoryLabels,
+  inTreeOrder,
+} from '../../data-access/item-category.models';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 
 /** Up to this many categories they are all shown; with more, they are found by searching. */
@@ -67,7 +72,7 @@ function normalize(text: string): string {
     TPipe,
   ],
   template: `
-    @if (categories().length === 0) {
+    @if (ordered().length === 0) {
       @if (heading()) {
         <!-- The help sits beside the heading, never inside it, so the heading keeps its name. -->
         <div class="picker-title">
@@ -90,9 +95,7 @@ function normalize(text: string): string {
             class="picker-search"
             size="sm"
             [label]="'theoryBankUi.categories.searchLabel' | t"
-            [placeholder]="
-              'theoryBankUi.categories.searchPlaceholder' | t: { n: categories().length }
-            "
+            [placeholder]="'theoryBankUi.categories.searchPlaceholder' | t: { n: ordered().length }"
             [clearLabel]="'theoryBankUi.categories.searchClear' | t"
             [(value)]="query"
           />
@@ -302,8 +305,23 @@ function normalize(text: string): string {
 export class ItemCategoryPickerComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** The professor's categories to choose from. */
+  /** The categories of the course to choose from, flat; a subcategory carries its `parentId`. */
   readonly categories = input.required<readonly ItemCategory[]>();
+
+  /**
+   * The categories in the order of the tree: each one followed by its subcategories, which can be
+   * chosen like any other. Either level can be chosen. Without subcategories the list stays as it came.
+   */
+  protected readonly ordered = computed((): readonly ItemCategory[] =>
+    inTreeOrder(this.categories()),
+  );
+
+  /** What each category is called here: a subcategory says its parent («Java › Teoría»). */
+  private readonly labels = computed(() => categoryLabels(this.categories()));
+
+  private labelOf(category: ItemCategory): string {
+    return this.labels().get(category.id) ?? category.name;
+  }
 
   /** Visible title, on the same row as the search; none when the page already titles it. */
   readonly heading = input('');
@@ -324,7 +342,7 @@ export class ItemCategoryPickerComponent {
   });
 
   /** Too many categories to show them all: they are found by searching. */
-  protected readonly searchable = computed(() => this.categories().length > SEARCH_FROM);
+  protected readonly searchable = computed(() => this.ordered().length > SEARCH_FROM);
 
   /** What the professor typed to find a category. */
   protected readonly query = signal('');
@@ -333,8 +351,8 @@ export class ItemCategoryPickerComponent {
   protected readonly matches = computed((): readonly ItemCategory[] => {
     const chosen = new Set(this.selected());
     const query = normalize(this.query());
-    return this.categories().filter(
-      category => !chosen.has(category.id) && normalize(category.name).includes(query),
+    return this.ordered().filter(
+      category => !chosen.has(category.id) && normalize(this.labelOf(category)).includes(query),
     );
   });
 
@@ -349,11 +367,11 @@ export class ItemCategoryPickerComponent {
   private readonly suggestions = computed((): readonly ItemCategory[] => {
     if (this.searching()) {
       const query = normalize(this.query());
-      return this.categories()
-        .filter(category => normalize(category.name).includes(query))
+      return this.ordered()
+        .filter(category => normalize(this.labelOf(category)).includes(query))
         .slice(0, VISIBLE_MATCHES);
     }
-    return [...this.categories()]
+    return [...this.ordered()]
       .sort((a, b) => b.itemCount - a.itemCount || a.name.localeCompare(b.name))
       .slice(0, VISIBLE_MATCHES);
   });
@@ -415,8 +433,9 @@ export class ItemCategoryPickerComponent {
     if (n === 0) {
       // Only the chosen ones may match: they are already in sight.
       const chosen = new Set(this.selected());
-      const anyChosen = this.categories().some(
-        category => chosen.has(category.id) && normalize(category.name).includes(normalize(q)),
+      const anyChosen = this.ordered().some(
+        category =>
+          chosen.has(category.id) && normalize(this.labelOf(category)).includes(normalize(q)),
       );
       return anyChosen ? '' : this.i18n.t('theoryBankUi.categories.noMatch', { q });
     }
@@ -429,7 +448,7 @@ export class ItemCategoryPickerComponent {
       return [];
     }
     const query = normalize(this.query());
-    return this.categories().filter(category => normalize(category.name).includes(query));
+    return this.ordered().filter(category => normalize(this.labelOf(category)).includes(query));
   });
 
   /** Matches beyond the suggestions, which the «+N» beside them lists. */
@@ -443,7 +462,7 @@ export class ItemCategoryPickerComponent {
     const full = chosen.size >= MAX_CATEGORIES_PER_ITEM;
     return this.allMatches().map(category => ({
       value: String(category.id),
-      label: category.name,
+      label: this.labelOf(category),
       disabled: full && !chosen.has(category.id),
     }));
   });
@@ -453,7 +472,7 @@ export class ItemCategoryPickerComponent {
 
   /** The chosen categories, the last one chosen first, so a category just tapped stays in sight. */
   protected readonly chosen = computed(() => {
-    const byId = new Map(this.categories().map(category => [category.id, category]));
+    const byId = new Map(this.ordered().map(category => [category.id, category]));
     return [...new Set(this.selected())]
       .reverse()
       .map(id => byId.get(id))
@@ -472,7 +491,7 @@ export class ItemCategoryPickerComponent {
 
   /** Every chosen category, for the «+N» panel, where a tap takes one out. */
   protected readonly chosenOptions = computed((): GenericFilterChipOption[] =>
-    this.chosen().map(category => ({ value: String(category.id), label: category.name })),
+    this.chosen().map(category => ({ value: String(category.id), label: this.labelOf(category) })),
   );
 
   /** Every chosen id, as the chips of the «+N» panel read them. */
@@ -494,10 +513,10 @@ export class ItemCategoryPickerComponent {
     const picked = this.visibleChosen();
     const offered = this.offeredInSight();
     return [
-      ...picked.map(category => ({ value: String(category.id), label: category.name })),
+      ...picked.map(category => ({ value: String(category.id), label: this.labelOf(category) })),
       ...offered.map(category => ({
         value: String(category.id),
-        label: category.name,
+        label: this.labelOf(category),
         disabled: full,
       })),
     ];
@@ -508,7 +527,7 @@ export class ItemCategoryPickerComponent {
    * @param values the chosen chip values
    */
   protected onChange(values: string[]): void {
-    const known = new Set(this.categories().map(category => category.id));
+    const known = new Set(this.ordered().map(category => category.id));
     const pressed = new Set(values.map(Number).filter(id => known.has(id)));
     // Only the chips in sight can change: the hidden chosen ones stay, the new ones go last.
     const removed = this.visibleChosen()
