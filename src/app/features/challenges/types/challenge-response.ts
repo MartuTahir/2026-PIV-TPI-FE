@@ -141,6 +141,11 @@ export interface CreateChallengeRequest {
   retries: number;
   approvalThreshold: number;
   settings?: ChallengeSettings;
+  /**
+   * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
+   * service binds the first quiz to it instead of trusting the composing professor.
+   */
+  courseCohortId?: string;
 }
 
 /**

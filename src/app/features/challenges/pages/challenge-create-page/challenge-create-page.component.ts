@@ -933,7 +933,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
 
-    const payload = this.form.createRequest(this.llmAllowedToSend());
+    const request = this.form.createRequest(this.llmAllowedToSend());
+    // A theoretical challenge belongs to the URL's course in Motor; practical ones keep their own flow.
+    const cohortId = this.courseCohortId();
+    const payload =
+      request.type === 'THEORETICAL' && cohortId
+        ? { ...request, courseCohortId: cohortId }
+        : request;
 
     const sent = this.form.sentValues();
     const challengeId = this.activeChallengeId();
