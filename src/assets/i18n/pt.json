@@ -21215,7 +21215,6 @@
           "key": "Chave técnica",
           "addDimension": "Adicionar dimensão",
           "removeDimension": "Remover dimensão",
-          "remove": "Retirar pacote",
           "example": "Exemplo"
         },
         "errors": {

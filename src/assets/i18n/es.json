@@ -21139,7 +21139,6 @@
           "key": "Clave técnica",
           "addDimension": "Agregar dimensión",
           "removeDimension": "Quitar dimensión",
-          "remove": "Retirar pack",
           "example": "Ejemplo"
         },
         "errors": {

@@ -634,7 +634,7 @@ class AiRouteStub {}
 class AiRouteShellStub {}
 
 describe('legacy course AI redirects', () => {
-  it('preserves query parameters and leaves calibration detail routes in place', async () => {
+  it('preserves query parameters and hash across legacy calibration redirects', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const settings = children.find(route => route.path === 'settings')!;
     const legacyAi = settings.children!.find(route => route.path === 'ai')!;
@@ -660,7 +660,6 @@ describe('legacy course AI redirects', () => {
                   { path: '', component: AiRouteStub },
                   { path: 'history', component: AiRouteStub },
                   { path: 'runs/:runId', component: AiRouteStub },
-                  { path: 'rubric-packs/:versionId', component: AiRouteStub },
                 ],
               },
             ],
@@ -681,8 +680,6 @@ describe('legacy course AI redirects', () => {
     expect(router.url).toBe('/courses/c1/ai-consumption/calibration/history?x=1');
     await router.navigateByUrl('/courses/c1/settings/calibration/runs/run-123?x=1#detail');
     expect(router.url).toBe('/courses/c1/ai-consumption/calibration/runs/run-123?x=1#detail');
-    await router.navigateByUrl('/courses/c1/settings/calibration/rubric-packs/version-42?x=2');
-    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/rubric-packs/version-42?x=2');
   });
   it('protects every course AI section from losing unsaved settings', () => {
     const children = routeAt(':cohortId').children ?? [];
