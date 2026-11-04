@@ -179,6 +179,46 @@ describe('CohortGroupsPageComponent', () => {
     }
   });
 
+  it('writes nothing when the move of students from another commission is cancelled', () => {
+    serviceMock.listStudents.mockReturnValue({
+      value: () => ({
+        content: [
+          {
+            id: 'p-new',
+            fullName: 'Ada Nueva',
+            email: 'ada@x.com',
+            status: 'VALIDATED',
+            groups: [],
+          },
+          {
+            id: 'p-moved',
+            fullName: 'Grace Movida',
+            email: 'grace@x.com',
+            status: 'VALIDATED',
+            groups: [beta],
+          },
+        ],
+        totalElements: 2,
+        totalPages: 1,
+      }),
+      hasValue: () => true,
+      isLoading: () => false,
+      error: () => null,
+      reload: vi.fn(),
+    });
+    fixture = TestBed.createComponent(CohortGroupsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.addParticipants(['p-new', 'p-moved']);
+    expect(component.moveConfirmOpen()).toBe(true);
+    expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
+
+    component.cancelPendingMove();
+
+    expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
+  });
+
   it('keeps the selected group when the groups reload and it still exists', () => {
     component.selectGroup('group-2');
     fixture.detectChanges();
