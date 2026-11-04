@@ -34,6 +34,7 @@ import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatBlockConfirmComponent } from '../../ui/chat-block-confirm/chat-block-confirm.component';
 import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
+import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
 import { DirectConversationPageComponent } from './direct-conversation-page.component';
 
 const ROOM_ID = 'conv-1';
@@ -347,6 +348,51 @@ describe('DirectConversationPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('report availability', () => {
+    function reportableFor(kind: Conversation['kind']): boolean {
+      chatService.accessValue.set({ ...room(false), kind });
+      fixture.detectChanges();
+      return fixture.componentInstance.reportable();
+    }
+
+    function viewReportable(): boolean {
+      return fixture.debugElement
+        .query(By.directive(DirectConversationViewComponent))
+        .componentInstance.reportable() as boolean;
+    }
+
+    it.each(['STUDENT_TEACHER', 'FRIEND_GROUP', 'GROUP'] as const)(
+      'lets the messages of a %s room be reported',
+      kind => {
+        expect(reportableFor(kind)).toBe(true);
+        expect(viewReportable()).toBe(true);
+      },
+    );
+
+    it.each(['STUDENT_PAIR', 'DIRECT', 'STAFF', 'ADMIN_DIRECT'] as const)(
+      'does not let the messages of a %s room be reported',
+      kind => {
+        expect(reportableFor(kind)).toBe(false);
+        expect(viewReportable()).toBe(false);
+      },
+    );
+
+    it('lets a friend group be reported by its title before the access answers', () => {
+      chatService.accessValue.set(undefined);
+      fixture.componentRef.setInput('groupTitle', 'Estudio');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.reportable()).toBe(true);
+    });
+
+    it('does not let messages be reported while the access of the room is unavailable', () => {
+      chatService.accessRef.error.set(new Error('access down'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.reportable()).toBe(false);
+    });
   });
 
   describe('friend group (HU-06)', () => {
