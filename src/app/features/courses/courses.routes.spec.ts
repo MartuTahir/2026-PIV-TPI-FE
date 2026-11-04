@@ -492,11 +492,10 @@ describe('COURSES_ROUTES', () => {
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
       'launch',
+      'cases',
       'history',
       'assignments',
       'skills',
-      'presets',
-      'rubric-packs',
       'challenges/:challengeId/rubric-overlay',
       'shadow-runs',
       'new',
@@ -518,9 +517,6 @@ describe('COURSES_ROUTES', () => {
       [['history'], 'CalibrationHistoryPageComponent'],
       [['assignments'], 'CalibrationAssignmentsPageComponent'],
       [['skills'], 'SkillCatalogPageComponent'],
-      [['presets'], 'PresetsPageComponent'],
-      [['rubric-packs', ''], 'RubricPacksPageComponent'],
-      [['rubric-packs', ':versionId'], 'RubricPackEditorPageComponent'],
       [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
       [
         ['challenges/:challengeId/rubric-overlay', ':versionId'],
@@ -555,11 +551,6 @@ describe('COURSES_ROUTES', () => {
     const at = (path: string): Route | undefined =>
       group?.children?.find(child => child.path === path);
 
-    const packs = at('rubric-packs')?.children ?? [];
-    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
-    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
     expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);

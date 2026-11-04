@@ -910,50 +910,6 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
-                path: 'presets',
-                title: titleOf('courses.routes.calibrationPresets.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/presets-page/presets-page.component').then(
-                    m => m.PresetsPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationPresets.title',
-                  description: 'courses.routes.calibrationPresets.description',
-                },
-              },
-              {
-                path: 'rubric-packs',
-                title: titleOf('courses.routes.calibrationPacks.title'),
-                children: [
-                  {
-                    path: '',
-                    pathMatch: 'full',
-                    loadComponent: () =>
-                      import('../course-calibration/pages/rubric-packs-page/rubric-packs-page.component').then(
-                        m => m.RubricPacksPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationPacks.title',
-                      description: 'courses.routes.calibrationPacks.description',
-                    },
-                  },
-                  {
-                    path: ':versionId',
-                    title: titleOf('courses.routes.calibrationPack.title'),
-                    // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [unsavedChangesGuard],
-                    loadComponent: () =>
-                      import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
-                        m => m.RubricPackEditorPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationPack.title',
-                      description: 'courses.routes.calibrationPack.description',
-                    },
-                  },
-                ],
-              },
-              {
                 path: 'challenges/:challengeId/rubric-overlay',
                 title: titleOf('courses.routes.calibrationOverlays.title'),
                 children: [

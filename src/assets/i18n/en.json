@@ -17782,18 +17782,6 @@
         "title": "Skill catalog",
         "description": "The skills the Evaluator can use"
       },
-      "calibrationPresets": {
-        "title": "Evaluation presets",
-        "description": "Shared rubrics to start a course from"
-      },
-      "calibrationPacks": {
-        "title": "Rubric packs",
-        "description": "Rubrics with the course's own dimensions"
-      },
-      "calibrationPack": {
-        "title": "Rubric pack",
-        "description": "Dimensions, Golden Set and publishing of the pack"
-      },
       "calibrationShadow": {
         "title": "Shadow runs",
         "description": "Compare a candidate rubric with the active one"
@@ -20976,100 +20964,26 @@
           "PRIVATE": "Private"
         }
       },
-      "presets": {
-        "link": "Shared presets",
-        "title": "Evaluation presets",
-        "intro": "Modular rubrics other teachers published, sometimes with their Golden Set. Cloning one creates a draft pack in this course.",
-        "searchLabel": "Search presets",
-        "searchPlaceholder": "Title or description",
-        "loadError": "The presets could not be loaded.",
-        "empty": "No presets yet",
-        "noMatch": "No preset matches the search",
-        "emptyBody": "When a teacher publishes one, it shows up here.",
-        "meta": "{{ author }} · {{ dimensions }} dimensions · {{ cases }} cases · {{ date }}",
-        "detail": "See details",
-        "detailError": "The preset details could not be loaded.",
-        "prompt": "Suggested prompt",
-        "dimensions": "Dimensions",
-        "cases": "Brings {{ count }} Golden Set cases.",
-        "clone": "Clone into the course",
-        "cloning": "Cloning…",
-        "cloned": "Preset cloned",
-        "clonedBody": "A draft pack was created with its rubric.",
-        "clonedWithCases": "A draft pack was created with its rubric, and a draft Golden Set with its cases.",
-        "noun": "presets",
-        "nav": "Pages of presets of",
-        "visibility": {
-          "PUBLIC": "Public",
-          "PRIVATE": "Private",
-          "COURSE": "Course"
-        },
-        "errors": {
-          "forbidden": "You are not allowed to clone into this course.",
-          "notFound": "The preset is no longer available."
-        }
-      },
       "packs": {
-        "link": "Rubric packs",
-        "title": "Rubric packs",
-        "intro": "A pack is a rubric with its own dimensions instead of the five institutional ones. It is published together with a Golden Set that scores every dimension.",
-        "createTitle": "New pack",
-        "create": "Create pack",
-        "listTitle": "Course packs",
-        "loadError": "The course packs could not be loaded.",
-        "empty": "No packs yet",
-        "emptyBody": "Create one or clone a shared preset.",
         "version": "version {{ version }}",
-        "dimensionCount": "{{ count }} dimensions",
         "edit": "Edit",
         "view": "View",
         "reload": "Reload",
         "editor": {
-          "title": "Rubric pack",
-          "intro": "Every dimension needs a name, key, criterion, weight and the three anchors (behavior, example and score), also in a draft. To publish, the weights must add up to 100.",
-          "name": "Pack name",
           "dimensions": "Dimensions",
           "totalWeight": "Weights: {{ total }} of 100",
-          "noDimensions": "The pack has no dimensions yet.",
           "untitled": "Dimension {{ n }}",
           "label": "Name",
           "key": "Technical key",
-          "keyHint": "Unique in the pack. Golden Set cases use it to score.",
           "addDimension": "Add dimension",
           "removeDimension": "Remove dimension",
-          "save": "Save draft",
-          "saving": "Saving…",
-          "saved": "Draft saved",
-          "goldenSet": "Golden Set and publishing",
-          "goldenSetIntro": "To publish, every case of the chosen Golden Set must score every dimension of the pack.",
-          "noGoldenSet": "The course has no published Golden Set with at least 3 cases.",
-          "publish": "Publish pack",
-          "publishing": "Publishing…",
-          "published": "Pack published",
-          "derive": "Prepare a Golden Set for the pack",
-          "deriving": "Preparing…",
-          "deriveHint": "Preparing copies the chosen Golden Set into a new draft to complete the scores of the pack's dimensions.",
-          "derived": "Golden Set prepared",
-          "derivedBody": "Complete the scores of every case and publish it; then publish the pack with it.",
-          "removeTitle": "Retire the pack",
-          "removeIntro": "It can be retired while all its versions are unused drafts.",
           "remove": "Retire pack",
-          "removeBody": "The whole pack is retired, with all its versions. This cannot be undone.",
-          "removeConfirm": "Retire",
-          "removed": "Pack retired",
-          "example": "Example",
-          "retiring": "Retiring…"
+          "example": "Example"
         },
         "errors": {
           "required": "Fill in this field.",
           "duplicateKey": "Another dimension already uses this key.",
-          "noDimensions": "Add at least one dimension to publish.",
-          "weights": "The weights add up to {{ total }}: they must add up to 100 to publish.",
-          "invalid": "The server rejected the pack: {{ detail }}",
-          "stale": "The pack changed on another device or is no longer a draft. Reload it before going on.",
-          "notPublishable": "The pack is no longer a draft that can be published. Reload it.",
-          "nextConflict": "Only a published pack has a next version.",
-          "removeConflict": "It cannot be retired: a version is published or was already used in a calibration."
+          "weights": "The weights add up to {{ total }}: they must add up to 100 to publish."
         }
       },
       "shadow": {

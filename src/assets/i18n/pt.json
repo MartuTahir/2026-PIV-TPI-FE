@@ -17782,18 +17782,6 @@
         "title": "Catálogo de habilidades",
         "description": "As skills que o Avaliador pode usar"
       },
-      "calibrationPresets": {
-        "title": "Predefinições de avaliação",
-        "description": "Rubricas compartilhadas para iniciar um curso"
-      },
-      "calibrationPacks": {
-        "title": "Pacotes de Rubricas",
-        "description": "Rubricas com dimensões específicas do curso"
-      },
-      "calibrationPack": {
-        "title": "Pacote de Rubricas",
-        "description": "Dimensões, Golden Set e publicação do pack"
-      },
       "calibrationShadow": {
         "title": "Execuções shadow",
         "description": "Compare uma rubrica candidata com a ativa"
@@ -20976,100 +20964,26 @@
           "PRIVATE": "Privado"
         }
       },
-      "presets": {
-        "link": "Predefinições compartilhadas",
-        "title": "Predefinições de avaliação",
-        "intro": "Rubricas modulares que outros professores publicaram, às vezes com o Golden Set delas. Clonar uma cria um pack em rascunho neste curso.",
-        "searchLabel": "Pesquisar predefinições",
-        "searchPlaceholder": "Título ou descrição",
-        "loadError": "Não foi possível carregar os presets.",
-        "empty": "Ainda não há presets",
-        "noMatch": "Nenhum preset corresponde à busca",
-        "emptyBody": "Quando um docente publicar um, aparece aqui.",
-        "meta": "{{ author }} · {{ dimensions }} dimensões · {{ cases }} casos · {{ date }}",
-        "detail": "Ver detalhes",
-        "detailError": "Não foi possível carregar os detalhes da predefinição.",
-        "prompt": "Prompt sugerido",
-        "dimensions": "Dimensões",
-        "cases": "Traz {{ count }} casos do Golden Set.",
-        "clone": "Clonar para curso",
-        "cloning": "Clonagem…",
-        "cloned": "Predefinição clonada",
-        "clonedBody": "Foi criado um pack em rascunho com sua rubrica.",
-        "clonedWithCases": "Foi criado um pack em rascunho com sua rubrica e um Golden Set em rascunho com seus casos.",
-        "noun": "predefinições",
-        "nav": "Páginas de presets de",
-        "visibility": {
-          "PUBLIC": "Público",
-          "PRIVATE": "Privado",
-          "COURSE": "Do curso"
-        },
-        "errors": {
-          "forbidden": "Você não tem permissão para clonar neste curso.",
-          "notFound": "A predefinição não está mais disponível."
-        }
-      },
       "packs": {
-        "link": "Pacotes de Rubricas",
-        "title": "Pacotes de Rubricas",
-        "intro": "Um pack é uma rubrica com dimensões próprias em vez das cinco institucionais. É publicado junto com um Golden Set que pontue cada dimensão.",
-        "createTitle": "Novo pacote",
-        "create": "Criar pacote",
-        "listTitle": "Pacotes do curso",
-        "loadError": "Não foi possível carregar os packs do curso.",
-        "empty": "Ainda não há packs",
-        "emptyBody": "Crie uma ou clone um preset compartilhado.",
         "version": "versão {{ version }}",
-        "dimensionCount": "{{ count }} dimensões",
         "edit": "Editar",
         "view": "Ver",
         "reload": "Recarregar",
         "editor": {
-          "title": "Pacote de Rubricas",
-          "intro": "Cada dimensão precisa de nome, chave, critério, peso e as três âncoras (comportamento, exemplo e pontuação), também em rascunho. Para publicar, os pesos precisam somar 100.",
-          "name": "Nome do pacote",
           "dimensions": "Dimensões",
           "totalWeight": "Pesos: {{ total }} de 100",
-          "noDimensions": "O pack ainda não tem dimensões.",
           "untitled": "Dimensão {{ n }}",
           "label": "Nome",
           "key": "Chave técnica",
-          "keyHint": "Único no pack. Os casos do Golden Set a usam para pontuar.",
           "addDimension": "Adicionar dimensão",
           "removeDimension": "Remover dimensão",
-          "save": "Salvar rascunho",
-          "saving": "Salvando…",
-          "saved": "Rascunho salvo",
-          "goldenSet": "Golden Set e publicação",
-          "goldenSetIntro": "Para publicar, cada caso do Golden Set escolhido precisa ter pontuação em todas as dimensões do pack.",
-          "noGoldenSet": "O curso não tem um Golden Set publicado com pelo menos 3 casos.",
-          "publish": "Publicar pacote",
-          "publishing": "Publicando…",
-          "published": "Pacote publicado",
-          "derive": "Preparar um Golden Set para o pack",
-          "deriving": "Preparando…",
-          "deriveHint": "Preparar copia o Golden Set escolhido em um novo rascunho para completar as pontuações das dimensões do pack.",
-          "derived": "Golden Set preparado",
-          "derivedBody": "Complete as pontuações de cada caso e publique-o; depois publique o pack com ele.",
-          "removeTitle": "Retirar o pacote",
-          "removeIntro": "Pode ser retirado enquanto todas as suas versões forem rascunhos sem uso.",
           "remove": "Retirar pacote",
-          "removeBody": "O pack inteiro é retirado, com todas as suas versões. Não pode ser desfeito.",
-          "removeConfirm": "Retirar",
-          "removed": "Pacote retirado",
-          "example": "Exemplo",
-          "retiring": "Removendo…"
+          "example": "Exemplo"
         },
         "errors": {
           "required": "Preencha este campo.",
           "duplicateKey": "Outra dimensão já utiliza esta chave.",
-          "noDimensions": "Adicione pelo menos uma dimensão para publicar.",
-          "weights": "Os pesos somam {{ total }}: eles precisam somar 100 para publicar.",
-          "invalid": "O servidor rejeitou o pack: {{ detail }}",
-          "stale": "O pack mudou em outro dispositivo ou já não é um rascunho. Recarregue-o antes de continuar.",
-          "notPublishable": "O pack já não é um rascunho que possa ser publicado. Recarregue-o.",
-          "nextConflict": "Só um pack publicado tem versão seguinte.",
-          "removeConflict": "Não pode ser removido: alguma versão está publicada ou já foi utilizada em uma calibração."
+          "weights": "Os pesos somam {{ total }}: eles precisam somar 100 para publicar."
         }
       },
       "shadow": {

@@ -9,12 +9,11 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
@@ -55,7 +54,6 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
@@ -65,7 +63,6 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
     GenericTable,
     GenericTableCell,
     OverlayFocusDirective,
-    RouterLink,
     RubricTemplatePreviewComponent,
     TPipe,
   ],
