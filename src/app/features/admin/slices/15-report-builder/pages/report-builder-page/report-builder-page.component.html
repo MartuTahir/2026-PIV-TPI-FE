@@ -95,7 +95,8 @@
          on the dark theme, so the message carries its own bold heading instead. -->
     <p class="tpi-sr-only" aria-live="polite">{{ runStatus() }}</p>
 
-    @if (running()) {
+    <!-- Generating again or changing page keeps the results on screen, busy. -->
+    @if (running() && !result()) {
       <generic-spinner size="sm" [label]="'admin.reportBuilder.page.running' | t" />
     } @else if (result(); as result) {
       <generic-card padding="md">

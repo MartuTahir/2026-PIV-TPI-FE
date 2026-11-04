@@ -92,12 +92,6 @@
   white-space: nowrap;
 }
 
-.loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem 0;
-}
-
 /* A plain block: the pager measures its own box to choose its layout */
 .pager-row {
   display: block;

@@ -32,8 +32,8 @@
     <div class="head-actions">
       @if (!isReadOnly()) {
         @if (activeTab() !== 'course') {
-          <generic-button variant="primary" (click)="openCreateDrawer()">
-            + {{ 'admin.backoffice.parameters.create.button' | t }}
+          <generic-button variant="primary" icon="plus" (click)="openCreateDrawer()">
+            {{ 'admin.backoffice.parameters.create.button' | t }}
           </generic-button>
         }
       }
@@ -51,8 +51,11 @@
 
   <div class="table-area">
     @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
-      <div class="loading-state">
-        <generic-spinner size="lg" [label]="'admin.backoffice.parameters.catalog.loading' | t" />
+      <div class="loading-state" aria-busy="true">
+        <p class="tpi-sr-only" role="status">
+          {{ 'admin.backoffice.parameters.catalog.loading' | t }}
+        </p>
+        <generic-skeleton variant="text" [lines]="pageSize()" />
       </div>
     } @else if (errorMessage()) {
       <div class="error-state">

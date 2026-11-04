@@ -208,14 +208,7 @@
                 >
                   @if (testOf(ref); as result) {
                     @if (result.status === 'running') {
-                      <span class="btn-spinner-row">
-                        <generic-spinner
-                          size="sm"
-                          aria-hidden="true"
-                          [label]="'admin.llm.common.testing' | t"
-                        />
-                        <span>{{ 'admin.llm.common.testing' | t }}</span>
-                      </span>
+                      <span>{{ 'admin.llm.common.testing' | t }}</span>
                     } @else if (result.status === 'ok') {
                       <span>{{ testText(result) }}</span>
                     } @else if (result.status === 'error') {
@@ -280,14 +273,7 @@
                 >
                   @if (testOf(ref); as result) {
                     @if (result.status === 'running') {
-                      <span class="btn-spinner-row">
-                        <generic-spinner
-                          size="sm"
-                          aria-hidden="true"
-                          [label]="'admin.llm.common.testing' | t"
-                        />
-                        <span>{{ 'admin.llm.common.testing' | t }}</span>
-                      </span>
+                      <span>{{ 'admin.llm.common.testing' | t }}</span>
                     } @else if (result.status === 'ok') {
                       <span>{{ testText(result) }}</span>
                     } @else if (result.status === 'error') {
