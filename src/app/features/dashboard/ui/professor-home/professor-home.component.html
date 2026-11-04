@@ -83,11 +83,9 @@
       } @else {
         {{ 'homeSummary.professor.summary.clear' | t: { count: totalCourses() } }}
       }
-      @if (totals().active !== null && totals().enrolled; as enrolled) {
-        {{
-          'homeSummary.professor.summary.active'
-            | t: { active: totals().active, enrolled: enrolled }
-        }}
+      @let active = totals().active;
+      @if (active !== null && totals().enrolled; as enrolled) {
+        {{ 'homeSummary.professor.summary.active' | t: { active, enrolled } }}
       }
     </p>
 

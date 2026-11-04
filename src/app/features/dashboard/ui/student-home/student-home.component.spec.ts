@@ -100,7 +100,11 @@ describe('StudentHomeComponent', () => {
           provide: MyAttemptsService,
           useValue: {
             resource: (query: () => MyAttemptsQuery): object =>
-              resourceOf({ data: query().status ? open : history }),
+              resourceOf({
+                data: query().status
+                  ? open.filter(item => item.detail.status === query().status)
+                  : history,
+              }),
           },
         },
         {
@@ -172,6 +176,14 @@ describe('StudentHomeComponent', () => {
 
     expect(text()).toContain('Verdadero o Falso a medias');
     expect(text()).toContain('sumando XP en Programación 4');
+  });
+
+  it('leads with an attempt still provisioning, as it can be resumed', () => {
+    open = [attempt('PROVISIONING', { courseId: 'cohort-1' })];
+    history = open;
+    render([cohort('cohort-1', 'Programación 4')]);
+
+    expect(text()).toContain('Verdadero o Falso a medias');
   });
 
   it('opens the attempt from the main action', () => {

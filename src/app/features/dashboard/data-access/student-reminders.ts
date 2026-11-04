@@ -75,7 +75,7 @@ export function studentReminders(sources: ReminderSources, now: number): Student
     list.push({
       kind: 'attendance',
       params: { course: courseName },
-      link: ['/courses', courseId, 'attendance'],
+      link: ['/courses', courseId, 'progress', 'attendance'],
     });
   }
   const position = sources.position;

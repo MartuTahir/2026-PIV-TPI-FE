@@ -122,9 +122,17 @@ export class StudentHomeComponent {
     () => ({ page: 0, size: 1, search: '', status: 'STARTED', type: '' }),
     skipErrorToast,
   );
+  // An attempt still provisioning is open too: the student resumes it like a started one.
+  private readonly provisioningAttempts = this.attemptsService.resource(
+    () => ({ page: 0, size: 1, search: '', status: 'PROVISIONING', type: '' }),
+    skipErrorToast,
+  );
 
-  protected readonly openAttempt = computed(() =>
-    this.openAttempts.hasValue() ? (this.openAttempts.value().data[0] ?? null) : null,
+  protected readonly openAttempt = computed(
+    () =>
+      [this.openAttempts, this.provisioningAttempts]
+        .map(source => (source.hasValue() ? source.value().data[0] : undefined))
+        .find(Boolean) ?? null,
   );
   protected readonly results = computed(() =>
     (this.attempts.hasValue() ? this.attempts.value().data : [])
@@ -272,6 +280,7 @@ export class StudentHomeComponent {
       ![
         this.attempts,
         this.openAttempts,
+        this.provisioningAttempts,
         this.focusProgress,
         this.surveys,
         this.auctions,
