@@ -10,6 +10,7 @@
     </h2>
     <div class="forum-nav-actions">
       @if (canReorder()) {
+        <!-- ui-review: UI-080; the label goes through the `t` pipe, stored once for two bindings. -->
         @let reorderLabel = 'community.forums.reorder.start' | t;
         <generic-tooltip [text]="reorderLabel" position="bottom">
           <button
