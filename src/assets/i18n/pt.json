@@ -14874,7 +14874,8 @@
       },
       "languages": {
         "es": "Espanhol",
-        "en": "Inglês"
+        "en": "Inglês",
+        "pt": "Português"
       },
       "timeZones": {
         "cordoba": "Córdoba (Argentina)",
@@ -17831,7 +17832,7 @@
       "community": "Comunidade"
     },
     "attempts": {
-      "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
+      "description": "Revise suas tentativas neste curso e abra o feedback de cada desafio corrigido.",
       "count": "{{ count }} desafios com tentativas",
       "cards": {
         "ariaLabel": "Tentativas por desafio",
@@ -17843,7 +17844,7 @@
         "challenge": "Desafio",
         "type": "Tipo",
         "score": "Nota que conta",
-        "state": "Status",
+        "state": "Estado",
         "xp": "XP",
         "coins": "Moedas",
         "attempts": "Tentativas",
@@ -17866,13 +17867,13 @@
       },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
-      "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio.",
+      "emptyBody": "Você ainda não realizou tentativas neste curso. Elas aparecerão aqui depois que iniciar um desafio.",
       "summary": {
         "xp": "XP ganho",
         "coins": "Moedas ganhas"
       },
       "filters": {
-        "state": "Status",
+        "state": "Estado",
         "type": "Tipo"
       },
       "drawer": {
