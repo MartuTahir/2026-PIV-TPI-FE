@@ -476,6 +476,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <div class="actions">
               <generic-button
                 variant="ghost"
+                destructive
                 [disabled]="locked() || !hasChanges()"
                 (click)="confirmingDiscard.set(true)"
               >

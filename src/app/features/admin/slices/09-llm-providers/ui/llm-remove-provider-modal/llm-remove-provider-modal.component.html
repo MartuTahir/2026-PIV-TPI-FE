@@ -1,12 +1,18 @@
-<generic-modal
+<!-- Removing is destructive, so the focus starts on cancel. While a function uses the provider it
+     cannot be removed: the confirmation becomes "Ir a Modelos LLM" instead. Confirming keeps it
+     open: the host closes it when the removal answers, or shows who uses the provider. -->
+<generic-confirm-modal
   [open]="true"
-  size="sm"
+  [destructive]="!usages().length"
+  [closeOnConfirm]="false"
+  [confirmDisabled]="!usages().length && busy()"
   [title]="'admin.llm.providers.remove.title' | t: { name: name() }"
-  [subtitle]="protocolName()"
-  [dismissable]="!busy()"
-  [closeLabel]="'admin.llm.common.close' | t"
-  (closed)="closed.emit()"
+  [confirmLabel]="confirmLabelKey() | t"
+  [cancelLabel]="'admin.llm.common.cancel' | t"
+  (confirmed)="confirm()"
+  (cancelled)="closed.emit()"
 >
+  <p class="text protocol">{{ protocolName() }}</p>
   @if (usages().length) {
     <generic-callout
       tone="danger"
@@ -17,21 +23,4 @@
   } @else {
     <p class="text">{{ 'admin.llm.providers.remove.body' | t }}</p>
   }
-  <div footer class="foot">
-    <!-- A destructive confirmation keeps an explicit way out, and the focus starts on it. -->
-    <generic-button variant="ghost" cdkFocusInitial (click)="closed.emit()">
-      {{ 'admin.llm.common.cancel' | t }}
-    </generic-button>
-    @if (usages().length) {
-      <generic-button variant="primary" (click)="goToModels.emit()">
-        {{ 'admin.llm.providers.remove.goToModels' | t }}
-      </generic-button>
-    } @else {
-      <generic-button variant="danger" [disabled]="busy()" (click)="confirmed.emit()">
-        {{
-          (busy() ? 'admin.llm.providers.remove.removing' : 'admin.llm.providers.card.remove') | t
-        }}
-      </generic-button>
-    }
-  </div>
-</generic-modal>
+</generic-confirm-modal>

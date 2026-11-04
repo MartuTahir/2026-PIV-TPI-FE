@@ -20,8 +20,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSearchField,
@@ -31,7 +31,6 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -92,7 +91,7 @@ interface PollKey {
     GenericCallout,
     GenericEmptyState,
     ErrorStateComponent,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericSearchField,
     GenericSkeleton,
@@ -102,7 +101,6 @@ interface PollKey {
     AttendanceQrProjectorComponent,
     AttendanceHelpComponent,
     AttendanceStatusChipComponent,
-    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -373,44 +371,24 @@ interface PollKey {
       </div>
     }
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <!-- Leaving closes the class for every student: destructive, so the focus starts on staying.
+         It waits for the close: confirming keeps it open until the request answers. -->
+    <generic-confirm-modal
+      destructive
       [open]="leaving()"
+      [closeOnConfirm]="false"
+      [confirmDisabled]="isChangingStatus()"
       [title]="'courses.attendance.qr.leave.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelLeave()"
-    >
-      <p>{{ 'courses.attendance.qr.leave.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button block variant="secondary" cdkFocusInitial (click)="cancelLeave()">
-          {{ 'courses.attendance.qr.leave.stay' | t }}
-        </generic-button>
-        <generic-button
-          block
-          variant="danger"
-          [disabled]="isChangingStatus()"
-          (click)="confirmLeave()"
-        >
-          {{ 'courses.attendance.qr.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.qr.leave.body' | t"
+      [confirmLabel]="'courses.attendance.qr.leave.confirm' | t"
+      [cancelLabel]="'courses.attendance.qr.leave.stay' | t"
+      (confirmed)="confirmLeave()"
+      (cancelled)="cancelLeave()"
+    />
   `,
   styles: `
     .loading {
       display: grid;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 1rem;
-    }
-
-    .modal-actions generic-button {
-      flex: 1 1 0;
-      min-width: 0;
     }
 
     .qr {
