@@ -1716,9 +1716,16 @@ export class CohortGeneralPageComponent {
     if (this.isNonPrimaryRoadmap()) return;
     const cohortId = this.cohortId();
     if (!cohortId) return;
+    const courseSectionId = section.linkedCourseSectionId ?? section.id;
+    const unit = this.roadmapStore.unitOfCourseSection(section.title, courseSectionId);
     void this.router.navigate(
-      ['/courses', cohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
+      ['/courses', cohortId, 'general', 'sections', courseSectionId, 'content', 'new'],
+      {
+        queryParams: {
+          ...(unit ? { nodeUnitId: unit.id } : {}),
+          returnUrl: withFragment(this.router.url, `section-${section.id}`),
+        },
+      },
     );
   }
 

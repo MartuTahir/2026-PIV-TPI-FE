@@ -488,8 +488,8 @@ export class CohortSectionDetailPageComponent {
 
   openResourceUpload(section: SectionResponse): void {
     void this.router.navigate(
-      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'content', 'new'],
+      { queryParams: { returnUrl: this.router.url } },
     );
   }
 
