@@ -445,6 +445,11 @@ describe('COURSES_ROUTES', () => {
     expect(parameters.children).toBeUndefined();
   });
 
+  it('asks before leaving the general page, where a resumed import can run', () => {
+    const general = (routeAt(':cohortId').children ?? []).find(child => child.path === 'general');
+    expect(general?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const index = settings?.children?.find(child => child.path === '');

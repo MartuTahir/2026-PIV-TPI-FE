@@ -15,6 +15,7 @@ import {
   Injector,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,6 +25,7 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -32,6 +34,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -148,6 +151,7 @@ function errorCode(error: unknown): string | undefined {
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
@@ -255,6 +259,15 @@ function errorCode(error: unknown): string | undefined {
             (closed)="closeResumedImport()"
           />
         }
+        <generic-confirm-modal
+          [(open)]="leaveImportConfirmOpen"
+          [title]="'courses.import.run.leaveTitle' | t"
+          [message]="'courses.import.run.routeLeaveMessage' | t"
+          [confirmLabel]="'courses.import.run.routeLeaveConfirm' | t"
+          [cancelLabel]="'courses.import.run.leaveCancel' | t"
+          (confirmed)="confirmLeaveImport()"
+          (cancelled)="cancelLeaveImport()"
+        />
 
         <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
         @if (canWrite() && cohortId(); as id) {
@@ -562,7 +575,7 @@ function errorCode(error: unknown): string | undefined {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CohortGeneralPageComponent {
+export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1480,8 +1493,42 @@ export class CohortGeneralPageComponent {
       : this.i18n.t('courses.import.banner.title');
   });
 
+  /** The mounted run of a resumed import, which knows whether it is running (also on its retry). */
+  private readonly importRun = viewChild(CourseImportRunComponent);
+  readonly leaveImportConfirmOpen = signal(false);
+  private leaveImportDecision: ((leave: boolean) => void) | null = null;
+
   resumeImport(importId: string): void {
     this.resumeImportId.set(importId);
+  }
+
+  /**
+   * Leaving the page while a resumed import runs asks first. The import stays incomplete and can
+   * be resumed again, so the answer is the user's choice in the confirmation.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.importRun()?.running()) {
+      return true;
+    }
+    this.resolveLeaveImport(false);
+    return new Promise<boolean>(resolve => {
+      this.leaveImportDecision = resolve;
+      this.leaveImportConfirmOpen.set(true);
+    });
+  }
+
+  confirmLeaveImport(): void {
+    this.resolveLeaveImport(true);
+  }
+
+  cancelLeaveImport(): void {
+    this.resolveLeaveImport(false);
+  }
+
+  private resolveLeaveImport(leave: boolean): void {
+    const decide = this.leaveImportDecision;
+    this.leaveImportDecision = null;
+    decide?.(leave);
   }
 
   /** The resumed run finished: the banner is read again, so a completed import leaves it. */

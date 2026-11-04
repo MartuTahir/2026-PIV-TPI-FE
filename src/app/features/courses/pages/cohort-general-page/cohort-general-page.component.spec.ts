@@ -2296,6 +2296,30 @@ describe('CohortGeneralPageComponent course import banner', () => {
     expect(fixture.debugElement.query(By.css('app-course-import-run'))).not.toBeNull();
   });
 
+  it('lets the page be left right away when no import runs', async () => {
+    const { fixture } = await render({ flag: true, open: [openImport] });
+
+    expect(fixture.componentInstance.canLeave()).toBe(true);
+    expect(fixture.componentInstance.leaveImportConfirmOpen()).toBe(false);
+  });
+
+  it('asks before leaving while a resumed import runs, and follows the answer', async () => {
+    const { fixture } = await render({ flag: true, open: [openImport] });
+    const page = fixture.componentInstance;
+    page.resumeImport('imp-open-1');
+    fixture.detectChanges();
+
+    const cancelled = page.canLeave();
+    expect(cancelled).toBeInstanceOf(Promise);
+    expect(page.leaveImportConfirmOpen()).toBe(true);
+    page.cancelLeaveImport();
+    await expect(cancelled).resolves.toBe(false);
+
+    const confirmed = page.canLeave();
+    page.confirmLeaveImport();
+    await expect(confirmed).resolves.toBe(true);
+  });
+
   it('shows no banner when the cohort has no open import', async () => {
     const { fixture } = await render({ flag: true, open: [] });
 
