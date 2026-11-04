@@ -1151,11 +1151,6 @@ export class RankingPageComponent {
     return { target: m.xp + (gap.xp ?? 0), done: false };
   });
 
-  /** Columns of the table, to span the cutoff marks across all of them. */
-  protected readonly columns = computed(
-    () => (this.staff() ? 10 : 7) - (this.zonesActive() ? 0 : 2),
-  );
-
   /** Dictionary key of the own-position card title; only read while `me()` is set. */
   protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
@@ -1652,6 +1647,84 @@ export class RankingPageComponent {
       previousLabel: t('common.pagination.previous'),
       nextLabel: t('common.pagination.next'),
       pageLabel: t('common.pagination.page'),
+    };
+  });
+
+  /** A student's columns: none sorts, since a student's ranking only goes by XP. */
+  protected readonly studentColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    return [
+      { key: 'pos', header: '#', align: 'center', width: '4rem' },
+      { key: 'name', header: t('ranking.page.col.student') },
+      { key: 'level', header: t('ranking.page.col.level'), align: 'right', priority: 'secondary' },
+      { key: 'xp', header: t('ranking.page.col.xp'), align: 'right' },
+      {
+        key: 'badges',
+        header: t('ranking.page.col.badges'),
+        align: 'right',
+        priority: 'secondary',
+      },
+      ...(this.zonesActive()
+        ? ([
+            {
+              key: 'percentile',
+              header: t('ranking.page.col.percentile'),
+              align: 'right',
+              priority: 'secondary',
+              help: t('ranking.page.metricTooltip.percentile'),
+            },
+            { key: 'standing', header: t('ranking.page.col.state'), align: 'center' },
+          ] satisfies GenericTableColumn[])
+        : []),
+    ];
+  });
+
+  /**
+   * A student's current page for the table: the cutoff marks, and a rule before a row whose place
+   * the list skips (the top, their own place, the bottom), as separators between the rows.
+   */
+  protected readonly studentRows = computed<GenericTableRow[]>(() =>
+    this.pageRows().flatMap(({ line, cut, gapBefore }) => {
+      const key = rowKeyOf(line);
+      const row: GenericTableRow = {
+        key,
+        pos: line.position,
+        name: line.label,
+        level: line.level,
+        xp: line.xp,
+        badges: line.badges,
+        percentile: line.percentile,
+        standing: line.standing,
+      };
+      return [
+        ...(gapBefore ? [{ key: `gap-${key}`, gap: true }] : []),
+        ...(cut ? [{ key: `cut-${cut}`, cut }] : []),
+        row,
+      ];
+    }),
+  );
+
+  protected readonly isStudentSeparatorRow = (row: GenericTableRow): boolean =>
+    !!row['cut'] || !!row['gap'];
+
+  /** Green candidates (RF-RNK-05), red risk (RF-RNK-06), and the own row when it is in no zone. */
+  protected readonly studentRowTone = (
+    row: GenericTableRow,
+  ): 'success' | 'danger' | 'primary' | null => {
+    if (this.isStudentSeparatorRow(row)) return null;
+    const line = this.lineOf(row);
+    if (line.standing === 'promo') return 'success';
+    if (line.standing === 'risk') return 'danger';
+    return line.isMe ? 'primary' : null;
+  };
+
+  protected readonly studentRowToneLabels = computed(() => {
+    this.i18n.lang();
+    return {
+      success: this.i18n.t(STATE_LABEL.promo),
+      danger: this.i18n.t(STATE_LABEL.risk),
+      primary: this.i18n.t('ranking.page.you'),
     };
   });
 
