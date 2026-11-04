@@ -84,9 +84,11 @@
           <generic-button variant="ghost" size="sm" (click)="reset()">
             {{ 'profile.appearance.reset' | t }}
           </generic-button>
-          <generic-button variant="primary" size="sm" [disabled]="!hexValid()" (click)="save()">
-            {{ 'profile.appearance.save' | t }}
-          </generic-button>
+          @if (showSave()) {
+            <generic-button variant="primary" size="sm" [disabled]="!hexValid()" (click)="save()">
+              {{ 'profile.appearance.save' | t }}
+            </generic-button>
+          }
         </div>
       </div>
     </div>

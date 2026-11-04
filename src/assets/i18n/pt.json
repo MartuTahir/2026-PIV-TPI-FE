@@ -35035,6 +35035,7 @@
       },
       "detail": {
         "data": "Dados",
+        "color": "Cor",
         "edit": "Editar",
         "save": "Salvar alterações",
         "saving": "Salvando…",

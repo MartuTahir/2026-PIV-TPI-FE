@@ -34074,6 +34074,7 @@
       },
       "detail": {
         "data": "Data",
+        "color": "Color",
         "edit": "Edit",
         "save": "Save changes",
         "saving": "Saving…",
