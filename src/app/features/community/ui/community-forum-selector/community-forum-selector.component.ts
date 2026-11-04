@@ -27,6 +27,7 @@ import {
   GenericIcon,
   GenericListItem,
   GenericMenuItem,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -82,6 +83,7 @@ const FOCUS_FALLBACKS: Record<MoveControl, readonly MoveControl[]> = {
     GenericDropdown,
     GenericIcon,
     GenericListItem,
+    GenericTooltip,
     TPipe,
     VisionColorPipe,
   ],

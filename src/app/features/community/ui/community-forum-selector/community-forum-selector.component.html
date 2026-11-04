@@ -10,22 +10,24 @@
     </h2>
     <div class="forum-nav-actions">
       @if (reordering() || canSort()) {
+        <!-- ui-review: UI-080; both labels go through the `t` pipe, the key is picked by state. -->
         @let reorderLabel =
           (reordering() ? 'community.forums.reorder.done' : 'community.forums.reorder.start') | t;
-        <button
-          genericButton
-          type="button"
-          [variant]="reordering() ? 'primary' : 'secondary'"
-          size="sm"
-          iconOnly
-          data-action="reorder"
-          [attr.aria-pressed]="reordering()"
-          [attr.aria-label]="reorderLabel"
-          [attr.title]="reorderLabel"
-          (click)="reordering() ? finishReordering() : startReordering()"
-        >
-          <generic-icon [name]="reordering() ? 'check' : 'sort'" [size]="16" />
-        </button>
+        <generic-tooltip [text]="reorderLabel" position="bottom">
+          <button
+            genericButton
+            type="button"
+            [variant]="reordering() ? 'primary' : 'secondary'"
+            size="sm"
+            iconOnly
+            data-action="reorder"
+            [attr.aria-pressed]="reordering()"
+            [attr.aria-label]="reorderLabel"
+            (click)="reordering() ? finishReordering() : startReordering()"
+          >
+            <generic-icon [name]="reordering() ? 'check' : 'sort'" [size]="16" />
+          </button>
+        </generic-tooltip>
       }
       <ng-content select="[actions]" />
     </div>

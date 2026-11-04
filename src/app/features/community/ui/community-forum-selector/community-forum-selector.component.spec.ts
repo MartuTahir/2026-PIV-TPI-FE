@@ -10,7 +10,7 @@ try {
   // Already initialized
 }
 
-import { GenericIcon } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { Forum } from '../../data-access/community.models';
@@ -195,6 +195,12 @@ describe('CommunityForumSelectorComponent', () => {
         fixture.debugElement.query(By.css('.forum-nav-head [data-action="reorder"] generic-icon'))
           ?.componentInstance as GenericIcon | undefined
       )?.name();
+    /** The kit tooltip wrapping the toggle carries its visible help text. */
+    const toggleTooltipText = (): string | undefined =>
+      (
+        fixture.debugElement.query(By.css('.forum-nav-head generic-tooltip'))?.componentInstance as
+          GenericTooltip | undefined
+      )?.text();
     const liveRegion = (): HTMLElement | null => root().querySelector('[role="status"]');
     const dropList = (): CdkDropList =>
       fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
@@ -223,7 +229,7 @@ describe('CommunityForumSelectorComponent', () => {
         setSortable();
 
         expect(reorderToggle()?.getAttribute('aria-label')).toBe('Ordenar foros');
-        expect(reorderToggle()?.getAttribute('title')).toBe('Ordenar foros');
+        expect(toggleTooltipText()).toBe('Ordenar foros');
         expect(reorderToggle()?.getAttribute('aria-pressed')).toBe('false');
         expect(toggleIconName()).toBe('sort');
         expect(root().querySelector('[data-forum-control]')).toBeNull();
@@ -274,7 +280,7 @@ describe('CommunityForumSelectorComponent', () => {
         enterReorderMode();
 
         expect(reorderToggle()?.getAttribute('aria-label')).toBe('Terminar de ordenar');
-        expect(reorderToggle()?.getAttribute('title')).toBe('Terminar de ordenar');
+        expect(toggleTooltipText()).toBe('Terminar de ordenar');
         expect(reorderToggle()?.getAttribute('aria-pressed')).toBe('true');
         expect(toggleIconName()).toBe('check');
         expect(root().querySelectorAll('.drag-handle')).toHaveLength(3);
