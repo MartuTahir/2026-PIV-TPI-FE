@@ -954,6 +954,32 @@ describe('AccountingPageComponent', () => {
       expect(toWallet?.getAttribute('href')).toContain(`returnTo=${back}`);
     });
 
+    const navLink = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
+        a.textContent?.includes(label),
+      );
+
+    it('keeps the way back in the tabs of the nav and in "Ver más" of the item ledger', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(
+        `/accounting/inventory?course=${first.courseId}&returnTo=${back}`,
+      );
+
+      expect(navLink(host, 'Inventario')?.getAttribute('href')).toContain(`returnTo=${back}`);
+      expect(navLink(host, 'Equipamiento')?.getAttribute('href')).toContain(`returnTo=${back}`);
+      expect(host.querySelector('app-item-ledger .see-more')?.getAttribute('href')).toContain(
+        `returnTo=${back}`,
+      );
+    });
+
+    it('carries no outside address in the tabs of the nav', async () => {
+      const { host } = await open(
+        `/accounting/inventory?course=${first.courseId}&returnTo=${encodeURIComponent('https://evil.example')}`,
+      );
+
+      expect(navLink(host, 'Inventario')?.getAttribute('href')).not.toContain('returnTo');
+    });
+
     it('offers no way back when the backpack opened another course than the challenge', async () => {
       const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
       const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);

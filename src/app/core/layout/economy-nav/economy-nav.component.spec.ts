@@ -48,6 +48,23 @@ describe('EconomyNavComponent', () => {
     expect(hrefOf('Equipamiento')).toBe('/accounting/inventory?course=course-node-api');
   });
 
+  it('carries the way back to the challenge in both tabs, also in the hub of a course', () => {
+    fixture.componentRef.setInput('course', 'course-node-api');
+    fixture.componentRef.setInput('returnTo', '/o/tup/roadmap/play/c-1');
+    fixture.detectChanges();
+
+    expect(hrefOf('Inventario')).toBe(
+      '/accounting?course=course-node-api&returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1',
+    );
+
+    fixture.componentRef.setInput('base', '/courses/c-1/inventory');
+    fixture.detectChanges();
+
+    expect(hrefOf('Equipamiento')).toBe(
+      '/courses/c-1/inventory/equipment?returnTo=%2Fo%2Ftup%2Froadmap%2Fplay%2Fc-1',
+    );
+  });
+
   it('names the nav and its sections in the language the student picked', () => {
     expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Secciones de Economía');
 

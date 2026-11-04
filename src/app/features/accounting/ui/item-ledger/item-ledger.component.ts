@@ -45,14 +45,20 @@ export class ItemLedgerComponent {
   readonly courseId = input.required<string>();
   readonly loading = input(false);
   readonly error = input(false);
+  /** Internal path of the challenge the student came from, kept by "Ver más". */
+  readonly returnTo = input<string | null>(null);
 
   /** Asks to read the ledger again after a failure. */
   readonly retry = output<void>();
 
-  protected readonly moreParams = computed(() => ({
-    course: this.courseId(),
-    resource: 'items',
-  }));
+  protected readonly moreParams = computed(() => {
+    const returnTo = this.returnTo();
+    return {
+      course: this.courseId(),
+      resource: 'items',
+      ...(returnTo ? { returnTo } : {}),
+    };
+  });
 
   protected meta(entry: ItemLedgerEntry): string {
     this.i18n.lang();

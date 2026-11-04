@@ -54,6 +54,7 @@
       [courseId]="course().courseId"
       [loading]="ledgerLoading()"
       [error]="ledgerError()"
+      [returnTo]="returnTo()"
       (retry)="ledgerRetry.emit()"
     />
   }

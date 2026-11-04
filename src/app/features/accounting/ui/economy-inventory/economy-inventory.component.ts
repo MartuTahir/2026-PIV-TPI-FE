@@ -179,6 +179,8 @@ export class EconomyInventoryComponent {
   readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
   readonly ledgerLoading = input(false);
   readonly ledgerError = input(false);
+  /** Internal path of the challenge the student came from, kept by "Ver más" of the ledger. */
+  readonly returnTo = input<string | null>(null);
 
   /** Emitted with every instance that must stay EQUIPPED, and its row, after a change of the backpack. */
   readonly selectionChange = output<BackendEquipSelectionItem[]>();

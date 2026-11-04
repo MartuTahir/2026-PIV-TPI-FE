@@ -65,6 +65,7 @@
       [current]="isInventory() ? 'inventory' : 'wallet'"
       [course]="current.courseId"
       [base]="base()"
+      [returnTo]="returnUrl()"
     />
 
     @if (courseError(); as failure) {
@@ -78,6 +79,7 @@
           [ledgerEntries]="itemLedger()"
           [ledgerLoading]="itemMovements.isLoading()"
           [ledgerError]="!!itemMovements.error()"
+          [returnTo]="returnUrl()"
           (selectionChange)="saveEquipment($event)"
           (ledgerRetry)="itemMovements.reload()"
         />

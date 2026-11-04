@@ -404,10 +404,13 @@ export class AccountingPageComponent {
 
   /**
    * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
-   * detour through the movements does not lose the way back; only an internal path goes on.
+   * detour through the movements, the tabs or the item ledger does not lose the way back; only an
+   * internal path goes on.
    */
+  protected readonly returnUrl = computed(() => safeReturnUrl(this.returnParam()));
+
   private returnQuery(): { returnTo?: string } {
-    const url = safeReturnUrl(this.returnParam());
+    const url = this.returnUrl();
     return url ? { returnTo: url } : {};
   }
 
