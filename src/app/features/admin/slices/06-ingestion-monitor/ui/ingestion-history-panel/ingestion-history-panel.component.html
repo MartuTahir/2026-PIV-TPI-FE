@@ -47,6 +47,7 @@
     [nextMonthLabel]="'common.dateField.nextMonth' | t"
     [invalidLabel]="'common.dateField.invalid' | t"
     [locale]="i18n.locale()"
+    [error]="dateToError()"
     [value]="dateTo()"
     (valueChange)="setDateTo($event)"
   />
@@ -58,6 +59,12 @@
     }
   </div>
 </div>
+
+@if (hasCustomDates() && dateRangeProblem() === null) {
+  <p class="custom-period-note">
+    {{ 'admin.backoffice.ingestion.monitor.filters.customRangeReplacesPeriod' | t }}
+  </p>
+}
 
 @if (reloadFailed()) {
   <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">

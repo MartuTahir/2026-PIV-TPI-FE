@@ -54,6 +54,7 @@
     [nextMonthLabel]="'common.dateField.nextMonth' | t"
     [invalidLabel]="'common.dateField.invalid' | t"
     [locale]="i18n.locale()"
+    [error]="dateToError()"
     [value]="dateTo()"
     (valueChange)="setDateTo($event)"
   />
@@ -66,6 +67,12 @@
     }
   </div>
 </div>
+
+@if (hasCustomDates() && dateRangeProblem() === null) {
+  <p class="custom-period-note">
+    {{ 'admin.backoffice.ingestion.monitor.filters.customRangeReplacesPeriod' | t }}
+  </p>
+}
 
 <!-- Errors counted before V57 exist only as a number: said, never shown as rows. -->
 @if (withoutDetail() > 0) {

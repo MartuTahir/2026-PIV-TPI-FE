@@ -12767,7 +12767,12 @@
             "noMatchesTitle": "Sin resultados",
             "noMatches": "Ninguna fila del período coincide con «{{ text }}». Probá con el nombre de una fuente, de un evento o de un motivo.",
             "dateFrom": "Desde",
-            "dateTo": "Hasta"
+            "dateTo": "Hasta",
+            "customRangeReplacesPeriod": "Mostrando el rango de fechas elegido en lugar del período general.",
+            "dateRangeProblem": {
+              "inverted": "La fecha de inicio tiene que ser anterior o igual a la de fin.",
+              "tooLong": "El período puede abarcar hasta 31 días."
+            }
           },
           "failures": {
             "filtersLabel": "Filtros de errores",

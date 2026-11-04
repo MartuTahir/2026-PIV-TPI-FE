@@ -12761,7 +12761,12 @@
             "noMatchesTitle": "Sem resultados",
             "noMatches": "Nenhuma linha do período corresponde a «{{ text }}». Tente o nome de uma fonte, de um evento ou de um motivo.",
             "dateFrom": "De",
-            "dateTo": "Até"
+            "dateTo": "Até",
+            "customRangeReplacesPeriod": "Mostrando o intervalo de datas escolhido em vez do período geral.",
+            "dateRangeProblem": {
+              "inverted": "A data de início deve ser anterior ou igual à de fim.",
+              "tooLong": "O período pode abranger até 31 dias."
+            }
           },
           "failures": {
             "filtersLabel": "Filtros de erros",

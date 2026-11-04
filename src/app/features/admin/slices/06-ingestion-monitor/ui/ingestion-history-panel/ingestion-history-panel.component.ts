@@ -32,6 +32,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -52,7 +53,15 @@ import {
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { pageOfQuery, sortOf, stableWindow } from '../../data-access/ingestion-paging';
+import {
+  IngestionDateRangeProblem,
+  ingestionDateRangeProblem,
+  IngestionWindow,
+  pageOfQuery,
+  resolveCustomWindow,
+  sortOf,
+  stableWindow,
+} from '../../data-access/ingestion-paging';
 import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
 
 /**
@@ -88,6 +97,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
 })
 export class IngestionHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
   protected readonly courses = inject(CourseLookupService);
@@ -103,7 +113,7 @@ export class IngestionHistoryPanelComponent {
   /** Source filter, shared with the sources table and the errors. */
   readonly sourceTeam = model('');
 
-  /** Custom date range filters */
+  /** Custom date range filters (`YYYY-MM-DD` in SYS-02). */
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
 
@@ -116,6 +126,35 @@ export class IngestionHistoryPanelComponent {
   /** Column chosen with the arrow of its header; the newest event first while none. */
   readonly sort = signal<IngestionSort | undefined>(undefined);
 
+  private readonly timeZone = computed(() => this.systemSettings.settings().timeZone);
+
+  readonly dateRangeProblem = computed<IngestionDateRangeProblem | null>(() =>
+    ingestionDateRangeProblem(this.dateFrom(), this.dateTo(), this.to(), this.timeZone()),
+  );
+
+  readonly dateToError = computed<string>(() => {
+    this.i18n.lang();
+    const problem = this.dateRangeProblem();
+    return problem ? this.i18n.t(`${MONITOR_KEY}.filters.dateRangeProblem.${problem}`) : '';
+  });
+
+  readonly hasCustomDates = computed(
+    () => this.dateFrom().trim() !== '' || this.dateTo().trim() !== '',
+  );
+
+  /** Last valid window resolved from the global period or custom dates. */
+  private readonly resolvedWindow = linkedSignal<IngestionWindow | null, IngestionWindow>({
+    source: () =>
+      resolveCustomWindow(
+        this.dateFrom(),
+        this.dateTo(),
+        { from: this.from(), to: this.to() },
+        this.timeZone(),
+      ),
+    computation: (current, previous) =>
+      current ?? previous?.value ?? { from: this.from(), to: this.to() },
+  });
+
   // Same rule as the errors: a refresh of the sources does not change the search.
   readonly search = computed<IngestionSearch>(
     () => {
@@ -126,21 +165,25 @@ export class IngestionHistoryPanelComponent {
   );
 
   /**
-   * Zero-based page; a new period, filter, search, sort or page size, here or from the sources
-   * table, starts over.
+   * Zero-based page; a new period, filter, search, sort, page size or valid custom date range,
+   * here or from the sources table, starts over.
    */
-  readonly page = linkedSignal({
-    source: () => [
-      this.period(),
-      this.sourceTeam(),
-      this.eventType(),
-      this.search(),
-      this.sort(),
-      this.pageSize(),
-      this.dateFrom(),
-      this.dateTo(),
-    ],
-    computation: () => 0,
+  readonly page = linkedSignal<{ sources: unknown[]; valid: boolean }, number>({
+    source: () => ({
+      sources: [
+        this.period(),
+        this.sourceTeam(),
+        this.eventType(),
+        this.search(),
+        this.sort(),
+        this.pageSize(),
+        this.dateFrom(),
+        this.dateTo(),
+      ],
+      valid: this.dateRangeProblem() === null,
+    }),
+    computation: (current, previous) =>
+      !current.valid && previous !== undefined ? previous.value : 0,
   });
 
   /** Whether anything narrows the list. */
@@ -167,21 +210,13 @@ export class IngestionHistoryPanelComponent {
       size: this.pageSize(),
       sort: this.sort(),
       filters: this.filters(),
+      dateFrom: this.dateRangeProblem() === null ? this.dateFrom().trim() : undefined,
+      dateTo: this.dateRangeProblem() === null ? this.dateTo().trim() : undefined,
     }),
   );
 
-  private readonly effectiveFrom = computed(() => {
-    const custom = this.dateFrom().trim();
-    return custom ? `${custom}T00:00:00Z` : this.from();
-  });
-
-  private readonly effectiveTo = computed(() => {
-    const custom = this.dateTo().trim();
-    return custom ? `${custom}T23:59:59Z` : this.to();
-  });
-
   private readonly window = stableWindow(
-    () => ({ from: this.effectiveFrom(), to: this.effectiveTo() }),
+    () => this.resolvedWindow(),
     () => this.page(),
   );
 
