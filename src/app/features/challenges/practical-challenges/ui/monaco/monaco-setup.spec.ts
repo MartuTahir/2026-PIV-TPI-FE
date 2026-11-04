@@ -1,4 +1,4 @@
-import monaco, { ensureMonacoStylesheet, MONACO_STYLESHEET_HREF } from './monaco-setup';
+import monaco from './monaco-setup';
 
 describe('Monaco setup', () => {
   it('registers Java as a supported editor language', () => {
@@ -25,19 +25,5 @@ describe('Monaco setup', () => {
     expect(ids).toContain('markdown');
     expect(ids).toContain('yaml');
     expect(ids).toContain('xml');
-  });
-
-  describe('stylesheet (built apart, so only pages with an editor download it)', () => {
-    it('adds the stylesheet when the editor module loads', () => {
-      const links = document.head.querySelectorAll('link[data-monaco-stylesheet]');
-      expect(links.length).toBe(1);
-      expect(links[0].getAttribute('href')).toBe(MONACO_STYLESHEET_HREF);
-    });
-
-    it('adds it only once', () => {
-      ensureMonacoStylesheet();
-      ensureMonacoStylesheet();
-      expect(document.head.querySelectorAll('link[data-monaco-stylesheet]').length).toBe(1);
-    });
   });
 });

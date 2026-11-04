@@ -51,15 +51,7 @@
               },
               "src/favicon.ico"
             ],
-            "styles": [
-              "node_modules/@vscode/codicons/dist/codicon.css",
-              "src/styles.css",
-              {
-                "input": "node_modules/monaco-editor/min/vs/editor/editor.main.css",
-                "bundleName": "monaco-editor",
-                "inject": false
-              }
-            ],
+            "styles": ["node_modules/@vscode/codicons/dist/codicon.css", "src/styles.css"],
             "scripts": []
           },
           "configurations": {
