@@ -44,6 +44,7 @@ import {
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
+  SAVE_RETRY_DELAYS_MS,
   SENT_MS,
 } from './attempt-page.component';
 
@@ -1101,6 +1102,62 @@ describe('AttemptPageComponent', () => {
     expect(page.answers()).toEqual({ 7: { value: true } });
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).not.toHaveBeenCalled();
+  });
+
+  describe('a failed autosave', () => {
+    it('is sent again by itself after a transient failure, and clears the error once saved', () => {
+      service.saveDraft
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValue(of({ savedAt: '2026-09-26T15:01:00Z' }));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      expect(page.saveState()).toBe('error');
+      expect(page.saveRetryable()).toBe(true);
+
+      vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[0]);
+      expect(service.saveDraft).toHaveBeenCalledTimes(2);
+      expect(page.saveState()).toBe('error');
+
+      vi.advanceTimersByTime(SAVE_RETRY_DELAYS_MS[1]);
+      expect(service.saveDraft).toHaveBeenCalledTimes(3);
+      expect(page.saveState()).toBe('saved');
+      expect(page.saveError()).toBeNull();
+    });
+
+    it('stops trying by itself after the last wait, and «Reintentar» sends it again', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      for (const wait of SAVE_RETRY_DELAYS_MS) vi.advanceTimersByTime(wait);
+      const tries = 1 + SAVE_RETRY_DELAYS_MS.length;
+      expect(service.saveDraft).toHaveBeenCalledTimes(tries);
+
+      vi.advanceTimersByTime(60_000);
+      expect(service.saveDraft).toHaveBeenCalledTimes(tries);
+
+      service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:02:00Z' }));
+      page.retrySave();
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(tries + 1);
+      expect(page.saveState()).toBe('saved');
+    });
+
+    it('is not retried when the backend refuses it, and offers no «Reintentar»', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      vi.advanceTimersByTime(60_000);
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+      expect(page.saveRetryable()).toBe(false);
+    });
   });
 
   it('does not report an unconfirmed submission as accepted or resubmit it automatically', () => {

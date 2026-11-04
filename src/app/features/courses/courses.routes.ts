@@ -123,6 +123,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId/survey',
     canActivate: [cohortMembershipGuard],
+    // Answers not sent yet are lost on leaving: the page asks first.
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/survey-respond-page/survey-respond-page.component').then(
         m => m.SurveyRespondPageComponent,

@@ -2140,6 +2140,40 @@ describe('ComposeQuizPageComponent', () => {
       expect(leaveTo('/dashboard')).toBe(true);
     });
 
+    it('keeps the question being written when the professor stays instead of leaving', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+      fixture.detectChanges();
+      expect(page.editorOpen()).toBe(false);
+      expect(page.editor()).not.toBeNull();
+
+      page.cancelNavigation();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(true);
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+    });
+
+    it('asks before leaving with only a question being written, and closes it when leaving', async () => {
+      await start();
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+
+      page.confirmNavigation();
+
+      expect(page.editor()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    });
+
     it('goes back to the questions with the back button, which the first step has not', async () => {
       await start();
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);

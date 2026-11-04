@@ -15,6 +15,7 @@ import {
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericCallout,
   GenericDateField,
   GenericIconName,
@@ -117,6 +118,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericCallout,
     GenericDateField,
     GenericInput,
@@ -475,7 +477,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-button
                 variant="ghost"
                 [disabled]="locked() || !hasChanges()"
-                (click)="discard()"
+                (click)="confirmingDiscard.set(true)"
               >
                 {{ 'courses.settingsForm.discard' | t }}
               </generic-button>
@@ -493,6 +495,17 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </div>
       }
     </div>
+
+    <!-- Discarding drops every change of the form at once and cannot be undone. -->
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingDiscard"
+      [title]="'courses.settingsForm.discardConfirm.title' | t"
+      [message]="'courses.settingsForm.discardConfirm.message' | t"
+      [confirmLabel]="'courses.settingsForm.discardConfirm.confirm' | t"
+      [cancelLabel]="'courses.settingsForm.discardConfirm.cancel' | t"
+      (confirmed)="discard()"
+    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -625,6 +638,8 @@ export class CohortSettingsFormComponent {
   );
 
   readonly submitHint = signal('');
+  /** Whether «Descartar cambios» is asking before it drops every change of the form. */
+  readonly confirmingDiscard = signal(false);
 
   /**
    * GenericSelect binds the native value before rendering its options, so the

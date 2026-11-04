@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericSkeleton,
   GenericStep,
   GenericStepper,
@@ -12,6 +13,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -41,6 +43,7 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
     GenericButton,
     GenericBadge,
     GenericCallout,
+    GenericConfirmModal,
     GenericSkeleton,
     GenericStepper,
     GenericTextarea,
@@ -207,11 +210,23 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
         </footer>
       }
     </div>
+
+    <!-- Leaving with answers not sent loses them: the route guard asks here first. -->
+    <generic-confirm-modal
+      destructive
+      [open]="leaving()"
+      [title]="'surveys.respond.leave.title' | t"
+      [message]="'surveys.respond.leave.message' | t"
+      [confirmLabel]="'surveys.respond.leave.confirm' | t"
+      [cancelLabel]="'surveys.respond.leave.cancel' | t"
+      (confirmed)="answerLeave(true)"
+      (cancelled)="answerLeave(false)"
+    />
   `,
   styleUrl: './survey-respond-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SurveyRespondPageComponent {
+export class SurveyRespondPageComponent implements LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly surveysService = inject(SurveysService);
@@ -219,6 +234,12 @@ export class SurveyRespondPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly submitting = signal(false);
+  /** Whether the leave confirmation is open. */
+  readonly leaving = signal(false);
+  /** Answers the route guard's pending question; set while the confirmation is open. */
+  private leaveAnswer?: (canLeave: boolean) => void;
+  /** The answers were sent: leaving loses nothing. */
+  private sent = false;
 
   /** Cohort of the survey, from the route (`cohortId`, or the older `surveyId`). */
   readonly cohortId = signal<string>(
@@ -384,6 +405,27 @@ export class SurveyRespondPageComponent {
     }
   }
 
+  /**
+   * Asked by the route guard before any navigation leaves the page. With answers not sent yet it
+   * asks first: leaving drops them, staying keeps them.
+   * @returns true when the page can be left right away, otherwise the answer of the confirmation
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.sent || Object.keys(this.answers()).length === 0) return true;
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer?.(false);
+      this.leaveAnswer = resolve;
+      this.leaving.set(true);
+    });
+  }
+
+  /** The leave confirmation answered: leave (true) or stay with the answers (false). */
+  answerLeave(leave: boolean): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(leave);
+    this.leaveAnswer = undefined;
+  }
+
   submitSurvey(): void {
     if (!this.canSubmit() || this.submitting()) return;
 
@@ -392,6 +434,7 @@ export class SurveyRespondPageComponent {
 
     this.surveysService.submitResponses(this.cohortId(), { answers: answersList }).subscribe({
       next: () => {
+        this.sent = true;
         this.toast.success(
           this.i18n.t('surveys.respond.successToastTitle'),
           // Only this survey: others may still be pending, and the guard sends the student there.

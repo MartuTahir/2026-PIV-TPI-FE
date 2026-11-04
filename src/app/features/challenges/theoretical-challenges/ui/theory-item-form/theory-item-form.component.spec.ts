@@ -108,6 +108,31 @@ describe('TheoryItemFormComponent', () => {
     });
   });
 
+  it('does not let a numeric question go without its expected value, which would be sent as 0', () => {
+    const { component } = render('NUMERIC');
+    component.statement.set('¿Cuántos bits tiene un byte?');
+
+    expect(component.validationError()).toBe('Ingresá un número como valor esperado.');
+
+    component.numExpectedValue.set('8');
+    expect(component.validationError()).toBeNull();
+
+    component.numTolerance.set('-1');
+    expect(component.validationError()).toBe('La tolerancia no puede ser negativa.');
+  });
+
+  it('rejects an infinite expected value or tolerance, which would be sent as null', () => {
+    const { component } = render('NUMERIC');
+    component.statement.set('¿Cuántos bits tiene un byte?');
+
+    component.numExpectedValue.set('Infinity');
+    expect(component.validationError()).toBe('Ingresá un número como valor esperado.');
+
+    component.numExpectedValue.set('8');
+    component.numTolerance.set('1e999');
+    expect(component.validationError()).not.toBeNull();
+  });
+
   it('rejects blanks whose points do not add up to 100', () => {
     const { component } = render('CLOZE');
     fillJavaCloze(component);
