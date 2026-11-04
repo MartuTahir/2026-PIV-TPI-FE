@@ -120,7 +120,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
             [description]="'iaGovernance.calibration.noDataText' | t"
           />
         </div>
-      } @else if (calibrationResource.error()) {
+      } @else if (failure()) {
         <div class="state-container" role="alert" aria-live="assertive">
           <generic-callout tone="danger" [title]="'iaGovernance.calibration.errorTitle' | t">
             <p>{{ errorMessage() }}</p>
@@ -224,6 +224,13 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         display: block;
       }
 
+      .state-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: var(--space-7) var(--space-4);
+      }
+
       .callout-actions {
         margin-top: var(--space-3);
       }
@@ -325,10 +332,15 @@ export class CourseCalibrationPageComponent {
   }
 
   /** HTTP status of the failure, when the resource failed with one. */
-  private readonly errorStatus = computed(() => {
-    const error: unknown = this.calibrationResource.error();
-    return httpStatusOf(error);
-  });
+  /**
+   * The failure of the last read. A retry keeps the old error until it settles, so it is hidden
+   * while the read runs and never shows under the page loading.
+   */
+  readonly failure = computed<unknown>(() =>
+    this.calibrationResource.isLoading() ? undefined : this.calibrationResource.error(),
+  );
+
+  private readonly errorStatus = computed(() => httpStatusOf(this.failure()));
 
   /** User-facing message depending on server failure vs connection issue. */
   readonly errorMessage = computed(() => {

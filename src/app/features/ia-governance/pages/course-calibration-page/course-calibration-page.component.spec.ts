@@ -224,6 +224,24 @@ describe('CourseCalibrationPageComponent', () => {
 
     expect(serviceStub.reloadCalled).toBe(true);
   });
+
+  it('keeps the old failure out of sight under the page loading while a retry runs', () => {
+    // Angular keeps error() during the retry until the new read settles.
+    serviceStub.errorSignal.set(httpError(500));
+    serviceStub.valueSignal.set(undefined);
+    serviceStub.isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('generic-page-loading')!.textContent).toContain(
+      'Cargando el estado de calibración...',
+    );
+
+    serviceStub.isLoadingSignal.set(false);
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  });
 });
 
 describe('CourseCalibrationPageComponent in English', () => {
