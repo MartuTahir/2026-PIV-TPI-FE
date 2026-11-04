@@ -1495,7 +1495,7 @@ describe('TheoryBankPageComponent', () => {
           null,
         );
 
-      it('filters with each subcategory under its parent, naming the parent', () => {
+      it('lists only the first-level categories in the filter, counting their subcategories', () => {
         categories.set([other, theory, java]);
         const page = render();
 
@@ -1503,9 +1503,43 @@ describe('TheoryBankPageComponent', () => {
           'Todas',
           'Sin categoría',
           'Java (5)',
-          'Java › Teoría (2)',
           'SQL (1)',
         ]);
+      });
+
+      it('shows a filter of subcategories once a category with some is chosen', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('1');
+        const page = render();
+
+        expect(page.selectedCategoryValue()).toBe('1');
+        expect(page.subcategoryOptions().map(option => option.label)).toEqual([
+          'Todas las subcategorías',
+          'Teoría (2)',
+        ]);
+        expect(page.selectedSubcategoryValue()).toBe('ALL');
+      });
+
+      it('has no subcategory filter for a category without subcategories, or without a category', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('3');
+        expect(render().subcategoryOptions()).toEqual([]);
+        selectedCategory.set(undefined);
+        expect(render().subcategoryOptions()).toEqual([]);
+      });
+
+      it('filters by a subcategory keeping its parent chosen, and «Todas» goes back to the parent', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('2');
+        const page = render();
+
+        expect(page.selectedCategoryValue()).toBe('1');
+        expect(page.selectedSubcategoryValue()).toBe('2');
+
+        page.onSubcategoryChange('ALL');
+        expect(filterByCategory).toHaveBeenLastCalledWith('1');
+        page.onSubcategoryChange('2');
+        expect(filterByCategory).toHaveBeenLastCalledWith('2');
       });
 
       it('creates a subcategory in its parent and closes its form', () => {

@@ -26239,7 +26239,7 @@
     "categories": {
       "manage": "Categories",
       "title": "Bank categories",
-      "subtitle": "They are only yours. Deleting one does not delete its questions.",
+      "subtitle": "They belong to the course and its professors share them. Deleting one does not delete its questions.",
       "filterLabel": "Category",
       "all": "All",
       "none": "Uncategorized",
@@ -26299,7 +26299,8 @@
       "subLabel": "New subcategory of {{ name }}",
       "subHint": "There is only one level: a subcategory has no others inside.",
       "subLimit": "It reached the maximum of {{ max }} subcategories.",
-      "filterHint": "Choosing a category includes the questions of its subcategories.",
+      "subFilterLabel": "Subcategory",
+      "allSubs": "All subcategories",
       "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
       "prevPage": "Previous categories",
       "nextPage": "More categories"

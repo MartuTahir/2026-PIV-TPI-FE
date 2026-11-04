@@ -69,7 +69,6 @@ import {
   CATEGORY_READ_ONLY_KEY,
   ItemCategory,
   UNCATEGORIZED,
-  categoryLabels,
   categoryRows,
   isCategoryReadOnly,
 } from '../../data-access/item-category.models';
@@ -320,12 +319,22 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           <div class="bank-filter">
             <generic-select
               [label]="'theoryBankUi.categories.filterLabel' | t"
-              [hint]="'theoryBankUi.categories.filterHint' | t"
               [options]="categoryOptions()"
               [value]="selectedCategoryValue()"
               (valueChange)="onCategoryChange($event)"
             />
           </div>
+          <!-- The subcategories of the category chosen; «Todas» keeps all of them. -->
+          @if (subcategoryOptions().length > 0) {
+            <div class="bank-filter">
+              <generic-select
+                [label]="'theoryBankUi.categories.subFilterLabel' | t"
+                [options]="subcategoryOptions()"
+                [value]="selectedSubcategoryValue()"
+                (valueChange)="onSubcategoryChange($event)"
+              />
+            </div>
+          }
         }
         <div class="bank-filter">
           <generic-select
@@ -1178,24 +1187,57 @@ export class TheoryBankPageComponent implements OnInit {
   /** Options of the category filter: every question, the ones without a category, then each one. */
   readonly categoryOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    const labels = categoryLabels(this.categories());
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.all') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      // A subcategory says its parent; a category counts the questions of its subcategories.
-      ...categoryRows(this.categories()).map(({ category }) => ({
+      // First level only: a category counts the questions of its subcategories, which have their own filter.
+      ...categoryRows(this.categories())
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({
+          value: String(category.id),
+          label: this.i18n.t('theoryBankUi.categories.optionWithCount', {
+            name: category.name,
+            n: category.itemCount,
+          }),
+        })),
+    ];
+  });
+
+  /** The first-level category of the filter: the parent when a subcategory is chosen. */
+  private readonly filteredParentId = computed((): string | undefined => {
+    const selected = this.service.selectedCategory();
+    const category = this.categories().find(candidate => String(candidate.id) === selected);
+    return category?.parentId != null ? String(category.parentId) : selected;
+  });
+
+  /** Value shown by the category filter. */
+  readonly selectedCategoryValue = computed(() => this.filteredParentId() ?? ALL_CATEGORIES);
+
+  /** Options of the subcategory filter: «Todas» and each subcategory of the category chosen; none if it has none. */
+  readonly subcategoryOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    const parent = this.filteredParentId();
+    const children = this.categories()
+      .filter(category => category.parentId !== null && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.allSubs') },
+      ...children.map(category => ({
         value: String(category.id),
         label: this.i18n.t('theoryBankUi.categories.optionWithCount', {
-          name: labels.get(category.id) ?? category.name,
+          name: category.name,
           n: category.itemCount,
         }),
       })),
     ];
   });
 
-  /** Value shown by the category filter. */
-  readonly selectedCategoryValue = computed(
-    () => this.service.selectedCategory() ?? ALL_CATEGORIES,
+  /** Value shown by the subcategory filter: the subcategory chosen, or «Todas». */
+  readonly selectedSubcategoryValue = computed(() =>
+    this.service.selectedCategory() !== this.filteredParentId()
+      ? (this.service.selectedCategory() ?? ALL_CATEGORIES)
+      : ALL_CATEGORIES,
   );
 
   /** The drawer of the categories is open. */
@@ -1560,6 +1602,14 @@ export class TheoryBankPageComponent implements OnInit {
    */
   onCategoryChange(value: string): void {
     this.service.filterByCategory(value === ALL_CATEGORIES ? undefined : value);
+  }
+
+  /**
+   * HU110: applies the subcategory chosen in its filter; «Todas» goes back to the whole category.
+   * @param value a subcategory id, or `ALL` for every subcategory of the category
+   */
+  onSubcategoryChange(value: string): void {
+    this.service.filterByCategory(value === ALL_CATEGORIES ? this.filteredParentId() : value);
   }
 
   /**

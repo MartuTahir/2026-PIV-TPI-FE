@@ -26239,7 +26239,7 @@
     "categories": {
       "manage": "Categorías",
       "title": "Categorías del banco",
-      "subtitle": "Son solo tuyas. Borrar una no borra sus preguntas.",
+      "subtitle": "Son del curso y las comparten sus docentes. Borrar una no borra sus preguntas.",
       "filterLabel": "Categoría",
       "all": "Todas",
       "none": "Sin categoría",
@@ -26299,7 +26299,8 @@
       "subLabel": "Nueva subcategoría de {{ name }}",
       "subHint": "Solo hay un nivel: una subcategoría no tiene otras dentro.",
       "subLimit": "Llegó al máximo de {{ max }} subcategorías.",
-      "filterHint": "Elegir una categoría incluye las preguntas de sus subcategorías.",
+      "subFilterLabel": "Subcategoría",
+      "allSubs": "Todas las subcategorías",
       "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
       "prevPage": "Categorías anteriores",
       "nextPage": "Más categorías"
