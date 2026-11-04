@@ -7134,7 +7134,7 @@
       },
       "clearFilters": "Limpiar filtros",
       "stats": {
-        "myBids": "{{ count }} participando",
+        "reservedInBids": "{{ amount }} reservadas en pujas",
         "closingSoon": "{{ count }} cierran pronto"
       },
       "filtersAria": "Filtros de subastas",

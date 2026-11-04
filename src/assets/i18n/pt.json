@@ -7134,7 +7134,7 @@
       },
       "clearFilters": "Limpar filtros",
       "stats": {
-        "myBids": "{{ count }} participantes",
+        "reservedInBids": "{{ amount }} reservadas em lances",
         "closingSoon": "{{ count }} fecham em breve"
       },
       "filtersAria": "Filtros de leilão",
