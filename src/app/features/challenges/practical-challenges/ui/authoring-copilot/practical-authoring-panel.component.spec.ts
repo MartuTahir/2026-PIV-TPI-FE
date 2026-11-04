@@ -361,15 +361,45 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(selects).toBe(0);
   });
 
-  it('emits reject without touching the proposal', () => {
-    setup('ready', { proposal: PROPOSAL });
-    let rejected = 0;
-    fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+  describe('rejecting the proposal', () => {
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
 
-    control('copilot-reject').click();
+    it('asks first, and emits reject only on confirm without touching the proposal', () => {
+      setup('ready', { proposal: PROPOSAL });
+      let rejected = 0;
+      fixture.componentInstance.reject.subscribe(() => (rejected += 1));
 
-    expect(rejected).toBe(1);
-    expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+      control('copilot-reject').click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(0);
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Rechazar propuesta');
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(1);
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+    });
+
+    it('keeps the proposal and registers nothing when the rejection is cancelled', () => {
+      setup('ready', { proposal: PROPOSAL });
+      let rejected = 0;
+      fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+
+      control('copilot-reject').click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(0);
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+    });
   });
 
   it('keeps the proposal visible and disables decisions while deciding', () => {

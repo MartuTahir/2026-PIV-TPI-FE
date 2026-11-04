@@ -34696,6 +34696,11 @@
     "accept": "Aceptar seleccionados",
     "accepting": "Aceptando…",
     "reject": "Rechazar",
+    "rejectConfirm": {
+      "title": "Rechazar propuesta",
+      "body": "Se registra que rechazaste esta propuesta y no se puede deshacer.",
+      "confirm": "Rechazar"
+    },
     "rejecting": "Rechazando…",
     "noSelection": "Seleccioná al menos un archivo para aceptar.",
     "errorTitle": "No se pudo completar la operación",

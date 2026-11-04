@@ -34696,6 +34696,11 @@
     "accept": "Accept selected",
     "accepting": "Accepting…",
     "reject": "Reject",
+    "rejectConfirm": {
+      "title": "Reject proposal",
+      "body": "Your rejection of this proposal is recorded and cannot be undone.",
+      "confirm": "Reject"
+    },
     "rejecting": "Rejecting…",
     "noSelection": "Select at least one file to accept.",
     "errorTitle": "The operation could not be completed",
