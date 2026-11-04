@@ -109,7 +109,7 @@
               ) | t: { version: newer.version }
             }}
             @if (pending().length > 0) {
-              <generic-button variant="ghost" size="sm" (click)="discardPending()">
+              <generic-button variant="ghost" size="sm" (click)="discardConfirmOpen.set(true)">
                 {{
                   'courses.calibration.runDetail.discardPending' | t: { count: pending().length }
                 }}
@@ -208,6 +208,16 @@
     destructive
     (confirmed)="leave()"
     (cancelled)="stay()"
+  />
+
+  <generic-confirm-modal
+    [(open)]="discardConfirmOpen"
+    [title]="'courses.calibration.runDetail.discardConfirm.title' | t"
+    [message]="'courses.calibration.runDetail.discardConfirm.body' | t: { count: pending().length }"
+    [confirmLabel]="'courses.calibration.runDetail.discardConfirm.confirm' | t"
+    [cancelLabel]="'courses.common.cancel' | t"
+    destructive
+    (confirmed)="discardPending()"
   />
 
   @if (reviewing(); as target) {

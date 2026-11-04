@@ -21209,6 +21209,11 @@
         "publishDraftLeft": "Não foi possível publicar e ficou um rascunho (versão {{ version }}) que não pôde ser excluído. Exclua-o na aba Golden Set e tente de novo.",
         "publishUnconfirmed": "Não foi possível confirmar se a versão {{ version }} foi lançada. Verifique a guia Golden Set antes de tentar novamente.",
         "discardPending": "Descartar as {{ count }} correções",
+        "discardConfirm": {
+          "title": "Descartar correções",
+          "body": "As {{ count }} correções pendentes e seus motivos são perdidos.",
+          "confirm": "Descartar"
+        },
         "newerVersion": "Este Golden Set já tem a versão {{ version }}, mais nova que a usada nesta execução. As correções são feitas sobre a última versão: calibre com ela ou edite-a na aba Golden Set.",
         "newerDraft": "Este Golden Set já tem um rascunho (versão {{ version }}). Publique-o ou exclua-o na aba Golden Set antes de corrigir pontuações a partir de uma execução.",
         "leave": {
