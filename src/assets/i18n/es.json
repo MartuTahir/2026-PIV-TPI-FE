@@ -19154,10 +19154,13 @@
         "PROFESSOR": "Profesor de escritura",
         "PROFESSOR_DESC": "Puede editar el contenido y gestionar el curso.",
         "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
-        "PROFESSOR_READ_ONLY_DESC": "Solo puede visualizar el contenido del curso."
+        "PROFESSOR_READ_ONLY_DESC": "Solo puede visualizar el contenido del curso.",
+        "GESTOR": "Gestor",
+        "GESTOR_DESC": "Administra el curso y a su equipo, incluido asignar y dar de baja a otros gestores."
       },
       "candidateRoles": {
         "teacher": "Docente",
+        "manager": "Gestor",
         "student": "Estudiante"
       },
       "assigned": "Asignado",
@@ -21768,6 +21771,7 @@
       "courses": {
         "countOne": "1 curso",
         "countMany": "{{ count }} cursos",
+        "dates": "{{ start }} – {{ end }}",
         "empty": "Esta materia todavía no tiene cursos.",
         "label": "Cursos de {{ name }}",
         "loading": "Cargando los cursos de las materias.",

@@ -229,18 +229,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                 {{ 'courses.list.manageSubjects' | t }}
               </a>
             }
-            @if (canCreateSubject()) {
-              <generic-button
-                variant="primary"
-                [disabled]="isLoadingInstitution()"
-                (click)="openCreateModal()"
-              >
-                {{
-                  (isLoadingInstitution() ? 'courses.common.loading' : 'courses.list.createSubject')
-                    | t
-                }}
-              </generic-button>
-            }
             @if (canCreateCohort()) {
               <generic-button
                 variant="gold"
@@ -794,8 +782,9 @@ export class CourseListPageComponent {
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**
-   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
-   * "Crear materia" and "Materias" show together, whatever the role.
+   * Creating, editing and deactivating subjects need the same permission the backend asks for. The
+   * header only links to "Materias", where subjects are created; the cohort form can still open the
+   * subject form.
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;

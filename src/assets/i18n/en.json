@@ -19154,10 +19154,13 @@
         "PROFESSOR": "Professor with write access",
         "PROFESSOR_DESC": "Can edit the content and manage the course.",
         "PROFESSOR_READ_ONLY": "Read-only professor",
-        "PROFESSOR_READ_ONLY_DESC": "Can only view the course content."
+        "PROFESSOR_READ_ONLY_DESC": "Can only view the course content.",
+        "GESTOR": "Manager",
+        "GESTOR_DESC": "Runs the course and its team, including assigning and removing other managers."
       },
       "candidateRoles": {
         "teacher": "Teacher",
+        "manager": "Manager",
         "student": "Student"
       },
       "assigned": "Assigned",
@@ -21768,6 +21771,7 @@
       "courses": {
         "countOne": "1 course",
         "countMany": "{{ count }} courses",
+        "dates": "{{ start }} – {{ end }}",
         "empty": "This subject has no courses yet.",
         "label": "Courses of {{ name }}",
         "loading": "Loading the courses of the subjects.",

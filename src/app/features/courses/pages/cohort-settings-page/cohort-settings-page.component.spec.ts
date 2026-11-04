@@ -816,7 +816,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('El curso está archivado');
+    expect(component.readOnlyReason()).toContain('El curso está archivado');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -826,7 +826,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('Tenés acceso de solo lectura');
+    expect(component.readOnlyReason()).toContain('Tenés acceso de solo lectura');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
