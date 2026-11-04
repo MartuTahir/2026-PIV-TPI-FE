@@ -18213,6 +18213,12 @@
       },
       "reviewFields": "Check the highlighted fields before saving.",
       "discard": "Discard changes",
+      "discardConfirm": {
+        "title": "Discard the changes?",
+        "message": "The changes you have not saved in the course settings are lost.",
+        "confirm": "Discard changes",
+        "cancel": "Keep editing"
+      },
       "saveChanges": "Save changes",
       "noChanges": "There are no changes to save.",
       "gitLoadErrorBody": "We don't know whether the course is already linked. Try again in a few seconds."
@@ -31714,6 +31720,12 @@
       "startSurvey": "Complete evaluation"
     },
     "respond": {
+      "leave": {
+        "title": "Leave without sending the survey?",
+        "message": "The answers you picked have not been sent yet. If you leave now, they are lost.",
+        "confirm": "Leave without sending",
+        "cancel": "Keep answering"
+      },
       "sectionLabel": "Section {{ n }}",
       "subtitle": "{{ subject }} • UTN FRC",
       "subtitleFallback": "National Technological University",
