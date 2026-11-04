@@ -136,6 +136,7 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
+import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
 import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
@@ -271,6 +272,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    TurnOffConfirmComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
@@ -442,6 +444,12 @@ export class RoadmapSectionNodesComponent {
   readonly editing = signal<Editing | null>(null);
   /** The node editor's save is in flight: a second «Guardar» must not create the node twice. */
   readonly nodeSaving = signal(false);
+  readonly pendingTurnOff = signal<{
+    nodeId: string;
+    name: string;
+    requirerNames: string[];
+    result: EditorResult;
+  } | null>(null);
   /**
    * What the rule of the node being edited can require: every mandatory node of the course, plus
    * every unit and subsection. Recomputed only when the roadmap or the open node changes.
@@ -2103,6 +2111,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
+    this.pendingTurnOff.set(null);
     const unitId = this.editing()?.sectionId;
     if (!this.challengeAuthoring() && unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
       this.drafts.clear();
@@ -2246,9 +2255,9 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
-  onSave(r: EditorResult): void {
+  onSave(r: EditorResult, turnOffConfirmed = false): void {
     const e = this.editing();
-    if (!e || this.nodeSaving()) return;
+    if (!e || this.nodeSaving() || this.pendingTurnOff()) return;
     const close = (): void => {
       this.nodeSaving.set(false);
       this.cancelEditing();
@@ -2277,12 +2286,24 @@ export class RoadmapSectionNodesComponent {
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
       // A boundary has no editable type and the backend refuses its edit (HU-64).
       if (!current || !isEditableActivity(current)) return;
-      this.nodeSaving.set(true);
-      const dto = editedNodeFromEditor(r, current);
       // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
+      if (availabilityChanged && r.available === false && !turnOffConfirmed) {
+        const requirers = this.store.requirersOf(nodeId);
+        if (requirers.length > 0) {
+          this.pendingTurnOff.set({
+            nodeId,
+            name: current.name,
+            requirerNames: requirers.map(requirer => requirer.name),
+            result: r,
+          });
+          return;
+        }
+      }
+      this.nodeSaving.set(true);
+      const dto = editedNodeFromEditor(r, current);
       // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
       const saveAi = (): void => {
         // `null` is a value of its own here: the node gives the decision back to the challenge.
@@ -2329,13 +2350,24 @@ export class RoadmapSectionNodesComponent {
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, saveRules, failed);
+          if (r.available === false) this.store.turnOff(nodeId, saveRules, failed);
+          else this.store.updateAvailability(nodeId, true, saveRules, failed);
         } else {
           saveRules();
         }
       };
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability, failed);
     }
+  }
+
+  cancelTurnOff(): void {
+    this.pendingTurnOff.set(null);
+  }
+
+  confirmTurnOff(): void {
+    const pending = this.pendingTurnOff();
+    this.pendingTurnOff.set(null);
+    if (pending && this.editing()?.nodeId === pending.nodeId) this.onSave(pending.result, true);
   }
 }
 

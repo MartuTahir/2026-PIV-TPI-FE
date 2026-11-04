@@ -24926,6 +24926,12 @@
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "En otras unidades: {{ list }}"
     },
+    "turnOff": {
+      "title": "«{{ name }}» es prerrequisito de otros nodos",
+      "lead": "Al apagarlo, los alumnos dejan de verlo y se quita de los prerrequisitos de estos nodos:",
+      "note": "Si lo volvés a encender, tenés que agregarlo de nuevo como prerrequisito.",
+      "confirm": "Apagar y quitar"
+    },
     "removeConfirmTitle": "¿Eliminar el nodo {{ name }}?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
@@ -25111,6 +25117,7 @@
     "rulesFailed": "No se pudieron guardar las reglas. Revisá las condiciones y los grupos, quitá repeticiones o ciclos y volvé a guardar.",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad. Actualizá el roadmap para comprobar su estado y volvé a cambiarla si hace falta.",
+    "turnOffFailed": "No pudimos quitar el nodo de los prerrequisitos; no se apagó.",
     "itemEffectsSaved": "Ítems permitidos guardados",
     "itemEffectsFailed": "No se pudieron guardar los ítems permitidos",
     "aiSaved": "Uso de IA guardado",

@@ -270,6 +270,15 @@
     />
   }
 
+  @if (pendingTurnOff(); as pending) {
+    <app-turn-off-confirm
+      [name]="pending.name"
+      [requirerNames]="pending.requirerNames"
+      (confirmed)="confirmTurnOff()"
+      (cancelled)="cancelTurnOff()"
+    />
+  }
+
   @if (wizardSectionId(); as sectionId) {
     <app-node-creation-wizard
       [sections]="store.sections()"

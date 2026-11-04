@@ -1513,6 +1513,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       livesPolicy: 'RECOVERY',
       available: false,
     });
+    if (component.pendingTurnOff()) component.confirmTurnOff();
 
     expect(component.editing()).toBeNull();
     store().open(COURSE_SEED_ID);
@@ -1537,9 +1538,58 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       nodeType: node.type,
       available: false,
     });
+    if (component.pendingTurnOff()) component.confirmTurnOff();
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  it('asks before turning off a required node, cancels without saving, then uses turnOff', () => {
+    const section = store().sections()[0];
+    const node = section.activities[0];
+    const fixture = mount(section.name);
+    const component = fixture.componentInstance;
+    const edit = vi.spyOn(store(), 'editActivity');
+    const turnOff = vi.spyOn(store(), 'turnOff');
+    const result = {
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      available: false,
+    };
+
+    component.editNode(section.id, node);
+    component.onSave(result);
+    fixture.detectChanges();
+    expect(component.pendingTurnOff()?.requirerNames).toContain(section.activities[1].name);
+    expect(document.body.querySelector('app-turn-off-confirm')).not.toBeNull();
+    expect(edit).not.toHaveBeenCalled();
+    component.cancelTurnOff();
+    expect(component.editing()).not.toBeNull();
+    expect(turnOff).not.toHaveBeenCalled();
+
+    component.onSave(result);
+    component.confirmTurnOff();
+    expect(turnOff).toHaveBeenCalledWith(node.id, expect.any(Function), expect.any(Function));
+  });
+
+  it('turns off a node without requirers without opening the confirmation', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      activity => store().requirersOf(activity.id).length === 0,
+    );
+    const component = fixture.componentInstance;
+    const turnOff = vi.spyOn(store(), 'turnOff');
+    component.editNode(section.id, node);
+
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      available: false,
+    });
+
+    expect(component.pendingTurnOff()).toBeNull();
+    expect(turnOff).toHaveBeenCalledOnce();
   });
 
   it('saves an empty item list on a challenge without an override, so it allows no item', () => {

@@ -24926,6 +24926,12 @@
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "In other units: {{ list }}"
     },
+    "turnOff": {
+      "title": "«{{ name }}» is a prerequisite for other nodes",
+      "lead": "Turning it off hides it from students and removes it from these nodes' prerequisites:",
+      "note": "If you turn it on again, you will need to add it back as a prerequisite.",
+      "confirm": "Turn off and remove"
+    },
     "removeConfirmTitle": "Delete the node {{ name }}?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
@@ -25111,6 +25117,7 @@
     "rulesFailed": "The rules could not be saved. Check conditions and groups, remove duplicates or cycles and save again.",
     "availabilitySaved": "Availability saved",
     "availabilityFailed": "Availability could not be saved. Refresh the roadmap to check its state and change it again if needed.",
+    "turnOffFailed": "We could not remove the node from the prerequisites; it was not turned off.",
     "itemEffectsSaved": "Allowed items saved",
     "itemEffectsFailed": "The allowed items could not be saved",
     "aiSaved": "AI usage saved",
