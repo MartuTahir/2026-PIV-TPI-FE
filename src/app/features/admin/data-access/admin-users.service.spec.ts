@@ -383,7 +383,7 @@ describe('AdminUsersService · whitelist request contract', () => {
     service.listWhitelistRequests().subscribe(value => (response = value));
     const request = http.expectOne(r => r.url === '/api/users/whitelist/requests/paged');
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('size')).toBe('100');
+    expect(request.request.params.get('size')).toBe('20');
     // The page shows its own callout, so the interceptor must not toast the same failure.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
@@ -397,19 +397,29 @@ describe('AdminUsersService · whitelist request contract', () => {
         },
       ],
       page: 0,
-      size: 100,
-      total_elements: 1,
-      total_pages: 1,
+      size: 20,
+      total_elements: 21,
+      total_pages: 2,
     });
-    expect(response).toEqual([
-      {
-        id: 'request-1',
-        email: 'person@utn.edu.ar',
-        status: 'EXPIRED',
-        createdAt: '2030-01-01T00:00:00Z',
-        expiresAt: '2030-01-08T00:00:00Z',
-      },
-    ]);
+    const second = http.expectOne(
+      r => r.url === '/api/users/whitelist/requests/paged' && r.params.get('page') === '1',
+    );
+    expect(second.request.params.get('size')).toBe('20');
+    second.flush({
+      content: [
+        {
+          id: 'request-2',
+          email: 'other@utn.edu.ar',
+          status: 'PENDING',
+          created_at: '2030-01-02T00:00:00Z',
+        },
+      ],
+      page: 1,
+      size: 20,
+      total_elements: 21,
+      total_pages: 2,
+    });
+    expect(response?.map(r => r.id)).toEqual(['request-1', 'request-2']);
     expect(response?.[0].expiresAt).toBe('2030-01-08T00:00:00Z');
   });
 

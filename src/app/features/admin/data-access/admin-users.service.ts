@@ -21,6 +21,13 @@ import {
   WhitelistRequestStatus,
 } from './admin-users.model';
 
+/**
+ * Rows per request when the whole review queue is read. The route's ceiling is a deployment
+ * setting (`users.pagination.max-size`), so this stays well below any sensible value instead of
+ * borrowing the users directory's.
+ */
+const WHITELIST_QUEUE_PAGE_SIZE = 20;
+
 @Injectable({ providedIn: 'root' })
 export class AdminUsersService {
   private readonly http = inject(HttpGenericService);
@@ -130,7 +137,7 @@ export class AdminUsersService {
    */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
     return fetchAllPages(page =>
-      this.listWhitelistRequestsPage({ page, size: MAX_DIRECTORY_PAGE_SIZE, quiet: true }).pipe(
+      this.listWhitelistRequestsPage({ page, size: WHITELIST_QUEUE_PAGE_SIZE, quiet: true }).pipe(
         map(body => ({ items: body.content, totalPages: body.totalPages })),
       ),
     );

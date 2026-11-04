@@ -1,4 +1,4 @@
-import { Observable, expand, last, map, of } from 'rxjs';
+import { EMPTY, Observable, defer, expand, last, map } from 'rxjs';
 
 /** Largest `size` the users-service directory accepts (`GET /api/users`, 1..100). */
 export const MAX_DIRECTORY_PAGE_SIZE = 100;
@@ -20,20 +20,18 @@ export interface PageSlice<T> {
 export function fetchAllPages<T>(
   fetchPage: (page: number) => Observable<PageSlice<T>>,
 ): Observable<T[]> {
-  return fetchPage(0).pipe(
-    map(first => ({ page: 0, rows: [...first.items], totalPages: first.totalPages })),
-    expand(state =>
-      state.page + 1 >= state.totalPages
-        ? of()
-        : fetchPage(state.page + 1).pipe(
-            map(next => ({
-              page: state.page + 1,
-              rows: [...state.rows, ...next.items],
-              totalPages: next.totalPages,
-            })),
-          ),
-    ),
-    last(),
-    map(state => state.rows),
-  );
+  return defer(() => {
+    // One array is filled page after page, so the work stays linear in the number of rows.
+    const rows: T[] = [];
+    let loaded = 0;
+    return fetchPage(0).pipe(
+      expand(slice => {
+        rows.push(...slice.items);
+        loaded += 1;
+        return loaded >= slice.totalPages ? EMPTY : fetchPage(loaded);
+      }),
+      last(),
+      map(() => rows),
+    );
+  });
 }

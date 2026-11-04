@@ -1097,7 +1097,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
     http.expectOne(isRequestQueue).flush({
       content: rows,
       page: 0,
-      size: 100,
+      size: 20,
       totalElements: rows.length,
       totalPages: 1,
     });
