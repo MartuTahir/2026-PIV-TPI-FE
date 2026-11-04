@@ -421,6 +421,12 @@ export class ConsumptionProvidersPageComponent {
         this.navigate({ status: null });
       }
     });
+    // The key filter is gone: an old bookmark's `?key=` must not ride along on every navigation.
+    effect(() => {
+      if (this.queryParamMap().has('key')) {
+        this.navigate({ key: null });
+      }
+    });
   }
 
   /** Current zero-based page, kept inside the pages the filtered list still has. */

@@ -101,7 +101,8 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
               class="domain-search"
               [label]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
               [placeholder]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
-              [(value)]="searchTerm"
+              [value]="searchTerm()"
+              (valueChange)="onSearchChange($event)"
             />
           </div>
 
@@ -254,8 +255,12 @@ export class DomainsRankingPageComponent {
     }
   }
 
+  /** A new search starts again from the first page. */
   onSearchChange(term: string): void {
     this.searchTerm.set(term);
+    if (this.queryParamMap().has('page')) {
+      this.onPageChange(0);
+    }
   }
 
   onPageChange(page: number): void {

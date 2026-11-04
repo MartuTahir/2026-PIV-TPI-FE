@@ -339,6 +339,22 @@ describe('DomainsRankingPageComponent', () => {
     component.onSearchChange('');
     expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
   });
+  it('goes back to the first page when the search changes', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?page=1',
+      DomainsRankingPageComponent,
+    );
+    expect(component.page()).toBe(1);
+
+    // "a" still matches more than ten domains: it must show the first ten, not the leftover
+    component.onSearchChange('a');
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).not.toContain('page=');
+    expect(component.page()).toBe(0);
+  });
+
   it('reapplies the same search to translated labels when the language changes', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(

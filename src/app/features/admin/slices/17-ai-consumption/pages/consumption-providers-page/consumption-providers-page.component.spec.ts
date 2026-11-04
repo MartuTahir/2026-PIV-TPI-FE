@@ -365,6 +365,18 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(component.filteredItems().length).toBe(2);
   });
 
+  it('legacyKeyParam_inTheUrl_isRemovedSoItDoesNotRideAlongOnEveryNavigation', async () => {
+    await createComponent();
+
+    await harness.navigateByUrl(
+      `${PAGE_URL}?key=${COURSE_KEY.credentialId}`,
+      ConsumptionProvidersPageComponent,
+    );
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).not.toContain('key=');
+  });
+
   it('sorts providers according to sortBy option', async () => {
     await createComponent();
 
