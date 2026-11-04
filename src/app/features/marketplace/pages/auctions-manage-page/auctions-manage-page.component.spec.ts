@@ -92,6 +92,8 @@ describe('AuctionsManagePageComponent', () => {
   let fixture: ComponentFixture<AuctionsManagePageComponent>;
   let http: HttpTestingController;
   const readOnly = signal(false);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   function element(): HTMLElement {
     return elementOf(fixture);
@@ -114,7 +116,11 @@ describe('AuctionsManagePageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        courseMarketContextDouble(signal(false), { readOnly }),
+        courseMarketContextDouble(signal(false), {
+          readOnly,
+          failed: contextFailed,
+          retry: retryCourse,
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -148,6 +154,8 @@ describe('AuctionsManagePageComponent', () => {
     } finally {
       TestBed.resetTestingModule();
       readOnly.set(false);
+      contextFailed.set(false);
+      retryCourse.mockClear();
       localStorage.removeItem(VIEW_KEY);
     }
   });
@@ -576,6 +584,25 @@ describe('AuctionsManagePageComponent', () => {
       ).toBe(false);
     },
   );
+
+  it('says why the actions are missing when the course lookup failed, and retries it', async () => {
+    readOnly.set(true);
+    contextFailed.set(true);
+    await render();
+    await answer();
+
+    expect(text()).toContain('No pudimos cargar el curso');
+    expect(text()).toContain('Sin eso no sabemos si podés crear o editar subastas acá.');
+    buttonNamed('Reintentar', element().querySelector('.course-failed') ?? element())?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no lookup failure while the course answers', async () => {
+    await render();
+    await answer();
+
+    expect(text()).not.toContain('No pudimos cargar el curso');
+  });
 
   describe('view', () => {
     beforeEach(() => localStorage.removeItem(VIEW_KEY));

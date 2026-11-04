@@ -40,6 +40,7 @@ import { SurveysService } from '../../data-access/surveys.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import { CourseListPageComponent } from './course-list-page.component';
 
 const es = spanishI18n();
@@ -274,6 +275,11 @@ describe('CourseListPageComponent', () => {
   let coursesService: CoursesServiceStub;
   let authService: AuthServiceStub;
   let accountingService: AccountingServiceStub;
+  let questionBank: {
+    fetchAll: ReturnType<typeof vi.fn>;
+    getItem: ReturnType<typeof vi.fn>;
+    createItem: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
   let permissions: { can: ReturnType<typeof vi.fn> };
   let roadmap: {
@@ -294,6 +300,11 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    questionBank = {
+      fetchAll: vi.fn(() => of([])),
+      getItem: vi.fn(),
+      createItem: vi.fn(),
+    };
     permissions = { can: vi.fn(() => false) };
     const emptyRoadmap = {
       courseCohortId: 'cohort-origin-1',
@@ -319,6 +330,7 @@ describe('CourseListPageComponent', () => {
         { provide: CoursesService, useValue: coursesService },
         { provide: RoadmapDataPort, useValue: roadmap },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
+        { provide: TheoryBankService, useValue: questionBank },
         { provide: AuthService, useValue: authService },
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
@@ -423,13 +435,13 @@ describe('CourseListPageComponent', () => {
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
-    it('renders "Crear materia" to a gestor with the subjects permission', () => {
+    it('has no "Crear materia" button in the header: subjects are created from "Materias"', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
         btn => btn.textContent?.includes('Crear materia'),
       );
-      expect(createBtn).toBeTruthy();
+      expect(createBtn).toBeFalsy();
     });
 
     it('links whoever may write subjects to the subjects screen', () => {
@@ -497,7 +509,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
-    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+    it('keeps "Crear materia" out of the header even when the permission snapshot grants course base write', () => {
       authService.currentUser.set({
         id: 'user-admin',
         email: 'admin@utn.edu.ar',
@@ -512,7 +524,7 @@ describe('CourseListPageComponent', () => {
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
         btn => btn.textContent?.includes('Crear materia'),
       );
-      expect(createBtn).toBeTruthy();
+      expect(createBtn).toBeFalsy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
@@ -1074,6 +1086,83 @@ describe('CourseListPageComponent', () => {
       expect(toastMessages().join(' ')).toContain('Curso creado exitosamente');
     });
 
+    it('copies only the selected source-bank questions into the cloned cohort', () => {
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const question = {
+        itemId: 4,
+        itemVersionId: 14,
+        versionNumber: 1,
+        statement: 'What is a database?',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+      questionBank.createItem.mockReturnValue(
+        of({ ...question, payload: {}, criterion: { correctValue: true } }),
+      );
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [4] },
+      });
+
+      expect(questionBank.fetchAll).toHaveBeenCalledWith({ cohortId: 'cohort-origin-1' });
+      expect(questionBank.getItem).toHaveBeenCalledWith(4);
+      expect(questionBank.createItem).toHaveBeenCalledWith(
+        {
+          statement: 'What is a database?',
+          type: 'TRUE_FALSE',
+          payload: {},
+          criterion: { correctValue: true },
+        },
+        'cohort-cloned-1',
+        false,
+      );
+    });
+
+    it('opens the cloned cohort and warns when copying one selected question fails', () => {
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const question = {
+        itemId: 4,
+        itemVersionId: 14,
+        versionNumber: 1,
+        statement: 'What is a database?',
+        type: 'TRUE_FALSE' as const,
+        authorId: 'professor-1',
+        totalVersions: 1,
+        createdAt: '2026-11-01T00:00:00Z',
+        usedInContents: 0,
+      };
+      questionBank.fetchAll.mockReturnValue(of([question]));
+      questionBank.getItem.mockReturnValue(of({ ...question, payload: {} }));
+      questionBank.createItem.mockReturnValue(throwError(() => new Error('Creation failed')));
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        selection: { sectionIds: [], materialIds: [], activityIds: [], questionIds: [4] },
+      });
+
+      expect(toastMessages().join(' ')).toContain('preguntas');
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'cohort-cloned-1']);
+      expect(component.isSubmittingCohort()).toBe(false);
+    });
+
     it('clones inherited roadmap sections using the exact maps returned by Courses', () => {
       coursesService.cloneCohortResponse = of({
         id: 'cohort-cloned-1',
@@ -1231,14 +1320,6 @@ describe('CourseListPageComponent', () => {
       button.triggerEventHandler('click', undefined);
       fixture.detectChanges();
     }
-
-    it('opens the create modal through the template button click', () => {
-      component.institutionId.set('institution-1');
-
-      clickButtonByText('Crear materia');
-
-      expect(component.isCreateModalOpen()).toBe(true);
-    });
 
     it('switches the tab through the tabs component event', () => {
       fixture.debugElement
@@ -1480,6 +1561,7 @@ describe('CourseListPageComponent pending survey', () => {
         { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: RoadmapDataPort, useValue: {} },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
+        { provide: TheoryBankService, useValue: { fetchAll: vi.fn(() => of([])) } },
         { provide: AuthService, useValue: auth },
         { provide: AccountingService, useValue: new AccountingServiceStub() },
         { provide: ExternalGroupsService, useValue: quietGroups() },

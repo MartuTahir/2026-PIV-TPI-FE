@@ -105,12 +105,11 @@ describe('AdminDashboardsPageComponent', () => {
       }),
     getMarketMetrics: (): Observable<MarketMetricsData> =>
       of<MarketMetricsData>({
+        status: 'OK',
         coursesWithSales: 2,
-        totalSales: 10,
+        coinsSpent: 3000,
         confirmedOrders: 9,
         failedOrders: 1,
-        grossRevenue: 3000,
-        activeOffers: 5,
         orderStatusDistribution: [
           { label: 'CONFIRMED', value: 9 },
           { label: 'FAILED', value: 1 },
@@ -388,6 +387,43 @@ describe('AdminDashboardsPageComponent', () => {
     expect(errorContainer?.textContent).toContain('No se pudieron cargar las métricas de mercado.');
   });
 
+  it('shows the coins spent and the average ticket per confirmed purchase on the market tab', (): void => {
+    component.onTabSelected('market');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const kpis = host.querySelector<HTMLElement>('#admin-dashboards-panel-market .kpi-grid');
+    expect(kpis?.textContent).toContain('Monedas gastadas');
+    // The regional number format groups thousands (develop: system-settings-number-format).
+    expect(kpis?.textContent).toContain('3.000');
+    // Market reports neither total sales, gross revenue nor active offers.
+    expect(kpis?.textContent).not.toContain('Ventas totales');
+    expect(kpis?.textContent).not.toContain('Ingresos brutos');
+    expect(kpis?.textContent).not.toContain('Ofertas activas');
+    // 3000 coins over 9 confirmed purchases.
+    expect(component.avgTicket()).toBe(333.3);
+    expect(component.orderSuccessRate()).toBe(90);
+  });
+
+  it('shows an empty state instead of zero counters when no purchase closed in the period', (): void => {
+    fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
+      of<MarketMetricsData>({
+        status: 'NO_DATA',
+        coursesWithSales: 0,
+        coinsSpent: 0,
+        confirmedOrders: 0,
+        failedOrders: 0,
+        orderStatusDistribution: [],
+      });
+    component.onTabSelected('market');
+    component.setFromDate('2026-10-01');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="market-no-data"]')).not.toBeNull();
+    expect(host.querySelector('#admin-dashboards-panel-market .kpi-grid')).toBeNull();
+  });
+
   it('translates user status and role enums in the active language', async (): Promise<void> => {
     // Starts in Spanish
     expect(component.userStatusChartPoints()).toEqual([
@@ -661,12 +697,11 @@ describe('AdminDashboardsPageComponent', () => {
       // GIVEN
       fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
         of<MarketMetricsData>({
+          status: 'OK',
           coursesWithSales: 2,
-          totalSales: 4,
+          coinsSpent: 75,
           confirmedOrders: 3,
           failedOrders: 1,
-          grossRevenue: 100,
-          activeOffers: 5,
           orderStatusDistribution: [
             { label: 'CONFIRMED', value: 3 },
             { label: 'UNKNOWN_ORDER_STATUS', value: 1 },
@@ -691,12 +726,11 @@ describe('AdminDashboardsPageComponent', () => {
       // GIVEN
       fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
         of<MarketMetricsData>({
+          status: 'OK',
           coursesWithSales: 0,
-          totalSales: 0,
+          coinsSpent: 0,
           confirmedOrders: 0,
           failedOrders: 0,
-          grossRevenue: 0,
-          activeOffers: 0,
           orderStatusDistribution: [],
         });
 

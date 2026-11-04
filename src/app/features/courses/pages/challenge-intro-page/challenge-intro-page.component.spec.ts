@@ -257,7 +257,7 @@ describe('ChallengeIntroPageComponent', () => {
 
   describe('rules', () => {
     it('lists the attempts, time, threshold and rewards', () => {
-      expect(fact('attempts')).toBe('No gasta vidas: 3 veces');
+      expect(fact('attempts')).toBe('3');
       expect(fact('time')).toBe('45 min');
       expect(fact('threshold')).toBe('Más de 60');
       expect(fact('xp')).toBe('+120 XP');
@@ -266,14 +266,14 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('shows only the total while the history is not read, never a made-up zero', () => {
       expect(page().historyReady()).toBe(false);
-      expect(fact('attempts')).toBe('No gasta vidas: 3 veces');
+      expect(fact('attempts')).toBe('3');
       expect(fact('attempts')).not.toContain('usados');
     });
 
     it('says zero used once the history confirms the challenge was never attempted', () => {
       setHistory([]);
       expect(page().historyReady()).toBe(true);
-      expect(fact('attempts')).toBe('No gasta vidas: 0 de 3 veces');
+      expect(fact('attempts')).toBe('0 de 3');
     });
 
     it('counts the used attempts of this challenge only, not of the others', () => {
@@ -281,7 +281,7 @@ describe('ChallengeIntroPageComponent', () => {
         own({ challengeId: 'other-challenge' }, ['FAILED', 'FAILED']),
         own({}, ['COMPLETED']),
       ]);
-      expect(fact('attempts')).toBe('No gasta vidas: 1 de 3 veces');
+      expect(fact('attempts')).toBe('1 de 3');
     });
 
     it('never blocks the start while the history is not read', () => {
@@ -295,18 +295,18 @@ describe('ChallengeIntroPageComponent', () => {
       setHistory([]);
       expect(page().exhausted()).toBe(false);
       expect(startButton().disabled).toBe(false);
-      expect(fact('attempts')).toBe('No gasta vidas: 0; cada intento consume una vida');
+      expect(fact('attempts')).toBe('0');
     });
 
     it('updates the count when the history arrives after the challenge', () => {
-      expect(fact('attempts')).toBe('No gasta vidas: 3 veces');
+      expect(fact('attempts')).toBe('3');
       setHistory([own({}, ['FAILED'])]);
-      expect(fact('attempts')).toBe('No gasta vidas: 1 de 3 veces');
+      expect(fact('attempts')).toBe('1 de 3');
     });
 
     it('counts the used attempts in this course', () => {
       setHistory([own({}, ['COMPLETED', 'FAILED'])]);
-      expect(fact('attempts')).toBe('No gasta vidas: 2 de 3 veces');
+      expect(fact('attempts')).toBe('2 de 3');
     });
 
     it('reads unlimited attempts and no time limit in words', () => {
@@ -321,7 +321,7 @@ describe('ChallengeIntroPageComponent', () => {
       setHistory([]);
 
       expect(page().effectiveRetries()).toBe(0);
-      expect(fact('attempts')).toBe('No gasta vidas: 0; cada intento consume una vida');
+      expect(fact('attempts')).toBe('0');
       expect(startButton().disabled).toBe(false);
     });
 
@@ -455,9 +455,8 @@ describe('ChallengeIntroPageComponent', () => {
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
       expect(page().exhausted()).toBe(false);
       expect(startButton().disabled).toBe(false);
-      expect(root().textContent).toContain(
-        'No gasta vidas: 0; el próximo intento consume una vida',
-      );
+      expect(root().textContent).toContain('Intentos que no consumen vidas');
+      expect(fact('attempts')).toBe('0');
       startButton().click();
       expect(open).toHaveBeenCalledTimes(1);
     });

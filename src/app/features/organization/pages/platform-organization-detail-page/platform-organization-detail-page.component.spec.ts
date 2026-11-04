@@ -138,6 +138,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     openSuspendConfirmation: () => void;
     confirmSuspend: () => void;
     removeLogo: () => void;
+    updatePrimaryColor: (hex: string | null) => void;
   }
 
   function internals(): Internals {
@@ -305,6 +306,42 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(updateBranding.mock.calls[0][1]).not.toHaveProperty('logoUrl');
     expect(resource.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('saves the colour picked in edit mode instead of the stored one', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, primaryColor: '#123456' });
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor('#0b7285');
+    internals().save();
+
+    expect(updateBranding).toHaveBeenCalledWith('org-1', {
+      displayName: null,
+      primaryColor: '#0b7285',
+    });
+  });
+
+  it('sends null to clear the colour', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, primaryColor: '#123456' });
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor(null);
+    internals().save();
+
+    expect(updateBranding).toHaveBeenCalledWith('org-1', { displayName: null, primaryColor: null });
+  });
+
+  it('does not save an invalid colour', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor('#12345');
+    internals().save();
+
+    expect(updateBranding).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledOnce();
   });
 
   it('keeps what was typed when a save fails and the organization is read again', () => {
@@ -547,8 +584,10 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
 
     pickLogo();
+    // The colour picker's own save stays enabled: it only changes the local draft.
     const disabledButtons = (): boolean[] =>
       Array.from(root().querySelectorAll<HTMLElement>('generic-button'))
+        .filter(b => !b.closest('app-accent-picker'))
         .filter(b => /Guardar|Cancelar/.test(b.textContent ?? ''))
         .map(b => b.querySelector('button')?.disabled ?? false);
     expect(disabledButtons().length).toBeGreaterThan(0);

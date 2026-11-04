@@ -7,22 +7,20 @@
     <ng-container [ngTemplateOutlet]="courseContent" />
   </app-page>
 } @else {
-  <header class="page-head">
-    <div class="title-row">
+  <div class="page-head">
+    <app-consumption-page-head>
       <generic-title [level]="1">{{ 'admin.aiConsumption.credits.title' | t }}</generic-title>
       <app-help-hint [topic]="help.creditsCourse" />
-    </div>
+      <div filters class="picker">
+        <app-course-picker
+          [label]="'admin.aiConsumption.credits.course.picker' | t"
+          [labelHidden]="true"
+          [value]="courseCohortId()"
+          (valueChange)="selectCourse($event)"
+        />
+      </div>
+    </app-consumption-page-head>
     <p class="lead">{{ 'admin.aiConsumption.credits.lead' | t }}</p>
-  </header>
-
-  <div class="toolbar">
-    <div class="picker">
-      <app-course-picker
-        [label]="'admin.aiConsumption.credits.course.picker' | t"
-        [value]="courseCohortId()"
-        (valueChange)="selectCourse($event)"
-      />
-    </div>
   </div>
   <ng-container [ngTemplateOutlet]="courseContent" />
 }
