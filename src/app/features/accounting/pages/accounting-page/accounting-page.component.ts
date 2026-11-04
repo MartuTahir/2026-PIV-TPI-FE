@@ -464,13 +464,25 @@ export class AccountingPageComponent {
 
   /**
    * Narrowed by the stats shortcuts through `?resource=`; goes back to it (or "all") whenever the
-   * course changes, however it changed.
+   * course, the tab or the scope changes, however it changed. The page outlives its tabs, so a
+   * resource picked in the full list would otherwise narrow the next list opened from the wallet
+   * (the auctions, with "Vidas" still picked, would read as empty).
    */
   protected readonly resourceFilter = linkedSignal<
-    { courseId: string | undefined; resource: MovementResourceFilter },
+    {
+      courseId: string | undefined;
+      view: AccountingView;
+      scope: MovementScope;
+      resource: MovementResourceFilter;
+    },
     MovementResourceFilter
   >({
-    source: () => ({ courseId: this.activeCourseId(), resource: this.resourceParam() }),
+    source: () => ({
+      courseId: this.activeCourseId(),
+      view: this.view(),
+      scope: this.scope(),
+      resource: this.resourceParam(),
+    }),
     computation: ({ resource }) => resource,
   });
 

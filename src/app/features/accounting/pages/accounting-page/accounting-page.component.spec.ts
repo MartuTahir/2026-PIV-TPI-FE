@@ -583,6 +583,27 @@ describe('AccountingPageComponent', () => {
       expect(resourceSelect().value()).toBe('all');
     });
 
+    it('drops a resource picked in the list once the student leaves it, so "Ver más" of the auctions opens unfiltered', async () => {
+      const { harness } = await open(`/accounting/movements?course=${first.courseId}`);
+      const resourceSelect = (): GenericSelect =>
+        harness.fixture.debugElement.queryAll(By.directive(GenericSelect))[0]
+          .componentInstance as GenericSelect;
+
+      resourceSelect().value.set('lives');
+      await settle(harness);
+      expect(resourceSelect().value()).toBe('lives');
+
+      // Back to the wallet, then "Ver más" of the auctions won: same `?resource=` (none) as before.
+      await TestBed.inject(Router).navigateByUrl(`/accounting?course=${first.courseId}`);
+      await settle(harness);
+      await TestBed.inject(Router).navigateByUrl(
+        `/accounting/movements?course=${first.courseId}&scope=auctions`,
+      );
+      await settle(harness);
+
+      expect(resourceSelect().value()).toBe('all');
+    });
+
     it('does not warn about truncation while the movements are reloading', async () => {
       const { host } = await open('/accounting/movements', {
         coins: movementsPage([coin('a')], 350),
