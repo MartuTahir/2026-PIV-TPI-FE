@@ -18952,6 +18952,7 @@
       "confirmReactivate": "Confirmar reativação",
       "cancelReactivate": "Cancelar",
       "retryReload": "Tentar novamente",
+      "rosterCut": "Mostrando {{ shown }} de {{ total }} participantes: a lista, a exportação e as ações em massa não incluem o restante.",
       "manageCode": "Gerenciar",
       "customizeCode": "Personalizar código",
       "regenerateCode": "Regenerar código",

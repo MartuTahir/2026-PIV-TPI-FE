@@ -79,14 +79,22 @@ export class CohortParticipantsService {
    * everyone past the 100th out of the list, the export and the withdrawals.
    * The answer is one page envelope whose `content` holds every page, with the totals untouched.
    * Skips the global toast: the screen shows the load error itself.
+   *
+   * `refresh` is read with the cohort: every change of it reads the roster again, so a signal
+   * bumped elsewhere (the professors assigned from the cohort layout) refreshes the list.
    */
   getAllCohortParticipantsResource(
     cohortId: () => string | null | undefined,
+    refresh: () => unknown = () => undefined,
   ): ResourceRef<CohortParticipantPageResponse | undefined> {
     return rxResource({
-      // No cohort yet (null or empty): nothing is asked.
-      params: () => (cohortId()?.trim() ?? '') || undefined,
-      stream: ({ params: id }) => {
+      // No cohort yet (null or empty): nothing is asked. A new object per read, so a change of
+      // `refresh` alone asks again even though the id is the same string.
+      params: () => {
+        const id = cohortId()?.trim() ?? '';
+        return id ? { id, refresh: refresh() } : undefined;
+      },
+      stream: ({ params: { id } }) => {
         const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace('{cohortId}', encodeURIComponent(id));
         return readAllPages(
           page =>

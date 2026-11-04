@@ -882,6 +882,40 @@ describe('CohortParticipantsPageComponent', () => {
     expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
+  it('warns when the roster stopped at the read cap and lists fewer than the cohort has', () => {
+    const items: CohortParticipant[] = Array.from({ length: 3 }, (_, i) => ({
+      id: `cut-${i}`,
+      userId: `cu-${i}`,
+      fullName: `Participante ${i}`,
+      email: `cut${i}@utn.edu.ar`,
+      role: 'STUDENT',
+      status: 'VALIDATED',
+      groupId: null,
+      groupName: null,
+      lastConnectionDatetime: null,
+      enrolledDatetime: '2026-03-01T08:00:00Z',
+    }));
+    participantsService.mockData.set({
+      content: items,
+      page: 0,
+      size: 100,
+      pageSize: 100,
+      total: 1200,
+      totalElements: 1200,
+      totalPages: 12,
+    });
+    fixture.detectChanges();
+
+    expect(component.rosterCut()).toEqual({ shown: 3, total: 1200 });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se muestran 3 de 1200 participantes',
+    );
+
+    participantsService.mockData.set({ ...participantsService.mockData(), totalElements: 3 });
+    fixture.detectChanges();
+    expect(component.rosterCut()).toBeNull();
+  });
+
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
     const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
       id: `part-${i}`,

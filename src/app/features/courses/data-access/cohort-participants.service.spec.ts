@@ -1,5 +1,5 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -85,6 +85,28 @@ describe('CohortParticipantsService', () => {
       ]);
       expect(resource.value()?.content.length).toBe(230);
       expect(resource.value()?.totalElements).toBe(230);
+    });
+
+    it('reads the roster again when the refresh signal changes, with the same cohort', async () => {
+      httpStub.pages = [{ content: [{ id: 'p-0' }], page: 0, totalPages: 1, totalElements: 1 }];
+      const refresh = signal(0);
+
+      TestBed.runInInjectionContext(() =>
+        service.getAllCohortParticipantsResource(
+          () => 'cohort-9',
+          () => refresh(),
+        ),
+      );
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      refresh.update(count => count + 1);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(httpStub.getEndpoints).toEqual([
+        '/course/course-cohorts/cohort-9/participants?page=0&size=100',
+        '/course/course-cohorts/cohort-9/participants?page=0&size=100',
+      ]);
     });
 
     it('asks nothing without a cohort', () => {

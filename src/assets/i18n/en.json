@@ -18876,6 +18876,7 @@
       "confirmReactivate": "Confirm reactivation",
       "cancelReactivate": "Cancel",
       "retryReload": "Retry",
+      "rosterCut": "Showing {{ shown }} of {{ total }} participants: the list, the export and the bulk actions leave the rest out.",
       "manageCode": "Manage",
       "customizeCode": "Customize code",
       "regenerateCode": "Regenerate code",

@@ -398,10 +398,11 @@ export class CohortParticipantsPageComponent {
    * Every participant of the cohort (GET /course/course-cohorts/{cohortId}/participants, page by
    * page): search, filters, sorting, pagination and the export run on the client over all of them.
    */
-  readonly participantsResource = this.participantsService.getAllCohortParticipantsResource(() => {
-    this.contextFacade.participantsRefreshTrigger();
-    return this.effectiveCohortId();
-  });
+  readonly participantsResource = this.participantsService.getAllCohortParticipantsResource(
+    () => this.effectiveCohortId(),
+    // Bumped by the cohort layout (professors assigned from its modal) and by this page.
+    () => this.contextFacade.participantsRefreshTrigger(),
+  );
 
   /**
    * Participants list from the official participants endpoint, with optimistic local overrides applied.
@@ -663,6 +664,19 @@ export class CohortParticipantsPageComponent {
   });
 
   /** Loading state indicator. */
+  /**
+   * The roster stopped at the read cap (`MAX_PAGES_PER_READ` pages): the cohort has more
+   * participants than were listed, so the list, the export and the bulk actions cover only part
+   * of it. `null` while the roster is complete or not loaded.
+   */
+  readonly rosterCut = computed<{ shown: number; total: number } | null>(() => {
+    if (!this.participantsResource.hasValue()) return null;
+    const roster = this.participantsResource.value();
+    const shown = roster?.content?.length ?? 0;
+    const total = roster?.totalElements ?? shown;
+    return shown < total ? { shown, total } : null;
+  });
+
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
