@@ -21432,6 +21432,10 @@
         "startTitle": "Nueva corrida shadow",
         "needsActive": "El curso necesita una calibración activa para comparar.",
         "noCandidate": "El curso todavía no tiene otra rúbrica para probar.",
+        "rubricsLoadError": {
+          "title": "No pudimos leer las rúbricas",
+          "body": "Probá de nuevo en unos segundos."
+        },
         "candidate": "Rúbrica candidata",
         "candidateOption": "{{ name }} · versión {{ version }} · {{ state }}",
         "sourceLabel": "Casos",

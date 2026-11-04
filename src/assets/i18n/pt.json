@@ -21432,6 +21432,10 @@
         "startTitle": "Nova execução shadow",
         "needsActive": "O curso precisa de calibração ativa para comparação.",
         "noCandidate": "O curso ainda não possui outra rubrica para testar.",
+        "rubricsLoadError": {
+          "title": "Não conseguimos ler as rubricas",
+          "body": "Tente de novo em alguns segundos."
+        },
         "candidate": "Rubrica do candidato",
         "candidateOption": "{{ name }} · versão {{ version }} · {{ state }}",
         "sourceLabel": "Casos",

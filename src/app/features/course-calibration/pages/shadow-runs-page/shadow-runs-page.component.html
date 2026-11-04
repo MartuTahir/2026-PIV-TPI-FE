@@ -27,7 +27,17 @@
           {{ 'courses.calibration.shadow.needsActive' | t }}
         </generic-callout>
       }
-      @if (rubricOptions().length === 0) {
+      @if (rubrics.error() && rubricOptions().length === 0) {
+        <generic-callout
+          tone="danger"
+          [title]="'courses.calibration.shadow.rubricsLoadError.title' | t"
+        >
+          <p>{{ 'courses.calibration.shadow.rubricsLoadError.body' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="rubrics.reload()">
+            {{ 'courses.calibration.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (rubricOptions().length === 0) {
         <p class="muted">{{ 'courses.calibration.shadow.noCandidate' | t }}</p>
       } @else {
         <div class="form">

@@ -21432,6 +21432,10 @@
         "startTitle": "New shadow run",
         "needsActive": "The course needs an active calibration to compare with.",
         "noCandidate": "The course has no other rubric to try yet.",
+        "rubricsLoadError": {
+          "title": "We could not read the rubrics",
+          "body": "Try again in a few seconds."
+        },
         "candidate": "Candidate rubric",
         "candidateOption": "{{ name }} · version {{ version }} · {{ state }}",
         "sourceLabel": "Cases",
