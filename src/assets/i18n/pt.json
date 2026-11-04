@@ -25327,7 +25327,8 @@
         "legacy": "Este desafio ainda não tem composição de componentes (usa o projeto único original). Não é possível adicionar componentes e nada do seu rascunho é convertido.",
         "invalid": "O arquivo de composição deste desafio é inválido. Corrija-o no editor e salve antes de adicionar componentes.",
         "limit": "Este desafio já tem o número máximo de componentes.",
-        "provisioning": "O repositório ainda está sendo criado. Você poderá adicionar componentes quando estiver pronto."
+        "provisioning": "O repositório ainda está sendo criado. Você poderá adicionar componentes quando estiver pronto.",
+        "verificationFailed": "Não conseguimos verificar o conteúdo do repositório, então ainda não é possível adicionar componentes. Verifique o modelo novamente e tente outra vez."
       },
       "notice": {
         "title": "Adicionar componente",

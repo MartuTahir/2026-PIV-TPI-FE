@@ -452,6 +452,32 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(dialog.unavailableReason()).not.toBeNull();
   });
 
+  it('unblocks the component dialog when the detail still says PROVISIONING but the poller read READY', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'verified-main-sha'));
+    render({ status: 'PROVISIONING', source: 'REPOSITORY' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    // Nothing reloads the challenge detail when the repository becomes ready, so the only source
+    // that leaves PROVISIONING is the poller: it has to unblock the dialog on its own.
+    expect(api.challenge.value()).toMatchObject({ provisioningStatus: 'PROVISIONING' });
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyingBaseline()).toBe(false);
+    expect(page.verifyFailed()).toBe(false);
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).toBeNull();
+  });
+
   it('re-applies disjoint local edits on top of a different repository baseline', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
     api.readTemplateBaseline.mockReturnValue(
