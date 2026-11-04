@@ -816,7 +816,8 @@
         "description": "Inspect submitted files and available execution data. This is the saved submission, not later workspace changes."
       },
       "openReview": "Read feedback",
-      "openTechnical": "View your submission",
+      "openTechnical": "View review",
+      "openSubmission": "View your submission",
       "markNotice": "A teacher mark is available",
       "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
       "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
@@ -9366,6 +9367,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Reward",
+        "review": "Review"
+      },
       "monitoring": {
         "title": "Monitoring is active",
         "body": "While you answer, the system records tab and answer events for review. It does not store text pasted from your clipboard."
@@ -25798,6 +25803,11 @@
     "prerequisite_pending": "You still need to complete a previous node",
     "content_not_read": "You still need to read the mandatory material of the unit",
     "no_lives": "You have no lives left",
+    "no_lives_reserved": "You have {{ lives }}, but {{ reserved }}",
+    "no_lives_reserved_lives_one": "{{ count }} life",
+    "no_lives_reserved_lives_other": "{{ count }} lives",
+    "no_lives_reserved_held_one": "{{ count }} is reserved by an attempt waiting to be graded",
+    "no_lives_reserved_held_other": "{{ count }} are reserved by attempts waiting to be graded",
     "course_archived": "The course is archived",
     "not_enrolled": "You are not enrolled in this course",
     "group_restricted": "Your group cannot enter this challenge yet",
@@ -26673,6 +26683,8 @@
       "duration": "Time:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "hm": "{{ hours }} h {{ minutes }} min",
+        "m": "{{ minutes }} min",
         "ms": "{{ minutes }} min {{ seconds }} s",
         "s": "{{ seconds }} s"
       }
@@ -26682,8 +26694,11 @@
       "correcting": "Correcting your submission…",
       "settling": "Calculating your coins and lives…",
       "coinsLabel": "Coins earned",
+      "coinBoost": "Coin boost (×{{ multiplier }}): +{{ bonus }} coins",
       "livesLabel": "Lives",
       "xpLabel": "XP earned",
+      "xpBase": "From the grade",
+      "xpBreakdown": "Where your XP comes from",
       "adjusted": "Grade change adjustment",
       "coins": {
         "none": "You did not earn coins in this attempt.",

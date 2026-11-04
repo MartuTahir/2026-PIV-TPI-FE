@@ -331,6 +331,8 @@ export interface MotorReservedItem {
   itemInstanceId: string;
   /** Effect of the item, e.g. `ABSORB_FAILURE`; null when Motor does not know it. */
   itemEffect: string | null;
+  /** Factor frozen by Accounting at reservation; null for historical items and non-reward effects. */
+  multiplier?: number | null;
 }
 
 /** Authoritative XP award ledger returned by Motor with a completed attempt review. */
@@ -364,6 +366,13 @@ export type ExperienceModifier =
   | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
   | { type: 'CAP'; bonusXp: number }
   | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number }
+  | {
+      type: 'ITEM_COINS_BOOST';
+      effect: string;
+      multiplier: number;
+      bonusXp: number;
+      bonusCoins: number;
+    }
   | StreakBoostModifier
   | StreakBonusModifier;
 

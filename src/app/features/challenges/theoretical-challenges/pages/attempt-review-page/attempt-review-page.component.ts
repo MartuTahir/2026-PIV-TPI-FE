@@ -194,12 +194,18 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     TPipe,
   ],
   template: `
-    <main class="review-page">
-      <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
-      <header class="header">
-        <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
-        <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
-      </header>
+    <main
+      class="review-page"
+      [attr.role]="embedded() ? 'region' : null"
+      [attr.aria-label]="embedded() ? ('theoretical.attempt.review.title' | t) : null"
+    >
+      @if (!embedded()) {
+        <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
+        <header class="header">
+          <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
+          <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
+        </header>
+      }
 
       <generic-page-loading
         [title]="'theoretical.attempt.review.loading' | t"
@@ -426,6 +432,9 @@ export class AttemptReviewPageComponent {
   readonly courseId = input<string>();
   readonly challengeId = input<string>();
 
+  /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
+  readonly embedded = input(false);
+
   /** True while the data is on its way. */
   readonly loading = signal(true);
 
@@ -496,7 +505,7 @@ export class AttemptReviewPageComponent {
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
   constructor() {
-    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
