@@ -66,8 +66,12 @@ import {
 } from '../../data-access/theory-bank.models';
 import {
   ALL_CATEGORIES,
+  CATEGORY_READ_ONLY_KEY,
   ItemCategory,
   UNCATEGORIZED,
+  categoryRows,
+  hasParent,
+  isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -84,6 +88,7 @@ import { TheoryBankService, bankSearchText } from '../../data-access/theory-bank
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import {
   CategoryRename,
+  SubcategoryCreate,
   ItemCategoriesManagerComponent,
 } from '../../ui/item-categories-manager/item-categories-manager.component';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
@@ -246,18 +251,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [description]="'theoryBankUi.subtitle' | t"
       >
         <ng-container ngProjectAs="[actions]">
-          <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
-          <button
-            genericButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            aria-haspopup="dialog"
-            [attr.aria-expanded]="managerOpen()"
-            (click)="managerOpen.set(true)"
-          >
-            {{ 'theoryBankUi.categories.manage' | t }}
-          </button>
+          <!-- HU110: the categories are the course's; the bank without a course has none. -->
+          @if (cohortId()) {
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="managerOpen()"
+              (click)="managerOpen.set(true)"
+            >
+              {{ 'theoryBankUi.categories.manage' | t }}
+            </button>
+          }
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
             <!-- HU108: questions can also be imported from a file, into this course's bank. -->
@@ -309,14 +316,27 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.categories.filterLabel' | t"
-            [options]="categoryOptions()"
-            [value]="selectedCategoryValue()"
-            (valueChange)="onCategoryChange($event)"
-          />
-        </div>
+        @if (cohortId()) {
+          <div class="bank-filter">
+            <generic-select
+              [label]="'theoryBankUi.categories.filterLabel' | t"
+              [options]="categoryOptions()"
+              [value]="selectedCategoryValue()"
+              (valueChange)="onCategoryChange($event)"
+            />
+          </div>
+          <!-- The subcategories of the category chosen; «Todas» keeps all of them. -->
+          @if (subcategoryOptions().length > 0) {
+            <div class="bank-filter">
+              <generic-select
+                [label]="'theoryBankUi.categories.subFilterLabel' | t"
+                [options]="subcategoryOptions()"
+                [value]="selectedSubcategoryValue()"
+                (valueChange)="onSubcategoryChange($event)"
+              />
+            </div>
+          }
+        }
         <div class="bank-filter">
           <generic-select
             [label]="'theoryBankUi.sortLabel' | t"
@@ -569,10 +589,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [busy]="categoryBusy()"
         [createError]="createError()"
         [renameError]="renameError()"
+        [childError]="childError()"
         [status]="categoryStatus()"
         [(newName)]="newCategoryName"
         [(editingId)]="renamingId"
+        [(addingToId)]="addingToId"
+        [(childName)]="childName"
         (create)="createCategory($event)"
+        (createSub)="createSubcategory($event)"
         (rename)="renameCategory($event)"
         (remove)="deleting.set($event)"
         (retry)="categoryService.reload()"
@@ -622,7 +646,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       destructive
       [open]="deleting() !== null"
       [title]="'theoryBankUi.categories.deleteConfirm.title' | t: { name: deleting()?.name ?? '' }"
-      [message]="'theoryBankUi.categories.deleteConfirm.message' | t"
+      [message]="deleteMessage()"
       [confirmLabel]="'theoryBankUi.categories.deleteConfirm.confirm' | t"
       [cancelLabel]="'theoryBankUi.categories.cancel' | t"
       (confirmed)="deleteCategory()"
@@ -645,184 +669,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       }
     </generic-confirm-modal>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .bank-skeleton {
-        display: grid;
-        gap: var(--space-2);
-      }
-
-      /* Fixed to what the window leaves: header and filters on top, the results fill the rest. */
-      .bank-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto minmax(0, 1fr);
-        gap: var(--page-gap);
-        min-width: 0;
-        min-height: 20rem;
-        /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
-        overflow-y: auto;
-      }
-
-      .created-notice {
-        display: block;
-        margin-bottom: var(--space-3);
-      }
-
-      .created-notice-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-      }
-
-      .search-short {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-      }
-
-      .bank-results {
-        min-height: 0;
-        overflow-y: auto;
-      }
-
-      /* The list on top and the pager pinned to the bottom of the area, whatever the page holds. */
-      .bank-table-container {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-3);
-        height: 100%;
-        min-width: 0;
-      }
-
-      .bank-table-container:focus {
-        outline: none;
-      }
-
-      .bank-table-container:focus-visible {
-        outline: var(--focus-ring-width) solid var(--focus-ring-color);
-        outline-offset: var(--focus-ring-offset);
-      }
-
-      .bank-filters {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: var(--space-3) var(--space-4);
-        min-width: 0;
-      }
-
-      .bank-search {
-        display: block;
-        flex: 2 1 18rem;
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      .bank-filter {
-        flex: 1 1 12rem;
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      .clear-filters {
-        flex: 0 0 auto;
-      }
-
-      .bank-count {
-        flex: 0 0 auto;
-        margin: 0;
-        padding-block-end: var(--space-2);
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-      }
-
-      .view-toggle {
-        flex: 0 0 auto;
-        margin-left: auto;
-      }
-
-      .pagination {
-        display: flex;
-        justify-content: center;
-        margin-top: auto;
-        padding-block: var(--space-2);
-      }
-
-      /* Squeezed to its intrinsic width inside the flex row, the kit pager stacks up its parts. */
-      .pagination > generic-pagination {
-        display: block;
-        width: 100%;
-        min-width: 0;
-      }
-
-      .preview-body {
-        display: grid;
-        gap: var(--space-5);
-        min-width: 0;
-      }
-
-      /* A line apart from the data above: the question is what the panel is about. */
-      .preview-question {
-        display: grid;
-        gap: var(--space-3);
-        min-width: 0;
-        padding-top: var(--space-5);
-        border-top: 1px solid var(--tpi-border);
-      }
-
-      .preview-heading {
-        margin: 0;
-        font-size: var(--fs-body);
-        font-weight: 600;
-      }
-
-      .preview-actions {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: var(--space-2);
-      }
-
-      .preview-nav {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-      }
-
-      .preview-position {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-        text-align: center;
-      }
-
-      .question-quote {
-        margin: 0;
-        padding-inline-start: var(--space-3);
-        border-inline-start: 3px solid var(--tpi-border);
-        color: var(--tpi-text-secondary);
-      }
-
-      .assign-body {
-        display: grid;
-        gap: var(--space-4);
-      }
-
-      .assign-actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--space-2);
-      }
-    `,
-  ],
+  styleUrls: ['./theory-bank-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The first touch of the list ends the "just created" mark, so it is not shown again later.
   host: {
@@ -896,7 +743,10 @@ export class TheoryBankPageComponent implements OnInit {
    * the first render, too late for the reload in ngOnInit, which would list the course seen before;
    * ngOnInit runs once, and this effect covers moving to another course, which reuses this page.
    */
-  private readonly followCourse = effect(() => this.service.useCourse(this.cohortId()));
+  private readonly followCourse = effect(() => {
+    this.service.useCourse(this.cohortId());
+    this.categoryService.useCourse(this.cohortId());
+  });
 
   /** Item ID of a question the editor just created: the bank lists it from the start, marked. */
   readonly created = input<string | undefined>();
@@ -1164,7 +1014,40 @@ export class TheoryBankPageComponent implements OnInit {
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.all') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      ...this.categories().map(category => ({
+      // First level only: a category counts the questions of its subcategories, which have their own filter.
+      ...categoryRows(this.categories())
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({
+          value: String(category.id),
+          label: this.i18n.t('theoryBankUi.categories.optionWithCount', {
+            name: category.name,
+            n: category.itemCount,
+          }),
+        })),
+    ];
+  });
+
+  /** The first-level category of the filter: the parent when a subcategory is chosen. */
+  private readonly filteredParentId = computed((): string | undefined => {
+    const selected = this.service.selectedCategory();
+    const category = this.categories().find(candidate => String(candidate.id) === selected);
+    return category && hasParent(category) ? String(category.parentId) : selected;
+  });
+
+  /** Value shown by the category filter. */
+  readonly selectedCategoryValue = computed(() => this.filteredParentId() ?? ALL_CATEGORIES);
+
+  /** Options of the subcategory filter: «Todas» and each subcategory of the category chosen; none if it has none. */
+  readonly subcategoryOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    const parent = this.filteredParentId();
+    const children = this.categories()
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.allSubs') },
+      ...children.map(category => ({
         value: String(category.id),
         label: this.i18n.t('theoryBankUi.categories.optionWithCount', {
           name: category.name,
@@ -1174,9 +1057,11 @@ export class TheoryBankPageComponent implements OnInit {
     ];
   });
 
-  /** Value shown by the category filter. */
-  readonly selectedCategoryValue = computed(
-    () => this.service.selectedCategory() ?? ALL_CATEGORIES,
+  /** Value shown by the subcategory filter: the subcategory chosen, or «Todas». */
+  readonly selectedSubcategoryValue = computed(() =>
+    this.service.selectedCategory() !== this.filteredParentId()
+      ? (this.service.selectedCategory() ?? ALL_CATEGORIES)
+      : ALL_CATEGORIES,
   );
 
   /** The drawer of the categories is open. */
@@ -1187,10 +1072,26 @@ export class TheoryBankPageComponent implements OnInit {
   readonly renamingId = signal<number | null>(null);
   readonly createError = signal('');
   readonly renameError = signal('');
+  /** The category a subcategory is being added to, its typed name and why it could not be created. */
+  readonly addingToId = signal<number | null>(null);
+  readonly childName = signal('');
+  readonly childError = signal('');
   /** Result of the last action on the categories, for screen readers. */
   readonly categoryStatus = signal('');
   /** The category waiting for its delete confirmation, or null. */
   readonly deleting = signal<ItemCategory | null>(null);
+
+  /** The confirmation of a deletion: it says that the subcategories go too, and how many. */
+  readonly deleteMessage = computed((): string => {
+    this.i18n.lang();
+    const id = this.deleting()?.id;
+    const n = this.categories().filter(
+      category => id !== undefined && category.parentId === id,
+    ).length;
+    return n > 0
+      ? this.i18n.t('theoryBankUi.categories.deleteConfirm.messageWithSubs', { n })
+      : this.i18n.t('theoryBankUi.categories.deleteConfirm.message');
+  });
   /** The question whose categories are being chosen from its row, or null. */
   readonly assigning = signal<TheoryItemSummary | null>(null);
   readonly assignedIds = signal<number[]>([]);
@@ -1293,7 +1194,10 @@ export class TheoryBankPageComponent implements OnInit {
       { id: ROW_ACTIONS.view, label: label('view') },
       { id: ROW_ACTIONS.edit, label: label('edit') },
       { id: ROW_ACTIONS.duplicate, label: label('duplicate') },
-      { id: ROW_ACTIONS.categories, label: this.i18n.t('theoryBankUi.categories.rowAction') },
+      // The categories belong to a course: the bank without one has none to assign.
+      ...(this.cohortId()
+        ? [{ id: ROW_ACTIONS.categories, label: this.i18n.t('theoryBankUi.categories.rowAction') }]
+        : []),
       { id: ROW_ACTIONS.discard, label: label('discard'), danger: true },
     ];
   });
@@ -1525,6 +1429,14 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
+   * HU110: applies the subcategory chosen in its filter; «Todas» goes back to the whole category.
+   * @param value a subcategory id, or `ALL` for every subcategory of the category
+   */
+  onSubcategoryChange(value: string): void {
+    this.service.filterByCategory(value === ALL_CATEGORIES ? this.filteredParentId() : value);
+  }
+
+  /**
    * HU110: creates a category. A repeated name stays on the form, with the drawer open.
    * @param name the trimmed name
    */
@@ -1542,6 +1454,30 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         this.createError.set(this.nameError(err));
+      },
+    });
+  }
+
+  /**
+   * HU110: creates a subcategory. Its errors (a repeated name among its siblings, the limit of 20)
+   * stay on its own form.
+   * @param create the parent and the trimmed name
+   */
+  createSubcategory({ parentId, name }: SubcategoryCreate): void {
+    this.childError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.create(name, parentId).subscribe({
+      next: created => {
+        this.categoryBusy.set(false);
+        this.childName.set('');
+        this.addingToId.set(null);
+        this.categoryStatus.set(
+          this.i18n.t('theoryBankUi.categories.created', { name: created.name }),
+        );
+      },
+      error: err => {
+        this.categoryBusy.set(false);
+        this.childError.set(this.nameError(err));
       },
     });
   }
@@ -1591,7 +1527,10 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         this.categoryStatus.set(
-          errorCodeMessage(err, this.i18n) ?? this.i18n.t('theoryBankUi.categories.deleteFailed'),
+          isCategoryReadOnly(err)
+            ? this.i18n.t(CATEGORY_READ_ONLY_KEY)
+            : (errorCodeMessage(err, this.i18n) ??
+                this.i18n.t('theoryBankUi.categories.deleteFailed')),
         );
         this.manager()?.focusList();
       },
@@ -1759,7 +1698,8 @@ export class TheoryBankPageComponent implements OnInit {
         // ERR-060: the server wording never reaches the professor; the drawer explains what to
         // check with the copy of its own dictionary.
         this.assignError.set(
-          parsed.fieldErrors['category_ids'] ??
+          (isCategoryReadOnly(err) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
+            parsed.fieldErrors['category_ids'] ??
             errorCodeMessage(err, this.i18n) ??
             this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
@@ -1774,8 +1714,10 @@ export class TheoryBankPageComponent implements OnInit {
    */
   private nameError(err: unknown): string {
     const parsed = parseBackendError(this.i18n, err);
+    if (isCategoryReadOnly(err)) return this.i18n.t(CATEGORY_READ_ONLY_KEY);
     return (
       parsed.fieldErrors['name'] ??
+      parsed.fieldErrors['parent_id'] ??
       errorCodeMessage(err, this.i18n) ??
       this.i18n.t('theoryBankUi.categories.saveFailed')
     );
