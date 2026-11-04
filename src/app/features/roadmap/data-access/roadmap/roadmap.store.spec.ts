@@ -1452,6 +1452,22 @@ describe('RoadmapStore', () => {
     expect(store.progress()).toBeUndefined();
   });
 
+  it('reads every roadmap quietly, a teacher included: each screen explains its own failure', () => {
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'prof-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'teacher',
+    });
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, undefined, { quiet: true });
+  });
+
   it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 403 })));
     // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).

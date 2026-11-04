@@ -16,6 +16,7 @@ const stats = (overrides: Partial<CohortCommunityStats> = {}): CohortCommunitySt
   openReports: 1,
   activeParticipants7d: 17,
   medianFirstResponseSeconds: 5400,
+  questionsResolvedPct: 62.5,
   ...overrides,
 });
 
@@ -27,6 +28,7 @@ const NO_DATA = stats({
   openReports: null,
   activeParticipants7d: null,
   medianFirstResponseSeconds: null,
+  questionsResolvedPct: null,
 });
 
 describe('CohortCommunitySummaryComponent', () => {
@@ -75,7 +77,7 @@ describe('CohortCommunitySummaryComponent', () => {
     expect(el().querySelector('h2 .title-text')?.textContent).toContain('Comunidad');
     expect(el().querySelector('generic-disclosure generic-icon')).not.toBeNull();
     expect(summaryLine()).toBe('Cargando…');
-    expect(el().querySelectorAll('generic-skeleton').length).toBe(6);
+    expect(el().querySelectorAll('generic-skeleton').length).toBe(7);
     expect(el().querySelector('[role="status"]')?.textContent).toContain(
       'Cargando la actividad de la comunidad',
     );
@@ -108,8 +110,79 @@ describe('CohortCommunitySummaryComponent', () => {
     expect(statNamed('Reportes abiertos')).toContain('1');
     expect(statNamed('Participantes activos (7 días)')).toContain('17');
     expect(statNamed('Primera respuesta (mediana)')).toContain('2 h');
+    expect(statNamed('Preguntas resueltas')).toContain('62,5');
+    expect(statNamed('Preguntas resueltas')).toContain('Con una respuesta aceptada.');
     expect(text()).toContain('Datos de Comunidad al');
     expect(text()).not.toContain('No disponible');
+  });
+
+  it('ready_resolvedRateNextToTheUnansweredQuestions', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', stats: stats() });
+
+    // THEN
+    const labels = Array.from(el().querySelectorAll('generic-stat')).map(stat =>
+      (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    const unanswered = labels.findIndex(label => label.includes('Preguntas sin responder'));
+    expect(labels[unanswered + 1]).toContain('Preguntas resueltas');
+  });
+
+  it('ready_noQuestionsYet_saysTheRateIsNotAvailableAndWhy', () => {
+    // GIVEN / WHEN: Community sends null when the cohort has no question
+    show({ state: 'ready', stats: stats({ questionsResolvedPct: null }) });
+
+    // THEN: never 0 %
+    expect(statNamed('Preguntas resueltas')).toContain('No disponible');
+    expect(statNamed('Preguntas resueltas')).toContain('Todavía no hay preguntas.');
+    expect(statNamed('Preguntas resueltas')).not.toMatch(/\b0\b/);
+  });
+
+  it('ready_rateNotReported_saysTheServiceDidNotReportIt', () => {
+    // GIVEN / WHEN: a Community before #238 does not send it
+    show({ state: 'ready', stats: stats({ questionsResolvedPct: undefined }) });
+
+    // THEN
+    expect(statNamed('Preguntas resueltas')).toContain('No disponible');
+    expect(statNamed('Preguntas resueltas')).toContain('El servicio no informó este dato.');
+  });
+
+  it('ready_realZeroRate_isDrawnAsZero', () => {
+    // GIVEN / WHEN: there are questions and none has an accepted answer
+    show({ state: 'ready', stats: stats({ questionsResolvedPct: 0 }) });
+
+    // THEN
+    expect(statNamed('Preguntas resueltas')).toMatch(/\b0\s?%/);
+    expect(statNamed('Preguntas resueltas')).not.toContain('No disponible');
+  });
+
+  it('ready_insufficientSample_keepsTheRateWhileTheMedianIsHidden', () => {
+    // GIVEN / WHEN
+    show({
+      state: 'ready',
+      stats: stats({ status: 'INSUFFICIENT_SAMPLE', medianFirstResponseSeconds: null }),
+    });
+
+    // THEN
+    expect(statNamed('Preguntas resueltas')).toContain('62,5');
+    expect(statNamed('Primera respuesta (mediana)')).toContain('No disponible');
+  });
+
+  it('ready_noData_doesNotSayTheFiguresAreCurrentWhenThereAreNone', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', stats: NO_DATA });
+
+    // THEN
+    expect(text()).toContain('Todavía no hay publicaciones en la comunidad.');
+    expect(text()).not.toContain('Cifras del momento');
+  });
+
+  it('ready_saysItsFiguresDoNotDependOnThePeriod', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', stats: stats() });
+
+    // THEN
+    expect(text()).toContain('Cifras del momento: no dependen del período.');
   });
 
   it('ready_ok_linksToTheCommunityOfTheCohort', () => {

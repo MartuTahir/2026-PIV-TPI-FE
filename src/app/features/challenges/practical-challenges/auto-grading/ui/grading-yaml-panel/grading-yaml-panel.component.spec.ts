@@ -30,14 +30,12 @@ describe('GradingYamlPanelComponent', () => {
     published: string | null;
     compiled?: string;
     cardsCount?: number;
-    pointsTotal?: number;
     cardErrors?: { name: string; error: string }[];
     targetChange?: { from: string; to: string } | null;
   }): void {
     fixture.componentRef.setInput('compiledYaml', config.compiled ?? COMPILED);
     fixture.componentRef.setInput('publishedYaml', config.published);
     fixture.componentRef.setInput('cardsCount', config.cardsCount ?? 2);
-    fixture.componentRef.setInput('pointsTotal', config.pointsTotal ?? 100);
     fixture.componentRef.setInput('cardErrors', config.cardErrors ?? []);
     fixture.componentRef.setInput(
       'targetChange',
@@ -156,24 +154,17 @@ describe('GradingYamlPanelComponent', () => {
     render({
       published: COMPILED,
       cardsCount: 0,
-      pointsTotal: 0,
     });
 
     expect(fixture.componentInstance.bannerState()).toBe('warning-no-tests');
     expect(text()).toContain('No hay pruebas. El YAML no tiene suites todavía.');
   });
 
-  it('shows warning banner when points sum is not 100', () => {
-    render({
-      published: COMPILED,
-      cardsCount: 2,
-      pointsTotal: 80,
-    });
+  it('has no banner about the weights adding up to 100 (they are relative weights)', () => {
+    render({ published: COMPILED, cardsCount: 2 });
 
-    expect(fixture.componentInstance.bannerState()).toBe('warning-points');
-    expect(text()).toContain(
-      'Los puntos suman 80: tienen que sumar exactamente 100 para poder guardar.',
-    );
+    expect(fixture.componentInstance.bannerState()).toBe('info');
+    expect(text()).not.toContain('tienen que sumar');
   });
 
   it('shows success banner when ready to save with changes', () => {
@@ -181,7 +172,6 @@ describe('GradingYamlPanelComponent', () => {
       published: COMPILED,
       compiled: `${COMPILED}  memoryMb: 512\n`,
       cardsCount: 2,
-      pointsTotal: 100,
     });
 
     expect(fixture.componentInstance.bannerState()).toBe('success');

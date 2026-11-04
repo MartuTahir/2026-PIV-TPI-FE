@@ -68,9 +68,6 @@ export class GradingYamlPanelComponent {
   /** Number of test cards currently configured. */
   readonly cardsCount = input<number>(0);
 
-  /** Total points assigned across all cards. Must equal 100 to save. */
-  readonly pointsTotal = input<number>(100);
-
   /** Card validation errors to show in the blocked banner. */
   readonly cardErrors = input<readonly CardErrorSummary[]>([]);
 
@@ -109,17 +106,12 @@ export class GradingYamlPanelComponent {
   readonly hasAnyChange = computed(() => this.hasYamlChanges() || this.targetChanged());
 
   /** State banner category driving tone and message. */
-  readonly bannerState = computed<
-    'danger' | 'warning-no-tests' | 'warning-points' | 'info' | 'success'
-  >(() => {
+  readonly bannerState = computed<'danger' | 'warning-no-tests' | 'info' | 'success'>(() => {
     if (this.cardErrors().length > 0) {
       return 'danger';
     }
     if (this.cardsCount() === 0) {
       return 'warning-no-tests';
-    }
-    if (this.pointsTotal() !== 100) {
-      return 'warning-points';
     }
     if (!this.hasAnyChange()) {
       return 'info';

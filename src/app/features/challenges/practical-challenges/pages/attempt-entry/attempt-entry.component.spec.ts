@@ -20,6 +20,8 @@ const CHALLENGE_URL = `/api/practical-challenge/challenges/${CHALLENGE}`;
 
 @Component({ selector: 'app-attempt-launch-page', template: 'launch page' })
 class LaunchPageStub {
+  readonly starting = input(false);
+  readonly automaticStart = input(false);
   readonly attemptId = input<string>();
 }
 
@@ -73,6 +75,22 @@ describe('AttemptEntryComponent', () => {
   });
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  it('keeps the launch component while the real attempt and its type load', async () => {
+    fixture = TestBed.createComponent(AttemptEntryComponent);
+    fixture.componentRef.setInput('starting', true);
+    fixture.componentRef.setInput('keepLaunch', true);
+    fixture.detectChanges();
+    const launch = elementOf(fixture).querySelector('app-attempt-launch-page');
+    expect(launch).not.toBeNull();
+    fixture.componentRef.setInput('starting', false);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-attempt-launch-page')).toBe(launch);
+    await answerAttempt();
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+    expect(elementOf(fixture).querySelector('app-attempt-launch-page')).toBe(launch);
+  });
 
   it('sends a Sokoban attempt to the browser game, replacing the entry in the history', async () => {
     open();
