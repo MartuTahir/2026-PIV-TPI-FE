@@ -23,9 +23,9 @@ const SETTLE_WINDOW_MS = 10 * 60 * 1000;
 /**
  * Whether a finished attempt cost the student a life, read from their lives ledger in Accounting:
  * the deduction keeps the attempt as its source. Accounting settles a moment after the correction,
- * so without the deduction the ledger is read again on its own, a few times; once the retries run
- * out the attempt cost no life (a non-final attempt, a shield, or an approval). A placeholder
- * holds its place meanwhile. If the ledger cannot be read, the box says so instead of loading.
+ * so without the deduction the ledger is read again on its own, a few times. A recent attempt
+ * with no deduction remains unknown after the retries: the settlement may still be pending.
+ * A placeholder holds its place meanwhile. If the ledger cannot be read, the box says so.
  *
  * The ledger is read from the start of the attempt, so an old attempt is found too; an approved
  * attempt costs no life, so it is told at once. Only a result finished a moment ago is read again:
@@ -145,7 +145,7 @@ export class AttemptLifeComponent {
   private readonly retries = linkedSignal({ source: this.attemptId, computation: () => 0 });
 
   /**
-   * `lost` once the deduction shows up, `kept` when the retries ran out without it, `unknown` when
+   * `lost` once the deduction shows up, `kept` for an old complete ledger, `unknown` when
    * the ledger could not be read, or was read cut and the deduction may be in the rest.
    */
   protected readonly life = computed((): 'lost' | 'kept' | 'unknown' | null => {
@@ -156,7 +156,9 @@ export class AttemptLifeComponent {
     if (!this.lives.hasValue()) return null;
     const page = this.lives.value();
     if (lostALife(page?.content, this.attemptId())) return 'lost';
-    if (this.settling() && this.retries() < SETTLE_RETRY_MS.length) return null;
+    if (this.settling()) {
+      return this.retries() < SETTLE_RETRY_MS.length ? null : 'unknown';
+    }
     if (!this.fromStart()) return 'unknown';
     return page && page.content.length < page.totalElements ? 'unknown' : 'kept';
   });

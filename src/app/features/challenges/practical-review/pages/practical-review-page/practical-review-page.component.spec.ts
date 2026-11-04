@@ -1966,7 +1966,7 @@ describe('PracticalReviewPageComponent', () => {
       expectNoProjectReads();
     });
 
-    it('resolves a hidden-tab link to summary, keeps SQL feedback and course context', async () => {
+    it('resolves a hidden-tab link to summary and keeps course context', async () => {
       await openSql('review');
       expect(fixture.componentInstance.activeTab()).toBe('summary');
       expect(fixture.componentInstance.backUrl()).toBe('/courses/course/progress/attempts');
@@ -1974,16 +1974,18 @@ describe('PracticalReviewPageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector(
           '#student-review-panel-summary app-inline-result',
         ),
-      ).not.toBeNull();
+      ).toBeNull();
       http.expectNone(PRACTICAL('a1', 'inline'));
       expectNoProjectReads();
     });
 
-    it('keeps inline SQL feedback in summary when there is no engine correction', async () => {
-      await openSql('summary', true);
+    it('shows SQL feedback under the submission when there is no engine correction', async () => {
+      await openSql('technical', true);
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
       expect(
         (fixture.nativeElement as HTMLElement).querySelector(
-          '#student-review-panel-summary app-inline-result',
+          '#student-review-panel-technical app-inline-result',
         ),
       ).not.toBeNull();
       expectNoProjectReads();

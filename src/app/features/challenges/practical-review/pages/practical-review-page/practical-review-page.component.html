@@ -75,7 +75,6 @@
               <ng-container [ngTemplateOutlet]="scoreSummary" />
               @if (isSqlReview()) {
                 <ng-container [ngTemplateOutlet]="reviewMarkContent" />
-                <ng-container [ngTemplateOutlet]="feedbackContent" />
               }
               @if (!isTeacher && reviewMarkData()) {
                 <generic-callout tone="warning" [title]="'practicalReview.tabs.markNotice' | t">
@@ -118,9 +117,10 @@
                 />
               }
               @if (
-                correctionData() ||
-                inlineResult() ||
-                !(gradingFeedback().published || gradingFeedback().draft)
+                !isSqlReview() &&
+                (correctionData() ||
+                  inlineResult() ||
+                  !(gradingFeedback().published || gradingFeedback().draft))
               ) {
                 <!-- Preserve available technical evidence alongside the published narrative. -->
                 <ng-container [ngTemplateOutlet]="feedbackContent" />
@@ -130,6 +130,9 @@
           @case ('technical') {
             @if (canInspectSubmission()) {
               <ng-container [ngTemplateOutlet]="codeContent" />
+              @if (isSqlReview()) {
+                <ng-container [ngTemplateOutlet]="feedbackContent" />
+              }
               <!-- An inline answer is graded by rules, never run: there is no run data to report.
                    Wait for the challenge type, so the notice does not flash for an inline one. -->
               @if (!isSqlReview() && !inlineAnswer() && !codeChallenge.isLoading()) {
