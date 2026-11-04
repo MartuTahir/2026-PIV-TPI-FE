@@ -46,9 +46,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
-  GenericSubtitle,
   GenericTabs,
-  GenericTitle,
   type GenericTabItem,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -126,7 +124,7 @@ import {
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
 import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attempt-item-recap.component';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -222,10 +220,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     AttemptSummaryComponent,
     AttemptRewardComponent,
     AttemptItemRecapComponent,
-    BackLinkComponent,
+    PageComponent,
     HelpHintComponent,
-    GenericTitle,
-    GenericSubtitle,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
@@ -471,25 +467,18 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       @if (!shownArcade()) {
         @if (attemptClosed() && !preparing()) {
-          <header class="result-header">
-            <app-back-link
-              [to]="attemptsLink()"
-              [queryParams]="attemptsQuery()"
-              [label]="'theoretical.attempt.review.backToAttempts' | t"
-            />
-            <div class="result-header-main">
-              <div>
-                <div class="result-title">
-                  <generic-title [level]="1">{{ 'practicalReview.title' | t }}</generic-title>
-                  <app-help-hint [topic]="reviewHelp" />
-                </div>
-                <generic-subtitle>{{ title() }}</generic-subtitle>
-              </div>
-              <generic-button variant="quiet" size="sm" (click)="refreshResult()">
-                {{ 'practicalReview.refresh' | t }}
-              </generic-button>
-            </div>
-          </header>
+          <app-page
+            [title]="'practicalReview.title' | t"
+            [subtitle]="title()"
+            [backLink]="attemptsLink()"
+            [backQueryParams]="attemptsQuery()"
+            [backLabel]="'theoretical.attempt.review.backToAttempts' | t"
+          >
+            <app-help-hint titleAside [topic]="reviewHelp" />
+            <generic-button actions variant="quiet" size="sm" (click)="refreshResult()">
+              {{ 'practicalReview.refresh' | t }}
+            </generic-button>
+          </app-page>
         } @else {
           <!-- No panel: one row under the navbar with the way back on the left, the challenge's title in
              the middle and the time, the save status and the view on the right. -->
