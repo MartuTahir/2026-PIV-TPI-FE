@@ -92,7 +92,13 @@
     }
 
     @if (service.isLoading() && service.notifications().length === 0) {
-      <generic-spinner [label]="'notifications.loading' | t" />
+      <!-- Inside the panel's polite region: the hidden text is the announcement. -->
+      <div class="bell-loading" aria-busy="true">
+        <p class="tpi-sr-only">{{ 'notifications.loading' | t }}</p>
+        @for (placeholder of [0, 1, 2]; track placeholder) {
+          <generic-skeleton variant="text" [lines]="2" />
+        }
+      </div>
     } @else if (visibleNotifications().length === 0) {
       @if (service.filters().unreadOnly) {
         <p class="bell-unread-empty" role="status">{{ 'notifications.empty.unreadOnly' | t }}</p>

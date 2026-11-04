@@ -32,10 +32,7 @@
 
   <div class="groups-actions">
     <generic-button type="submit" variant="primary" size="sm" [disabled]="disabled() || saving()">
-      @if (saving()) {
-        <generic-spinner [label]="'kit.loading' | t" size="sm" />
-      }
-      {{ 'notifications.externalGroups.save' | t }}
+      {{ (saving() ? 'common.actions.saving' : 'notifications.externalGroups.save') | t }}
     </generic-button>
     <generic-button
       type="button"

@@ -1,7 +1,5 @@
 @if (preferencesResource.isLoading() && !preferences()) {
-  <div class="channels-loading">
-    <generic-spinner size="md" [label]="'notifications.loading' | t" />
-  </div>
+  <generic-page-loading [title]="'notifications.loading' | t" [level]="2" [loading]="true" />
 } @else if (preferencesResource.error() && !preferences()) {
   <generic-callout tone="danger" [title]="'notifications.channels.loadError' | t">
     <generic-button
