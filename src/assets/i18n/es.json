@@ -18210,6 +18210,12 @@
       },
       "reviewFields": "Revisá los campos marcados antes de guardar.",
       "discard": "Descartar cambios",
+      "discardConfirm": {
+        "title": "¿Descartar los cambios?",
+        "message": "Se pierden los cambios que todavía no guardaste en la configuración del curso.",
+        "confirm": "Descartar cambios",
+        "cancel": "Seguir editando"
+      },
       "saveChanges": "Guardar cambios",
       "noChanges": "No hay cambios para guardar.",
       "gitLoadErrorBody": "No sabemos si el curso ya está vinculado. Volvé a intentar en unos segundos."
@@ -31715,6 +31721,12 @@
       "startSurvey": "Completar evaluación"
     },
     "respond": {
+      "leave": {
+        "title": "¿Salir sin enviar la encuesta?",
+        "message": "Las respuestas que marcaste todavía no se enviaron. Si salís ahora, se pierden.",
+        "confirm": "Salir sin enviar",
+        "cancel": "Seguir respondiendo"
+      },
       "sectionLabel": "Sección {{ n }}",
       "subtitle": "{{ subject }} • UTN FRC",
       "subtitleFallback": "Universidad Tecnológica Nacional",
