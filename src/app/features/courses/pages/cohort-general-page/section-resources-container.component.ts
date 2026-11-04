@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   DestroyRef,
@@ -24,12 +23,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
+import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -56,7 +56,6 @@ import {
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
@@ -157,7 +156,7 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
-  private readonly challenges = inject(ChallengesService);
+  private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
@@ -227,6 +226,12 @@ export class SectionResourcesContainerComponent {
   }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
+
+  /**
+   * Counted attempts the engine refused with 403/404, keyed by course, node and challenge. A denial is an
+   * answer, not a transient failure: re-running this effect would repeat the same refused request.
+   */
+  private readonly refusedCountedAttempts = new Set<string>();
 
   /**
    * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
@@ -308,6 +313,10 @@ export class SectionResourcesContainerComponent {
 
   private readonly loadCountedAttemptsEffect = effect(() => {
     if (!(this.sectionLoadTracker?.settled() ?? true)) return;
+    // A counted attempt is the signed-in student's own. Engine answers 403 to `students/me`
+    // from a professor, a manager or any viewer who is not a student of this course, and a
+    // dual-role account is resolved per course: the cohort membership decides, not the global role.
+    if (this.cohortFacade && !this.cohortFacade.isStudent()) return;
     const service = this.nodeFeedback;
     const courseId = this.courseCohortId();
     const nodes = this.unblockedChallengeNodes();
@@ -318,9 +327,18 @@ export class SectionResourcesContainerComponent {
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
       this.countedAttempts.set(new Map());
       for (const node of nodes) {
+        const key = `${courseId}:${node.id}:${node.challengeId}`;
+        if (this.refusedCountedAttempts.has(key)) continue;
         service
           .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
-          .pipe(catchError(() => of(null)))
+          .pipe(
+            catchError((error: unknown) => {
+              // Only a denial is remembered: a transient failure may succeed on the next run.
+              const status = httpStatusOf(error);
+              if (status === 403 || status === 404) this.refusedCountedAttempts.add(key);
+              return of(null);
+            }),
+          )
           .subscribe(attempt => {
             if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
           });
@@ -633,16 +651,15 @@ export class SectionResourcesContainerComponent {
       open(node.type);
       return;
     }
-    this.challenges
-      .getChallenge(node.challengeId!, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
-      .subscribe({
-        next: challenge =>
-          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-        error: error => {
-          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
-          this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
-        },
-      });
+    // A student may read the introduction, not the staff catalog: the catalog lookup answers 403.
+    this.challengeIntro.modality(courseId, node.challengeId!).subscribe({
+      next: modality =>
+        open(modality === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+      error: error => {
+        this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
+        this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
+      },
+    });
   }
 
   /**

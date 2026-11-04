@@ -33485,7 +33485,9 @@
       "aiEvaluatorReason": {
         "theoretical": "En teóricos la IA solo sugiere la corrección de respuestas abiertas.",
         "inlinePractical": "La nota con IA solo está disponible en prácticos de repositorio.",
-        "manual": "Con corrección manual no se usa la nota con IA."
+        "manual": "Con corrección manual no se usa la nota con IA.",
+        "planLoading": "Cargando la configuración del evaluador…",
+        "planUnavailable": "No pudimos cargar la configuración del evaluador. Volvé a abrir la pantalla para reintentar."
       },
       "roundingOption": {
         "HALF_UP": "Mitad hacia arriba",

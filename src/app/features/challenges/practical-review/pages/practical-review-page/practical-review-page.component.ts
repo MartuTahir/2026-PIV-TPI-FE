@@ -43,6 +43,7 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
@@ -280,6 +281,7 @@ export class PracticalReviewPageComponent {
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  private readonly session = inject(TokenStoreService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -655,7 +657,9 @@ export class PracticalReviewPageComponent {
   );
 
   // ---- Motor: the attempt that counts for the roadmap node of this attempt ----
-  // A teacher reads the reviewed student's counted attempt; `students/me` would be the teacher's own.
+  // `students/me` is the signed-in student. Whoever reviews someone else's attempt must name the
+  // owner from Motor's result: a teacher route always does, and the student route does too when a
+  // dual-role account opens an attempt that is not its own instead of repeating a refused read.
   private readonly countedRef = computed(() => {
     const current = this.current();
     if (!current?.courseId || !current.nodeId) return undefined;
@@ -664,8 +668,10 @@ export class PracticalReviewPageComponent {
       nodeId: current.nodeId,
       challengeId: current.challengeId,
     };
-    if (!this.isTeacher) return ref;
-    return current.studentId ? { ...ref, studentId: current.studentId } : undefined;
+    const studentId = current.studentId;
+    if (this.isTeacher) return studentId ? { ...ref, studentId } : undefined;
+    const viewerId = this.session.userId();
+    return viewerId && studentId && viewerId !== studentId ? { ...ref, studentId } : ref;
   });
   readonly countedAttempt = this.service.countedAttempt(this.countedRef);
   readonly counted = computed(() =>
