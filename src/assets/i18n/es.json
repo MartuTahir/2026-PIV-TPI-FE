@@ -21760,6 +21760,12 @@
         "loadErrorTitle": "No pudimos cargar los cursos",
         "loadError": "Algunas materias se ven sin sus cursos. Probá de nuevo.",
         "failed": "No pudimos cargar los cursos de esta materia."
+      },
+      "sort": {
+        "label": "Ordenar por",
+        "name": "Nombre (A-Z)",
+        "newest": "Más nuevo",
+        "oldest": "Más antiguo"
       }
     },
     "reviewQueue": {

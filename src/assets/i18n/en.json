@@ -21760,6 +21760,12 @@
         "loadErrorTitle": "We could not load the courses",
         "loadError": "Some subjects are shown without their courses. Try again.",
         "failed": "We couldn't load the courses of this subject."
+      },
+      "sort": {
+        "label": "Sort by",
+        "name": "Name (A-Z)",
+        "newest": "Newest",
+        "oldest": "Oldest"
       }
     },
     "submissions": {
