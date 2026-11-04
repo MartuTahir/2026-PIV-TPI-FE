@@ -82,7 +82,7 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { RegionalFormatService } from '../../../../core/format';
+import { RegionalFormatService, todayDateValue } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -365,14 +365,17 @@ export class AccountingPageComponent {
     source: this.view,
     computation: () => '3',
   });
-  /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
+  /**
+   * Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. "To" starts
+   * on today, in local time like the cap of `customWindow`, so only "from" is left to pick.
+   */
   protected readonly rangeFrom = linkedSignal<AccountingView, string>({
     source: this.view,
     computation: () => '',
   });
   protected readonly rangeTo = linkedSignal<AccountingView, string>({
     source: this.view,
-    computation: () => '',
+    computation: () => todayDateValue(),
   });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(

@@ -37,6 +37,7 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -143,6 +144,7 @@ function cohortYear(startDate: string): number {
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    GenericTimeField,
     SearchableSelectComponent,
     TPipe,
   ],
@@ -814,20 +816,16 @@ function cohortYear(startDate: string): number {
               />
 
               <div class="grid-2">
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.startTime' | t"
                   [hint]="'courses.cohortForm.startTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
                 />
 
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.endTime' | t"
                   [hint]="'courses.cohortForm.endTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
                 />
@@ -2069,6 +2067,8 @@ export class CourseCohortFormModalComponent {
       const cloneOrigin = this.cloneOriginCohort();
       if (cloneOrigin) {
         this.creationMode.set('CLONE');
+        // Opened to clone a given cohort: the new one still starts on the usual dates.
+        this.applyScheduleDefaultsOnce();
         this.selectOriginCohort(cloneOrigin);
         return;
       }
@@ -2104,10 +2104,7 @@ export class CourseCohortFormModalComponent {
           this.courseBaseId.set(this.courseBases()[0].id);
         }
 
-        if (!this.scheduleDefaultsApplied) {
-          untracked(() => this.applyScheduleDefaults());
-          this.scheduleDefaultsApplied = true;
-        }
+        this.applyScheduleDefaultsOnce();
 
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
@@ -2459,7 +2456,10 @@ export class CourseCohortFormModalComponent {
    * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
    * suggestion.
    */
-  /** A new cohort starts tomorrow (one day after today), lasts the usual length and has the usual class hours. */
+  /**
+   * A new cohort starts tomorrow (one day after today), lasts the usual length, has the usual class
+   * hours and opens its enrollment today. The enrollment deadline stays empty: empty means no limit.
+   */
   private applyScheduleDefaults(): void {
     if (!this.startDate()) {
       const tomorrowIso = addDaysIso(this.todayIso, 1);
@@ -2467,6 +2467,14 @@ export class CourseCohortFormModalComponent {
     }
     if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
     if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
+    if (!this.enrollmentStartDate()) this.enrollmentStartDate.set(this.todayIso);
+  }
+
+  /** Applies the new-cohort defaults the first time the form opens to create one, never again. */
+  private applyScheduleDefaultsOnce(): void {
+    if (this.scheduleDefaultsApplied) return;
+    untracked(() => this.applyScheduleDefaults());
+    this.scheduleDefaultsApplied = true;
   }
 
   /** Tomorrow in the user's local calendar, represented as an ISO date without UTC conversion. */
