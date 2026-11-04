@@ -5,164 +5,16 @@
 .table-container {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
-.table-wrapper {
-  overflow-x: auto;
-  border: 1px solid var(--tpi-border);
-  border-radius: 6px;
-  background: var(--tpi-surface);
-  min-height: 25rem;
-}
-
-/* Below this width (e.g. at 200% zoom) the wrapper scrolls sideways instead of cutting the cells. */
-.participants-table {
-  width: 100%;
-  min-width: 62rem;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: var(--fs-small);
-  color: var(--tpi-text);
-  text-align: left;
-}
-
-col.name-col,
-th.name-col,
-td.name-cell {
-  width: 32%;
-  max-width: 32%;
-}
-
-/* Fixed width: the longest role ("Profesor de solo lectura") plus the edit chevron fits whole. */
-col.role-col,
-th.role-col,
-td.role-cell {
-  width: 15rem;
-}
-
-col.group-col,
-th.group-col,
-td.group-cell {
-  width: 18%;
-  max-width: 18%;
-}
-
-col.status-col,
-th.status-col,
-td.status-cell {
-  width: 15%;
-  max-width: 15%;
-}
-
-col.connection-col,
-th.connection-col,
-td.connection-cell {
-  width: 20%;
-  max-width: 20%;
-}
-
-col.actions-col,
-th.actions-col,
-td.actions-cell {
-  width: 64px;
-  min-width: 64px;
-  max-width: 64px;
-  text-align: center;
-}
-
-.participants-table th {
-  box-sizing: border-box;
-  background: var(--tpi-bg);
-  color: var(--tpi-text-secondary);
-  font-weight: 600;
-  padding: 0.75rem 1rem;
-  border-bottom: 2px solid var(--tpi-border);
-  white-space: nowrap;
-  height: 3rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tpi-sortable-th {
-  cursor: pointer;
-  user-select: none;
-}
-
-.tpi-th-content.sort {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.tpi-th-content.sort:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-.tpi-sort-icon {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  transition:
-    transform 0.15s ease,
-    opacity 0.15s ease;
-  opacity: 0.4;
-}
-
-th[aria-sort] .tpi-sort-icon {
-  opacity: 1;
-  color: var(--tpi-primary);
-}
-
-th[aria-sort='ascending'] .tpi-sort-icon {
-  transform: rotate(180deg);
-}
-
-.tpi-th-content.sort:hover .tpi-sort-icon {
-  opacity: 0.8;
-}
-
-.participants-table td {
-  box-sizing: border-box;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--tpi-border);
-  vertical-align: middle;
-  height: 4.25rem;
-  max-height: 4.25rem;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.participant-row {
-  height: 4.25rem;
-  max-height: 4.25rem;
-  box-sizing: border-box;
-}
-
-.participant-row:last-child td {
-  border-bottom: none;
-}
-
-.participant-row:hover {
-  background-color: color-mix(in srgb, var(--tpi-text) 3%, transparent);
+.table-region.is-hidden {
+  display: none;
 }
 
 .name-cell {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: block;
+  min-width: 0;
 }
 
 .name-cell generic-tooltip {
@@ -190,16 +42,15 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   white-space: nowrap;
 }
 
-.user-fullname:focus-visible,
-.email-text:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 1px;
+/* A withdrawn participant reads muted; the status badge says why. */
+.name-cell.is-inactive .user-fullname {
+  color: var(--tpi-text-secondary);
 }
 
-.connection-cell {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.role-cell,
+.group-cell {
+  display: block;
+  min-width: 0;
 }
 
 .connection-time {
@@ -211,168 +62,10 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   white-space: nowrap;
 }
 
-.group-cell {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.group-tag {
-  display: inline-block;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0.2rem 0.5rem;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--tpi-text) 6%, transparent);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text);
-  flex-shrink: 0;
-}
-
-.group-tag:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 1px;
-}
-
-.no-group {
-  color: var(--tpi-text-secondary);
-}
-
-.actions-col,
-.actions-cell {
-  width: 64px;
-  min-width: 64px;
-  max-width: 64px;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.participant-row.editing-row {
-  background-color: color-mix(in srgb, var(--tpi-primary) 5%, transparent);
-}
-
-.participant-row.inactive-row {
-  opacity: 0.6;
-  background-color: color-mix(in srgb, var(--tpi-text) 8%, transparent);
-  color: var(--tpi-text-secondary);
-}
-
-.participant-row.inactive-row td {
-  color: var(--tpi-text-secondary);
-}
-
-.participant-row.inactive-row .user-fullname {
-  color: var(--tpi-text-secondary);
-}
-
-.participant-row.inactive-row:hover {
-  background-color: color-mix(in srgb, var(--tpi-text) 2%, transparent);
-}
-
-.inline-dropdown-container {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.editable-trigger-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
-  border: 1px dashed var(--tpi-primary);
-  border-radius: 4px;
-  padding: 0.2rem 0.45rem;
-  cursor: pointer;
-  color: inherit;
-  transition: all 0.15s ease;
-}
-
-.editable-trigger-btn:hover,
-.editable-trigger-btn.open {
-  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
-  border-style: solid;
-}
-
-.editable-trigger-btn:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 1px;
-}
-
-.no-group-tag {
-  color: var(--tpi-text-secondary);
-  font-style: italic;
-}
-
-.dropdown-chevron {
-  color: var(--tpi-primary);
-  transition: transform 0.15s ease;
-  flex-shrink: 0;
-}
-
-.dropdown-chevron.rotated {
-  transform: rotate(180deg);
-}
-
-.dropdown-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
-}
-
-.inline-dropdown-menu {
-  position: fixed;
-  min-width: 200px;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: 6px;
-  box-shadow: 0 10px 25px var(--tpi-overlay);
-  padding: 0.35rem;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.dropdown-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0.5rem 0.65rem;
-  border-radius: 4px;
-  background: transparent;
-  border: none;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.dropdown-menu-item:hover {
-  background: color-mix(in srgb, var(--tpi-text) 8%, transparent);
-}
-
-.dropdown-menu-item.active {
-  color: var(--tpi-primary);
-  font-weight: 600;
-  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-}
-
-.check-icon {
-  color: var(--tpi-primary);
-  font-weight: bold;
-}
-
 .groups-tag-list {
   display: flex;
   flex-wrap: nowrap;
-  gap: 0.25rem;
+  gap: var(--space-1);
   align-items: center;
   max-width: 100%;
   overflow: hidden;
@@ -380,23 +73,11 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .groups-tag-list generic-tooltip {
   display: inline-flex;
-  max-width: 120px;
+  max-width: 7.5rem;
   min-width: 0;
   flex-shrink: 0;
 }
 
-.group-summary {
-  display: inline-block;
-  padding: 0.2rem 0.5rem;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-  border: 1px solid var(--tpi-primary);
-  color: var(--tpi-primary);
-}
-
-.table-pagination {
-  display: block;
-  margin-top: 1rem;
+.no-group {
+  color: var(--tpi-text-secondary);
 }

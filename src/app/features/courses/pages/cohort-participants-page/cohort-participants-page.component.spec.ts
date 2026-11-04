@@ -9,7 +9,9 @@ import { vi } from 'vitest';
 import {
   GenericConfirmModal,
   GenericEmptyState,
+  GenericModal,
   GenericSearchField,
+  GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
 
@@ -729,17 +731,21 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.upload.manualSuccess()).toBe('');
   });
 
-  it('offers sort, role, group and status selects with translated options', () => {
+  it('offers role, group and status selects with translated options, and no sort select', () => {
     // The selects live in the filters panel, rendered in an overlay only while it is open.
     expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(0);
 
     component.filtersOpen.set(true);
     fixture.detectChanges();
 
-    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(4);
+    // The column headers of the table are the only sort control.
+    const labels = Array.from(
+      document.body.querySelectorAll<HTMLLabelElement>('.filters-panel generic-select label'),
+    ).map(label => label.textContent?.trim());
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(3);
+    expect(labels).not.toContain('Ordenar por');
     expect(component.roleFilterOptions()[0].label).toBe('Todos los roles');
     expect(component.groupFilterOptions().map(option => option.value)).toContain('UNASSIGNED');
-    expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
   });
 
   it('selects role and group from filter menu and clears them', () => {
@@ -764,27 +770,30 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants().length).toBe(2);
   });
 
-  it('sorts participants by last connection date', () => {
+  it('sorts participants by last connection date from the column header', () => {
     // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
-    component.sortBy.set('NEWEST_CONNECTION');
+    component.onSortChange({ key: 'lastConnection', dir: 'desc' });
     fixture.detectChanges();
     let sorted = component.filteredParticipants();
     expect(sorted[0].fullName).toBe('Román Riquelme');
 
-    component.sortBy.set('OLDEST_CONNECTION');
+    component.onSortChange({ key: 'lastConnection', dir: 'asc' });
     fixture.detectChanges();
     sorted = component.filteredParticipants();
     expect(sorted[0].fullName).toBe('Mario Santos');
   });
 
-  it('applies the picked sort option and resets the page', () => {
+  it('resets the page on a header sort and keeps the sort when the filters are cleared', () => {
     component.page.set(2);
-    component.selectSort('NEWEST_CONNECTION');
-    expect(component.sortBy()).toBe('NEWEST_CONNECTION');
+    component.onSortChange({ key: 'name', dir: 'desc' });
     expect(component.page()).toBe(0);
 
-    component.selectSort('anything-else');
-    expect(component.sortBy()).toBe('DEFAULT');
+    // The sort is shown by the column headers, not by the filters panel: clearing keeps it.
+    component.selectRole('PROFESSOR');
+    component.clearAllFilters();
+    expect(component.roleFilter()).toBe('');
+    expect(component.sortKey()).toBe('name');
+    expect(component.sortDir()).toBe('desc');
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
@@ -1044,7 +1053,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.paginatedParticipants().length).toBe(5);
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const rows = compiled.querySelectorAll('.participant-row');
+    const rows = compiled.querySelectorAll('app-cohort-participants-table generic-table tbody tr');
     expect(rows.length).toBe(5);
     expect(compiled.textContent).toContain('Juan Pérez');
     expect(compiled.textContent).toContain('María Gómez');
@@ -1399,6 +1408,66 @@ describe('CohortParticipantsPageComponent', () => {
       expect(toastService.lastMessage).not.toBe('');
     });
 
+    it('keeps the reactivate confirmation open and locked while the server answers', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      // Confirming does not close the dialog by itself: the page closes it on success.
+      expect(confirm.closeOnConfirm()).toBe(false);
+      expect(confirm.destructive()).toBe(false);
+      expect(confirm.confirmDisabled()).toBe(false);
+
+      component.isSubmittingReactivation.set(true);
+      fixture.detectChanges();
+      expect(confirm.confirmDisabled()).toBe(true);
+      expect(confirm.cancelDisabled()).toBe(true);
+      expect(confirm.open()).toBe(true);
+      component.isSubmittingReactivation.set(false);
+    });
+
+    it('stays open after a failed reactivation so the person can retry or cancel', () => {
+      coursesService.failReactivate = true;
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      // The kit's own confirm button: it emits `confirmed`, which reactivates.
+      confirm.confirm();
+      fixture.detectChanges();
+
+      expect(coursesService.lastReactivated).toBe(student.id);
+      expect(component.reactivateModalParticipant()).toBe(student);
+      expect(confirm.open()).toBe(true);
+    });
+
+    it('withdraws in a small modal without a legacy tone and shows the missing reason on the field', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericModal))
+        .componentInstance as GenericModal;
+      expect(modal.size()).toBe('sm');
+      expect(modal.tone()).not.toBe('danger');
+
+      const textarea = (): GenericTextarea =>
+        fixture.debugElement.query(By.directive(GenericTextarea))
+          .componentInstance as GenericTextarea;
+      expect(textarea().error()).toBe('');
+
+      component.statusWithdrawReason.set('   ');
+      component.confirmStatusChange();
+      fixture.detectChanges();
+
+      expect(textarea().error()).toBe('El motivo de la baja es obligatorio.');
+      expect(document.body.querySelector('.reason-error-msg')).toBeNull();
+    });
+
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
       // With participants present and status error
       participantsService.error.set(new Error('Network error on reload'));
@@ -1406,6 +1475,11 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.hasReloadError()).toBe(true);
       expect(component.hasError()).toBe(false);
+      // The retry sits in the callout's action slot, as a ghost button.
+      const retry = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout generic-button[action]',
+      );
+      expect(retry?.textContent?.trim()).toBe('Reintentar');
 
       // Trigger reload from warning
       participantsService.reloaded = false;

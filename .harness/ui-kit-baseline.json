@@ -80,10 +80,6 @@
     "button": 1,
     "input": 3
   },
-  "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.html": {
-    "table": 1,
-    "button": 3
-  },
   "src/app/features/courses/ui/roster-upload-modal/roster-upload-modal.component.ts": {
     "input": 1
   },

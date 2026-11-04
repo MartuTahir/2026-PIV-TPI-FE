@@ -105,12 +105,6 @@
               [value]="statusFilter()"
               (valueChange)="selectStatus($event)"
             />
-            <generic-select
-              [label]="'courses.participants.sortBy' | t"
-              [options]="sortSelectOptions()"
-              [value]="sortBy()"
-              (valueChange)="selectSort($event)"
-            />
             <!-- Each filter applies as soon as it changes; "Listo" only closes the panel. -->
             <div class="filters-actions">
               <generic-button
@@ -162,12 +156,10 @@
       </p>
       @if (hasReloadError()) {
         <generic-callout tone="danger">
-          <div class="alert-row">
-            <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
-            <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
-              {{ 'courses.participants.retryReload' | t }}
-            </generic-button>
-          </div>
+          {{ 'courses.participants.errors.reloadWarning' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="reloadParticipants()">
+            {{ 'courses.participants.retryReload' | t }}
+          </generic-button>
         </generic-callout>
       }
       @if (rosterCut(); as cut) {
@@ -222,14 +214,14 @@
         />
       }
 
-      <!-- Modal de confirmación para dar de baja al participante -->
+      <!-- Withdrawing asks for a reason and waits for the server, so it is a small GenericModal
+           (the GenericConfirmModal exception), not a confirm dialog. -->
       @if (statusModalParticipant()) {
         <generic-modal
           [closeLabel]="'common.actions.close' | t"
           [open]="true"
           [title]="'courses.participants.withdrawTitle' | t"
-          tone="danger"
-          size="md"
+          size="sm"
           [dismissable]="!isSubmittingStatus()"
           (closed)="closeStatusModal()"
         >
@@ -257,23 +249,21 @@
               </generic-callout>
             }
 
-            <div class="reason-field-group">
-              <generic-textarea
-                [label]="'courses.participants.reason' | t"
-                [placeholder]="'courses.participants.reasonPlaceholder' | t"
-                [rows]="3"
-                [showCount]="true"
-                [maxLength]="500"
-                [disabled]="isSubmittingStatus()"
-                [value]="statusWithdrawReason()"
-                (valueChange)="onWithdrawReasonChange($event)"
-              />
-              @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-                <span role="alert" class="reason-error-msg">
-                  {{ 'courses.participants.reasonRequired' | t }}
-                </span>
-              }
-            </div>
+            <generic-textarea
+              [label]="'courses.participants.reason' | t"
+              [placeholder]="'courses.participants.reasonPlaceholder' | t"
+              [rows]="3"
+              [showCount]="true"
+              [maxLength]="500"
+              [disabled]="isSubmittingStatus()"
+              [error]="
+                statusReasonTouched() && !statusWithdrawReason().trim()
+                  ? ('courses.participants.reasonRequired' | t)
+                  : ''
+              "
+              [value]="statusWithdrawReason()"
+              (valueChange)="onWithdrawReasonChange($event)"
+            />
           </div>
 
           <div class="modal-actions" footer>
@@ -316,10 +306,13 @@
         />
       }
 
-      <!-- Modal de confirmación para volver a activar al participante -->
+      <!-- Reactivating waits for the server: the dialog stays open, locked, until it answers. -->
       @if (reactivateModalParticipant()) {
         <generic-confirm-modal
           [open]="true"
+          [closeOnConfirm]="false"
+          [confirmDisabled]="isSubmittingReactivation()"
+          [cancelDisabled]="isSubmittingReactivation()"
           [title]="'courses.participants.reactivateTitle' | t"
           [confirmLabel]="
             (isSubmittingReactivation()

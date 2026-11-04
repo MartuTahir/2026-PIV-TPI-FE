@@ -80,9 +80,6 @@ import { ParticipantSummaryComponent } from '../../ui/participant-summary/partic
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
-/** Sorting options for cohort participants. */
-export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
-
 /** Segmented view tabs for participants and invitations. */
 export type ParticipantsViewTab = 'participants' | 'invitations';
 
@@ -250,25 +247,14 @@ export class CohortParticipantsPageComponent {
   /** Participant status filter ('' for active and pending, 'ACTIVE', 'PENDING', 'INACTIVE'). */
   readonly statusFilter = signal<string>('');
 
-  /** Active sort criterion (Default, Newest connection, Oldest connection). */
-  readonly sortBy = signal<SortOption>('DEFAULT');
-
-  /** Active column sort key for the participants table. */
+  /**
+   * Active column sort key for the participants table. The column headers are the only sort
+   * control; the whole roster is sorted here before it is sliced into pages.
+   */
   readonly sortKey = signal<ParticipantSortKey | null>(null);
 
   /** Active column sort direction ('asc' | 'desc'). */
   readonly sortDir = signal<ParticipantSortDir>('asc');
-
-  /** Options for sorting by last connection; labels are i18n keys. */
-  readonly sortOptions: GenericSelectOption[] = (
-    ['DEFAULT', 'NEWEST_CONNECTION', 'OLDEST_CONNECTION'] as const
-  ).map(value => ({ value, label: `courses.participants.sort.${value}` }));
-
-  /** Options of the sort select, translated. */
-  readonly sortSelectOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return this.sortOptions.map(option => ({ ...option, label: this.i18n.t(option.label) }));
-  });
 
   /** Options of the role filter; `''` lists every role. */
   readonly roleFilterOptions = computed<GenericSelectOption[]>(() => {
@@ -515,7 +501,6 @@ export class CohortParticipantsPageComponent {
     const role = this.roleFilter().trim();
     const group = this.groupFilter().trim();
     const status = this.statusFilter().trim();
-    const sort = this.sortBy();
 
     const filtered = list.filter(participant => {
       // 1. Search term (fullName, firstName, lastName, email, studentNumber)
@@ -624,27 +609,6 @@ export class CohortParticipantsPageComponent {
       });
     }
 
-    // 5. Fallback sort by last connection datetime if requested via toolbar dropdown
-    if (sort === 'NEWEST_CONNECTION') {
-      return [...filtered].sort((a, b) => {
-        const dateA = getParticipantLastConnection(a);
-        const dateB = getParticipantLastConnection(b);
-        const timeA = dateA ? new Date(dateA).getTime() : -1;
-        const timeB = dateB ? new Date(dateB).getTime() : -1;
-        return timeB - timeA;
-      });
-    }
-
-    if (sort === 'OLDEST_CONNECTION') {
-      return [...filtered].sort((a, b) => {
-        const dateA = getParticipantLastConnection(a);
-        const dateB = getParticipantLastConnection(b);
-        const timeA = dateA ? new Date(dateA).getTime() : Number.MAX_SAFE_INTEGER;
-        const timeB = dateB ? new Date(dateB).getTime() : Number.MAX_SAFE_INTEGER;
-        return timeA - timeB;
-      });
-    }
-
     return filtered;
   });
 
@@ -746,27 +710,10 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
-  selectSort(option: string): void {
-    if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
-      this.sortBy.set(option);
-      this.sortKey.set('lastConnection');
-      this.sortDir.set(option === 'NEWEST_CONNECTION' ? 'desc' : 'asc');
-    } else {
-      this.sortBy.set('DEFAULT');
-      this.sortKey.set(null);
-      this.sortDir.set('asc');
-    }
-    this.page.set(0);
-  }
-
+  /** A column header of the table was clicked: sort the whole roster and go back to page 1. */
   onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
     this.sortKey.set(event.key);
     this.sortDir.set(event.dir);
-    if (event.key === 'lastConnection') {
-      this.sortBy.set(event.dir === 'desc' ? 'NEWEST_CONNECTION' : 'OLDEST_CONNECTION');
-    } else {
-      this.sortBy.set('DEFAULT');
-    }
     this.page.set(0);
   }
 
@@ -785,13 +732,14 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
+  /**
+   * Clears the filters of the panel. The sort is not a filter: it lives in the column headers,
+   * which keep showing it, so it stays.
+   */
   clearAllFilters(): void {
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
-    this.sortBy.set('DEFAULT');
-    this.sortKey.set(null);
-    this.sortDir.set('asc');
     this.page.set(0);
   }
 
