@@ -24615,6 +24615,7 @@
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Você escreve ou cola uma página web com prévia e, ao salvá-la, ela fica vinculada a esta leitura.",
+    "help": "Ayuda",
     "helpAbout": "Ayuda sobre: {{ topic }}",
     "scopeTitle": "Escopo destas alterações",
     "scopeBody": "Estas alterações se aplicam somente a este nó neste curso. Não modificam a configuração geral do desafio no catálogo.",
