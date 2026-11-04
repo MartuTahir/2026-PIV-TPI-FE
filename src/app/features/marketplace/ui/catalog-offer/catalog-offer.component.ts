@@ -218,14 +218,12 @@ const STATUS_MARKERS: Readonly<
             </dd>
           </div>
           <div>
-            <dt class="tpi-sr-only">
-              {{ (shop() ? 'marketplace.shop.stockTerm' : 'marketplace.shop.factTerm') | t }}
-            </dt>
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.stockTerm' | t }}</dt>
             <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
           </div>
           @if (!shop()) {
             <div>
-              <dt class="tpi-sr-only">{{ 'marketplace.shop.factTerm' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.salesTerm' | t }}</dt>
               <dd>{{ offer().sold }}</dd>
             </div>
           }

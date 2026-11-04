@@ -67,7 +67,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
               </div>
               @for (fact of facts(); track factText(fact)) {
                 <div>
-                  <dt class="tpi-sr-only">{{ 'marketplace.shop.factTerm' | t }}</dt>
+                  <dt class="tpi-sr-only">{{ 'marketplace.shop.stockTerm' | t }}</dt>
                   <dd [class.urgent]="factUrgent(fact)">{{ factText(fact) }}</dd>
                 </div>
               }

@@ -59,7 +59,7 @@ describe('CatalogOfferComponent', () => {
   describe('cards view', () => {
     it('draws the marketplace item card with the offer facts', () => {
       const terms = Array.from(render().querySelectorAll('dt')).map(dt => dt.textContent?.trim());
-      expect(terms).toContain('Dato');
+      expect(terms).toEqual(['Precio', 'Stock', 'Ventas']);
       const root = render();
 
       expect(root.querySelector('app-market-item-card')).not.toBeNull();
@@ -192,6 +192,13 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
       expect(text).toContain('Pausar');
+    });
+
+    it('introduces price, stock and sales for screen readers', () => {
+      const root = render('ACTIVE', { view: 'list' });
+      const terms = Array.from(root.querySelectorAll('.row dt')).map(dt => dt.textContent?.trim());
+
+      expect(terms).toEqual(['Precio', 'Stock', 'Ventas']);
     });
 
     it('draws no expiry row in the management row', () => {
