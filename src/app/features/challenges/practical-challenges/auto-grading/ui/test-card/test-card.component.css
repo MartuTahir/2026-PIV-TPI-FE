@@ -133,11 +133,6 @@
   flex: 0 1 12rem;
 }
 
-.field-visibility {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-
 @media (width <= 40rem) {
   .field-name,
   .field-class {
@@ -192,4 +187,44 @@
   position: absolute;
   top: calc(var(--space-1) / -2);
   right: 0;
+}
+
+/*
+ * "Qué ve el alumno" on one line: its label, then the options side by side, then the help. The
+ * shared selector keeps its own look everywhere else; only inside the card it is laid out in a row.
+ */
+.field-visibility {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-visibility > legend {
+  float: left;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+}
+
+.field-visibility app-visibility-selector {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* ui-review: UI-004; the kit radio group is a column unless it is told to be horizontal. */
+.field-visibility ::ng-deep .tpi-radio-group {
+  flex-flow: row wrap;
+  column-gap: var(--space-4, 1rem);
+}
+
+/* ui-review: UI-004; the help sits over the end of the field box, so it needs room not to cover the last option. */
+.field-visibility ::ng-deep .field-with-help {
+  padding-inline-end: var(--space-6, 1.5rem);
 }

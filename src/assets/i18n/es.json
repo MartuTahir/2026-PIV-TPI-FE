@@ -29553,7 +29553,8 @@
       "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos."
     },
     "totals": {
-      "weights": "Los pesos suman {{ p }} y se normalizan a 100.",
+      "weights": "Pesos: {{ p }}",
+      "weightsHint": "Los pesos son relativos: el Sandbox los normaliza a 100.",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",

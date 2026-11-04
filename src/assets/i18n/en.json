@@ -29553,7 +29553,8 @@
       "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
-      "weights": "Weights add up to {{ p }} and are normalized to 100.",
+      "weights": "Weights: {{ p }}",
+      "weightsHint": "Weights are relative: the Sandbox normalizes them to 100.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",

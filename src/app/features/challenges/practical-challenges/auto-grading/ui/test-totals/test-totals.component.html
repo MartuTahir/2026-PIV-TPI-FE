@@ -4,7 +4,11 @@
       <p class="test-totals-counts" data-testid="totals-counts">
         {{ countsText() }}
       </p>
-      <p class="test-totals-points" data-testid="totals-summary">{{ weightsText() }}</p>
+      <generic-tooltip position="top" [text]="'autoGrading.totals.weightsHint' | t">
+        <p class="test-totals-points" data-testid="totals-summary">
+          {{ weightsText() }}
+        </p>
+      </generic-tooltip>
       <p class="test-totals-overlaps" data-testid="totals-overlaps" role="status">
         {{ sandboxText() }}
       </p>

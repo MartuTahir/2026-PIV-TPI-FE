@@ -88,6 +88,7 @@
           <app-class-methods-selector
             class="field-class"
             mode="class-only"
+            [showManualNotice]="false"
             [treeStatus]="treeStatus()"
             [classes]="classes()"
             [selectsMethods]="selectsMethods()"
@@ -126,13 +127,15 @@
             />
             <app-help-hint class="field-help-slot" [topic]="help.scoring" />
           </div>
-          <app-visibility-selector
-            class="field-visibility"
-            [cardUid]="card().uid"
-            [value]="card().visibility"
-            [error]="visibilityServerError()"
-            (valueChange)="visibilityChange.emit($event)"
-          />
+          <fieldset class="field-visibility">
+            <legend>{{ 'autoGrading.cardUi.groupVisibility' | t }}</legend>
+            <app-visibility-selector
+              [cardUid]="card().uid"
+              [value]="card().visibility"
+              [error]="visibilityServerError()"
+              (valueChange)="visibilityChange.emit($event)"
+            />
+          </fieldset>
         </div>
 
         <div class="methods-block" data-slot="methods">

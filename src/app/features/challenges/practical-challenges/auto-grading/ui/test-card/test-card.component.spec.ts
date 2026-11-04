@@ -305,10 +305,11 @@ describe('TestCardComponent', () => {
     expect(
       fields?.querySelectorAll('.field-name, .field-class, .field-weight, .field-scoring').length,
     ).toBe(4);
-    // No boxed group around the fields: the only fieldset is the radio group of the visibility.
-    const fieldsets = fields?.querySelectorAll('fieldset') ?? [];
-    expect(fieldsets.length).toBe(1);
-    expect(fieldsets[0].querySelector('legend')?.textContent?.trim()).toBeTruthy();
+    // No boxed groups around the fields: the visibility keeps its named group, and the shared
+    // radio group inside it keeps its own legend, as before.
+    const visibility = fields?.querySelector('fieldset.field-visibility');
+    expect(visibility?.querySelector(':scope > legend')?.textContent?.trim()).toBeTruthy();
+    expect(fields?.querySelectorAll('fieldset').length).toBe(2);
 
     const methodsBlock = host.querySelector('.methods-block');
     expect(methodsBlock).not.toBeNull();

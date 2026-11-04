@@ -84,3 +84,53 @@ Result (first expanded card, same mock, 1100 px): 603 px to 421 px.
   the percentage already sits next to the weight input.
 - Specs: one test per change (single notice for two cards; no meta line or callout in an expanded
   card); the class-path spec now asserts the meta line is absent while expanded.
+
+## Round 4: back to develop, plus the minimum (supersedes the shared-component edits of rounds 2-3)
+
+Why: the compact layout had restyled things outside the expanded card. The baseline is `origin/develop`:
+everything outside the interior of the expanded card must look as on develop, except the weights text,
+the effective percentage and the single notice. Desktop only (1100 and 1440 px).
+
+What was wrong (verified against a true develop baseline, same mock state, same widths):
+
+- The totals line said "Los pesos suman 6 y se normalizan a 100." (about 3x longer than develop's
+  "100 / 100 puntos"), which pushed the buttons under the counters. Now the line is `Pesos: 6` and the
+  "relative weights, the Sandbox normalizes them to 100" explanation is a `generic-tooltip`
+  (`autoGrading.totals.weightsHint`, es/en/pt). `.test-totals-head`/`.test-totals-split` CSS is untouched.
+- `visibility-selector` and `class-methods-selector` were edited globally. Both are reverted to
+  `origin/develop` (`git checkout origin/develop -- <css, html>`). Their only consumer is `test-card`
+  (`rg "app-visibility-selector|app-class-methods-selector" src`; the bulk-apply and by-class dialogs do
+  not use them). The compact look now lives in `test-card.component.css`, scoped to the card
+  (`.field-visibility`, with `::ng-deep` only on the kit radio group and the help slot).
+  One additive input, `showManualNotice` (default `true`, so nothing changes elsewhere), lets the card
+  turn the per-card notice off because the section says it once.
+- The one-line notice moved from above the totals to just above the first card, so the title row, the
+  counters, the buttons and the toolbar keep develop's exact coordinates.
+- Visual files kept vs develop: `test-card.component.{html,css,ts}` (interior row, percentage),
+  `test-totals.component.html` (short weights line + tooltip), `test-cards-section.component.{html,css}`
+  (notice), `class-methods-selector.component.{html,ts}` (additive input only). The CSS of
+  `class-methods-selector`, `visibility-selector` and `test-totals` is develop's, apart from the dead
+  `.tone-*` rules removed with the status icon.
+
+Develop vs branch (mock: profile selected, 3 cards, one with several methods, one collapsed; screenshots
+in `screens/v4/`, `develop-*` and `branch-*`, light and dark, 1100 and 1440 px):
+
+| Region                                                  | Develop                                                                    | Branch                                                                                              | Verdict                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Title row                                               | y 32, h 24                                                                 | same                                                                                                | identical (0 differing pixels)                       |
+| Counters + buttons                                      | one line; "Repartir en partes iguales" at x 663 (1100) / 1003 (1440), y 72 | same x, y, size                                                                                     | identical, buttons on the right on the same line     |
+| Weights text                                            | "⚠ 6 / 100 puntos. Faltan 94 para llegar a 100"                            | "Pesos: 6" + tooltip                                                                                | intended (#722)                                      |
+| Toolbar (search, "Solo con errores", "Aplicar a todas") | y 134, h 54                                                                | same                                                                                                | identical (0 differing pixels)                       |
+| "Aplicar a todas" menu and dialog                       | rendered                                                                   | rendered                                                                                            | dialog box pixel-identical; menu identical           |
+| Collapsed card                                          | h 80, "2 pts"                                                              | h 80, "Peso 2 · ≈ 33,33 %"                                                                          | identical except the percentage text (intended)      |
+| Notice (manual mode)                                    | callout inside every expanded card                                         | one tight line above the first card                                                                 | intended; cards below move down 45 px, nothing above |
+| Expanded card interior                                  | 514 px: three boxed columns                                                | 318 px: name, class, weight + %, mode on one row; visibility on one line; methods box as on develop | only region allowed to change (-38 %)                |
+| Methods block, labels, fields                           | develop styles                                                             | develop styles (shared CSS reverted)                                                                | identical look                                       |
+
+Pixel check: crops of the top 200 px (title, counters, buttons, toolbar) of every develop/branch pair
+(light/dark, 1100/1440) differ only inside the weights text box (x 204-537, y 82-98).
+
+Specs adapted where the DOM really changed: `test-card` (the visibility keeps a named `fieldset`
+around the shared radio group, so two fieldsets), `test-totals` (short line; the split tooltip is no
+longer the first tooltip; new test for the weights tooltip), `class-methods-selector` (new test for
+`showManualNotice`).

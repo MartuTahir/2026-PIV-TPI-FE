@@ -27,7 +27,7 @@
         </div>
       }
       @default {
-        @if (mode() === 'all') {
+        @if (showManualNotice()) {
           <generic-callout tone="warning" [live]="false">
             {{ 'autoGrading.testTree.manualNotice' | t }}
           </generic-callout>
