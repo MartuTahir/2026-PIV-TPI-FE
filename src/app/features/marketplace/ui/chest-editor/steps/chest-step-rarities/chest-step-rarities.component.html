@@ -107,7 +107,7 @@
         (cdkDropListDropped)="dropped($event)"
       >
         @for (row of column.rows; track row.prize.id) {
-          <!-- One Tab stop per prize. ← and → reach its arrows, Enter moves it, Esc comes back. -->
+          <!-- One Tab stop per prize. The left and right arrow keys reach its move buttons, Enter moves it, Esc comes back. -->
           <li
             class="prize"
             cdkDrag
