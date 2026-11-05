@@ -481,25 +481,12 @@
                         <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
                       </span>
                       <span class="row-actions">
-                        @if (canReplaceResource(resource)) {
-                          <generic-button
-                            variant="quiet"
-                            size="sm"
-                            [iconOnly]="true"
-                            [disabled]="uploadingResource()"
-                            [ariaLabel]="
-                              'entityEditor.replaceResourceAria' | t: { name: resource.title }
-                            "
-                            (click)="replaceResource(resource)"
-                          >
-                            <generic-icon name="upload" [size]="16" />
-                          </generic-button>
-                        }
                         @if (canEditResource(resource)) {
                           <generic-button
                             variant="quiet"
                             size="sm"
                             [iconOnly]="true"
+                            [disabled]="uploadingResource()"
                             [ariaLabel]="
                               'entityEditor.editResourceAria' | t: { name: resource.title }
                             "

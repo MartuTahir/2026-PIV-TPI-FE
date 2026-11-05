@@ -505,6 +505,27 @@ describe('AlertsPageComponent', () => {
     );
   });
 
+  it('alertsPage_linkAsksTheAlertsTab_opensTheListOfAlertsInsteadOfTheThresholds', () => {
+    // GIVEN: an ADMIN, whose page opens on the thresholds
+    expect(component.activeTab()).toBe('thresholds');
+
+    // WHEN: the overview links here with ?tab=alerts
+    fixture.componentRef.setInput('tab', 'alerts');
+    fixture.detectChanges();
+
+    // THEN: the open alerts the overview counted are on screen
+    expect(component.activeTab()).toBe('alerts');
+  });
+
+  it('alertsPage_linkAsksAnUnknownTab_keepsTheDefaultTab', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('tab', 'nope');
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.activeTab()).toBe('thresholds');
+  });
+
   it('renders threshold table by default', () => {
     expect(component.activeTab()).toBe('thresholds');
     const table = (fixture.nativeElement as HTMLElement).querySelector('app-alert-threshold-table');

@@ -15,6 +15,8 @@ describe('LocalizedTitleStrategy', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   function setup(): { router: Router; i18n: FakeI18nPort; title: Title } {
+    // The document title of index.html, the one a screen without a title of its own shows.
+    document.title = 'TPI 2026 - Plataforma Educativa';
     TestBed.configureTestingModule({
       providers: [
         provideFakeI18n(),
@@ -26,6 +28,7 @@ describe('LocalizedTitleStrategy', () => {
             title: (): string => (inject(I18nPort).lang() === 'en' ? 'My profile' : 'Mi perfil'),
           },
           { path: 'plain', component: StubComponent, title: 'Fixed' },
+          { path: 'untitled', component: StubComponent },
         ]),
       ],
     });
@@ -50,6 +53,27 @@ describe('LocalizedTitleStrategy', () => {
     TestBed.tick();
 
     expect(title.getTitle()).toBe('My profile');
+  });
+
+  it('goes back to the document title on a screen without one, not the previous screen title', async () => {
+    const { router, title } = setup();
+    await router.navigateByUrl('/profile');
+    expect(title.getTitle()).toBe('Mi perfil');
+
+    await router.navigateByUrl('/untitled');
+
+    expect(title.getTitle()).toBe('TPI 2026 - Plataforma Educativa');
+  });
+
+  it('keeps the title a screen without one set itself when a navigation stays on it', async () => {
+    const { router, title } = setup();
+    await router.navigateByUrl('/untitled');
+    // The screen names the tab itself, like the community thread with its post title.
+    title.setTitle('Un post');
+
+    await router.navigateByUrl('/untitled?tab=comments');
+
+    expect(title.getTitle()).toBe('Un post');
   });
 
   it('keeps a static title when the language changes', async () => {

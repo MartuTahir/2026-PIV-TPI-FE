@@ -61,7 +61,7 @@
   </header>
 
   <div class="table-area">
-    @if (parametersResource.isLoading() && !parametersResource.value()) {
+    @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
       <div class="loading-state">
         <generic-spinner size="lg" [label]="'admin.backoffice.parameters.catalog.loading' | t" />
       </div>

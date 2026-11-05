@@ -120,6 +120,11 @@
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
+            @if (node?.available === false && !node?.challengeUnavailable) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.notAvailable' | t }}
+              </generic-badge>
+            }
           </div>
           @if (canWrite()) {
             <span class="node-actions">
@@ -217,6 +222,9 @@
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [repositoryContentId]="e.repositoryContentId"
+      [initialResourceType]="e.resourceType ?? null"
+      [initialResourceUrl]="e.resourceUrl ?? null"
+      [initialResourceFormat]="e.resourceFormat ?? null"
       [initialDifficulty]="e.difficulty"
       [difficultyOptionsInput]="courseParameters.difficultyOptions()"
       [maxRetries]="courseParameters.maxRetries()"
@@ -262,6 +270,15 @@
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
       (resourceUploaded)="onResourceUploaded()"
+    />
+  }
+
+  @if (pendingTurnOff(); as pending) {
+    <app-turn-off-confirm
+      [name]="pending.name"
+      [requirerNames]="pending.requirerNames"
+      (confirmed)="confirmTurnOff()"
+      (cancelled)="cancelTurnOff()"
     />
   }
 

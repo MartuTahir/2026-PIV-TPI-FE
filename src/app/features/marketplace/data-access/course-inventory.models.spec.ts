@@ -45,7 +45,7 @@ describe('toCourseInventoryView', () => {
         id: 'i-1',
         name: 'Escudo rúnico',
         typeLabel: 'Escudo',
-        status: { label: 'Disponible', tone: 'green' },
+        status: { label: 'Disponible', tone: 'success' },
         acquiredOn: '30/09/2026',
       },
     ]);

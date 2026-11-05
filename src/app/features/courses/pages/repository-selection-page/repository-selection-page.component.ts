@@ -165,6 +165,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     stepKeys: ['courses.repositorySelection.urlHint'],
   };
   protected readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
@@ -286,11 +287,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveError = signal('');
   private readonly triedToSave = signal(false);
-  readonly titleError = computed(() =>
-    !this.editing() && this.triedToSave() && !this.title().trim()
-      ? this.i18n.t('courses.repositorySelection.titleRequired')
-      : '',
-  );
+  readonly titleError = computed(() => {
+    if (this.editing() || !this.triedToSave()) return '';
+    const trimmed = this.title().trim();
+    if (!trimmed) return this.i18n.t('courses.repositorySelection.titleRequired');
+    if (trimmed.length > this.titleMaxLength) {
+      return this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength });
+    }
+    return '';
+  });
   readonly canSave = computed(
     () =>
       !!this.preview() &&

@@ -652,7 +652,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
-        '/admin/alerts',
+        '/admin/alerts?tab=alerts',
         '/admin/reports/teacher',
         '/admin/reports/kpis',
         '/admin/ingestion',

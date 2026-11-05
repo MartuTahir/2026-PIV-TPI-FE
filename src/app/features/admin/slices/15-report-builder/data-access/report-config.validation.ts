@@ -4,8 +4,10 @@ import { ReportConfig } from '../../../data-access/reports.models';
 import {
   MAX_PERIOD_DAYS,
   MIN_PERIOD_DAYS,
-  periodDays,
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
   todayIsoDate,
+  validatePeriodBounds,
 } from '../../../utils/date-range.util';
 
 /** Reasons a report definition cannot be run, checked before calling the backend. */
@@ -37,8 +39,8 @@ export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
   PERIOD_MISSING: 'admin.reportBuilder.validation.periodMissing',
   PERIOD_REVERSED: 'admin.reportBuilder.validation.periodReversed',
   PERIOD_FUTURE: 'admin.reportBuilder.validation.periodFuture',
-  PERIOD_TOO_SHORT: 'admin.reportBuilder.validation.periodTooShort',
-  PERIOD_TOO_LONG: 'admin.reportBuilder.validation.periodTooLong',
+  PERIOD_TOO_SHORT: PERIOD_TOO_SHORT_KEY,
+  PERIOD_TOO_LONG: PERIOD_TOO_LONG_KEY,
 };
 
 /**
@@ -73,11 +75,9 @@ export function validateReportConfig(
       // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
       errors.push('PERIOD_REVERSED');
     } else {
-      const days = periodDays(config.from, config.to);
-      if (days < limits.minDays) {
-        errors.push('PERIOD_TOO_SHORT');
-      } else if (days > limits.maxDays) {
-        errors.push('PERIOD_TOO_LONG');
+      const boundsViolation = validatePeriodBounds(config.from, config.to, limits);
+      if (boundsViolation) {
+        errors.push(boundsViolation);
       }
     }
     if (config.from > today || config.to > today) {

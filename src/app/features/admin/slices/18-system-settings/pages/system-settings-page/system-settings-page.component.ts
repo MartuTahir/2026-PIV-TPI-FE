@@ -73,6 +73,7 @@ import {
   TIME_ZONE_NAME_KEYS,
   changedSettings,
   dirtyFields,
+  extractTimeCycle,
   formatDatePreview,
   formatNumberPreview,
   parseTrustedDevices,
@@ -657,18 +658,23 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly savedNote = computed(() => {
     const savedAt = this.lastSavedAt();
     if (!savedAt) return '';
-    const { language, timeZone } = this.settingsValues();
+    const { language, timeZone, dateTimeFormat } = this.settingsValues();
+    // The clock of SYS-03, 24-hour unless it was set to 12: the language alone would show AM/PM in
+    // English.
+    const hourCycle = extractTimeCycle(dateTimeFormat) === '12h' ? 'h12' : 'h23';
     let time: string;
     try {
       time = new Intl.DateTimeFormat(previewLocale(language), {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle,
         timeZone,
       }).format(savedAt);
     } catch {
       time = new Intl.DateTimeFormat(previewLocale(language), {
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle,
       }).format(savedAt);
     }
     return this.i18n.t('admin.settings.actions.savedAt', { time });

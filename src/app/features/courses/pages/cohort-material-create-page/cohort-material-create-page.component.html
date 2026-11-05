@@ -3,7 +3,8 @@
     <h1>{{ 'courses.resourcesEditor.addTitle' | t }}</h1>
     <p>{{ 'courses.resourcesEditor.subtitle' | t }}</p>
   </header>
-  @if (returnUrl()) {
+  <!-- A roadmap node draft waits for this material; a plain «Añadir contenido» of a section does not. -->
+  @if (returnUrl() && (!sectionId() || nodeDraft())) {
     <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
       <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
     </generic-callout>
@@ -15,11 +16,13 @@
   }
   <app-section-resources-editor
     [creationOnly]="true"
-    [allowHtmlPage]="false"
+    [allowHtmlPage]="!!sectionId()"
+    [allowRepository]="false"
     [uploading]="uploading()"
     [requestError]="''"
     (fileSelected)="publishFile($event)"
     (externalSubmitted)="publishExternal($event)"
+    (htmlPageRequested)="openHtmlPageEditor()"
   />
   <footer>
     <generic-button variant="secondary" (click)="goBack()">

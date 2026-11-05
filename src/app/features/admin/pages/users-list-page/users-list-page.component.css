@@ -1,5 +1,6 @@
-/* Search, the two filter chip groups, the clear button and "Nuevo usuario" wrap on narrow screens;
-   the chips need their natural width, so a flexible row replaces the fixed grid columns. */
+/* Search, the two filter chip groups, the order, the clear button and "Nuevo usuario" wrap on
+   narrow screens; the chips need their natural width, so a flexible row replaces the fixed grid
+   columns. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -11,6 +12,10 @@
 .toolbar-search {
   flex: 1 1 16rem;
   max-width: 28rem;
+}
+
+.toolbar-sort {
+  flex: 0 1 16rem;
 }
 
 /* Always rendered, so the grid does not shift when the clear button appears. */
@@ -44,13 +49,11 @@
   min-width: 0;
 }
 
-/* Tints the row whose role is open in the drawer. */
-tbody tr.is-editing {
-  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-}
-
-/* Rows have a fixed height and the card always holds a full page (header + 10 rows), so the
-   pagination below never moves up on a short last page or a narrow filter. */
+/*
+ * The row whose role is open in the drawer is marked by the table itself (`selectedRowKey`).
+ * The card always holds a full page (header + 10 rows of a mini profile), so the pagination below
+ * never moves up on a short last page or a narrow filter.
+ */
 .table-card {
   --row-height: 3.5rem;
 
@@ -59,8 +62,11 @@ tbody tr.is-editing {
   min-height: calc(11 * var(--row-height) + 0.5rem);
 }
 
-.table-card tr {
-  height: var(--row-height);
+/* First load: one text line per row of a full page, shaped like the table. */
+.table-skeleton {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
 }
 
 /* The results just flow: list first, pagination right below it. */
@@ -73,37 +79,15 @@ tbody tr.is-editing {
   margin-top: 0.75rem;
 }
 
-/* Every column but the user takes only what it needs; the user column gets the rest. */
-.col-fit {
-  width: 1%;
+/* Every column but the user takes only what it needs (`width: 1%` on the column); the user
+   column gets the rest. */
+.fit {
   white-space: nowrap;
 }
 
 .num {
   color: var(--tpi-text-secondary, #666);
   font-variant-numeric: tabular-nums;
-}
-
-/* Sortable headers use the kit's markup (th.tpi-sortable-th + chevron), as GenericTable does,
-   so every sorted table in the Backoffice looks the same. The kit scopes these two rules to its
-   own table component, so the page repeats them. */
-.sort {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-
-.tpi-sort-icon {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
 }
 
 .user-cell {
@@ -130,10 +114,6 @@ tbody tr.is-editing {
 .user-link:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
-}
-
-.actions {
-  text-align: right;
 }
 
 .user-name {

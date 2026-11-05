@@ -61,6 +61,20 @@ describe('SectionSettingsEditorComponent', () => {
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
   });
 
+  it('knows when the form differs from the saved section, to ask before leaving', () => {
+    const component = fixture.componentInstance;
+    expect(component.hasChanges()).toBe(false);
+
+    component.title.set('Unidad editada');
+    expect(component.hasChanges()).toBe(true);
+
+    component.title.set('Unidad 1');
+    expect(component.hasChanges()).toBe(false);
+
+    component.setDisplayStyle('BANNER');
+    expect(component.hasChanges()).toBe(true);
+  });
+
   it('offers the painted display style and emits it', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();

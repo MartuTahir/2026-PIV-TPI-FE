@@ -276,4 +276,90 @@ describe('PostAttachmentUploadComponent', () => {
     expect(uploadRequested).toHaveBeenCalledTimes(1);
     expect(component.pickerOpen()).toBe(false);
   });
+
+  describe('focus after removing a queued file', () => {
+    const queued = (id: string): AttachmentUploadItem => ({
+      id,
+      file: new File(['x'], `${id}.pdf`),
+      progress: 0,
+      status: 'queued',
+      errorKey: null,
+    });
+
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const removeButton = (name: string): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>(`button[aria-label="Quitar ${name}.pdf"]`)!;
+
+    /** Acts as the host: drops the removed item from the list it passes in. */
+    function setUpHost(ids: string[]): void {
+      let list = ids.map(queued);
+      fixture.componentRef.setInput('items', list);
+      fixture.detectChanges();
+      component.removeRequested.subscribe(id => {
+        list = list.filter(item => item.id !== id);
+        fixture.componentRef.setInput('items', list);
+      });
+    }
+
+    async function removeWithFocus(name: string): Promise<void> {
+      const button = removeButton(name);
+      button.focus();
+      button.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('focuses the remove button of the item that takes the place of the first one removed', async () => {
+      setUpHost(['a', 'b', 'c']);
+
+      await removeWithFocus('a');
+
+      expect(document.activeElement).toBe(removeButton('b'));
+    });
+
+    it('focuses the remove button of the item that takes the place of a middle one', async () => {
+      setUpHost(['a', 'b', 'c']);
+
+      await removeWithFocus('b');
+
+      expect(document.activeElement).toBe(removeButton('c'));
+    });
+
+    it('focuses the previous remove button when the removed item was the last', async () => {
+      setUpHost(['a', 'b', 'c']);
+
+      await removeWithFocus('c');
+
+      expect(document.activeElement).toBe(removeButton('b'));
+    });
+
+    it('focuses the "Elegir archivos" button when the queue becomes empty', async () => {
+      setUpHost(['a']);
+
+      await removeWithFocus('a');
+
+      const picker = host().querySelector<HTMLButtonElement>('[data-queue-picker] button');
+      expect(picker).not.toBeNull();
+      expect(document.activeElement).toBe(picker);
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it('does not steal the focus when the host removes an item the user did not remove', async () => {
+      const outside = document.createElement('button');
+      document.body.appendChild(outside);
+      fixture.componentRef.setInput('items', ['a', 'b', 'c'].map(queued));
+      fixture.detectChanges();
+      outside.focus();
+
+      fixture.componentRef.setInput('items', ['b', 'c'].map(queued));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
+  });
 });

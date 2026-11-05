@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   viewChild,
@@ -105,10 +106,25 @@ export class AlertsPageComponent {
 
   protected readonly help = ALERTS_HELP_TOPICS;
 
-  /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>(
-    this.canManageThresholds ? 'thresholds' : 'alerts',
-  );
+  /**
+   * Tab asked by the link (`?tab=alerts`), so the overview's "Alertas abiertas" and its attention
+   * queue open the list of alerts instead of the thresholds the page opens on for an ADMIN.
+   */
+  readonly tab = input<string | undefined>(undefined);
+
+  /**
+   * Active tab: thresholds, threshold alerts or manual alerts. It starts on the tab of the link
+   * when it is one this account may open, otherwise on thresholds (or alerts without them).
+   */
+  readonly activeTab = linkedSignal<string | undefined, 'thresholds' | 'alerts' | 'manual'>({
+    source: this.tab,
+    computation: asked => {
+      if (asked === 'alerts' || asked === 'manual') {
+        return asked;
+      }
+      return this.canManageThresholds ? 'thresholds' : 'alerts';
+    },
+  });
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called

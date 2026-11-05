@@ -37,6 +37,7 @@ import {
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -222,7 +223,7 @@ export class ParameterCatalogPageComponent {
    * (PAR-26): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
-    (this.parametersResource.value() ?? []).filter(
+    (valueOr(this.parametersResource, undefined) ?? []).filter(
       param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
     ),
   );
@@ -306,7 +307,8 @@ export class ParameterCatalogPageComponent {
   );
 
   readonly pageSize = signal(PAGE_SIZE);
-  readonly pageSizeOptions = [5, 10, 25, 50];
+  /** The standard page sizes of a list (`list-views`). */
+  readonly pageSizeOptions = [10, 12, 20];
   readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);
@@ -380,7 +382,9 @@ export class ParameterCatalogPageComponent {
     return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
   });
   /** Keys already in the registry: the drawer must not offer them again. */
-  readonly registeredKeys = computed(() => (this.parametersResource.value() ?? []).map(p => p.key));
+  readonly registeredKeys = computed(() =>
+    (valueOr(this.parametersResource, undefined) ?? []).map(p => p.key),
+  );
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 

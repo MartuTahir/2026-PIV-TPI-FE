@@ -16,6 +16,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HttpGenericService } from '../../../../core/http';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { readAttemptItems } from '../../../accounting/data-access/attempt-items';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { OpenAttemptCommand } from './challenge-attempt.models';
 import {
   AUTO_RETRY_INTERVAL_MS,
@@ -41,6 +42,9 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let currentUserSignal: WritableSignal<{ id: string } | null>;
   let entryItems: ReturnType<typeof vi.fn>;
   let hasOpenAttempt: ReturnType<typeof vi.fn>;
+  /** What the balances of the student say; `undefined` while they have not loaded. */
+  let balances:
+    { courses: { courseId: string; lives: number; reservedLives?: number }[] } | undefined;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -61,6 +65,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     currentUserSignal = signal<{ id: string } | null>({ id: 'stu-1' });
     entryItems = vi.fn().mockReturnValue(of({ items: [], blocked: [] }));
     hasOpenAttempt = vi.fn().mockReturnValue(of(false));
+    balances = undefined;
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -73,6 +78,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           useValue: { currentUser: currentUserSignal, clearLocalSession },
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
+        { provide: AccountingService, useValue: { userAccounting: { value: () => balances } } },
         { provide: Router, useValue: { navigate, events: navigationEvents } },
         { provide: Location, useValue: { back: locationBack } },
         {
@@ -543,6 +549,82 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
     expect(service.opening()).toBe(false);
+  });
+
+  describe('no lives while some are reserved by attempts waiting for their correction', () => {
+    const blockByLives = (): void => {
+      openConfirmed(command);
+      httpTesting.expectOne(gateUrl).flush({
+        data: {
+          eligible: false,
+          reason: 'no_lives',
+          challenge_id: 'chal-9',
+          attempt_type: 'NORMAL',
+        },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+    };
+
+    it('says the lives are reserved, in the plural', () => {
+      balances = { courses: [{ courseId: 'c-1', lives: 2, reservedLives: 2 }] };
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Tenés 2 vidas, pero 2 están reservadas por intentos que esperan corrección',
+        ),
+      );
+    });
+
+    it('says it in the singular when one life is left and one is held', () => {
+      balances = { courses: [{ courseId: 'c-1', lives: 1, reservedLives: 1 }] };
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Tenés 1 vida, pero 1 está reservada por un intento que espera corrección',
+        ),
+      );
+    });
+
+    it('agrees each part on its own number', () => {
+      balances = { courses: [{ courseId: 'c-1', lives: 2, reservedLives: 1 }] };
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Tenés 2 vidas, pero 1 está reservada por un intento que espera corrección',
+        ),
+      );
+    });
+
+    it('keeps the plain sentence when no life is reserved', () => {
+      balances = { courses: [{ courseId: 'c-1', lives: 0, reservedLives: 0 }] };
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
+    });
+
+    it('keeps the plain sentence while the balances have not loaded', () => {
+      balances = undefined;
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
+    });
+
+    it('keeps the plain sentence when the course has no balance', () => {
+      balances = { courses: [{ courseId: 'other', lives: 2, reservedLives: 2 }] };
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
+    });
   });
 
   it('HU-48 CA1: shows «contenido no leído» and never calls the Motor', () => {
@@ -1020,6 +1102,33 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       { status: 409, statusText: 'Conflict' },
     );
 
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+    );
+  });
+
+  it.each([
+    ['theoretical-content-not-ready', 'ENGINE_THEORETICAL_CONTENT_NOT_READY'],
+    ['practical-content-not-ready', 'ENGINE_PRACTICAL_CONTENT_NOT_READY'],
+  ])('says the teacher has not confirmed the content when the Motor answers %s', (slug, code) => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/' + slug,
+        title: 'Conflict',
+        status: 409,
+        code,
+        detail: 'The request conflicts with the current resource state.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    // not the generic "a problem happened, try again": trying again does not help until the
+    // teacher confirms the content
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
     expect(toastError).toHaveBeenLastCalledWith(
       'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
