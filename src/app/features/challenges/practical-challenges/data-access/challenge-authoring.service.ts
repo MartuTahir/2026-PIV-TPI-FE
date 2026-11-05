@@ -239,16 +239,29 @@ export class ChallengeAuthoringService {
   });
 
   /**
-   * Last run of the hidden tests against the original code of the selected challenge. Only a
-   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   * Where the baseline of the selected challenge is read, or undefined while it must not be. It is
+   * a computed string on purpose: the capabilities snapshot is refreshed on a timer and publishes
+   * a new permission set each time, and the resource would cancel its in-flight read and send it
+   * again for every such refresh, endlessly for a challenge whose baseline answers 404.
    */
-  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+  private readonly bugFixBaselineUrl = computed<string | undefined>(() => {
     const id = this.challengeId();
     const isBugFixing =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
     return id && isBugFixing && this.permissions.can('readBugFixBaseline')
+      ? bugFixBaselineEndpoint(id)
+      : undefined;
+  });
+
+  /**
+   * Last run of the hidden tests against the original code of the selected challenge. Only a
+   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   */
+  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+    const url = this.bugFixBaselineUrl();
+    return url
       ? {
-          url: bugFixBaselineEndpoint(id),
+          url,
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
         }
       : undefined;

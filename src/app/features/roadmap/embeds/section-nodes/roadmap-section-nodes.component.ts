@@ -485,6 +485,10 @@ export class RoadmapSectionNodesComponent {
   readonly uploadedContent = signal<CourseContent | null>(null);
   private readonly courseContent = inject(CourseContentService);
   private readonly destroyRef = inject(DestroyRef);
+  /** What the open dialog shows of its node, to notice a change made from another screen. */
+  private editingNodeSnapshot: string | null = null;
+  /** A reload asked by the tab becoming visible is waiting for the roadmap to land. */
+  private readonly pendingNodeCheck = signal(false);
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
@@ -557,11 +561,51 @@ export class RoadmapSectionNodesComponent {
     const hostElement = this.host.nativeElement;
     this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
+    // Coming back to the tab, another professor may have saved this node: re-read the roadmap and
+    // say so. The node log is not read: the editor hides it, so the notice cannot name the author.
+    const onVisible = (): void => {
+      if (this.document.visibilityState !== 'visible') return;
+      if (!this.editing()?.nodeId || !this.editingNodeSnapshot) return;
+      this.pendingNodeCheck.set(true);
+      this.store.reload();
+    };
+    this.document.addEventListener('visibilitychange', onVisible);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
+      this.document.removeEventListener('visibilitychange', onVisible);
       this.dialogOutlet?.dispose();
       clearTimeout(this.focusClearTimer);
     });
+    effect(() => {
+      const pending = this.pendingNodeCheck();
+      const editing = this.editing();
+      if (!pending || !editing?.nodeId) return;
+      const fresh = this.nodeInRoadmap(editing.nodeId);
+      untracked(() => {
+        this.pendingNodeCheck.set(false);
+        if (!fresh) return;
+        const snapshot = nodeFingerprint(fresh);
+        if (snapshot === this.editingNodeSnapshot) return;
+        this.editingNodeSnapshot = snapshot;
+        this.toast.show(
+          'warning',
+          this.i18n.t('entityEditor.changes.nodeSettings', {
+            teacher: this.i18n.t('entityEditor.changes.unknownTeacher'),
+          }),
+          undefined,
+          8000,
+        );
+      });
+    });
+  }
+
+  /** The node as the roadmap now has it, or undefined when it is gone. */
+  private nodeInRoadmap(nodeId: string): Activity | undefined {
+    for (const section of withSubsections(this.store.sections())) {
+      const node = section.activities.find(activity => activity.id === nodeId);
+      if (node) return node;
+    }
+    return undefined;
   }
 
   /**
@@ -1945,7 +1989,18 @@ export class RoadmapSectionNodesComponent {
       usesAi: node.usesAi ?? null,
       aiRoles: node.aiRoles,
     });
+    // Remember what the dialog shows, so a reload can tell a change made from another screen.
+    this.editingNodeSnapshot = nodeFingerprint(node);
     this.loadRetriesFromMotor(node.challengeId);
+  }
+
+  /**
+   * Another professor saved the challenge while the dialog was open: reads its defaults again so
+   * the inherited values the dialog shows are the new ones.
+   * @param challengeId challenge of the node being edited
+   */
+  protected refreshChallengeDefaults(challengeId: string | undefined): void {
+    this.loadRetriesFromMotor(challengeId);
   }
 
   /** Starts the read of the Motor defaults for a challenge; `undefined` clears the preview. */
@@ -2145,6 +2200,8 @@ export class RoadmapSectionNodesComponent {
       this.drafts.clear();
     }
     this.editing.set(null);
+    this.editingNodeSnapshot = null;
+    this.pendingNodeCheck.set(false);
     this.resetRetries();
   }
 
@@ -2428,4 +2485,32 @@ function leafModes(rule: RuleGroup): [string, PrerequisiteMode][] {
   };
   visit(rule, rule.op);
   return [...found];
+}
+
+/**
+ * What the node dialog shows of a node, as one comparable string. A reload of the roadmap keeps the
+ * same value unless another professor changed something the dialog would show.
+ * @param node the node to fingerprint
+ */
+function nodeFingerprint(node: Activity): string {
+  return JSON.stringify([
+    node.name,
+    node.type,
+    node.description ?? '',
+    node.challengeId ?? '',
+    node.difficulty ?? '',
+    node.allowedRetries ?? '',
+    node.timeLimitMinutes ?? '',
+    node.livesPolicy ?? '',
+    node.isMandatory,
+    node.available ?? true,
+    node.availableFrom ?? '',
+    node.availableUntil ?? '',
+    node.usesAi ?? '',
+    (node.aiRoles ?? []).join(','),
+    (node.allowedItemEffects ?? []).join(','),
+    node.iconKey ?? '',
+    node.contentId ?? '',
+    node.resourceUrl ?? '',
+  ]);
 }

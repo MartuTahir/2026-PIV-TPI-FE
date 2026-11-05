@@ -101,7 +101,6 @@
             }
           }
           @case ('review') {
-            <ng-container [ngTemplateOutlet]="summaryDetails" />
             @if (!isTeacher) {
               <ng-container [ngTemplateOutlet]="reviewMarkContent" />
             }
@@ -275,6 +274,9 @@
                 </strong>
                 / {{ maxScore() ?? 100 }}
               </p>
+              @if (penaltyOriginalScore(); as original) {
+                <p>{{ 'practicalReview.metrics.attempt.penalized' | t: { original } }}</p>
+              }
             } @else {
               <p>{{ 'practicalReview.resultSummary.pending' | t }}</p>
             }
@@ -393,9 +395,6 @@
         }
       </div>
     </generic-card>
-  </ng-template>
-  <ng-template #summaryDetails>
-    <app-counted-attempt-card [counted]="counted()" />
   </ng-template>
   <ng-template #feedbackContent>
     @if (inlineResult(); as inline) {

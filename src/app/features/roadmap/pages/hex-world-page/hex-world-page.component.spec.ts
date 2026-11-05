@@ -261,6 +261,8 @@ describe('PlayComponent', () => {
     options: {
       canPreviewChallenges?: boolean;
       reservedLife?: { count: number; title: string };
+      /** Lives the student owns, for the tests that depend on the gate's lives rule. */
+      lives?: number;
     } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
@@ -333,6 +335,12 @@ describe('PlayComponent', () => {
         },
       })
       .compileComponents();
+
+    if (options.lives !== undefined) {
+      TestBed.inject(RoadmapDataPort)
+        .registerProgress('student-1', COURSE_SEED_ID, 0, undefined, options.lives)
+        .subscribe();
+    }
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
@@ -417,7 +425,7 @@ describe('PlayComponent', () => {
   });
 
   it('lets a student play the recovery node again after passing it, with the heart challenge', async () => {
-    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', { lives: 0 });
     const comp = fixture.componentInstance;
     const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
     vi.spyOn(comp, 'towerDisplayState').mockReturnValue('passed');
@@ -502,8 +510,8 @@ describe('PlayComponent', () => {
     expect(panel?.textContent).not.toContain('Repetir');
   });
 
-  it('opens a recovery attempt with another challenge of the roadmap, not the one it links', async () => {
-    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+  it('opens a recovery attempt with the challenge of the node, which the gate may replace', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', { lives: 0 });
     const comp = fixture.componentInstance;
     const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
     vi.spyOn(comp, 'activityOf').mockReturnValue({
@@ -524,7 +532,8 @@ describe('PlayComponent', () => {
     expect(open).toHaveBeenCalledTimes(1);
     const sent = open.mock.calls[0]?.[0] as { challengeId: string; nodeId: string };
     expect(sent.nodeId).toBe('u1-a3');
-    expect(sent.challengeId).not.toBe('chal-recovery');
+    // The gate is the one that names the rotated challenge when the attempt is created.
+    expect(sent.challengeId).toBe('chal-recovery');
   });
 
   it('keeps the challenge of the node on a node that is not the recovery one', async () => {

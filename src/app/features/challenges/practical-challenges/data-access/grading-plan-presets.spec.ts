@@ -1,8 +1,8 @@
-import { planFromPreset } from './grading-plan-presets';
+import { DEFAULT_CORRECTNESS_MINIMUM, planFromPreset } from './grading-plan-presets';
 import { planWeightsTotal } from './grading-plan.models';
 import { CriteriaPreset } from './rubric-document.models';
 
-const preset = (): CriteriaPreset => ({
+const preset = (threshold: number | null = 50): CriteriaPreset => ({
   id: 'introductory',
   name: 'Introductory',
   description: '',
@@ -14,7 +14,7 @@ const preset = (): CriteriaPreset => ({
       language: 'JAVA',
       base: {
         weights: { correctness: 70, performance: 0, complexity: 0, style: 10 },
-        correctnessThreshold: 50,
+        ...(threshold === null ? {} : { correctnessThreshold: threshold }),
         styleChecks: ['NAMING'],
       },
     },
@@ -63,6 +63,21 @@ describe('planFromPreset', () => {
     expect(plan.items[0].minimum).toBe(50);
     expect(plan.items[1].configuration.params).toEqual({ styleChecks: ['NAMING'] });
     expect(plan.items[2].refType).toBe('CATALOG_CRITERION');
+  });
+
+  it('gives the correctness item the default minimum when the server preset carries no threshold', () => {
+    const plan = planFromPreset(preset(null), 'JAVA', ['correctness', 'style'], catalog, []);
+
+    expect(plan.items[0].itemId).toBe('correctness');
+    expect(plan.items[0].minimum).toBe(DEFAULT_CORRECTNESS_MINIMUM);
+    expect(DEFAULT_CORRECTNESS_MINIMUM).toBe(50);
+    expect(plan.items[1].minimum).toBeNull();
+  });
+
+  it('keeps the threshold the preset declares instead of the default', () => {
+    const plan = planFromPreset(preset(70), 'JAVA', ['correctness'], catalog, []);
+
+    expect(plan.items[0].minimum).toBe(70);
   });
 
   it('drops what the language does not weigh and scales the rest to 100', () => {

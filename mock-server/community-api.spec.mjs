@@ -96,6 +96,90 @@ describe('Community Mock API Integration', () => {
     assert.equal(forums[0].is_official, true);
   });
 
+  describe('forum order', () => {
+    const put = (cohort, body) =>
+      fetch(`${base}/cohorts/${cohort}/forums/order`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const listIds = async () =>
+      (await (await fetch(`${base}/cohorts/c-active/forums`)).json()).map(f => f.id);
+
+    it('PUT /cohorts/:id/forums/order saves the order and returns the list with display_order 0..n-1', async () => {
+      const original = await listIds();
+      const reversed = [...original].reverse();
+
+      const res = await put('c-active', { forum_ids: reversed });
+      assert.equal(res.status, 200);
+      const saved = await res.json();
+      assert.deepEqual(
+        saved.map(f => f.id),
+        reversed,
+      );
+      assert.deepEqual(
+        saved.map(f => f.display_order),
+        reversed.map((_, index) => index),
+      );
+      assert.equal(saved[0].cohort_id, 'c-active');
+
+      // The new order persists for the next read.
+      assert.deepEqual(await listIds(), reversed);
+
+      const restore = await put('c-active', { forum_ids: original });
+      assert.equal(restore.status, 200);
+      assert.deepEqual(await listIds(), original);
+    });
+
+    it('PUT /cohorts/:id/forums/order answers 422 when the ids are not exactly the forums', async () => {
+      const original = await listIds();
+      const invalid = [
+        { forum_ids: original.slice(1) },
+        { forum_ids: [...original, 'f-unknown'] },
+        { forum_ids: [original[0], original[0], original[1]] },
+        { forum_ids: [] },
+        {},
+      ];
+
+      for (const body of invalid) {
+        const res = await put('c-active', body);
+        assert.equal(res.status, 422, JSON.stringify(body));
+        const problem = await res.json();
+        assert.equal(problem.title, 'validation-failed');
+        assert.ok(problem.type.endsWith('validation-failed'));
+        assert.equal(problem.errors, undefined);
+      }
+      assert.deepEqual(await listIds(), original);
+    });
+
+    it('PUT /cohorts/:id/forums/order answers 409 community-read-only in an archived cohort', async () => {
+      const original = await listIds();
+
+      const res = await put('c-archived', { forum_ids: [...original].reverse() });
+      assert.equal(res.status, 409);
+      const problem = await res.json();
+      assert.equal(problem.title, 'community-read-only');
+      assert.deepEqual(await listIds(), original);
+    });
+
+    it('POST /cohorts/:id/forums without display_order appends the forum at the end', async () => {
+      const before = await (await fetch(`${base}/cohorts/c-active/forums`)).json();
+      const max = Math.max(...before.map(f => f.display_order));
+
+      const res = await fetch(`${base}/cohorts/c-active/forums`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Nuevo al final' }),
+      });
+      assert.equal(res.status, 201);
+      const created = await res.json();
+      assert.equal(created.display_order, max + 1);
+
+      const ids = await listIds();
+      assert.equal(ids.at(-1), created.id);
+    });
+  });
+
   it('GET /cohorts/:id/posts returns paginated feed of posts', async () => {
     const res = await fetch(`${base}/cohorts/c-active/posts?tab=recent&page=0&size=10`);
     assert.equal(res.status, 200);
@@ -191,5 +275,52 @@ describe('Community Mock API Integration', () => {
     const surveys = await res.json();
     assert.ok(Array.isArray(surveys));
     assert.equal(surveys.length, 0);
+  });
+
+  describe('forum limits', () => {
+    const post = body =>
+      fetch(`${base}/cohorts/c-active/forums`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    it('POST /cohorts/:id/forums answers 422 on the description field past 400 characters', async () => {
+      const before = (await (await fetch(`${base}/cohorts/c-active/forums`)).json()).length;
+
+      const res = await post({ title: 'Largo', description: 'x'.repeat(401) });
+
+      assert.equal(res.status, 422);
+      const problem = await res.json();
+      assert.equal(problem.title, 'validation-failed');
+      assert.equal(problem.errors[0].field, 'description');
+      const after = (await (await fetch(`${base}/cohorts/c-active/forums`)).json()).length;
+      assert.equal(after, before);
+    });
+
+    it('POST /cohorts/:id/forums accepts a description of exactly 400 characters', async () => {
+      const res = await post({ title: 'Justo', description: 'x'.repeat(400) });
+
+      assert.equal(res.status, 201);
+    });
+
+    it('POST /cohorts/:id/forums answers 409 forum-limit-reached once the cohort has 50 forums', async () => {
+      let count = (await (await fetch(`${base}/cohorts/c-active/forums`)).json()).length;
+      while (count < 50) {
+        const created = await post({ title: `Foro ${count}` });
+        assert.equal(created.status, 201);
+        count += 1;
+      }
+
+      const res = await post({ title: 'Uno de más' });
+
+      assert.equal(res.status, 409);
+      const problem = await res.json();
+      assert.equal(problem.title, 'forum-limit-reached');
+      assert.ok(problem.type.endsWith('forum-limit-reached'));
+      assert.equal(problem.params.max, 50);
+      const forums = await (await fetch(`${base}/cohorts/c-active/forums`)).json();
+      assert.equal(forums.length, 50);
+    });
   });
 });

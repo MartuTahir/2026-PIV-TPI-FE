@@ -9,35 +9,82 @@ import { organizationPathPrefix } from '../../../core/organization/organization-
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 
-/** Only a world in the current organization can become the return destination. */
+/** Origin a screen came from: the 3D roadmap or a course page. */
+export type ReturnKind = 'world' | 'course';
+
+/** The place `returnUrl` names, already validated against the current organization. */
+export interface ReturnTarget {
+  /** The address to navigate back to, as it arrived (query and fragment included). */
+  readonly url: string;
+  readonly tree: UrlTree;
+  readonly kind: ReturnKind;
+  readonly courseId: string;
+  /** Unit the world was opened on; absent when the origin is a course page. */
+  readonly sectionId?: string;
+  /** Worlds of the course, the parent of a world; absent for a course page. */
+  readonly worldsUrl?: string;
+}
+
+/**
+ * Reads the place a screen was opened from, from `returnUrl`. Only an address of this application,
+ * inside the current organization, and of a known kind is accepted: a world (`/roadmap/play/…`) or
+ * a course page (`/courses/…`). Anything else (another host, a protocol-relative address, an
+ * unknown route) is refused, so the parameter can never become an open redirect.
+ *
+ * @param router parses the address
+ * @param currentUrl URL of the screen, whose organization the origin has to match
+ * @param returnUrl the address the entry point left in the query
+ * @returns the target, or `null` when it is absent or not acceptable
+ */
 export function roadmapReturnTarget(
   router: Router,
   currentUrl: string,
   returnUrl: string | null,
-): { url: string; tree: UrlTree; courseId: string; sectionId: string; worldsUrl: string } | null {
-  if (!returnUrl?.startsWith('/') || returnUrl.startsWith('//') || returnUrl.includes('\\'))
+): ReturnTarget | null {
+  if (
+    !returnUrl ||
+    returnUrl.length > RETURN_URL_MAX_LENGTH ||
+    !returnUrl.startsWith('/') ||
+    returnUrl.startsWith('//') ||
+    returnUrl.includes('\\')
+  )
     return null;
   try {
     const tree = router.parseUrl(returnUrl);
     const prefix = organizationPathPrefix(currentUrl);
     const path = returnUrl.split(/[?#]/, 1)[0];
-    const match = /^((?:\/o\/[^/]+)?)\/roadmap\/play\/([^/;()]+)\/([^/;()]+)$/.exec(path ?? '');
-    if (match?.[1] !== prefix) return null;
-    const worlds = router.parseUrl(`${prefix}/roadmap/play/${match[2]}`);
-    if (typeof tree.queryParams['roadmap'] === 'string') {
-      worlds.queryParams = { roadmap: tree.queryParams['roadmap'] };
+    const world = /^((?:\/o\/[^/]+)?)\/roadmap\/play\/([^/;()]+)\/([^/;()]+)$/.exec(path ?? '');
+    if (world?.[1] === prefix) {
+      const worlds = router.parseUrl(`${prefix}/roadmap/play/${world[2]}`);
+      if (typeof tree.queryParams['roadmap'] === 'string') {
+        worlds.queryParams = { roadmap: tree.queryParams['roadmap'] };
+      }
+      return {
+        url: router.serializeUrl(tree),
+        tree,
+        kind: 'world',
+        courseId: decodeURIComponent(world[2]),
+        sectionId: decodeURIComponent(world[3]),
+        worldsUrl: router.serializeUrl(worlds),
+      };
     }
-    return {
-      url: router.serializeUrl(tree),
-      tree,
-      courseId: decodeURIComponent(match[2]),
-      sectionId: decodeURIComponent(match[3]),
-      worldsUrl: router.serializeUrl(worlds),
-    };
+    const course = /^((?:\/o\/[^/]+)?)\/courses\/([^/;()]+)(?:\/.*)?$/.exec(path ?? '');
+    if (course?.[1] === prefix) {
+      return {
+        url: router.serializeUrl(tree),
+        tree,
+        kind: 'course',
+        courseId: decodeURIComponent(course[2]),
+      };
+    }
+    return null;
   } catch {
     return null;
   }
 }
+
+/** Longest accepted `returnUrl`: an address of this app is far shorter, and a huge one is noise. */
+const RETURN_URL_MAX_LENGTH = 2048;
 
 /** Page-scoped context shared by the attempts list and theoretical review. */
 @Injectable()
@@ -79,20 +126,24 @@ export class RoadmapReturnContext {
         path: `${prefix}/courses/${encodeURIComponent(target.courseId)}/general`,
       });
     }
-    crumbs.push({ label: this.i18n.t('navbar.items.roadmap'), path: target.worldsUrl });
-    const sections = this.sections();
-    for (const section of sections) {
-      const url = this.router.parseUrl(target.worldsUrl);
-      const worldPath = target.worldsUrl.split('?')[0];
-      const link = this.router.parseUrl(`${worldPath}/${encodeURIComponent(section.id)}`);
-      link.queryParams = url.queryParams;
-      crumbs.push({
-        label: section.name,
-        path: section.id === target.sectionId ? target.url : this.router.serializeUrl(link),
-      });
-    }
-    if (!sections.length) {
-      crumbs.push({ label: this.i18n.t('hexWorld.contents'), path: target.url });
+    // A course page is already the parent when the screen was opened from the list: only a world
+    // adds the roadmap and its units above it.
+    if (target.kind === 'world' && target.worldsUrl) {
+      crumbs.push({ label: this.i18n.t('navbar.items.roadmap'), path: target.worldsUrl });
+      const sections = this.sections();
+      for (const section of sections) {
+        const url = this.router.parseUrl(target.worldsUrl);
+        const worldPath = target.worldsUrl.split('?')[0];
+        const link = this.router.parseUrl(`${worldPath}/${encodeURIComponent(section.id)}`);
+        link.queryParams = url.queryParams;
+        crumbs.push({
+          label: section.name,
+          path: section.id === target.sectionId ? target.url : this.router.serializeUrl(link),
+        });
+      }
+      if (!sections.length) {
+        crumbs.push({ label: this.i18n.t('hexWorld.contents'), path: target.url });
+      }
     }
     if (this.query().get('returnViaAttempts') === 'true') {
       const list = this.router.parseUrl(`${prefix}/attempts`);

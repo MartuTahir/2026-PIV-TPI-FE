@@ -131,11 +131,12 @@ describe('CommunityPageComponent with the forums API', () => {
   it('sends the create request in snake_case and adopts the order the server returns', async () => {
     component.openCreateForm();
 
-    component.submitForm({ title: 'Nuevo', description: '', displayOrder: 1 });
+    component.submitForm({ title: 'Nuevo', description: '' });
 
     const create = http.expectOne(forumsUrl);
     expect(create.request.method).toBe('POST');
-    expect(create.request.body).toEqual({ title: 'Nuevo', description: '', display_order: 1 });
+    // No display order: the server appends the new forum at the end.
+    expect(create.request.body).toEqual({ title: 'Nuevo', description: '' });
     create.flush(wireForum('f-new', 'Nuevo', 1), { status: 201, statusText: 'Created' });
     // The list is re-read by a resource, which starts on the next change detection pass.
     fixture.detectChanges();
@@ -163,12 +164,59 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(router.url).toContain('foro=f-new');
   });
 
+  it('saves a new forum order with one PUT, snake_case, and adopts the list the server returns', () => {
+    const order = ['f-old', 'f-1', 'f-2'];
+
+    component.onForumsReordered(order);
+
+    // The new order shows at once, before the server answers.
+    expect(store.forums().map(f => f.id)).toEqual(order);
+    expect(component.isReordering()).toBe(true);
+    const put = http.expectOne(`${forumsUrl}/order`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ forum_ids: order });
+    put.flush([
+      wireForum('f-old', 'Viejo', 0, true),
+      wireForum('f-1', 'General', 1),
+      wireForum('f-2', 'Dudas TP', 2),
+    ]);
+    fixture.detectChanges();
+
+    expect(component.isReordering()).toBe(false);
+    expect(store.forums().map(f => [f.id, f.displayOrder])).toEqual([
+      ['f-old', 0],
+      ['f-1', 1],
+      ['f-2', 2],
+    ]);
+    expect(store.forums()[0].isArchived).toBe(true);
+    expect(store.selectedForumId()).toBeNull();
+    http.expectNone(forumsUrl);
+  });
+
+  it('restores the previous order when the PUT of the order fails', () => {
+    component.onForumsReordered(['f-old', 'f-1', 'f-2']);
+
+    http.expectOne(`${forumsUrl}/order`).flush(
+      {
+        type: 'https://community/problems/validation-failed',
+        title: 'Validation failed',
+        status: 422,
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    fixture.detectChanges();
+
+    expect(store.forums().map(f => f.id)).toEqual(['f-1', 'f-2', 'f-old']);
+    expect(store.forums().map(f => f.displayOrder)).toEqual([0, 1, 2]);
+    expect(component.isReordering()).toBe(false);
+  });
+
   it('sends only the archived flag when archiving, after the confirmation', () => {
     store.setSelectedForumId('f-2');
     fixture.detectChanges();
     // The posts of the selected forum, which must keep their results through the archive.
     answerFeed();
-    component.requestArchive();
+    component.requestArchive(store.forums().find(f => f.id === 'f-2')!);
     http.expectNone(r => r.method === 'PATCH');
 
     component.confirmArchive();
@@ -191,7 +239,7 @@ describe('CommunityPageComponent with the forums API', () => {
     store.setSelectedForumId('f-2');
     fixture.detectChanges();
     answerFeed();
-    component.requestForumDelete();
+    component.requestForumDelete(store.forums().find(f => f.id === 'f-2')!);
     http.expectNone(r => r.method === 'DELETE');
 
     component.confirmForumDelete();
@@ -210,24 +258,24 @@ describe('CommunityPageComponent with the forums API', () => {
     expect(store.forums().map(f => f.id)).toEqual(['f-1', 'f-old']);
   });
 
-  it('shows the server validation of display_order on the right field and keeps the drawer', () => {
+  it('shows the server validation of title on the right field and keeps the drawer', () => {
     component.openCreateForm();
 
-    component.submitForm({ title: 'Nuevo', description: '', displayOrder: -1 });
+    component.submitForm({ title: ' ', description: '' });
 
     http.expectOne(forumsUrl).flush(
       {
         type: 'https://community/problems/validation-failed',
         title: 'Validation failed',
         status: 422,
-        errors: [{ field: 'display_order', message: 'display_order must be >= 0' }],
+        errors: [{ field: 'title', message: 'title must not be blank' }],
       },
       { status: 422, statusText: 'Unprocessable Entity' },
     );
 
     expect(component.isFormOpen()).toBe(true);
     expect(component.fieldErrors()).toEqual({
-      displayOrder: 'community.forums.errors.field.displayOrder',
+      title: 'community.forums.errors.field.title',
     });
     expect(store.forums().length).toBe(3);
   });
@@ -235,7 +283,7 @@ describe('CommunityPageComponent with the forums API', () => {
   it('turns a 409 from a read-only community into a message, not a retry loop', () => {
     component.openCreateForm();
 
-    component.submitForm({ title: 'Nuevo', description: '', displayOrder: 0 });
+    component.submitForm({ title: 'Nuevo', description: '' });
 
     http.expectOne(forumsUrl).flush(
       {
