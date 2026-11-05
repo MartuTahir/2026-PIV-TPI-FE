@@ -15,122 +15,158 @@
         <p class="section-label">{{ 'helpCenter.categories.' + guide.category + '.title' | t }}</p>
         <h1 #heading tabindex="-1">{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</h1>
         <p class="lead">
-          <strong>{{ 'helpCenter.goal' | t }}</strong>
+          <strong>
+            {{ (guide.screen ? 'helpCenter.screen.purpose' : 'helpCenter.goal') | t }}
+          </strong>
           {{ 'helpCenter.guides.' + guide.id + '.goal' | t }}
         </p>
+        @if (guide.screen; as screen) {
+          <div class="screen-location">
+            <p>
+              <strong>{{ 'helpCenter.screen.location' | t }}</strong>
+              {{ 'helpCenter.guides.' + guide.id + '.location' | t }}
+            </p>
+            <a genericButton variant="secondary" size="sm" [routerLink]="screenPath(screen.route)">
+              {{
+                'helpCenter.screen.open'
+                  | t: { screen: ('helpCenter.guides.' + guide.id + '.title' | t) }
+              }}
+              <generic-icon name="chevron" [size]="18" />
+            </a>
+          </div>
+        }
       </header>
-      <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
-      <ol class="steps">
-        @for (step of guide.id === 'create-challenge' ? challengeGuideSteps : steps; track step) {
-          <li>
-            <span class="step-number" aria-hidden="true">{{ step + 1 }}</span>
-            <div class="step-content">
-              <h2>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h2>
-              <p>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.body' | t }}</p>
-              @if (guide.id === 'create-challenge' && step === 2) {
-                <generic-data-list [items]="commonRules()" [columns]="2" dense />
-              }
-              @if (guide.id === 'create-challenge' && step === 3) {
-                <generic-segmented
-                  [label]="'helpCenter.guides.create-challenge.typeSelector.label' | t"
-                  [options]="challengeTypeOptions()"
-                  [(value)]="challengeType"
-                />
-                @if (challengeType() === 'theoretical') {
-                  <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
-                  <ol class="guide-substeps type-steps">
-                    @for (substep of challengeSubsteps.theoretical; track substep) {
-                      <li class="guide-substep">
-                        <div class="substep-content">
-                          <h3>
-                            {{
-                              'helpCenter.guides.create-challenge.theoretical.steps.' +
-                                substep +
-                                '.title' | t
-                            }}
-                          </h3>
-                          <p>
-                            {{
-                              'helpCenter.guides.create-challenge.theoretical.steps.' +
-                                substep +
-                                '.body' | t
-                            }}
-                          </p>
-                          @if (substep === 1) {
-                            <ul class="challenge-options">
-                              @for (option of challengeOptionIds.theoretical; track option) {
-                                <li>
-                                  <strong>
+      @if (guide.screen) {
+        <section class="screen-areas" aria-labelledby="screen-areas-title">
+          <h2 id="screen-areas-title">{{ 'helpCenter.screen.areas' | t }}</h2>
+          <generic-data-list [items]="screenAreas()" [columns]="2" />
+        </section>
+        <section class="screen-actions" aria-labelledby="screen-actions-title">
+          <h2 id="screen-actions-title">{{ 'helpCenter.screen.actions' | t }}</h2>
+          <ng-container [ngTemplateOutlet]="stepList" />
+        </section>
+      } @else {
+        <ng-container [ngTemplateOutlet]="stepList" />
+      }
+      <ng-template #stepList>
+        <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
+        <ol class="steps">
+          @for (step of stepsOf(guide); track step) {
+            <li>
+              <span class="step-number" aria-hidden="true">{{ step + 1 }}</span>
+              <div class="step-content">
+                <!-- A screen guide nests its steps under "what you can do", one heading level lower. -->
+                @if (guide.screen) {
+                  <h3>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h3>
+                } @else {
+                  <h2>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h2>
+                }
+                <p>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.body' | t }}</p>
+                @if (guide.id === 'create-challenge' && step === 2) {
+                  <generic-data-list [items]="commonRules()" [columns]="2" dense />
+                }
+                @if (guide.id === 'create-challenge' && step === 3) {
+                  <generic-segmented
+                    [label]="'helpCenter.guides.create-challenge.typeSelector.label' | t"
+                    [options]="challengeTypeOptions()"
+                    [(value)]="challengeType"
+                  />
+                  @if (challengeType() === 'theoretical') {
+                    <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
+                    <ol class="guide-substeps type-steps">
+                      @for (substep of challengeSubsteps.theoretical; track substep) {
+                        <li class="guide-substep">
+                          <div class="substep-content">
+                            <h3>
+                              {{
+                                'helpCenter.guides.create-challenge.theoretical.steps.' +
+                                  substep +
+                                  '.title' | t
+                              }}
+                            </h3>
+                            <p>
+                              {{
+                                'helpCenter.guides.create-challenge.theoretical.steps.' +
+                                  substep +
+                                  '.body' | t
+                              }}
+                            </p>
+                            @if (substep === 1) {
+                              <ul class="challenge-options">
+                                @for (option of challengeOptionIds.theoretical; track option) {
+                                  <li>
+                                    <strong>
+                                      {{
+                                        'helpCenter.guides.create-challenge.theoretical.options.' +
+                                          option +
+                                          '.label' | t
+                                      }}:
+                                    </strong>
                                     {{
                                       'helpCenter.guides.create-challenge.theoretical.options.' +
                                         option +
-                                        '.label' | t
-                                    }}:
-                                  </strong>
-                                  {{
-                                    'helpCenter.guides.create-challenge.theoretical.options.' +
-                                      option +
-                                      '.description' | t
-                                  }}
-                                </li>
-                              }
-                            </ul>
-                          }
-                        </div>
-                      </li>
-                    }
-                  </ol>
-                } @else {
-                  <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
-                  <ol class="guide-substeps type-steps">
-                    @for (substep of challengeSubsteps.practical; track substep) {
-                      <li class="guide-substep">
-                        <div class="substep-content">
-                          <h3>
-                            {{
-                              'helpCenter.guides.create-challenge.practical.steps.' +
-                                substep +
-                                '.title' | t
-                            }}
-                          </h3>
-                          <p>
-                            {{
-                              'helpCenter.guides.create-challenge.practical.steps.' +
-                                substep +
-                                '.body' | t
-                            }}
-                          </p>
-                          @if (substep === 1) {
-                            <ul class="challenge-options">
-                              @for (option of challengeOptionIds.practical; track option) {
-                                <li>
-                                  <strong>
+                                        '.description' | t
+                                    }}
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  } @else {
+                    <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
+                    <ol class="guide-substeps type-steps">
+                      @for (substep of challengeSubsteps.practical; track substep) {
+                        <li class="guide-substep">
+                          <div class="substep-content">
+                            <h3>
+                              {{
+                                'helpCenter.guides.create-challenge.practical.steps.' +
+                                  substep +
+                                  '.title' | t
+                              }}
+                            </h3>
+                            <p>
+                              {{
+                                'helpCenter.guides.create-challenge.practical.steps.' +
+                                  substep +
+                                  '.body' | t
+                              }}
+                            </p>
+                            @if (substep === 1) {
+                              <ul class="challenge-options">
+                                @for (option of challengeOptionIds.practical; track option) {
+                                  <li>
+                                    <strong>
+                                      {{
+                                        'helpCenter.guides.create-challenge.practical.options.' +
+                                          option +
+                                          '.label' | t
+                                      }}:
+                                    </strong>
                                     {{
                                       'helpCenter.guides.create-challenge.practical.options.' +
                                         option +
-                                        '.label' | t
-                                    }}:
-                                  </strong>
-                                  {{
-                                    'helpCenter.guides.create-challenge.practical.options.' +
-                                      option +
-                                      '.description' | t
-                                  }}
-                                </li>
-                              }
-                            </ul>
-                          }
-                        </div>
-                      </li>
-                    }
-                  </ol>
+                                        '.description' | t
+                                    }}
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  }
+                  <app-help-preview [kind]="guide.preview" />
                 }
-                <app-help-preview [kind]="guide.preview" />
-              }
-            </div>
-          </li>
-        }
-      </ol>
+              </div>
+            </li>
+          }
+        </ol>
+      </ng-template>
       <generic-callout tone="info" [title]="'helpCenter.tip' | t">
         {{ 'helpCenter.guides.' + guide.id + '.tip' | t }}
       </generic-callout>

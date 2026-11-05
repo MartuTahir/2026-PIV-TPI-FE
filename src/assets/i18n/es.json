@@ -37115,6 +37115,13 @@
       "format": "Formato del archivo",
       "download": "Descargar"
     },
+    "screen": {
+      "purpose": "Para qué sirve:",
+      "location": "Dónde está:",
+      "open": "Abrir {{ screen }}",
+      "areas": "Qué vas a encontrar",
+      "actions": "Qué podés hacer"
+    },
     "categories": {
       "courses": {
         "title": "Cursos y contenido",
@@ -37133,12 +37140,28 @@
         "description": "Revisá el rol de una persona antes de cambiarlo."
       },
       "reports": {
-        "title": "Reportes",
-        "description": "Prepará un informe y exportá sus resultados."
+        "title": "Reportes y auditoría",
+        "description": "Armá reportes, mirá los tableros generales y revisá quién cambió qué."
       },
       "challenges": {
         "title": "Desafíos",
         "description": "Creá desafíos y definí su contenido."
+      },
+      "monitoring": {
+        "title": "Resumen y monitoreo",
+        "description": "Seguí el estado de la plataforma, las alertas y el avance de los cursos."
+      },
+      "settings": {
+        "title": "Configuración",
+        "description": "Ajustá los parámetros y la configuración que usa toda la plataforma."
+      },
+      "ai": {
+        "title": "Inteligencia artificial",
+        "description": "Conectá proveedores, elegí los modelos y calibrá al evaluador."
+      },
+      "ai-usage": {
+        "title": "Consumo de IA",
+        "description": "Seguí el gasto de la IA, los saldos de los proveedores y los créditos de los alumnos."
       }
     },
     "guides": {
@@ -37238,21 +37261,44 @@
         }
       },
       "export-report": {
-        "title": "Cómo exportar un reporte",
-        "goal": "preparar un informe y descargar sus resultados.",
-        "tip": "Revisá el alcance y los filtros antes de exportar. Compartí el archivo solo con las personas que deban acceder a esa información.",
-        "steps": {
+        "title": "Constructor de reportes",
+        "goal": "armar un reporte con las métricas que necesitás y exportarlo a un archivo.",
+        "location": "Backoffice › Reportes y auditoría › Constructor de reportes",
+        "tip": "Por defecto, el período va de 7 a 180 días, sin fechas futuras, y arranca con los últimos 30. Compartí el archivo solo con las personas que deban ver esa información.",
+        "areas": {
           "0": {
-            "title": "Abrí el constructor de reportes",
-            "body": "En el Backoffice, entrá al constructor de reportes y prepará el informe que necesitás."
+            "title": "Constructor dinámico",
+            "body": "Elegís el período, las métricas (las columnas), el curso y cómo agrupar las filas, y generás el reporte en pantalla."
           },
           "1": {
-            "title": "Elegí la exportación",
-            "body": "Abrí la pestaña de exportación. Revisá la configuración y elegí uno de los formatos disponibles."
+            "title": "Resultados",
+            "body": "La tabla del reporte, con búsqueda, filtros por los valores de las métricas y paginado."
           },
           "2": {
-            "title": "Descargá el archivo",
-            "body": "Iniciá la exportación y esperá su resultado. Si la pantalla informa un problema, corregí los datos indicados antes de reintentar."
+            "title": "Plantillas",
+            "body": "Guardan la definición de un reporte para volver a generarlo. Solo las ve quien las creó."
+          },
+          "3": {
+            "title": "Exportar archivos",
+            "body": "Genera el archivo en el servidor y lo deja disponible para descargar durante 24 horas."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Definí el reporte",
+            "body": "Elegí el período, las métricas y el curso; un administrador puede dejar todos los cursos. «Agrupar por» divide las filas por semana, desafío, nivel de riesgo o curso."
+          },
+          "1": {
+            "title": "Generalo y revisalo",
+            "body": "Generá el reporte y revisá la tabla. Podés buscar y filtrar por los valores de las métricas."
+          },
+          "2": {
+            "title": "Guardalo como plantilla",
+            "body": "Si vas a repetirlo, guardá la definición como plantilla para generarlo de nuevo sin volver a armarlo."
+          },
+          "3": {
+            "title": "Exportalo",
+            "body": "En «Exportar archivos», elegí el formato. Se exporta el reporte que generaste, y cuando el archivo está listo aparece para descargar."
           }
         }
       },
@@ -37432,6 +37478,778 @@
           "label": "Elegí el tipo de desafío",
           "previous": "Desafío anterior",
           "next": "Desafío siguiente"
+        }
+      },
+      "backoffice-home": {
+        "title": "Resumen del Backoffice",
+        "goal": "ver de un vistazo cómo está la plataforma y qué necesita tu atención.",
+        "location": "Backoffice › Resumen",
+        "tip": "La pantalla se actualiza sola cada 5 minutos. Si una actualización falla, sigue mostrando los últimos datos y avisa «Sin actualizar».",
+        "areas": {
+          "0": {
+            "title": "Estado de la plataforma",
+            "body": "Cuatro indicadores: alertas abiertas, alumnos en riesgo alto, satisfacción y datos al día."
+          },
+          "1": {
+            "title": "Para atender",
+            "body": "Las alertas fuera de su umbral, los alumnos en riesgo alto y las fuentes que no envían eventos."
+          },
+          "2": {
+            "title": "Riesgo académico",
+            "body": "Cómo se reparten los alumnos del curso elegido entre riesgo alto, medio y bajo."
+          },
+          "3": {
+            "title": "Satisfacción y frescura",
+            "body": "El porcentaje de respuestas positivas de las encuestas por curso, y cuánto hace que llegó el último evento de cada servicio."
+          },
+          "4": {
+            "title": "Últimos cambios y dashboards",
+            "body": "Los cambios más recientes en los parámetros de tu organización y accesos directos a los tableros."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el curso",
+            "body": "El selector «Curso» cambia el bloque de riesgo académico. Si tu cuenta ve toda la plataforma, también podés elegir «Todos los cursos»."
+          },
+          "1": {
+            "title": "Atendé lo urgente",
+            "body": "En «Para atender», cada ítem lleva a su pantalla: una alerta abre Alertas, un alumno abre el panel docente y una fuente abre el monitor de datos."
+          },
+          "2": {
+            "title": "Abrí el detalle de cada bloque",
+            "body": "Usá «Ver panel docente», «Ver encuestas», «Ver monitor de datos», «Ver auditoría» o «Ver todos» para ir a la pantalla completa."
+          }
+        }
+      },
+      "alerts": {
+        "title": "Alertas y umbrales",
+        "goal": "definir el rango aceptable de cada indicador y enterarte cuando un curso se sale de él.",
+        "location": "Backoffice › Monitoreo › Alertas y umbrales",
+        "tip": "Los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango; con duración, recién cuando el valor sigue afuera pasado ese tiempo.",
+        "areas": {
+          "0": {
+            "title": "Alertas",
+            "body": "Las que dispararon los umbrales. Una alerta sigue Activa mientras el valor esté fuera del rango y pasa sola a Inactiva cuando vuelve."
+          },
+          "1": {
+            "title": "Umbrales configurados",
+            "body": "Las reglas que generan las alertas: indicador, curso o toda la plataforma, mínimo, máximo y duración."
+          },
+          "2": {
+            "title": "Alertas manuales",
+            "body": "Los avisos que un docente o un administrador les mandó a mano a alumnos de un curso."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Creá un umbral",
+            "body": "En «Umbrales configurados», tocá «Nuevo umbral». Elegí el indicador y el curso, y fijá el mínimo, el máximo y, si querés, la duración."
+          },
+          "1": {
+            "title": "Revisá las alertas activas",
+            "body": "En «Alertas», una alerta de un curso ofrece «Notificar Alumnos» para avisarles a los alumnos afectados."
+          },
+          "2": {
+            "title": "Mandá una alerta manual",
+            "body": "En «Alertas manuales», «Nueva alerta» manda un aviso a los alumnos que elijas de un curso."
+          },
+          "3": {
+            "title": "Sacá una alerta de la lista",
+            "body": "«Eliminar alerta» la saca de las listas, pero conserva su registro. Si el indicador sigue fuera del rango, el monitoreo puede generar otra."
+          }
+        }
+      },
+      "data-monitor": {
+        "title": "Monitor de datos",
+        "goal": "comprobar que los eventos que envían los demás sistemas llegan y se guardan bien, y ver qué falló.",
+        "location": "Backoffice › Monitoreo › Monitor de datos",
+        "tip": "La pantalla se actualiza sola cada 10 segundos. Una fuente «Sin eventos» está conectada y sin errores: no envió nada en el período, y eso no es un problema por sí solo.",
+        "areas": {
+          "0": {
+            "title": "Fuentes de eventos",
+            "body": "Cada sistema que le envía datos al Backoffice, con su estado: Funcionando, Con errores, Sin eventos, Sin conexión o Apagada."
+          },
+          "1": {
+            "title": "Eventos recibidos",
+            "body": "Los eventos que llegaron en el período, con el detalle de cada uno."
+          },
+          "2": {
+            "title": "Errores",
+            "body": "Los eventos que no se pudieron guardar. Un error queda sin resolver hasta que el mismo evento llega bien."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el período",
+            "body": "Las cifras son del período elegido, salvo las marcadas como total."
+          },
+          "1": {
+            "title": "Revisá las fuentes",
+            "body": "Buscá las que figuran «Sin conexión» o «Con errores»: son las que necesitan atención."
+          },
+          "2": {
+            "title": "Investigá un evento",
+            "body": "En «Eventos recibidos» o en «Errores», abrí un evento para ver su detalle y, si falló, el motivo."
+          }
+        }
+      },
+      "academic-summary": {
+        "title": "Resumen académico",
+        "goal": "comparar los indicadores académicos de los cursos sin ver datos de cada alumno.",
+        "location": "Backoffice › Monitoreo › Resumen académico",
+        "tip": "Son datos agregados por curso: la pantalla nunca muestra información individual de los alumnos.",
+        "areas": {
+          "0": {
+            "title": "Filtros",
+            "body": "Curso, período («Desde» y «Hasta») y una búsqueda por curso o por indicador."
+          },
+          "1": {
+            "title": "Indicadores por curso",
+            "body": "Aprobación, desaprobación, promoción, abandono y entregas tardías de cada curso, en tabla o en tarjetas."
+          },
+          "2": {
+            "title": "Fecha de cálculo",
+            "body": "Cuándo se calcularon los datos que estás viendo."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Acotá el período y los cursos",
+            "body": "Elegí las fechas y, si querés, un curso. Sin curso, se muestran todos."
+          },
+          "1": {
+            "title": "Buscá lo que te interesa",
+            "body": "Escribí el nombre de un curso o de un indicador para filtrar la lista."
+          },
+          "2": {
+            "title": "Elegí cómo verlo",
+            "body": "«Tabla» sirve para comparar cursos entre sí; «Tarjetas», para leerlos de a uno."
+          }
+        }
+      },
+      "teacher-panel": {
+        "title": "Panel docente",
+        "goal": "saber a qué alumnos de un curso conviene acompañar primero, según su riesgo académico.",
+        "location": "Backoffice › Monitoreo › Panel docente",
+        "tip": "El riesgo sube con los días sin actividad (desde 5, medio; más de 10, alto) y con los desafíos fallidos (desde 40 %, medio; más de 60 %, alto). Los profesores ven este mismo panel en la pestaña «Panel docente» de su curso.",
+        "areas": {
+          "0": {
+            "title": "Curso",
+            "body": "El curso del que ves a los alumnos o, si tu cuenta lo permite, toda la plataforma."
+          },
+          "1": {
+            "title": "Resumen de riesgo",
+            "body": "Cuántos alumnos hay en riesgo alto, medio y bajo."
+          },
+          "2": {
+            "title": "Alumnos del curso",
+            "body": "Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva más tiempo sin actividad. «Evolución» compara con la medición anterior."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el curso",
+            "body": "El panel lista a los alumnos de ese curso con su nivel de riesgo."
+          },
+          "1": {
+            "title": "Filtrá y buscá",
+            "body": "Usá los filtros «Riesgo» y «Evolución», o buscá por nombre o apellido con al menos 2 letras."
+          },
+          "2": {
+            "title": "Mirá el detalle de un alumno",
+            "body": "Abrí su detalle para ver sus intentos y su actividad, y desde ahí su progreso en el curso."
+          },
+          "3": {
+            "title": "Avisales a los alumnos",
+            "body": "Mandale un recordatorio a un alumno, o usá «Avisar a la lista» con los que quedaron filtrados. «Comparar alumnos» los muestra lado a lado."
+          }
+        }
+      },
+      "survey-kpis": {
+        "title": "KPIs de encuestas",
+        "goal": "conocer la satisfacción de los alumnos con cada curso a partir de sus encuestas.",
+        "location": "Backoffice › Monitoreo › KPIs de encuestas",
+        "tip": "Las respuestas son anónimas. Un curso oculta sus porcentajes si recibió menos respuestas que el mínimo (5 por defecto) o si su encuesta todavía no cerró.",
+        "areas": {
+          "0": {
+            "title": "Indicadores",
+            "body": "Satisfacción (4 y 5 estrellas), Detractores (1 y 2), NPS, Respuestas, Participación y Abstenciones."
+          },
+          "1": {
+            "title": "Distribuciones",
+            "body": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, y cómo se reparten promotores, pasivos y detractores."
+          },
+          "2": {
+            "title": "Cursos",
+            "body": "Los KPIs de cada curso, para compararlos entre sí."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el curso y el período",
+            "body": "Podés ver un curso o toda la plataforma, entre las fechas «Desde» y «Hasta»."
+          },
+          "1": {
+            "title": "Leé los indicadores",
+            "body": "Satisfacción y Detractores se calculan sobre las respuestas emitidas; las abstenciones se informan aparte."
+          },
+          "2": {
+            "title": "Descargá los KPIs",
+            "body": "«Descargar» genera un archivo con los KPIs del curso elegido."
+          }
+        }
+      },
+      "audit": {
+        "title": "Auditoría",
+        "goal": "saber quién cambió qué y cuándo en tu organización.",
+        "location": "Backoffice › Reportes y auditoría › Auditoría",
+        "tip": "La auditoría se consulta dentro de una organización. Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
+        "areas": {
+          "0": {
+            "title": "Parámetros",
+            "body": "Cada valor que se guardó en un parámetro de tu organización, con su responsable, la fecha y el cambio."
+          },
+          "1": {
+            "title": "Usuarios y accesos",
+            "body": "Los movimientos sobre las cuentas y los accesos de la organización."
+          },
+          "2": {
+            "title": "Antes y después",
+            "body": "El detalle de cada cambio: el valor anterior y el que quedó. Si el valor es un objeto, se marca cada campo que cambió."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí la pestaña",
+            "body": "«Parámetros» o «Usuarios y accesos», según lo que quieras revisar."
+          },
+          "1": {
+            "title": "Filtrá los registros",
+            "body": "Acotá por período, responsable, cuenta afectada o módulo, según la pestaña."
+          },
+          "2": {
+            "title": "Revisá el cambio",
+            "body": "Cada registro muestra el antes y el después. En un alta, o en el primer valor cargado, solo aparece el «Valor inicial»."
+          },
+          "3": {
+            "title": "Exportá la auditoría",
+            "body": "Exportala en PDF con los filtros aplicados. Si son demasiados registros, se exportan los primeros y te pide acotar los filtros."
+          }
+        }
+      },
+      "dashboards": {
+        "title": "Dashboards",
+        "goal": "ver los indicadores generales de la plataforma sobre usuarios, cursos, economía y mercado.",
+        "location": "Backoffice › Reportes y auditoría › Dashboards",
+        "tip": "El período no puede incluir fechas futuras. Los datos vienen de los servicios de Usuarios, Cursos, Contabilidad y Mercado.",
+        "areas": {
+          "0": {
+            "title": "Usuarios",
+            "body": "Cuentas registradas y activas, el reparto por rol y por estado, y la actividad de las últimas 24 horas, 7 días y 30 días."
+          },
+          "1": {
+            "title": "Cursos",
+            "body": "Cursos activos, planificados y finalizados, inscripciones y alumnos por profesor."
+          },
+          "2": {
+            "title": "Economía",
+            "body": "Las monedas en circulación, emitidas y consumidas, y las vidas de los alumnos, comparadas por curso."
+          },
+          "3": {
+            "title": "Mercado",
+            "body": "Las monedas gastadas en compras, las órdenes confirmadas y fallidas, y los cursos con ventas."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí la pestaña",
+            "body": "Cada pestaña reúne los indicadores de un área de la plataforma."
+          },
+          "1": {
+            "title": "Ajustá el período",
+            "body": "Cambiá «Desde» y «Hasta» para analizar otras fechas. «Restablecer a una semana» vuelve al período inicial."
+          },
+          "2": {
+            "title": "Acotá por curso",
+            "body": "Donde aparece el filtro «Curso», elegí uno para ver solo sus indicadores."
+          }
+        }
+      },
+      "parameters": {
+        "title": "Parámetros",
+        "goal": "consultar y cambiar las reglas configurables de la plataforma, como XP, vidas o intentos.",
+        "location": "Backoffice › Configuración › Parámetros",
+        "tip": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado. Solo un administrador puede editar parámetros.",
+        "areas": {
+          "0": {
+            "title": "Parámetros globales de cursos",
+            "body": "Las reglas que usan los cursos, cada una con su clave (por ejemplo, PAR-01) y su valor vigente."
+          },
+          "1": {
+            "title": "Parámetros de sistema",
+            "body": "Ajustes internos de la plataforma y de los otros servicios, que ninguna cohorte puede cambiar."
+          },
+          "2": {
+            "title": "Historial",
+            "body": "Todas las versiones de un parámetro: cuándo y quién la cargó, el motivo y qué cambió respecto de la anterior."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Encontrá el parámetro",
+            "body": "Buscá por clave, nombre o descripción, y filtrá por «Activos», «Inactivos» o «Todos»."
+          },
+          "1": {
+            "title": "Editá su valor",
+            "body": "En el menú de acciones de la fila, elegí «Editar». El valor tiene que cumplir sus restricciones de validación para poder guardarse."
+          },
+          "2": {
+            "title": "Revisá su historial",
+            "body": "«Historial» muestra todas sus versiones. La de arriba, «Vigente», es la que se usa hoy."
+          },
+          "3": {
+            "title": "Creá, exportá o dá de baja",
+            "body": "«Crear parámetro» suma una definición nueva y «Exportar» descarga el catálogo en JSON o CSV. Según el parámetro, el menú de la fila ofrece «Eliminar» o «Restaurar valor compartido»; los dos avisan antes qué servicios dependen de él."
+          }
+        }
+      },
+      "system-settings": {
+        "title": "Configuración del sistema",
+        "goal": "definir los ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y más.",
+        "location": "Backoffice › Configuración › Configuración del sistema",
+        "tip": "Solo un administrador puede cambiar la configuración, y los cambios se aplican apenas se guardan. Si la configuración no carga, la plataforma usa los valores por defecto.",
+        "areas": {
+          "0": {
+            "title": "Idioma y región",
+            "body": "El idioma en el que se abre la plataforma y la zona horaria oficial en la que muestra fechas y horas."
+          },
+          "1": {
+            "title": "Formatos",
+            "body": "Cómo se escriben las fechas, las horas y los números, con un ejemplo de cada opción."
+          },
+          "2": {
+            "title": "Organización",
+            "body": "El logotipo y el favicon de la organización, y los dominios de correo que se aceptan al registrarse."
+          },
+          "3": {
+            "title": "Período de los reportes",
+            "body": "La cantidad de días mínima, por defecto y máxima de un reporte, de 1 a 366."
+          },
+          "4": {
+            "title": "Repositorios y dispositivos",
+            "body": "Si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket en el onboarding, la integración con GitHub de la organización y los dispositivos de confianza."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Abrí el grupo",
+            "body": "Cada grupo se despliega por separado, así trabajás solo con lo que necesitás."
+          },
+          "1": {
+            "title": "Cambiá el valor",
+            "body": "Elegí la opción nueva. En los formatos, el ejemplo muestra cómo se va a ver."
+          },
+          "2": {
+            "title": "Guardá o descartá",
+            "body": "Al guardar, la pantalla te muestra el antes y el después, y te pide confirmar el cambio para toda la plataforma. «Descartar cambios» vuelve a los valores guardados."
+          }
+        }
+      },
+      "llm-providers": {
+        "title": "Proveedores LLM",
+        "goal": "conectar las empresas que ofrecen los modelos de IA que usa la plataforma, como OpenAI, Anthropic o Groq.",
+        "location": "Backoffice › IA › Proveedores LLM",
+        "tip": "Las claves se guardan en un depósito seguro y se cargan una sola vez: después solo se ve una parte. Si el depósito no responde, podés ver los proveedores, pero no agregar ni cambiar claves.",
+        "areas": {
+          "0": {
+            "title": "Proveedores",
+            "body": "Cada conexión con su clave de API, en lista o en tarjetas."
+          },
+          "1": {
+            "title": "Estado de las claves",
+            "body": "Si el depósito seguro de claves responde («Claves activas») y cuántos proveedores y claves hay cargados."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Agregá un proveedor",
+            "body": "Tocá «Agregar proveedor» y cargá su clave. Al guardarlo, la pantalla te dice cuántos modelos encontró."
+          },
+          "1": {
+            "title": "Rotá o quitá una clave",
+            "body": "Al rotar una clave, las funciones siguen con los mismos modelos. Al quitar un proveedor, su clave se borra del depósito."
+          },
+          "2": {
+            "title": "Asigná los modelos",
+            "body": "Qué modelo usa cada función se elige en Modelos LLM."
+          }
+        }
+      },
+      "llm-models": {
+        "title": "Modelos LLM",
+        "goal": "elegir qué modelo usa cada función de IA de la plataforma.",
+        "location": "Backoffice › IA › Modelos LLM",
+        "tip": "Los cambios se usan desde la próxima respuesta, sin reiniciar nada. Un proveedor puede tener hasta 3 modelos registrados.",
+        "areas": {
+          "0": {
+            "title": "Modelos por función",
+            "body": "Cada función con su modelo: el Tutor, los evaluadores, el clasificador, el Agente, el RAG y los generadores de desafíos."
+          },
+          "1": {
+            "title": "Moderador del chat",
+            "body": "El clasificador que revisa los mensajes del chat entre personas, y el que responde si ese falla."
+          },
+          "2": {
+            "title": "Candidatos del evaluador",
+            "body": "Hasta tres modelos propuestos para evaluar. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí la función",
+            "body": "Cada tarjeta, o cada fila en la vista de lista, explica qué hace esa función."
+          },
+          "1": {
+            "title": "Asigná el modelo",
+            "body": "Elegí uno de los modelos de los proveedores que cargaste. Si el Agente no tiene un modelo propio, usa el del Tutor."
+          },
+          "2": {
+            "title": "Proponé un evaluador",
+            "body": "Para el evaluador, guardá un candidato y calibralo en Calibración: recién al aprobar empieza a evaluar."
+          }
+        }
+      },
+      "ai-calibration": {
+        "title": "Calibración",
+        "goal": "probar al evaluador de IA con conversaciones de ejemplo y ver si pone las notas que pondría un docente.",
+        "location": "Backoffice › IA › Calibración",
+        "tip": "Si un rol solo puede consultar, ve las calibraciones pero no las lanza. Al publicar una versión nueva de los casos de prueba, las calibraciones que usaban la anterior vencen y hay que volver a calibrar.",
+        "areas": {
+          "0": {
+            "title": "Evaluador en uso",
+            "body": "El modelo que evalúa hoy en la plataforma."
+          },
+          "1": {
+            "title": "Cómo armar la rúbrica",
+            "body": "A mano, con la IA de la plataforma o con una IA externa a la que le copiás un texto."
+          },
+          "2": {
+            "title": "Lanzar calibración",
+            "body": "Para calibrar con una rúbrica que ya está lista."
+          },
+          "3": {
+            "title": "Accesos relacionados",
+            "body": "Casos de prueba y Plantillas de rúbrica."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Prepará la rúbrica",
+            "body": "Elegí una de las tres formas de armarla. Con la IA de la plataforma, vos revisás los niveles y los casos que propone."
+          },
+          "1": {
+            "title": "Lanzá la calibración",
+            "body": "Elegí una plantilla, sus casos de prueba y el modelo a calibrar. La calibración tarda unos minutos."
+          },
+          "2": {
+            "title": "Revisá el resultado",
+            "body": "Si aprueba, ese modelo pasa a evaluar todos los cursos que no tienen una calibración propia."
+          }
+        }
+      },
+      "golden-set-cases": {
+        "title": "Casos de prueba",
+        "goal": "cargar las conversaciones de ejemplo con las que se calibra el evaluador de la plataforma.",
+        "location": "Backoffice › IA › Calibración › Casos de prueba",
+        "tip": "Una versión publicada no se edita: para cambiarla, sacá la siguiente. Solo se puede borrar un borrador que ninguna calibración usó.",
+        "areas": {
+          "0": {
+            "title": "Golden sets institucionales",
+            "body": "Cada conjunto de casos de prueba con sus versiones. Cada curso puede copiar una versión publicada como base."
+          },
+          "1": {
+            "title": "Versión",
+            "body": "Los casos de una versión: publicada, en borrador o reemplazada por una más nueva."
+          },
+          "2": {
+            "title": "Caso",
+            "body": "La conversación entre el alumno y el tutor, y la nota de referencia en cada una de las cinco dimensiones institucionales."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Creá un borrador",
+            "body": "Tocá «Nuevo golden set», ponele un nombre y «Crear borrador». Empieza vacío."
+          },
+          "1": {
+            "title": "Cargá los casos",
+            "body": "Cargale entre 3 y 5 casos, cada uno con sus cinco notas y su justificación."
+          },
+          "2": {
+            "title": "Publicá la versión",
+            "body": "Al publicar, las calibraciones institucionales que usaban la versión anterior vencen. Para cambiar una versión publicada, usá «Nueva versión»."
+          }
+        }
+      },
+      "rubric-templates": {
+        "title": "Plantillas de rúbrica",
+        "goal": "definir las rúbricas institucionales de las que parte cada curso.",
+        "location": "Backoffice › IA › Calibración › Plantillas de rúbrica",
+        "tip": "Un curso solo ve las plantillas publicadas. Publicar no cambia las rúbricas que los cursos ya crearon: conservan su copia.",
+        "areas": {
+          "0": {
+            "title": "Plantillas",
+            "body": "Las plantillas con su versión, en lista o en tarjetas. Las publicadas se conservan para auditoría."
+          },
+          "1": {
+            "title": "Editor",
+            "body": "Cinco criterios fijos. De cada uno definís qué mira, su peso y sus tres niveles."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Creá una plantilla",
+            "body": "Tocá «Nueva plantilla», ponele un nombre y «Crear borrador». Empieza con los cinco criterios al 20 % cada uno."
+          },
+          "1": {
+            "title": "Completá los criterios",
+            "body": "Escribí qué mira cada criterio y su peso: son enteros y suman exactamente 100. En cada nivel, contá qué hace el estudiante y con qué puntaje."
+          },
+          "2": {
+            "title": "Guardá y publicá",
+            "body": "«Guardar borrador» conserva los cambios y «Publicar» la deja disponible para los cursos. Para cambiar una publicada, usá «Nueva versión»."
+          }
+        }
+      },
+      "ai-usage-summary": {
+        "title": "Resumen del consumo de IA",
+        "goal": "saber cuánto gastó la IA en un mes y cuánto queda del límite mensual.",
+        "location": "Backoffice › Consumo de IA › Resumen",
+        "tip": "Los importes son estimados con los tokens y una tabla de precios, así que pueden diferir de la factura del proveedor. Llegar al límite mensual no corta el uso.",
+        "areas": {
+          "0": {
+            "title": "Datos del mes",
+            "body": "El costo, las llamadas, los tokens de entrada y de salida y, en el mes en curso, la proyección de cierre."
+          },
+          "1": {
+            "title": "Uso del límite mensual",
+            "body": "Cuánto del límite se usó: normal, atención desde el 70 %, crítico desde el 90 % y alcanzado desde el 100 %."
+          },
+          "2": {
+            "title": "Saldo total de proveedores",
+            "body": "Lo aportado, lo consumido y lo que queda, sumando los proveedores con uso."
+          },
+          "3": {
+            "title": "Consumo por funcionalidad",
+            "body": "Qué partes de la plataforma usaron más la IA en el mes."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el mes",
+            "body": "Podés ver el mes en curso o cualquiera de los once anteriores. El mes en curso es parcial: cuenta desde el día 1 hasta hoy."
+          },
+          "1": {
+            "title": "Revisá el límite",
+            "body": "La barra se llena hasta el 100 %, aunque el uso sea mayor: mirá el porcentaje para saber cuánto te pasaste."
+          },
+          "2": {
+            "title": "Profundizá",
+            "body": "Las demás vistas de Consumo de IA detallan el saldo por proveedor, las funcionalidades, la evolución del costo, los cursos, los créditos y los sistemas."
+          }
+        }
+      },
+      "ai-provider-balance": {
+        "title": "Saldo por proveedor",
+        "goal": "controlar cuánto se cargó y cuánto se consumió en cada proveedor y en cada clave.",
+        "location": "Backoffice › Consumo de IA › Saldo por proveedor",
+        "tip": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada.",
+        "areas": {
+          "0": {
+            "title": "Saldo por proveedor",
+            "body": "Cada proveedor suma sus claves globales y de curso. «% Consumido» es lo consumido sobre lo aportado."
+          },
+          "1": {
+            "title": "Saldo por key",
+            "body": "Lo cargado en cada clave menos el costo de los tokens que usó."
+          },
+          "2": {
+            "title": "Gasto del período",
+            "body": "Lo que gastó cada clave entre las fechas elegidas. El consumo sin clave no tiene saldo y se muestra aparte."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el período",
+            "body": "El gasto del período se calcula entre las fechas que elijas."
+          },
+          "1": {
+            "title": "Agregá saldo",
+            "body": "«Agregar saldo» le suma un monto a una clave, por ejemplo cuando cargaste crédito en el proveedor."
+          },
+          "2": {
+            "title": "Corregí un saldo",
+            "body": "«Corregir saldo» fija lo que tiene la clave ahora, y el consumo se empieza a contar desde ahí."
+          }
+        }
+      },
+      "ai-features": {
+        "title": "Funcionalidades",
+        "goal": "ver qué partes de la plataforma usan más la IA y cuánto cuestan.",
+        "location": "Backoffice › Consumo de IA › Funcionalidades",
+        "tip": "«Desde» y «Hasta» son días completos en UTC; por defecto, los últimos 7 días. Los costos son estimados y no se cuentan los cursos con la IA desactivada.",
+        "areas": {
+          "0": {
+            "title": "Consumo por funcionalidad",
+            "body": "El ranking de las partes de la plataforma que usaron la IA, como el tutor o el evaluador. «Plataforma» es el uso sin curso, como la calibración."
+          },
+          "1": {
+            "title": "Detalle de una funcionalidad",
+            "body": "Sus métricas de uso, los errores y los modelos que consumió."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el período",
+            "body": "Cambiá «Desde» y «Hasta» para comparar otras fechas."
+          },
+          "1": {
+            "title": "Compará las funcionalidades",
+            "body": "Mirá el costo, las llamadas y la tasa de error de cada una: los errores son las llamadas que no terminaron bien."
+          },
+          "2": {
+            "title": "Abrí una funcionalidad",
+            "body": "Su detalle muestra qué modelos usó y cómo se repartió el consumo."
+          }
+        }
+      },
+      "ai-cost-trend": {
+        "title": "Evolución del costo",
+        "goal": "ver cómo cambia el costo de la IA a lo largo del tiempo.",
+        "location": "Backoffice › Consumo de IA › Evolución del costo",
+        "tip": "Los costos son estimados: se calculan con los tokens y una tabla de precios, así que pueden diferir de la factura del proveedor.",
+        "areas": {
+          "0": {
+            "title": "Costo en el tiempo",
+            "body": "El costo de la IA por día, por semana o por mes, en total o de una funcionalidad."
+          },
+          "1": {
+            "title": "Totales del rango",
+            "body": "El resumen del período elegido."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el período",
+            "body": "Definí las fechas que querés analizar."
+          },
+          "1": {
+            "title": "Agrupá y filtrá",
+            "body": "En «Agrupar por», elegí «Día», «Semana» o «Mes». En «Funcionalidad», elegí una para ver solo su costo."
+          },
+          "2": {
+            "title": "Elegí cómo verlo",
+            "body": "Con «Ver como» cambiás la forma de mostrar los resultados."
+          }
+        }
+      },
+      "ai-course-usage": {
+        "title": "Consumo por curso",
+        "goal": "saber cuánto consume la IA cada curso y cada profesor.",
+        "location": "Backoffice › Consumo de IA › Consumo por curso",
+        "tip": "Los costos se calculan con los tokens y una tabla de precios, así que pueden diferir de la factura del proveedor.",
+        "areas": {
+          "0": {
+            "title": "Cursos",
+            "body": "El consumo de IA de cada curso en el período."
+          },
+          "1": {
+            "title": "Profesores",
+            "body": "El consumo de cada profesor, con su detalle por curso."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí qué ver",
+            "body": "Cambiá entre «Cursos» y «Profesores»."
+          },
+          "1": {
+            "title": "Acotá la búsqueda",
+            "body": "Elegí el período y, si querés, un curso."
+          },
+          "2": {
+            "title": "Abrí el detalle",
+            "body": "Abrí un curso o un profesor para ver cómo se reparte su consumo."
+          }
+        }
+      },
+      "ai-credits": {
+        "title": "Créditos",
+        "goal": "autorizar el presupuesto de IA para los estudiantes de cada curso y seguir cómo se usa.",
+        "location": "Backoffice › Consumo de IA › Créditos",
+        "tip": "El administrador autoriza el presupuesto de cada curso y los profesores lo reparten como Créditos entre sus alumnos.",
+        "areas": {
+          "0": {
+            "title": "Presupuesto estudiantil del curso",
+            "body": "El presupuesto autorizado para la asistencia con IA de los alumnos del curso."
+          },
+          "1": {
+            "title": "Créditos de los alumnos",
+            "body": "Disponible es lo que les queda; Asignado, lo que recibieron; Consumido, lo ya cobrado; Reservado, lo apartado mientras se resuelve una solicitud; Deuda, lo gastado de más."
+          },
+          "2": {
+            "title": "Uso de IA en el período",
+            "body": "Los tokens, el costo que registró el proveedor y el uso por funcionalidad."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el curso",
+            "body": "La pantalla muestra el presupuesto y los créditos de ese curso."
+          },
+          "1": {
+            "title": "Configurá el presupuesto",
+            "body": "Tocá «Configurar presupuesto», cargá el nuevo total en dólares, revisá el cambio y confirmalo."
+          },
+          "2": {
+            "title": "Seguí el uso",
+            "body": "Revisá los importes y el uso de IA del período para saber si el presupuesto alcanza."
+          }
+        }
+      },
+      "ai-systems": {
+        "title": "Sistemas",
+        "goal": "ver las métricas técnicas de la IA: tokens por proveedor y por modelo, y latencia por dominio.",
+        "location": "Backoffice › Consumo de IA › Sistemas",
+        "tip": "Esta vista no muestra alumnos, docentes ni cursos. «Desde» y «Hasta» son días completos en UTC; por defecto, los últimos 7 días.",
+        "areas": {
+          "0": {
+            "title": "Tokens por proveedor",
+            "body": "Los tokens de entrada y de salida que procesó cada proveedor."
+          },
+          "1": {
+            "title": "Tokens por modelo",
+            "body": "Los tokens de cada modelo, sumando todos los dominios."
+          },
+          "2": {
+            "title": "Latencia por dominio",
+            "body": "p50 es la mediana del tiempo de las llamadas; p95, el tiempo que no superó el 95 % de ellas, en milisegundos."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Elegí el período",
+            "body": "Las métricas se calculan entre las fechas que elijas."
+          },
+          "1": {
+            "title": "Compará proveedores y modelos",
+            "body": "Mirá cuáles procesan más tokens para entender de dónde sale el consumo."
+          },
+          "2": {
+            "title": "Revisá la latencia",
+            "body": "Un p95 alto indica que algunas llamadas tardan mucho. Los dominios sin llamadas no aparecen."
+          }
         }
       }
     }

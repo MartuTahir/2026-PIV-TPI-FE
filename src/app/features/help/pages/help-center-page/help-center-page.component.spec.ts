@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { Component, signal } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpCenterPageComponent } from './help-center-page.component';
+
+/** Lets the router settle on any URL, so a test can put the page inside an organization. */
+@Component({ template: '' })
+class AnyPageComponent {}
 
 describe('HelpCenterPageComponent', () => {
   let fixture: ComponentFixture<HelpCenterPageComponent>;
@@ -29,7 +33,7 @@ describe('HelpCenterPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [HelpCenterPageComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', component: AnyPageComponent }]),
         provideSpanishI18n(),
         {
           provide: ActivatedRoute,
@@ -89,6 +93,62 @@ describe('HelpCenterPageComponent', () => {
     params.next(convertToParamMap({ article: 'create-challenge' }));
     render();
     expect(host().textContent).toContain('Esta guía no está disponible');
+  });
+
+  it('explains a Backoffice screen: purpose, place, areas, what you can do and a link to it', () => {
+    // GIVEN: an administrator who can open the alerts screen
+    grants.set(new Set(['openBackoffice', 'manageAlertThresholds']));
+    params.next(convertToParamMap({ article: 'alerts' }));
+
+    // WHEN
+    render();
+
+    // THEN
+    const guide = host().querySelector('article.guide')!;
+    expect(guide.querySelector('h1')?.textContent).toContain('Alertas y umbrales');
+    expect(guide.textContent).toContain('Para qué sirve:');
+    expect(guide.textContent).toContain('Backoffice › Monitoreo › Alertas y umbrales');
+    const headings = Array.from(guide.querySelectorAll('h2')).map(h => h.textContent?.trim());
+    expect(headings).toEqual(['Qué vas a encontrar', 'Qué podés hacer']);
+    expect(guide.querySelector('generic-data-list')?.textContent).toContain(
+      'Umbrales configurados',
+    );
+    expect(guide.querySelectorAll('.steps > li h3')).toHaveLength(4);
+    const open = guide.querySelector<HTMLAnchorElement>('.screen-location a');
+    expect(open?.textContent).toContain('Abrir Alertas y umbrales');
+    expect(open?.getAttribute('href')).toBe('/admin/alerts');
+  });
+
+  it('opens the screen inside the organization of the URL', async () => {
+    // GIVEN: the help center reached as /o/tup/help
+    await TestBed.inject(Router).navigateByUrl('/o/tup/help');
+    grants.set(new Set(['openBackoffice', 'readParameters']));
+    params.next(convertToParamMap({ article: 'parameters' }));
+
+    // WHEN
+    render();
+
+    // THEN
+    const open = host().querySelector<HTMLAnchorElement>('.screen-location a');
+    expect(open?.getAttribute('href')).toBe('/o/tup/admin/parameters');
+  });
+
+  it('finds a screen guide by what its screen shows', () => {
+    // GIVEN
+    grants.set(new Set(['openBackoffice', 'manageAlertThresholds', 'readParameters']));
+    render();
+    const search = host().querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    // WHEN: a word that is only in an area of the parameters screen
+    search.value = 'cohorte';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    render();
+
+    // THEN
+    const results = Array.from(host().querySelectorAll('.tasks li')).map(li =>
+      li.textContent?.trim(),
+    );
+    expect(results).toEqual(['Parámetros']);
   });
 
   it('switches theoretical and practical instructions using the segmented control', () => {

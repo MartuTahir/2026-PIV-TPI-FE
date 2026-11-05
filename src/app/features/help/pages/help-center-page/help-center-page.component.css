@@ -132,6 +132,25 @@ p {
   gap: var(--space-6);
 }
 
+/* A screen guide says where its screen lives and links to it, under the purpose. */
+.screen-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  color: var(--tpi-text-secondary);
+}
+
+.screen-location strong {
+  color: var(--tpi-text);
+}
+
+.screen-areas,
+.screen-actions {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .steps {
   display: grid;
   gap: var(--space-6);

@@ -4,7 +4,17 @@ import en from '../../../../assets/i18n/en.json';
 import es from '../../../../assets/i18n/es.json';
 import pt from '../../../../assets/i18n/pt.json';
 
-import { HELP_GUIDES, availableHelpGuides, normalizeHelpSearch } from './help-guides';
+import { Route } from '@angular/router';
+
+import { ADMIN_ROUTES } from '../../admin/admin.routes';
+import {
+  HELP_GUIDES,
+  HelpGuide,
+  availableHelpGuides,
+  guideAreas,
+  guideSteps,
+  normalizeHelpSearch,
+} from './help-guides';
 
 describe('help guide availability', () => {
   it('shows no staff guides without the required capabilities', () => {
@@ -41,6 +51,41 @@ describe('help guide availability', () => {
   it('offers the challenge guide only when challenge authoring is allowed', () => {
     const visible = availableHelpGuides(capability => capability === 'authorChallenges');
     expect(visible.map(guide => guide.id)).toEqual(['create-challenge']);
+  });
+
+  it('offers a Backoffice screen guide only with the entry and the permission of that screen', () => {
+    const grants = new Set(['manageAlertThresholds']);
+    expect(availableHelpGuides(capability => grants.has(capability))).toEqual([]);
+    grants.add('openBackoffice');
+    expect(
+      availableHelpGuides(capability => grants.has(capability)).map(guide => guide.id),
+    ).toEqual(['alerts']);
+  });
+
+  it('asks every screen guide for the Backoffice entry', () => {
+    for (const guide of HELP_GUIDES.filter(item => item.screen)) {
+      expect(guide.capabilities).toContain('openBackoffice');
+    }
+  });
+
+  it('links every screen guide to a route of the Backoffice', () => {
+    const paths = (routes: readonly Route[], prefix: string): string[] =>
+      routes.flatMap(route => {
+        const path = route.path ? `${prefix}/${route.path}` : prefix;
+        return [path, ...paths(route.children ?? [], path)];
+      });
+    const backoffice = new Set(paths(ADMIN_ROUTES, '/admin'));
+    for (const guide of HELP_GUIDES.filter(item => item.screen)) {
+      expect(backoffice.has(guide.screen!.route), guide.id).toBe(true);
+    }
+  });
+
+  it('counts three steps for a guide that declares none, and the areas of a screen guide', () => {
+    const byId = (id: string): HelpGuide => HELP_GUIDES.find(guide => guide.id === id)!;
+    expect(guideSteps(byId('invite-user'))).toEqual([0, 1, 2]);
+    expect(guideAreas(byId('invite-user'))).toEqual([]);
+    expect(guideSteps(byId('alerts'))).toEqual([0, 1, 2, 3]);
+    expect(guideAreas(byId('backoffice-home'))).toEqual([0, 1, 2, 3, 4]);
   });
 
   it('normalizes accents, capitalization and surrounding whitespace', () => {
@@ -81,23 +126,33 @@ describe('help guide translations', () => {
     }
   });
 
+  it('provides the labels of the screen guides', () => {
+    for (const dictionary of [es.helpCenter, en.helpCenter, pt.helpCenter]) {
+      const translated = new Set(keys(dictionary));
+      for (const label of ['purpose', 'location', 'open', 'areas', 'actions']) {
+        expect(translated.has(`.screen.${label}`)).toBe(true);
+      }
+    }
+  });
+
   it('provides every guide and step referenced by the catalog', () => {
     for (const dictionary of [es.helpCenter, en.helpCenter, pt.helpCenter]) {
       const translated = new Set(keys(dictionary));
       for (const guide of HELP_GUIDES) {
         expect(translated.has(`.categories.${guide.category}.title`)).toBe(true);
-        for (const field of [
+        const fields = [
           'title',
           'goal',
           'tip',
-          'steps.0.title',
-          'steps.0.body',
-          'steps.1.title',
-          'steps.1.body',
-          'steps.2.title',
-          'steps.2.body',
-        ]) {
-          expect(translated.has(`.guides.${guide.id}.${field}`)).toBe(true);
+          ...(guide.id === 'create-challenge' ? [] : guideSteps(guide)).flatMap(step => [
+            `steps.${step}.title`,
+            `steps.${step}.body`,
+          ]),
+          ...(guide.screen ? ['location'] : []),
+          ...guideAreas(guide).flatMap(area => [`areas.${area}.title`, `areas.${area}.body`]),
+        ];
+        for (const field of fields) {
+          expect(translated.has(`.guides.${guide.id}.${field}`), `${guide.id}.${field}`).toBe(true);
         }
       }
     }
