@@ -89,6 +89,8 @@ comments, each in an accent of the theme mixed with its text color, see `ui/code
   reference lines (`BugLineMarkerComponent`, see "Marking lines" below) or turns selected fragments
   into blanks and configures each one in `InlineBlankModalComponent` (correct answer plus wrong
   options or accepted answers, one per line; removing a blank asks first, in the same dialog).
+  Besides the stepper and the actions bar, the editor tools switch between the steps from the same
+  spot: «Editar código» on _Respuesta_, «Marcar bugs» or «Marcar huecos» on _Código_.
   The save works from either step: there is no review step and no student preview. The statement
   is edited in `InlineStatementModalComponent` and saved right away with its own PATCH; the code
   and the key are committed together by the save, which then leaves the page for where the setup
