@@ -20985,6 +20985,7 @@
         "name": "Rubric name",
         "create": "Create rubric",
         "required": "Choose a template and enter a name.",
+        "nameTaken": "The course already has a rubric with that name. Choose another one.",
         "noTemplates": "There are no published templates. Ask an administrator.",
         "preview": {
           "open": "View the template",
@@ -21030,6 +21031,7 @@
         "name": "Golden Set name",
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
+        "nameTaken": "The course already has a Golden Set with that name. Choose another one.",
         "duplicate": "The course already has a Golden Set with that name. Open it and create a new version.",
         "deleting": "Deleting…"
       },

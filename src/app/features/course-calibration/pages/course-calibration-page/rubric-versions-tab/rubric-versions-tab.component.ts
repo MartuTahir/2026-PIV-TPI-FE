@@ -31,6 +31,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
+import { isNameTaken } from '../../../data-access/authoring-criteria';
 import {
   CourseRubricsService,
   IdempotencyKeys,
@@ -151,6 +152,15 @@ export class RubricVersionsTabComponent {
     const name = this.name().trim();
     if (!this.templateId() || !name) {
       this.error.set(this.i18n.t('courses.calibration.rubric.required'));
+      return;
+    }
+    if (
+      isNameTaken(
+        name,
+        (this.rubrics.value()?.items ?? []).map(item => item.name),
+      )
+    ) {
+      this.error.set(this.i18n.t('courses.calibration.rubric.nameTaken'));
       return;
     }
     const courseId = this.courseId();

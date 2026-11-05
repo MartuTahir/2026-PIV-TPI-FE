@@ -20996,6 +20996,7 @@
         "name": "Nome da rubrica",
         "create": "Criar rubrica",
         "required": "Escolha um template e dê um nome.",
+        "nameTaken": "O curso já tem uma rubrica com esse nome. Escolha outro.",
         "noTemplates": "Não há templates publicados. Peça a um administrador.",
         "preview": {
           "open": "Ver o modelo",
@@ -21041,6 +21042,7 @@
         "name": "Nome do Conjunto Dourado",
         "create": "Criar vácuo",
         "nameRequired": "Dê um nome ao Golden Set.",
+        "nameTaken": "O curso já tem um Golden Set com esse nome. Escolha outro.",
         "duplicate": "O curso já tem um Golden Set com esse nome. Abra-o e crie uma nova versão.",
         "deleting": "Excluindo…"
       },

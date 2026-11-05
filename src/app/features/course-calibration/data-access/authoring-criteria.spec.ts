@@ -8,6 +8,7 @@ import {
   Criterion,
   criterionKey,
   criterionKeys,
+  isNameTaken,
   rubricNameProblem,
   toDimensionInputs,
   weightTotal,
@@ -143,5 +144,12 @@ describe('rubric name', () => {
     expect(rubricNameProblem('Entrega TP1', ['entrega tp1'])).toBe('taken');
     expect(rubricNameProblem('x'.repeat(161), [])).toBe('tooLong');
     expect(rubricNameProblem('Entrega TP2', ['Entrega TP1'])).toBeNull();
+  });
+
+  it('compares names without case, accents or repeated spaces, like the server', () => {
+    expect(isNameTaken('  Rúbrica   de Código ', ['rubrica de codigo'])).toBe(true);
+    expect(isNameTaken('RUBRICA DE CODIGO', ['Rúbrica de Código'])).toBe(true);
+    expect(isNameTaken('Rúbrica B', ['Rúbrica A'])).toBe(false);
+    expect(isNameTaken('Cualquiera', [])).toBe(false);
   });
 });
