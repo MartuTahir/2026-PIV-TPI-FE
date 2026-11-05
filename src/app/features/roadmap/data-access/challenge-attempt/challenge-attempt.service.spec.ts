@@ -529,7 +529,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-3'], {
-      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1' },
       replaceUrl: true,
     });
   });

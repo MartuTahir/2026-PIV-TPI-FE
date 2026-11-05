@@ -34736,7 +34736,8 @@
       "PUBLISHED": "Publicado",
       "ARCHIVED": "Archivado"
     },
-    "backToRoadmap": "Volver al roadmap"
+    "backToRoadmap": "Volver al roadmap",
+    "backToCourse": "Volver al curso"
   },
   "sqlSetup": {
     "eyebrow": "Desafío práctico · SQL Server",

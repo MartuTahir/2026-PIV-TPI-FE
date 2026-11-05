@@ -690,9 +690,24 @@ export class SectionResourcesContainerComponent {
           nodeDifficulty: node.difficulty ?? null,
           // The node's item rules, so the intro's entry question marks what it leaves out.
           ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
+          // This page, with its unit and its fragment: the attempt and the introduction return
+          // here and not to the 3D world, which they were not opened from.
+          returnUrl: this.returnUrlOf(sectionId),
         },
       },
     );
+  }
+
+  /**
+   * This page's own address, pointing at the unit the student opened and at its card, so the page
+   * goes back to the unit it left (the address of the origin, not a guessed route).
+   * @param sectionId unit the challenge is opened from
+   */
+  private returnUrlOf(sectionId: string): string {
+    const url = this.router.parseUrl(this.router.url);
+    url.queryParams = { ...url.queryParams, sectionId };
+    url.fragment = `section-${sectionId}`;
+    return this.router.serializeUrl(url);
   }
 
   /**
@@ -713,6 +728,8 @@ export class SectionResourcesContainerComponent {
         nodeType,
         sectionId,
         livesPolicy: node.livesPolicy,
+        // The attempt returns to this page, not to the world it was not opened from.
+        returnUrl: this.returnUrlOf(sectionId),
         ...(node.type === 'boss' ? { isExam: true } : {}),
         ...(node.allowedItemEffects ? { allowedItemEffects: node.allowedItemEffects } : {}),
         // Recorded only once the student really enters, not when they decline the question.

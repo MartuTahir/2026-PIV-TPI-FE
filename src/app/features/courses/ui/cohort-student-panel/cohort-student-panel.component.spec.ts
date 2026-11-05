@@ -105,6 +105,16 @@ describe('CohortStudentPanelComponent', () => {
     expect(coins()).toBe('1,250');
   });
 
+  it('keeps a held life on the hearts line, so the panel keeps its height', () => {
+    fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+    fixture.detectChanges();
+
+    // The note shares the hearts row: a reservation never adds a row and the other stats stay put.
+    const hearts = host().querySelector('.hud-hearts');
+
+    expect(hearts?.querySelector('.hud-reserved')?.textContent).toContain('1');
+  });
+
   it('keeps the links while the course economy has not answered yet', () => {
     expect(host().querySelector('generic-progress')).toBeNull();
     expect(links().length).toBe(2);

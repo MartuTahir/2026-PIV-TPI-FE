@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -16,6 +16,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { roadmapReturnTarget } from '../../data-access/roadmap-return-context';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   type GradeScale,
@@ -192,23 +193,33 @@ export class ChallengePreviewPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
   readonly preview = this.challenges.getChallengePreviewResource(() => this.challengeId());
 
-  /** Roadmap is the way back for the map and the 3D world; the courses are the fallback. */
-  protected readonly backUrl = computed(() => {
-    const returnUrl = this.query().get('returnUrl') ?? '';
-    return returnUrl.startsWith('/roadmap') ? returnUrl : '/courses';
-  });
-
-  protected readonly backLabelKey = computed(() =>
-    this.backUrl().startsWith('/roadmap')
-      ? 'challengePreview.backToRoadmap'
-      : 'challengePreview.back',
+  /**
+   * The view that opened the preview: the world or the course page it came from. Both are accepted
+   * (the list sends its own address), and the courses are the fallback when it named neither.
+   */
+  private readonly backOrigin = computed(() =>
+    roadmapReturnTarget(this.router, this.router.url, this.query().get('returnUrl')),
   );
+
+  protected readonly backUrl = computed(() => this.backOrigin()?.url ?? '/courses');
+
+  protected readonly backLabelKey = computed(() => {
+    switch (this.backOrigin()?.kind) {
+      case 'world':
+        return 'challengePreview.backToRoadmap';
+      case 'course':
+        return 'challengePreview.backToCourse';
+      default:
+        return 'challengePreview.back';
+    }
+  });
 
   protected typeLabel(type: ChallengePreview['type']): string {
     return this.i18n.t(`challengePreview.type.${type}`);

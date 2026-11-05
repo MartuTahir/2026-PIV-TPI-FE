@@ -8,6 +8,9 @@ import {
   signal,
 } from '@angular/core';
 
+import { rxResource } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButtonStyle,
@@ -15,6 +18,8 @@ import {
   GenericIcon,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
+
+import { Router } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -31,6 +36,7 @@ import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -77,6 +83,7 @@ export class ChallengeIntroPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly router = inject(Router);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -112,6 +119,11 @@ export class ChallengeIntroPageComponent {
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
+  /**
+   * The page the student came from (the course's list, with its unit and fragment). The way back
+   * returns there; without it, the course page of the cohort is the fallback.
+   */
+  readonly returnUrl = input<string>();
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
@@ -136,8 +148,10 @@ export class ChallengeIntroPageComponent {
     return status !== null && UNAVAILABLE_STATUSES.has(status);
   });
 
-  /** Way back to the course page the student came from. */
+  /** Way back to the page the student came from, keeping its unit and its scroll position. */
   readonly backLink = computed(() => {
+    const origin = roadmapReturnTarget(this.router, this.router.url, this.returnUrl() ?? null);
+    if (origin) return origin.url;
     const cohort = this.cohortId();
     return cohort ? `/courses/${cohort}/general` : '/courses';
   });
@@ -216,6 +230,28 @@ export class ChallengeIntroPageComponent {
 
   /** Whether the route carries what the node needs to open the attempt. */
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
+
+  /**
+   * The gate's answer for this node, read when the page opens. The list the student came from may
+   * hold an older copy of the roadmap (a professor can change a node's lives policy while the page
+   * stays open), so the entry decision is asked to the Motor, never taken from the copy.
+   */
+  private readonly gate = rxResource({
+    params: () => ({ courseId: this.cohortId(), nodeId: this.nodeId() }),
+    stream: ({ params }) =>
+      params.courseId && params.nodeId
+        ? this.attempts
+            .eligibilityOf(params.courseId, params.nodeId)
+            .pipe(catchError(() => of(null)))
+        : of(null),
+  });
+
+  /** Why the student cannot enter right now, in the gate's words; null when it allows the entry. */
+  readonly gateRefusal = computed(() => {
+    const eligibility = this.gate.hasValue() ? this.gate.value() : null;
+    if (!eligibility || eligibility.eligible) return null;
+    return this.attempts.gateRefusalText(eligibility.reason, this.cohortId());
+  });
 
   readonly opening = this.attempts.opening;
   /** True while the service reads the entry: a start asked then would be refused. */
@@ -333,6 +369,9 @@ export class ChallengeIntroPageComponent {
     const nodeId = this.nodeId();
     const nodeType = this.attemptNodeType();
     if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
+    // The gate already refused this node: the Motor would refuse the attempt too, and the notice
+    // on screen says why. Nothing to ask the shared service for.
+    if (this.gateRefusal()) return;
     // The service refuses while it reads or asks (open() returns early): overwriting
     // askedEntry there would orphan the question — its command would never match this
     // page's, the modal would not open and the leaving cancel could not drop it.
@@ -346,6 +385,8 @@ export class ChallengeIntroPageComponent {
       nodeType,
       sectionId,
       livesPolicy: this.livesPolicyKind(),
+      // The attempt keeps the origin so its way back is this page and not the world.
+      ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),
       ...nodeItemEffects(this.itemEffects()),
       // The intro is on screen: the entry question does not read it again.

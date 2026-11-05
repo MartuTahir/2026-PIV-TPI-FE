@@ -2461,6 +2461,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         nodeType,
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
+        // The world is the origin: the attempt offers the way back here and not to the course list.
+        returnUrl: this.router.url,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
         ...(activity.allowedItemEffects ? { allowedItemEffects: activity.allowedItemEffects } : {}),
         entering,

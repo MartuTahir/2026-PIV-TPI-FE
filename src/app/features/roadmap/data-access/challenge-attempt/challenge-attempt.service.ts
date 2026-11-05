@@ -839,9 +839,7 @@ export class ChallengeAttemptService {
 
   /** Tells the student why the node cannot be opened, in words (HU-15 CA5, HU-48). */
   private showBlocked(reason: GateReason | null, courseId?: string): void {
-    this.toast.info(
-      this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) }),
-    );
+    this.toast.info(this.gateRefusalText(reason, courseId));
   }
 
   /**
@@ -892,7 +890,7 @@ export class ChallengeAttemptService {
   private describeOpenFailure(error: unknown, courseId?: string): string {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
-      return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
+      return this.gateRefusalText(reason, courseId);
     }
     return error instanceof ApiError
       ? this.describeApiError(error)
@@ -920,9 +918,30 @@ export class ChallengeAttemptService {
    * @param nodeId node whose entry is being prepared
    */
   challengeOfNode(courseId: string, nodeId: string): Observable<string | null> {
-    return this.evaluateGate(courseId, nodeId).pipe(
+    return this.eligibilityOf(courseId, nodeId).pipe(
       map(eligibility => eligibility?.challengeId ?? null),
     );
+  }
+
+  /**
+   * The gate's answer for a node, so a screen can refuse the entry with the reason the Motor would
+   * give instead of trusting the copy of the roadmap it holds. Null when the gate cannot be
+   * consulted (network, a backend without the endpoint): the caller keeps its own rules.
+   * @param courseId course-cohort the node belongs to
+   * @param nodeId node whose entry is being prepared
+   */
+  eligibilityOf(courseId: string, nodeId: string): Observable<ChallengeEligibility | null> {
+    return this.evaluateGate(courseId, nodeId);
+  }
+
+  /**
+   * The sentence a screen shows for a gate refusal. `no_lives` while lives are held by attempts
+   * waiting for their correction says so: the student does have lives, but they are reserved.
+   * @param reason the gate's reason
+   * @param courseId course whose balance names the held lives
+   */
+  gateRefusalText(reason: GateReason | null, courseId?: string): string {
+    return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
   }
 
   /**
@@ -975,6 +994,11 @@ export class ChallengeAttemptService {
   }
 
   private backParams(command: OpenAttemptCommand): Record<string, string> {
-    return command.sectionId ? { courseId: command.courseId, sectionId: command.sectionId } : {};
+    const back: Record<string, string> = command.sectionId
+      ? { courseId: command.courseId, sectionId: command.sectionId }
+      : { courseId: command.courseId };
+    // The view that opened the attempt: the screen reads it to offer the same way back.
+    if (command.returnUrl) back['returnUrl'] = command.returnUrl;
+    return back;
   }
 }

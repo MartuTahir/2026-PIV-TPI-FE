@@ -2777,6 +2777,21 @@ export class EntityEditorDialogComponent implements OnInit {
    * What the linked challenge already carries in the Motor. `null` everywhere while no challenge
    * is linked: then there is nothing to inherit and the fields stay empty.
    */
+  /**
+   * Value the node inherits for its attempts, shown inside the empty field: a blank box reads as
+   * "no configuration" even when the challenge sets one, which is what the teacher came to check.
+   */
+  readonly retriesPlaceholder = computed(() => {
+    const retries = this.inherited().retries;
+    return this.retriesOrigin() === 'own' || retries === null ? '' : String(retries);
+  });
+
+  /** Value the node inherits for its time limit, shown inside the empty field. */
+  readonly timeLimitPlaceholder = computed(() => {
+    const minutes = this.inherited().timeLimitMinutes;
+    return this.timeLimitOrigin() === 'own' || minutes === null ? '' : String(minutes);
+  });
+
   readonly inherited = computed<MotorChallengeDefaults>(() => {
     const provided = this.challengeDefaults();
     if (provided) return provided;
@@ -3501,7 +3516,16 @@ export class EntityEditorDialogComponent implements OnInit {
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
+  /**
+   * The value the select shows. A node that does not override its difficulty inherits the
+   * challenge's, so the field reads that one instead of a made-up default: the teacher sees the
+   * configuration in force for this node, and the badge says where it comes from.
+   */
   get difficultyValue(): string {
+    if (this.difficultyOrigin() === 'inherit') {
+      const inherited = this.inherited().difficulty;
+      if (inherited) return toNodeDifficulty(inherited);
+    }
     return this.difficulty();
   }
   set difficultyValue(value: string) {

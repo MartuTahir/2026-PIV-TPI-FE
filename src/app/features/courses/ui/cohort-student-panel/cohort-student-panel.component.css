@@ -120,13 +120,15 @@
   }
 }
 
-/* Lives held by an open attempt: the lock and the text say it, never the colour alone. */
+/* Lives held by an open attempt: the lock and the text say it, never the colour alone. It shares
+   the hearts line, so the panel keeps its height when a life is reserved. */
 .hud-reserved {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
+  white-space: nowrap;
 }
 
 /* On a narrow phone or at 200% zoom the row wraps instead of forcing a sideways scroll

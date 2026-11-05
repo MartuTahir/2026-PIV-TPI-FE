@@ -36,6 +36,23 @@
   min-width: 0;
 }
 
+/* Lives value and the held-life note share one line: a reservation never adds a row. */
+.world-menu-lives-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.world-menu-lives-reserved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
 .world-menu-profile-level {
   grid-column: 2;
   grid-row: 1 / 3;
