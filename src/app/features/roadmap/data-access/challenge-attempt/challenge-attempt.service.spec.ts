@@ -2412,6 +2412,17 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(named).toBe('chal-pool');
     });
 
+    it('answers null when the gate cannot be consulted, so the caller still opens', () => {
+      let named: string | null | undefined;
+      service.challengeOfNode('c-1', 'n-1').subscribe(value => (named = value));
+      httpTesting
+        .expectOne(gateUrl)
+        .flush({ code: 'CONTENT_UNAVAILABLE' }, { status: 503, statusText: 'Service Unavailable' });
+
+      // The gate is a pre-check: without its answer the caller keeps the node's own challenge.
+      expect(named).toBeNull();
+    });
+
     it('opens the rotated challenge, not the one the node links', async () => {
       openConfirmed(recovery);
 
