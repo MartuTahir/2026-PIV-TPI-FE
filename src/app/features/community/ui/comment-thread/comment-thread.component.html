@@ -17,22 +17,16 @@
                 {{ comment.createdAt | relativeTime }}
               </time>
 
-              @if (canDeleteComment(comment)) {
-                <generic-tooltip
+              @let menu = menuItems(comment);
+              @if (menu.length > 0) {
+                <generic-dropdown
                   class="comment-head-action"
-                  [text]="'community.thread.comments.delete' | t"
-                >
-                  <button
-                    type="button"
-                    class="comment-delete"
-                    genericIconButton
-                    size="sm"
-                    [attr.aria-label]="'community.thread.comments.delete' | t"
-                    (click)="deleteRequested.emit(comment)"
-                  >
-                    <generic-icon name="trash" [size]="14" aria-hidden="true" />
-                  </button>
-                </generic-tooltip>
+                  align="right"
+                  [iconOnly]="true"
+                  [label]="'community.thread.comments.actionsLabel' | t"
+                  [items]="menu"
+                  (itemSelect)="onMenuSelect(comment, $event)"
+                />
               }
             </div>
 
@@ -57,6 +51,18 @@
           </li>
         }
       </ul>
+    }
+
+    @if (cohortId() && visibleComments().length > 0) {
+      <!-- One dialog for every comment: the menu items open it, so it has no icon button of its own. -->
+      <app-community-report-button
+        [hideTrigger]="true"
+        targetType="COMMENT"
+        [cohortId]="cohortId()"
+        [targetId]="reportingComment()?.id ?? ''"
+        [author]="reportingComment()?.author?.displayName ?? null"
+        (dialogClosed)="onReportDialogClosed()"
+      />
     }
 
     @if (composerOpen()) {

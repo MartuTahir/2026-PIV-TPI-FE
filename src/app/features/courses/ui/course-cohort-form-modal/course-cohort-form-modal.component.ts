@@ -63,12 +63,16 @@ import {
   parseDisplayDate,
 } from '../../data-access/cohort-dates';
 import {
+  CLASSROOM_MAX_LENGTH,
   COHORT_COLOR_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   cohortDisplayName,
   DISPLAY_NAME_MAX_LENGTH,
   LONG_DESCRIPTION_MAX_LENGTH,
+  MAX_STUDENTS_LIMIT,
   readCohortSettings,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
 } from '../../data-access/cohort-settings.models';
 import {
   CohortRole,
@@ -291,6 +295,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.gitOrg' | t"
                 [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
+                [maxlength]="gitOrganizationMaxLength"
+                [hint]="gitOrgHint()"
+                [error]="gitOrgError()"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -652,6 +659,7 @@ function cohortYear(startDate: string): number {
                       <generic-button
                         type="button"
                         variant="ghost"
+                        destructive
                         size="sm"
                         [disabled]="submitting()"
                         (click)="clearImport()"
@@ -832,6 +840,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.tags' | t"
                 [placeholder]="'courses.cohortForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="submitting()"
                 [(value)]="tags"
               />
@@ -840,6 +851,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.gitOrg' | t"
                 [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
+                [maxlength]="gitOrganizationMaxLength"
+                [hint]="gitOrgHint()"
+                [error]="gitOrgError()"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -969,6 +983,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.classroom' | t"
                 [placeholder]="'courses.cohortForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
+                [error]="classroomError()"
                 [disabled]="submitting()"
                 [(value)]="classroom"
               />
@@ -1070,7 +1087,9 @@ function cohortYear(startDate: string): number {
               type="number"
               inputmode="numeric"
               [min]="1"
+              [max]="maxStudentsLimit"
               [step]="1"
+              [hint]="'courses.settingsForm.maxStudentsHint' | t: { max: maxStudentsLimit }"
               [placeholder]="'courses.cohortForm.maxStudentsPlaceholder' | t"
               [error]="maxStudentsError()"
               [disabled]="submitting()"
@@ -1727,6 +1746,12 @@ function cohortYear(startDate: string): number {
     }
     .summary-row {
       font-size: 0.85rem;
+      min-width: 0;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .summary-key {
+      flex-shrink: 0;
     }
     .summary-key,
     .inheritance-help,
@@ -1738,6 +1763,8 @@ function cohortYear(startDate: string): number {
       color: var(--text-primary);
       font-weight: 600;
       text-align: right;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .field-label {
       display: block;
@@ -1749,6 +1776,9 @@ function cohortYear(startDate: string): number {
     .clone-options-title {
       margin: 0;
       font-size: 0.85rem;
+      min-width: 0;
+      align-items: flex-start;
+      gap: 0.75rem;
       font-weight: 600;
     }
     .inheritance-subtitle {
@@ -2079,6 +2109,10 @@ export class CourseCohortFormModalComponent {
   readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly gitOrganizationMaxLength = 39;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   /** Last descriptions copied from the selected course base, to tell them apart from user edits. */
   private lastBaseDescriptions = { short: '', long: '' };
   readonly color = signal('');
@@ -2503,12 +2537,44 @@ export class CourseCohortFormModalComponent {
     return '';
   });
 
+  readonly gitOrgHint = computed(
+    () => `${this.gitOrganization().length} / ${this.gitOrganizationMaxLength}`,
+  );
+  readonly gitOrgError = computed(() => {
+    this.i18n.lang();
+    return this.gitOrganization().trim().length > this.gitOrganizationMaxLength
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: this.gitOrganizationMaxLength })
+      : '';
+  });
+
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
+  });
+
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly classroomError = computed(() => {
+    this.i18n.lang();
+    return this.classroom().trim().length > this.classroomMaxLength
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: this.classroomMaxLength })
+      : '';
+  });
+
   readonly maxStudentsError = computed(() => {
+    this.i18n.lang();
     const raw = this.maxStudents().trim();
     if (!raw) return '';
     const num = Number(raw);
     if (!Number.isInteger(num) || num <= 0) {
       return this.i18n.t('courses.cohortForm.errors.maxStudents');
+    }
+    if (num > MAX_STUDENTS_LIMIT) {
+      return this.i18n.t('courses.settingsForm.errors.maxStudentsRange', {
+        max: MAX_STUDENTS_LIMIT,
+      });
     }
     return '';
   });
@@ -3136,10 +3202,11 @@ export class CourseCohortFormModalComponent {
   }
 
   isStep0Valid(): boolean {
+    if (this.gitOrgError()) return false;
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
-    return Boolean(this.courseImportSubject());
+    return Boolean(this.courseImportSubject()) && !this.tagsError();
   }
 
   /** A dd/mm/yyyy text that is not a date: flagged once complete or after a submit attempt. */
@@ -3149,6 +3216,7 @@ export class CourseCohortFormModalComponent {
   }
 
   isStep1Valid(): boolean {
+    if (this.classroomError()) return false;
     if (parseDisplayDate(this.startDateText()) === null) return false;
     if (parseDisplayDate(this.endDateText()) === null) return false;
     const start = this.startDate().trim();
@@ -3317,11 +3385,12 @@ export class CourseCohortFormModalComponent {
         this.currentStep.set(0);
         return;
       }
-      if (!this.cohortName().trim()) {
+      if (!this.cohortName().trim() || this.gitOrgError()) {
         this.currentStep.set(0);
         return;
       }
-      if (this.startDateError() || this.endDateError()) {
+
+      if (this.startDateError() || this.endDateError() || this.classroomError()) {
         this.currentStep.set(1);
         return;
       }
@@ -3376,7 +3445,12 @@ export class CourseCohortFormModalComponent {
       return;
     }
 
-    if (this.startDateError() || this.endDateError()) {
+    if (this.gitOrgError() || this.tagsError()) {
+      this.currentStep.set(0);
+      return;
+    }
+
+    if (this.startDateError() || this.endDateError() || this.classroomError()) {
       this.currentStep.set(1);
       return;
     }

@@ -41,6 +41,7 @@ class EntryStub {
   readonly starting = input(false);
   readonly keepLaunch = input(false);
   readonly attemptId = input<string>();
+  readonly attemptResource = input<unknown>();
 }
 
 @Component({ selector: 'app-sql-attempt', template: 'sql workspace' })

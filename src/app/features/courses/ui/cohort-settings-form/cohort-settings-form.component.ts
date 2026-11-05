@@ -36,6 +36,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   CLASSROOM_MAX_LENGTH,
   COHORT_MODALITY_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
   CourseGeneralLink,
@@ -49,6 +50,7 @@ import {
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
@@ -236,6 +238,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.tags' | t"
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -281,6 +286,8 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.classroom' | t"
                 [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
                 [error]="classroomError()"
                 [disabled]="locked()"
                 [(value)]="classroom"
@@ -476,6 +483,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <div class="actions">
               <generic-button
                 variant="ghost"
+                destructive
                 [disabled]="locked() || !hasChanges()"
                 (click)="confirmingDiscard.set(true)"
               >
@@ -553,6 +561,8 @@ export class CohortSettingsFormComponent {
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
 
   /** Help of the enrollment and invitation fields, beside their legends. */
@@ -701,6 +711,15 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
+  });
+
   readonly enrollmentDatesError = computed(() => {
     this.i18n.lang();
     const start = this.enrollmentStartDate();
@@ -793,7 +812,7 @@ export class CohortSettingsFormComponent {
   /** Sections that hold at least one field with an error. */
   readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
     const invalid = new Set<CohortSettingsSection>();
-    if (this.displayNameError()) invalid.add('general');
+    if (this.displayNameError() || this.tagsError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (
       this.enrollmentDatesError() ||

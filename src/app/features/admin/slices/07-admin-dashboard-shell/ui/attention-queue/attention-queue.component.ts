@@ -5,7 +5,7 @@ import { GenericBadge, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
-import { AttentionItem } from '../../data-access/attention';
+import { ALERTS_TAB_QUERY, AttentionItem } from '../../data-access/attention';
 
 /**
  * List of the things that need the admin's attention, most urgent first. Each row says how serious it is
@@ -37,6 +37,7 @@ import { AttentionItem } from '../../data-access/attention';
                 size="sm"
                 class="action"
                 [routerLink]="item.route"
+                [queryParams]="item.queryParams ?? null"
                 [attr.aria-label]="item.action + ': ' + item.title"
               >
                 {{ item.action }}
@@ -46,7 +47,14 @@ import { AttentionItem } from '../../data-access/attention';
         }
       </ul>
       @if (hidden() > 0) {
-        <a genericButton variant="link" size="sm" class="more" routerLink="/admin/alerts">
+        <a
+          genericButton
+          variant="link"
+          size="sm"
+          class="more"
+          [routerLink]="moreRoute()"
+          [queryParams]="alertsTab"
+        >
           {{ 'admin.backoffice.home.attention.more' | t: { count: hidden() } }}
         </a>
       }
@@ -60,4 +68,9 @@ export class AttentionQueueComponent {
   readonly items = input.required<readonly AttentionItem[]>();
   /** How many more things there are than the ones listed. */
   readonly hidden = input(0);
+  /** Where "see N more" leads: the alerts screen, inside the organization of the overview. */
+  readonly moreRoute = input('/admin/alerts');
+
+  /** "See N more" opens the list of alerts, not the thresholds the alerts screen opens on. */
+  protected readonly alertsTab = ALERTS_TAB_QUERY;
 }
