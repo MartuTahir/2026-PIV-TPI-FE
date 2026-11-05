@@ -294,7 +294,7 @@ export class LaunchCalibrationPageComponent {
     [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly total = computed(() => this.allGroups().length);
-  /** Zero-based, and pulled back to the last page when the history shrinks under it. */
+  /** Zero-based, pulled back to the last page when the history shrinks, and reset when the page size changes. */
   readonly page = linkedSignal<{ lastPage: number; size: number }, number>({
     source: () => ({
       lastPage: Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),

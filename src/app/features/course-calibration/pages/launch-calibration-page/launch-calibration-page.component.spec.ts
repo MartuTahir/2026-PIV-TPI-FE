@@ -215,6 +215,18 @@ describe('LaunchCalibrationPageComponent', () => {
     });
   });
 
+  it('goes back to the first page when the history page size changes', () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `r${index + 1}`);
+    historyResource.value.set(history(ids));
+    const size = (page as unknown as { pageSize: { set(value: number): void } }).pageSize;
+
+    page.page.set(2);
+    expect(page.rows()).toHaveLength(2);
+    size.set(10);
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(10);
+  });
+
   it('keeps the launch off and says why without permission', () => {
     create({}, false);
     expect(page.canLaunch()).toBe(false);

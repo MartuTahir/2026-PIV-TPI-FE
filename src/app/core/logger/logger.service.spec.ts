@@ -129,6 +129,18 @@ describe('LoggerService', () => {
     expect(data['message']).toContain('[REDACTED]');
   });
 
+  it('redacts a quoted secret with spaces and an Authorization bearer header whole', () => {
+    logger.error(
+      'failed',
+      new Error('bad password="my secret pass" Authorization: Bearer abc.def'),
+    );
+
+    const message = (lastEntry(errorLines)['data'] as Record<string, string>)['message'];
+    expect(message).not.toContain('secret pass');
+    expect(message).not.toContain('abc.def');
+    expect(message).toContain('Authorization: [REDACTED]');
+  });
+
   it('does not recurse forever on a circular cause', () => {
     const error = new Error('loop');
     error.cause = error;

@@ -6,17 +6,18 @@ type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
 const MAX_SANITIZE_DEPTH = 6;
 const BEARER_PATTERN = /bearer\s+[\w.~+/=-]+/gi;
+/** `key=value`, `key: value` and `"key":"value"`; a quoted value runs to its closing quote. */
 const KEY_VALUE_PATTERN =
-  /(password|token|secret|authorization)(["']?\s*[=:]\s*)["']?[^\s"',;&]+/gi;
+  /(password|token|secret|authorization)(["']?\s*[=:]\s*)(?:bearer\s+)?(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi;
 
 /** Masks tokens and credentials that end up inside free text such as error messages and stacks. */
 function redactSecrets(text: string): string {
   return text
-    .replace(BEARER_PATTERN, 'Bearer [REDACTED]')
     .replace(
       KEY_VALUE_PATTERN,
       (_match, key: string, separator: string) => `${key}${separator}[REDACTED]`,
-    );
+    )
+    .replace(BEARER_PATTERN, 'Bearer [REDACTED]');
 }
 
 /**
