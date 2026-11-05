@@ -280,6 +280,7 @@
           <app-comment-thread
             [comments]="p.comments"
             [currentUserId]="currentUserId()"
+            [cohortId]="cohortId()"
             [canDelete]="!isReadOnly()"
             [isReadOnly]="isReadOnly()"
             [isLocked]="p.status === 'LOCKED'"
@@ -727,6 +728,7 @@
                     <app-comment-thread
                       [comments]="answer.comments ?? []"
                       [currentUserId]="currentUserId()"
+                      [cohortId]="cohortId()"
                       [canDelete]="!isReadOnly()"
                       [isReadOnly]="isReadOnly()"
                       [isLocked]="p.status === 'LOCKED'"

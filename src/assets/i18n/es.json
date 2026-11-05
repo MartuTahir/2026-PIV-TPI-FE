@@ -31396,6 +31396,7 @@
         "deleted": "Comentario eliminado",
         "hidden": "Comentario oculto por moderación",
         "delete": "Eliminar comentario",
+        "actionsLabel": "Acciones del comentario",
         "composerLabel": "Tu comentario",
         "placeholder": "Escribí un comentario...",
         "submit": "Comentar",
