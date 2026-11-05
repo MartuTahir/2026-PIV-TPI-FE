@@ -12923,7 +12923,6 @@
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
-        "goldenSetCases": "Test cases",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -14722,85 +14721,6 @@
         "genericMessage": "There was a problem reading the course panel. You can try again."
       }
     },
-    "rubricTemplates": {
-      "title": "Rubric templates",
-      "subtitle": "The institutional rubrics every course starts from. A course only sees published templates.",
-      "link": "Rubric templates",
-      "version": "Version {{ version }}",
-      "nextVersion": "New version",
-      "edit": "Edit",
-      "noun": "templates",
-      "noDelete": "Published versions are kept for audit: to change one, create a new version.",
-      "loading": "Loading the templates…",
-      "loadError": "We could not load the templates",
-      "loadErrorBody": "Check your connection and try again.",
-      "retry": "Retry",
-      "empty": "There are no templates yet",
-      "emptyBody": "Create the first one: courses can start from it once you publish it.",
-      "actionsLabel": "Actions for {{ name }}",
-      "states": {
-        "DRAFT": "Draft",
-        "PUBLISHED": "Published",
-        "SUPERSEDED": "Superseded"
-      },
-      "view": {
-        "label": "Show the templates as",
-        "cards": "Cards",
-        "list": "List"
-      },
-      "create": {
-        "title": "New template",
-        "summary": "It starts as a draft with the five dimensions at 20% each, ready to complete.",
-        "name": "Template name",
-        "hint": "Teachers see it when they create the course rubric.",
-        "submit": "Create draft",
-        "creating": "Creating…",
-        "required": "Enter a name for the template.",
-        "duplicate": "A template with that name already exists. Choose another one.",
-        "invalid": "The server rejected the template. Check the name and the data, and try again."
-      },
-      "errors": {
-        "generic": "It could not be completed. Try again in a moment.",
-        "forbidden": "Only an administrator can manage the templates.",
-        "nextConflict": "Only a published template can start a new version. Reload the page.",
-        "network": "Could not connect to the server. Check your internet connection and try again."
-      },
-      "editor": {
-        "back": "Back to the templates",
-        "title": "Rubric template",
-        "intro": "There are five fixed criteria: choose each one to write what it looks at and its weight, and fill in its three levels. Weights are whole numbers and add up to exactly 100. Publishing does not change the rubrics courses already created.",
-        "levelsTitle": "Levels of the criterion",
-        "levelsIntro": "What the student does at each level and with what score. The score goes up from low to high; the example is optional.",
-        "loadError": "We could not load the template",
-        "readOnlyTitle": "This version is not editable",
-        "readOnly": "It is published or was superseded. To change it, create a new version.",
-        "staleTitle": "Someone saved before you",
-        "staleBody": "The draft changed on another device. Reload it so you do not overwrite those changes.",
-        "reload": "Reload",
-        "notDraftTitle": "It is no longer a draft",
-        "notDraft": "The template was published elsewhere. Reload to see the current version.",
-        "publishErrorTitle": "Could not publish",
-        "publishError": "The draft was saved, but publishing failed. Check the fields and try again.",
-        "saveErrorTitle": "Could not save",
-        "save": "Save draft",
-        "saving": "Saving…",
-        "publish": "Publish",
-        "publishing": "Publishing…",
-        "creatingNext": "Creating the new version…",
-        "saved": "Draft saved.",
-        "published": "Template published.",
-        "publishConfirm": {
-          "title": "Publish this template?",
-          "body": "A published version cannot be edited nor deleted. The rubrics courses create from now on use it; the ones they already created keep their copy."
-        },
-        "leave": {
-          "title": "Leave without saving the template?",
-          "message": "The changes you did not save in the draft will be lost.",
-          "stay": "Keep editing",
-          "confirm": "Leave without saving"
-        }
-      }
-    },
     "settings": {
       "title": "System settings",
       "load": {
@@ -15111,86 +15031,6 @@
         }
       },
       "createConfigButton": "Create configuration"
-    },
-    "goldenSetCases": {
-      "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
-      "title": "Test cases",
-      "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
-      "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
-      "noun": "golden sets",
-      "loading": "Loading the institutional golden set…",
-      "loadError": "We could not load the institutional golden set",
-      "loadErrorBody": "Check your connection and try again.",
-      "retry": "Retry",
-      "empty": "There is no institutional golden set yet",
-      "emptyBody": "Create the first one and load 3 to 5 cases: the institutional calibration needs it published.",
-      "actionsLabel": "Actions of {{ name }}",
-      "subtitleOf": "Version {{ version }} · {{ count }} cases",
-      "nextVersion": "New version",
-      "edit": "Edit",
-      "deleteDraft": "Delete",
-      "view": {
-        "label": "Show the golden set as",
-        "cards": "Cards",
-        "list": "List"
-      },
-      "create": {
-        "title": "New golden set",
-        "summary": "It starts as an empty draft; you load its cases afterwards.",
-        "name": "Golden set name",
-        "hint": "Teachers see it when picking a base for their course.",
-        "submit": "Create draft",
-        "creating": "Creating…",
-        "required": "Give the golden set a name.",
-        "duplicate": "There is already an institutional golden set with that name. Pick another one."
-      },
-      "delete": {
-        "title": "Delete the draft “{{ name }}”?",
-        "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
-        "confirm": "Delete",
-        "cancel": "Cancel"
-      },
-      "errors": {
-        "generic": "It could not be completed. Try again in a while.",
-        "forbidden": "Only an administrator can manage the institutional golden set.",
-        "nextConflict": "The next version could not be created: this family already has an open draft or the version changed. Reload and continue from the draft.",
-        "deleteConflict": "It cannot be deleted: it was published or a calibration used it.",
-        "stale": "The version changed elsewhere. Reload to see its state."
-      },
-      "version": {
-        "back": "Back to the institutional golden set",
-        "title": "Institutional golden set version",
-        "intro": "Sample conversations with the score of each institutional dimension. The institutional calibration compares the candidate model against these scores.",
-        "loadError": "We could not load this version",
-        "notFound": "This version no longer exists",
-        "notFoundBody": "It may have been deleted, or the link is old. Go back to the institutional golden set list.",
-        "readOnlySuperseded": "This version was superseded by a newer one and is kept for reference only.",
-        "published": "Golden set published. The institutional calibrations that used it expired: calibrate again."
-      },
-      "publish": {
-        "title": "Publish this version?",
-        "body": "A published version is not edited. The institutional calibrations that used the previous version expire and must be run again."
-      },
-      "case": {
-        "back": "Back to the version",
-        "title": "Institutional golden set case",
-        "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
-        "readOnlyBody": "This version is already published. To change a case, create the next version.",
-        "leave": {
-          "title": "Leave without saving the case?",
-          "message": "The conversation, the scores and their justifications you did not save will be lost.",
-          "stay": "Keep editing",
-          "confirm": "Leave without saving"
-        }
-      },
-      "help": {
-        "institutionalGoldenSet": {
-          "title": "Institutional golden set",
-          "step1": "They are 3 to 5 sample conversations with the score a teacher would give in the five institutional dimensions.",
-          "step2": "The institutional calibration has the candidate model score those cases and compares its scores with yours; every course can copy a published version as its base.",
-          "step3": "When a new version is published, the institutional calibrations that used the previous one expire and must be run again."
-        }
-      }
     },
     "riskLevels": {
       "GREEN": "Low risk",

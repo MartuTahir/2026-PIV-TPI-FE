@@ -12923,7 +12923,6 @@
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
-        "goldenSetCases": "Casos de teste",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Novo administrador",
@@ -14722,85 +14721,6 @@
         "genericMessage": "Ocorreu um problema ao ler o painel do curso. Você pode tentar novamente."
       }
     },
-    "rubricTemplates": {
-      "title": "Modelos de rubrica",
-      "subtitle": "As rubricas institucionais das quais cada curso parte. Um curso só vê os templates publicados.",
-      "link": "Modelos de rubrica",
-      "version": "Versão {{ version }}",
-      "nextVersion": "Nova versão",
-      "edit": "Editar",
-      "noun": "modelos",
-      "noDelete": "As versões publicadas são mantidas para auditoria: para alterar uma, crie uma nova versão.",
-      "loading": "Carregando os modelos…",
-      "loadError": "Não conseguimos carregar os templates",
-      "loadErrorBody": "Verifique sua conexão e tente novamente.",
-      "retry": "Tentar novamente",
-      "empty": "Ainda não há templates",
-      "emptyBody": "Crie a primeira: os cursos poderão partir dela quando você a publicar.",
-      "actionsLabel": "Ações de {{ name }}",
-      "states": {
-        "DRAFT": "Rascunho",
-        "PUBLISHED": "Publicado",
-        "SUPERSEDED": "Substituído"
-      },
-      "view": {
-        "label": "Ver os templates como",
-        "cards": "Cartões",
-        "list": "Lista"
-      },
-      "create": {
-        "title": "Novo modelo",
-        "summary": "Começa como rascunho com as cinco dimensões a 20% cada uma, prontas para preencher.",
-        "name": "Nome do template",
-        "hint": "Os professores veem isso ao criar a rubrica do curso.",
-        "submit": "Criar rascunho",
-        "creating": "Criando…",
-        "required": "Dê um nome ao template.",
-        "duplicate": "Já existe um template com esse nome. Escolha outro.",
-        "invalid": "O servidor rejeitou o template. Verifique o nome e os dados, e tente de novo."
-      },
-      "errors": {
-        "generic": "Não foi possível concluir. Tente novamente daqui a pouco.",
-        "forbidden": "Só um administrador pode gerenciar os templates.",
-        "nextConflict": "Só um template publicado pode lançar uma nova versão. Recarregue a página.",
-        "network": "Não foi possível conectar ao servidor. Verifique sua conexão com a Internet e tente novamente."
-      },
-      "editor": {
-        "back": "Voltar aos templates",
-        "title": "Modelo de rubrica",
-        "intro": "São cinco critérios fixos: escolha cada um para escrever o que ele observa e seu peso, e complete seus três níveis. Os pesos são inteiros e somam exatamente 100. Publicar não muda as rubricas que os cursos já criaram.",
-        "levelsTitle": "Níveis do critério",
-        "levelsIntro": "O que o estudante faz em cada nível e com que pontuação. A pontuação sobe de baixo para alto; o exemplo é opcional.",
-        "loadError": "Não conseguimos carregar o template",
-        "readOnlyTitle": "Esta versão não é editável",
-        "readOnly": "Já está publicada ou foi substituída. Para alterá-la, lance uma nova versão.",
-        "staleTitle": "Alguém salvou antes de você",
-        "staleBody": "O rascunho mudou em outro dispositivo. Recarregue-o para não sobrescrever essas mudanças.",
-        "reload": "Recarregar",
-        "notDraftTitle": "Já não é um rascunho",
-        "notDraft": "O template foi publicado em outro lugar. Recarregue para ver a versão atual.",
-        "publishErrorTitle": "Não foi possível publicar",
-        "publishError": "O rascunho foi salvo, mas a publicação falhou. Verifique os campos e tente novamente.",
-        "saveErrorTitle": "Não foi possível salvar",
-        "save": "Salvar rascunho",
-        "saving": "Salvando…",
-        "publish": "Publicar",
-        "publishing": "Publicando…",
-        "creatingNext": "Criando a nova versão…",
-        "saved": "Rascunho salvo.",
-        "published": "Modelo publicado.",
-        "publishConfirm": {
-          "title": "Publicar este modelo?",
-          "body": "Uma versão publicada não pode ser editada nem excluída. As rubricas que os cursos criarem a partir de agora a usam; as que já foram criadas mantêm sua cópia."
-        },
-        "leave": {
-          "title": "Sair sem salvar o modelo?",
-          "message": "As alterações que você não salvou no rascunho serão perdidas.",
-          "stay": "Continuar editando",
-          "confirm": "Sair sem salvar"
-        }
-      }
-    },
     "settings": {
       "title": "Configuração do sistema",
       "load": {
@@ -15111,86 +15031,6 @@
         }
       },
       "createConfigButton": "Criar configuração"
-    },
-    "goldenSetCases": {
-      "readOnlyPermission": "Seu acesso permite consultar os casos de referência, mas não criar, editar, excluir nem publicar versões.",
-      "title": "Casos de teste",
-      "subtitle": "Os casos com os quais o avaliador da plataforma é calibrado: conversas de exemplo com a nota que um docente daria nas cinco dimensões institucionais. Cada curso pode copiar uma versão publicada como base.",
-      "rule": "Publica-se com 3 a 5 casos, todos com suas cinco notas. Uma versão publicada não se edita: para alterá-la, crie a seguinte.",
-      "noun": "golden sets",
-      "loading": "Carregando o golden set institucional…",
-      "loadError": "Não conseguimos carregar o conjunto dourado institucional",
-      "loadErrorBody": "Verifique sua conexão e tente novamente.",
-      "retry": "Tentar novamente",
-      "empty": "Ainda não há um golden set institucional",
-      "emptyBody": "Crie o primeiro e carregue entre 3 e 5 casos: a calibração institucional precisa que ele esteja publicado.",
-      "actionsLabel": "Ações de {{ name }}",
-      "subtitleOf": "Versão {{ version }} · {{ count }} casos",
-      "nextVersion": "Nova versão",
-      "edit": "Editar",
-      "deleteDraft": "Excluir",
-      "view": {
-        "label": "Ver o Golden Set como",
-        "cards": "Cartões",
-        "list": "Lista"
-      },
-      "create": {
-        "title": "Novo Golden Set",
-        "summary": "Começa como rascunho vazio; depois você carrega os casos.",
-        "name": "Nome do conjunto dourado",
-        "hint": "Os docentes veem isso ao escolher uma base para o curso.",
-        "submit": "Criar rascunho",
-        "creating": "Criando…",
-        "required": "Dê um nome ao golden set.",
-        "duplicate": "Já existe um Golden Set institucional com esse nome. Escolha outro."
-      },
-      "delete": {
-        "title": "Excluir o rascunho «{{ name }}»?",
-        "body": "Seus casos serão apagados. Só é possível apagar um rascunho que nenhuma calibração usou; não pode ser desfeito.",
-        "confirm": "Excluir",
-        "cancel": "Cancelar"
-      },
-      "errors": {
-        "generic": "Não foi possível concluir. Tente novamente daqui a pouco.",
-        "forbidden": "Só um administrador pode gerenciar o golden set institucional.",
-        "nextConflict": "Não foi possível criar a próxima versão: esta família já tem um rascunho aberto ou a versão foi alterada. Recarregue e continue a partir do rascunho.",
-        "deleteConflict": "Não pode ser excluído: já foi publicado ou alguma calibração o utilizou.",
-        "stale": "A versão mudou em outro lugar. Recarregue para ver seu status."
-      },
-      "version": {
-        "back": "Voltar ao Golden Set institucional",
-        "title": "Versão do Golden Set institucional",
-        "intro": "Exemplos de conversas com a nota de cada dimensão institucional. A calibração institucional compara o modelo candidato com estas notas.",
-        "loadError": "Não foi possível carregar esta versão",
-        "notFound": "Esta versão não existe mais",
-        "notFoundBody": "Pode ser que tenha sido excluída ou que o link seja antigo. Volte à lista do golden set institucional.",
-        "readOnlySuperseded": "Esta versão foi substituída por uma mais nova e fica apenas para consulta.",
-        "published": "Golden set publicado. As calibrações institucionais que o usavam venceram: recalibre."
-      },
-      "publish": {
-        "title": "Publicar esta versão?",
-        "body": "Uma versão publicada não é editada. As calibrações institucionais que usavam a versão anterior vencem e é preciso calibrar de novo."
-      },
-      "case": {
-        "back": "Voltar para a versão",
-        "title": "Caso do golden set institucional",
-        "intro": "Carregue a conversa entre o aluno e o tutor, e a nota de referência para cada uma das cinco dimensões institucionais.",
-        "readOnlyBody": "Esta versão já está publicada. Para alterar um caso, crie a versão seguinte.",
-        "leave": {
-          "title": "Sair sem salvar o caso?",
-          "message": "A conversa, as notas e suas justificativas que você não salvou serão perdidas.",
-          "stay": "Continuar editando",
-          "confirm": "Sair sem salvar"
-        }
-      },
-      "help": {
-        "institutionalGoldenSet": {
-          "title": "Golden Set institucional",
-          "step1": "São entre 3 e 5 conversas de exemplo com a nota que um docente daria nas cinco dimensões institucionais.",
-          "step2": "A calibração institucional faz o modelo candidato corrigir esses casos e compara suas notas com as suas; cada curso pode copiar uma versão publicada como base.",
-          "step3": "Ao publicar uma nova versão, as calibrações institucionais que utilizavam a anterior expiram e devem ser recalibradas."
-        }
-      }
     },
     "riskLevels": {
       "GREEN": "Risco baixo",
