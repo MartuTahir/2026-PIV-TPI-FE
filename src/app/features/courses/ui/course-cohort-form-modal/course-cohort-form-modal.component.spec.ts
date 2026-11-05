@@ -381,6 +381,19 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.inheritProfessors()).toBe(true);
   });
 
+  it('picks the only subject once, and a subject the user cleared stays cleared', () => {
+    fixture.componentRef.setInput('courseBases', [MOCK_COURSE_BASES[0]]);
+    fixture.detectChanges();
+    expect(component.courseBaseId()).toBe(MOCK_COURSE_BASES[0].id);
+
+    component.courseBaseId.set('');
+    // The form reads its inputs again (a new list from the page, say).
+    fixture.componentRef.setInput('courseBases', [{ ...MOCK_COURSE_BASES[0] }]);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe('');
+  });
+
   it('lists the course bases in alphabetical order', () => {
     fixture.componentRef.setInput('courseBases', [
       ...MOCK_COURSE_BASES,

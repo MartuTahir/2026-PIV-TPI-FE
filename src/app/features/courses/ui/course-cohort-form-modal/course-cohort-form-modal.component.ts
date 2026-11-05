@@ -1975,6 +1975,8 @@ export class CourseCohortFormModalComponent {
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
   private autoAssignedProfessor = false;
+  /** The only subject there is was already picked for the user. */
+  private soleSubjectPicked = false;
   private scheduleDefaultsApplied = false;
   readonly inheritSettings = signal(true);
   readonly settingsInheritanceMode = signal<'ALL' | 'CUSTOM'>('ALL');
@@ -2691,7 +2693,13 @@ export class CourseCohortFormModalComponent {
         const initialId = this.initialCourseBaseId();
         if (initialId) {
           this.courseBaseId.set(initialId);
-        } else if (this.courseBases().length === 1 && !this.courseBaseId()) {
+        } else if (
+          !this.soleSubjectPicked &&
+          this.courseBases().length === 1 &&
+          !untracked(this.courseBaseId)
+        ) {
+          // Picked for the user once: a subject they cleared afterwards stays cleared.
+          this.soleSubjectPicked = true;
           this.courseBaseId.set(this.courseBases()[0].id);
         }
 
