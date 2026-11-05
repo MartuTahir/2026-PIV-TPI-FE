@@ -346,7 +346,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-date-field
                 [label]="'courses.settingsForm.enrollmentDeadline' | t"
                 [error]="enrollmentDatesError()"
-                [min]="enrollmentStartDate()"
+                [min]="enrollmentDeadlineMin()"
                 [disabled]="locked()"
                 [(value)]="enrollmentDeadline"
               />
@@ -711,7 +711,29 @@ export class CohortSettingsFormComponent {
     if (end && this.endDate() && end > this.endDate()) {
       return this.i18n.t('courses.cohortForm.errors.deadlineAfterEnd');
     }
+    if (this.deadlineMovedToPast()) {
+      return this.i18n.t('courses.cohortForm.errors.deadlineInPast');
+    }
     return '';
+  });
+
+  /**
+   * A new enrollment deadline can't be a day that already passed. A saved deadline that has
+   * already passed stays valid untouched, so the rest of the settings of a course whose
+   * enrollment closed can still be saved.
+   */
+  private readonly deadlineMovedToPast = computed(() => {
+    const end = this.enrollmentDeadline();
+    return (
+      Boolean(end) && end !== this.settings().enrollmentDeadline && end < toLocalIsoDate(new Date())
+    );
+  });
+
+  /** Earliest day the deadline picker offers: today or the enrollment opening, whichever is later. */
+  readonly enrollmentDeadlineMin = computed(() => {
+    const today = toLocalIsoDate(new Date());
+    const start = this.enrollmentStartDate();
+    return start && start > today ? start : today;
   });
 
   /** Student limit typed by the user: null when empty, NaN when it is not a valid number. */

@@ -17931,7 +17931,8 @@
         "dateFormat": "Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.",
         "maxStudents": "El cupo debe ser un número entero mayor a 0.",
         "deadlineBeforeOpen": "El cierre de la inscripción no puede ser anterior a su apertura.",
-        "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada."
+        "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada.",
+        "deadlineInPast": "El cierre de la inscripción no puede ser una fecha que ya pasó."
       },
       "courseNameHint": "Si lo dejás vacío, se usa {{ name }}.",
       "longDescription": "Descripción larga (opcional)",

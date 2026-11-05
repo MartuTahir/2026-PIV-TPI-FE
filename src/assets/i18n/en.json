@@ -17931,7 +17931,8 @@
         "dateFormat": "Enter the date as dd/mm/yyyy, for example 15/03/2027.",
         "maxStudents": "Capacity must be a whole number greater than 0.",
         "deadlineBeforeOpen": "Enrollment can't close before it opens.",
-        "deadlineAfterEnd": "Enrollment has to close before the course ends."
+        "deadlineAfterEnd": "Enrollment has to close before the course ends.",
+        "deadlineInPast": "Enrollment can't close on a date that has already passed."
       },
       "courseNameHint": "If you leave it empty, {{ name }} is used.",
       "longDescription": "Long description (optional)",
