@@ -15178,6 +15178,7 @@
         "adminsCount": "Total de administradores",
         "stickinessRatio": "Tasa de Adopción Diaria (DAU/MAU)",
         "signupsChart": "Nuevos Usuarios Registrados por Mes",
+        "signupsCaption": "Cantidad de usuarios registrados por mes",
         "activityWindowChart": "Actividad de Usuarios (24h / 7d / 30d)",
         "active24hLabel": "Últimas 24 horas",
         "active7dLabel": "Últimos 7 días",

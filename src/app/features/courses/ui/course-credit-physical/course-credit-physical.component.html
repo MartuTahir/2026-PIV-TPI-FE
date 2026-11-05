@@ -20,13 +20,12 @@
   }
   @if (breakdown() === 'periods' && chart().length) {
     <div class="chart-frame">
-      <app-dashboard-accessible-chart
-        chartType="bar"
-        allowLine
-        valueAxis
+      <generic-chart
+        type="bar"
         [height]="240"
-        [chartData]="chart()"
+        [data]="chart()"
         [caption]="'courseAiCredits.physical.chart' | t"
+        [valueAxis]="true"
       />
     </div>
     <p>{{ 'courseAiCredits.physical.chartHint' | t }}</p>

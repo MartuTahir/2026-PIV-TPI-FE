@@ -15191,6 +15191,7 @@
         "gestorsCount": "Total de gestores",
         "professorsCount": "Total de docentes",
         "signupsChart": "Novos usuários registrados por mês",
+        "signupsCaption": "Quantidade de usuários registrados por mês",
         "stickinessRatio": "Taxa de adoção diária (DAU/MAU)",
         "studentsCount": "Total de estudantes"
       },

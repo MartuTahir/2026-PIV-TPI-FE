@@ -782,6 +782,9 @@ describe('AdminDashboardsPageComponent', () => {
         .find(chart => chart.type() === 'line');
       expect(line?.valueAxis()).toBe(true);
       expect(line?.data()).toEqual([{ label: '2026-10', value: 17 }]);
+      // Its accessible name describes the signups, not the roles chart that shares the tab
+      expect(line?.caption()).toBe(i18n.t('admin.dashboards.users.signupsCaption'));
+      expect(line?.caption()).not.toBe(i18n.t('admin.dashboards.users.caption'));
     });
 
     it('userActivityWindowChartPoints_populatesOnlyPositiveValues', () => {
