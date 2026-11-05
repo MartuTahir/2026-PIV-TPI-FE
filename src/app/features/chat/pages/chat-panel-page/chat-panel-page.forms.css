@@ -27,7 +27,6 @@
   background: var(--tpi-surface);
   border: none;
   border-bottom: 1px solid var(--tpi-border);
-  outline: none;
   transition: border-color 120ms ease;
 }
 
@@ -58,7 +57,6 @@
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control);
-  outline: none;
   transition: border-color 120ms ease;
 }
 
@@ -188,20 +186,6 @@
 
 .difusion-message-body {
   color: var(--tpi-text);
-}
-
-.difusion-pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.difusion-pager-next {
-  transform: rotate(180deg);
 }
 
 .difusion-rail {

@@ -29,6 +29,7 @@ import { type Observable, Subscription, catchError, firstValueFrom, of, throwErr
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
+import { nearestVisibleBlocker } from '../../data-access/roadmap/fog-blocker';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
@@ -51,6 +52,7 @@ import {
   zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
 import type { PortalState } from '../../engine/zone-portal';
+import type { TowerMarkState } from '../../engine/tower-state-marks';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
@@ -114,7 +116,6 @@ import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challe
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
-import { RecoveryChallengePicker } from '../../data-access/recovery/recovery-challenge.picker';
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   NodeFeedbackService,
@@ -306,8 +307,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private port = inject(RoadmapDataPort);
   private readonly visits = inject(VisitService);
-  /** Rotates the challenge of a recovery node: the same one cannot be passed twice. */
-  private readonly recoveryPicker = inject(RecoveryChallengePicker);
   /** Vidas que un intento abierto retiene: el contador muestra current, el gate usa free. */
   private readonly reservedLives = inject(ReservedLivesService);
   private route = inject(ActivatedRoute);
@@ -1018,13 +1017,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const missingByNode = new Map(
       (this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node.missing] as const),
     );
+    const previousOf = (nodeId: string): string | undefined =>
+      firstMissingNodeId(missingByNode.get(nodeId)) ??
+      this.prerequisiteIdsByNode()
+        .get(nodeId)
+        ?.find(id => !done.has(id));
     for (const entry of this.unitEntries()) {
       if (this.isOpenNode(entry.id)) continue;
-      const blockerId =
-        firstMissingNodeId(missingByNode.get(entry.id)) ??
-        this.prerequisiteIdsByNode()
-          .get(entry.id)
-          ?.find(id => !done.has(id));
+      // The requirement right behind the node can be locked itself, and a locked node has no
+      // name for the student: the one to name is the first the student can see along the chain.
+      const blockerId = nearestVisibleBlocker(
+        previousOf(entry.id),
+        id => names.has(id),
+        previousOf,
+      );
       result.set(entry.id, {
         blockerId,
         blockerName: blockerId ? names.get(blockerId) : undefined,
@@ -1047,6 +1053,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.unitLocked() &&
       this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
   );
+  /** Lives the student can put in play now, or null while the progress is not known. */
+  protected readonly freeLives = computed(() => {
+    const progress = this.store.progress();
+    return progress ? freeLivesOf(progress) : null;
+  });
   /**
    * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
    * for the node list. Null when the student can enter it, or for a teacher preview.
@@ -1411,6 +1422,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const states = this.portalStates();
       if (this.loading()) return;
       untracked(() => this.world3d.setPortalStates?.(states));
+    });
+    // The result of each node shows on it: a dashed line, a flag and a symbol that tell passed from failed
+    // (towers), tell an attempt waiting for its correction apart, and read from unread (content),
+    // without walking up to it. Untouched nodes have no mark.
+    effect(() => {
+      const states = new Map<string, TowerMarkState>();
+      for (const id of this.visitedIds()) states.set(id, 'passed');
+      for (const id of this.towerIds()) {
+        const state = this.towerDisplayState(id);
+        if (state === 'passed' || state === 'failed' || state === 'pending') states.set(id, state);
+      }
+      if (this.loading()) return;
+      untracked(() => this.world3d.setNodeStates?.(states));
     });
     effect(() => {
       const hovered = this.hoveredNode();
@@ -2077,7 +2101,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * boundary (HU-64), which is system bookkeeping and never a node the student completes.
    */
   private readonly worldConnections = computed(() =>
-    drawableConnections(this.store.sections(), this.store.connections()),
+    drawableConnections(this.store.sections(), this.store.connections(), this.isStudentSession()),
   );
 
   /**
@@ -2438,10 +2462,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.challengeAttempts.open({
         courseId,
         nodeId: t.moduleId,
-        challengeId: this.challengeOf(t.moduleId, activity, nodeType),
+        challengeId: activity.challengeId!,
         nodeType,
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
+        // The world is the origin: the attempt offers the way back here and not to the course list.
+        returnUrl: this.router.url,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
         ...(activity.allowedItemEffects ? { allowedItemEffects: activity.allowedItemEffects } : {}),
         entering,
@@ -2464,31 +2490,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /**
-   * Challenge the attempt opens. A recovery node rotates over the challenges the roadmap already
-   * links: the one it stores was already passed (that is why the node is being played again) and
-   * the Motor refuses a second attempt on the same challenge.
-   * @param nodeId recovery node opening the attempt
-   * @param activity its roadmap activity, with the policy that decides whether it rotates
-   * @param nodeType modality the attempt opens with
-   * @returns the challenge to open; the node's own when the roadmap links none of that modality
-   */
-  private challengeOf(
-    nodeId: string,
-    activity: Activity,
-    nodeType: 'theoretical-challenge' | 'practical-challenge',
-  ): string {
-    const own = activity.challengeId!;
-    if (activity.livesPolicy !== 'RECOVERY') return own;
-    const picked = this.recoveryPicker.pick({
-      studentId: this.auth.currentUser()?.id ?? '',
-      courseId: this.aid(),
-      nodeId,
-      nodeType,
-      sections: this.store.sections(),
-      completedNodeIds: new Set(this.store.completedNodeIds()),
-    });
-    return picked ?? own;
+  /** Why the node cannot start right now for lack of lives, in words; empty when it can. */
+  protected livesRefusalOf(moduleId: string): string {
+    const activity = this.activityOf(moduleId);
+    const free = this.freeLives();
+    if (!activity || free === null) return '';
+    if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
+      return '';
+    if (activity.livesPolicy === 'LLM') return '';
+    if (activity.livesPolicy === 'RECOVERY') {
+      return free > 0 ? this.i18n.t('roadmapLabels.blockReason.lives_available') : '';
+    }
+    return free <= 0 ? this.i18n.t('roadmapLabels.blockReason.no_lives') : '';
+  }
+
+  /** Whether the node can start right now with the lives the student has. */
+  protected canOpenWithLives(moduleId: string): boolean {
+    return !this.livesRefusalOf(moduleId);
   }
 
   openChallenge(t: ModulePlaced): void {
@@ -2499,6 +2517,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
+      return;
+    }
+    // The same lives rule the gate applies: a normal challenge needs a free life, a recovery
+    // challenge is offered only without one, and an exam always starts.
+    const refusal = this.livesRefusalOf(t.moduleId);
+    if (refusal) {
+      this.showToast(refusal);
       return;
     }
     const activity = this.activityOf(t.moduleId);
@@ -3021,7 +3046,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         section:
           path.length === 1
             ? this.worldUnitOf(section, exact.connections)
-            : worldZoneOf(section, path.slice(0, -1), { connections: exact.connections }),
+            : worldZoneOf(section, path.slice(0, -1), {
+                connections: exact.connections,
+                hideUnavailable: this.isStudentSession(),
+              }),
       };
     }
     // Opening another unit instead (by its number, an id prefix or the first one) would show the
@@ -3035,7 +3063,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
     const portals = zonePortalsOf(section);
-    return { ...worldSectionOf(section, { connections }), ...(portals.length ? { portals } : {}) };
+    const world = worldSectionOf(section, {
+      connections,
+      hideUnavailable: this.isStudentSession(),
+    });
+    return { ...world, ...(portals.length ? { portals } : {}) };
   }
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */

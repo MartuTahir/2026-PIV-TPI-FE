@@ -24,17 +24,19 @@
       <div class="thread-error-container">
         <generic-callout tone="danger" role="alert" [title]="loadErrorKey() + '.title' | t">
           <p>{{ loadErrorKey() + '.description' | t }}</p>
-          <div class="retry-action">
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="loadThread()"
-            >
-              <span>{{ 'community.errorState.retry' | t }}</span>
-            </button>
-          </div>
+          @if (canRetryLoad()) {
+            <div class="retry-action">
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadThread()"
+              >
+                <span>{{ 'community.errorState.retry' | t }}</span>
+              </button>
+            </div>
+          }
         </generic-callout>
       </div>
     } @else {
@@ -108,9 +110,17 @@
                   </generic-tooltip>
 
                   <div class="badges-row">
-                    <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
-                      {{ 'community.thread.status.' + p.status | t }}
-                    </generic-badge>
+                    @if (isResolution()) {
+                      <generic-badge class="resolution-badge" tone="gold" size="sm">
+                        <generic-icon name="trophy" [size]="12" aria-hidden="true" />
+                        <span>{{ 'community.feed.card.resolution' | t }}</span>
+                      </generic-badge>
+                    }
+                    @if (showStatusBadge()) {
+                      <generic-badge [tone]="statusBadgeTone(displayStatus()!)" size="sm">
+                        {{ 'community.thread.status.' + displayStatus() | t }}
+                      </generic-badge>
+                    }
 
                     @if (p.isFeatured) {
                       <generic-badge tone="gold" size="sm">
@@ -278,6 +288,7 @@
           <app-comment-thread
             [comments]="p.comments"
             [currentUserId]="currentUserId()"
+            [cohortId]="cohortId()"
             [canDelete]="!isReadOnly()"
             [isReadOnly]="isReadOnly()"
             [isLocked]="p.status === 'LOCKED'"
@@ -413,7 +424,6 @@
                 (click)="onSubmitAnswer()"
               >
                 @if (isSubmitting()) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
                   <span>{{ 'community.thread.submitting' | t }}</span>
                 } @else {
                   <span>{{ 'community.thread.submitAnswer' | t }}</span>
@@ -499,6 +509,29 @@
                             }
                           </div>
                         </div>
+
+                        @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
+                          <div class="answer-header-actions">
+                            @if (canReport(answer.authorUserId) && !answer.isHidden) {
+                              <app-community-report-button
+                                [cohortId]="cohortId()"
+                                targetType="ANSWER"
+                                [targetId]="answer.id"
+                                [author]="answer.author.displayName ?? null"
+                              />
+                            }
+                            @if (getAnswerMenuItems(answer).length > 0) {
+                              <generic-dropdown
+                                [id]="'answer-actions-dropdown-' + answer.id"
+                                align="right"
+                                [iconOnly]="true"
+                                [label]="'community.thread.actions.answerLabel' | t"
+                                [items]="getAnswerMenuItems(answer)"
+                                (itemSelect)="onAnswerMenuSelect(answer, $event)"
+                              />
+                            }
+                          </div>
+                        }
                       </header>
                     }
 
@@ -583,7 +616,6 @@
                               (click)="submitEditAnswer()"
                             >
                               @if (isUpdatingAnswer()) {
-                                <generic-spinner [label]="'kit.loading' | t" size="sm" />
                                 <span>{{ 'community.thread.edit.saving' | t }}</span>
                               } @else {
                                 <span>{{ 'community.thread.edit.save' | t }}</span>
@@ -696,30 +728,13 @@
                             </span>
                           </button>
                         }
-                        @if (canReport(answer.authorUserId) && !answer.isHidden) {
-                          <app-community-report-button
-                            [cohortId]="cohortId()"
-                            targetType="ANSWER"
-                            [targetId]="answer.id"
-                            [author]="answer.author.displayName ?? null"
-                          />
-                        }
-                        @if (getAnswerMenuItems(answer).length > 0) {
-                          <generic-dropdown
-                            [id]="'answer-actions-dropdown-' + answer.id"
-                            align="right"
-                            [iconOnly]="true"
-                            [label]="'community.thread.actions.answerLabel' | t"
-                            [items]="getAnswerMenuItems(answer)"
-                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
-                          />
-                        }
                       </div>
                     </footer>
 
                     <app-comment-thread
                       [comments]="answer.comments ?? []"
                       [currentUserId]="currentUserId()"
+                      [cohortId]="cohortId()"
                       [canDelete]="!isReadOnly()"
                       [isReadOnly]="isReadOnly()"
                       [isLocked]="p.status === 'LOCKED'"
@@ -754,7 +769,6 @@
                 (click)="onLoadMoreAnswers()"
               >
                 @if (isLoadingMore()) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
                   <span>{{ 'community.thread.loadingMore' | t }}</span>
                 } @else {
                   <span>{{ 'community.thread.loadMore' | t }}</span>
@@ -779,7 +793,7 @@
     />
 
     <generic-confirm-modal
-      [open]="confirmLeave()"
+      [(open)]="confirmLeave"
       [title]="'community.thread.leaveConfirm.title' | t"
       [message]="'community.thread.leaveConfirm.message' | t"
       [confirmLabel]="'community.thread.leaveConfirm.confirm' | t"

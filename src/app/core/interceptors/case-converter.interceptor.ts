@@ -11,10 +11,20 @@ import { camelToSnake, snakeToCamel, transformKeys } from '../utils/case-convert
 /**
  * Dynamic map keys defined by the backend that must keep their literal identifier:
  * cohort parameters (e.g. PAR-03) and the PAR-01 difficulty map (`very_hard` must not
- * become `veryHard`, since the backend stores and validates the opaque key).
+ * become `veryHard`, since the backend stores and validates the opaque key), and the course
+ * import maps keyed by the document's own refs (`section_ids`, `material_ids`), where `a_b` and
+ * `aB` are different refs.
  */
 const preserveCohortParameterKeys = {
-  preserveChildKeysFor: ['parameters', 'difficulty_options', 'difficultyOptions'],
+  preserveChildKeysFor: [
+    'parameters',
+    'difficulty_options',
+    'difficultyOptions',
+    'section_ids',
+    'sectionIds',
+    'material_ids',
+    'materialIds',
+  ],
 } as const;
 
 /**

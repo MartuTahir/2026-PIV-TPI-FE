@@ -92,20 +92,13 @@ describe('QuizBankPanelComponent', () => {
     expect(create).toHaveBeenCalledOnce();
   });
 
-  it('opens the form of a category and sends its trimmed name', () => {
-    const createCategory = vi.fn();
-    panel.createCategory.subscribe(createCategory);
-    expect(element.querySelector('.category-form')).toBeNull();
+  it('asks to open the panel of the categories, where they are created', () => {
+    const manageCategories = vi.fn();
+    panel.manageCategories.subscribe(manageCategories);
 
     buttonByText('Crear categoría')?.click();
-    fixture.detectChanges();
-    expect(element.querySelector('.category-form')).not.toBeNull();
 
-    panel.categoryName.set('  Signals  ');
-    fixture.detectChanges();
-    buttonByText('Agregar')?.click();
-
-    expect(createCategory).toHaveBeenCalledWith('Signals');
+    expect(manageCategories).toHaveBeenCalledOnce();
   });
 
   it('shows the questions being created and the one that failed', () => {
@@ -272,6 +265,26 @@ describe('QuizBankPanelComponent', () => {
     categorySelect.value.set('7');
 
     expect(categoryChange).toHaveBeenCalledWith('7');
+  });
+
+  it('HU110 - shows the subcategory filter only when the category chosen has subcategories', () => {
+    const subcategoryChange = vi.fn();
+    panel.subcategoryChange.subscribe(subcategoryChange);
+    expect(fixture.debugElement.queryAll(By.directive(GenericSelect)).length).toBe(2);
+
+    set('subcategoryOptions', [
+      { value: 'ALL', label: 'Todas las subcategorías' },
+      { value: '8', label: 'Teoría' },
+    ]);
+    set('subcategoryValue', 'ALL');
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+
+    expect(selects.length).toBe(3);
+    const subcategorySelect = selects[2].componentInstance as GenericSelect;
+    expect(subcategorySelect.label()).toBe('Subcategoría');
+    subcategorySelect.value.set('8');
+
+    expect(subcategoryChange).toHaveBeenCalledWith('8');
   });
 
   it('shows the icon of the type in each row and no text of categories', () => {

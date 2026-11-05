@@ -29,7 +29,7 @@
             <span class="visually-hidden">{{ 'unitNodeList.next' | t }}</span>
           </generic-tooltip>
         }
-        @if (row.action; as action) {
+        @if (row.locate ?? row.action; as action) {
           <generic-tooltip [text]="'nodeMenu.go' | t">
             <a
               genericIconButton

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -75,6 +76,13 @@ export class DashboardAccessibleChartComponent {
 
   /** Fixed chart height in pixels; the kit keeps its aspect ratio when omitted. */
   readonly height = input<number | undefined>(undefined);
+
+  /**
+   * Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart.
+   * Use it on a line: the kit draws the value labels only on bars, so the axis is what shows the
+   * values of a line.
+   */
+  readonly valueAxis = input(false, { transform: booleanAttribute });
 
   /** Optional table alternative with matching columns and rows. */
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);

@@ -50,6 +50,8 @@ interface World3dInternals {
   walk: Set<string>;
   roadKeys: Set<string>;
   zombieOwned: Set<{ dispose: () => void }>;
+  professorNpcs: unknown[];
+  professorGen: number;
   avatarModular: { resetCaches: () => void };
   stopPirateSeas: () => void;
   resetJapanState: () => void;
@@ -223,6 +225,8 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.walk = new Set();
       internals.roadKeys = new Set();
       internals.zombieOwned = new Set();
+      internals.professorNpcs = [];
+      internals.professorGen = 0;
       internals.avatarModular = { resetCaches: noop };
       internals.stopPirateSeas = noop;
       internals.resetJapanState = noop;

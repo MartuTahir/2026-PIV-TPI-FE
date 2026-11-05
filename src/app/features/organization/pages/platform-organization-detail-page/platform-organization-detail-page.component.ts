@@ -22,6 +22,7 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
+  GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
@@ -74,6 +75,7 @@ const DOMAINS_MAX_COUNT = 100;
     GenericInput,
     GenericConfirmModal,
     GenericSkeleton,
+    GenericSwitch,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
     LocalDateTimePipe,
@@ -127,6 +129,16 @@ export class PlatformOrganizationDetailPageComponent {
   /** Default accent as `#rrggbb`, or `null` to use the theme's own. */
   readonly primaryColor = this.draftOf<string | null>(
     organization => organization?.primaryColor ?? null,
+  );
+  /** Saved Git link requirement; users-service keeps it apart from the organization record. */
+  protected readonly gitLink = this.organizations.gitLinkRequired(() => this.organizationId());
+  /** Draft of the Git link requirement; follows the saved value until the person edits it. */
+  readonly gitLinkRequired = linkedSignal<{ gitLinkRequired: boolean } | undefined, boolean | null>(
+    {
+      source: () => this.gitLink.value(),
+      computation: (saved, previous) =>
+        previous && this.editing() ? previous.value : (saved?.gitLinkRequired ?? null),
+    },
   );
   readonly allowedEmailDomains = this.draftOf(organization => [
     ...(organization?.allowedEmailDomains ?? []),
@@ -195,6 +207,10 @@ export class PlatformOrganizationDetailPageComponent {
       this.primaryColor() !== (organization?.primaryColor ?? null)
     );
   });
+  protected readonly gitLinkChanged = computed(() => {
+    const saved = this.gitLink.value()?.gitLinkRequired;
+    return saved !== undefined && this.gitLinkRequired() !== saved;
+  });
   protected readonly domainsChanged = computed(() => {
     const saved = this.organization.value()?.allowedEmailDomains ?? [];
     const current = this.allowedEmailDomains();
@@ -253,6 +269,7 @@ export class PlatformOrganizationDetailPageComponent {
     this.displayName.set(organization?.displayName ?? '');
     this.primaryColor.set(organization?.primaryColor ?? null);
     this.allowedEmailDomains.set([...(organization?.allowedEmailDomains ?? [])]);
+    this.gitLinkRequired.set(this.gitLink.value()?.gitLinkRequired ?? null);
     this.allowedDomainDraft.set('');
     this.allowedDomainDraftError.set(null);
     this.brandServerFields.set([]);
@@ -402,6 +419,10 @@ export class PlatformOrganizationDetailPageComponent {
         }),
       );
     }
+    const gitLinkRequired = this.gitLinkRequired();
+    if (this.canEditBrand() && this.gitLinkChanged() && gitLinkRequired !== null) {
+      requests.push(this.organizations.updateGitLinkRequired(id, gitLinkRequired));
+    }
     if (this.canManageDomains() && this.domainsChanged()) {
       requests.push(
         this.organizations.updateAllowedEmailDomains(id, {
@@ -423,6 +444,7 @@ export class PlatformOrganizationDetailPageComponent {
           this.editing.set(false);
           this.toast.success(this.i18n.t('organization.platform.detail.saved'));
           this.organization.reload();
+          this.gitLink.reload();
         },
         error: (error: unknown) => {
           this.saving.set(false);
@@ -430,6 +452,7 @@ export class PlatformOrganizationDetailPageComponent {
           this.brandServerFields.set(fields);
           this.toast.error(this.i18n.t(this.saveErrorKey(error)));
           this.organization.reload();
+          this.gitLink.reload();
         },
       });
   }

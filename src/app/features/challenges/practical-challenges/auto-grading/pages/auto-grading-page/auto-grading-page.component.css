@@ -22,12 +22,6 @@
   width: 100%;
 }
 
-.auto-grading-page-loading-text {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .auto-grading-skeleton {
   display: flex;
   flex-direction: column;

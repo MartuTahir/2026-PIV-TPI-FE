@@ -21,6 +21,7 @@ import {
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
+  NodeRules,
   Roadmap,
   RuleGroup,
   Section,
@@ -1377,6 +1378,74 @@ describe('RoadmapStore', () => {
     expect(node?.available).toBe(false);
   });
 
+  describe('turnOff', () => {
+    it('rewrites flat and grouped requirers as tree bodies before turning the node off', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second, third, fourth] = store.sections()[0].activities;
+      const grouped: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] },
+        ],
+      };
+      store.saveRules(fourth.id, {
+        mode: 'AND',
+        prerequisiteIds: [first.id, second.id, third.id],
+        rule: grouped,
+      });
+      expect(store.requirersOf(first.id).map(node => node.id)).toEqual([second.id, fourth.id]);
+      const order: string[] = [];
+      const saveTree = port.updateRuleTree.bind(port);
+      const tree = vi.spyOn(port, 'updateRuleTree').mockImplementation((...args) => {
+        order.push(args[1]);
+        return saveTree(...args);
+      });
+      const flat = vi.spyOn(port, 'updateRules');
+      const saveAvailability = port.updateAvailability.bind(port);
+      const availability = vi.spyOn(port, 'updateAvailability').mockImplementation((...args) => {
+        order.push('availability');
+        return saveAvailability(...args);
+      });
+      const onOk = vi.fn();
+
+      store.turnOff(first.id, onOk);
+
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, {
+        op: 'AND',
+        operands: [],
+      });
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, {
+        op: 'AND',
+        operands: [{ op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] }],
+      });
+      expect(flat).not.toHaveBeenCalled();
+      expect(order).toEqual([second.id, fourth.id, 'availability']);
+      expect(availability).toHaveBeenCalledWith(COURSE_SEED_ID, first.id, false);
+      expect(onOk).toHaveBeenCalledOnce();
+    });
+
+    it('waits for the rule write and keeps the node on when a write fails', () => {
+      store.open(COURSE_SEED_ID);
+      const [first] = store.sections()[0].activities;
+      const ruleWrite = new Subject<NodeRules>();
+      vi.spyOn(port, 'updateRuleTree').mockReturnValue(ruleWrite);
+      const availability = vi.spyOn(port, 'updateAvailability');
+      const reload = vi.spyOn(store, 'reload');
+      const failed = vi.fn();
+
+      store.turnOff(first.id, vi.fn(), failed);
+      expect(availability).not.toHaveBeenCalled();
+
+      ruleWrite.error(new Error('rules down'));
+
+      expect(availability).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+      expect(failed).toHaveBeenCalledOnce();
+      expect(store.sections()[0].activities[0].available ?? true).toBe(true);
+    });
+  });
+
   it('updateAiUsage saves the AI flag of the node, reloads and calls onOk', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
@@ -2141,6 +2210,39 @@ describe('RoadmapStore', () => {
       expect(order.filter(step => step === 'rules').length).toBeGreaterThan(0);
       expect(order.at(-1)).toBe('node');
       expect(onOk).toHaveBeenCalledOnce();
+    });
+
+    it('writes no rules when the node has none and nothing requires it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      let addedId = '';
+      store.addActivity(
+        section.id,
+        {
+          name: 'Nodo suelto',
+          type: 'theoretical-challenge',
+          isMandatory: true,
+          challengeId: 'challenge-1',
+        },
+        () => undefined,
+        { onCreated: id => (addedId = id) },
+      );
+      const added = store.sectionById(section.id)?.activities.find(node => node.id === addedId);
+      if (!added) throw new Error('the node was not created');
+      const rules = vi.spyOn(port, 'updateRuleTree');
+
+      store.editActivity(section.id, addedId, {
+        name: added.name,
+        type: 'theoretical-challenge',
+        isMandatory: added.isMandatory,
+        challengeId: 'challenge-1',
+        livesPolicy: 'RECOVERY',
+      });
+
+      expect(rules).not.toHaveBeenCalled();
+      expect(
+        store.sectionById(section.id)?.activities.find(node => node.id === addedId)?.livesPolicy,
+      ).toBe('RECOVERY');
     });
   });
 

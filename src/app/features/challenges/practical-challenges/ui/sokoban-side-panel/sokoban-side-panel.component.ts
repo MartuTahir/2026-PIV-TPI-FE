@@ -1,9 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericIconName, GenericProgress } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
-import { SokobanAttemptState, SokobanGate } from '../../data-access/sokoban.models';
+import {
+  SokobanAttemptState,
+  SokobanDirection,
+  SokobanGate,
+} from '../../data-access/sokoban.models';
+
+/** A button of the touch pad: the direction it moves and the arrow it shows. */
+interface PadButton {
+  readonly direction: SokobanDirection;
+  readonly icon: GenericIconName;
+}
+
+/** The touch pad, in reading order of its cross: up, left, right, down. */
+const PAD_BUTTONS: readonly PadButton[] = [
+  { direction: 'up', icon: 'arrow-up' },
+  { direction: 'left', icon: 'arrow-left' },
+  { direction: 'right', icon: 'arrow-right' },
+  { direction: 'down', icon: 'arrow-down' },
+];
 
 /** A gate of the list with its resolved flag already worked out. */
 interface PanelGate {
@@ -36,6 +54,13 @@ export class SokobanSidePanelComponent {
   readonly busy = input(false);
   /** The student asked to restart the level. */
   readonly resetRequested = output<void>();
+  /**
+   * The student pressed a direction of the touch pad. The pad only shows on touch screens, where
+   * there are no arrow keys; the page moves the player as it does for the keyboard.
+   */
+  readonly moveRequested = output<SokobanDirection>();
+
+  readonly padButtons = PAD_BUTTONS;
 
   readonly items = computed<readonly PanelGate[]>(() => {
     const unlocked = new Set(this.state().unlockedGateIds);

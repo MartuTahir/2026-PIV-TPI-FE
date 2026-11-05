@@ -121,4 +121,36 @@ describe('CohortMaterialCreatePageComponent', () => {
     const callout = host.querySelector('generic-callout[tone="danger"]');
     expect(callout).not.toBeNull();
   });
+
+  describe('in a section («Añadir contenido» of a section)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('sectionId', 'section-7');
+      fixture.componentRef.setInput('returnUrl', '/courses/cohort-123/general/sections/section-7');
+      fixture.detectChanges();
+    });
+
+    it('publishes the material in the section and goes back to it', () => {
+      const file = new File(['content'], 'guia.pdf', { type: 'application/pdf' });
+      component.publishFile(file);
+
+      expect(contentService.publish).toHaveBeenCalledWith(
+        'cohort-123',
+        { type: 'FILE', title: 'guia.pdf', file },
+        'section-7',
+      );
+      expect(router.navigateByUrl).toHaveBeenCalledWith(
+        '/courses/cohort-123/general/sections/section-7',
+      );
+    });
+
+    it('does not show the roadmap draft notice unless a node draft waits for it', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
+
+      fixture.componentRef.setInput('nodeDraft', true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-callout[tone="info"]')).not.toBeNull();
+    });
+  });
 });
