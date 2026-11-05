@@ -23346,6 +23346,7 @@
       "private": "Only you see it: the student does not see this suggestion.",
       "requested": "The AI suggestion is still being prepared.",
       "unavailable": "The AI could not grade this answer. Grade it by hand.",
+      "aiFailedTerms": "The AI could not grade this answer. This suggestion is by key terms: check it before entering the grade.",
       "noMaterial": "No material to suggest from: grade it by hand.",
       "review": "The AI could not decide: review it yourself.",
       "suspectTitle": "Suspicious answer",

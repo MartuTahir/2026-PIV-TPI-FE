@@ -23346,6 +23346,7 @@
       "private": "Solo la ves vos: el alumno no ve esta sugerencia.",
       "requested": "La sugerencia de la IA todavía se está preparando.",
       "unavailable": "La IA no pudo corregir esta respuesta. Corregila a mano.",
+      "aiFailedTerms": "La IA no pudo corregir esta respuesta. Esta sugerencia es por términos clave: revisala antes de poner la nota.",
       "noMaterial": "Sin material para sugerir: corregila a mano.",
       "review": "La IA no pudo decidir: revisala vos.",
       "suspectTitle": "Respuesta sospechosa",
