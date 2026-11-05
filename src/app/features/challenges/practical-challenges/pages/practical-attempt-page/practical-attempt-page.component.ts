@@ -132,6 +132,7 @@ const problemSlug = (error: unknown): string | undefined =>
     ) {
       <app-attempt-entry
         [attemptId]="realAttemptId()"
+        [attemptResource]="attemptResource"
         [starting]="starting()"
         [keepLaunch]="launchJourney()"
       />

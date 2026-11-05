@@ -28142,7 +28142,14 @@
       "tooltip": "Replace the files with a prepared sample challenge",
       "confirmTitle": "Replace the files with the sample challenge?",
       "confirmMessage": "The current draft will be replaced. Nothing is saved until you press Save.",
-      "confirm": "Replace files"
+      "confirm": "Replace files",
+      "bugFixingReadme": "# Shipping: delivery cost\n\nSample project in Java 21, Maven and JUnit 5 for a **bug-fixing** challenge.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
+      "refactoringReadme": "# Tickets: price table\n\nSample project in Java 21, Maven and JUnit 5 for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
+      "error": "The sample challenge could not be loaded. The draft was not changed.",
+      "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
+      "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
+      "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
+      "confirmMessageRefactoring": "The current draft will be replaced by a refactoring sample, with its policy in tests/refactoring.yml. Nothing is saved until you press Save."
     },
     "create": "Create",
     "openFiles": "Open files",
@@ -29265,7 +29272,7 @@
       "discordName": "Personal Discord",
       "configure": "Configure",
       "matrixTitle": "Preferences by category",
-      "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web always gets them: messages on the chat button and the rest in the bell.",
       "dataProtected": "Your data is protected",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29390,6 +29397,7 @@
         "telegramHeader": "Personal Telegram",
         "discordHeader": "Personal Discord",
         "webAlwaysActive": "Always active",
+        "webInChat": "On the chat button",
         "categoryLabels": {
           "GRADES": "Grades",
           "CHALLENGES": "Challenges",
@@ -29575,7 +29583,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
         "step3Title": "3. Choose what you want to receive",
-        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
@@ -30708,6 +30716,7 @@
           "REOPEN_POST": "Reopen post",
           "LOCK_POST": "Lock post",
           "UNLOCK_POST": "Unlock post",
+          "DISMISS_REPORT": "Dismiss report",
           "unknown": "Unknown action"
         },
         "roles": {
@@ -31400,6 +31409,7 @@
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",
         "delete": "Delete comment",
+        "actionsLabel": "Comment actions",
         "composerLabel": "Your comment",
         "placeholder": "Write a comment...",
         "submit": "Comment",
@@ -34586,9 +34596,10 @@
         "search": "Search by email"
       },
       "emailTooLong": "Use up to 255 characters.",
-      "inviteAction": "Invite account",
+      "inviteAction": "+ New user",
+      "inviteSubmit": "Send invitation",
       "inviting": "Sending invitation…",
-      "inviteTitle": "Invite a platform account",
+      "inviteTitle": "New user",
       "inviteDescription": "We email the person so they can register and choose their own name and password.",
       "inviteError": "We couldn't send the invitation. Check the details and try again.",
       "invitedToast": "Invitation sent to {{email}}.",

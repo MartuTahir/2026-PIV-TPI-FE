@@ -28142,7 +28142,14 @@
       "tooltip": "Reemplaza los archivos por un desafío de ejemplo preparado",
       "confirmTitle": "¿Reemplazar los archivos por el desafío de ejemplo?",
       "confirmMessage": "Se reemplazará el borrador actual. No se guarda nada hasta que presiones Guardar.",
-      "confirm": "Reemplazar archivos"
+      "confirm": "Reemplazar archivos",
+      "bugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "refactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
+      "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
+      "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
+      "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
+      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar."
     },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
@@ -29265,7 +29272,7 @@
       "discordName": "Discord personal",
       "configure": "Configurar",
       "matrixTitle": "Preferencias por categoría",
-      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. La campanita web las recibe siempre.",
+      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita.",
       "dataProtected": "Tus datos están protegidos",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29390,6 +29397,7 @@
         "telegramHeader": "Telegram Personal",
         "discordHeader": "Discord Personal",
         "webAlwaysActive": "Siempre activa",
+        "webInChat": "En el botón del chat",
         "categoryLabels": {
           "GRADES": "Calificaciones",
           "CHALLENGES": "Desafíos",
@@ -29575,7 +29583,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
         "step3Title": "3. Elegí qué querés recibir",
-        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
+        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad o Sistema en cada canal. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita."
       },
       "alerts": {
         "step1Title": "1. Avisos si el curso se enfría",
@@ -30708,6 +30716,7 @@
           "REOPEN_POST": "Reabrir publicación",
           "LOCK_POST": "Bloquear publicación",
           "UNLOCK_POST": "Desbloquear publicación",
+          "DISMISS_REPORT": "Rechazar reporte",
           "unknown": "Acción desconocida"
         },
         "roles": {
@@ -31400,6 +31409,7 @@
         "deleted": "Comentario eliminado",
         "hidden": "Comentario oculto por moderación",
         "delete": "Eliminar comentario",
+        "actionsLabel": "Acciones del comentario",
         "composerLabel": "Tu comentario",
         "placeholder": "Escribí un comentario...",
         "submit": "Comentar",
@@ -34586,9 +34596,10 @@
         "search": "Buscar por email"
       },
       "emailTooLong": "Usá hasta 255 caracteres.",
-      "inviteAction": "Invitar cuenta",
+      "inviteAction": "+ Nuevo usuario",
+      "inviteSubmit": "Enviar invitación",
       "inviting": "Enviando invitación…",
-      "inviteTitle": "Invitar cuenta de plataforma",
+      "inviteTitle": "Nuevo usuario",
       "inviteDescription": "Le enviamos un mail a la persona para que se registre y elija su nombre y su contraseña.",
       "inviteError": "No pudimos enviar la invitación. Revisá los datos e intentá de nuevo.",
       "invitedToast": "Invitación enviada a {{email}}.",

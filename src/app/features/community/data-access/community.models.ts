@@ -538,6 +538,7 @@ export const MODERATION_AUDIT_ACTIONS = [
   'EDIT_TITLE',
   'EDIT_BODY',
   'EDIT_TAGS',
+  'DISMISS_REPORT',
 ] as const;
 
 /** One of the audited moderation actions. */
