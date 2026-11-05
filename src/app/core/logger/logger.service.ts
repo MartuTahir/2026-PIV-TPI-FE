@@ -6,9 +6,12 @@ type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
 const MAX_SANITIZE_DEPTH = 6;
 const BEARER_PATTERN = /bearer\s+[\w.~+/=-]+/gi;
-/** `key=value`, `key: value` and `"key":"value"`; a quoted value runs to its closing quote. */
+/**
+ * `key=value`, `key: value` and `"key":"value"`. A quoted value runs to its closing quote, or to
+ * the end of the line when the quote is never closed (a truncated message).
+ */
 const KEY_VALUE_PATTERN =
-  /(password|token|secret|authorization)(["']?\s*[=:]\s*)(?:bearer\s+)?(?:"[^"]*"|'[^']*'|[^\s"',;&]+)/gi;
+  /(password|token|secret|authorization)(["']?\s*[=:]\s*)(?:bearer\s+)?(?:"[^"]*"|'[^']*'|["'][^\r\n]*|[^\s"',;&]+)/gi;
 
 /** Masks tokens and credentials that end up inside free text such as error messages and stacks. */
 function redactSecrets(text: string): string {
@@ -89,6 +92,9 @@ export class LoggerService {
   }
 
   private sanitizeData(data: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
+    if (typeof data === 'string') {
+      return redactSecrets(data);
+    }
     if (!data || typeof data !== 'object') {
       return data;
     }
@@ -139,7 +145,7 @@ export class LoggerService {
       } else if (typeof value === 'object' && value !== null) {
         sanitized[key] = this.sanitizeData(value, depth + 1, seen);
       } else {
-        sanitized[key] = value;
+        sanitized[key] = typeof value === 'string' ? redactSecrets(value) : value;
       }
     }
 

@@ -141,6 +141,18 @@ describe('LoggerService', () => {
     expect(message).toContain('Authorization: [REDACTED]');
   });
 
+  it('redacts a secret whose quote is never closed and secrets in plain string values', () => {
+    logger.error('failed', {
+      detail: 'Bearer abc.def',
+      note: 'cut here password="my secret',
+      list: ['token=xyz'],
+    });
+
+    const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
+    expect(JSON.stringify(data)).not.toMatch(/abc\.def|my secret|xyz/);
+    expect(data['detail']).toBe('Bearer [REDACTED]');
+  });
+
   it('does not recurse forever on a circular cause', () => {
     const error = new Error('loop');
     error.cause = error;

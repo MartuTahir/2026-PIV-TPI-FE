@@ -163,7 +163,7 @@ export class LaunchCalibrationPageComponent {
 
   protected readonly help = CALIBRATION_HELP;
   protected readonly pageSizes = PAGE_SIZES;
-  protected readonly pageSize = signal(PAGE_SIZES[0]);
+  readonly pageSize = signal(PAGE_SIZES[0]);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canLaunch = computed(
