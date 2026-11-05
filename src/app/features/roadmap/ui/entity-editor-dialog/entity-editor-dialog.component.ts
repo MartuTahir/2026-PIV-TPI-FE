@@ -1651,7 +1651,8 @@ export class EntityEditorDialogComponent implements OnInit {
       this.onExternalUrlChange(externalUrl.trim());
       return;
     }
-    const format = resource.richContentFormat ?? this.initialResourceFormat() ?? this.openRichContentFormat();
+    const format =
+      resource.richContentFormat ?? this.initialResourceFormat() ?? this.openRichContentFormat();
     if (!format) return;
     this.editingResource.set(resource);
     this.openHtmlEditor(format, 'edit');

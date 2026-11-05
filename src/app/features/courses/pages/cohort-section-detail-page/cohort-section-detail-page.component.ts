@@ -489,15 +489,7 @@ export class CohortSectionDetailPageComponent {
   /** Opens the node creation page for the selected section. */
   openResourceUpload(section: SectionResponse): void {
     void this.router.navigate(
-      [
-        '/courses',
-        section.courseCohortId,
-        'general',
-        'sections',
-        section.id,
-        'content',
-        'new',
-      ],
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'content', 'new'],
       { queryParams: { returnUrl: this.router.url } },
     );
   }
