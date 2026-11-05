@@ -10240,6 +10240,7 @@
     "sqlExclusive": "Um exercício somente de SQL não usa outras tecnologias. Desmarque SQL para escolher outras.",
     "sqlNeedsJava": "O banco H2 é para apps Java: marque Java primeiro. Para um exercício somente de SQL, desmarque as outras tecnologias.",
     "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
+    "sqlInlineDescription": "É a linguagem do arquivo que o aluno lê: SQL, sem mudar para «Consulta SQL».",
     "h2Name": "Banco H2 no app",
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",

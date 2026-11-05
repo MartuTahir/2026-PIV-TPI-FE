@@ -232,6 +232,12 @@ describe('TechnologySelectorComponent', () => {
       expect(toggles).toEqual([{ id: 'sql-query', checked: true }]);
     });
 
+    it('describes SQL as the language of the file, not as a query exercise', () => {
+      cards()[2].focus();
+      fixture.detectChanges();
+      expect(host().querySelector('.feedback')?.textContent).toContain('lenguaje del archivo');
+    });
+
     it('says each language is solved in the browser instead of backend or frontend', () => {
       expect(cards().map(card => card.querySelector('.card-role')?.textContent?.trim())).toEqual([
         'Se resuelve en el navegador',

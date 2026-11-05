@@ -10161,6 +10161,7 @@
     "sqlExclusive": "A SQL-only exercise does not use other technologies. Untick SQL to choose others.",
     "sqlNeedsJava": "The H2 database is for Java apps: select Java first. For a SQL-only exercise, untick the other technologies.",
     "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
+    "sqlInlineDescription": "It is the language of the file the student reads: SQL, without moving to «SQL query».",
     "h2Name": "H2 database in the app",
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",

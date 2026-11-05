@@ -290,7 +290,14 @@ export class TechnologySelectorComponent {
       return this.i18n.t('technologySelector.h2NeedsJava');
     if (option.kind === 'persistence' || this.withJavaProject(option))
       return this.i18n.t('technologySelector.h2Description');
-    if (option.kind === 'neutral') return this.i18n.t('technologySelector.sqlDescription');
+    if (option.kind === 'neutral') {
+      // Under a single-language type SQL is the language of the file, never a query on its own.
+      return this.i18n.t(
+        this.single()
+          ? 'technologySelector.sqlInlineDescription'
+          : 'technologySelector.sqlDescription',
+      );
+    }
     return '';
   });
   protected pick(option: TechnologyOption): void {
