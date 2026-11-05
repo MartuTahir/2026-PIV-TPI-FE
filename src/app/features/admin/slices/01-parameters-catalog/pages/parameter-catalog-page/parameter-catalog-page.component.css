@@ -45,7 +45,7 @@
 
 .param-key {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
   white-space: nowrap;
@@ -78,7 +78,7 @@
   -webkit-line-clamp: 1;
   line-clamp: 1;
   max-width: 60ch;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   line-height: 1.3;
   color: var(--tpi-text-secondary);
 }
