@@ -781,6 +781,17 @@ describe('AccountingPageComponent', () => {
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
     });
 
+    it('shows every amount of a challenge in the latest movements, not only its XP', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage([{ ...coin('c1'), sourceReferenceId: 'a-1' }], 1),
+        xp: [xpRow('a-1', { recordedAt: '2026-10-07T10:00:05' })],
+      });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+      const rows = latest.querySelectorAll('.recent-row');
+      expect(rows.length).toBe(1);
+      expect(rows[0].querySelectorAll('.recent-amount app-resource-amount').length).toBe(2);
+    });
+
     it('lists only the five latest movements and auctions in the wallet', async () => {
       const items = [
         ...Array.from({ length: 7 }, (_, i) => coin(`c${i}`)),

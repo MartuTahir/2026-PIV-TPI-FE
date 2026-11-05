@@ -39,6 +39,7 @@ import {
   itemsToWalletMovements,
   joinWalletTransactions,
   mergeMovements,
+  movementParts,
   isMovementScope,
   orderOrigins,
   periodMonths,
@@ -739,6 +740,11 @@ export class AccountingPageComponent {
   }
 
   /** Unit written after the amount of a movement, in singular or plural. */
+  /** What a row moved, one entry per resource: the XP, coins and life of a challenge. */
+  protected parts(movement: WalletMovement): readonly WalletMovement[] {
+    return movementParts(movement);
+  }
+
   protected movementUnit(movement: WalletMovement): string {
     // XP is XP, one or many; the other two have a singular and a plural.
     if (movement.resource === 'xp') {
