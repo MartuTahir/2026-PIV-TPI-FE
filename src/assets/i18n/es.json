@@ -10649,6 +10649,7 @@
     },
     "alerts": {
       "title": "Alertas y umbrales de monitoreo",
+      "subtitle": "Umbrales que vigilan los indicadores de los cursos y las alertas que dispararon.",
       "loading": "Cargando datos de alertas…",
       "help": {
         "alertsAndThresholds": {
@@ -10898,7 +10899,9 @@
       "resultsCaption": "Resultados del reporte",
       "page": {
         "titleBuilder": "Reportes dinámicos",
+        "subtitleBuilder": "Elegí métricas, período y agrupación para armar un reporte y guardarlo.",
         "titleExport": "Exportar reportes",
+        "subtitleExport": "Descargá los reportes de un curso o de toda la organización en un archivo.",
         "loadingMetrics": "Cargando el catálogo de métricas…",
         "metricsError": "No se pudo cargar el catálogo de métricas.",
         "noMetricsTitle": "Sin métricas disponibles",
@@ -11172,6 +11175,7 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
+      "subtitle": "Satisfacción y recomendación de los alumnos según las encuestas de cada curso.",
       "period": {
         "from": "Desde",
         "to": "Hasta",
@@ -13049,6 +13053,7 @@
           "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
           "loadError": "No se pudo cargar el historial del parámetro. Tocá Reintentar; si sigue pasando, recargá la página.",
           "pageTitle": "Historial",
+          "subtitle": "Cada versión del parámetro: el valor, quién lo cambió, cuándo y por qué.",
           "inForce": "Vigente",
           "loadedBy": "Cargó",
           "authorLoading": "Cargando autor…",
@@ -13312,7 +13317,9 @@
         "tabs": {
           "course": "Parámetros globales de cursos",
           "system": "Parámetros de sistema"
-        }
+        },
+        "subtitleCourse": "Reglas de juego de los cursos (vidas, XP, intentos), con su valor compartido y el de tu organización.",
+        "subtitleSystem": "Ajustes internos de la plataforma y de los otros servicios."
       },
       "home": {
         "help": {
@@ -13583,6 +13590,7 @@
         },
         "page": {
           "title": "Auditoría",
+          "subtitle": "Los cambios en la configuración de tu organización: qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "exportErrorTitle": "No se pudo exportar la auditoría",
@@ -14873,6 +14881,7 @@
     },
     "settings": {
       "title": "Configuración del sistema",
+      "subtitle": "Ajustes generales de la plataforma: idioma, formato regional, límites e integraciones.",
       "load": {
         "loading": "Cargando la configuración…",
         "errorTitle": "No se pudo cargar la configuración",

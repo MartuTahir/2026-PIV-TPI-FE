@@ -20,6 +20,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../../../core/http';
@@ -62,6 +63,7 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
