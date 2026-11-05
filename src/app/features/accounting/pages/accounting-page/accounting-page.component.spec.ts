@@ -388,6 +388,34 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-nav')).toBeNull();
     });
 
+    const archivedCohort = (id: string, status = 'ARCHIVED'): BackendMyCohort => ({
+      id,
+      courseBaseName: `Curso ${id}`,
+      status,
+      startDate: '2026-03-01',
+      endDate: '2026-07-31',
+    });
+
+    it('says the economy of the courses is closed when every course of the student is archived', async () => {
+      const { host } = await open('/accounting', {
+        courses: [],
+        cohortsContent: [archivedCohort('a'), archivedCohort('b')],
+      });
+
+      expect(host.textContent).toContain('La economía de tus cursos está cerrada');
+      expect(host.textContent).not.toContain('Sin cursos');
+    });
+
+    it('keeps "Sin cursos" when a course of the student is not archived, only not offered yet', async () => {
+      const { host } = await open('/accounting', {
+        courses: [],
+        cohortsContent: [archivedCohort('a'), archivedCohort('b', 'DRAFT')],
+      });
+
+      expect(host.textContent).toContain('Sin cursos');
+      expect(host.textContent).not.toContain('está cerrada');
+    });
+
     it('keeps "Sin cursos" for a course the student does not have at all', async () => {
       const { host } = await open('/courses/gone/inventory');
 

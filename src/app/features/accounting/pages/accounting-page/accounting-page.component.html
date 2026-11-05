@@ -267,6 +267,11 @@
       [title]="'accounting.page.archivedTitle' | t"
       [description]="'accounting.page.archivedDescription' | t"
     />
+  } @else if (allCoursesArchived()) {
+    <generic-empty-state
+      [title]="'accounting.page.allArchivedTitle' | t"
+      [description]="'accounting.page.allArchivedDescription' | t"
+    />
   } @else {
     <generic-empty-state
       [title]="'accounting.page.noCoursesTitle' | t"

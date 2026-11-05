@@ -452,6 +452,16 @@ export class AccountingPageComponent {
     return cohort?.status === 'ARCHIVED';
   });
 
+  /**
+   * The same in the global page when every course of the student is archived. A course that is
+   * only not offered yet keeps "Sin cursos": its economy is not closed.
+   */
+  protected readonly allCoursesArchived = computed(() => {
+    if (this.embeddedCourseId() || this.selected()) return false;
+    const cohorts = valueOr(this.cohorts, undefined)?.content ?? [];
+    return cohorts.length > 0 && cohorts.every(cohort => cohort.status === 'ARCHIVED');
+  });
+
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
   private readonly activeCourseId = computed(() => this.selected()?.courseId);
 

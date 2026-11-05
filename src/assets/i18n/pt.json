@@ -16236,6 +16236,8 @@
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
       "archivedTitle": "A economia deste curso está encerrada",
       "archivedDescription": "Ela foi encerrada quando o curso foi arquivado: não é mais possível comprar, equipar nem usar itens aqui.",
+      "allArchivedTitle": "A economia dos seus cursos está encerrada",
+      "allArchivedDescription": "Ela foi encerrada quando seus cursos foram arquivados: não é mais possível comprar, equipar nem usar itens. Quando você se matricular em outro curso, verá aqui a economia dele.",
       "movements": "Movimentos",
       "auctions": "Leilões",
       "backToWallet": "Retornar ao inventário",
