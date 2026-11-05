@@ -74,6 +74,14 @@
           </generic-callout>
         }
 
+        @if (truncatedAt(); as count) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.truncated' | t: { count }"
+          />
+        }
+
         @if (searchCut()) {
           <generic-callout
             tone="warning"
@@ -133,7 +141,7 @@
                 [previousLabel]="'accounting.movements.pagination.previous' | t"
                 [nextLabel]="'accounting.movements.pagination.next' | t"
                 [pageLabel]="'accounting.movements.pagination.page' | t"
-                [page]="page()"
+                [page]="shownPage()"
                 [pageSize]="pageSize"
                 [pageSizeOptions]="[]"
                 [total]="total()"

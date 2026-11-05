@@ -16601,7 +16601,7 @@
         "chest": "Chests",
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
-      "searchPlaceholder": "Search student by name or file number…",
+      "searchPlaceholder": "Search student by name…",
       "filterLabel": "Type",
       "filter": {
         "all": "All types",
@@ -16614,6 +16614,7 @@
         "items": "Items",
         "reversal": "Reversals"
       },
+      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
       "searchCut": "More than 100 students match: narrow the search to see them all.",
       "loadErrorTitle": "We could not load the movements",
