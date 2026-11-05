@@ -34574,9 +34574,10 @@
         "search": "Search by email"
       },
       "emailTooLong": "Use up to 255 characters.",
-      "inviteAction": "Invite account",
+      "inviteAction": "+ New user",
+      "inviteSubmit": "Send invitation",
       "inviting": "Sending invitation…",
-      "inviteTitle": "Invite a platform account",
+      "inviteTitle": "New user",
       "inviteDescription": "We email the person so they can register and choose their own name and password.",
       "inviteError": "We couldn't send the invitation. Check the details and try again.",
       "invitedToast": "Invitation sent to {{email}}.",
