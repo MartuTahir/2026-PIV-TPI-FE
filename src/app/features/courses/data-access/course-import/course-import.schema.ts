@@ -186,6 +186,7 @@ export const MIN_SECTION_NAME_LENGTH = 3;
 
 export type CourseImportIssueCode =
   | 'INVALID_JSON'
+  | 'INVALID_JSON_AT'
   | 'DOCUMENT_TOO_LARGE'
   | 'TOO_DEEP'
   | 'UNSUPPORTED_FORMAT'
@@ -195,6 +196,9 @@ export type CourseImportIssueCode =
   | 'FORBIDDEN_FIELD'
   | 'REQUIRED'
   | 'INVALID_TYPE'
+  | 'NOT_INTEGER'
+  | 'INVALID_COLOR'
+  | 'INVALID_EMAIL'
   | 'INVALID_ENUM'
   | 'INVALID_DATE'
   | 'INVALID_TIME'
@@ -228,5 +232,19 @@ export interface CourseImportParseResult {
   readonly warnings: readonly CourseImportIssue[];
 }
 
-export const courseImportIssueKey = (code: CourseImportIssueCode): string =>
-  `courses.import.errors.${code}`;
+/**
+ * i18n key of an issue. OUT_OF_RANGE has three texts, chosen by the bounds the issue carries:
+ * both (`between`), only `min`, or only `max`.
+ */
+export const courseImportIssueKey = (
+  code: CourseImportIssueCode,
+  params?: Readonly<Record<string, string | number>>,
+): string => {
+  if (code === 'OUT_OF_RANGE' && params) {
+    const hasMin = params['min'] !== undefined;
+    const hasMax = params['max'] !== undefined;
+    if (hasMin && !hasMax) return 'courses.import.errors.OUT_OF_RANGE_MIN';
+    if (hasMax && !hasMin) return 'courses.import.errors.OUT_OF_RANGE_MAX';
+  }
+  return `courses.import.errors.${code}`;
+};

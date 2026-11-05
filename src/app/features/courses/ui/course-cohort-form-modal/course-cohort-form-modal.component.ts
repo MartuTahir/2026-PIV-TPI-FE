@@ -45,6 +45,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { errorStatus } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import {
@@ -146,6 +147,12 @@ const MODALITIES: readonly CohortModality[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'
 const CONTENT_STEP_ID = 'content';
 
 /**
+ * Why the server's dry run did not answer: the endpoint is not there (404, 501), the teacher may not
+ * use it (403), the server failed (5xx), the network is down (status 0), or any other failure.
+ */
+type ImportUnavailableReason = 'notFound' | 'forbidden' | 'server' | 'network' | 'other';
+
+/**
  * The server's dry run of an imported document. `unavailable` when the endpoint did not answer
  * (it may not exist yet): the teacher can still create the course.
  */
@@ -154,7 +161,16 @@ type ImportCheck =
   | { readonly status: 'checking' }
   | { readonly status: 'valid' }
   | { readonly status: 'invalid'; readonly violations: readonly CourseImportViolation[] }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable'; readonly reason: ImportUnavailableReason };
+
+/** Maps the HTTP status of a failed dry run to the reason the teacher is shown. */
+function importUnavailableReason(status: number): ImportUnavailableReason {
+  if (status === 404 || status === 501) return 'notFound';
+  if (status === 403) return 'forbidden';
+  if (status === 0) return 'network';
+  if (status >= 500) return 'server';
+  return 'other';
+}
 
 /** Year of an ISO start date (YYYY-MM-DD), or the current year when there is none yet. */
 function cohortYear(startDate: string): number {
@@ -1292,7 +1308,7 @@ function cohortYear(startDate: string): number {
                   tone="warning"
                   [title]="'courses.import.ui.content.unavailableTitle' | t"
                 >
-                  <p>{{ 'courses.import.ui.content.unavailable' | t }}</p>
+                  <p>{{ unavailableMessageKey() | t }}</p>
                   <generic-button
                     action
                     type="button"
@@ -3359,8 +3375,20 @@ export class CourseCohortFormModalComponent {
               : { status: 'invalid', violations: result.violations },
           ),
         // The endpoint may not exist yet (404) or be unreachable (0): the import can still go on.
-        error: () => this.importCheck.set({ status: 'unavailable' }),
+        error: (error: unknown) =>
+          this.importCheck.set({
+            status: 'unavailable',
+            reason: importUnavailableReason(errorStatus(error)),
+          }),
       });
+  }
+
+  /** Text of the unavailable dry run, by its reason. Submit stays enabled whatever the reason. */
+  unavailableMessageKey(): string {
+    this.i18n.lang();
+    const check = this.importCheck();
+    const reason = check.status === 'unavailable' ? check.reason : 'other';
+    return `courses.import.ui.content.unavailable.${reason}`;
   }
 
   /** Length of a unit in the content step: its sections, materials and challenges. */

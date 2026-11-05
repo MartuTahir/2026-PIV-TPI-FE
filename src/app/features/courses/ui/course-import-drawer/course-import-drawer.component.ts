@@ -100,18 +100,28 @@ export class CourseImportDrawerComponent {
 
   readonly canApply = computed(() => this.result()?.ok === true);
 
-  readonly errorRows = computed<IssueRow[]>(() => {
+  /** Issues listed at most; a document with many broken units would otherwise flood the drawer. */
+  private static readonly MAX_ISSUE_ROWS = 50;
+
+  private readonly allErrorRows = computed<IssueRow[]>(() => {
     this.i18n.lang();
     return (this.result()?.errors ?? []).map(issue => ({
       path: issue.path === '' ? this.i18n.t('courses.import.ui.load.rootPath') : issue.path,
-      message: this.i18n.t(courseImportIssueKey(issue.code), issue.params),
+      message: this.i18n.t(courseImportIssueKey(issue.code, issue.params), issue.params),
     }));
   });
+
+  readonly errorRows = computed<IssueRow[]>(() =>
+    this.allErrorRows().slice(0, CourseImportDrawerComponent.MAX_ISSUE_ROWS),
+  );
+
+  /** Issues not listed because of the cap. */
+  readonly hiddenErrorCount = computed(() => this.allErrorRows().length - this.errorRows().length);
 
   readonly warningRows = computed<string[]>(() => {
     this.i18n.lang();
     return (this.result()?.warnings ?? []).map(issue =>
-      this.i18n.t(courseImportIssueKey(issue.code), issue.params),
+      this.i18n.t(courseImportIssueKey(issue.code, issue.params), issue.params),
     );
   });
 

@@ -20,12 +20,38 @@ export type CourseImportPathOf = (canonicalPath: string) => string;
 type Params = Readonly<Record<string, string | number>>;
 type Obj = Record<string, unknown>;
 
+/** Known HTML tag names. Generic type names in code (`List<Object>`) must not match them alone. */
+const HTML_TAG_NAMES =
+  'a|abbr|b|blockquote|body|br|button|code|div|em|embed|form|h[1-6]|head|hr|html|i|iframe|img|input|li|link|meta|object|ol|p|pre|script|select|small|span|strong|style|sub|sup|svg|table|tbody|td|textarea|th|thead|tr|u|ul|video';
+/** Comment or doctype: always HTML. */
+const HTML_COMMENT_OR_DOCTYPE = /<!--|<!doctype/i;
+/** A closing tag, anywhere. */
+const HTML_CLOSING_TAG = new RegExp(`<\\/(?:${HTML_TAG_NAMES})\\s*>`, 'i');
+/** An opening tag with attributes, or a self-closing tag, anywhere. */
+const HTML_TAG_WITH_ATTRIBUTES = new RegExp(`<(?:${HTML_TAG_NAMES})(?:\\s[^>]*|\\s*\\/)>`, 'i');
+/** A bare tag not preceded by an identifier character, in any case (`<Script>`, `<B>`). */
+const HTML_BARE_TAG_AFTER_NON_IDENTIFIER = new RegExp(`(?<![\\w$])<(?:${HTML_TAG_NAMES})>`, 'i');
+/** A bare tag right after an identifier character (`x<script>`): only the lower case name counts. */
+const HTML_BARE_LOWERCASE_TAG_AFTER_IDENTIFIER = new RegExp(`(?<=[\\w$])<(?:${HTML_TAG_NAMES})>`);
+/** Longest URL in characters, as the backend persists it. */
+const MAX_URL_LENGTH = 2048;
+
 /**
- * Real HTML only: known tags, comments and doctype. Generic types in code statements
- * (`List<String>`, `Map<K, V>`) and comparisons (`a<b`) must stay valid plain text.
+ * True when the text carries HTML: a comment or doctype, a closing tag, a tag with attributes or a
+ * self-closing tag, or a bare tag. A bare `<Tag>` right after an identifier character is generic
+ * syntax (`List<Object>`, `Optional<Button>`) unless its name is lower case (`List<object>`).
+ * The backend applies the same rules.
  */
-const HTML_PATTERN =
-  /<!--|<!doctype|<\/?(?:a|abbr|b|blockquote|body|br|button|code|div|em|embed|form|h[1-6]|head|hr|html|i|iframe|img|input|li|link|meta|object|ol|p|pre|script|select|small|span|strong|style|sub|sup|svg|table|tbody|td|textarea|th|thead|tr|u|ul|video)(?:\s[^>]*)?\/?>/i;
+export function containsHtml(text: string): boolean {
+  return (
+    HTML_COMMENT_OR_DOCTYPE.test(text) ||
+    HTML_CLOSING_TAG.test(text) ||
+    HTML_TAG_WITH_ATTRIBUTES.test(text) ||
+    HTML_BARE_TAG_AFTER_NON_IDENTIFIER.test(text) ||
+    HTML_BARE_LOWERCASE_TAG_AFTER_IDENTIFIER.test(text)
+  );
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Languages a practical challenge may have a frontend with (the backend's catalog). */
 const FRONTEND_LANGUAGES: readonly string[] = ['JAVA', 'CSHARP'];
@@ -151,7 +177,7 @@ class CourseImportValidation {
     if (rule.min !== undefined && trimmed.length < rule.min) {
       this.report(path, 'TOO_SHORT', { min: rule.min });
     }
-    if (HTML_PATTERN.test(value)) this.report(path, 'HTML_NOT_ALLOWED');
+    if (containsHtml(value)) this.report(path, 'HTML_NOT_ALLOWED');
   }
 
   private flag(path: string, value: unknown, required: boolean): void {
@@ -171,10 +197,12 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
+    if (rule.integer === true && !Number.isInteger(value)) {
+      this.report(path, 'NOT_INTEGER');
+      return;
+    }
     const outOfRange =
-      (rule.integer === true && !Number.isInteger(value)) ||
-      (rule.min !== undefined && value < rule.min) ||
-      (rule.max !== undefined && value > rule.max);
+      (rule.min !== undefined && value < rule.min) || (rule.max !== undefined && value > rule.max);
     if (!outOfRange) return;
     const params: Record<string, number> = {};
     if (rule.min !== undefined) params['min'] = rule.min;
@@ -277,9 +305,15 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
+    // Same rules as the backend: the value is trimmed, spaces are refused, at most 2048 characters.
+    const trimmed = value.trim();
+    if (trimmed.length > MAX_URL_LENGTH || /\s/.test(trimmed)) {
+      this.report(path, 'INVALID_URL');
+      return;
+    }
     let parsed: URL;
     try {
-      parsed = new URL(value);
+      parsed = new URL(trimmed);
     } catch {
       this.report(path, 'INVALID_URL');
       return;
@@ -385,7 +419,7 @@ class CourseImportValidation {
 
     const color = cohort['color'];
     if (color !== undefined && (typeof color !== 'string' || !COLOR_PATTERN.test(color))) {
-      this.report('cohort.color', 'INVALID_TYPE');
+      this.report('cohort.color', 'INVALID_COLOR');
     }
 
     this.stringList('cohort.tags', cohort['tags'], {
@@ -400,7 +434,7 @@ class CourseImportValidation {
     professors.forEach((email, index) => {
       const path = itemPath('cohort.professors', index);
       if (typeof email !== 'string' || !EMAIL_PATTERN.test(email))
-        this.report(path, 'INVALID_TYPE');
+        this.report(path, 'INVALID_EMAIL');
     });
   }
 

@@ -16871,6 +16871,7 @@
     "import": {
       "errors": {
         "INVALID_JSON": "The text is not valid JSON. Check commas, quotes and braces.",
+        "INVALID_JSON_AT": "The text is not valid JSON at line {{ line }}, column {{ column }}. Check commas, quotes and braces.",
         "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 512 KB.",
         "TOO_DEEP": "The document is nested too deeply.",
         "UNSUPPORTED_FORMAT": "The document format is not supported. Use \"format\": \"tpi.course-create/v1\".",
@@ -16880,6 +16881,9 @@
         "FORBIDDEN_FIELD": "Do not include credentials, tokens or passwords in the file.",
         "REQUIRED": "A required field is missing.",
         "INVALID_TYPE": "The value is not of the expected type.",
+        "NOT_INTEGER": "The value must be a whole number, without decimals.",
+        "INVALID_COLOR": "The color must use the #RRGGBB format, for example #1E88E5.",
+        "INVALID_EMAIL": "Enter a valid email address, for example name@domain.edu.",
         "INVALID_ENUM": "The value \"{{ value }}\" is not a valid option.",
         "INVALID_DATE": "The date must use the YYYY-MM-DD format and exist in the calendar.",
         "INVALID_TIME": "The time must use the HH:mm format on a 24-hour clock.",
@@ -16888,10 +16892,12 @@
         "TOO_SHORT": "The text is too short; the minimum is {{ min }} characters.",
         "INVALID_REF": "The reference only accepts letters, digits, hyphens and underscores (up to 32 characters).",
         "DUPLICATE_REF": "Another element of the document already uses this reference.",
-        "INVALID_URL": "The URL must start with https:// or http:// and, for repositories, point to github.com.",
+        "INVALID_URL": "The URL must start with https:// or http://, contain no spaces and be at most 2048 characters. For repositories, it must point to github.com.",
         "LIMIT_EXCEEDED": "There are too many items. The maximum is {{ max }}.",
         "HTML_NOT_ALLOWED": "HTML is not allowed in the text. Write plain text.",
-        "OUT_OF_RANGE": "The value is outside the allowed range.",
+        "OUT_OF_RANGE": "The value must be between {{ min }} and {{ max }}.",
+        "OUT_OF_RANGE_MIN": "The value must be at least {{ min }}.",
+        "OUT_OF_RANGE_MAX": "The value must be at most {{ max }}.",
         "MISSING_QUESTIONS": "The theoretical challenge needs at least one question.",
         "MISSING_CORRECT_OPTION": "Mark at least one option as correct.",
         "INCOMPATIBLE_PRACTICAL_SETUP": "This combination of language, stack, frontend or persistence is not supported. Check the field {{ field }}."
@@ -17016,7 +17022,8 @@
           "applyHint": "Applying it fills the form with this data. You can review and adjust it before creating the course.",
           "warnings": "Warnings",
           "invalid": "There are errors to fix",
-          "errorsList": "Errors found"
+          "errorsList": "Errors found",
+          "moreIssues": "and {{ count }} more"
         },
         "ai": {
           "description": "An AI assistant can turn your syllabus into the course format. Follow these steps:",
@@ -17055,7 +17062,13 @@
           "rootPath": "Whole document",
           "blocked": "Fix the JSON and import it again before creating the course.",
           "unavailableTitle": "The server could not validate the content",
-          "unavailable": "You can continue, but the server may reject the course when it is created.",
+          "unavailable": {
+            "notFound": "The server validation is not available on this server. You can continue, but the server may reject the course when it is created.",
+            "forbidden": "You do not have permission to validate this course with the server. You can continue, but the server may reject the course when it is created.",
+            "server": "The server failed while validating the course. You can continue, but the server may reject the course when it is created. Retry to validate again.",
+            "network": "Could not reach the server to validate. Check your connection. You can continue, but the server may reject the course when it is created.",
+            "other": "The server did not answer the validation. You can continue, but the server may reject the course when it is created."
+          },
           "unitsTitle": "Units ({{ count }})",
           "noUnits": "The document has no units.",
           "hiddenUnit": "Hidden unit for students.",

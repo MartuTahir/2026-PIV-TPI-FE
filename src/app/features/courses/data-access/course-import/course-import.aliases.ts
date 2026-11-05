@@ -251,3 +251,37 @@ export function canonicalEnumValue(name: CourseImportEnumName, raw: string): str
   }
   return value;
 }
+
+/** Language the teacher wrote an object's keys in: Spanish or Portuguese aliases, if any. */
+export type CourseImportKeyLanguage = 'es' | 'pt';
+
+/**
+ * Language of the keys of one object, from its raw keys: the first alias of a key is Spanish, the
+ * second Portuguese. Undefined when the keys are the canonical English names or none is an alias.
+ */
+export function courseImportLanguageOf(
+  rawKeys: readonly string[],
+): CourseImportKeyLanguage | undefined {
+  let language: CourseImportKeyLanguage | undefined;
+  for (const rawKey of rawKeys) {
+    const key = courseImportKeyOf(rawKey);
+    if (key === undefined) continue;
+    const index = COURSE_IMPORT_KEY_ALIASES[key].indexOf(normalizeImportKey(rawKey));
+    if (index === 0) return 'es';
+    if (index === 1) language ??= 'pt';
+  }
+  return language;
+}
+
+/**
+ * The name a key has in the teacher's language, for a message about a key the teacher did not
+ * write (a missing one). Falls back to the canonical name when the language has no alias.
+ */
+export function courseImportDisplayKey(
+  key: string,
+  language: CourseImportKeyLanguage | undefined,
+): string {
+  if (language === undefined || !(key in COURSE_IMPORT_KEY_ALIASES)) return key;
+  const alias = COURSE_IMPORT_KEY_ALIASES[key as CourseImportKey][language === 'es' ? 0 : 1];
+  return alias ?? key;
+}

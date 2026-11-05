@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateCourseImport } from './course-import.validator';
+import { containsHtml, validateCourseImport } from './course-import.validator';
 import {
   COURSE_IMPORT_LIMITS,
+  COURSE_IMPORT_TEXT_LIMITS,
   CourseImportDocument,
   CourseImportIssue,
 } from './course-import.schema';
@@ -275,30 +276,70 @@ describe('validateCourseImport', () => {
     });
 
     it('refuses a student limit that is not an integer', () => {
-      expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'OUT_OF_RANGE');
+      expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'NOT_INTEGER');
+    });
+
+    it('gives the bounds of an out of range student limit', () => {
+      expect(change('cohort.maxStudents', 0)).toEqual([
+        expect.objectContaining({
+          path: 'cohort.maxStudents',
+          code: 'OUT_OF_RANGE',
+          params: { min: 1, max: COURSE_IMPORT_TEXT_LIMITS.maxStudents },
+        }),
+      ]);
     });
 
     it('refuses a display name longer than the cohort limit', () => {
-      const issues = change('cohort.displayName', 'x'.repeat(101));
+      const max = COURSE_IMPORT_TEXT_LIMITS.cohortDisplayName;
+      const issues = change('cohort.displayName', 'x'.repeat(max + 1));
       expect(issues).toEqual([
         expect.objectContaining({
           path: 'cohort.displayName',
           code: 'TOO_LONG',
-          params: { max: 100 },
+          params: { max },
         }),
       ]);
     });
 
     it('refuses a color that is not #RRGGBB', () => {
-      expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_TYPE');
+      expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_COLOR');
     });
 
     it('refuses a professor who is not an email address', () => {
       expectIssue(
         change('cohort.professors[0]', 'docente'),
         'cohort.professors[0]',
-        'INVALID_TYPE',
+        'INVALID_EMAIL',
       );
+    });
+  });
+
+  describe('HTML detection', () => {
+    it.each([
+      'List<Object> y Optional<Button> en Java',
+      'Map<A> y Pair<I>',
+      'List<Input>',
+      'Map<K, V>',
+      'a < b',
+      'List<String>',
+    ])('accepts generic syntax as plain text: %s', text => {
+      expect(containsHtml(text)).toBe(false);
+    });
+
+    it.each([
+      '<script>x</script>',
+      'texto <b>x</b>',
+      'texto<b>x</b>',
+      'x<script>alert(1)</script>',
+      'a<img src=x onerror=1>',
+      'x<br/>',
+      '<A HREF=x>',
+      '<!-- x -->',
+      '<!doctype html>',
+      '</div>',
+      'List<object>',
+    ])('refuses HTML: %s', text => {
+      expect(containsHtml(text)).toBe(true);
     });
   });
 
@@ -413,6 +454,25 @@ describe('validateCourseImport', () => {
     it('refuses a URL that is not a URL', () => {
       expectIssue(
         change('units[0].sections[0].materials[0].url', 'no es una url'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_URL',
+      );
+    });
+
+    it('refuses a URL with a space in it', () => {
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', 'https://exa mple.com'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_URL',
+      );
+    });
+
+    it('refuses a URL longer than 2048 characters and accepts one at the limit', () => {
+      const base = 'https://example.com/';
+      const atLimit = base + 'a'.repeat(2048 - base.length);
+      expect(change('units[0].sections[0].materials[0].url', atLimit)).toEqual([]);
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', atLimit + 'a'),
         'units[0].sections[0].materials[0].url',
         'INVALID_URL',
       );
