@@ -1,5 +1,11 @@
 # SPEC — One page header and one tab bar for the whole app
 
+> **Superseded in part.** `docs/design/navigation.md` is the current standard. This plan stays for its reasoning; where they differ, that file wins.
+>
+> - **No longer applies:** decision 1 (`<app-page>` on every screen) and decision 7 (the breadcrumb is now on its own line under the top bar) in §2; the screen-by-screen migration of §5, §6 and §10; the first line of §9. Do not migrate a screen only to adopt `<app-page>`.
+> - **Done:** §3 and §4 (phase 0): `<app-page>`, `<app-route-tabs>` and `scripts/check-back-links.mjs` exist.
+> - **Still applies:** decisions 2 to 6 in §2, and the allow-list of `check-back-links.mjs`, which may only shrink.
+
 Plan for an agent (Antigravity or any other) to unify how every screen says where the user is and how
 to get out of it. Self-contained: read this file, `AGENTS.md`, `docs/design/navigation.md` and
 `docs/skills/ui-standardization/SKILL.md` before starting.
@@ -365,10 +371,7 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `course-calibration/pages/course-calibration-page/course-calibration-page.component.ts` · tabs
 - `course-calibration/pages/golden-set-case-page/golden-set-case-page.component.ts`
 - `course-calibration/pages/golden-set-editor-page/golden-set-editor-page.component.ts` · back-link
-- `course-calibration/pages/presets-page/presets-page.component.ts` · back-link
 - `course-calibration/pages/rubric-editor-page/rubric-editor-page.component.ts` · back-link
-- `course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component.ts`
-- `course-calibration/pages/rubric-packs-page/rubric-packs-page.component.ts` · back-link
 - `course-calibration/pages/shadow-runs-page/shadow-runs-page.component.ts`
 - `course-calibration/pages/skill-catalog-page/skill-catalog-page.component.ts`
 - `dashboard/pages/dashboard-page/dashboard-page.component.ts`

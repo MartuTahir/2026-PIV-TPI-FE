@@ -42,6 +42,7 @@ import type {
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 
@@ -249,7 +250,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           {
             path: 'courses/:cohortId/inventory',
             resolve: {
-              embeddedCourseId: (route: ActivatedRouteSnapshot) => route.paramMap.get('cohortId'),
+              embeddedCourseId: (route: ActivatedRouteSnapshot): string | null => route.paramMap.get('cohortId'),
             },
             children: COURSE_INVENTORY_ROUTES,
           },
@@ -888,6 +889,46 @@ describe('AccountingPageComponent', () => {
       expect(asked.items()).toBeUndefined();
     });
 
+    it('offers the way back to the challenge the student came from, in the inventory only', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
+      const { host, harness } = await open(
+        `/accounting/inventory?course=${first.courseId}&returnTo=${back}`,
+      );
+
+      const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(link?.textContent).toContain('Volver al desafío');
+      expect(link?.getAttribute('href')).toBe('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
+
+      await harness.navigateByUrl(`/accounting?course=${first.courseId}&returnTo=${back}`);
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('keeps the way back through a detour to the movements', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(
+        `/accounting/movements?course=${first.courseId}&returnTo=${back}`,
+      );
+
+      // The way back to the wallet, and from it to the inventory, carries the challenge along.
+      const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(toWallet?.getAttribute('href')).toContain(`returnTo=${back}`);
+    });
+
+    it('offers no way back when the backpack opened another course than the challenge', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
+
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('follows no address outside the app on the way back', async () => {
+      const { host } = await open(
+        `/accounting/inventory?returnTo=${encodeURIComponent('https://evil.example')}`,
+      );
+
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
     it('shows the full inventory at /accounting/inventory', async () => {
       const { host } = await open('/accounting/inventory');
 
@@ -1382,6 +1423,26 @@ describe('AccountingPageComponent', () => {
     };
     const notice = (host: HTMLElement): string =>
       host.querySelector('app-wallet-movements .notice')?.textContent ?? '';
+
+    it('opens the custom range with "to" on today, so only "from" is left to pick', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      const days = Array.from(
+        host.querySelectorAll<HTMLInputElement>('app-wallet-movements input[type="date"]'),
+      ).map(input => input.value);
+      expect(days).toEqual(['', todayDateValue()]);
+      expect(asked.coins()).toBeUndefined();
+
+      typeDay(host, 0, todayDateValue());
+      harness.detectChanges();
+      const tomorrow = new Date();
+      tomorrow.setHours(0, 0, 0, 0);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      expect(asked.coins()?.to).toBe(tomorrow.toISOString());
+      expect(notice(host)).toBe('');
+    });
 
     it('asks both ledgers for the custom range once both days are picked', async () => {
       const { asked, harness, host } = await open('/accounting/movements');

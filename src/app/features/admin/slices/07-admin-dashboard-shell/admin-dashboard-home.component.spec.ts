@@ -24,6 +24,7 @@ import type {
 import {
   AdminDashboardHomeComponent,
   HOME_REFRESH_MS,
+  NOT_FOUND_RETRY_TICKS,
   RISK_VIEW_KEY,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
@@ -34,6 +35,12 @@ class ManagerHomeStub {}
 
 /** Marks an endpoint that answers with an error. */
 const FAIL = Symbol('fail');
+
+/** Marks an endpoint that answers 404, as the panel of a course the Backoffice has no data of. */
+const NOT_FOUND = Symbol('not found');
+
+/** Marks an endpoint that answers 403, as the panel of a course the caller may not read. */
+const FORBIDDEN = Symbol('forbidden');
 
 const ALERTS = '/backoffice/reports/alerts';
 const FRESHNESS = '/backoffice/reports/health/freshness';
@@ -385,6 +392,16 @@ describe('AdminDashboardHomeComponent', () => {
         const answer = path ? responses[path] : [];
         if (answer === FAIL) {
           request.flush('boom', { status: 500, statusText: 'Server Error' });
+        } else if (answer === FORBIDDEN) {
+          request.flush(
+            { message: 'The report is not available for this course' },
+            { status: 403, statusText: 'Forbidden' },
+          );
+        } else if (answer === NOT_FOUND) {
+          request.flush(
+            { message: 'Resource not found' },
+            { status: 404, statusText: 'Not Found' },
+          );
         } else {
           request.flush(answer as object);
         }
@@ -635,7 +652,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
-        '/admin/alerts',
+        '/admin/alerts?tab=alerts',
         '/admin/reports/teacher',
         '/admin/reports/kpis',
         '/admin/ingestion',
@@ -1331,6 +1348,197 @@ describe('AdminDashboardHomeComponent', () => {
       }
     });
 
+    describe('a course the Backoffice has no data of (its panel answers 404)', () => {
+      /** An organization with one course and nothing else: no students, teacher, alerts nor surveys. */
+      const EMPTY_COURSE: Responses = {
+        ...HEALTHY,
+        [ALERTS]: [],
+        [PLATFORM]: [],
+        [COURSE_CATALOG]: courseCatalog([{ id: 'C-EMPTY', name: 'Curso vacío' }]),
+        [panelOf('C-EMPTY')]: NOT_FOUND,
+      };
+      const riskBlock = (): Element | null | undefined =>
+        host().querySelector('#risk-title')?.closest('section');
+      const panelReads = (course: string): number =>
+        http.match(request => request.urlWithParams.includes(panelOf(course))).length;
+
+      it('says the course has no data yet instead of failing, and offers no retry', async () => {
+        // GIVEN / WHEN an organization admin opens the overview on its only course
+        create(['editGlobalConfig']);
+        await settle(EMPTY_COURSE);
+
+        // THEN the risk block is a neutral empty state, not an error with a retry
+        expect(fixture.componentInstance.selectedCourse()).toBe('C-EMPTY');
+        expect(riskBlock()?.textContent).toContain('Todavía no hay datos de este curso');
+        expect(riskBlock()?.textContent).not.toContain('No se pudieron cargar estos datos.');
+        expect(riskBlock()?.querySelector('generic-button')).toBeNull();
+        expect(host().querySelector('generic-callout')).toBeNull();
+      });
+
+      it('tries that panel again only once every 6 reads while the rest of the overview reads every time', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+          create(['editGlobalConfig']);
+          await settle(EMPTY_COURSE);
+
+          // WHEN 12 reads of the overview go by, the panel answering 404 every time it is asked
+          const reads: string[][] = [];
+          for (let read = 0; read < 2 * NOT_FOUND_RETRY_TICKS; read++) {
+            requested = [];
+            vi.advanceTimersByTime(HOME_REFRESH_MS);
+            await settle(EMPTY_COURSE);
+            reads.push(requested);
+          }
+
+          // THEN the surveys are read every time, the panel only on the 6th and the 12th read
+          expect(NOT_FOUND_RETRY_TICKS).toBe(6);
+          expect(reads.every(read => read.some(url => url.includes(PLATFORM)))).toBe(true);
+          const panelAsked = reads.map(read => read.some(url => url.includes(panelOf('C-EMPTY'))));
+          expect(panelAsked).toEqual([
+            false,
+            false,
+            false,
+            false,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            true,
+          ]);
+          expect(riskBlock()?.textContent).toContain('Todavía no hay datos de este curso');
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('recovers on its own when the course gets data, and polls it every read from then on', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+          create(['editGlobalConfig']);
+          await settle(EMPTY_COURSE);
+          for (let read = 1; read < NOT_FOUND_RETRY_TICKS; read++) {
+            vi.advanceTimersByTime(HOME_REFRESH_MS);
+            await settle(EMPTY_COURSE);
+          }
+
+          // WHEN the course got its first student before the 6th read
+          const withData = { ...EMPTY_COURSE, [panelOf('C-EMPTY')]: panel('C-EMPTY', 1, 0, 2) };
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await settle(withData);
+
+          // THEN its risk is shown, and the next read asks for it again
+          expect(riskBlock()?.textContent).not.toContain('Todavía no hay datos de este curso');
+          expect(riskBlock()?.querySelector('generic-chart')).not.toBeNull();
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await tick();
+          expect(panelReads('C-EMPTY')).toBe(1);
+          http.match(() => true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('keeps a 403 as a failure with a retry, not as a course without data', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+          create(['editGlobalConfig']);
+          await settle({ ...EMPTY_COURSE, [panelOf('C-EMPTY')]: FORBIDDEN });
+
+          // THEN the block fails and offers to try again
+          expect(fixture.componentInstance.courseWithoutData()).toBe(false);
+          expect(riskBlock()?.textContent).toContain('No se pudieron cargar estos datos.');
+          expect(riskBlock()?.textContent).not.toContain('Todavía no hay datos de este curso');
+          expect(riskBlock()?.querySelector('generic-button')).not.toBeNull();
+
+          // ...and the next read of the overview asks for it again, as any failed block
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await tick();
+          expect(panelReads('C-EMPTY')).toBe(1);
+          http.match(() => true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('keeps reading every 5 minutes the panel of a course that has data', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+          create(['editGlobalConfig']);
+          await settle();
+          expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+
+          // WHEN the overview reads again
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await tick();
+
+          // THEN the panel of the course on screen is read again with the rest
+          expect(panelReads('C-1')).toBe(1);
+          http.match(() => true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('asks again at once when the admin chooses another course and comes back', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+          const responses: Responses = {
+            ...EMPTY_COURSE,
+            [COURSE_CATALOG]: courseCatalog([
+              { id: 'C-EMPTY', name: 'Curso vacío' },
+              { id: 'C-1', name: 'Programación IV' },
+            ]),
+          };
+          create(['editGlobalConfig']);
+          await settle(responses);
+
+          // WHEN the admin goes to another course and back, and the course has data by then
+          fixture.componentInstance.selectCourse('C-1');
+          fixture.detectChanges();
+          await settle(responses);
+          fixture.componentInstance.selectCourse('C-EMPTY');
+          fixture.detectChanges();
+          const withData = { ...responses, [panelOf('C-EMPTY')]: panel('C-EMPTY', 1, 0, 2) };
+          await settle(withData);
+
+          // THEN its risk is shown, and the next read of the overview asks for it again
+          expect(riskBlock()?.textContent).not.toContain('Todavía no hay datos de este curso');
+          expect(riskBlock()?.querySelector('generic-chart')).not.toBeNull();
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await tick();
+          expect(panelReads('C-EMPTY')).toBe(1);
+          http.match(() => true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('drops the risk on screen when a course that had data answers 404, and stops asking every read', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+          create(['editGlobalConfig']);
+          await settle();
+
+          // WHEN the panel of the course on screen answers 404 on the next read
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await settle({ ...HEALTHY, [panelOf('C-1')]: NOT_FOUND });
+
+          // THEN the block says there is no data, with no stale-data warning, and is not asked again
+          expect(riskBlock()?.textContent).toContain('Todavía no hay datos de este curso');
+          expect(host().querySelector('generic-callout')).toBeNull();
+          vi.advanceTimersByTime(HOME_REFRESH_MS);
+          await tick();
+          expect(panelReads('C-1')).toBe(0);
+          http.match(() => true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it('skips the minute while the tab is hidden, and reads again as soon as it comes back', async () => {
       let visibility: DocumentVisibilityState = 'visible';
       Object.defineProperty(document, 'visibilityState', {
@@ -1411,7 +1619,7 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle(withOverview());
 
-      expect(pickerOptions()[0]).toEqual({ value: '', label: 'Toda la plataforma' });
+      expect(pickerOptions()[0]).toEqual({ value: '', label: 'Todos los cursos' });
     });
 
     it('selectCourse_emptyValue_showsThePlatformRiskWithoutReadingAnyCoursePanel', async () => {

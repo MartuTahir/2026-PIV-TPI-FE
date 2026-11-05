@@ -1,5 +1,10 @@
 :host {
   display: block;
+  min-width: 0;
+  max-width: 100%;
+
+  /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
+  scroll-margin-top: 9rem;
 }
 
 .section-heading,
@@ -25,6 +30,12 @@
 .section-card {
   --section-accent: var(--tpi-primary);
 
+  min-width: 0;
+  max-width: 100%;
+
+  /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
+  --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
+
   position: relative;
   padding: 0;
   border-bottom: 1px solid var(--tpi-border);
@@ -35,17 +46,28 @@
   z-index: 10;
 }
 
+/* The card keeps the plain sheet: its accent only colors the number. The featured banner is the
+   one that carries the color, on the header only, which reads these two variables. */
 .section-card.banner {
-  background-color: var(--tpi-bg);
-  background-image: linear-gradient(
+  --summary-tint: var(--tpi-bg);
+  --summary-image: linear-gradient(
     100deg,
     color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
     var(--tpi-bg)
   );
 }
 
+/* The painted section carries the color everywhere: the header, the sheet of the content and the
+   rows of its nodes. Each one reads its own variable. */
+.section-card.painted {
+  --summary-tint: color-mix(in srgb, var(--section-accent) 16%, var(--tpi-bg));
+  --body-tint: color-mix(in srgb, var(--section-accent) 8%, var(--tpi-bg));
+  --node-surface: color-mix(in srgb, var(--section-accent) 14%, var(--tpi-bg));
+}
+
 .section-disclosure {
   min-width: 0;
+  max-width: 100%;
 }
 
 .locked-node {
@@ -79,7 +101,11 @@
   align-items: flex-start;
   gap: 0.85rem;
   padding: 0.95rem 3.75rem 0.95rem 1.1rem;
+  background-color: var(--summary-tint, transparent);
+  background-image: var(--summary-image, none);
   cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
   list-style: none;
   user-select: none;
 }
@@ -134,6 +160,7 @@
 
 .section-summary-copy {
   min-width: 0;
+  max-width: 100%;
   flex: 1;
 }
 
@@ -202,13 +229,22 @@
 }
 
 .section-expanded {
-  padding: 0.9rem 0.9rem 1rem;
   border-top: 1px solid var(--tpi-border);
 }
 
-.section-card.compact .section-summary,
-.section-card.compact .section-expanded {
+/* The open unit sits on a tinted sheet so it reads as "inside": a touch darker on a light theme,
+   a touch lighter on a dark one, because the tint is the text color mixed into the background. */
+.section-body {
+  padding: 0.5rem 0.9rem 0.6rem 3.5rem;
+  background: var(--body-tint, transparent);
+}
+
+.section-card.compact .section-summary {
   padding-block: 0.55rem;
+}
+
+.section-card.compact .section-body {
+  padding-block: 0.3rem 0.4rem;
 }
 
 .section-index {
@@ -223,6 +259,8 @@
 .section-heading {
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .section-title {
@@ -231,6 +269,9 @@
   font-size: var(--fs-h3);
   font-weight: 700;
   line-height: 1.25;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 :root:not([data-appearance='sober']) .section-title {
@@ -301,7 +342,10 @@
 
 .subsection-list {
   display: grid;
-  gap: 0.75rem;
+}
+
+.subsection-list > app-general-subsection-card + app-general-subsection-card {
+  border-top: 1px solid var(--tpi-border);
 }
 
 /* Centered on the header row: lines up with the biome picker, also when the unit is expanded. */
@@ -338,5 +382,16 @@
 
 app-section-resources-container {
   display: block;
+  margin-block-start: var(--space-1);
+}
+
+/* The gap above the nodes is kept for the professor and, in both views, after the text of the unit. */
+.section-card app-section-resources-container,
+.section-content + app-section-resources-container {
   margin-block-start: var(--space-4);
+}
+
+/* The node rows paint themselves with the surface token: the painted section tints it. */
+.section-card.painted app-section-resources-container {
+  --tpi-surface: var(--node-surface);
 }

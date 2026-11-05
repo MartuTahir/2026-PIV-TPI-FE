@@ -26,6 +26,7 @@
             [gates]="level.gates"
             [busy]="store.busy()"
             (resetRequested)="store.requestReset()"
+            (moveRequested)="move($event)"
           />
         }
       }

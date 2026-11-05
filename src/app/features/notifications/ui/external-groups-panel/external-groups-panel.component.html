@@ -49,7 +49,7 @@
     </div>
 
     @if (isCampaignClosed()) {
-      <generic-callout tone="neutral" [title]="'notifications.externalGroups.statusClosed' | t">
+      <generic-callout tone="info" [title]="'notifications.externalGroups.statusClosed' | t">
         <p>{{ 'notifications.externalGroups.campaignClosedNotice' | t }}</p>
       </generic-callout>
     }

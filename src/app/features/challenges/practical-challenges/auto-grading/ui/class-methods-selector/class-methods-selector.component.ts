@@ -61,6 +61,8 @@ export class ClassMethodsSelectorComponent {
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly mode = input<'all' | 'class-only' | 'methods-only'>('all');
+  /** Shows the "write the names by hand" notice above the class field; a host that says it once for every card turns it off. */
+  readonly showManualNotice = input(true);
   readonly treeStatus = input<TestTreeStatus>('manual');
   readonly classes = input<readonly TestClass[]>([]);
   /** Whether the card selects specific methods; otherwise it selects the whole class. */

@@ -73,11 +73,11 @@ describe('Node creation prerequisite preload', () => {
     });
   });
 
-  it('preloads the previous node at the insertion point, or an empty rule at the start', async () => {
+  it('starts without prerequisites at any insertion point', async () => {
     const fixture = await create();
     fixture.componentInstance.sectionId.set('u1');
     fixture.detectChanges();
-    expect(editor(fixture).initialRuleIds()).toEqual(['n1']);
+    expect(editor(fixture).initialRuleIds()).toEqual([]);
     fixture.componentInstance.position.set('__start');
     fixture.detectChanges();
     expect(editor(fixture).initialRuleIds()).toEqual([]);

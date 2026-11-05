@@ -27,6 +27,7 @@ import {
   GenericSegmented,
   GenericSpinner,
   GenericText,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
@@ -72,6 +73,7 @@ import { EvidenceTelemetryChartsComponent } from '../../ui/evidence-telemetry-ch
     GenericSegmented,
     GenericSpinner,
     GenericText,
+    GenericTimeField,
     TPipe,
     EvidenceTelemetryChartsComponent,
     EvidenceLinkedEventsComponent,

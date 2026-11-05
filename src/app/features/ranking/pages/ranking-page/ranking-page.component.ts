@@ -50,8 +50,6 @@ import {
   GenericTableSeparator,
   GenericTitle,
   GenericTooltip,
-  GenericViewToggle,
-  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -66,10 +64,9 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import {
   readRankingScene,
-  readRankingView,
+  takeRankingSceneRequest,
   readRankingViewOrder,
   storeRankingScene,
-  storeRankingView,
   storeRankingViewOrder,
 } from '../../data-access/ranking-view-preference';
 import {
@@ -98,6 +95,7 @@ import {
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
+import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
 import { RankingPodium3dComponent } from '../../ui/ranking-podium-3d/ranking-podium-3d.component';
 import {
   PODIUM_LIST_ROWS,
@@ -279,8 +277,6 @@ const ME_TITLE: Record<Standing, string> = {
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
 /** Dictionary key of the state of each zone, as the table and the export write it. */
-const rowKeyOf = (line: Line): string => `line-${line.coursePlace}`;
-
 const STATE_LABEL: Record<Standing, string> = {
   promo: 'ranking.page.state.promo',
   regular: 'ranking.page.state.regular',
@@ -387,12 +383,12 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericTableSeparator,
     GenericTitle,
     GenericTooltip,
-    GenericViewToggle,
     ErrorStateComponent,
     HelpHintComponent,
     OverlayFocusDirective,
     RankingCoursePickerComponent,
     ConfettiComponent,
+    AvatarRunLoaderComponent,
     RankingPodium3dComponent,
     RankingGroupDetailComponent,
     RankingGroupsComponent,
@@ -580,30 +576,20 @@ export class RankingPageComponent {
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
 
-  protected readonly viewMode = signal<ViewMode>(readRankingView());
   protected readonly searchQuery = signal('');
   protected readonly standingFilter = signal<'all' | Standing>('all');
 
   protected readonly sortField = signal<RankingSortField>('pos');
   protected readonly sortDirection = signal<SortDirection>('asc');
 
-  /** Cards are the student's; every other role reads the table. */
-  private readonly studentCards = computed(() => !this.staff() && this.viewMode() === 'cards');
-
   protected readonly isDefaultSort = computed(
-    () => this.studentCards() || (this.sortField() === 'pos' && this.sortDirection() === 'asc'),
+    () => this.sortField() === 'pos' && this.sortDirection() === 'asc',
   );
 
   /** The table sorts its page; the page keeps the same order across all of them. */
   protected onTableSort({ key, direction }: { key: string; direction: SortDirection }): void {
     this.sortField.set(key as RankingSortField);
     this.sortDirection.set(direction);
-    this.page.set(0);
-  }
-
-  protected setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    storeRankingView(mode);
     this.page.set(0);
   }
 
@@ -631,10 +617,7 @@ export class RankingPageComponent {
     if (this.groupsMode()) return this.exportGroupsCsv();
     const t = (key: string): string => this.i18n.t(key);
     const zones = this.zonesActive();
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: ExportRow[] = [...this.lines()]
       .sort((a, b) => a.coursePlace - b.coursePlace)
       .map(line => {
@@ -646,7 +629,7 @@ export class RankingPageComponent {
           fileNumber: r.fileNumber,
           level: line.level ?? '',
           xp: line.xp,
-          score: line.avgScore === null ? '' : decimals.format(line.avgScore),
+          score: line.avgScore === null ? '' : this.regional.number(line.avgScore, '1.0-2'),
           badges: line.badges,
           mandatory: line.mandatoryPct,
           lostLives: line.lostLives ?? '',
@@ -672,16 +655,13 @@ export class RankingPageComponent {
   /** The ranking of groups as shown, with its averages, in the same CSV format as the students. */
   private exportGroupsCsv(): void {
     const t = (key: string): string => this.i18n.t(key);
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: GroupExportRow[] = this.rankedGroups().map(group => ({
       position: group.position,
       name: group.name,
       size: group.size,
-      avgXp: decimals.format(group.avgXp),
-      avgScore: group.avgScore === null ? '' : decimals.format(group.avgScore),
+      avgXp: this.regional.number(group.avgXp, '1.0-2'),
+      avgScore: group.avgScore === null ? '' : this.regional.number(group.avgScore, '1.0-2'),
     }));
     const columns: CsvColumn<GroupExportRow>[] = [
       { key: 'position', header: t('ranking.page.export.position') },
@@ -703,9 +683,7 @@ export class RankingPageComponent {
     columns: CsvColumn<T>[],
     name: string,
   ): void {
-    const delimiter = new Intl.NumberFormat(this.i18n.locale()).format(1.5).includes(',')
-      ? ';'
-      : ',';
+    const delimiter = this.regional.numberSeparators().csvDelimiter;
     const csv = this.exporter.convertToCsv(rows, columns, delimiter);
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     this.exporter.saveBlob(blob, `${name}.csv`);
@@ -1171,11 +1149,6 @@ export class RankingPageComponent {
     return { target: m.xp + (gap.xp ?? 0), done: false };
   });
 
-  /** Columns of the table, to span the cutoff marks across all of them. */
-  protected readonly columns = computed(
-    () => (this.staff() ? 10 : 7) - (this.zonesActive() ? 0 : 2),
-  );
-
   /** Dictionary key of the own-position card title; only read while `me()` is set. */
   protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
@@ -1223,8 +1196,7 @@ export class RankingPageComponent {
     const dir = this.sortDirection();
     const locale = this.i18n.locale();
 
-    // Cards view does not support custom column sorting; keeps natural ranking order
-    if (this.studentCards() || (field === 'pos' && dir === 'asc')) {
+    if (field === 'pos' && dir === 'asc') {
       return [...list].sort((a, b) => a.position - b.position);
     }
 
@@ -1519,14 +1491,9 @@ export class RankingPageComponent {
 
   /**
    * What the person picked, kept in this browser: every role opens on the plain page, unless the
-   * link that brought them asked for the scene (the archipelago's ranking button does).
+   * link that brought them asked for the scene once (the archipelago's ranking button does).
    */
-  private readonly sceneChosen = signal(
-    // The URL, and with it history.state, is written after this page is created: read the
-    // navigation that is bringing us here.
-    (this.router.currentNavigation()?.extras.state as { scene?: string } | undefined)?.scene ===
-      '3d' || readRankingScene(),
-  );
+  private readonly sceneChosen = signal(takeRankingSceneRequest() || readRankingScene());
 
   /**
    * The tab is the 3D scene when the person chose it: the shell gives it the whole viewport and
@@ -1633,7 +1600,7 @@ export class RankingPageComponent {
   protected readonly tableRows = computed<GenericTableRow[]>(() =>
     this.pageRows().flatMap(({ line, cut }) => {
       const row: GenericTableRow = {
-        key: rowKeyOf(line),
+        key: this.keyOf(line),
         cut: null,
         pos: line.position,
         name: line.label,
@@ -1681,9 +1648,99 @@ export class RankingPageComponent {
     };
   });
 
-  private readonly linesByKey = computed(
-    () => new Map(this.lines().map(line => [rowKeyOf(line), line])),
+  /** A student's columns: none sorts, since a student's ranking only goes by XP. */
+  protected readonly studentColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(key);
+    return [
+      { key: 'pos', header: '#', align: 'center', width: '4rem' },
+      { key: 'name', header: t('ranking.page.col.student') },
+      { key: 'level', header: t('ranking.page.col.level'), align: 'right', priority: 'secondary' },
+      { key: 'xp', header: t('ranking.page.col.xp'), align: 'right' },
+      {
+        key: 'badges',
+        header: t('ranking.page.col.badges'),
+        align: 'right',
+        priority: 'secondary',
+      },
+      ...(this.zonesActive()
+        ? ([
+            {
+              key: 'percentile',
+              header: t('ranking.page.col.percentile'),
+              align: 'right',
+              priority: 'secondary',
+              help: t('ranking.page.metricTooltip.percentile'),
+            },
+            { key: 'standing', header: t('ranking.page.col.state'), align: 'center' },
+          ] satisfies GenericTableColumn[])
+        : []),
+    ];
+  });
+
+  /**
+   * A student's current page for the table: the cutoff marks, and a rule before a row whose place
+   * the list skips (the top, their own place, the bottom), as separators between the rows.
+   */
+  protected readonly studentRows = computed<GenericTableRow[]>(() =>
+    this.pageRows().flatMap(({ line, cut, gapBefore }) => {
+      const key = this.keyOf(line);
+      const row: GenericTableRow = {
+        key,
+        pos: line.position,
+        name: line.label,
+        level: line.level,
+        xp: line.xp,
+        badges: line.badges,
+        percentile: line.percentile,
+        standing: line.standing,
+      };
+      return [
+        ...(gapBefore ? [{ key: `gap-${key}`, gap: true }] : []),
+        ...(cut ? [{ key: `cut-${cut}`, cut }] : []),
+        row,
+      ];
+    }),
   );
+
+  protected readonly isStudentSeparatorRow = (row: GenericTableRow): boolean =>
+    !!row['cut'] || !!row['gap'];
+
+  /** Green candidates (RF-RNK-05), red risk (RF-RNK-06), and the own row when it is in no zone. */
+  protected readonly studentRowTone = (
+    row: GenericTableRow,
+  ): 'success' | 'danger' | 'primary' | null => {
+    if (this.isStudentSeparatorRow(row)) return null;
+    const line = this.lineOf(row);
+    if (line.standing === 'promo') return 'success';
+    if (line.standing === 'risk') return 'danger';
+    return line.isMe ? 'primary' : null;
+  };
+
+  protected readonly studentRowToneLabels = computed(() => {
+    this.i18n.lang();
+    return {
+      success: this.i18n.t(STATE_LABEL.promo),
+      danger: this.i18n.t(STATE_LABEL.risk),
+      primary: this.i18n.t('ranking.page.you'),
+    };
+  });
+
+  /**
+   * One key per line: its index in `lines()`. The course place is not unique: a student's partial
+   * list can give two tied lines the same place, and a shared key would render one of them twice.
+   */
+  private readonly keysByLine = computed(
+    () => new Map<Line, string>(this.lines().map((line, index) => [line, `line-${index}`])),
+  );
+
+  private readonly linesByKey = computed(
+    () => new Map<string, Line>(this.lines().map((line, index) => [`line-${index}`, line])),
+  );
+
+  private keyOf(line: Line): string {
+    return this.keysByLine().get(line) ?? `line-${line.position}-${line.label}`;
+  }
 
   protected lineOf(row: GenericTableRow): Line {
     return this.linesByKey().get(String(row['key']))!;
@@ -1696,7 +1753,7 @@ export class RankingPageComponent {
   protected readonly selectedRowKey = computed(() => {
     const selected = this.selected();
     const line = selected && this.lines().find(candidate => candidate.row === selected);
-    return line ? rowKeyOf(line) : null;
+    return line ? this.keyOf(line) : null;
   });
 
   protected stateKey(standing: Standing): string {

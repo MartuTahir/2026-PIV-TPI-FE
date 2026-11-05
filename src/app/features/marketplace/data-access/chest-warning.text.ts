@@ -16,7 +16,7 @@ export interface ChestWarningPrize {
  * The backend `message` is never shown. A warning about one prize names it when its
  * `prizePosition` matches a prize of `prizes`; otherwise it falls back to a text without the
  * name. A code this version does not know gets a generic text.
- * Shared by the chest detail, the chest form and the Review step of the step editor.
+ * Screens list a whole chest with `chestWarningTexts`, which calls this one per warning.
  */
 export function chestWarningText(
   warning: ChestWarning,
@@ -53,9 +53,43 @@ export function chestWarningText(
   }
 }
 
+/**
+ * Texts of all the warnings of a chest, in their order, with `chestWarningText`. Two or more
+ * `LIFE_PRIZE_AT_CAP` (one per life prize) become a single text where the first one was, so a
+ * chest with many life prizes does not repeat the same warning; a single one keeps its named text.
+ */
+export function chestWarningTexts(
+  warnings: readonly ChestWarning[],
+  prizes: readonly ChestWarningPrize[],
+  i18n: I18nPort,
+): string[] {
+  const groupLifeAtCap = lifeAtCapCount(warnings) > 1;
+  let lifeAtCapShown = false;
+  return warnings.flatMap(warning => {
+    if (!groupLifeAtCap || warning.code !== 'LIFE_PRIZE_AT_CAP') {
+      return [chestWarningText(warning, prizes, i18n)];
+    }
+    if (lifeAtCapShown) {
+      return [];
+    }
+    lifeAtCapShown = true;
+    return [i18n.t(`${KEYS}.LIFE_PRIZE_AT_CAP.many`)];
+  });
+}
+
+/** How many texts `chestWarningTexts` shows for a chest: the `LIFE_PRIZE_AT_CAP` ones count as one. */
+export function chestWarningCount(warnings: readonly ChestWarning[]): number {
+  return warnings.length - Math.max(0, lifeAtCapCount(warnings) - 1);
+}
+
 /** Number of warnings of a chest with the right plural ("1 aviso", "3 avisos"). */
 export function chestWarningCountText(count: number, i18n: I18nPort): string {
   return count === 1 ? i18n.t(`${KEYS}.countOne`) : i18n.t(`${KEYS}.countMany`, { count });
+}
+
+/** Number of `LIFE_PRIZE_AT_CAP` warnings: tpi-market sends one per life prize. */
+function lifeAtCapCount(warnings: readonly ChestWarning[]): number {
+  return warnings.filter(w => w.code === 'LIFE_PRIZE_AT_CAP').length;
 }
 
 /** Prize at `position`, only when it has a name to show. */

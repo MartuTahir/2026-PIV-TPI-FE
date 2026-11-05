@@ -37,6 +37,33 @@ describe('SokobanSidePanelComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
+  it('offers a named direction pad for touch screens and emits the direction pressed', () => {
+    render();
+    const moves: string[] = [];
+    fixture.componentInstance.moveRequested.subscribe(direction => moves.push(direction));
+
+    const pad = host().querySelector('.pad');
+    expect(pad?.getAttribute('aria-label')).toBe('Mover al personaje');
+    const buttons = Array.from(pad?.querySelectorAll('button') ?? []);
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Mover arriba',
+      'Mover a la izquierda',
+      'Mover a la derecha',
+      'Mover abajo',
+    ]);
+
+    buttons[2].click();
+    buttons[3].click();
+    expect(moves).toEqual(['right', 'down']);
+  });
+
+  it('disables the direction pad while a move is in flight', () => {
+    render(attempt(), true);
+
+    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('.pad button'));
+    expect(buttons.every(button => button.disabled)).toBe(true);
+  });
+
   it('shows the title as the only level-1 heading of the screen content', () => {
     render();
 

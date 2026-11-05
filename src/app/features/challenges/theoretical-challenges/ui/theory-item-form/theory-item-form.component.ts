@@ -7,6 +7,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { draftIdsFor, newDraftId } from './draft-ids';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
@@ -123,6 +124,8 @@ export interface CalculatedVariableDraft {
   /** Highest value the variable takes, as typed. */
   max: string;
   type: CalculatedVariableType;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
 }
 
 /**
@@ -134,6 +137,7 @@ export const newCalculatedVariable = (): CalculatedVariableDraft => ({
   min: '1',
   max: '10',
   type: 'INTEGER',
+  id: newDraftId(),
 });
 
 /**
@@ -148,6 +152,7 @@ const calculatedVariableDraftFrom = (
   min: String(variable.min ?? 0),
   max: String(variable.max ?? 0),
   type: variable.type ?? 'DECIMAL',
+  id: newDraftId(),
 });
 
 /**
@@ -219,6 +224,12 @@ export interface ClozeBlankDraft {
   expectedValue: string;
   /** Numeric: how far from the expected value still counts, as typed. */
   tolerance: string;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
+  /** Client-only ids of `options`, same order and length. */
+  optionIds: string[];
+  /** Client-only ids of `answers`, same order and length. */
+  answerIds: string[];
 }
 
 /**
@@ -234,7 +245,17 @@ export const newClozeBlank = (): ClozeBlankDraft => ({
   answers: [''],
   expectedValue: '0',
   tolerance: '0',
+  id: newDraftId(),
+  optionIds: [newDraftId(), newDraftId()],
+  answerIds: [newDraftId()],
 });
+
+/** A copy of the list with two positions swapped. */
+const swapped = <T>(items: readonly T[], a: number, b: number): T[] => {
+  const copy = [...items];
+  [copy[a], copy[b]] = [copy[b], copy[a]];
+  return copy;
+};
 
 /** A copy of the list with one item replaced. */
 const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
@@ -263,6 +284,7 @@ const clozeDraftFrom = (
   const options = payloadBlank?.payload?.options;
   if (Array.isArray(options) && options.length > 0) {
     draft.options = [...options];
+    draft.optionIds = draftIdsFor(draft.options);
   }
   if (!keyBlank) {
     return draft;
@@ -279,6 +301,7 @@ const clozeDraftFrom = (
     case 'SHORT_ANSWER':
       if (keyBlank.criterion?.answers?.length) {
         draft.answers = [...keyBlank.criterion.answers];
+        draft.answerIds = draftIdsFor(draft.answers);
       }
       break;
     case 'NUMERIC':
@@ -491,7 +514,22 @@ interface FormSeed {
 export interface MissingWordGapDraft {
   options: string[];
   correctIndex: number;
+  /** Client-only row id for `@for` tracking; never sent to the backend. */
+  id: string;
+  /** Client-only ids of `options`, same order and length. */
+  optionIds: string[];
 }
+
+/**
+ * A gap with no values yet: two empty options, the first one correct.
+ * @returns a new draft
+ */
+export const newMissingWordGap = (): MissingWordGapDraft => ({
+  options: ['', ''],
+  correctIndex: 0,
+  id: newDraftId(),
+  optionIds: [newDraftId(), newDraftId()],
+});
 
 const BLANK_SEED: FormSeed = {
   statement: '',
@@ -630,6 +668,8 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
         seed.mwGaps = payload.gaps.map((gap, i) => ({
           options: [...gap.options],
           correctIndex: criterion?.gaps?.[i]?.correct_index ?? 0,
+          id: newDraftId(),
+          optionIds: draftIdsFor(gap.options),
         }));
       }
       break;
@@ -765,6 +805,8 @@ export class TheoryItemFormComponent {
 
   // 1. MULTIPLE_CHOICE (HU59 #3021, HU70 #3472, #3473)
   readonly mcOptions = linkedSignal(() => this.seed().mcOptions);
+  /** Client-only row ids of `mcOptions`, same order; they track the rows and are never sent. */
+  readonly mcOptionIds = linkedSignal(() => draftIdsFor(this.seed().mcOptions));
   readonly mcMode = linkedSignal(() => this.seed().mcMode);
   /** The correct option of "Una correcta". */
   readonly mcCorrectIndex = linkedSignal(() => this.seed().mcCorrectIndex);
@@ -855,6 +897,12 @@ export class TheoryItemFormComponent {
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);
   readonly matchingRight = linkedSignal(() => this.seed().matchingRight);
+  /** Client-only row ids of the pairs (`matchingLeft`); they track the rows and are never sent. */
+  readonly matchingPairIds = linkedSignal(() => draftIdsFor(this.seed().matchingLeft));
+  /** Client-only row ids of the distractors, the answers after the pairs. */
+  readonly matchingDistractorIds = linkedSignal(() =>
+    draftIdsFor(this.seed().matchingRight.slice(this.seed().matchingLeft.length)),
+  );
   /** HU122: each concept is paired with the answer in its own row; the rest are distractors. */
   readonly matchingPairs = computed((): MatchingPair[] =>
     this.matchingLeft().map((left, i) => ({ left, right: this.matchingRight()[i] ?? '' })),
@@ -862,6 +910,8 @@ export class TheoryItemFormComponent {
 
   // 4. ORDERING
   readonly orderingItems = linkedSignal(() => this.seed().orderingItems);
+  /** Client-only row ids of `orderingItems`; they track the rows and are never sent. */
+  readonly orderingIds = linkedSignal(() => draftIdsFor(this.seed().orderingItems));
 
   // 5. OPEN_ANSWER (HU13): graded by a professor, so there is no key to compare against
   /** What the student has to do, shown under the statement. Required. */
@@ -879,13 +929,13 @@ export class TheoryItemFormComponent {
   /**
    * Whether the question already carries what the student reads or the corrector's texts, as one
    * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
-   * a question made by hand does not, its statement is the whole prompt.
+   * a question made by hand does not, its statement is the whole prompt. The model answer is not
+   * one of them: it has its own field, always visible.
    */
   readonly hasCorrectorData = computed(() => {
     const seed = this.seed();
     return (
       seed.openInstructions.trim() !== '' ||
-      seed.openRubric.trim() !== '' ||
       seed.openGradingInstructions.trim() !== '' ||
       seed.openCriteria.length > 0
     );
@@ -1043,6 +1093,8 @@ export class TheoryItemFormComponent {
 
   // 6. SHORT_ANSWER
   readonly saAnswers = linkedSignal(() => this.seed().saAnswers);
+  /** Client-only row ids of `saAnswers`, same order; they track the rows and are never sent. */
+  readonly saAnswerIds = linkedSignal(() => draftIdsFor(this.seed().saAnswers));
 
   // 7. NUMERIC
   readonly numExpectedValue = linkedSignal(() => this.seed().numExpectedValue);
@@ -1151,7 +1203,7 @@ export class TheoryItemFormComponent {
       case 'NUMERIC': {
         const rawExpected = this.numExpectedValue().trim();
         const rawTolerance = this.numTolerance().trim();
-        if (rawExpected === '' || isNaN(Number(rawExpected))) {
+        if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
           found.push(i18n.t('theoryForm.problem.numExpected'));
         }
         if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
@@ -1240,11 +1292,13 @@ export class TheoryItemFormComponent {
   // --- Handlers for MULTIPLE_CHOICE ---
   addMcOption(): void {
     this.mcOptions.update(opts => [...opts, '']);
+    this.mcOptionIds.update(ids => [...ids, newDraftId()]);
     this.mcWeights.update(weights => [...weights, 0]);
   }
 
   removeMcOption(index: number): void {
     this.mcOptions.update(opts => opts.filter((_, i) => i !== index));
+    this.mcOptionIds.update(ids => ids.filter((_, i) => i !== index));
     this.mcWeightLocks.update(locks =>
       locks.filter(i => i !== index).map(i => (i > index ? i - 1 : i)),
     );
@@ -1404,11 +1458,13 @@ export class TheoryItemFormComponent {
     const rows = this.matchingLeft().length;
     this.matchingLeft.update(items => [...items, '']);
     this.matchingRight.update(items => [...items.slice(0, rows), '', ...items.slice(rows)]);
+    this.matchingPairIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeMatchingPair(index: number): void {
     this.matchingLeft.update(items => items.filter((_, i) => i !== index));
     this.matchingRight.update(items => items.filter((_, i) => i !== index));
+    this.matchingPairIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateMatchingLeft(index: number, value: string): void {
@@ -1421,11 +1477,13 @@ export class TheoryItemFormComponent {
 
   addMatchingDistractor(): void {
     this.matchingRight.update(items => [...items, '']);
+    this.matchingDistractorIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeMatchingDistractor(index: number): void {
     const at = this.matchingLeft().length + index;
     this.matchingRight.update(items => items.filter((_, i) => i !== at));
+    this.matchingDistractorIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateMatchingDistractor(index: number, value: string): void {
@@ -1462,10 +1520,12 @@ export class TheoryItemFormComponent {
   // --- Handlers for ORDERING ---
   addOrderingItem(): void {
     this.orderingItems.update(items => [...items, '']);
+    this.orderingIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeOrderingItem(index: number): void {
     this.orderingItems.update(items => items.filter((_, i) => i !== index));
+    this.orderingIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateOrderingItem(index: number, value: string): void {
@@ -1478,6 +1538,7 @@ export class TheoryItemFormComponent {
 
   moveOrderingItemUp(index: number): void {
     if (index === 0) return;
+    this.orderingIds.update(ids => swapped(ids, index - 1, index));
     this.orderingItems.update(items => {
       const copy = [...items];
       const temp = copy[index - 1];
@@ -1489,6 +1550,7 @@ export class TheoryItemFormComponent {
 
   moveOrderingItemDown(index: number): void {
     if (index >= this.orderingItems().length - 1) return;
+    this.orderingIds.update(ids => swapped(ids, index, index + 1));
     this.orderingItems.update(items => {
       const copy = [...items];
       const temp = copy[index + 1];
@@ -1537,7 +1599,11 @@ export class TheoryItemFormComponent {
    * @param index the blank, zero-based
    */
   addClozeOption(index: number): void {
-    this.editClozeBlank(index, row => ({ ...row, options: [...row.options, ''] }));
+    this.editClozeBlank(index, row => ({
+      ...row,
+      options: [...row.options, ''],
+      optionIds: [...row.optionIds, newDraftId()],
+    }));
   }
 
   /**
@@ -1549,6 +1615,7 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({
       ...row,
       options: row.options.filter((_, i) => i !== option),
+      optionIds: row.optionIds.filter((_, i) => i !== option),
       correctIndex:
         row.correctIndex > option
           ? row.correctIndex - 1
@@ -1583,7 +1650,11 @@ export class TheoryItemFormComponent {
    * @param index the blank, zero-based
    */
   addClozeAnswer(index: number): void {
-    this.editClozeBlank(index, row => ({ ...row, answers: [...row.answers, ''] }));
+    this.editClozeBlank(index, row => ({
+      ...row,
+      answers: [...row.answers, ''],
+      answerIds: [...row.answerIds, newDraftId()],
+    }));
   }
 
   /**
@@ -1595,6 +1666,7 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({
       ...row,
       answers: row.answers.filter((_, i) => i !== answer),
+      answerIds: row.answerIds.filter((_, i) => i !== answer),
     }));
   }
 
@@ -1667,10 +1739,12 @@ export class TheoryItemFormComponent {
   // --- Handlers for SHORT_ANSWER ---
   addSaAnswer(): void {
     this.saAnswers.update(answers => [...answers, '']);
+    this.saAnswerIds.update(ids => [...ids, newDraftId()]);
   }
 
   removeSaAnswer(index: number): void {
     this.saAnswers.update(answers => answers.filter((_, i) => i !== index));
+    this.saAnswerIds.update(ids => ids.filter((_, i) => i !== index));
   }
 
   updateSaAnswer(index: number, value: string): void {
@@ -1687,9 +1761,7 @@ export class TheoryItemFormComponent {
   setMwText(text: string): void {
     const before = this.mwText();
     this.mwText.set(text);
-    this.mwGaps.update(gaps =>
-      alignRowsToTypedBlanks(before, text, gaps, () => ({ options: ['', ''], correctIndex: 0 })),
-    );
+    this.mwGaps.update(gaps => alignRowsToTypedBlanks(before, text, gaps, newMissingWordGap));
   }
 
   insertMwMarker(): void {
@@ -1700,7 +1772,11 @@ export class TheoryItemFormComponent {
 
   addMwGapOption(gapIdx: number): void {
     this.mwGaps.update(gaps =>
-      gaps.map((g, i) => (i === gapIdx ? { ...g, options: [...g.options, ''] } : g)),
+      gaps.map((g, i) =>
+        i === gapIdx
+          ? { ...g, options: [...g.options, ''], optionIds: [...g.optionIds, newDraftId()] }
+          : g,
+      ),
     );
   }
 
@@ -1711,7 +1787,12 @@ export class TheoryItemFormComponent {
         const newOptions = g.options.filter((_, oi) => oi !== optIdx);
         const newCorrect =
           g.correctIndex >= newOptions.length ? Math.max(0, newOptions.length - 1) : g.correctIndex;
-        return { options: newOptions, correctIndex: newCorrect };
+        return {
+          ...g,
+          options: newOptions,
+          optionIds: g.optionIds.filter((_, oi) => oi !== optIdx),
+          correctIndex: newCorrect,
+        };
       }),
     );
   }
@@ -1752,9 +1833,31 @@ export class TheoryItemFormComponent {
       case 'CALCULATED_SIMPLE':
       case 'CALCULATED_MULTIPLE_CHOICE':
         return this.calculatedProblems().join(' ') || null;
+      case 'NUMERIC':
+        return this.numericProblems().join(' ') || null;
       default:
         return null;
     }
+  }
+
+  /**
+   * What a numeric question needs before it is sent: without it `buildRequest` would send an empty
+   * expected value as 0. An empty tolerance is allowed and goes as 0.
+   * @returns the messages to show, empty when the question can be sent
+   */
+  private numericProblems(): string[] {
+    const found: string[] = [];
+    const rawExpected = this.numExpectedValue().trim();
+    const rawTolerance = this.numTolerance().trim();
+    if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
+      found.push(this.i18n.t('theoryForm.problem.numExpected'));
+    }
+    if (rawTolerance !== '' && !Number.isFinite(Number(rawTolerance))) {
+      found.push(this.i18n.t('theoryForm.problem.numToleranceInvalid'));
+    } else if (Number(rawTolerance) < 0) {
+      found.push(this.i18n.t('theoryForm.problem.numToleranceNegative'));
+    }
+    return found;
   }
 
   /**

@@ -20,15 +20,18 @@
   }
   <!-- One row per pair: what the student reads on the left, its answer on the right. -->
   <ol class="pairs-list">
-    @for (concept of left(); track $index) {
+    @for (pairId of pairIds(); track pairId) {
+      @let concept = left()[$index];
       <li class="pair-row">
         <generic-input
+          [ariaLabel]="'theoryForm.conceptN' | t: { n: $index + 1 }"
           [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
           [value]="concept"
           (valueChange)="conceptChanged.emit({ index: $index, value: $event })"
         />
         <generic-icon class="pair-arrow" name="arrow-right" [size]="16" />
         <generic-input
+          [ariaLabel]="'theoryForm.answerN' | t: { n: $index + 1 }"
           [placeholder]="'theoryForm.answerN' | t: { n: $index + 1 }"
           [value]="answerOf($index)"
           (valueChange)="answerChanged.emit({ index: $index, value: $event })"
@@ -69,9 +72,11 @@
   <div class="distractors">
     @if (distractors().length > 0) {
       <ul class="pairs-list">
-        @for (distractor of distractors(); track $index) {
+        @for (distractorId of distractorIds(); track distractorId) {
+          @let distractor = distractors()[$index];
           <li class="distractor-row">
             <generic-input
+              [ariaLabel]="'theoryForm.distractorN' | t: { n: $index + 1 }"
               [placeholder]="'theoryForm.distractorN' | t: { n: $index + 1 }"
               [value]="distractor"
               (valueChange)="distractorChanged.emit({ index: $index, value: $event })"

@@ -29,6 +29,7 @@ import {
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
   choicesOf,
+  holds,
   LlmFunction,
   ModelChoice,
   PersonalKeyActivation,
@@ -165,6 +166,24 @@ export class CourseAiPanelComponent {
       : [],
   );
 
+  /** The model the platform runs for a use, or empty when the course does not know it. */
+  platformModelOf(use: PersonalKeyUse): string {
+    if (!this.courseModelsLoaded()) {
+      return '';
+    }
+    if (use === 'tutor') {
+      return this.tutorFallback()[0] ?? '';
+    }
+    const fn = FUNCTION_OF_USE[use];
+    const id = this.assignments
+      .value()
+      .find(item => item.function === fn)?.principalModelDeploymentId;
+    const deployment = id ? this.deployments.value().find(item => item.id === id) : undefined;
+    return deployment
+      ? `${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`
+      : '';
+  }
+
   /** The chain only matters while my key is the one answering: it is where the key falls back to. */
   fallbackOf(use: PersonalKeyUse): string[] {
     const row = this.rowFor(use);
@@ -224,9 +243,21 @@ export class CourseAiPanelComponent {
    */
   pickedOf(use: PersonalKeyUse): string {
     const offered = new Set(this.optionsByUse()[use].map(option => option.value));
-    const current = this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId;
-    const running = this.choices().find(choice => choice.deploymentId === current)?.ref;
-    return [this.picked()[use], running].find(ref => ref !== undefined && offered.has(ref)) ?? '';
+    return (
+      [this.picked()[use], this.runningOf(use)].find(
+        ref => ref !== undefined && offered.has(ref),
+      ) ?? ''
+    );
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns the selector value of the model its key runs with today, or empty
+   */
+  runningOf(use: PersonalKeyUse): string {
+    const current =
+      this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId ?? null;
+    return this.choices().find(choice => holds(choice, current))?.ref ?? '';
   }
 
   /**

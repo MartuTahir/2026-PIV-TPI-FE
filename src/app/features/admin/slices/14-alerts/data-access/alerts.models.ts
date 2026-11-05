@@ -155,6 +155,8 @@ export interface CourseStudent {
 /** Limits of a manual alert, the same as the backend (V46). */
 export const MANUAL_ALERT_TITLE_MAX_LENGTH = 120;
 export const MANUAL_ALERT_MESSAGE_MAX_LENGTH = 450;
+/** Most students one manual alert can name (`student_ids`), the same as the backend. */
+export const MANUAL_ALERT_MAX_SELECTED_STUDENTS = 500;
 
 /** Backend endpoint of the manual alerts. */
 export const MANUAL_ALERTS_ENDPOINT = '/backoffice/reports/alerts/manual';

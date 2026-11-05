@@ -194,17 +194,24 @@ function headerLabels(el: HTMLElement): string[] {
   return [...el.querySelectorAll('thead th')].map(headerLabel);
 }
 
-describe('RankingPageComponent', () => {
-  // The page persists its view mode in localStorage; the legacy specs below assert the
-  // compact table, so every test starts with the 'list' preference already chosen
-  // (cards view has its own describe block below).
-  beforeEach(() => {
-    localStorage.setItem('tpi.view.ranking.list', 'list');
-  });
-  afterEach(() => {
-    localStorage.removeItem('tpi.view.ranking.list');
-  });
+/** Data rows of the table: neither a cutoff mark nor the rule of the places a list skips. */
+const DATA_ROWS = 'tbody tr:not(.tpi-table-separator-row)';
 
+/** Text of a cell without the hidden marker the kit table puts before a toned row ("Vos: "). */
+function cellText(cell: Element | null | undefined): string {
+  const copy = cell?.cloneNode(true) as Element | undefined;
+  copy?.querySelectorAll('.tpi-sr-only').forEach(marker => marker.remove());
+  return copy?.textContent?.trim() ?? '';
+}
+
+/** Whether a row of the student table is the student's own: it carries the "Vos" badge. */
+function isOwnRow(tr: Element | null | undefined): boolean {
+  return [...(tr?.querySelectorAll('generic-badge') ?? [])].some(
+    badge => badge.textContent?.trim() === 'Vos',
+  );
+}
+
+describe('RankingPageComponent', () => {
   it('shows staff names, the cutoff marks and the status of each row', () => {
     const rows = Array.from({ length: 10 }, (_, i) =>
       row(i + 1, i === 9 ? { mandatoryPassedPct: 50 } : {}),
@@ -437,9 +444,7 @@ describe('RankingPageComponent', () => {
           anon(30),
         ],
       });
-      const places = [
-        ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),
-      ].map(td => td.textContent?.trim());
+      const places = [...el.querySelectorAll(`${DATA_ROWS} td:first-child`)].map(cellText);
       expect(places).toContain('28');
       expect(places).toContain('30');
       expect(el.querySelector('tr:has(td:first-child)')?.parentElement?.textContent).toContain(
@@ -447,12 +452,12 @@ describe('RankingPageComponent', () => {
       );
     });
 
-    it('shows the view toggle on its own, without the filter box', () => {
+    it('shows no filter box to a student', () => {
       const me = row(2);
       const el = student({ me, list: [anon(1), me, anon(3)] });
 
       expect(el.querySelector('.ranking-toolbar')?.classList.contains('bare')).toBe(true);
-      expect(el.querySelector('.ranking-toolbar generic-view-toggle')).not.toBeNull();
+      expect(el.querySelector('.ranking-toolbar generic-view-toggle')).toBeNull();
     });
 
     it('offers no search, no state filter and no column sort', () => {
@@ -465,8 +470,13 @@ describe('RankingPageComponent', () => {
       const studentHeader = [...el.querySelectorAll('thead th')][1];
       expect(studentHeader.textContent?.trim()).toBe('Estudiante');
       expect(studentHeader.querySelector('button')).toBeNull();
-      // Their ranking only goes by XP: no column sorts it another way.
-      expect(el.querySelectorAll('thead button')).toHaveLength(0);
+      // Their ranking only goes by XP: no column sorts it another way. The only button in the
+      // headers is the help of the percentile.
+      expect(el.querySelectorAll('thead [aria-sort], thead .tpi-sortable-th')).toHaveLength(0);
+      const headerButtons = [...el.querySelectorAll('thead button')];
+      expect(
+        headerButtons.every(button => button.closest('th')?.textContent?.includes('Percentil')),
+      ).toBe(true);
     });
 
     it('names each anonymous row with a different programming name', () => {
@@ -488,13 +498,75 @@ describe('RankingPageComponent', () => {
       // Three rows tied on position 3, as the backend sends a shared position.
       const tied = (): RankingAnonRow => anon(3, { xpTotal: 0, tiebreak: 'shared' });
       const el = student({ me, list: [me, anon(2, { xpTotal: 300 }), tied(), tied(), tied()] });
-      const others = [...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)):not(.me)')];
+      const others = [...el.querySelectorAll(DATA_ROWS)].filter(tr => !isOwnRow(tr));
 
       expect(others).toHaveLength(4);
       // Named by their place in the list (2..5), so each tied row has a name of its own.
       const aliases = [2, 3, 4, 5].map(place => anonymousAlias('c-1', place, 'es')!);
       expect(new Set(aliases).size).toBe(4);
       others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
+    });
+
+    it('renders each of two tied rows past the first places as itself in a partial list', () => {
+      const me = row(2);
+      // A partial list: two rows tied on place 28, which the course order gives the same place.
+      const tied = (): RankingAnonRow => anon(28, { xpTotal: 0, tiebreak: 'shared' });
+      const el = student({
+        me,
+        totalEnrolled: 30,
+        list: [anon(1), me, anon(3), tied(), tied(), anon(30)],
+      });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+      const texts = rows.map(tr => tr.textContent?.replace(/\s+/g, ' ').trim());
+
+      expect(rows).toHaveLength(6);
+      // Each row shows its own line, not the last one sharing its place twice.
+      expect(new Set(texts).size).toBe(6);
+    });
+
+    it('draws the list in the kit table, named by a caption, with no pager of its own', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+      const table = el.querySelector('generic-table.student-table');
+
+      expect(table?.querySelector('caption')?.textContent?.trim()).toBe('Ranking');
+      expect(el.querySelectorAll('table')).toHaveLength(1);
+      // The page's own pager does the paging, so the table never shows a second one.
+      expect(table?.querySelector('generic-pagination')).toBeNull();
+      expect(table?.querySelectorAll(DATA_ROWS)).toHaveLength(3);
+    });
+
+    it('tones the candidates, the rows at risk and the own row, with a hidden word for each', () => {
+      const me = row(15);
+      const el = student({
+        me,
+        totalEnrolled: 30,
+        list: [anon(1), me, anon(28, { mandatoryPassedPct: 70 })],
+      });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+      const marker = (tr: Element): string =>
+        tr.querySelector('td:first-child .tpi-sr-only')?.textContent?.trim() ?? '';
+
+      expect(rows.map(tr => tr.getAttribute('data-row-tone'))).toEqual([
+        'success',
+        'primary',
+        'danger',
+      ]);
+      // The tint is never the only signal: the first cell names it for screen readers.
+      expect(rows.map(marker)).toEqual(['Candidato:', 'Vos:', 'Riesgo:']);
+      expect(rows.map(tr => cellText(tr.querySelector('td')))).toEqual(['1', '15', '28']);
+    });
+
+    it('leaves a row in no zone untoned, and marks the places skipped with a dashed rule', () => {
+      const me = row(2);
+      const el = student({ me, totalEnrolled: 30, list: [anon(1), me, anon(15)] });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+
+      expect(rows[2].hasAttribute('data-row-tone')).toBe(false);
+      expect(rows[2].querySelector('.tpi-sr-only')).toBeNull();
+      // Between the 2nd and the 15th the list skips places: a rule, drawn only for the eye.
+      const rule = el.querySelector('tbody tr.tpi-table-separator-row .rank-gap');
+      expect(rule?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('lets a student open any detail, the others anonymous (RF-RNK-07)', () => {
@@ -517,134 +589,12 @@ describe('RankingPageComponent', () => {
       const me = row(50);
       list[49] = me;
       const el = student({ me, list, totalEnrolled: 100 });
-      const places = [
-        ...el.querySelectorAll(
-          'tbody tr:not(.cut):not(:has(.cut-rule)):not(.rank-gap) td:first-child',
-        ),
-      ].map(td => Number(td.textContent?.trim()));
+      const places = [...el.querySelectorAll(`${DATA_ROWS} td:first-child`)].map(td =>
+        Number(cellText(td)),
+      );
 
       // 1, 2, 3, the P90 cutoff (10th), the own place, the P10 cutoff (91st) and the last three.
       expect(places).toEqual([1, 2, 3, 10, 50, 91, 98, 99, 100]);
-    });
-
-    describe('in the cards view', () => {
-      beforeEach(() => localStorage.setItem('tpi.view.ranking.list', 'cards'));
-
-      const stepLabels = (el: HTMLElement): string[] =>
-        [...el.querySelectorAll('.podium3d-card generic-badge')].map(
-          tag => tag.textContent?.trim() ?? '',
-        );
-
-      it('opens any detail from the whole card, the others anonymous (K-01)', () => {
-        const me = row(2);
-        const el = student({ me, list: [anon(1), me, anon(3)] });
-        const cards = [...el.querySelectorAll<HTMLButtonElement>('.rank-card')];
-
-        // One button per card: the whole card is the target, and it names who it opens.
-        expect(el.querySelector('.row-detail-btn')).toBeNull();
-        expect(cards).toHaveLength(3);
-        expect(cards.every(card => card.tagName === 'BUTTON')).toBe(true);
-        expect(cards[0].textContent).toContain('Ver detalle');
-        expect(cards[1].textContent).toContain('Ana N2');
-      });
-
-      it('numbers a full tie in sequence, so each step holds one row', () => {
-        signedInRole = 'STUDENT';
-        // The backend shares the 3rd place among three rows nothing tells apart.
-        const me = row(3, { xpTotal: 100, tiebreak: 'shared' });
-        const tied = (): RankingAnonRow => anon(3, { xpTotal: 100, tiebreak: 'shared' });
-        const el = student({
-          me,
-          list: [anon(1, { xpTotal: 500 }), anon(2, { xpTotal: 300 }), me, tied(), tied()],
-        });
-        const cards = [...el.querySelectorAll('.podium3d-card')];
-
-        expect(stepLabels(el)).toEqual([
-          '1.º puesto · Oro',
-          '2.º puesto · Plata',
-          '3.º puesto · Bronce',
-        ]);
-        expect(cards[2].querySelector('.podium3d-name')?.textContent).toContain('Ana N3');
-        expect(el.querySelector('.podium3d-shared')).toBeNull();
-        const places = [...el.querySelectorAll('.rank-card')].map(card =>
-          card.querySelector('.rank-card-top generic-badge')?.textContent?.trim(),
-        );
-        expect(places).toEqual(['#1', '#2', '#3', '#4', '#5']);
-        // Every step is a button that opens its detail, anonymous for the others (RF-RNK-07).
-        expect(cards[0].tagName).toBe('BUTTON');
-        expect(cards[2].tagName).toBe('BUTTON');
-        expect(cards[0].textContent).toContain('Ver detalle');
-      });
-
-      it('sums the students of each zone above the cards, for staff only (K-01)', () => {
-        // Only the first has every mandatory item: the rest are not promotion candidates, and the
-        // last three make the P10 zone a regularity risk.
-        const rows = Array.from({ length: 30 }, (_, i) =>
-          row(i + 1, { mandatoryPassedPct: i === 0 ? 100 : 0 }),
-        );
-        const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
-        const text = (el.querySelector('.standing-summary')?.textContent ?? '')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-        // 30 enrolled: the first three are P90 and the last three P10.
-        expect(text).toContain('Promocionados 1');
-        expect(text).toContain('Regulares 26');
-        expect(text).toContain('Libres 3');
-
-        TestBed.resetTestingModule();
-        const studentEl = student({ me: row(1), list: [row(1)] });
-        // A student's list is trimmed and anonymous: no count that would not match it.
-        expect(studentEl.querySelector('.standing-summary')).toBeNull();
-      });
-
-      it('keeps a small course on the podium even before anyone earns XP', () => {
-        signedInRole = 'STUDENT';
-        const me = row(1, { xpTotal: 400 });
-        const el = student({
-          me,
-          list: [me, anon(2, { xpTotal: 300 }), anon(3, { xpTotal: 0 }), anon(3, { xpTotal: 0 })],
-        });
-
-        // The bronze step keeps the third student instead of showing an empty place.
-        expect(stepLabels(el)).toEqual([
-          '1.º puesto · Oro',
-          '2.º puesto · Plata',
-          '3.º puesto · Bronce',
-        ]);
-        const bronze = [...el.querySelectorAll('.podium3d-card')][2];
-        expect((bronze as HTMLButtonElement).disabled).toBe(false);
-        expect(bronze.textContent).not.toContain('Puesto libre');
-      });
-
-      it('names the others on the podium by alias, never by pseudonym or name (RF-RNK-03)', () => {
-        signedInRole = 'STUDENT';
-        const me = row(2);
-        const el = student({ me, list: [anon(1), me, anon(3)] });
-        const names = [...el.querySelectorAll('.podium3d-name')].map(n => n.textContent?.trim());
-
-        expect(names).toEqual([
-          anonymousAlias('c-1', 1, 'es'),
-          'Ana N2',
-          anonymousAlias('c-1', 3, 'es'),
-        ]);
-        expect(el.querySelector('app-ranking-podium-3d')?.textContent).not.toContain(
-          'Estudiante #',
-        );
-      });
-
-      it('gives the bronze to the 3rd place even after a tie (1, 2, 3, 4)', () => {
-        signedInRole = 'STUDENT';
-        const me = row(1, { xpTotal: 400 });
-        const tied = (): RankingAnonRow => anon(2, { xpTotal: 300, tiebreak: 'shared' });
-        const el = student({ me, list: [me, tied(), tied(), anon(4, { xpTotal: 100 })] });
-
-        expect(stepLabels(el)).toEqual([
-          '1.º puesto · Oro',
-          '2.º puesto · Plata',
-          '3.º puesto · Bronce',
-        ]);
-      });
     });
 
     it('tells the XP missing to enter the promotion zone, or that the tiebreak decides', () => {
@@ -683,7 +633,6 @@ describe('RankingPageComponent', () => {
 
   it('crowns the real first place on the podium, even outside the promotion zone', () => {
     signedInRole = 'STUDENT';
-    localStorage.setItem('tpi.view.ranking.list', 'cards');
     // The 1st lost a life, so the 2nd is the only promotion candidate and its zone goes first.
     const rows = [row(1, { zone: 'p90', lostLives: 1 }), row(2, { zone: 'p90' }), row(3)];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
@@ -967,7 +916,6 @@ describe('RankingPageComponent', () => {
     signedInRole = 'STUDENT';
     vi.useFakeTimers();
     try {
-      localStorage.setItem('tpi.view.ranking.list', 'cards');
       const el = create({
         role: 'TEACHER',
         rows: [row(1), row(2), row(3)],
@@ -993,24 +941,18 @@ describe('RankingPageComponent', () => {
       fixture.tick();
       expect(el.querySelector('app-confetti')).toBeNull();
     } finally {
-      localStorage.setItem('tpi.view.ranking.list', 'list');
       vi.useRealTimers();
     }
   });
 
-  it('keeps staff on the table with the cutoffs in it, whatever view was stored', () => {
-    localStorage.setItem('tpi.view.ranking.list', 'cards');
-    try {
-      const el = create(staffOf(10));
+  it('keeps staff on the table with the cutoffs in it', () => {
+    const el = create(staffOf(10));
 
-      expect(el.querySelector('.rank-card')).toBeNull();
-      expect(el.querySelector('generic-view-toggle')).toBeNull();
-      expect(
-        [...el.querySelectorAll('tr:has(.cut-rule)')].map(tr => tr.textContent?.trim()),
-      ).toHaveLength(2);
-    } finally {
-      localStorage.setItem('tpi.view.ranking.list', 'list');
-    }
+    expect(el.querySelector('.rank-card')).toBeNull();
+    expect(el.querySelector('generic-view-toggle')).toBeNull();
+    expect(
+      [...el.querySelectorAll('tr:has(.cut-rule)')].map(tr => tr.textContent?.trim()),
+    ).toHaveLength(2);
   });
 
   it('shows the podium above the table too', () => {
@@ -1216,7 +1158,7 @@ describe('RankingPageComponent', () => {
     expect(bodyRows[0].querySelector('.tiebreak')?.textContent).toContain(
       'Desempate por ejercicios',
     );
-    expect(bodyRows[1].classList.contains('me')).toBe(true);
+    expect(isOwnRow(bodyRows[1])).toBe(true);
     expect(bodyRows[1].querySelector('.tiebreak')?.textContent).toContain(
       'Desempate por ejercicios',
     );
@@ -1274,9 +1216,9 @@ describe('RankingPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
 
-    expect(el.querySelectorAll('generic-spinner')).toHaveLength(1);
+    expect(el.querySelectorAll('app-avatar-run-loader')).toHaveLength(1);
     expect(el.querySelector('table')).toBeNull();
-    expect(el.querySelector('generic-spinner [role="status"]')?.getAttribute('aria-label')).toBe(
+    expect(el.querySelector('app-avatar-run-loader p[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el ranking...',
     );
 
@@ -1521,7 +1463,6 @@ describe('RankingPageComponent', () => {
   });
 
   it('shows a student the first three, their own place and the last three, with the gaps', () => {
-    localStorage.setItem('tpi.view.ranking.list', 'list');
     const anon = (i: number): RankingAnonRow => {
       const { studentId, name, lastName, fileNumber, ...rest } = row(i);
       void [studentId, name, lastName, fileNumber];
@@ -1553,8 +1494,8 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const shown = [...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))')].map(tr =>
-      tr.classList.contains('rank-gap') ? '…' : tr.querySelector('td')?.textContent?.trim(),
+    const shown = [...el.querySelectorAll('tbody tr:not(:has(.cut-rule))')].map(tr =>
+      tr.querySelector('.rank-gap') ? '…' : cellText(tr.querySelector('td')),
     );
 
     expect(shown).toEqual(['1', '2', '3', '…', '8', '…', '13', '14', '15']);
@@ -1667,14 +1608,6 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 });
 
 describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
-  beforeEach(() => {
-    // The legacy table assertions need the compact list view.
-    localStorage.setItem('tpi.view.ranking.list', 'list');
-  });
-  afterEach(() => {
-    localStorage.removeItem('tpi.view.ranking.list');
-  });
-
   function createWithDetail(
     view: StaffRankingView,
     maxLives: number | null = 5,
@@ -1786,14 +1719,6 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
 });
 
 describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)', () => {
-  // The row opener (`tbody .who-open`) only exists in the compact list view, so pick 'list'.
-  beforeEach(() => {
-    localStorage.setItem('tpi.view.ranking.list', 'list');
-  });
-  afterEach(() => {
-    localStorage.removeItem('tpi.view.ranking.list');
-  });
-
   /**
    * The page (a smart component) owns the streak read; the presentational detail only renders it,
    * and only on the student's own row. Mounts the page with a spied `getProgress` and the given
@@ -2048,7 +1973,6 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
   it('filters by group on the page, with no backend flag and no new request', () => {
     // The table view, to read the places.
-    localStorage.setItem('tpi.view.ranking.list', 'list');
     const { fixture, el, router, route, queryParamSubject, getRanking } = createWithFilter({
       groups: GROUPS,
     });
@@ -2069,12 +1993,10 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),
     ].map(td => td.textContent?.trim());
     expect(places).toEqual(['1', '2', '3']);
-    localStorage.removeItem('tpi.view.ranking.list');
   });
 
   it('combines the group with the state filter and clears both together', () => {
     // The table view, to read the places.
-    localStorage.setItem('tpi.view.ranking.list', 'list');
     const { fixture, el, router, route, queryParamSubject } = createWithFilter({
       groups: GROUPS,
       queryGroup: 'g-2',
@@ -2102,7 +2024,6 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       queryParamsHandling: 'merge',
     });
     expect(bodyRows()).toBe(10);
-    localStorage.removeItem('tpi.view.ranking.list');
   });
 
   it('ignores a group that is not of the course and shows the whole course', () => {
@@ -2294,14 +2215,6 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
   });
 
   describe('order mode: SCORE vs XP (T-45.11)', () => {
-    beforeEach(() => {
-      // The table (and its grade/XP column) is the list view; the default one is the cards.
-      localStorage.setItem('tpi.view.ranking.list', 'list');
-    });
-    afterEach(() => {
-      localStorage.removeItem('tpi.view.ranking.list');
-    });
-
     it('shows XP mode by default in the promotion card, column header, and cells', () => {
       const el = create({
         ...staffOf(2),
@@ -2469,8 +2382,8 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         expect(el.querySelector('app-ranking-order-selector')).toBeNull();
         // By XP the student is first, and the table and the own card say so.
         expect(el.querySelector('.me-pos')?.textContent).toContain('1');
-        const first = el.querySelector('tbody tr:not(.cut):not(:has(.cut-rule))');
-        expect(first?.classList.contains('me')).toBe(true);
+        const first = el.querySelector(DATA_ROWS);
+        expect(isOwnRow(first)).toBe(true);
       });
     });
   });

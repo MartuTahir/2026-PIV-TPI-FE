@@ -82,7 +82,7 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { RegionalFormatService } from '../../../../core/format';
+import { RegionalFormatService, todayDateValue } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -91,6 +91,7 @@ import {
   CourseSwitcherComponent,
   SwitchableCourse,
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
@@ -364,20 +365,48 @@ export class AccountingPageComponent {
     source: this.view,
     computation: () => '3',
   });
-  /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
+  /**
+   * Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. "To" starts
+   * on today, in local time like the cap of `customWindow`, so only "from" is left to pick.
+   */
   protected readonly rangeFrom = linkedSignal<AccountingView, string>({
     source: this.view,
     computation: () => '',
   });
   protected readonly rangeTo = linkedSignal<AccountingView, string>({
     source: this.view,
-    computation: () => '',
+    computation: () => todayDateValue(),
   });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
     { initialValue: null },
   );
+  /** Screen the backpack was opened from (`?returnTo=`): the challenge's entry question sends it. */
+  private readonly returnParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('returnTo'))),
+    { initialValue: null },
+  );
+  /**
+   * The way back to the challenge the student left to equip items, in the inventory only. The
+   * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
+   */
+  protected readonly returnTo = computed(() => {
+    // Only for the course it was opened for: another course is not the challenge's.
+    const asked = this.embeddedCourseId() ?? this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
+    return url ? this.router.parseUrl(url) : null;
+  });
+
+  /**
+   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
+   * detour through the movements does not lose the way back; only an internal path goes on.
+   */
+  private returnQuery(): { returnTo?: string } {
+    const url = safeReturnUrl(this.returnParam());
+    return url ? { returnTo: url } : {};
+  }
 
   /**
    * Course last seen on this page in the tab, kept per organization and account. A signal, not a
@@ -655,6 +684,7 @@ export class AccountingPageComponent {
     return {
       ...(courseId && !this.base() ? { course: courseId } : {}),
       ...(scope === 'auctions' ? { scope } : {}),
+      ...this.returnQuery(),
     };
   }
 
@@ -677,7 +707,10 @@ export class AccountingPageComponent {
   protected goToInventory(): void {
     const courseId = this.activeCourseId();
     void this.router.navigate([economyPath(this.base(), 'inventory')], {
-      queryParams: courseId && !this.base() ? { course: courseId } : undefined,
+      queryParams: {
+        ...(courseId && !this.base() ? { course: courseId } : {}),
+        ...this.returnQuery(),
+      },
     });
   }
 
@@ -694,7 +727,8 @@ export class AccountingPageComponent {
     }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: courseId },
+      // Another course is no longer the one of the challenge the student came from.
+      queryParams: { course: courseId, returnTo: null },
       queryParamsHandling: 'merge',
     });
   }

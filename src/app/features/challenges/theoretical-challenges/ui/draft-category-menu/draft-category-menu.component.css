@@ -73,3 +73,8 @@
 .create generic-input {
   width: 100%;
 }
+
+/* A subcategory hangs under its parent. */
+.options li.sub {
+  margin-left: var(--space-5);
+}

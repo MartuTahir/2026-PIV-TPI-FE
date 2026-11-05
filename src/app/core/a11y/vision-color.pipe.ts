@@ -1,11 +1,11 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 
-import { colorBlindSafe } from './vision-color';
+import { colorBlindSafe, kitCategory } from './vision-color';
 import { VisionService } from './vision.service';
 
 /**
- * A color chosen by a person (a course or section color): as it is, or mapped to its color blind
- * safe tone while the color blind mode is on. `[style.--cohort-color]="color() | visionColor"`.
+ * A color chosen by a person (a course or section color): the closest ui-kit category, or its color
+ * blind safe tone while the color blind mode is on. `[style.--cohort-color]="color() | visionColor"`.
  *
  * Impure on purpose: the result depends on the vision mode, which is read from a signal so
  * OnPush/zoneless views refresh when the mode changes.
@@ -17,6 +17,6 @@ export class VisionColorPipe implements PipeTransform {
   transform(color: string | null | undefined): string | null {
     // An empty color means "none", like the `|| null` the bindings used before.
     if (!color) return null;
-    return this.vision.mode() === 'colorblind' ? colorBlindSafe(color) : color;
+    return this.vision.mode() === 'colorblind' ? colorBlindSafe(color) : kitCategory(color);
   }
 }

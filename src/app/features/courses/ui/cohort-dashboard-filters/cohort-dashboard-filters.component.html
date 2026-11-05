@@ -96,6 +96,12 @@
     </generic-callout>
   }
 
+  @if (upcomingStartText(); as notice) {
+    <generic-callout class="upcoming-start" tone="info" density="compact">
+      {{ notice }}
+    </generic-callout>
+  }
+
   @if (showStale()) {
     <generic-callout
       tone="warning"

@@ -6,7 +6,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * - coursesOverview: Details course catalog volume, cohorts, and active/planned/finished status.
  * - usersOverview: Explains account volume, role distribution, and identity activity statuses.
  * - accountingOverview: Summarizes economy health, ledger coin circulation, and available student lives.
- * - marketOverview: Outlines sales volume, revenue, order execution, and published market offers.
+ * - marketOverview: Outlines coins spent, confirmed and failed orders, and courses with sales.
  */
 export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
   Record<

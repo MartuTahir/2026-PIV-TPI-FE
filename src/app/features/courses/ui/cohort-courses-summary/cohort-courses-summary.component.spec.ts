@@ -21,8 +21,11 @@ const summary = (overrides: Partial<CohortSummary> = {}): CohortSummary => ({
   professors: 2,
   attendance: { status: 'OK', classesGiven: 12, averagePercent: 81.5, flaggedStudents: 4 },
   generatedAt: '2026-10-22T23:00:00Z',
+  period: null,
   ...overrides,
 });
+
+const PERIOD = { from: '2026-08-03', to: '2026-10-25' };
 
 describe('CohortCoursesSummaryComponent', () => {
   let fixture: ComponentFixture<CohortCoursesSummaryComponent>;
@@ -54,6 +57,12 @@ describe('CohortCoursesSummaryComponent', () => {
     fixture.componentRef.setInput('forbidden', inputs.forbidden ?? false);
     fixture.detectChanges();
   }
+
+  /** Text of each section, in order: enrollment, then attendance. */
+  const sectionTexts = (): string[] =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-summary-section'),
+    ).map(section => (section.textContent ?? '').replace(/\s+/g, ' ').trim());
 
   /** The line under the title of each section, in order: enrollment, then attendance. */
   const summaryLines = (): string[] =>
@@ -187,6 +196,21 @@ describe('CohortCoursesSummaryComponent', () => {
     expect(text()).not.toMatch(/0\s?%/);
   });
 
+  it('ready_noClassesInThePeriod_saysSoInsteadOfNoClassesYet', () => {
+    // GIVEN: Courses counted only the classes of the period and there were none
+    const noClasses = summary({
+      period: PERIOD,
+      attendance: { status: 'NO_DATA', classesGiven: 0, averagePercent: null, flaggedStudents: 0 },
+    });
+
+    // WHEN
+    show({ state: 'ready', summary: noClasses });
+
+    // THEN
+    expect(text()).toContain('No hubo clases en el período.');
+    expect(text()).not.toContain('Todavía no se dieron clases.');
+  });
+
   it('ready_emptyCohort_showsRealZerosWithAnExplanation', () => {
     // GIVEN
     const empty = summary({
@@ -210,6 +234,35 @@ describe('CohortCoursesSummaryComponent', () => {
     );
     expect(text()).toContain('Inscripciones validadas');
     expect(text()).toContain('La cohorte no tiene un plazo de aviso configurado.');
+  });
+
+  it('ready_withPeriod_attendanceSaysItOnlyCountsTheClassesOfThatPeriod', () => {
+    // GIVEN / WHEN: Courses answered with the period it applied
+    show({ state: 'ready', summary: summary({ period: PERIOD }) });
+
+    // THEN
+    const [, attendance] = sectionTexts();
+    expect(attendance).toContain('Cuenta solo las clases del 03/08/2026 al 25/10/2026.');
+    expect(attendance).not.toContain('Cuenta todas las clases');
+  });
+
+  it('ready_withoutPeriod_attendanceSaysItCountsEveryClass', () => {
+    // GIVEN / WHEN: Courses answered the cumulative totals
+    show({ state: 'ready', summary: summary({ period: null }) });
+
+    // THEN: the screen tells what Courses applied, not what was asked
+    const [, attendance] = sectionTexts();
+    expect(attendance).toContain('Cuenta todas las clases de la cohorte, sin período.');
+    expect(attendance).not.toContain('Cuenta solo las clases del');
+  });
+
+  it('ready_enrollmentSaysItsFiguresAreCurrentWhateverThePeriod', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', summary: summary({ period: PERIOD }) });
+
+    // THEN
+    const [enrollment] = sectionTexts();
+    expect(enrollment).toContain('Cifras del momento: no dependen del período.');
   });
 
   it('error_offersARetryThatAsksThePageToReadAgain', () => {

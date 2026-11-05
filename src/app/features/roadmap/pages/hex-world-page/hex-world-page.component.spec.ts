@@ -576,6 +576,7 @@ describe('PlayComponent', () => {
             isLocked: (): boolean => opening(),
             entryConfirmation: signal(null),
             entryConfirmationItems: signal([]),
+            entryConfirmationBlocked: signal([]),
             confirmEntry: vi.fn(),
             cancelEntry: vi.fn(),
           },
@@ -645,7 +646,8 @@ describe('PlayComponent', () => {
           {
             provide: ChallengeEntryItemsService,
             useValue: {
-              forChallenge: (): Observable<never[]> => of([]),
+              forChallenge: (): Observable<{ items: never[]; blocked: never[] }> =>
+                of({ items: [], blocked: [] }),
               hasOpenAttempt: (): Observable<boolean> => of(false),
             },
           },
@@ -1094,6 +1096,119 @@ describe('PlayComponent', () => {
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Archibaldo');
+  });
+
+  it('interacts with a wandering professor NPC and displays a random dialogue line', async () => {
+    const mockWorld3d = {
+      refreshAvatar: vi.fn().mockResolvedValue(undefined),
+      setControlsBlocked: vi.fn(),
+      focusNode: vi.fn(),
+      setSelectedNode: vi.fn(),
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      toggleView: vi.fn().mockReturnValue('first' as const),
+      setView: vi.fn().mockImplementation((v: unknown) => v),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+    const profCharacter = {
+      professorId: 'prof-777',
+      professorName: 'Carlos Gómez',
+      avatar: null,
+      dialogues: ['¡Hola, qué tal el práctico!'],
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+
+    const profSpot: NpcSpot = {
+      q: 0,
+      r: 0,
+      patrolTo: { q: 1, r: 0 },
+      model: '',
+      role: 'professor',
+      moduleId: 'prof-777',
+      character: {
+        name: 'professor',
+        displayName: 'Prof. Carlos Gómez',
+        kind: 'adventurer',
+        file: '',
+        emoji: '🎓',
+        greeting: '¡Hola!',
+      },
+    };
+    profSpot.professor = profCharacter;
+    profSpot.dialogues = profCharacter.dialogues;
+
+    mockWorld3d.startDialogue.mockReturnValue(profSpot);
+    callbacks.onNearNpc(profSpot);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Carlos Gómez');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Carlos Gómez');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain(
+      '¡Hola, qué tal el práctico!',
+    );
+
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-close')!.click();
+    fixture.detectChanges();
+    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
   });
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
@@ -2404,7 +2519,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('keeps an unseen prerequisite unnamed when a node is still under the fog', async () => {
+    it('names the first node the student can see, never the unseen prerequisite, when a node is under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -2413,7 +2528,9 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('desafío anterior'));
+      // the requirement right behind the node is locked and has no name for the student (HU-05 CA2):
+      // the toast points at the first node of the chain they can see and do
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('«Introducción de la unidad»'));
       expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 

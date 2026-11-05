@@ -36,6 +36,53 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     });
   }
 
+  function sendValidationFailed(res, cohortId, detail) {
+    res.status(422).json({
+      type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+      title: 'validation-failed',
+      status: 422,
+      detail,
+      instance: `/api/community/cohorts/${cohortId}/forums/order`,
+      request_id: randomUUID(),
+    });
+  }
+
+  // Like the backend: a cohort holds at most 50 forums (archived included) and a description at most
+  // 400 characters.
+  const MAX_FORUMS = 50;
+  const MAX_DESCRIPTION_LENGTH = 400;
+
+  function sendForumLimitReached(res, cohortId) {
+    res.status(409).json({
+      type: 'https://tpi.utn.edu.ar/errors/forum-limit-reached',
+      title: 'forum-limit-reached',
+      status: 409,
+      detail: `The cohort already has the maximum of ${MAX_FORUMS} forums.`,
+      instance: `/api/community/cohorts/${cohortId}/forums`,
+      params: { max: MAX_FORUMS },
+      request_id: randomUUID(),
+    });
+  }
+
+  function sendDescriptionTooLong(res, instance) {
+    res.status(422).json({
+      type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+      title: 'validation-failed',
+      status: 422,
+      detail: `description must have at most ${MAX_DESCRIPTION_LENGTH} characters.`,
+      instance,
+      errors: [
+        {
+          field: 'description',
+          code: 'VALIDATION_TOO_LONG',
+          params: { max: MAX_DESCRIPTION_LENGTH },
+          message: `description must have at most ${MAX_DESCRIPTION_LENGTH} characters.`,
+        },
+      ],
+      request_id: randomUUID(),
+    });
+  }
+
   let forums = [
     {
       id: 'f-general',
@@ -645,12 +692,19 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     if (isReadOnly(req, cohortId)) {
       return sendCommunityReadOnlyConflict(res, cohortId);
     }
+    if (String(req.body?.description ?? '').length > MAX_DESCRIPTION_LENGTH) {
+      return sendDescriptionTooLong(res, `/api/community/cohorts/${cohortId}/forums`);
+    }
+    if (forums.length >= MAX_FORUMS) {
+      return sendForumLimitReached(res, cohortId);
+    }
     const newForum = {
-      id: `f-${Date.now()}`,
+      id: `f-${randomUUID()}`,
       cohort_id: cohortId,
       title: req.body?.title || 'Nuevo Foro',
       description: req.body?.description || '',
-      display_order: forums.length + 1,
+      // Like the backend: without a display order the forum goes at the end (MAX + 1).
+      display_order: forums.reduce((max, f) => Math.max(max, f.display_order), -1) + 1,
       is_official: false,
       is_archived: false,
       created_by_user_id: 'user-mock-123',
@@ -660,12 +714,44 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     res.status(201).json(newForum);
   });
 
+  // PUT /api/community/cohorts/:cohortId/forums/order (Save the whole forum order)
+  // forum_ids must be exactly the forums of the cohort, archived included; otherwise 422.
+  app.put(`${base}/cohorts/:cohortId/forums/order`, (req, res) => {
+    const { cohortId } = req.params;
+    if (isReadOnly(req, cohortId) || is409Scenario(req, cohortId)) {
+      return sendCommunityReadOnlyConflict(res, cohortId);
+    }
+
+    const ids = req.body?.forum_ids ?? req.body?.forumIds;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return sendValidationFailed(res, cohortId, 'forum_ids must list the forums of the cohort.');
+    }
+    const known = new Set(forums.map(f => f.id));
+    const isExactSet =
+      ids.length === forums.length &&
+      new Set(ids).size === ids.length &&
+      ids.every(id => known.has(id));
+    if (!isExactSet) {
+      return sendValidationFailed(
+        res,
+        cohortId,
+        'forum_ids must contain every forum of the cohort exactly once.',
+      );
+    }
+
+    forums = ids.map((id, index) => ({ ...forums.find(f => f.id === id), display_order: index }));
+    res.json(forums.map(f => ({ ...f, cohort_id: cohortId })));
+  });
+
   // PATCH /api/community/forums/:forumId (Update forum)
   app.patch(`${base}/forums/:forumId`, (req, res) => {
     const { forumId } = req.params;
     const forum = forums.find(f => f.id === forumId);
     if (!forum) {
       return res.status(404).json({ title: 'Foro no encontrado', status: 404 });
+    }
+    if (String(req.body?.description ?? '').length > MAX_DESCRIPTION_LENGTH) {
+      return sendDescriptionTooLong(res, `/api/community/forums/${forumId}`);
     }
     if (req.body?.title !== undefined) forum.title = req.body.title;
     if (req.body?.description !== undefined) forum.description = req.body.description;
@@ -1027,12 +1113,18 @@ export function registerCommunityMock(app, { requireSession } = {}) {
 
   app.get('/api/course/course-cohorts/:cohortId/membership', (req, res) => {
     const { cohortId } = req.params;
+    const user = requireSession(req, res);
+    if (!user) return;
+    // The session that asks decides the membership: a professor opening the cohort needs to be a
+    // teaching member, or every authoring screen inside it redirects away.
+    const professor = user.role === 'PROFESSOR' || user.role === 'GESTOR';
+    const role = professor ? 'PROFESSOR' : 'STUDENT';
     res.json({
       course_cohort_id: cohortId,
       cohort_id: cohortId,
-      user_id: 'u-student',
-      roles: ['STUDENT'],
-      role: 'STUDENT',
+      user_id: user.id,
+      roles: [role],
+      role,
       status: 'ACTIVE',
       is_active: true,
       can_read: true,

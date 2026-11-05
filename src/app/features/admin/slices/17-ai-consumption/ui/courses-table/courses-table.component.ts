@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericTable,
@@ -9,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { CourseConsumption } from '../../data-access/courses-consumption';
@@ -43,6 +44,7 @@ const UNREADABLE_AMOUNT = '—';
       [caption]="'admin.aiConsumption.users.coursesCaption' | t"
       rowKey="key"
       (sortChange)="onSortChange($event.key, $event.direction)"
+      (rowClick)="open($event)"
     >
       <ng-template genericTableCell="course" let-row>
         <a
@@ -82,6 +84,8 @@ const UNREADABLE_AMOUNT = '—';
 })
 export class CoursesTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Courses of the page, already in the order the page sorted them. */
   readonly courses = input.required<CourseConsumption[]>();
@@ -99,7 +103,7 @@ export class CoursesTableComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     const courseNames = this.courseNames();
     const unnamedCourse = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
     return this.courses().map(course => ({
@@ -136,6 +140,11 @@ export class CoursesTableComponent {
       { key: 'tokens', header: this.t('tokens'), align: 'right', sortable: true },
     ];
   });
+
+  /** The whole row opens the course; the link stays for keyboard and screen readers. */
+  protected open(row: GenericTableRow): void {
+    void this.router.navigate(['/admin/ai-consumption/users/course', row['key']]);
+  }
 
   /** Reports the column and direction the admin picked on a header. */
   protected onSortChange(key: string, direction: string): void {

@@ -1,18 +1,24 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpGenericService } from '../../../../../../core/http/http-generic.service';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
+import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 const PLATFORM_KPI: CsatKpi = {
@@ -59,11 +65,12 @@ describe('KpiDashboardPageComponent', () => {
   let downloadKpisExportMock: ReturnType<typeof vi.fn>;
   let exportServiceMock: { saveBlob: ReturnType<typeof vi.fn> };
   let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let readComments: ReturnType<typeof vi.fn>;
 
   const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
   /** Mounts the page with the given i18n provider, so a spec can run it in another language. */
-  async function setup(i18n: Provider): Promise<void> {
+  async function setup(i18n: Provider, extra: Provider[] = []): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
     isLoading = signal(false);
@@ -72,11 +79,16 @@ describe('KpiDashboardPageComponent', () => {
     downloadKpisExportMock = vi.fn().mockReturnValue(of(validBlob));
     exportServiceMock = { saveBlob: vi.fn() };
     toastServiceMock = { success: vi.fn(), error: vi.fn() };
+    // The comments block reads T02 by itself; here every read answers an empty page.
+    readComments = vi.fn(() => of([]));
 
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
         i18n,
+        provideSystemSettingsTesting(),
+        ...extra,
+        { provide: HttpGenericService, useValue: { get: readComments } },
         {
           provide: KpiDashboardService,
           useValue: {
@@ -151,6 +163,143 @@ describe('KpiDashboardPageComponent', () => {
     const text = host().textContent ?? '';
     expect(text).toContain('Distribución por estrellas');
     expect(text).toContain('5 estrellas');
+  });
+
+  describe('charts', () => {
+    /** Charts on screen, in order: the stars first, then the NPS split when there is one. */
+    const charts = (): DashboardAccessibleChartComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(DashboardAccessibleChartComponent))
+        .map(chart => chart.componentInstance as DashboardAccessibleChartComponent);
+
+    /** 5 detractors (scores 1-6), 10 passives (7-8) and 35 promoters (9-10): 50 answers. */
+    const NPS = {
+      score: 60,
+      promotersPct: 70,
+      passivesPct: 20,
+      detractorsPct: 10,
+      responses: 50,
+      distribution: { '1': 2, '6': 3, '7': 4, '8': 6, '9': 10, '10': 25 },
+    };
+
+    it('draws the stars as a bar chart named by a text caption', () => {
+      const [stars] = charts();
+
+      expect(stars.chartType()).toBe('bar');
+      expect(stars.caption()).toBe('Cantidad de respuestas por estrellas');
+      expect(stars.chartData()).toEqual([
+        { label: '1 estrella', value: 12 },
+        { label: '2 estrellas', value: 18 },
+        { label: '3 estrellas', value: 40 },
+        { label: '4 estrellas', value: 80 },
+        { label: '5 estrellas', value: 150 },
+      ]);
+    });
+
+    it('gives both charts a fixed height, so they do not stretch to the width of the page', () => {
+      kpi.set({ ...PLATFORM_KPI, nps: NPS });
+      fixture.detectChanges();
+
+      expect(charts().map(chart => chart.height())).toEqual([240, 240]);
+    });
+
+    it('keeps the list of stars as the text alternative of the chart', () => {
+      expect(host().querySelectorAll('.star-distribution .star-row')).toHaveLength(5);
+    });
+
+    it('draws no chart while the distribution is hidden', () => {
+      kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true, nps: NPS });
+      fixture.detectChanges();
+
+      expect(charts()).toHaveLength(0);
+    });
+
+    it('draws the NPS split as a donut of answers, so its center is the real total', () => {
+      kpi.set({ ...PLATFORM_KPI, nps: NPS });
+      fixture.detectChanges();
+
+      const [, nps] = charts();
+      const total = nps.chartData().reduce((sum, point) => sum + point.value, 0);
+
+      expect(charts()).toHaveLength(2);
+      expect(nps.chartType()).toBe('donut');
+      expect(nps.chartData()).toEqual([
+        { label: 'Promotores', value: 35 },
+        { label: 'Pasivos', value: 10 },
+        { label: 'Detractores', value: 5 },
+      ]);
+      expect(total).toBe(NPS.responses);
+    });
+
+    it('draws no NPS chart when its shares are hidden', () => {
+      kpi.set({
+        ...PLATFORM_KPI,
+        nps: { ...NPS, score: null, promotersPct: null, passivesPct: null, detractorsPct: null },
+      });
+      fixture.detectChanges();
+
+      expect(charts()).toHaveLength(1);
+    });
+  });
+
+  describe('comments', () => {
+    /** T02 reads a cohort by UUID, which is what a course id of the Backoffice is. */
+    const COHORT_ID = '3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b';
+    const COHORT_KPI: CsatKpi = { ...COURSE_KPI, courseId: COHORT_ID };
+
+    const block = (): SurveyCommentsBlockComponent | undefined =>
+      fixture.debugElement.query(By.directive(SurveyCommentsBlockComponent))?.componentInstance as
+        SurveyCommentsBlockComponent | undefined;
+
+    /** Picks a course of the platform, the way the person does with the picker. */
+    function pick(entry: CsatKpi): void {
+      courseKpis.set([entry]);
+      component.course.set(entry.courseId ?? '');
+      fixture.detectChanges();
+    }
+
+    it('shows no comments for the whole platform, which has no cohort to read them from', () => {
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('shows the comments of the cohort picked, once its values are visible', () => {
+      pick(COHORT_KPI);
+
+      expect(block()?.cohortId()).toBe(COHORT_ID);
+      expect(readComments).toHaveBeenCalledOnce();
+    });
+
+    it('shows no comments while the survey is below the minimum sample or still open', () => {
+      pick({ ...COHORT_KPI, insufficientSample: true, distribution: {}, satisfiedPct: null });
+      expect(block()).toBeUndefined();
+
+      pick({
+        ...COHORT_KPI,
+        availableAfterCourseClose: true,
+        distribution: {},
+        satisfiedPct: null,
+      });
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('shows no comments for a course id that is not a cohort id', () => {
+      pick(COURSE_KPI);
+
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
+
+    it('creates no block and asks nothing of T02 while the flag is off, even for a visible cohort', async () => {
+      TestBed.resetTestingModule();
+      await setup(provideSpanishI18n(), [{ provide: SURVEY_COMMENTS_ENABLED, useValue: false }]);
+
+      pick(COHORT_KPI);
+
+      expect(block()).toBeUndefined();
+      expect(readComments).not.toHaveBeenCalled();
+    });
   });
 
   describe('help', () => {
@@ -624,12 +773,12 @@ describe('KpiDashboardPageComponent', () => {
     }
 
     it('starts with the whole platform and offers the courses that have KPIs', () => {
-      expect(picker()?.value).toBe('Toda la plataforma');
+      expect(picker()?.value).toBe('Todos los cursos');
       picker()!.click();
       fixture.detectChanges();
       expect(
         Array.from(host().querySelectorAll('[role="option"]')).map(o => o.textContent?.trim()),
-      ).toEqual(['Toda la plataforma', 'Programación IV']);
+      ).toEqual(['Todos los cursos', 'Programación IV']);
     });
 
     it('shows the KPIs of the course picked instead of the consolidated ones', () => {
@@ -642,7 +791,7 @@ describe('KpiDashboardPageComponent', () => {
     it('goes back to the consolidated KPIs when the whole platform is picked', () => {
       pick('Programación IV');
 
-      pick('Toda la plataforma');
+      pick('Todos los cursos');
 
       expect(host().textContent).toContain('76.7 %');
     });

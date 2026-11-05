@@ -203,9 +203,9 @@ describe('LaunchCalibrationPageComponent', () => {
     it('pages the history 5 at a time and refreshes it while a run is going', async () => {
       historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
       expect(page.rows()).toHaveLength(5);
-      page.page.set(2);
-      expect(page.rows()).toHaveLength(1);
       page.page.set(1);
+      expect(page.rows()).toHaveLength(1);
+      page.page.set(0);
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
       historyResource.value.set({
         items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],

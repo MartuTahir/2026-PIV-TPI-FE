@@ -20,10 +20,12 @@
   border-radius: var(--radius-control);
 }
 
+/* A fixed height (the host's) reserves the logo's box before the image arrives (no CLS). */
 .brand-logo {
   display: block;
   flex: 0 0 auto;
   max-width: 100%;
+  height: var(--brand-logo-max-height, 100%);
   max-height: var(--brand-logo-max-height, 100%);
   width: auto;
   object-fit: contain;
