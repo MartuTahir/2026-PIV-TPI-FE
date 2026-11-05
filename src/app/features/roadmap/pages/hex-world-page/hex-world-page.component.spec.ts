@@ -737,6 +737,7 @@ describe('PlayComponent', () => {
       http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
+      await Promise.resolve();
       expect(navigate).toHaveBeenCalledTimes(1);
       http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       expect(http.match(intentos)).toHaveLength(1);
@@ -755,10 +756,7 @@ describe('PlayComponent', () => {
 
       // reattach() ran: the click went back to the preparing screen, with no second Motor POST.
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate.mock.calls[0][0]).toEqual([
-        '/challenges/practical/launch',
-        expect.any(String),
-      ]);
+      expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
       http.expectNone(intentos);
       http.expectNone(req => req.url.endsWith('/eligibility'));
     });
@@ -774,6 +772,7 @@ describe('PlayComponent', () => {
       http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
+      await Promise.resolve();
       http.expectOne(req => req.url.endsWith('/eligibility'));
       TestBed.inject(PracticalLaunchHandoff).leave();
 

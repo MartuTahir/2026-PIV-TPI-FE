@@ -1275,7 +1275,7 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     http.expectNone(intentos);
   });
 
-  it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
+  it('re-enters the pending attempt of the same node and keeps the others disabled', async () => {
     expect(buttons()).toHaveLength(2);
     // The introduction started the attempt of node a, as its Start button does.
     TestBed.inject(ChallengeAttemptService).open({
@@ -1290,6 +1290,7 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
+    await Promise.resolve();
     expect(navigate).toHaveBeenCalledTimes(1);
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);
@@ -1308,7 +1309,7 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
 
     // reattach() ran: back to the preparing screen, with no second Motor POST or gate request.
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
+    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
   });
@@ -1434,6 +1435,7 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
           provide: ChallengeAttemptService,
           useValue: {
             opening: signal(false),
+            checkingEntry: signal(false),
             open: vi.fn(),
             isLocked: (): boolean => false,
             canReattach: (): boolean => false,
