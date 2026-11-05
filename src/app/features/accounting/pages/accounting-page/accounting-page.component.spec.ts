@@ -42,6 +42,7 @@ import type {
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 
@@ -1422,6 +1423,26 @@ describe('AccountingPageComponent', () => {
     };
     const notice = (host: HTMLElement): string =>
       host.querySelector('app-wallet-movements .notice')?.textContent ?? '';
+
+    it('opens the custom range with "to" on today, so only "from" is left to pick', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      const days = Array.from(
+        host.querySelectorAll<HTMLInputElement>('app-wallet-movements input[type="date"]'),
+      ).map(input => input.value);
+      expect(days).toEqual(['', todayDateValue()]);
+      expect(asked.coins()).toBeUndefined();
+
+      typeDay(host, 0, todayDateValue());
+      harness.detectChanges();
+      const tomorrow = new Date();
+      tomorrow.setHours(0, 0, 0, 0);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      expect(asked.coins()?.to).toBe(tomorrow.toISOString());
+      expect(notice(host)).toBe('');
+    });
 
     it('asks both ledgers for the custom range once both days are picked', async () => {
       const { asked, harness, host } = await open('/accounting/movements');

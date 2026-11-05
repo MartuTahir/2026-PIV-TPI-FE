@@ -28,6 +28,7 @@ const DEFAULT_CATEGORIES: Record<NotificationPreferenceCategoryCode, boolean> = 
   DESAFIOS: true,
   NOTAS: true,
   SUBASTAS: true,
+  COMUNIDAD: true,
   SISTEMA: true,
 };
 
@@ -89,6 +90,7 @@ export class NotificationPreferencesService {
     if (key === 'CHALLENGES') return map['DESAFIOS'] ?? true;
     if (key === 'COURSES' || key === 'GRADES' || key === 'ALERTS') return map['NOTAS'] ?? true;
     if (key === 'MARKET' || key === 'AUCTIONS') return map['SUBASTAS'] ?? true;
+    if (key === 'COMMUNITY') return map['COMUNIDAD'] ?? true;
     if (key === 'SYSTEM' || key === 'ACCOUNT' || key === 'OTHER') return map['SISTEMA'] ?? true;
     return true;
   }

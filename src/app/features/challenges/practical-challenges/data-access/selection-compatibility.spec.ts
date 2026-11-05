@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { stackBlockCode, stackImpliedIds, technologyBlockCode } from './selection-compatibility';
+import {
+  blockedFunctions,
+  stackBlockCode,
+  stackImpliedIds,
+  technologyBlockCode,
+} from './selection-compatibility';
 import { TechnologyOption, WebStackOption } from './technology-selection.models';
 
 function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
@@ -48,8 +53,22 @@ const ASPNET = stack('aspnet-core', {
   framework: 'aspnet_core',
 });
 
-function input(selection: readonly string[], chosenStack: WebStackOption | null = null) {
-  return { options: OPTIONS, selection, chosenStack };
+function input(
+  selection: readonly string[],
+  chosenStack: WebStackOption | null = null,
+  standaloneFrontends: readonly string[] = [],
+): {
+  options: readonly TechnologyOption[];
+  selection: readonly string[];
+  chosenStack: WebStackOption | null;
+  standaloneFrontends: ReadonlySet<string>;
+} {
+  return {
+    options: OPTIONS,
+    selection,
+    chosenStack,
+    standaloneFrontends: new Set(standaloneFrontends),
+  };
 }
 
 describe('selection compatibility', () => {
@@ -122,5 +141,54 @@ describe('selection compatibility', () => {
       expect(technologyBlockCode(JAVA, input(['java', 'csharp']))).toBeNull();
       expect(technologyBlockCode(H2, input(['java', 'h2'], SPRING))).toBeNull();
     });
+
+    it('takes the frontend the catalog publishes for the language that stands alone', () => {
+      // A deployment that pins frontends for C# offers them; the catalog is what says so.
+      expect(technologyBlockCode(ANGULAR, input(['csharp'], null, ['ANGULAR']))).toBeNull();
+      expect(technologyBlockCode(CSHARP, input(['angular'], null, ['ANGULAR']))).toBeNull();
+    });
+
+    it('keeps another backend away from the language that stands alone, frontend or not', () => {
+      expect(technologyBlockCode(JAVA, input(['csharp'], null, ['ANGULAR']))).toBe('STANDS_ALONE');
+      expect(technologyBlockCode(CSHARP, input(['java'], null, ['ANGULAR']))).toBe('STANDS_ALONE');
+    });
+
+    it('refuses a frontend the deployment does not publish for that language', () => {
+      // C# publishes Angular only: the TypeScript frontend still contradicts it.
+      expect(technologyBlockCode(ANGULAR, input(['csharp'], null, ['TYPESCRIPT']))).toBe(
+        'STANDS_ALONE',
+      );
+      expect(technologyBlockCode(CSHARP, input(['angular'], null, ['TYPESCRIPT']))).toBe(
+        'STANDS_ALONE',
+      );
+    });
+
+    it('refuses the frontend while the deployment publishes none for that language', () => {
+      expect(technologyBlockCode(ANGULAR, input(['csharp']))).toBe('STANDS_ALONE');
+      expect(technologyBlockCode(CSHARP, input(['angular']))).toBe('STANDS_ALONE');
+    });
+  });
+});
+describe('blockedFunctions', () => {
+  it('leaves only the frontend when a backend language is already picked', () => {
+    expect(blockedFunctions(['java', 'javascript'], OPTIONS, 'javascript')).toEqual(['BACKEND']);
+  });
+
+  it('leaves only the backend when a frontend is already picked', () => {
+    expect(blockedFunctions(['angular', 'javascript'], OPTIONS, 'javascript')).toEqual([
+      'FRONTEND',
+    ]);
+  });
+
+  it('leaves no function free once both halves are picked', () => {
+    expect(blockedFunctions(['java', 'angular', 'javascript'], OPTIONS, 'javascript')).toEqual([
+      'BACKEND',
+      'FRONTEND',
+    ]);
+  });
+
+  it('never blocks the language on account of itself', () => {
+    expect(blockedFunctions(['javascript'], OPTIONS, 'javascript')).toEqual([]);
+    expect(blockedFunctions(['java'], OPTIONS, 'java')).toEqual([]);
   });
 });

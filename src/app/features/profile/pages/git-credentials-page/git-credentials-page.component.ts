@@ -40,7 +40,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { LocalDateTimePipe } from '../../../../core/format';
+import { LocalDateTimePipe, endOfTodayDateTimeValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -193,7 +193,9 @@ export class GitCredentialsPageComponent {
   readonly historyAction = signal<GitCredentialActivityAction | ''>('');
   readonly historyOutcome = signal<GitCredentialActivityOutcome | ''>('');
   readonly historyFrom = signal('');
-  readonly historyTo = signal('');
+  /** The end "Hasta" opens on, the last minute of today, fixed for the life of the page. */
+  private readonly historyToDefault = endOfTodayDateTimeValue();
+  readonly historyTo = signal(this.historyToDefault);
   readonly historyPage = signal(0);
 
   readonly detailId = signal<string | null>(null);
@@ -391,7 +393,11 @@ export class GitCredentialsPageComponent {
                 action: this.historyAction() || undefined,
                 outcome: this.historyOutcome() || undefined,
                 from: instantOf(this.historyFrom()),
-                to: instantOf(this.historyTo()),
+                // Left on its default, "Hasta" asks for no end: the whole history, as before.
+                to:
+                  this.historyTo() === this.historyToDefault
+                    ? undefined
+                    : instantOf(this.historyTo()),
                 page: this.historyPage(),
                 pageSize: HISTORY_PAGE_SIZE,
               }
@@ -409,6 +415,15 @@ export class GitCredentialsPageComponent {
       );
     });
   }
+
+  /** Whether the history is narrowed; "Hasta" on the end it opens with is not a filter. */
+  readonly hasHistoryFilters = computed(
+    () =>
+      this.historyAction() !== '' ||
+      this.historyOutcome() !== '' ||
+      this.historyFrom() !== '' ||
+      this.historyTo() !== this.historyToDefault,
+  );
 
   readonly hasFilters = computed(
     () =>
@@ -622,7 +637,7 @@ export class GitCredentialsPageComponent {
     this.historyAction.set('');
     this.historyOutcome.set('');
     this.historyFrom.set('');
-    this.historyTo.set('');
+    this.historyTo.set(this.historyToDefault);
     this.historyPage.set(0);
     this.detailId.set(null);
     this.detailPage.set(0);
@@ -752,7 +767,7 @@ export class GitCredentialsPageComponent {
     this.historyAction.set('');
     this.historyOutcome.set('');
     this.historyFrom.set('');
-    this.historyTo.set('');
+    this.historyTo.set(this.historyToDefault);
     this.historyPage.set(0);
   }
 

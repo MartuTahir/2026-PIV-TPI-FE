@@ -32,7 +32,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { RegionalFormatService } from '../../../../core/format';
+import { nowDateTimeValue, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -74,6 +74,13 @@ const PAGE_SIZE = 8;
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Staff lists are read whole (bounded per course) and filtered on the page. */
 const LIST_SIZE = 100;
+/** Minutes between the time options of the schedule dialog. */
+const SCHEDULE_MINUTE_STEP = 5;
+/**
+ * Margin of the suggested opening, so it is still in the future when the dialog is confirmed:
+ * tpi-market refuses a start that is not (MARKET_AUCTION_START_NOT_IN_FUTURE).
+ */
+const SCHEDULE_LEAD_MINUTES = 10;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
 const SORTS = ['schedule', 'updated', 'created'] as const;
 
@@ -361,6 +368,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
             [required]="true"
             [label]="'marketplace.professor.auctions.modals.scheduleLabel' | t"
             [min]="minStart()"
+            [minuteStep]="scheduleMinuteStep"
             [error]="scheduleError()"
             [(value)]="scheduleAt"
           />
@@ -607,6 +615,18 @@ export class AuctionsManagePageComponent {
     source: this.scheduleOpen,
     computation: () => localDateTimeValue(new Date()),
   });
+  protected readonly scheduleMinuteStep = SCHEDULE_MINUTE_STEP;
+
+  /**
+   * Opening the dialog suggests: today, `SCHEDULE_LEAD_MINUTES` ahead and on the next time option,
+   * never before `minStart`. The professor only moves what differs.
+   */
+  private suggestedScheduleAt(): string {
+    const lead = new Date(Date.now() + SCHEDULE_LEAD_MINUTES * 60_000);
+    const suggested = nowDateTimeValue(lead, SCHEDULE_MINUTE_STEP);
+    const min = this.minStart();
+    return suggested < min ? min : suggested;
+  }
 
   detailLink(id: string): readonly unknown[] {
     return this.link(this.courseId(), 'auctions', id);
@@ -647,10 +667,11 @@ export class AuctionsManagePageComponent {
         this.openNowOpen.set(true);
         break;
       case 'schedule':
-        this.scheduleAt.set('');
         this.scheduleTried.set(false);
         this.scheduleFailure.set(null);
         this.scheduleOpen.set(true);
+        // Read after opening, so `minStart` is already the one of this open.
+        this.scheduleAt.set(this.suggestedScheduleAt());
         break;
       case 'cancel':
         this.cancelOpen.set(true);

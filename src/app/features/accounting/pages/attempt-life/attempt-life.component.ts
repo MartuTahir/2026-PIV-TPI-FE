@@ -8,7 +8,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
@@ -23,9 +23,9 @@ const SETTLE_WINDOW_MS = 10 * 60 * 1000;
 /**
  * Whether a finished attempt cost the student a life, read from their lives ledger in Accounting:
  * the deduction keeps the attempt as its source. Accounting settles a moment after the correction,
- * so without the deduction the ledger is read again on its own, a few times; once the retries run
- * out the attempt cost no life (a non-final attempt, a shield, or an approval). A placeholder
- * holds its place meanwhile. If the ledger cannot be read, the box says so instead of loading.
+ * so without the deduction the ledger is read again on its own, a few times. A recent attempt
+ * with no deduction remains unknown after the retries: the settlement may still be pending.
+ * A placeholder holds its place meanwhile. If the ledger cannot be read, the box says so.
  *
  * The ledger is read from the start of the attempt, so an old attempt is found too; an approved
  * attempt costs no life, so it is told at once. Only a result finished a moment ago is read again:
@@ -37,45 +37,69 @@ const SETTLE_WINDOW_MS = 10 * 60 * 1000;
  */
 @Component({
   selector: 'app-attempt-life',
-  imports: [GenericSkeleton, GenericStat, TPipe],
+  imports: [GenericItemIcon, GenericSkeleton, GenericStat, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @switch (life()) {
-      @case ('lost') {
-        <generic-stat
-          layout="inline"
-          itemKind="heart"
-          tone="danger"
-          [label]="'attemptRewards.lives' | t"
-          value="−1"
-          [hint]="'attemptRewards.lifeLost' | t"
-        />
-      }
-      @case ('kept') {
-        <generic-stat
-          layout="inline"
-          itemKind="heart"
-          tone="success"
-          [label]="'attemptRewards.lives' | t"
-          value="0"
-          [hint]="'attemptRewards.lifeKept' | t"
-        />
-      }
-      @case ('unknown') {
-        <generic-stat
-          layout="inline"
-          itemKind="heart"
-          tone="neutral"
-          [label]="'attemptRewards.lives' | t"
-          value="—"
-          [hint]="'attemptRewards.lifeUnknown' | t"
-        />
-      }
-      @default {
-        @if (ready() && courseId()) {
-          <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
-            <generic-skeleton class="placeholder" variant="text" [lines]="2" />
-          </div>
+    @if (summary() && life(); as outcome) {
+      <div class="life-summary">
+        <span class="life-icon" aria-hidden="true">
+          <generic-item-icon kind="heart" [size]="26" />
+        </span>
+        <div>
+          <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
+          <strong class="life-value">
+            {{ outcome === 'lost' ? '-1' : outcome === 'kept' ? '0' : '—' }}
+          </strong>
+          <span class="life-hint">
+            {{
+              (outcome === 'lost'
+                ? 'attemptRewards.lifeLost'
+                : outcome === 'kept'
+                  ? 'attemptRewards.lifeKept'
+                  : 'attemptRewards.lifeUnknown'
+              ) | t
+            }}
+          </span>
+        </div>
+      </div>
+    } @else {
+      @switch (life()) {
+        @case ('lost') {
+          <generic-stat
+            layout="inline"
+            itemKind="heart"
+            tone="danger"
+            [label]="'attemptRewards.lives' | t"
+            value="−1"
+            [hint]="'attemptRewards.lifeLost' | t"
+          />
+        }
+        @case ('kept') {
+          <generic-stat
+            layout="inline"
+            itemKind="heart"
+            tone="success"
+            [label]="'attemptRewards.lives' | t"
+            value="0"
+            [hint]="'attemptRewards.lifeKept' | t"
+          />
+        }
+        @case ('unknown') {
+          <generic-stat
+            layout="inline"
+            itemKind="heart"
+            tone="neutral"
+            [label]="'attemptRewards.lives' | t"
+            value="—"
+            [hint]="'attemptRewards.lifeUnknown' | t"
+          />
+        }
+        @default {
+          @if (ready() && courseId()) {
+            <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
+              <generic-skeleton class="placeholder" variant="text" [lines]="2" />
+            </div>
+          }
         }
       }
     }
@@ -88,6 +112,7 @@ export class AttemptLifeComponent {
   readonly attemptId = input.required<string>();
   /** True once Accounting may have settled the attempt: its result is there. */
   readonly ready = input(false);
+  readonly summary = input(false);
   /** When the attempt started (ISO-8601): the ledger is read from then. */
   readonly startedAt = input<string | null>(null);
   /** When the attempt was finished (ISO-8601): only a recent one may still be settling. */
@@ -120,7 +145,7 @@ export class AttemptLifeComponent {
   private readonly retries = linkedSignal({ source: this.attemptId, computation: () => 0 });
 
   /**
-   * `lost` once the deduction shows up, `kept` when the retries ran out without it, `unknown` when
+   * `lost` once the deduction shows up, `kept` for an old complete ledger, `unknown` when
    * the ledger could not be read, or was read cut and the deduction may be in the rest.
    */
   protected readonly life = computed((): 'lost' | 'kept' | 'unknown' | null => {
@@ -131,7 +156,9 @@ export class AttemptLifeComponent {
     if (!this.lives.hasValue()) return null;
     const page = this.lives.value();
     if (lostALife(page?.content, this.attemptId())) return 'lost';
-    if (this.settling() && this.retries() < SETTLE_RETRY_MS.length) return null;
+    if (this.settling()) {
+      return this.retries() < SETTLE_RETRY_MS.length ? null : 'unknown';
+    }
     if (!this.fromStart()) return 'unknown';
     return page && page.content.length < page.totalElements ? 'unknown' : 'kept';
   });

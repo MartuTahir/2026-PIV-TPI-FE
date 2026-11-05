@@ -24,17 +24,19 @@
       <div class="thread-error-container">
         <generic-callout tone="danger" role="alert" [title]="loadErrorKey() + '.title' | t">
           <p>{{ loadErrorKey() + '.description' | t }}</p>
-          <div class="retry-action">
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="loadThread()"
-            >
-              <span>{{ 'community.errorState.retry' | t }}</span>
-            </button>
-          </div>
+          @if (canRetryLoad()) {
+            <div class="retry-action">
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadThread()"
+              >
+                <span>{{ 'community.errorState.retry' | t }}</span>
+              </button>
+            </div>
+          }
         </generic-callout>
       </div>
     } @else {
@@ -108,8 +110,8 @@
                   </generic-tooltip>
 
                   <div class="badges-row">
-                    <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
-                      {{ 'community.thread.status.' + p.status | t }}
+                    <generic-badge [tone]="statusBadgeTone(displayStatus()!)" size="sm">
+                      {{ 'community.thread.status.' + displayStatus() | t }}
                     </generic-badge>
 
                     @if (p.isFeatured) {
@@ -499,6 +501,29 @@
                             }
                           </div>
                         </div>
+
+                        @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
+                          <div class="answer-header-actions">
+                            @if (canReport(answer.authorUserId) && !answer.isHidden) {
+                              <app-community-report-button
+                                [cohortId]="cohortId()"
+                                targetType="ANSWER"
+                                [targetId]="answer.id"
+                                [author]="answer.author.displayName ?? null"
+                              />
+                            }
+                            @if (getAnswerMenuItems(answer).length > 0) {
+                              <generic-dropdown
+                                [id]="'answer-actions-dropdown-' + answer.id"
+                                align="right"
+                                [iconOnly]="true"
+                                [label]="'community.thread.actions.answerLabel' | t"
+                                [items]="getAnswerMenuItems(answer)"
+                                (itemSelect)="onAnswerMenuSelect(answer, $event)"
+                              />
+                            }
+                          </div>
+                        }
                       </header>
                     }
 
@@ -696,24 +721,6 @@
                             </span>
                           </button>
                         }
-                        @if (canReport(answer.authorUserId) && !answer.isHidden) {
-                          <app-community-report-button
-                            [cohortId]="cohortId()"
-                            targetType="ANSWER"
-                            [targetId]="answer.id"
-                            [author]="answer.author.displayName ?? null"
-                          />
-                        }
-                        @if (getAnswerMenuItems(answer).length > 0) {
-                          <generic-dropdown
-                            [id]="'answer-actions-dropdown-' + answer.id"
-                            align="right"
-                            [iconOnly]="true"
-                            [label]="'community.thread.actions.answerLabel' | t"
-                            [items]="getAnswerMenuItems(answer)"
-                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
-                          />
-                        }
                       </div>
                     </footer>
 
@@ -779,7 +786,7 @@
     />
 
     <generic-confirm-modal
-      [open]="confirmLeave()"
+      [(open)]="confirmLeave"
       [title]="'community.thread.leaveConfirm.title' | t"
       [message]="'community.thread.leaveConfirm.message' | t"
       [confirmLabel]="'community.thread.leaveConfirm.confirm' | t"

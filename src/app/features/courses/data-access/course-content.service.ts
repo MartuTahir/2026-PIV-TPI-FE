@@ -227,6 +227,26 @@ export class CourseContentService {
     previousContentId: string,
     draft: CourseContentDraft,
   ): Observable<CourseContent> {
+    return this.replaceLinkedContent(courseCohortId, courseSectionId, previousContentId, draft);
+  }
+
+  /** Replaces a published external link or video and moves its roadmap readers to the new URL. */
+  replaceExternal(
+    courseCohortId: string,
+    courseSectionId: string | undefined,
+    previousContentId: string,
+    draft: CourseContentDraft,
+  ): Observable<CourseContent> {
+    return this.replaceLinkedContent(courseCohortId, courseSectionId, previousContentId, draft);
+  }
+
+  /** Publishes a replacement and moves every reading node before deleting the previous content. */
+  private replaceLinkedContent(
+    courseCohortId: string,
+    courseSectionId: string | undefined,
+    previousContentId: string,
+    draft: CourseContentDraft,
+  ): Observable<CourseContent> {
     const relink = this.relinkService;
     if (!relink) return this.publish(courseCohortId, draft, courseSectionId);
     return this.publish(courseCohortId, draft, courseSectionId).pipe(

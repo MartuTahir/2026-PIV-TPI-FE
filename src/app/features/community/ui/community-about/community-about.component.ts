@@ -9,8 +9,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { humanDuration } from '../../../../core/utils/human-duration';
 import { CommunityActivity } from '../../data-access/community-side.store';
+import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 
 /** One stat row: icon, value and the key of its label. */
 interface AboutRow {
@@ -26,7 +28,14 @@ interface AboutRow {
  */
 @Component({
   selector: 'app-community-about',
-  imports: [GenericCallout, GenericIcon, GenericSectionCard, GenericSkeleton, TPipe],
+  imports: [
+    GenericCallout,
+    GenericIcon,
+    GenericSectionCard,
+    GenericSkeleton,
+    HelpHintComponent,
+    TPipe,
+  ],
   templateUrl: './community-about.component.html',
   styleUrl: './community-about.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +47,8 @@ export class CommunityAboutComponent {
   readonly stats = input<CommunityActivity | null>(null);
   readonly statsLoading = input(false);
   readonly statsFailed = input(false);
+
+  protected readonly help = COMMUNITY_HELP_TOPICS;
 
   /** The template adds the translated unit, so only the unit key and the amount are computed. */
   protected readonly median = computed(() =>
