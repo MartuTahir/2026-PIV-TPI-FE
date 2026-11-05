@@ -3,7 +3,10 @@
     <div>
       <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
       <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+        <!-- In the tab of a course the course layout owns the h1. -->
+        <generic-title [level]="inCourse() ? 2 : 1">
+          {{ 'admin.teacherPanel.page.title' | t }}
+        </generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
       <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
@@ -16,32 +19,37 @@
     }
   </header>
 
-  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
-  <div class="course-selection-bar">
-    <!-- An account that only reads the whole platform has no course to pick. -->
-    @if (!aggregateOnly()) {
-      <app-teacher-panel-course-form
-        class="course-picker-control"
-        [courseId]="course()"
-        [allowPlatform]="canSeePlatform()"
-        [extraCourseIds]="knownCourseIds()"
-        (courseSelected)="onCourseSelected($event)"
-      />
-    }
+  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109). The tab of a
+       course has neither: the course is the one of the tab and its layout already names it. -->
+  @if (!inCourse()) {
+    <div class="course-selection-bar">
+      <!-- An account that only reads the whole platform has no course to pick. -->
+      @if (!aggregateOnly()) {
+        <app-teacher-panel-course-form
+          class="course-picker-control"
+          [courseId]="course()"
+          [allowPlatform]="canSeePlatform()"
+          [extraCourseIds]="knownCourseIds()"
+          (courseSelected)="onCourseSelected($event)"
+        />
+      }
 
-    @if (courseHeading(); as heading) {
-      <!-- The course by its name; when no name could be read it says so, never the identifier. -->
-      <div class="course-heading">
-        <generic-title [level]="2">{{ heading.name }}</generic-title>
-        <p class="course-detail">{{ heading.detail }}</p>
-      </div>
-    } @else if (isPlatform()) {
-      <div class="course-heading">
-        <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
-        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
-      </div>
-    }
-  </div>
+      @if (courseHeading(); as heading) {
+        <!-- The course by its name; when no name could be read it says so, never the identifier. -->
+        <div class="course-heading">
+          <generic-title [level]="2">{{ heading.name }}</generic-title>
+          <p class="course-detail">{{ heading.detail }}</p>
+        </div>
+      } @else if (isPlatform()) {
+        <div class="course-heading">
+          <generic-title [level]="2">
+            {{ 'admin.teacherPanel.page.platformTitle' | t }}
+          </generic-title>
+          <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
+        </div>
+      }
+    </div>
+  }
 
   @if (!course() && !isPlatform()) {
     <generic-empty-state

@@ -8846,6 +8846,7 @@
         "clear": "Limpar pesquisa",
         "existing": "Você já tem um chat",
         "new": "Iniciar bate-papo",
+        "incoming": "Você tem uma solicitação",
         "pending": "Pendente",
         "declined": "Recusada",
         "count": "Resultados: {{ count }}",
@@ -10935,7 +10936,19 @@
         "emptyBody": "Não há dados do período e dos filtros escolhidos.",
         "allCourses": "Todos os cursos",
         "unnamedCourse": "Curso sem nome",
-        "unknownChallenge": "Desafio não identificado"
+        "unknownChallenge": "Desafio não identificado",
+        "filters": {
+          "bar": "Filtros dos resultados",
+          "searchPlaceholder": "Buscar nas linhas do relatório",
+          "clearSearch": "Limpar busca",
+          "moreLabel": "Filtrar por valores das métricas",
+          "rangeMin": "{{ metric }}: mínimo",
+          "rangeMax": "{{ metric }}: máximo"
+        },
+        "truncated": {
+          "title": "Mostrando as primeiras {{ shown }} de {{ total }} linhas",
+          "body": "Restrinja o período ou agrupe por menos dimensões para vê-las todas. O arquivo exportado traz todas as linhas."
+        }
       },
       "form": {
         "label": "Definição de relatório",
@@ -10951,6 +10964,9 @@
         "groupByLegend": "Agrupar por",
         "riskLegend": "Filtrar por nível de risco",
         "riskHint": "Sem seleção, todos os níveis são incluídos.",
+        "surveyMetricsHint": "As métricas de pesquisa são calculadas por curso, com a pesquisa já encerrada. O período do relatório não se aplica a elas.",
+        "surveyGroupByHint": "Com métricas de pesquisa só é possível agrupar por curso: cada pesquisa pertence a um curso.",
+        "surveyRiskHint": "As métricas de pesquisa não podem ser filtradas por nível de risco, para que as respostas não sejam cruzadas com subgrupos de alunos.",
         "errorsTitle": "Revise a definição do relatório",
         "summary": "Resumo:",
         "saveAsTemplate": "Salvar como modelo",
@@ -10985,11 +11001,20 @@
           "step1": "Você escolhe o período, as métricas (as colunas) e o curso; um administrador pode deixá-lo em todos os cursos.",
           "step2": "Por padrão, o período vai de 7 a 180 dias contando início e fim, sem datas futuras, e começa com os últimos 30. Os dias são contados no horário de Córdoba.",
           "step3": "Agrupar por divide as linhas por semana, desafio, nível de risco ou curso. Um modelo guarda a definição e só quem o criou o vê."
+        },
+        "surveyMetrics": {
+          "title": "Métricas de pesquisa",
+          "step1": "Um curso mostra seus valores somente se a pesquisa já foi encerrada e pelo menos o mínimo de pessoas a respondeu (regra PAR-18). Caso contrário, a célula fica em «—».",
+          "step2": "O período do relatório não se aplica: usa-se a pesquisa encerrada de cada curso.",
+          "step3": "Sem agrupar, o total soma apenas os cursos que mostram seus valores, não todos os cursos."
         }
       },
       "validation": {
         "noMetrics": "Escolha pelo menos uma métrica.",
         "riskLevelRequired": "A métrica «Distribuição de risco» precisa agrupar por «Nível de risco».",
+        "surveyRiskDistributionConflict": "«Distribuição de risco» não pode ser combinada com métricas de pesquisa: uma agrupa por nível de risco e a outra só por curso.",
+        "surveyGroupingNotAllowed": "As métricas de pesquisa só podem ser agrupadas por «Curso» ou ficar sem agrupamento.",
+        "surveyRiskFilterNotAllowed": "As métricas de pesquisa não aceitam filtro por nível de risco.",
         "periodMissing": "Preencha a data de início e a de término do período.",
         "periodReversed": "A data de término não pode ser anterior à data de início.",
         "periodFuture": "O período não pode incluir datas futuras.",
@@ -17720,9 +17745,9 @@
       "creating": "Criando...",
       "submit": "Criar disciplina",
       "errors": {
-        "shortNameLength": "O nome abreviado pode ter até 50 caracteres.",
+        "shortNameLength": "O nome abreviado pode ter até 10 caracteres.",
         "nameRequired": "O nome é obrigatório.",
-        "nameLength": "O nome pode ter até 100 caracteres.",
+        "nameLength": "O nome pode ter até 45 caracteres.",
         "shortDescriptionLength": "A descrição curta pode ter até 255 caracteres.",
         "longDescriptionLength": "A descrição longa pode ter até 4.000 caracteres."
       },
@@ -18039,6 +18064,7 @@
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
       "dashboard": "Resumo",
+      "teacherPanel": "Painel docente",
       "chat": "Bate-papo",
       "participants": "Participantes",
       "attendance": "Presenças",
@@ -18215,6 +18241,10 @@
       "reviewQueue": {
         "title": "Entregas a revisar",
         "description": "Quais entregas de um desafio olhar primeiro."
+      },
+      "teacherPanel": {
+        "title": "Painel docente",
+        "description": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro."
       }
     },
     "archiveErrors": {

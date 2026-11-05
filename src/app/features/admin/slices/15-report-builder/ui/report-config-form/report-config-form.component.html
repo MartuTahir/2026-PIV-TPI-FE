@@ -98,6 +98,10 @@
               }
             </div>
 
+            @if (surveySelected()) {
+              <p class="hint">{{ 'admin.reportBuilder.form.surveyMetricsHint' | t }}</p>
+            }
+
             @if (unavailableMetricChoices().length > 0) {
               <div
                 class="unavailable-metrics-section"
@@ -136,13 +140,19 @@
           <fieldset
             id="report-group-by"
             class="choices"
-            [attr.aria-describedby]="riskLevelRequired() ? 'report-config-errors' : null"
+            [attr.aria-describedby]="groupByDescribedBy()"
           >
             <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.groupByLegend' | t }}</legend>
+            @if (surveySelected()) {
+              <p id="report-survey-group-hint" class="hint hint-first">
+                {{ 'admin.reportBuilder.form.surveyGroupByHint' | t }}
+              </p>
+            }
             <div class="choice-grid">
               @for (choice of dimensionChoices(); track choice.value) {
                 <generic-checkbox
                   [label]="choice.label"
+                  [disabled]="choice.disabled ?? false"
                   [checked]="groupBy().includes(choice.value)"
                   (checkedChange)="toggleDimension(choice.value, $event)"
                 />
@@ -151,18 +161,26 @@
           </fieldset>
         }
         @case ('risk') {
-          <fieldset class="choices">
+          <fieldset class="choices" [attr.aria-describedby]="riskDescribedBy()">
             <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.riskLegend' | t }}</legend>
             <div class="choice-grid">
               @for (choice of riskLevelChoices(); track choice.value) {
                 <generic-checkbox
                   [label]="choice.label"
+                  [disabled]="choice.disabled ?? false"
                   [checked]="riskLevels().includes(choice.value)"
                   (checkedChange)="toggleRiskLevel(choice.value, $event)"
                 />
               }
             </div>
-            <p class="hint">{{ 'admin.reportBuilder.form.riskHint' | t }}</p>
+            <p id="report-risk-hint" class="hint">
+              {{
+                (surveySelected()
+                  ? 'admin.reportBuilder.form.surveyRiskHint'
+                  : 'admin.reportBuilder.form.riskHint'
+                ) | t
+              }}
+            </p>
           </fieldset>
         }
       }
