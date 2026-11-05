@@ -395,14 +395,6 @@ export class SectionResourcesContainerComponent {
    * Whether a node's saved prerequisites are met by what the student completed. The server may
    * keep a node open anyway (an unlock reached before its rules were set is never reverted).
    */
-  /** Reason the front itself sees for entering a node (lives and saved rules), or null. */
-  private readonly entryRefusalOf = computed(() => {
-    const roadmap = this.store?.roadmap();
-    const progress = this.store?.progress();
-    return (node: Activity): NodeBlockReason | null =>
-      roadmap && progress ? entryBlockReasonOf(roadmap, node, progress) : null;
-  });
-
   private readonly ruleMetOf = computed(() => {
     const connections = this.store?.connections() ?? [];
     const completed = this.completedNodeIds();
@@ -415,6 +407,14 @@ export class SectionResourcesContainerComponent {
         modeOf: () => prerequisiteModeOf(node),
         ruleOf: () => combinedRuleOf(node),
       });
+  });
+
+  /** Reason the front itself sees for entering a node (lives and saved rules), or null. */
+  private readonly entryRefusalOf = computed(() => {
+    const roadmap = this.store?.roadmap();
+    const progress = this.store?.progress();
+    return (node: Activity): NodeBlockReason | null =>
+      roadmap && progress ? entryBlockReasonOf(roadmap, node, progress) : null;
   });
 
   /**
@@ -644,7 +644,7 @@ export class SectionResourcesContainerComponent {
           sectionId,
           livesPolicy: node.livesPolicy ?? null,
           // The node's own settings override the challenge for this course/node only. Zero is a
-          // real override: it means no free attempts and every attempt pays with a life.
+          // real override: it means no free attempts and the only attempt stakes a life.
           nodeAllowedRetries: node.allowedRetries ?? null,
           nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
           nodeUsesAi: node.usesAi ?? null,
