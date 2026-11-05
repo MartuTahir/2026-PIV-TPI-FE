@@ -211,6 +211,9 @@ export interface TechnologyToggle {
       min-width: 0;
       flex: 1;
       line-height: 1.2;
+      /* The kit button does not wrap; a long role («Se resuelve en el navegador») must, at 320px. */
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .card-name {
       font-weight: 600;
