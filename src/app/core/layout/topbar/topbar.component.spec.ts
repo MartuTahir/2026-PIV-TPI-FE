@@ -11,11 +11,13 @@ import { ChatPanelStateService } from '../../../features/chat/data-access/chat-p
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
 import { meWithRole } from '../../../testing/me-with-role.testing';
+import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
+  const isDesktop = signal(true);
   const unreadTotal = signal(0);
   const sessionOpen = signal(true);
   const polling = { total: unreadTotal, sessionOpen, start: vi.fn(), stop: vi.fn() };
@@ -26,6 +28,7 @@ describe('TopbarComponent', () => {
   const menu = (): HTMLElement | null => host().querySelector('#account-menu');
 
   beforeEach(() => {
+    isDesktop.set(true);
     unreadTotal.set(0);
     sessionOpen.set(true);
     polling.start.mockClear();
@@ -36,6 +39,7 @@ describe('TopbarComponent', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: ChatUnreadPollingService, useFactory: createPolling },
+        { provide: DesktopViewportService, useValue: { isDesktop } },
         provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -125,6 +129,17 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
   });
 
+  describe('brand in topbar', () => {
+    it('renders the organization brand with route prefix', () => {
+      fixture.componentRef.setInput('routePrefix', '/o/tup');
+      fixture.componentRef.setInput('brandName', 'Tecnicatura Universitaria en Programación');
+      fixture.detectChanges();
+
+      const brand = host().querySelector('app-organization-brand.brand');
+      expect(brand).not.toBeNull();
+    });
+  });
+
   describe('profile photo', () => {
     const URL_A = 'https://files.example/fabio-a.png';
     const withPhoto = (url: string | null): void => {
@@ -179,6 +194,40 @@ describe('TopbarComponent', () => {
     });
   });
 
+  it('offers "Mis credenciales de Git" right after the AI keys for a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const hrefs = Array.from(menu()!.querySelectorAll('a.menu-item')).map(item =>
+      item.getAttribute('href'),
+    );
+    const aiKeys = hrefs.indexOf('/profile/ai-keys');
+    const gitCredentials = hrefs.indexOf('/profile/git-credentials');
+
+    expect(aiKeys).toBeGreaterThanOrEqual(0);
+    expect(gitCredentials).toBe(aiKeys + 1);
+    expect(menu()!.textContent).toContain('navbar.account.gitCredentials');
+  });
+
+  it('hides the Git credentials for a student without the read capability', () => {
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/git-credentials"]')).toBeNull();
+    expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
+  });
+
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();
@@ -195,17 +244,15 @@ describe('TopbarComponent', () => {
     expect(menu()!.querySelector('generic-switch')).toBeNull();
   });
 
-  it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
+  it('puts the chat panel trigger next to the notifications for students and professors only', () => {
     const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
     expect(chatLink()).not.toBeNull();
 
-    fixture.componentRef.setInput('user', {
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      role: 'GESTOR',
-    });
-    fixture.detectChanges();
-    expect(chatLink()).toBeNull();
+    for (const role of ['GESTOR', 'ADMIN'] as const) {
+      fixture.componentRef.setInput('user', { firstName: 'Ada', lastName: 'Lovelace', role });
+      fixture.detectChanges();
+      expect(chatLink()).toBeNull();
+    }
   });
 
   describe('chat panel wiring', () => {
@@ -233,6 +280,21 @@ describe('TopbarComponent', () => {
 
       expect(polling.start).not.toHaveBeenCalled();
       expect(polling.stop).toHaveBeenCalled();
+    });
+
+    it('admins have no chat: no unread polling and no panel', () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      polling.stop.mockClear();
+
+      fixture.componentRef.setInput('user', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ADMIN',
+      });
+      fixture.detectChanges();
+
+      expect(polling.stop).toHaveBeenCalled();
+      expect(state.available()).toBe(false);
     });
 
     it('stops the unread polling when the signed-in role has no chat', () => {
@@ -373,6 +435,21 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
+  it('offers the character modal button to professors and opens it when clicked', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const charBtn = menu()?.querySelector<HTMLButtonElement>('.character-btn');
+    expect(charBtn).not.toBeNull();
+    expect(charBtn?.textContent).toContain('navbar.account.character');
+    expect(host().querySelector('app-character-modal')).toBeNull();
+
+    charBtn?.click();
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-character-modal')).not.toBeNull();
+  });
+
   it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
@@ -384,10 +461,34 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
+    expect(menu()?.querySelector('.character-btn')).toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
+  });
+
+  it('hides the student character shortcut outside a desktop, because it opens the harbor', () => {
+    isDesktop.set(false);
+    fixture.componentRef.setInput('user', {
+      firstName: 'Matías',
+      lastName: 'Peralta',
+      role: 'STUDENT',
+      legajo: '40510',
+    });
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+  });
+
+  it('keeps the character modal for professors outside a desktop', () => {
+    isDesktop.set(false);
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('.character-btn')).not.toBeNull();
   });
 
   it('opens and closes the account menu, exposing its state', () => {

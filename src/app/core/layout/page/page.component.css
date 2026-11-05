@@ -51,7 +51,8 @@
 /* Kept in view only where it leaves room to read: at 200% zoom or on a short screen it scrolls away. */
 @media (height > 40rem) {
   .head {
-    position: sticky;
+    /* A course lets the header scroll with its page. */
+    position: var(--page-head-position, sticky);
     top: var(--shell-header-height);
     z-index: 20;
     container-type: scroll-state;

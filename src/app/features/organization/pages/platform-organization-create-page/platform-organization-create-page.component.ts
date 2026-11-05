@@ -1,7 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { EMPTY, Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
 
-import { GenericButton, GenericButtonStyle, GenericCard, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericInput,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -9,7 +24,8 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
+import { AccentPickerComponent } from '../../../../shared/ui/accent-picker/accent-picker.component';
+import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import {
   PlatformOrganizationField,
@@ -19,8 +35,9 @@ import {
 } from '../../data-access/platform-organizations.errors';
 import {
   DISPLAY_NAME_MAX_LENGTH,
-  logoUrlProblem,
+  isValidPrimaryColor,
 } from '../../data-access/organization-branding.models';
+import { logoFileProblemKey, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   normalizeAllowedEmailDomain,
   parseAllowedEmailDomains,
@@ -41,14 +58,16 @@ const DOMAINS_MAX_COUNT = 100;
   selector: 'app-platform-organization-create-page',
   standalone: true,
   imports: [
+    AccentPickerComponent,
     AllowedDomainListComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericInput,
+    GenericSwitch,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
-    OrganizationBrandPreviewComponent,
+    OrganizationLogoPickerComponent,
     PageComponent,
     RouterLink,
     TPipe,
@@ -62,11 +81,28 @@ export class PlatformOrganizationCreatePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly slug = signal('');
   readonly name = signal('');
   readonly displayName = signal('');
-  readonly logoUrl = signal('');
+  /**
+   * The picked logo. It is only uploaded when the form is submitted, so replacing or removing it
+   * before submitting uploads nothing. If the upload succeeds but the create request fails, the
+   * object stays in storage and is reused on retry; it is orphaned only if the user then removes
+   * the logo, picks a different file or leaves (reclaiming unreferenced keys is up to a backend cleanup).
+   */
+  readonly logoFile = signal<File | null>(null);
+  /** Local object URL of the picked file, so the preview works before the organization exists. */
+  readonly logoPreviewUrl = signal('');
+  /** Key of the file already uploaded by a submit whose create request failed: retries reuse it. */
+  private uploadedLogo: { file: File; key: string } | null = null;
+  readonly logoUploading = signal(false);
+  readonly logoError = signal('');
+  /** Default accent the picker saved, or `null` to use the theme's own. */
+  readonly primaryColor = signal<string | null>(null);
+  /** Students must link a Git provider; on by default, as Users does when the field is omitted. */
+  readonly gitLinkRequired = signal(true);
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -94,17 +130,15 @@ export class PlatformOrganizationCreatePageComponent {
     }
     return this.serverFieldErrorKey('displayName');
   });
-  protected readonly logoUrlErrorText = computed(() => {
-    const problem = logoUrlProblem(this.logoUrl());
-    if (problem === 'tooLong') return 'organization.platform.brand.logoUrlTooLong';
-    if (problem) return 'organization.platform.brand.logoUrlInvalid';
-    return this.serverFieldErrorKey('logoUrl');
-  });
-  /** Brand preview inputs: only a valid https logo is previewed. */
-  protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());
-  protected readonly previewLogoUrl = computed(() =>
-    logoUrlProblem(this.logoUrl()) ? '' : this.logoUrl().trim(),
+  protected readonly logoErrorText = computed(
+    () => this.logoError() || this.serverFieldErrorKey('logoKey'),
   );
+  protected readonly primaryColorErrorText = computed(() =>
+    isValidPrimaryColor(this.primaryColor())
+      ? this.serverFieldErrorKey('primaryColor')
+      : 'organization.platform.brand.colorInvalid',
+  );
+  protected readonly previewName = computed(() => this.displayName().trim() || this.name().trim());
   protected readonly emailError = computed(() => {
     const email = this.initialAdminEmail().trim();
     return email ? !EMAIL_PATTERN.test(email) : true;
@@ -162,7 +196,8 @@ export class PlatformOrganizationCreatePageComponent {
       this.name().trim().length > 0 &&
       this.name().trim().length <= NAME_MAX_LENGTH &&
       !this.displayNameErrorText() &&
-      !this.logoUrlErrorText() &&
+      !this.primaryColorErrorText() &&
+      !this.logoUploading() &&
       EMAIL_PATTERN.test(this.initialAdminEmail().trim()) &&
       this.initialAdminEmail().trim().length <= EMAIL_MAX_LENGTH &&
       this.allowedEmailDomains().length <= DOMAINS_MAX_COUNT &&
@@ -174,6 +209,7 @@ export class PlatformOrganizationCreatePageComponent {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.releasePreview());
     // The parent crumb carries the same name as the list screen it comes from.
     inject(BreadcrumbService).bindPageCrumbs(
       () => [{ label: this.i18n.t('organization.platform.title'), path: '/platform' }],
@@ -208,9 +244,54 @@ export class PlatformOrganizationCreatePageComponent {
     this.clearServerFieldError('displayName');
   }
 
-  protected updateLogoUrl(value: string): void {
-    this.logoUrl.set(value);
-    this.clearServerFieldError('logoUrl');
+  /** Validates the picked image and previews it locally; the upload happens on submit. */
+  protected selectLogo(file: File): void {
+    if (this.logoUploading() || this.loading()) return;
+    const problem = logoFileProblemKey(file);
+    if (problem) {
+      this.logoError.set(problem);
+      return;
+    }
+    this.logoError.set('');
+    this.clearServerFieldError('logoKey');
+    this.releasePreview();
+    this.logoFile.set(file);
+    this.logoPreviewUrl.set(URL.createObjectURL(file));
+  }
+
+  protected removeLogo(): void {
+    // Same guard as selectLogo: a late tap must not change the logo while a submit is using it.
+    if (this.logoUploading() || this.loading()) return;
+    this.releasePreview();
+    this.logoFile.set(null);
+    this.uploadedLogo = null;
+    this.logoError.set('');
+    this.clearServerFieldError('logoKey');
+  }
+
+  protected pickPrimaryColor(hex: string): void {
+    this.primaryColor.set(hex);
+    this.clearServerFieldError('primaryColor');
+  }
+
+  /** Enter in the picker's hex field must not submit the whole form; its buttons keep Enter. */
+  protected keepEnterInPicker(event: Event): void {
+    if (event.target instanceof HTMLInputElement) event.preventDefault();
+  }
+
+  protected updateGitLinkRequired(required: boolean): void {
+    this.gitLinkRequired.set(required);
+  }
+
+  protected removePrimaryColor(): void {
+    this.primaryColor.set(null);
+    this.clearServerFieldError('primaryColor');
+  }
+
+  private releasePreview(): void {
+    const url = this.logoPreviewUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.logoPreviewUrl.set('');
   }
 
   protected updateInitialAdminEmail(value: string): void {
@@ -254,35 +335,66 @@ export class PlatformOrganizationCreatePageComponent {
   protected submit(): void {
     this.submitted.set(true);
     this.serverFieldErrors.set([]);
+    this.logoError.set('');
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
-    if (!this.isValid() || this.loading()) return;
+    if (!this.isValid() || this.loading() || this.logoUploading()) return;
 
-    const request: CreatePlatformOrganizationRequest = {
+    const primaryColor = this.primaryColor();
+    const baseRequest: CreatePlatformOrganizationRequest = {
       slug: this.normalizedSlug(),
       name: this.name().trim(),
       initialAdminEmail: this.initialAdminEmail().trim(),
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
-      ...(this.logoUrl().trim() && { logoUrl: this.logoUrl().trim() }),
+      ...(primaryColor && { primaryColor }),
+      ...(!this.gitLinkRequired() && { gitLinkRequired: false }),
     };
 
     this.loading.set(true);
-    this.organizations.create(request).subscribe({
-      next: organization => {
-        this.loading.set(false);
-        this.toast.success(
-          this.i18n.t('organization.platform.createSuccessDescription', {
-            name: organization.name,
-          }),
-        );
-        void this.router.navigate(['/platform']);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.serverFieldErrors.set(platformOrganizationFieldErrors(error));
-        this.toast.error(this.i18n.t(this.errorMessageKey(error)));
-      },
-    });
+    this.logoKeyFor(this.logoFile())
+      .pipe(
+        catchError((error: unknown) => {
+          this.loading.set(false);
+          // Shown inline by the picker only; a toast would repeat the same message.
+          this.logoError.set(logoUploadErrorKey(error));
+          return EMPTY;
+        }),
+        switchMap(logoKey =>
+          this.organizations.create({ ...baseRequest, ...(logoKey && { logoKey }) }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: organization => {
+          this.loading.set(false);
+          this.toast.success(
+            this.i18n.t('organization.platform.createSuccessDescription', {
+              name: organization.name,
+            }),
+          );
+          void this.router.navigate(['/platform']);
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.serverFieldErrors.set(platformOrganizationFieldErrors(error));
+          if (this.serverFieldErrors().some(item => item.field === 'logoKey')) {
+            this.uploadedLogo = null;
+          }
+          this.toast.error(this.i18n.t(this.errorMessageKey(error)));
+        },
+      });
+  }
+
+  /** Uploads the picked logo (once per file) and emits its storage key, or null without one. */
+  private logoKeyFor(file: File | null): Observable<string | null> {
+    if (!file) return of(null);
+    if (this.uploadedLogo?.file === file) return of(this.uploadedLogo.key);
+    this.logoUploading.set(true);
+    return this.organizations.uploadLogoFile(file).pipe(
+      tap(key => (this.uploadedLogo = { file, key })),
+      // Off as soon as the upload ends (or fails/is cancelled), not when the create request ends.
+      finalize(() => this.logoUploading.set(false)),
+    );
   }
 
   private clearServerFieldError(field: PlatformOrganizationField): void {
@@ -306,8 +418,10 @@ export class PlatformOrganizationCreatePageComponent {
           : 'organization.platform.nameTooLong';
       case 'displayName':
         return 'organization.platform.brand.displayNameTooLong';
-      case 'logoUrl':
-        return 'organization.platform.brand.logoUrlInvalid';
+      case 'logoKey':
+        return 'organization.platform.brand.logoErrorInvalid';
+      case 'primaryColor':
+        return 'organization.platform.brand.colorInvalid';
       case 'initialAdminEmail':
         return item.code === 'required'
           ? 'organization.platform.required'

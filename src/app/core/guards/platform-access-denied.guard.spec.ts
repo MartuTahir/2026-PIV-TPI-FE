@@ -65,6 +65,36 @@ describe('platformAccessDeniedGuard', () => {
     expect(router.serializeUrl((await decision) as UrlTree)).toBe('/platform');
   });
 
+  it('sends an account that only manages the terms from the platform home to the terms screen', async () => {
+    const router = configure();
+    granted.add('manageTerms');
+
+    const landed = await check('/platform/access-denied?returnUrl=%2Fplatform');
+    expect(router.serializeUrl(landed as UrlTree)).toBe('/platform/legal/terms');
+  });
+
+  it('keeps explaining when the page is opened directly, with no home to come from', async () => {
+    configure();
+    granted.add('manageTerms');
+
+    expect(await check('/platform/access-denied')).toBe(true);
+  });
+
+  it('returns to the terms screen once the fresh snapshot grants it', async () => {
+    const router = configure();
+    granted.add('manageTerms');
+    const result = await check('/platform/access-denied?returnUrl=%2Fplatform%2Flegal%2Fterms');
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/platform/legal/terms');
+  });
+
+  it('keeps explaining a page asked for by name, even when another destination is open', async () => {
+    configure();
+    granted.add('manageTerms');
+
+    expect(await check('/platform/access-denied?returnUrl=%2Fplatform%2Faccounts')).toBe(true);
+  });
+
   it('returns to an allowed platform destination without requiring home access', async () => {
     const router = configure();
     granted.add('readPlatformAccounts');
@@ -75,15 +105,15 @@ describe('platformAccessDeniedGuard', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/platform/accounts?page=2');
   });
 
-  it('rechecks platform access before returning to audit', async () => {
+  it('rechecks platform access before returning to permissions', async () => {
     const router = configure();
-    const returnUrl = '/platform/access-denied?returnUrl=%2Fplatform%2Faudit';
+    const returnUrl = '/platform/access-denied?returnUrl=%2Fplatform%2Fpermissions';
 
     expect(await check(returnUrl)).toBe(true);
     granted.add('readPlatformAccess');
 
     const result = await check(returnUrl);
-    expect(router.serializeUrl(result as UrlTree)).toBe('/platform/audit');
+    expect(router.serializeUrl(result as UrlTree)).toBe('/platform/permissions');
   });
 
   it('preserves the denied platform destination for a later capability recheck', () => {

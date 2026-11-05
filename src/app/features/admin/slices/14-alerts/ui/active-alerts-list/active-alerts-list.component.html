@@ -70,6 +70,15 @@
         >
           <div class="alert-header">
             <h3 class="indicator-title">{{ getIndicatorLabel(alert) }}</h3>
+            <!-- The same ⋮ the table rows offer: both views carry the same actions (list-views). -->
+            <generic-dropdown
+              iconOnly
+              align="right"
+              [label]="actionsLabel(alert)"
+              [items]="cardActions()"
+              [disabled]="deleting()"
+              (itemSelect)="delete.emit(alert)"
+            />
             <!-- Status and course share one row, so the card spends a single line on them. -->
             <div class="alert-badges">
               <generic-badge class="alert-status-badge" [tone]="statusTone(alert)" size="sm">
@@ -118,20 +127,6 @@
           </div>
 
           <div class="alert-footer">
-            <generic-tooltip [text]="'admin.alerts.list.delete' | t">
-              <generic-button
-                class="delete-alert-button"
-                variant="ghost"
-                size="sm"
-                iconOnly
-                destructive
-                [ariaLabel]="deleteLabel(alert)"
-                [disabled]="deleting()"
-                (click)="delete.emit(alert)"
-              >
-                <generic-icon name="trash" />
-              </generic-button>
-            </generic-tooltip>
             @if (alert.notifiedAt) {
               <generic-button variant="ghost" size="sm" class="notified-button" [disabled]="true">
                 {{ notifiedLabel(alert) }}
@@ -161,29 +156,16 @@
     [searchable]="false"
     [pageSize]="rows().length"
     [caption]="'admin.alerts.list.caption' | t"
+    rowKey="id"
+    [actionsHeader]="'admin.alerts.list.columns.actions' | t"
+    actionsMode="menu"
+    actionsLabelKey="name"
+    [actions]="rowActions()"
+    (actionClick)="onRowAction($event.row)"
   >
     <ng-template genericTableCell="status" let-row>
       @if (alertOf(row); as alert) {
         <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.status }}</generic-badge>
-      }
-    </ng-template>
-    <!-- ui-review: the requested direct trash action must remain visible instead of an ellipsis menu. -->
-    <ng-template genericTableCell="actions" let-row>
-      @if (alertOf(row); as alert) {
-        <generic-tooltip [text]="'admin.alerts.list.delete' | t">
-          <generic-button
-            class="delete-alert-button"
-            variant="ghost"
-            size="sm"
-            iconOnly
-            destructive
-            [ariaLabel]="deleteLabel(alert)"
-            [disabled]="deleting()"
-            (click)="delete.emit(alert)"
-          >
-            <generic-icon name="trash" />
-          </generic-button>
-        </generic-tooltip>
       }
     </ng-template>
     <ng-template genericTableCell="notification" let-row>

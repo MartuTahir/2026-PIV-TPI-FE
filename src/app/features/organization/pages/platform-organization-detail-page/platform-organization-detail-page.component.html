@@ -10,10 +10,10 @@
         {{ statusLabel(organizationValue.status) }}
       </generic-badge>
       @if (editing()) {
-        <generic-button variant="ghost" [disabled]="saving()" (click)="cancelEdit()">
+        <generic-button variant="ghost" [disabled]="saving() || logoBusy()" (click)="cancelEdit()">
           {{ 'common.actions.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="saving()" (click)="save()">
+        <generic-button variant="primary" [disabled]="saving() || logoBusy()" (click)="save()">
           {{
             (saving() ? 'organization.platform.detail.saving' : 'organization.platform.detail.save')
               | t
@@ -24,13 +24,17 @@
           @if (organizationValue.status === 'ACTIVE') {
             <generic-button
               variant="ghost"
-              [disabled]="mutationLoading()"
+              [disabled]="mutationLoading() || logoBusy()"
               (click)="openSuspendConfirmation()"
             >
               {{ 'organization.platform.suspendAction' | t }}
             </generic-button>
           } @else {
-            <generic-button variant="ghost" [disabled]="mutationLoading()" (click)="reactivate()">
+            <generic-button
+              variant="ghost"
+              [disabled]="mutationLoading() || logoBusy()"
+              (click)="reactivate()"
+            >
               {{
                 (mutationLoading()
                   ? 'organization.platform.reactivating'
@@ -78,7 +82,7 @@
   } @else if (organization.value(); as organizationValue) {
     <div class="cards">
       <generic-card [fill]="true">
-        <section class="card-body" aria-labelledby="data-title">
+        <section class="card-body data-body" aria-labelledby="data-title">
           <h2 id="data-title">{{ 'organization.platform.detail.data' | t }}</h2>
           <dl class="details">
             <div>
@@ -100,6 +104,25 @@
               </div>
             }
           </dl>
+          @if (gitLinkRequired() !== null) {
+            <generic-switch
+              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [checked]="gitLinkRequired() === true"
+              [disabled]="!(editing() && canEditBrand()) || saving()"
+              (checkedChange)="gitLinkRequired.set($event)"
+            />
+          }
+          @if (primaryColor(); as color) {
+            <span class="color-chip">
+              {{ 'organization.platform.detail.color' | t }}
+              <span
+                class="color-swatch"
+                role="img"
+                [attr.aria-label]="color.toUpperCase()"
+                [style.background]="color"
+              ></span>
+            </span>
+          }
         </section>
       </generic-card>
 
@@ -126,27 +149,16 @@
                 [steps]="['organization.platform.brand.displayNameHint' | t]"
               />
             </div>
-            <div class="field">
-              <generic-input
-                name="logoUrl"
-                type="url"
-                autocomplete="off"
-                [label]="'organization.platform.brand.logoUrl' | t"
-                [placeholder]="'organization.platform.brand.logoUrlPlaceholder' | t"
-                [disabled]="saving()"
-                [value]="logoUrl()"
-                (valueChange)="updateLogoUrl($event)"
-                [error]="shows('logoUrl') && logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
-                (focusout)="touch('logoUrl')"
-              />
-              <app-help-hint
-                class="hint"
-                appHelpHintBesideTitle="label"
-                [title]="'organization.platform.brand.logoUrl' | t"
-                [steps]="['organization.platform.brand.logoUrlHint' | t]"
-              />
-            </div>
-            <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
+            <app-organization-logo-picker
+              [name]="previewName()"
+              [logoUrl]="organizationValue.logoUrl || ''"
+              [uploading]="logoUploading()"
+              [disabled]="saving() || logoRemoving() || mutationLoading()"
+              [error]="logoError()"
+              (fileSelected)="uploadLogo($event)"
+              (removed)="removeLogo()"
+            />
+            <p class="logo-saved-hint">{{ 'organization.platform.brand.logoSavedHint' | t }}</p>
           } @else {
             <app-organization-brand-preview
               [name]="organizationValue.displayName || organizationValue.name"
@@ -155,6 +167,24 @@
           }
         </section>
       </generic-card>
+
+      @if (editing() && canEditBrand()) {
+        <generic-card class="wide" [fill]="true">
+          <section class="card-body" aria-labelledby="color-title">
+            <h2 id="color-title">{{ 'organization.platform.brand.colorTitle' | t }}</h2>
+            <app-accent-picker
+              [value]="primaryColor()"
+              [showSave]="false"
+              (previewColor)="updatePrimaryColor($event)"
+              (saveColor)="updatePrimaryColor($event)"
+              (resetColor)="updatePrimaryColor(null)"
+            />
+            @if (primaryColorErrorText(); as error) {
+              <p class="color-error" role="alert">{{ error | t }}</p>
+            }
+          </section>
+        </generic-card>
+      }
 
       <generic-card class="wide" [fill]="true">
         <section class="card-body" aria-labelledby="allowed-domains-title">

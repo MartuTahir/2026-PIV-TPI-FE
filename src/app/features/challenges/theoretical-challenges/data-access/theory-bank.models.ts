@@ -232,17 +232,39 @@ export interface OpenAnswerPayload {
 }
 
 /**
- * `OPEN_ANSWER` (HU13, D19): how the answer is graded. None of it reaches the student.
+ * One weighted criterion of the rubric of an open question (D24). It never reaches the student.
+ * The back checks the limits; the front only warns before sending.
+ */
+export interface OpenAnswerGradingCriterion {
+  /** `^[\p{Ll}\p{Nd}_]{1,40}$`, unique in the question. Made from the name, kept on rename. */
+  key: string;
+  /** 1 to 100 code points. */
+  name: string;
+  /** 1 to 1000 code points. */
+  description: string;
+  /** More than 0 and up to 100, up to 2 decimals; all the weights of a question add up to 100. */
+  weight: number;
+  /** The saved criterion of the course library it was copied from (T-R4); provenance only. */
+  savedCriterionRef?: RubricRef;
+}
+
+/**
+ * `OPEN_ANSWER` (HU13, D19, D24): how the answer is graded. None of it reaches the student.
  *
  * `rubric` is what the professor reads on the correction queue (HU13) and `gradingInstructions`
  * is what the AI corrector applies (D19): two separate texts, so saving one never overwrites the
  * other. `rubricRef` says which predefined rubric `gradingInstructions` still is; the back needs
- * it complete and it only travels with that text.
+ * it complete and it only travels with that text. With `criteria` (D24), `gradingInstructions`
+ * becomes the general instruction applied on top of them.
  */
 export interface OpenAnswerCriterion {
   rubric?: string;
   gradingInstructions?: string;
   rubricRef?: RubricRef;
+  /** The weighted criteria (D24); left out when there are none, never `[]`. */
+  criteria?: OpenAnswerGradingCriterion[];
+  /** The saved rubric of the course library the criteria were copied from (T-R4); provenance only. */
+  savedRubricRef?: RubricRef;
 }
 
 /** The subtypes a blank of a `CLOZE` question can have in this front (the service accepts more). */
@@ -316,7 +338,7 @@ export const splitClozeText = (text: string): string[] => text.split(CLOZE_BLANK
  * `null_answer`, `_id` and `__init__` stay plain text. Only the editor reads this
  * pattern: the student and the service always get the canonical {@link CLOZE_BLANK}.
  */
-const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
+export const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
 
 /**
  * Number of blanks in a text as the professor typed it: each run of underscores
@@ -547,6 +569,11 @@ export interface TheoryItemRequest {
    * means false on a creation and "keep the saved value" on an update; other types ignore it.
    */
   aiCorrection?: boolean;
+  /**
+   * `false` creates a unique question: it is not listed in the bank and only serves the quiz that is composed
+   * with it. Only the creation reads it; absent means a bank question.
+   */
+  inBank?: boolean;
 }
 
 /** HU48: how the backend classified an edit. Only the backend decides it (CI-17). */
@@ -760,6 +787,28 @@ export const ERROR_CODES: readonly string[] = [
   'item.payload.open_answer.instructions_required',
   'item.criterion.open_answer.must_be_object',
   'item.criterion.open_answer.rubric_must_be_text',
+  'item.criterion.open_answer.criteria_must_be_array',
+  'item.criterion.open_answer.criteria_count',
+  'item.criterion.open_answer.criteria_key_invalid',
+  'item.criterion.open_answer.criteria_key_repeated',
+  'item.criterion.open_answer.criteria_name_required',
+  'item.criterion.open_answer.criteria_name_too_long',
+  'item.criterion.open_answer.criteria_description_required',
+  'item.criterion.open_answer.criteria_description_too_long',
+  'item.criterion.open_answer.criteria_weight_invalid',
+  'item.criterion.open_answer.criteria_weight_scale',
+  'item.criterion.open_answer.criteria_weights_sum',
+  'item.criterion.open_answer.criteria_text_too_long',
+  'item.criterion.open_answer.saved_rubric_ref_invalid',
+  'item.criterion.open_answer.rubric_ref_requires_grading_instructions',
+  'item.criterion.open_answer.saved_criterion_ref_invalid',
+  'library.criterion.version_required',
+  'library.criterion.not_found',
+  'library.criterion.version_not_found',
+  'library.criterion.version_stale',
+  'library.rubric.name_required',
+  'library.rubric.name_too_long',
+  'library.rubric.description_too_long',
   'item.payload.short_answer.must_be_object',
   'item.criterion.short_answer.answers_min_size',
   'item.criterion.short_answer.answers_must_be_text',
@@ -838,6 +887,8 @@ export const ERROR_CODES: readonly string[] = [
   'item.category.name.too_long',
   'item.category.name_taken',
   'item.category.limit_reached',
+  'item.category.subcategory_limit_reached',
+  'item.category.too_deep',
   'item.category.too_many',
   'item.category_ids.required',
 ];

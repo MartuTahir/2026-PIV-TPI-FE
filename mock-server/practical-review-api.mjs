@@ -7,12 +7,39 @@
 
 const ENGINE = '/api/engine-challenge';
 const PRACTICAL = '/api/practical-challenge';
+const ACCOUNTING = '/api/accounting';
 const ATTEMPT_ID = 'attempt-review-demo';
 const CHALLENGE_ID = 'challenge-review-demo';
 const COURSE_ID = 'course-review-demo';
 const STUDENT_ID = 'student-review-demo';
 const CORRECTION_ID = 'correction-review-demo';
 const SUBMITTED_AT = '2026-10-20T14:30:00.000Z';
+
+// Distinct ids keep the mock challenge metadata consistent with each preview attempt.
+const modalities = {
+  algorithms: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'Algoritmos con pruebas automáticas'],
+  refactoring: ['REFACTORING', 'Refactorización'],
+  hackathon: ['TIMED_HACKATHON', 'Hackatón con tiempo'],
+  architecture: ['ARCHITECTURE_AND_MICROSERVICES_MODELING', 'Arquitectura y microservicios'],
+  completion: ['CODE_COMPLETION', 'Completar código'],
+  'completion-zero': ['CODE_COMPLETION', 'Completar código · sin XP'],
+  bugs: ['BUG_HUNTING', 'Encontrar errores'],
+  bugfix: ['BUG_FIXING', 'Corregir errores'],
+  peer: ['VIRTUAL_PEER_CODE_REVIEW', 'Revisión entre pares'],
+  sokoban: ['SOKOBAN_CODE_GATES', 'Sokoban con código'],
+  sql: ['SQL_QUERY', 'Consulta SQL'],
+};
+const modalityOf = id =>
+  modalities[
+    String(id ?? '')
+      .replace(/^attempt-review-demo-/, '')
+      .replace(/^challenge-review-demo-/, '')
+  ];
+const challengeIdFor = attemptId =>
+  modalityOf(attemptId)
+    ? `challenge-review-demo-${attemptId.replace(/^attempt-review-demo-/, '')}`
+    : CHALLENGE_ID;
+const isInlineModality = id => ['CODE_COMPLETION', 'BUG_HUNTING'].includes(modalityOf(id)?.[0]);
 
 const aiEvaluationFor = attemptId => ({
   attempt_id: attemptId,
@@ -105,6 +132,42 @@ const criteria = [
 ];
 
 const scenarios = {
+  'completion-zero': {
+    score: 0,
+    verdict: 'FAILED',
+    experience: 0,
+    baseRowExperience: [0, 0, 0],
+    criteriaScores: [0, 0, 0],
+    modifiers: [],
+  },
+  'passed-streak': {
+    score: 83,
+    verdict: 'PASSED',
+    experience: 84,
+    baseRowExperience: [40, 20, 10],
+    criteriaScores: [88, 82, 70],
+    modifiers: [
+      { type: 'DAILY_STREAK_BOOST', bonus_xp: 7, streak_length: 5, boost_percent: 10 },
+      { type: 'CHALLENGE_STREAK_BOOST', bonus_xp: 7, streak_length: 2, boost_percent: 10 },
+    ],
+  },
+  'passed-multiple-items': {
+    score: 90,
+    verdict: 'PASSED',
+    experience: 90,
+    baseRowExperience: [40, 25, 15],
+    criteriaScores: [90, 90, 90],
+    modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 10 }],
+    extraItems: [{ item_instance_id: 'demo-coins-boost', item_effect: 'BOOST_COINS' }],
+  },
+  'passed-perfect-boost': {
+    score: 100,
+    verdict: 'PASSED',
+    experience: 100,
+    baseRowExperience: [50, 30, 20],
+    criteriaScores: [100, 100, 100],
+    modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'BOOST_XP', multiplier: 2, bonus_xp: 0 }],
+  },
   'passed-boost-80': {
     score: 83,
     verdict: 'PASSED',
@@ -120,6 +183,15 @@ const scenarios = {
     baseRowExperience: [40, 20, 10],
     criteriaScores: [88, 82, 70],
     modifiers: [],
+  },
+  'failed-life-lost': {
+    score: 45,
+    verdict: 'FAILED',
+    experience: 20,
+    baseRowExperience: [10, 6, 4],
+    criteriaScores: [50, 45, 30],
+    modifiers: [],
+    lifeLost: true,
   },
   'high-xp': {
     score: 83,
@@ -137,6 +209,38 @@ function scenarioFor(attemptId) {
   return scenarios[name] ?? scenarios['passed-boost-80'];
 }
 
+function attemptFromRequest(req) {
+  return (
+    /attempts\/(attempt-review-demo(?:-[a-z0-9-]+)?)\//.exec(
+      String(req.headers.referer ?? ''),
+    )?.[1] ?? ATTEMPT_ID
+  );
+}
+
+/** A deduction of one life in the student's ledger, kept with the attempt that cost it. */
+const lifeDeduction = (attemptId, livesAfter, createdAt) => ({
+  id: `lives-${attemptId}`,
+  quantity: -1,
+  lives_after: livesAfter,
+  movement_type: 'CHALLENGE_DEDUCT',
+  source_reference_id: attemptId,
+  description: null,
+  created_datetime: createdAt,
+  reversion_of_id: null,
+  reversed_by_entry_id: null,
+});
+
+/**
+ * The student's lives ledger: a deduction for each scenario that cost a life, and one of an older
+ * attempt, so the review must find its own attempt and not just any deduction.
+ */
+const livesLedger = () => [
+  ...Object.entries(scenarios)
+    .filter(([, scenario]) => scenario.lifeLost)
+    .map(([name]) => lifeDeduction(`${ATTEMPT_ID}-${name}`, 2, new Date().toISOString())),
+  lifeDeduction(`${ATTEMPT_ID}-older`, 3, '2026-10-19T10:00:00.000Z'),
+];
+
 const resultFor = attemptId => {
   const scenario = scenarioFor(attemptId);
   const scenarioCriteria = criteria.map((item, index) => {
@@ -151,7 +255,7 @@ const resultFor = attemptId => {
   });
   return {
     attempt_id: attemptId,
-    challenge_id: CHALLENGE_ID,
+    challenge_id: challengeIdFor(attemptId),
     course_id: COURSE_ID,
     student_id: STUDENT_ID,
     attempt_number: 2,
@@ -166,6 +270,16 @@ const resultFor = attemptId => {
     closure_reason: null,
     correction_id: CORRECTION_ID,
     node_id: null,
+    reserved_items: [
+      ...(scenario.modifiers.some(item => item.type === 'ITEM_XP_BOOST')
+        ? [{ item_instance_id: 'demo-xp-boost', item_effect: 'BOOST_XP' }]
+        : []),
+      ...(scenario.extraItems ?? []),
+    ],
+    consumed_item_ids: [
+      ...(scenario.modifiers.some(item => item.type === 'ITEM_XP_BOOST') ? ['demo-xp-boost'] : []),
+      ...(scenario.extraItems ?? []).map(item => item.item_instance_id),
+    ],
     experience: scenario.experience,
     experience_breakdown: {
       total_awarded: scenario.experience,
@@ -244,30 +358,32 @@ export function registerPracticalReviewMock(app, { requireSession }) {
     const result = resultFor(attemptId);
     res.json({
       attempt_id: attemptId,
-      challenge_id: CHALLENGE_ID,
+      challenge_id: challengeIdFor(attemptId),
       correction_id: CORRECTION_ID,
-      feedback_state: 'AVAILABLE',
+      feedback_state: isInlineModality(attemptId) ? 'NO_HISTORICAL_REFERENCE' : 'AVAILABLE',
       result,
-      correction,
+      correction: isInlineModality(attemptId) ? null : correction,
     });
   });
 
   app.get(`${ENGINE}/attempts/me`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
+    const attemptId = req.query.attemptId ?? attemptFromRequest(req);
+    const scenario = scenarioFor(attemptId);
     res.json({
       content: [
         {
-          challenge_id: CHALLENGE_ID,
+          challenge_id: challengeIdFor(attemptId),
           course_id: COURSE_ID,
-          title: 'Desafío práctico · Colecciones',
+          title: modalityOf(attemptId)?.[1] ?? 'Desafío práctico · Colecciones',
           type: 'PRACTICAL',
           detail: {
-            attempt_id: req.query.attemptId ?? ATTEMPT_ID,
+            attempt_id: attemptId,
             attempt_number: 2,
             status: 'COMPLETED',
-            score: 83,
-            effective_score: 83,
-            verdict: 'PASSED',
+            score: scenario.score,
+            effective_score: scenario.score,
+            verdict: scenario.verdict,
             late: false,
             submitted_at: SUBMITTED_AT,
           },
@@ -280,12 +396,54 @@ export function registerPracticalReviewMock(app, { requireSession }) {
     });
   });
 
+  // Accounting's ledger, not the Motor prediction, confirms which item charges were spent.
+  app.get(`${ACCOUNTING}/courses/:courseId/accounts/me/items-movements`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const content = [...Object.keys(scenarios), ...Object.keys(modalities)].flatMap(name => {
+      const attemptId = `${ATTEMPT_ID}-${name}`;
+      return resultFor(attemptId).reserved_items.map((item, index) => ({
+        id: `${attemptId}-movement-${index}`,
+        item_instance_id: item.item_instance_id,
+        item_name: item.item_effect === 'BOOST_COINS' ? 'Boost de monedas' : 'Boost de XP',
+        item_type: item.item_effect,
+        movement_type: 'RESOLVED',
+        charge_spent: true,
+        remaining_uses_after: 0,
+        max_charges: 1,
+        challenge_id: attemptId,
+        order_id: 'demo-order',
+        created_datetime: SUBMITTED_AT,
+      }));
+    });
+    res.json({
+      content,
+      page: 0,
+      size: content.length,
+      total_elements: content.length,
+      total_pages: 1,
+    });
+  });
+
+  // The review page looks the attempt up in the whole ledger of the course.
+  app.get(`${ACCOUNTING}/courses/:courseId/accounts/me/lives-movements`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const content = livesLedger();
+    res.json({
+      content,
+      page: 0,
+      size: content.length,
+      total_elements: content.length,
+      total_pages: 1,
+    });
+  });
+
   app.get(`${ENGINE}/courses/:courseId/progress`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
+    const attemptId = attemptFromRequest(req);
     res.json({
       content: [
         {
-          challenge_id: CHALLENGE_ID,
+          challenge_id: challengeIdFor(attemptId),
           attempts_used: 2,
           attempts_left: 1,
           counted_score: 83,
@@ -298,12 +456,75 @@ export function registerPracticalReviewMock(app, { requireSession }) {
 
   app.get(`${PRACTICAL}/challenges/:challengeId`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
+    const modality = modalityOf(req.params.challengeId);
     res.json({
       id: req.params.challengeId,
-      title: 'Desafío práctico · Colecciones',
-      type: 'PRACTICAL',
-      language: 'JAVA',
+      title: modality?.[1] ?? 'Desafío práctico · Colecciones',
+      type: modality?.[0] ?? 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      language: modality?.[0] === 'SQL_QUERY' ? 'SQL' : 'JAVA',
       description: 'Revisá una colección de valores y devolvé el resultado ordenado.',
+    });
+  });
+
+  app.get(`${PRACTICAL}/attempts/:attemptId/inline/result`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const type = modalityOf(req.params.attemptId)?.[0];
+    res.json({
+      attempt_id: req.params.attemptId,
+      status: 'GRADED',
+      quality: 75,
+      items:
+        type === 'SQL_QUERY'
+          ? [
+              {
+                item_id: 'visible',
+                correct: true,
+                feedback: {
+                  verdict: 'MATCH',
+                  expected: {
+                    columns: ['nombre'],
+                    rows: [['Ana']],
+                    total_rows: 1,
+                    truncated: false,
+                  },
+                  actual: { columns: ['nombre'], rows: [['Ana']], total_rows: 1, truncated: false },
+                },
+              },
+            ]
+          : [{ item_id: type === 'BUG_HUNTING' ? 'bugs' : 'condicion', correct: true }],
+    });
+  });
+
+  app.get(`${PRACTICAL}/attempts/:attemptId/inline`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const attemptId = req.params.attemptId;
+    const type = modalityOf(attemptId)?.[0] ?? 'CODE_COMPLETION';
+    res.json({
+      attempt_id: attemptId,
+      challenge_id: challengeIdFor(attemptId),
+      challenge_type: type,
+      title: modalityOf(attemptId)?.[1] ?? 'Ejercicio',
+      statement: 'Revisá la solución entregada.',
+      source: 'if ([[1]]) { return true; }',
+      line_count: 1,
+      blanks: [],
+      answer:
+        type === 'SQL_QUERY'
+          ? { sql: 'SELECT nombre FROM estudiantes;' }
+          : { blanks: { condicion: 'x > 0' }, bug_ranges: [{ from: 1, to: 1 }] },
+      revision: 1,
+      status: 'SUBMITTED',
+      submitted_at: SUBMITTED_AT,
+    });
+  });
+
+  app.get(`${PRACTICAL}/attempts/:attemptId`, (req, res, next) => {
+    if (!isInlineModality(req.params.attemptId)) return next();
+    if (!requireMockSession(req, res, requireSession)) return;
+    res.json({
+      id: req.params.attemptId,
+      practical_challenge_id: challengeIdFor(req.params.attemptId),
+      resolution_mode: 'INLINE',
     });
   });
 
@@ -326,7 +547,7 @@ export function registerPracticalReviewMock(app, { requireSession }) {
     if (!requireMockSession(req, res, requireSession)) return;
     res.json({
       attempt_id: req.params.attemptId,
-      challenge_id: CHALLENGE_ID,
+      challenge_id: challengeIdFor(req.params.attemptId),
       submitted_sha: 'd'.repeat(40),
       created_at: '2026-10-20T13:45:00.000Z',
       submitted_at: SUBMITTED_AT,

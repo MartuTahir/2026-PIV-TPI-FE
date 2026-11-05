@@ -16,7 +16,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericIcon,
-  GenericMenuItem,
   GenericPopover,
   GenericSearchField,
   GenericSelect,
@@ -30,7 +29,7 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
- * the corrections action, searchable submissions dropdown, export button and the cards/list toggle on the first row.
+ * the link to the submissions page, export button and the cards/list toggle on the first row.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
@@ -118,87 +117,23 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
         }
 
         <div class="actions">
-          @if (correctionsLink(); as link) {
-            <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
-              <generic-icon name="edit" [size]="14" label="" />
-              {{ 'courses.grades.toolbar.corrections' | t }}
+          @if (recalculationLink(); as link) {
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              class="button-content"
+              [routerLink]="link"
+            >
+              <generic-icon name="calculator" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.recalculate' | t }}
             </a>
           }
-          @if (submissionItems().length) {
-            <generic-popover
-              [(open)]="submissionsOpen"
-              [triggerLabel]="'courses.grades.toolbar.submissions' | t"
-              [panelLabel]="'courses.grades.toolbar.submissions' | t"
-              placement="bottom"
-              alignment="end"
-              [width]="320"
-            >
-              <button
-                popoverTrigger
-                type="button"
-                genericButton
-                variant="ghost"
-                size="sm"
-                class="button-content dropdown-trigger-btn"
-                [attr.aria-expanded]="submissionsOpen()"
-              >
-                <generic-icon name="scroll" [size]="14" label="" />
-                {{ 'courses.grades.toolbar.submissions' | t }}
-                <svg class="dropdown-chev" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-
-              <div
-                class="searchable-dropdown-panel"
-                role="region"
-                [attr.aria-label]="'courses.grades.toolbar.submissions' | t"
-              >
-                <div class="searchable-input-wrapper">
-                  <generic-search-field
-                    [value]="submissionsSearch()"
-                    (valueChange)="onSubmissionsSearchChange($event)"
-                    (keydown)="onSubmissionsSearchKeydown($event)"
-                    [label]="'courses.grades.toolbar.searchChallenge' | t"
-                    [placeholder]="'courses.grades.toolbar.searchChallengePlaceholder' | t"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    [attr.aria-expanded]="submissionsOpen()"
-                    [attr.aria-controls]="'submissions-challenge-list'"
-                    [attr.aria-activedescendant]="activeSubmissionOptionId()"
-                  />
-                </div>
-                <div
-                  id="submissions-challenge-list"
-                  class="searchable-options-list"
-                  role="listbox"
-                  [attr.aria-label]="'courses.grades.toolbar.submissions' | t"
-                >
-                  @for (item of filteredSubmissionItems(); track item.id; let i = $index) {
-                    <!-- ui-kit#162: searchable dropdown listbox gap in UI kit -->
-                    <button
-                      type="button"
-                      genericButton
-                      variant="ghost"
-                      role="option"
-                      class="searchable-option-item"
-                      [id]="'submission-opt-' + i"
-                      [class.is-active]="i === activeSubmissionIndex()"
-                      [attr.aria-selected]="i === activeSubmissionIndex()"
-                      (click)="onSelectSubmission(item.id)"
-                      (mouseenter)="activeSubmissionIndex.set(i)"
-                      (keydown)="onOptionKeydown($event, item.id)"
-                    >
-                      {{ item.label }}
-                    </button>
-                  } @empty {
-                    <p class="searchable-empty" role="status">
-                      {{ 'courses.grades.toolbar.noChallengesFound' | t }}
-                    </p>
-                  }
-                </div>
-              </div>
-            </generic-popover>
+          @if (submissionsLink(); as link) {
+            <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
+              <generic-icon name="scroll" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.submissions' | t }}
+            </a>
           }
           <generic-button
             variant="ghost"
@@ -233,10 +168,10 @@ export class CohortGradesToolbarComponent {
   readonly groupOptions = input.required<GenericSelectOption[]>();
   /** Challenge options, the first one meaning "every challenge"; hidden when there are no challenges. */
   readonly challengeOptions = input.required<GenericSelectOption[]>();
-  /** Link to the manual correction queue; null hides it (only professors may correct). */
-  readonly correctionsLink = input<string | null>(null);
-  /** One entry per challenge, to open its submission tracking; empty hides the menu. */
-  readonly submissionItems = input<GenericMenuItem[]>([]);
+  /** Link to recalculate the grades of the challenge the toolbar filters; null hides it. */
+  readonly recalculationLink = input<string | null>(null);
+  /** Link to the submissions page of the course; null hides it. */
+  readonly submissionsLink = input<string | null>(null);
   /** False when the filters leave no student, so there is nothing to export. */
   readonly canExport = input(true);
 
@@ -249,35 +184,11 @@ export class CohortGradesToolbarComponent {
 
   /** The CSV of the students the filters leave was requested. */
   readonly exportRequested = output();
-  /** The submission tracking of a challenge was requested; emits the challenge id. */
-  readonly submissionsRequested = output<string>();
   /** The challenge filter changed. */
   readonly challengeChange = output<string>();
 
   /** Whether the filters panel popover is open. */
   readonly filtersOpen = signal(false);
-
-  /** Whether the submissions dropdown popover is open. */
-  readonly submissionsOpen = signal(false);
-
-  /** Search text for submissions dropdown. */
-  readonly submissionsSearch = signal('');
-
-  /** Index of keyboard-highlighted submission item in the dropdown. */
-  readonly activeSubmissionIndex = signal(0);
-
-  readonly filteredSubmissionItems = computed(() => {
-    const q = this.submissionsSearch().trim().toLowerCase();
-    const items = this.submissionItems();
-    if (!q) return items;
-    return items.filter(item => item.label.toLowerCase().includes(q));
-  });
-
-  readonly activeSubmissionOptionId = computed(() => {
-    const items = this.filteredSubmissionItems();
-    const idx = this.activeSubmissionIndex();
-    return items.length > 0 && idx >= 0 && idx < items.length ? `submission-opt-${idx}` : null;
-  });
 
   readonly activeFiltersCount = computed(() => {
     let count = 0;
@@ -293,93 +204,6 @@ export class CohortGradesToolbarComponent {
       ? this.i18n.t('courses.grades.toolbar.filtersButtonActive', { count })
       : this.i18n.t('courses.grades.toolbar.filtersButton');
   });
-
-  onSubmissionsSearchChange(query: string): void {
-    this.submissionsSearch.set(query);
-    this.activeSubmissionIndex.set(0);
-  }
-
-  onSubmissionsSearchKeydown(event: KeyboardEvent): void {
-    const items = this.filteredSubmissionItems();
-    if (items.length === 0) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.activeSubmissionIndex.update(i => (i + 1) % items.length);
-      this.scrollActiveOptionIntoView();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.activeSubmissionIndex.update(i => (i - 1 + items.length) % items.length);
-      this.scrollActiveOptionIntoView();
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.activeSubmissionIndex.set(0);
-      this.scrollActiveOptionIntoView();
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      this.activeSubmissionIndex.set(items.length - 1);
-      this.scrollActiveOptionIntoView();
-    } else if (event.key === 'Enter') {
-      const activeItem = items[this.activeSubmissionIndex()];
-      if (activeItem) {
-        event.preventDefault();
-        this.onSelectSubmission(activeItem.id);
-      }
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      this.submissionsOpen.set(false);
-    }
-  }
-
-  onOptionKeydown(event: KeyboardEvent, itemId: string): void {
-    const items = this.filteredSubmissionItems();
-    if (items.length === 0) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      const next = (this.activeSubmissionIndex() + 1) % items.length;
-      this.activeSubmissionIndex.set(next);
-      this.focusOption(next);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      const prev = (this.activeSubmissionIndex() - 1 + items.length) % items.length;
-      this.activeSubmissionIndex.set(prev);
-      this.focusOption(prev);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.activeSubmissionIndex.set(0);
-      this.focusOption(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      const last = items.length - 1;
-      this.activeSubmissionIndex.set(last);
-      this.focusOption(last);
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      this.onSelectSubmission(itemId);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      this.submissionsOpen.set(false);
-    }
-  }
-
-  private focusOption(index: number): void {
-    const el = document.getElementById(`submission-opt-${index}`);
-    el?.focus();
-    el?.scrollIntoView({ block: 'nearest' });
-  }
-
-  private scrollActiveOptionIntoView(): void {
-    const idx = this.activeSubmissionIndex();
-    const el = document.getElementById(`submission-opt-${idx}`);
-    el?.scrollIntoView({ block: 'nearest' });
-  }
-
-  onSelectSubmission(id: string): void {
-    this.submissionsOpen.set(false);
-    this.submissionsSearch.set('');
-    this.submissionsRequested.emit(id);
-  }
 
   onSelectChallengeFilter(value: string): void {
     // The page owns the filter and writes it back, so the change only has to reach it.

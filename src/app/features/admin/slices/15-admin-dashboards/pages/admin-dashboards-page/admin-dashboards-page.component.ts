@@ -23,11 +23,23 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AppNumberPipe, RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
+import {
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  createLinkedDateRange,
+  defaultPeriodStartIsoDate,
+  todayIsoDate,
+  validatePeriodBounds,
+} from '../../../../utils/date-range.util';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import {
   AccountingMetricsData,
@@ -58,6 +70,7 @@ interface DashboardQueryRange {
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    AppNumberPipe,
     TPipe,
     DashboardAccessibleChartComponent,
     HelpHintComponent,
@@ -71,8 +84,25 @@ export class AdminDashboardsPageComponent {
   private readonly router = inject(Router);
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
+
+  readonly reportLimits = computed(
+    () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
+  );
+
+  private readonly defaultFromDate = computed(() =>
+    defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays),
+  );
+
+  private readonly defaultRange = computed(() => ({
+    from: this.defaultFromDate(),
+    to: todayIsoDate(),
+  }));
+
+  private readonly dateRange = createLinkedDateRange(this.defaultRange);
 
   readonly selectedTab = signal<DashboardTab>(this.initialTab());
   readonly selectedCourseId = signal<string>(this.initialCourseId());
@@ -91,9 +121,9 @@ export class AdminDashboardsPageComponent {
 
   readonly coursesState = this.dashboardsService.courseCatalogState;
 
-  // Date filters with 1-week default
-  readonly fromDate = signal<string>(weekAgoIsoDate());
-  readonly toDate = signal<string>(todayIsoDate());
+  // Date filters initialized with the configured SYS-05 default reporting period.
+  readonly fromDate = this.dateRange.from;
+  readonly toDate = this.dateRange.to;
   readonly today = signal<string>(todayIsoDate());
 
   readonly dateRangeError = computed<string | null>(() => {
@@ -101,6 +131,7 @@ export class AdminDashboardsPageComponent {
     const from = this.fromDate();
     const to = this.toDate();
     const today = this.today();
+    const limits = this.reportLimits();
 
     if (!from || !to) {
       return this.i18n.t('admin.dashboards.filters.missing');
@@ -111,12 +142,19 @@ export class AdminDashboardsPageComponent {
     if (from > today || to > today) {
       return this.i18n.t('admin.dashboards.filters.future');
     }
+    const violation = validatePeriodBounds(from, to, limits);
+    if (violation === 'PERIOD_TOO_SHORT') {
+      return this.i18n.t(PERIOD_TOO_SHORT_KEY, { min: limits.minDays });
+    }
+    if (violation === 'PERIOD_TOO_LONG') {
+      return this.i18n.t(PERIOD_TOO_LONG_KEY, { max: limits.maxDays });
+    }
     return null;
   });
 
   readonly hasCustomFilter = computed<boolean>(() => {
     return (
-      this.fromDate() !== weekAgoIsoDate() ||
+      this.fromDate() !== this.defaultFromDate() ||
       this.toDate() !== todayIsoDate() ||
       this.selectedCourseId() !== ''
     );
@@ -160,12 +198,11 @@ export class AdminDashboardsPageComponent {
   };
 
   private readonly initialMarketMetrics: MarketMetricsData = {
-    coursesWithSales: 0,
-    totalSales: 0,
-    confirmedOrders: 0,
-    failedOrders: 0,
-    grossRevenue: 0,
-    activeOffers: 0,
+    status: 'OK',
+    coursesWithSales: null,
+    coinsSpent: null,
+    confirmedOrders: null,
+    failedOrders: null,
     orderStatusDistribution: [],
   };
 
@@ -305,6 +342,27 @@ export class AdminDashboardsPageComponent {
     { id: 'market', label: this.i18n.t('admin.dashboards.tabs.market') },
   ]);
 
+  readonly courseEnrollmentChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const total = this.courseMetrics().totalEnrollments;
+    const active = this.courseMetrics().activeEnrollments;
+    const inactive = Math.max(0, total - active);
+    const points: GenericChartPoint[] = [];
+    if (active > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.courses.activeEnrollmentsLabel'),
+        value: active,
+      });
+    }
+    if (inactive > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.courses.inactiveEnrollmentsLabel'),
+        value: inactive,
+      });
+    }
+    return points;
+  });
+
   readonly courseChartPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     return this.courseMetrics().statusDistribution.map(item => ({
@@ -327,6 +385,122 @@ export class AdminDashboardsPageComponent {
       label: this.translateAccountStatus(item.label),
       value: item.value,
     }));
+  });
+
+  readonly activeEnrollmentRate = computed<number | null>(() => {
+    const total = this.courseMetrics().totalEnrollments;
+    if (!total || total <= 0) return null;
+    const active = this.courseMetrics().activeEnrollments;
+    return Math.round((active / total) * 100);
+  });
+
+  readonly avgEnrollmentsPerCourse = computed<number | null>(() => {
+    const courses = this.courseMetrics().activeCourses || this.courseMetrics().totalCourses;
+    if (!courses || courses <= 0) return null;
+    const total = this.courseMetrics().totalEnrollments;
+    return Math.round((total / courses) * 10) / 10;
+  });
+
+  readonly studentsPerProfessor = computed<number | null>(() => {
+    const profs = this.courseMetrics().totalProfessors;
+    if (!profs || profs <= 0) return null;
+    const enrollments = this.courseMetrics().totalEnrollments;
+    return Math.round((enrollments / profs) * 10) / 10;
+  });
+
+  readonly studentsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'STUDENT');
+    return item ? item.value : 0;
+  });
+
+  readonly professorsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(
+      r => r.label.toUpperCase() === 'PROFESSOR',
+    );
+    return item ? item.value : 0;
+  });
+
+  readonly gestorsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'GESTOR');
+    return item ? item.value : 0;
+  });
+
+  readonly adminsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'ADMIN');
+    return item ? item.value : 0;
+  });
+
+  readonly stickinessRatio = computed<number | null>(() => {
+    const last30d = this.userMetrics().activeLast30d;
+    const last24h = this.userMetrics().activeLast24h;
+    if (last30d === null || last24h === null || last30d <= 0) return null;
+    return Math.round((last24h / last30d) * 100);
+  });
+
+  readonly userActivityWindowChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const points: GenericChartPoint[] = [];
+    const h24 = this.userMetrics().activeLast24h;
+    const d7 = this.userMetrics().activeLast7d;
+    const d30 = this.userMetrics().activeLast30d;
+    if (h24 !== null && h24 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active24hLabel'),
+        value: h24,
+      });
+    }
+    if (d7 !== null && d7 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active7dLabel'),
+        value: d7,
+      });
+    }
+    if (d30 !== null && d30 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active30dLabel'),
+        value: d30,
+      });
+    }
+    return points;
+  });
+
+  readonly userSignupChartPoints = computed<GenericChartPoint[]>(() => {
+    const unit = this.i18n.t('admin.dashboards.users.registeredUsersUnit');
+    return this.userMetrics().signups.map(s => ({
+      label: `${s.period} (${s.count} ${unit})`,
+      value: s.count,
+    }));
+  });
+
+  readonly studentsWithoutLivesPct = computed<number | null>(() => {
+    const withoutLives = this.accountingMetrics().studentsWithoutLives;
+    const students = this.studentsCount();
+    if (withoutLives === null || students <= 0) return null;
+    return Math.round((withoutLives / students) * 100);
+  });
+
+  readonly coinsVelocity = computed<number | null>(() => {
+    const spent = this.accountingMetrics().coinsSpent;
+    const earned = this.accountingMetrics().coinsEarned;
+    if (spent === null || earned === null || earned <= 0) return null;
+    return Math.round((spent / earned) * 100);
+  });
+
+  /** Coins spent per confirmed purchase: every confirmed purchase is a sale. */
+  readonly avgTicket = computed<number | null>(() => {
+    const spent = this.marketMetrics().coinsSpent;
+    const sales = this.marketMetrics().confirmedOrders;
+    if (spent === null || sales === null || sales <= 0) return null;
+    return Math.round((spent / sales) * 10) / 10;
+  });
+
+  readonly orderSuccessRate = computed<number | null>(() => {
+    const confirmed = this.marketMetrics().confirmedOrders;
+    const failed = this.marketMetrics().failedOrders;
+    if (confirmed === null || failed === null) return null;
+    const total = confirmed + failed;
+    if (total <= 0) return null;
+    return Math.round((confirmed / total) * 100);
   });
 
   readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
@@ -358,7 +532,9 @@ export class AdminDashboardsPageComponent {
    */
   figure(value: number | null, suffix = ''): string {
     this.i18n.lang();
-    return value === null ? this.i18n.t('admin.dashboards.unavailable') : `${value}${suffix}`;
+    return value === null
+      ? this.i18n.t('admin.dashboards.unavailable')
+      : `${this.regionalFormat.number(value)}${suffix}`;
   }
 
   onTabSelected(tabId: string): void {
@@ -401,8 +577,7 @@ export class AdminDashboardsPageComponent {
   }
 
   resetFilters(): void {
-    this.fromDate.set(weekAgoIsoDate());
-    this.toDate.set(todayIsoDate());
+    this.dateRange.reset();
     this.selectedCourseId.set('');
     this.syncQueryParams();
   }
@@ -415,7 +590,7 @@ export class AdminDashboardsPageComponent {
     const queryParams: Record<string, string | null> = {
       tab: this.selectedTab() === 'courses' ? null : this.selectedTab(),
       courseId: this.selectedCourseId() || null,
-      from: this.fromDate() !== weekAgoIsoDate() ? this.fromDate() : null,
+      from: this.fromDate() !== this.defaultFromDate() ? this.fromDate() : null,
       to: this.toDate() !== todayIsoDate() ? this.toDate() : null,
     };
     void this.router.navigate([], {

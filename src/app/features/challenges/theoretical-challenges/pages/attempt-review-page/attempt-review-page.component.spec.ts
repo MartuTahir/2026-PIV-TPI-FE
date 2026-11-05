@@ -119,6 +119,41 @@ describe('AttemptReviewPageComponent', () => {
     });
   });
 
+  describe('embedded in the result tabs of the attempt', () => {
+    const renderEmbedded = (embedded: boolean): void => {
+      fixture = TestBed.createComponent(AttemptReviewPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.componentRef.setInput('embedded', embedded);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('has its own back link and title when it is the page', () => {
+      renderEmbedded(false);
+
+      expect(root().querySelector('app-back-link')).not.toBeNull();
+      expect(root().querySelector('generic-title')).not.toBeNull();
+    });
+
+    it('drops the back link and the title, and keeps the questions', () => {
+      renderEmbedded(true);
+
+      expect(root().querySelector('app-back-link')).toBeNull();
+      expect(root().querySelector('generic-title')).toBeNull();
+      expect(root().querySelectorAll('li.question').length).toBeGreaterThan(0);
+    });
+
+    it('is not a second main landmark, and the region it becomes has a name', () => {
+      renderEmbedded(true);
+
+      const region = root().querySelector('main');
+      expect(region?.getAttribute('role')).toBe('region');
+      expect(region?.getAttribute('aria-label')).toBeTruthy();
+    });
+  });
+
   it('shows the code a question asked about, as a code block', () => {
     service.load.mockReturnValue(
       of({
@@ -220,6 +255,41 @@ describe('AttemptReviewPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length).toBe(0);
   });
 
+  it('offers to retry a load that failed for a reason that may pass, and reads it again', () => {
+    service.load.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    render();
+    const state = (fixture.nativeElement as HTMLElement).querySelector('app-error-state');
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(retry).toBeDefined();
+
+    retry!.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(service.load).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('No pudimos abrir tus respuestas');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('does not offer to retry when the attempt is forbidden or missing', () => {
+    for (const status of [403, 404]) {
+      service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      render();
+
+      expect(text()).toContain('No pudimos abrir tus respuestas');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-error-state button'),
+      ).toBeNull();
+    }
+  });
+
   it('explains permission and availability without asserting ownership or existence', () => {
     service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     render();
@@ -307,6 +377,28 @@ describe('AttemptReviewPageComponent', () => {
       );
       expect(reviewErrorKey(err)).toBe('theoretical.attempt.review.generic');
     });
+  });
+
+  it('goes back to the attempts of the course with a real query and names that destination', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('challengeId', 'ch 1');
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/progress/attempts?challengeId=ch%201');
+    expect(link?.textContent?.trim()).toBe('Mis intentos');
+  });
+
+  it('keeps the course attempts link without a filter when no challenge came with it', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/c-1/progress/attempts');
   });
 
   it('offers a link back to the attempt', () => {
@@ -683,9 +775,9 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
-        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/progress/attempts' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });

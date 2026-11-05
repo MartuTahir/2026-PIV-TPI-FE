@@ -7,11 +7,11 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   GenericBadge,
   GenericButton,
+  GenericDropdown,
   GenericCheckbox,
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -87,17 +87,26 @@ describe('DraftQuestionCardComponent (HU86)', () => {
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const button = (label: string): GenericButton | undefined =>
-    fixture.debugElement
-      .queryAll(By.directive(GenericButton))
-      .find(element => (element.nativeElement as HTMLElement).textContent?.includes(label))
-      ?.componentInstance as GenericButton | undefined;
+  /** A review action, wherever the card has it: a button or an entry of the ⋯ menu. */
+  const action = (label: string): { disabled: () => boolean; click: () => void } | undefined => {
+    const element = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      candidate => candidate.textContent?.includes(label),
+    );
+    if (element) {
+      return { disabled: () => element.disabled, click: () => element.click() };
+    }
+    const menu = fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+      GenericDropdown | undefined;
+    const item = menu?.items().find(candidate => candidate.label.includes(label));
+    return item && menu
+      ? { disabled: () => item.disabled === true, click: () => menu.itemSelect.emit(item) }
+      : undefined;
+  };
+
+  const button = action;
 
   const click = (label: string): void => {
-    const element = fixture.debugElement
-      .queryAll(By.directive(GenericButton))
-      .find(candidate => (candidate.nativeElement as HTMLElement).textContent?.includes(label));
-    (element?.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
+    action(label)!.click();
     fixture.detectChanges();
   };
 
@@ -108,21 +117,97 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     });
   });
 
+  it('HU92 - marks each option with its letter and leaves editing in the menu', () => {
+    render(question());
+
+    const host = fixture.nativeElement as HTMLElement;
+    const letters = [...host.querySelectorAll('.letter')].map(item => item.textContent?.trim());
+    expect(letters.slice(0, 2)).toEqual(['A', 'B']);
+    expect(host.querySelector('.option.correct')?.textContent).toContain('Correcta');
+    const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+      .componentInstance as GenericDropdown;
+    expect(menu.items().map(item => item.id)).toEqual(['edit']);
+  });
+
+  describe('a multiple choice with several correct options', () => {
+    const several = (): DraftQuestion =>
+      question({
+        options: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco'],
+        correctOptionIndex: undefined,
+        correctOptionIndexes: [0, 3],
+      });
+
+    it('marks every correct option', () => {
+      render(several());
+
+      const host = fixture.nativeElement as HTMLElement;
+      const correct = [...host.querySelectorAll('.option.correct .option-text')];
+      expect(correct.map(option => option.textContent)).toEqual(['Uno', 'Cuatro']);
+    });
+
+    it('edits all its options and asks for as many correct ones with checkboxes', () => {
+      render(several());
+      const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      menu.itemSelect.emit(menu.items().find(item => item.id === 'edit')!);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll('.correct-options generic-checkbox').length).toBe(5);
+      expect(host.querySelector('generic-radio-group')).toBeNull();
+    });
+  });
+
+  describe('regenerating next to approving and discarding', () => {
+    const regenerateButton = (): HTMLButtonElement | undefined =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.actions button',
+        ),
+      ].find(candidate => candidate.textContent?.includes('Regenerar'));
+
+    it('shows it in the actions, without the regenerations left, and asks for it', () => {
+      render(question());
+      const emitted: unknown[] = [];
+      fixture.componentInstance.action.subscribe(action => emitted.push(action));
+
+      expect(regenerateButton()?.textContent?.trim()).toBe('Regenerar');
+      regenerateButton()?.click();
+
+      expect(emitted).toEqual([{ kind: 'regenerate' }]);
+    });
+
+    it('stays visible but closed without regenerations left', () => {
+      render(question({ regenerationsUsed: 3, regenerationsLeft: 0 }));
+
+      expect(regenerateButton()?.disabled).toBe(true);
+    });
+
+    it('leaves no empty menu on a question that failed to generate, which cannot be edited', () => {
+      render(question({ generationFailed: true }));
+
+      expect(fixture.debugElement.query(By.directive(GenericDropdown))).toBeNull();
+      expect(regenerateButton()).toBeDefined();
+    });
+  });
+
   it('CA1 - shows the statement, the marked answer, the difficulty and the source page', () => {
     render(question());
 
-    expect(text()).toContain('Pregunta 2');
-    expect(text()).toContain('Media');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('h3')?.getAttribute('aria-label'),
+    ).toBe('Pregunta 2');
+    expect(text()).toContain('Pedida: media');
     expect(text()).toContain('LIFO');
-    expect(text()).toContain('(correcta)');
-    expect(text()).toContain('Fuente: Apuntes.pdf, pág. 4');
+    expect(text()).toContain('Correcta');
+    expect(text()).toContain('Apuntes.pdf · pág. 4');
     expect(text()).toContain('Pendiente');
   });
 
   describe('the fragment of the material, a quiet footnote (HU120)', () => {
     const sourceButton = (): HTMLButtonElement =>
       [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(candidate =>
-        candidate.textContent?.includes('Fuente:'),
+        candidate.textContent?.includes('pág.'),
       )!;
     const quote = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('blockquote.source');
@@ -130,7 +215,7 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     it('starts folded, as a link that says the document and the page', () => {
       render(question());
 
-      expect(sourceButton().textContent?.trim()).toBe('Fuente: Apuntes.pdf, pág. 4');
+      expect(sourceButton().textContent?.trim()).toBe('Apuntes.pdf · pág. 4');
       expect(sourceButton().getAttribute('aria-expanded')).toBe('false');
       expect(quote()).toBeNull();
     });
@@ -222,6 +307,172 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     expect(button('Editar')).toBeUndefined();
   });
 
+  describe('inside a card of a fixed size', () => {
+    const body = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.body')!;
+
+    it('scrolls the content by keyboard too, leaving the title and the actions in sight', () => {
+      render(question());
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+
+      expect(body().classList.contains('contained')).toBe(true);
+      expect(body().getAttribute('tabindex')).toBe('0');
+      expect(body().getAttribute('aria-label')).toBe('Pregunta 2');
+      expect(body().textContent).toContain('LIFO');
+      expect(body().querySelector('.header, .footer')).toBeNull();
+    });
+
+    it('keeps the opened fragment in the content that scrolls', () => {
+      render(question());
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+      const open = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+        candidate => candidate.textContent?.includes('pág.'),
+      );
+
+      open?.click();
+      fixture.detectChanges();
+
+      expect(body().querySelector('.source')).not.toBeNull();
+    });
+
+    const backToPending = (): GenericButton | undefined =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericButton))
+        .map(element => element.componentInstance as GenericButton)
+        .find(candidate => candidate.ariaLabel() === 'Volver a pendiente');
+
+    it('fits the actions in one line: going back to pending says it short, and names it whole', () => {
+      render(question({ reviewStatus: 'DISCARDED' }));
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('article')?.classList.contains('contained')).toBe(true);
+      expect(host.querySelector('.actions')?.textContent).toContain('Deshacer');
+      expect(host.querySelector('.actions')?.textContent).not.toContain('Volver a pendiente');
+      expect(backToPending()).toBeDefined();
+    });
+
+    const renderContained = (value: DraftQuestion): HTMLElement => {
+      render(value);
+      fixture.componentRef.setInput('contained', true);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const menu = (): GenericDropdown =>
+      fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+
+    it('leaves regenerating in the menu, so the actions fit in one line', () => {
+      const host = renderContained(question());
+
+      expect(host.querySelector('.actions')?.textContent).not.toContain('Regenerar');
+      expect(
+        menu()
+          .items()
+          .map(item => item.id),
+      ).toEqual(['edit', 'regenerate']);
+    });
+
+    it('regenerates from the menu, without opening the edition', () => {
+      renderContained(question());
+
+      menu().itemSelect.emit(
+        menu()
+          .items()
+          .find(item => item.id === 'regenerate')!,
+      );
+      fixture.detectChanges();
+
+      expect(actions).toEqual([{ kind: 'regenerate' }]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.edit')).toBeNull();
+    });
+
+    it('still edits from the menu', () => {
+      renderContained(question());
+
+      menu().itemSelect.emit(
+        menu()
+          .items()
+          .find(item => item.id === 'edit')!,
+      );
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.edit')).not.toBeNull();
+    });
+
+    it('disables regenerating in the menu when no regenerations are left', () => {
+      renderContained(question({ regenerationsLeft: 0 }));
+
+      expect(
+        menu()
+          .items()
+          .find(item => item.id === 'regenerate')?.disabled,
+      ).toBe(true);
+    });
+
+    it('keeps regenerating at hand on a question that failed to generate, which has no menu', () => {
+      const host = renderContained(question({ generationFailed: true }));
+
+      expect(host.querySelector('.actions')?.textContent).toContain('Regenerar');
+    });
+
+    /** The rows of the footer, in order. */
+    const footerRows = (host: HTMLElement): string[] =>
+      [...host.querySelectorAll('.footer > *')].map(row => row.className.split(' ')[0]);
+
+    it.each(['PENDING', 'APPROVED'] as const)(
+      'lays out the footer of a %s card with the same rows, so a row of the grid lines up',
+      reviewStatus => {
+        const host = renderContained(
+          question({ type: 'OPEN_ANSWER', options: undefined, reviewStatus }),
+        );
+
+        expect(footerRows(host)).toEqual(['source-line', 'actions']);
+        expect(host.querySelector('generic-switch')).toBeNull();
+      },
+    );
+
+    it('separates the file name, which is cut, from its page, which stays in sight', () => {
+      const host = renderContained(question());
+
+      expect(host.querySelector('.source-toggle .source-name')?.textContent).toBe('Apuntes.pdf');
+      expect(host.querySelector('.source-toggle .source-page')?.textContent?.trim()).toBe(
+        '· pág. 4',
+      );
+      expect(host.querySelector('.source-toggle')?.textContent?.trim()).toBe(
+        'Apuntes.pdf · pág. 4',
+      );
+    });
+
+    it('opens the source of an approved card too', () => {
+      const host = renderContained(question({ reviewStatus: 'APPROVED' }));
+
+      host.querySelector<HTMLButtonElement>('.source-toggle')?.click();
+      fixture.detectChanges();
+
+      expect(body().querySelector('.source')).not.toBeNull();
+    });
+
+    it('keeps the whole text in the list, where it fits', () => {
+      render(question({ reviewStatus: 'DISCARDED' }));
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector('.actions');
+      expect(actions?.textContent).toContain('Regenerar');
+      expect(actions?.textContent).toContain('Volver a pendiente');
+      expect(actions?.textContent).not.toContain('Deshacer');
+    });
+
+    it('adds no stop for the keyboard in the list, where nothing scrolls', () => {
+      render(question());
+
+      expect(body().classList.contains('contained')).toBe(false);
+      expect(body().hasAttribute('tabindex')).toBe(false);
+    });
+  });
+
   it('CA3 - without regenerations left, "Regenerar" is disabled and says why', () => {
     render(question({ regenerationsUsed: 3, regenerationsLeft: 0 }));
 
@@ -311,6 +562,123 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     ]);
   });
 
+  describe('a sent edition', () => {
+    const openAnswer = (): DraftQuestion =>
+      question({
+        type: 'OPEN_ANSWER',
+        options: undefined,
+        expectedAnswer: 'Una estructura LIFO de datos.',
+      });
+    const statement = (): GenericTextarea =>
+      fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+
+    const sendEdit = (): void => {
+      render(openAnswer());
+      click('Editar');
+      statement().value.set('Explicá qué es una pila y para qué sirve.');
+      fixture.detectChanges();
+      click('Guardar cambios');
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+    };
+
+    it('stays open with the text while the page saves it, and keeps it when the save fails', () => {
+      sendEdit();
+      expect(statement().value()).toBe('Explicá qué es una pila y para qué sirve.');
+
+      // The page failed: it stops being busy and gives back the same question.
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
+
+      expect(button('Guardar cambios')).toBeDefined();
+      expect(statement().value()).toBe('Explicá qué es una pila y para qué sirve.');
+    });
+
+    it('closes once the page gives back the saved question', () => {
+      sendEdit();
+
+      fixture.componentRef.setInput('question', {
+        ...openAnswer(),
+        statement: 'Explicá qué es una pila y para qué sirve.',
+      });
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
+
+      expect(button('Guardar cambios')).toBeUndefined();
+      expect(button('Editar')).toBeDefined();
+    });
+  });
+
+  describe('an approved question during the review (HU92)', () => {
+    const approved = (): DraftQuestion => question({ reviewStatus: 'APPROVED' });
+
+    it('folds to its statement and one way back', () => {
+      render(approved());
+
+      expect(text()).toContain(approved().statement);
+      expect(text()).not.toContain('Correcta');
+      expect(text()).not.toContain('pág.');
+      expect(button('Editar')).toBeUndefined();
+      expect(button('Descartar')).toBeUndefined();
+
+      click('Deshacer');
+
+      expect(actions).toEqual([{ kind: 'review', status: 'PENDING' }]);
+    });
+
+    it('undoes from the actions at the bottom, and picks the question from the top', () => {
+      render(approved());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.header')?.textContent).not.toContain('Deshacer');
+      expect(host.querySelector('.footer .actions')?.textContent).toContain('Deshacer');
+      expect(host.querySelector('.header generic-checkbox')).not.toBeNull();
+    });
+
+    it('keeps the name of the check for assistive technology, with its text out of sight', () => {
+      render(approved());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.detectChanges();
+      const check = (fixture.nativeElement as HTMLElement).querySelector(
+        '.header generic-checkbox',
+      );
+
+      expect(check?.classList.contains('select')).toBe(true);
+      expect(check?.querySelector('label')?.textContent).toContain('Seleccionar la pregunta 2');
+    });
+
+    it('stays whole while the page asks to look at it', () => {
+      render(approved());
+      fixture.componentRef.setInput('highlighted', true);
+      fixture.detectChanges();
+
+      expect(button('Deshacer')).toBeUndefined();
+      expect(text()).toContain('Correcta');
+    });
+
+    it('stays whole while its fragment carries a warning', () => {
+      render(
+        question({
+          reviewStatus: 'APPROVED',
+          source: { ...question().source!, instructionSuspect: true },
+        }),
+      );
+
+      expect(button('Deshacer')).toBeUndefined();
+      expect(text()).toContain('Correcta');
+    });
+
+    it('stays whole once the version is approved, where it can be read before the import', () => {
+      render(approved(), false);
+
+      expect(button('Deshacer')).toBeUndefined();
+      expect(text()).toContain('Correcta');
+    });
+  });
+
   it('CA6 - an approved version is read-only', () => {
     render(question({ reviewStatus: 'APPROVED' }), false);
 
@@ -347,7 +715,14 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
           (candidate.componentInstance as GenericButton).ariaLabel() === label ||
           (candidate.nativeElement as HTMLElement).textContent?.trim() === label,
       );
-    (element?.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
+    if (!element) {
+      const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      menu.itemSelect.emit(menu.items().find(item => item.label === label)!);
+      fixture.detectChanges();
+      return;
+    }
+    (element.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
     fixture.detectChanges();
   };
 
@@ -377,8 +752,17 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     );
 
     expect(text()).toContain('Emparejamiento');
-    expect(text()).toContain('Pila → LIFO');
-    expect(text()).toContain('Cola → FIFO');
+    const rows = [...host().querySelectorAll('.pair')];
+    expect(rows.map(row => row.querySelector('.pair-left')?.textContent?.trim())).toEqual([
+      'Pila',
+      'Cola',
+    ]);
+    expect(rows.map(row => row.querySelector('.pair-right')?.textContent?.trim())).toEqual([
+      'LIFO',
+      'FIFO',
+    ]);
+    // The arrow is decoration: the relation between both sides is also said in words.
+    expect(rows[0].querySelector('.visually-hidden')?.textContent).toContain('se empareja con');
   });
 
   it('ORDERING shows the items in the right order as an ordered list', () => {
@@ -397,17 +781,27 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
       }),
     );
 
-    expect(text()).toContain('Apilar y ___ son básicas.');
-    expect(text()).toContain('Espacio 1');
+    const passage = host().querySelector('.passage');
+    expect(passage?.textContent).toContain('Apilar y');
+    expect(passage?.textContent).toContain('son básicas.');
+    expect(passage?.textContent).not.toContain('___');
+    expect(passage?.querySelectorAll('.gap-mark')).toHaveLength(1);
+    expect(passage?.querySelector('.gap-mark .visually-hidden')?.textContent).toContain(
+      'Espacio 1',
+    );
+    expect(host().querySelector('.gap-title')?.textContent).toContain('Espacio 1');
+    expect(host().querySelectorAll('li.correct')).toHaveLength(1);
     expect(host().querySelector('li.correct')?.textContent).toContain('desapilar');
-    expect(host().querySelector('li.correct')?.textContent).toContain('(correcta)');
+    expect(host().querySelector('li.correct')?.textContent).toContain('Correcta');
   });
 
   it('NUMERIC says the value and that it is exact without a margin', () => {
     render(material({ type: 'NUMERIC', expectedValue: 2, tolerance: 0 }));
 
-    expect(text()).toContain('Valor esperado: 2');
-    expect(text()).toContain('Valor exacto, sin margen');
+    const stat = host().querySelector('generic-stat');
+    expect(stat?.textContent).toContain('Valor esperado');
+    expect(stat?.textContent).toContain('2');
+    expect(stat?.textContent).toContain('Valor exacto, sin margen');
   });
 
   it('CLOZE shows each blank with its type, its points and the total', () => {
@@ -422,11 +816,29 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
       }),
     );
 
+    expect(host().querySelectorAll('.passage .gap-mark')).toHaveLength(2);
+    expect(host().querySelector('.passage')?.textContent).not.toContain('___');
     expect(text()).toContain('Respuesta corta · Puntos: 1');
     expect(text()).toContain('redimensiona');
     expect(text()).toContain('Numérica · Puntos: 1.5');
     expect(text()).toContain('Margen: ± 0.05');
     expect(text()).toContain('Total de puntos: 2.5');
+  });
+
+  it('numbers every gap of the text, even one the question has no fields for', () => {
+    render(
+      material({
+        type: 'MISSING_WORD',
+        text: 'Uno ___ dos ___ tres.',
+        gaps: [{ options: ['a', 'b'], correctIndex: 0 }],
+      }),
+    );
+
+    const marks = [...host().querySelectorAll('.passage .gap-mark')];
+    expect(marks.map(mark => mark.querySelector('[aria-hidden]')?.textContent?.trim())).toEqual([
+      '1',
+      '2',
+    ]);
   });
 
   it('a failed question without its fields still renders', () => {
@@ -583,85 +995,5 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     fixture.detectChanges();
 
     expect(inputs().filter(item => item.label().startsWith('Puntos del espacio'))).toHaveLength(3);
-  });
-});
-
-describe('DraftQuestionCardComponent AI correction switch', () => {
-  let fixture: ComponentFixture<DraftQuestionCardComponent>;
-
-  const OPEN = { type: 'OPEN_ANSWER', options: undefined, expectedAnswer: 'Una estructura LIFO' };
-
-  const render = (value: DraftQuestion, inputs: Record<string, unknown> = {}): void => {
-    fixture = TestBed.createComponent(DraftQuestionCardComponent);
-    fixture.componentRef.setInput('question', value);
-    fixture.componentRef.setInput('courseHasAi', true);
-    for (const [name, input] of Object.entries(inputs)) {
-      fixture.componentRef.setInput(name, input);
-    }
-    fixture.detectChanges();
-  };
-
-  const aiSwitch = (): GenericSwitch | undefined =>
-    fixture.debugElement.query(By.directive(GenericSwitch))?.componentInstance as
-      GenericSwitch | undefined;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
-      imports: [DraftQuestionCardComponent],
-    });
-  });
-
-  it('offers the switch on an open question, on by default', () => {
-    render(question(OPEN as Partial<DraftQuestion>));
-
-    expect(aiSwitch()?.checked()).toBe(true);
-  });
-
-  it('shows the switch as the page says', () => {
-    render(question(OPEN as Partial<DraftQuestion>), { aiCorrection: false });
-
-    expect(aiSwitch()?.checked()).toBe(false);
-  });
-
-  it('does not offer the switch when the course has no AI', () => {
-    render(question(OPEN as Partial<DraftQuestion>), { courseHasAi: false });
-
-    expect(aiSwitch()).toBeUndefined();
-  });
-
-  it('does not offer the switch on the other types', () => {
-    render(question());
-
-    expect(aiSwitch()).toBeUndefined();
-  });
-
-  it('does not offer the switch on a discarded question: it is not imported', () => {
-    render(question({ ...OPEN, reviewStatus: 'DISCARDED' } as Partial<DraftQuestion>));
-
-    expect(aiSwitch()).toBeUndefined();
-  });
-
-  it('tells the page when the professor toggles it', () => {
-    render(question(OPEN as Partial<DraftQuestion>));
-    const changes: boolean[] = [];
-    fixture.componentInstance.aiCorrectionChange.subscribe(value => changes.push(value));
-
-    aiSwitch()?.checked.set(false);
-    fixture.detectChanges();
-
-    expect(changes).toEqual([false]);
-  });
-
-  it('keeps the switch usable once the version is approved, and locks it while busy', () => {
-    render(question({ ...OPEN, reviewStatus: 'APPROVED' } as Partial<DraftQuestion>), {
-      editable: false,
-    });
-    expect(aiSwitch()?.disabled()).toBe(false);
-
-    fixture.componentRef.setInput('busy', true);
-    fixture.detectChanges();
-
-    expect(aiSwitch()?.disabled()).toBe(true);
   });
 });

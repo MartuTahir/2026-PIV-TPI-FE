@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { AudioService } from './audio.service';
 import * as THREE from 'three';
+import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -26,13 +27,17 @@ import {
   trailRoad,
 } from './world-3d.procedural';
 import { CameraController } from './camera-controller';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
+import { ProfessorNpcController } from './professor-npc-controller';
+import type { ProfessorCharacter } from '../data-access/professor-character/professor-character.service';
 import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
+import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
@@ -48,6 +53,7 @@ import {
 import {
   buildDeadTree,
   buildFallenTrunk,
+  buildFire,
   buildWreckedCar,
   disposeSmokeTexture,
   seededRand,
@@ -62,24 +68,33 @@ import {
   ADVENTURER_NPC_MODEL,
   LIBRARY_ID,
   type ModulePlaced,
+  type Placed,
   type NpcSpot,
   type PortalPlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import {
+  TOWER_MARK_MODELS,
+  TOWER_MARK_MODELS_BY_STATE,
+  HALO_SHARE,
+  MARK_UNIT,
+  changedStates,
+  createTowerMark,
+  footprintOutline,
+  tintTower,
+  type TowerMark,
+  type TowerMarkModels,
+  type TowerMarkState,
+} from './tower-state-marks';
 import { fogNodeOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
-import {
-  biomeAccessory,
-  DEFAULT_MENTOR_LOOK,
-  type MentorLook,
-  type MentorProp,
-  mentorAvatarConfig,
-} from '../domain/npc/mentor-look';
+import { biomeAccessory, type MentorProp, mentorAvatarConfig } from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
+  ZOMBIE_WRECK,
   ZOMBIE_WRECK_FIRE,
   ZOMBIE_CITY_LOW,
   ZOMBIE_CITY_TALL,
@@ -116,6 +131,7 @@ import {
   advanceUnlockRing,
   createUnlockRing,
   createSelectionRing,
+  SELECTION_RING_SECONDS,
   disposeUnlockRing,
   projectToCanvas,
   type UnlockRing,
@@ -166,11 +182,32 @@ interface Disposable {
   dispose(): void;
 }
 
+/** The procedural wreck is 1.25 long: this scale brings it to the 1.9 of the "Broken Car" model. */
+const PROCEDURAL_CAR_SCALE = 1.5;
+/** Wasteland wrecks are drawn about 13% larger than the decor ones (as they were before the model). */
+const WASTELAND_CAR_SCALE = 1.7 / 1.5;
+
 /** Resting intensity of a campfire's light (it flickers around it). */
 const CAMPFIRE_LIGHT = 7;
 
 /** Walking speed of a patrolling zombie (world units per second). */
 const ZOMBIE_WALK_SPEED = 0.55;
+
+/** Color of the night sky in the ruined zombie landscape. */
+const ZOMBIE_SKY_COLOR = 0x2a302e;
+
+/** Color of the post-apocalyptic fog and horizon haze. */
+const ZOMBIE_HAZE_COLOR = 0x6f7873;
+
+/** Biomes with custom or animated skies that must not be covered by delayed room textures when FX is ON. */
+const IMMERSIVE_SKY_BIOMES: ReadonlySet<Biome> = new Set([
+  'desert',
+  'space',
+  'japan',
+  'zombie',
+  'cyberpunk',
+  'pirate',
+]);
 
 /** Animated campfire: flickering flames, a warm light and rising sparks. */
 interface Campfire {
@@ -400,6 +437,8 @@ const SPACE_PLANETS = [
   { model: `${SPACE}/planet_8.glb`, angle: 4.6, y: 6, scale: 1.2, spin: 0.05 },
 ];
 const STAR_COUNT = 450;
+/** Recovery node marker: red of the lives, not a scene decoration, so it never follows the biome. */
+const RECOVERY_RING_COLOR = 0xef4444;
 /** Space sky dome: radius (inside the camera's far plane) and color left when effects are off. */
 const SPACE_SKY_RADIUS = 150;
 const SPACE_SKY_COLOR = 0x020108;
@@ -473,7 +512,7 @@ const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
   mech: 0.41,
 };
 /**
- * Models of the guide's biome props (T-69.2) and how they sit: in the right hand, or on the guide
+ * Models of the guide's biome props and how they sit: in the right hand, or on the guide
  * at `at` (share of its height: side, up, forward). `share` is the prop's size as a share of the
  * guide's height and `turn` its rotation in radians.
  */
@@ -497,6 +536,21 @@ const MENTOR_PROP_MODELS: Record<
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/**
+ * Extra light on the guide's face, hands and robe. The world lights him less than the portrait of
+ * the dialogue does, and his skin then reads grey: this brings the skin color back without
+ * touching the materials the student's avatar shares.
+ */
+const GUIDE_LIGHT_LIFT = 0.5;
+
+/** Parts of the guide whose color is the hair/beard tint, not the skin: they must not be lifted. */
+const TINTED_GUIDE_PARTS = new Set([
+  'modular_hair',
+  'modular_beard',
+  'modular_head_mask',
+  'modular_mask',
+]);
+
 /** Transform of the open spellbook so pages face upwards in the librarian's hand. */
 const LIBRARIAN_BOOK_SCALE = 0.7;
 const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
@@ -557,6 +611,7 @@ const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
 
 export interface WorldCallbacks {
+  onNearRewardChest?: (near: boolean) => void;
   onProgress: (pct: number) => void;
   onNearAttachment: (attachment: AttachmentMarker | null) => void;
   onNearTower: (tower: ModulePlaced | null) => void;
@@ -599,6 +654,30 @@ export class World3dService {
     } catch (error: unknown) {
       this.logger.error('Could not refresh the player avatar', error);
     }
+  }
+
+  /** Makes the student's character play an emote; false when it cannot (moving, reduced motion). */
+  playEmote(clip: THREE.AnimationClip): boolean {
+    if (this.reducedMotion) return false;
+    return this.charController?.playEmote(clip) ?? false;
+  }
+
+  /**
+   * Where the top of the student's character falls on the canvas, in CSS pixels from its corner;
+   * null when there is no character yet or it is behind the camera.
+   */
+  headScreenPoint(): { x: number; y: number } | null {
+    const char = this.charController?.char;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!char || !camera || !canvas) return null;
+    const top = new THREE.Box3().setFromObject(char).max.y;
+    const ndc = new THREE.Vector3(char.position.x, top, char.position.z).project(camera);
+    if (ndc.z > 1) return null;
+    return {
+      x: ((ndc.x + 1) / 2) * canvas.clientWidth,
+      y: ((1 - ndc.y) / 2) * canvas.clientHeight,
+    };
   }
 
   // Persist overlay state across async initialization and unit reloads.
@@ -665,6 +744,36 @@ export class World3dService {
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
   // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
   private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
+  // Recovery node (livesPolicy RECOVERY): a red ring around its tower that breathes. It is a
+  // marker, not decoration: it stays when effects are off, and only stops moving with reduced
+  // motion.
+  private recoveryRings: { ring: THREE.Mesh; phase: number }[] = [];
+  // Result of each node: ring, flag and a floating symbol over a challenge tower (attempt) or a
+  // content chest (read). The states come from the page; the spots are where the nodes stood when
+  // the layout was built.
+  private nodeSpots = new Map<
+    string,
+    {
+      x: number;
+      z: number;
+      rotY: number;
+      half: number;
+      /** Height of the floating symbol, clear of the node's own icon. */
+      signY: number;
+      /** Size of one mark unit: the same for a tower and for a content node. */
+      unit: number;
+      /** A content node: its halo follows its base only, a tower's follows its roofs too. */
+      content: boolean;
+      model: THREE.Object3D;
+    }
+  >();
+  private nodeMarks = new Map<string, TowerMark>();
+  private nodeMarkStates = new Map<string, TowerMarkState>();
+  private nodeMarkGeneration = 0;
+  /** Nodes whose result changed after the island settled: their mark plays the entrance. */
+  private nodeMarksToAnimate = new Set<string>();
+  /** Results that arrive before this instant belong to the load, so they appear without playing. */
+  private nodeMarksSettleAt = 0;
   private clouds: THREE.Object3D[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
@@ -692,6 +801,7 @@ export class World3dService {
   private cyberpunkVisibleArchitecture: readonly THREE.Object3D[] = [];
   private cyberpunkTraffic: CyberpunkTraffic | null = null;
   private cyberpunkTrafficBounds: CyberpunkTrafficBounds | null = null;
+  private cyberpunkSkylineShell: THREE.InstancedMesh | null = null;
   private tileTop = 0.5;
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
@@ -753,13 +863,25 @@ export class World3dService {
   private lastPrint: { x: number; z: number } | null = null;
   private printSide = 1;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
-  private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
+  private npcs: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot; top: number }[] = [];
+  private professorNpcs: {
+    ctl: ProfessorNpcController;
+    spot: NpcSpot;
+    top: number;
+    root: THREE.Group;
+    build?: AvatarBuild;
+  }[] = [];
+  private professorGen = 0;
   /** Character within talking range (outside a conversation), and the one being talked to. */
-  private nearNpc: { ctl: NpcController; spot: NpcSpot } | null = null;
+  private nearNpc: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
   /** Arrow bobbing over a character the student is told to talk to, until `until` (clock time). */
-  private npcArrow: { mesh: THREE.Mesh; npc: NpcController; top: number; until: number } | null =
-    null;
-  private talkingNpc: NpcController | null = null;
+  private npcArrow: {
+    mesh: THREE.Mesh;
+    npc: NpcController | ProfessorNpcController;
+    top: number;
+    until: number;
+  } | null = null;
+  private talkingNpc: NpcController | ProfessorNpcController | null = null;
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -823,12 +945,17 @@ export class World3dService {
   private layout: WorldLayout | null = null;
   private selectedNodeId: string | null = null;
   private selectionRing: UnlockRing | null = null;
+  private selectionRingTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The walk to a node, held while the camera shows the node; dropped if it never starts. */
+  private pendingWalk: { walk: () => void; until: number } | null = null;
   private callbacks: WorldCallbacks | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  private rewardChest: RewardChest | null = null;
+  private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
   private readonly portals = new Map<
     string,
@@ -856,10 +983,40 @@ export class World3dService {
     return id.startsWith('__') ? '__start' : id;
   }
 
+  /** Red breathing ring on the ground around the tower that gives a life back. */
+  private addRecoveryRing(x: number, z: number, moduleId: string): void {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(this.sx * 0.5, this.sx * 0.7, 48),
+      new THREE.MeshBasicMaterial({
+        color: RECOVERY_RING_COLOR,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.05, z);
+    this.scene.add(ring);
+    // Grouped with the tower: a fogged node hides its ring with the rest of the module.
+    this.groupAdd(moduleId, ring);
+    this.recoveryRings.push({ ring, phase: Math.random() * 6 });
+  }
+
   private groupAdd(key: string, o: THREE.Object3D): void {
     const arr = this.groups.get(key) ?? [];
     arr.push(o);
     this.groups.set(key, arr);
+  }
+
+  private groupRemove(o: THREE.Object3D): void {
+    for (const [key, arr] of this.groups) {
+      const idx = arr.indexOf(o);
+      if (idx !== -1) {
+        arr.splice(idx, 1);
+        if (arr.length === 0) this.groups.delete(key);
+      }
+    }
   }
 
   /** Tints a tile by cloning materials (SkeletonUtils.clone shares materials). */
@@ -1058,6 +1215,39 @@ export class World3dService {
     });
   }
 
+  /** Resets the reward chest animation state between game rounds. */
+  resetRewardChest(): void {
+    this.rewardChest?.reset();
+  }
+
+  /** Plays the victory opening animation of the reward chest. */
+  revealRewardChest(): void {
+    this.rewardChest?.reveal(this.reducedMotion);
+  }
+
+  /** Beside the approach tile: the same accessible position across every island biome. */
+  private async addRewardChest(market: ModulePlaced): Promise<void> {
+    const scene = this.scene;
+    try {
+      const [model, clips] = await Promise.all([
+        this.assets.load(REWARD_CHEST_MODEL),
+        this.assets.loadClips(REWARD_CHEST_MODEL),
+      ]);
+      if (this.isDestroyed || this.scene !== scene) return;
+      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
+      this.rewardChest?.dispose();
+      this.rewardChest = null;
+      // Beside the approach tile: the same accessible position across every island biome.
+      const [x, z] = this.ax(market.q, market.r + 1, 0.4);
+      model.position.set(x, this.tileTop + 0.02, z);
+      model.scale.setScalar(0.8);
+      scene.add(model);
+      this.rewardChest = new RewardChest(model, clips);
+    } catch (error) {
+      if (!this.isDestroyed) this.logger.warn('Failed to load the reward chest', error);
+    }
+  }
+
   /**
    * Loads a model for the world. Models of the zombie pack come from another kit, so they are
    * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
@@ -1090,6 +1280,66 @@ export class World3dService {
     const wrap = new THREE.Group();
     wrap.add(g);
     return wrap;
+  }
+
+  /**
+   * Wrecked car of the zombie biome, built from the "Broken Car" model (random heading). Burning
+   * ones carry the shared fire on the roof. If `load` cannot provide the model (it returns
+   * `null`), the procedural wreck takes its place so the biome never loses its cars.
+   *
+   * `owned` receives only what this call creates (the fire, or the whole procedural fallback):
+   * the model's geometry and materials are shared with the asset cache.
+   *
+   * Both the model and the fallback come out at the same size (`scale` 1 = the size of a decor
+   * car, about 1.9 units long), so callers only say how much bigger they want it.
+   */
+  private async buildBrokenCar(
+    load: (model: string) => Promise<THREE.Group | null>,
+    rand: () => number,
+    burning: boolean,
+    withLight: boolean,
+    owned?: Set<Disposable>,
+    scale = 1,
+  ): Promise<THREE.Group> {
+    const car = await load(ZOMBIE_MODELS.brokenCar);
+    if (!car) {
+      const wreck = buildWreckedCar(rand, burning, withLight);
+      wreck.scale.setScalar(PROCEDURAL_CAR_SCALE * scale);
+      if (owned) this.ownZombieTree(owned, wreck);
+      return wreck;
+    }
+    car.rotation.y = rand() * Math.PI * 2;
+    const root = new THREE.Group();
+    root.scale.setScalar(scale);
+    root.add(car);
+    if (burning) {
+      const roof = new THREE.Box3().setFromObject(car).max.y;
+      const fire = buildFire(1.0, withLight, true);
+      fire.position.set(0, roof * 0.8, 0);
+      root.add(fire);
+      if (owned) this.ownZombieTree(owned, fire);
+    }
+    return root;
+  }
+
+  /**
+   * Loads a model, logging a failure once per model and returning `null` instead of throwing.
+   * Models in `failed` (shared with whoever else loads them) are skipped without trying again.
+   */
+  private createSafeLoader(
+    failed = new Set<string>(),
+  ): (model: string) => Promise<THREE.Group | null> {
+    return async model => {
+      if (failed.has(model)) return null;
+      try {
+        return await this.loadModel(model);
+      } catch (err) {
+        if (isAssetLoadCancelled(err)) throw err;
+        failed.add(model);
+        this.logger.warn(`Zombie model skipped: ${model}`, err);
+        return null;
+      }
+    };
   }
 
   /** Challenge "tower" of the zombie biome: two shipping containers stacked crosswise. */
@@ -1374,6 +1624,11 @@ export class World3dService {
     this.applyDesertEffectsState(on);
     this.applyLavaEffectsState(on);
     this.applySnowEffectsState(on);
+    this.applySpaceEffectsState(on);
+    this.applyJapanEffectsState(on);
+    this.applyZombieEffectsState(on);
+    this.applyCyberpunkEffectsState(on);
+    this.applyPirateEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1428,67 +1683,31 @@ export class World3dService {
       return;
     }
     if (this.biome === 'space') {
-      if (this.environmentGroup) this.environmentGroup.visible = false;
-      this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
-      this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
-      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      this.applySpaceEffectsState(this.effectsOn);
+      return;
+    }
+    if (this.biome === 'japan') {
+      this.applyJapanEffectsState(this.effectsOn);
+      return;
+    }
+    if (this.biome === 'zombie') {
+      this.applyZombieBackdrop();
+      return;
+    }
+    if (this.biome === 'cyberpunk') {
+      this.applyCyberpunkEffectsState(this.effectsOn);
       return;
     }
     if (this.biome === 'pirate') {
-      this.scene.background = new THREE.Color(style.sky);
-      this.scene.fog = new THREE.Fog(style.sky, 50, 130);
-      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      this.applyPirateEffectsState(this.effectsOn);
       return;
     }
-    if (this.biome === 'japan' || this.biome === 'zombie' || this.biome === 'cemetery') {
+    if (this.biome === 'cemetery') {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
-    } else if (this.biome === 'cyberpunk') {
-      const { cx, cz, radius: islandR } = this.islandBounds();
-      const fogNear = Math.max(65, islandR * 2);
-      const fogFar = Math.max(180, islandR * 4.5);
-      const fog = this.scene.fog as THREE.Fog | null;
-      if (fog) {
-        fog.color.setHex(style.sky);
-        fog.near = fogNear;
-        fog.far = fogFar;
-      } else this.scene.fog = new THREE.Fog(style.sky, fogNear, fogFar);
-      this.hemiLight?.groundColor.setHex(style.hemiGround);
-      // Compress white kit highlights while keeping dark meshes readable.
-      if (this.renderer) {
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.15;
-      }
-      if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xa594fd);
-        this.hemiLight.intensity = 1.1;
-      }
-      if (this.dirLight) {
-        this.dirLight.color.setHex(0xd5dcff);
-        this.dirLight.intensity = 1.4;
-      }
-      // Night city void instead of the wooden table and the store backdrop
-      this.scene.background = new THREE.Color(style.sky);
-      if (this.environmentGroup) this.environmentGroup.visible = false;
-      // Magenta / cyan rim lights from opposite sides, like neon signage
-      if (this.accentLight1) {
-        this.accentLight1.position.set(cx - 20, 14, cz + 10);
-        this.accentLight1.color.setHex(0x00e5ff);
-        this.accentLight1.intensity = 4.5;
-        this.accentLight1.distance = 90;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.position.set(cx + 20, 14, cz + 10);
-        this.accentLight2.color.setHex(0xff2bd6);
-        this.accentLight2.intensity = 4.5;
-        this.accentLight2.distance = 90;
-        this.accentLight2.visible = true;
-      }
     }
-    if (this.biome === 'zombie') this.applyZombieBackdrop();
   }
 
   /** Center and radius (world units) of the board: the tiles and the roads, from their mean. */
@@ -1602,35 +1821,49 @@ export class World3dService {
    * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
    * standing on a dark plain around the island (the store image does not fit the apocalypse).
    */
-  private applyZombieBackdrop(): void {
-    const haze = 0x6f7873;
-    this.scene.background = new THREE.Color(0x2a302e);
-    if (this.environmentGroup) this.environmentGroup.visible = false;
-    // Centered on the island itself: boundR is measured from the spawn, which is off to one side
-    // of a long island, so a ring sized from it left the blocks very far from the other edge.
+  /** Builds the storm sky and ruined city skyline lazily when FX is active. */
+  private ensureZombieSkyline(): void {
     const { cx, cz, radius: islandR } = this.islandBounds();
     const radius = islandR + 60;
-    this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
-    // A theme change resets the background and fog above, but the skyline does not depend on the
-    // theme: keep it unless the island it surrounds changed.
     const key = `${cx}|${cz}|${islandR}`;
-    if (this.zombieSkyline && this.zombieSkylineKey === key) return;
-    this.disposeZombieBackdrop();
-    this.disposeDesertScenery();
-    this.disposeDesertDuel();
-    this.zombieSkylineKey = key;
-    const root = new THREE.Group();
-    root.position.set(cx, 0, cz);
-    this.zombieSkyline = root;
-    const owned = new Set<Disposable>();
-    this.zombieOwned = owned;
-    this.scene.add(root);
-    root.add(this.buildStormSky(owned));
-    // Fire and forget, but never unhandled: a model that fails to load must not leave a rejection.
-    this.buildZombieSkyline(root, radius, islandR, owned).catch((err: unknown) => {
-      if (isAssetLoadCancelled(err)) return;
-      this.logger.error('Zombie skyline could not be built', err);
-    });
+    if (!this.zombieSkyline || this.zombieSkylineKey !== key) {
+      this.disposeZombieBackdrop();
+      this.disposeDesertScenery();
+      this.disposeDesertDuel();
+      this.zombieSkylineKey = key;
+      const root = new THREE.Group();
+      root.position.set(cx, 0, cz);
+      root.visible = this.effectsOn;
+      this.zombieSkyline = root;
+      const owned = new Set<Disposable>();
+      this.zombieOwned = owned;
+      this.scene.add(root);
+      root.add(this.buildStormSky(owned));
+      // Fire and forget, but never unhandled: a model that fails to load must not leave a rejection.
+      this.buildZombieSkyline(root, radius, islandR, owned).catch((err: unknown) => {
+        if (isAssetLoadCancelled(err)) return;
+        this.logger.error('Zombie skyline could not be built', err);
+      });
+    }
+  }
+
+  /**
+   * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
+   * standing on a dark plain around the island (the store image does not fit the apocalypse).
+   */
+  private applyZombieBackdrop(): void {
+    if (this.effectsOn) {
+      this.ensureZombieSkyline();
+    }
+
+    if (this.biome === 'zombie') {
+      this.applyZombieEffectsState(this.effectsOn);
+    } else {
+      const { radius: islandR } = this.islandBounds();
+      const radius = islandR + 60;
+      this.scene.background = new THREE.Color(ZOMBIE_SKY_COLOR);
+      this.scene.fog = new THREE.Fog(ZOMBIE_HAZE_COLOR, radius * 0.5, radius * 2.2);
+    }
   }
 
   /** Marks `item` as built by the zombie backdrop, so its teardown releases it. */
@@ -1858,17 +2091,7 @@ export class World3dService {
 
     // Models that cannot be loaded (network error, 404, damaged file) are skipped, not fatal
     const failed = new Set<string>();
-    const loadSafe = async (model: string): Promise<THREE.Group | null> => {
-      if (failed.has(model)) return null;
-      try {
-        return await this.loadModel(model);
-      } catch (err) {
-        if (isAssetLoadCancelled(err)) throw err;
-        failed.add(model);
-        this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
-        return null;
-      }
-    };
+    const loadSafe = this.createSafeLoader(failed);
 
     /** Places one city block: leaning and/or snapped, with a shadow pool and rubble at its base. */
     const addBlock = async (
@@ -1989,7 +2212,7 @@ export class World3dService {
     loads.forEach((res, i) => {
       if (res.status === 'rejected') {
         failed.add(distinct[i]);
-        this.logger.warn(`Zombie skyline model skipped: ${distinct[i]}`, res.reason);
+        this.logger.warn(`Zombie model skipped: ${distinct[i]}`, res.reason);
       }
     });
     if (aborted()) return release();
@@ -2071,9 +2294,14 @@ export class World3dService {
       if (kind < 0.3) {
         const burn = burning < 7 && rnd() < 0.5;
         if (burn) burning++;
-        prop = buildWreckedCar(rnd, burn, burn && burning <= 2);
-        prop.scale.setScalar(1.7);
-        this.ownZombieTree(owned, prop);
+        prop = await this.buildBrokenCar(
+          loadSafe,
+          rnd,
+          burn,
+          burn && burning <= 2,
+          owned,
+          WASTELAND_CAR_SCALE,
+        );
         if (burn) this.registerCampfire(prop, root);
       } else if (kind < 0.5) {
         prop = rnd() < 0.75 ? buildDeadTree(rnd) : buildFallenTrunk(rnd);
@@ -2182,6 +2410,8 @@ export class World3dService {
     this.disposeCyberpunkTraffic();
     this.disposeCyberpunkArchitectureFx();
     this.resetJapanState();
+    this.stopJapanClouds();
+    this.stopOcean();
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
@@ -2190,6 +2420,7 @@ export class World3dService {
     this.magmaMats = [];
     this.neonGlow = [];
     this.neonObjs = [];
+    this.cyberpunkSkylineShell = null;
     this.volcanoSmoke = [];
 
     const w = canvas.clientWidth || window.innerWidth;
@@ -2436,6 +2667,8 @@ export class World3dService {
       });
       this.skylineClouds = sky.clouds;
       this.neonObjs.push(...sky.objs);
+      this.cyberpunkSkylineShell = sky.shell ?? null;
+      if (this.cyberpunkSkylineShell) this.cyberpunkSkylineShell.visible = this.effectsOn;
       for (const m of this.neonGlow) m.visible = this.effectsOn;
       for (const c of this.skylineClouds) c.visible = this.effectsOn;
       this.configureCyberpunkTraffic(layout);
@@ -2501,6 +2734,9 @@ export class World3dService {
       tick();
     }
 
+    this.clearNodeMarks();
+    this.nodeSpots.clear();
+    let chestMarket: ModulePlaced | null = null;
     for (const m of layout.modules) {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
       if (this.isNpcChallenge(m)) continue;
@@ -2522,12 +2758,27 @@ export class World3dService {
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
+      if (m.moduleId.startsWith('__market')) chestMarket ??= m;
       if (!m.moduleId.startsWith('__')) {
         this.barrierTargets.set(`module:${m.moduleId}`, {
           id: `module:${m.moduleId}`,
           nodeId: m.moduleId,
           model: g,
           adornments: [],
+        });
+      }
+      if (!m.moduleId.startsWith('__')) {
+        const box = new THREE.Box3().setFromObject(g);
+        const size = box.getSize(new THREE.Vector3());
+        this.nodeSpots.set(m.moduleId, {
+          x,
+          z,
+          rotY: m.rotY,
+          half: Math.max(size.x, size.z) / 2,
+          signY: box.max.y + 1.5,
+          unit: MARK_UNIT * this.sx,
+          content: false,
+          model: g,
         });
       }
       if (snow) snowStructures.push(g);
@@ -2541,7 +2792,7 @@ export class World3dService {
       }
       if (m.iconKey) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
-        const icon = buildIconObject(m.iconKey);
+        const icon = buildIconObject(m.recovery ? 'recovery-heart' : m.iconKey);
         icon.scale.setScalar(0.5);
         const iy = topY + 0.5;
         icon.position.set(x, iy, z);
@@ -2551,6 +2802,7 @@ export class World3dService {
         const target = this.barrierTargets.get(`module:${m.moduleId}`);
         if (target) this.barrierTargets.set(target.id, { ...target, adornments: [icon] });
       }
+      if (m.recovery) this.addRecoveryRing(x, z, m.moduleId);
       if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
         // Same floating 3D icon as the towers (not a flat emoji), so the skyline reads as one set.
         // Not grouped: the market and the library are never fogged.
@@ -2564,6 +2816,12 @@ export class World3dService {
       }
       tick();
     }
+
+    this.nodeMarksSettleAt = performance.now() + 4000;
+    void this.syncNodeMarks();
+
+    // One chest per world, loaded off the placement path so the GLB does not delay the modules.
+    if (chestMarket) void this.addRewardChest(chestMarket);
 
     if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
 
@@ -2624,6 +2882,19 @@ export class World3dService {
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
       this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
+      const annexBox = new THREE.Box3().setFromObject(g);
+      const annexSize = annexBox.getSize(new THREE.Vector3());
+      this.nodeSpots.set(x.attachmentId, {
+        x: px,
+        z: pz,
+        rotY: g.rotation.y,
+        half: Math.max(annexSize.x, annexSize.z) / 2,
+        signY: Math.max(annexBox.max.y + 1.5, iconY + 1),
+        unit: MARK_UNIT * this.sx,
+        content: true,
+        model: g,
+      });
       this.barrierTargets.set(`attachment:${x.attachmentId}`, {
         id: `attachment:${x.attachmentId}`,
         nodeId: fogNodeOf(x, x.moduleId),
@@ -2636,11 +2907,20 @@ export class World3dService {
     const flames: THREE.Vector3[] = [];
     /** Japan plum trees (world position), to drop cherry petals around them. */
     const japanTrees: { x: number; z: number }[] = [];
+    const loadCarModel = this.createSafeLoader();
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
-      const g = d.model.startsWith('proc:')
-        ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
-        : await this.loadModel(d.model);
+      const g =
+        d.model === ZOMBIE_WRECK || d.model === ZOMBIE_WRECK_FIRE
+          ? await this.buildBrokenCar(
+              loadCarModel,
+              seededRand(this.decorSeed(d)),
+              d.model === ZOMBIE_WRECK_FIRE,
+              false,
+            )
+          : d.model.startsWith('proc:')
+            ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
+            : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);
@@ -2715,14 +2995,12 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
-      // The librarian is the course's guide in every biome (T-69.2): the same teacher, with the
-      // look its teacher chose (Hernán's by default) and the biome's accessory. The keepers of
-      // the moon are kit characters
+      // The librarian is Archibaldo, the guide of every course and every biome: the same mage, with
+      // the accessory of the biome. The keepers of the moon are kit characters
       const isGuide = spot.role === 'librarian';
-      const [model, clips] = isGuide
-        ? await this.buildLibrarian(layout.mentorLook ?? DEFAULT_MENTOR_LOOK)
-        : spot.model === ADVENTURER_NPC_MODEL
-          ? await this.buildLibrarian(DEFAULT_MENTOR_LOOK)
+      const [model, clips] =
+        isGuide || spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian()
           : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
       // The guide is already sized like the student: the kit models' own scale and colors do
       // not apply to it
@@ -2810,6 +3088,7 @@ export class World3dService {
       this.startStarfield(cx, cz, radius);
       this.startSpaceSky();
       await this.addPlanets(cx, cz, radius);
+      this.applySpaceEffectsState(this.effectsOn);
     }
 
     // Japan: distant city skylines framing the horizon
@@ -2821,6 +3100,7 @@ export class World3dService {
       this.islandCenterX = cx;
       this.islandCenterZ = cz;
       await this.addDistantCities(cx, cz, radius);
+      this.applyJapanEffectsState(this.effectsOn);
     }
 
     // Meadow fauna: little fish jumping in the water and a flock of birds
@@ -2909,13 +3189,9 @@ export class World3dService {
       this.environmentGroup = ArcadeBuilder.buildArcadeEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
+      this.setupMaritimeEnvironment(islandRadius);
+
       this.applyRoomLighting('arcade');
-    } else if (this.biome === 'pirate') {
-      // Pirate seas replace the store table: open ocean to the horizon.
-      // Background and fog follow in applyBiome, mirroring the space biome.
-      const ocean = buildOcean();
-      this.ocean = ocean;
-      this.scene.add(ocean.mesh);
     } else if (this.biome === 'meadow') {
       this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
@@ -2950,21 +3226,27 @@ export class World3dService {
 
       this.applyMeadowEffectsState(this.effectsOn);
     } else {
-      if (this.biome === 'japan') {
-        // Open water instead of the store table, under the light-blue sky with clouds
-        const ocean = buildOcean();
-        this.ocean = ocean;
-        this.scene.add(ocean.mesh);
-        this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
-        this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
-        this.buildJapanClouds(islandRadius);
+      this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
+      this.scene.add(this.environmentGroup);
+
+      if (this.biome === 'japan' || this.biome === 'pirate') {
+        this.setupMaritimeEnvironment(islandRadius);
       } else {
-        this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
-        this.scene.add(this.environmentGroup);
         this.applyTabletopLighting();
       }
     }
     this.applyBiome();
+  }
+
+  /** Shared builder for ocean water and clouds in Japan and Pirate archipelagos. */
+  private setupMaritimeEnvironment(islandRadius: number): void {
+    if (this.biome !== 'japan' && this.biome !== 'pirate') return;
+    const ocean = buildOcean();
+    this.ocean = ocean;
+    this.scene.add(ocean.mesh);
+    if (this.biome === 'japan') {
+      this.buildJapanClouds(islandRadius);
+    }
   }
 
   /** Loads only the active room image, and none for biomes that draw their own sky. */
@@ -2984,13 +3266,7 @@ export class World3dService {
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
-          if (
-            this.effectsOn &&
-            (this.biome === 'desert' ||
-              (this.biome === 'lava' && this.lavaScenery !== null) ||
-              (this.biome === 'snow' && this.snowScenery !== null) ||
-              (this.biome === 'meadow' && this.currentTheme === 'tabletop'))
-          ) {
+          if (this.hasActiveImmersiveSky()) {
             return;
           }
           this.scene.background = texture;
@@ -3053,25 +3329,57 @@ export class World3dService {
     return true;
   }
 
-  /** Locate any map node, including locked ones, without changing access or progress. */
+  /**
+   * Locate any map node, including locked ones, without changing access or progress. A walk that
+   * was asked for meanwhile (see {@link goToNode}) starts when the camera is back on the character.
+   */
   focusNode(nodeId: string): boolean {
     const point = this.nodeRingPoint(nodeId);
     if (!point || this.isDestroyed || !this.camController) return false;
+    this.pendingWalk = null;
     this.camController.focusOn(point, { duration: this.reducedMotion ? 0 : 0.45, hold: 2 });
     return true;
   }
 
-  /** A steady marker independent of the temporary unlock ring and hover guide. */
+  /**
+   * While the camera shows something (and while it comes back) the character is held and its route
+   * is cleared on every frame, so a walk has to start once the camera is back on the character.
+   */
+  private startPendingWalk(): void {
+    if (this.pendingWalk && this.camController?.mode === 'follow') this.runPendingWalk();
+  }
+
+  private runPendingWalk(): void {
+    const pending = this.pendingWalk;
+    this.pendingWalk = null;
+    if (pending && performance.now() < pending.until) pending.walk();
+  }
+
+  /**
+   * Marks the node picked from the list or by a link, independent of the temporary unlock ring and
+   * hover guide. The ring goes away by itself after {@link SELECTION_RING_SECONDS}; picking the same
+   * node again brings it back.
+   */
   setSelectedNode(nodeId: string | null): void {
     if (nodeId === this.selectedNodeId && this.selectionRing) return;
-    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
-    this.selectionRing = null;
+    this.clearSelectionRing();
     this.selectedNodeId = nodeId;
     const point = nodeId ? this.nodeRingPoint(nodeId) : null;
     if (!point || this.isDestroyed) return;
     // Outside the unlock pulse, so both states remain visible without coplanar overlap.
     this.selectionRing = createSelectionRing(point, 1.8);
     this.scene.add(this.selectionRing.mesh);
+    this.selectionRingTimer = setTimeout(
+      () => this.clearSelectionRing(),
+      SELECTION_RING_SECONDS * 1000,
+    );
+  }
+
+  private clearSelectionRing(): void {
+    if (this.selectionRingTimer) clearTimeout(this.selectionRingTimer);
+    this.selectionRingTimer = null;
+    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
+    this.selectionRing = null;
   }
 
   /**
@@ -3079,17 +3387,27 @@ export class World3dService {
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
    * on the moon, to the character that is the theoretical challenge). A character it goes to waves
    * under the arrow. On arrival the proximity check opens the same panel as walking there by hand.
-   * Says why when it cannot go: the node's stretch is under the fog, or it has no place in this
-   * world (e.g. a milestone).
+   * A node under the fog is walked to as well, to show where it is, and the result says it is
+   * locked so the page can tell why. It says there is no place for a node the map does not have
+   * (e.g. a milestone). If the camera is showing a node, the character sets off when it is done.
    */
   goToNode(nodeId: string): NodeTrip {
     if (!this.layout || !this.charController?.char) return 'notReady';
     const spot = this.nodeSpot(nodeId);
     if (!spot) return 'nowhere';
-    if (!this.callbacks?.isOpenNode(spot.fogNode)) return 'fogged';
-    this.walkTo(spot.x, spot.z);
-    if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
-    return 'walking';
+    const open = Boolean(this.callbacks?.isOpenNode(spot.fogNode));
+    // A node under the fog is walked to as well, to show where it is: its road stays open and only
+    // the node itself is sealed. The camera shows the node first and the character sets off after.
+    const walk = (): void => {
+      this.walkTo(spot.x, spot.z);
+      if (open && spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
+    };
+    if (this.camController && this.camController.mode !== 'follow') {
+      this.pendingWalk = { walk, until: performance.now() + 8000 };
+    } else {
+      walk();
+    }
+    return open ? 'walking' : 'fogged';
   }
 
   /**
@@ -3545,15 +3863,247 @@ export class World3dService {
     this.talkingNpc?.react(reaction);
   }
 
+  /** Despawns any wandering course professors. */
+  despawnProfessors(): void {
+    this.professorGen++;
+    for (const p of this.professorNpcs) {
+      if (this.nearNpc?.ctl === p.ctl) {
+        this.nearNpc = null;
+        this.ngZone.run(() => this.callbacks?.onNearNpc?.(null));
+      }
+      if (this.talkingNpc === p.ctl) {
+        this.talkingNpc = null;
+      }
+      if (this.npcArrow?.npc === p.ctl) {
+        this.npcArrow.until = 0;
+        this.npcArrow.mesh.visible = false;
+      }
+      p.ctl.dispose();
+      p.build?.detach();
+      if (p.build?.groundPet) {
+        this.groupRemove(p.build.groundPet);
+        this.scene?.remove(p.build.groundPet);
+      }
+      this.groupRemove(p.root);
+      this.scene?.remove(p.root);
+      const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
+      if (idx !== -1) this.npcs.splice(idx, 1);
+    }
+    this.professorNpcs = [];
+  }
+
   /**
-   * The course's guide (T-69.2), assembled like the student's avatar (same modular service and rig
-   * clips): the teacher's look in the mage's robe, an open book in the left hand and the biome's
-   * accessory. Sized like the student, a bit taller.
-   * @param look the teacher's look (Hernán's by default)
+   * Spawns assigned course professors as autonomous wandering NPCs on walkable hexes.
    */
-  private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+  async spawnProfessors(professors: ProfessorCharacter[]): Promise<void> {
+    this.despawnProfessors();
+    const gen = ++this.professorGen;
+    if (!this.scene || !this.layout || professors.length === 0) return;
+
+    const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
+    if (walkableTiles.length === 0) return;
+
+    const roadMap = new Map<string, Placed>();
+    for (const r of this.layout.roads) roadMap.set(`${r.q},${r.r}`, r);
+
+    const hexDirs: [number, number][] = [
+      [1, 0],
+      [1, -1],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [0, 1],
+    ];
+
+    const isHexUnlocked = (q: number, r: number): boolean => {
+      const road = roadMap.get(`${q},${r}`);
+      if (road?.group) {
+        if (road.group === '__start') return true;
+        return Boolean(this.callbacks?.isOpenNode?.(road.group));
+      }
+      for (const [dq, dr] of hexDirs) {
+        const adj = roadMap.get(`${q + dq},${r + dr}`);
+        if (adj?.group && adj.group !== '__start' && !this.callbacks?.isOpenNode?.(adj.group)) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const decorColliders = (this.layout.decor ?? []).map(d => {
+      const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
+      return { x, z, r: this.sx * 0.35 };
+    });
+    const obstacles: readonly Collider[] = [...this.colliders, ...decorColliders];
+
+    const isPointFree = (x: number, z: number, margin = this.sx * 0.35): boolean => {
+      return obstacles.every(c => Math.hypot(x - c.x, z - c.z) > c.r + margin);
+    };
+
+    const structureFreeTiles = walkableTiles.filter(t => {
+      const [tx, tz] = this.ax(t.q, t.r);
+      return isPointFree(tx, tz);
+    });
+    const unlockedTiles = structureFreeTiles.filter(t => isHexUnlocked(t.q, t.r));
+    const poolOfTiles =
+      unlockedTiles.length > 0
+        ? unlockedTiles
+        : structureFreeTiles.length > 0
+          ? structureFreeTiles
+          : walkableTiles;
+
+    const [spawnX, spawnZ] = this.ax(this.layout.spawn.q, this.layout.spawn.r);
+    const farTiles = poolOfTiles.filter(t => {
+      const [tx, tz] = this.ax(t.q, t.r);
+      return Math.hypot(tx - spawnX, tz - spawnZ) >= 8.0;
+    });
+    const candidateTiles =
+      farTiles.length > 0
+        ? farTiles
+        : poolOfTiles.filter(t => {
+            const [tx, tz] = this.ax(t.q, t.r);
+            return Math.hypot(tx - spawnX, tz - spawnZ) >= 4.0;
+          });
+    const pool = candidateTiles.length > 0 ? candidateTiles : poolOfTiles;
+
+    const clipSets = await Promise.all(
+      ADVENTURER_CLIPS.map(url =>
+        this.assets.loadClips(url).catch(() => [] as THREE.AnimationClip[]),
+      ),
+    );
+    if (gen !== this.professorGen || !this.scene) return;
+    const clips = clipSets.flat();
+
+    for (let i = 0; i < professors.length; i++) {
+      const prof = professors[i];
+      try {
+        const step = Math.max(1, Math.floor(pool.length / professors.length));
+        const startIdx = (i * step + Math.floor(step / 2)) % pool.length;
+        const startTile = pool[startIdx];
+        const [startX, startZ] = this.ax(startTile.q, startTile.r);
+
+        const config = prof.avatar
+          ? sanitizeModularConfig(prof.avatar)
+          : sanitizeModularConfig(null);
+        const build = await this.avatarModular.buildAvatar(config);
+        if (gen !== this.professorGen || !this.scene) {
+          build.detach();
+          return;
+        }
+        const model = build.group;
+        model.updateMatrixWorld(true);
+
+        if (build.groundPet) {
+          this.scene.add(build.groundPet);
+        }
+
+        const h =
+          build.baseHeight > 0
+            ? build.baseHeight
+            : new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y || 1;
+        model.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
+        model.position.set(startX, 0, startZ);
+
+        let lastTileQ = startTile.q;
+        let lastTileR = startTile.r;
+
+        const pickNextTarget = (currentPos: THREE.Vector3): THREE.Vector3 => {
+          let closestTile = startTile;
+          let minD = Infinity;
+          for (const t of poolOfTiles) {
+            const [tx, tz] = this.ax(t.q, t.r);
+            const d = Math.hypot(tx - currentPos.x, tz - currentPos.z);
+            if (d < minD) {
+              minD = d;
+              closestTile = t;
+            }
+          }
+
+          const validNeighbors: { q: number; r: number }[] = [];
+          for (const [dq, dr] of hexDirs) {
+            const nq = closestTile.q + dq;
+            const nr = closestTile.r + dr;
+            if (this.walk.has(`${nq},${nr}`) && isHexUnlocked(nq, nr)) {
+              const [nx, nz] = this.ax(nq, nr);
+              if (isPointFree(nx, nz)) {
+                validNeighbors.push({ q: nq, r: nr });
+              }
+            }
+          }
+
+          // Avoid immediately backtracking to the previous hex if forward options exist
+          const forwardNeighbors = validNeighbors.filter(
+            n => n.q !== lastTileQ || n.r !== lastTileR,
+          );
+          const candidates = forwardNeighbors.length > 0 ? forwardNeighbors : validNeighbors;
+
+          const picked =
+            candidates.length > 0
+              ? candidates[Math.floor(Math.random() * candidates.length)]
+              : pool.length > 0
+                ? pool[Math.floor(Math.random() * pool.length)]
+                : startTile;
+
+          lastTileQ = closestTile.q;
+          lastTileR = closestTile.r;
+
+          const [nx, nz] = this.ax(picked.q, picked.r);
+          return new THREE.Vector3(nx, 0, nz);
+        };
+
+        const ctl = new ProfessorNpcController(
+          model,
+          clips,
+          new THREE.Vector3(startX, 0, startZ),
+          pickNextTarget,
+          obstacles,
+        );
+
+        model.updateMatrixWorld(true);
+        const top = new THREE.Box3().setFromObject(model, true).max.y;
+
+        const spot: NpcSpot = {
+          q: startTile.q,
+          r: startTile.r,
+          patrolTo: { q: startTile.q, r: startTile.r },
+          model: '',
+          role: 'professor',
+          moduleId: prof.professorId,
+          character: {
+            name: 'professor',
+            displayName: prof.professorName,
+            kind: 'adventurer',
+            file: '',
+            emoji: '🎓',
+            greeting: '',
+          },
+          professor: prof,
+          dialogues: prof.dialogues,
+        };
+
+        const tileGroup = roadMap.get(`${startTile.q},${startTile.r}`)?.group ?? '__start';
+        this.groupAdd(this.groupKey(tileGroup), model);
+        if (build.groundPet) {
+          this.groupAdd(this.groupKey(tileGroup), build.groundPet);
+        }
+
+        const npcEntry = { ctl, spot, top, root: model, build };
+        this.npcs.push(npcEntry);
+        this.professorNpcs.push(npcEntry);
+        this.scene.add(model);
+      } catch (err) {
+        this.logger.warn(`Could not spawn professor NPC: ${prof.professorName}`, err);
+      }
+    }
+  }
+  /**
+   * Archibaldo, the guide, assembled like the student's avatar (same modular service and rig
+   * clips): the mage's robe, an open book in the left hand and the biome's accessory. Sized like
+   * the student, a bit taller.
+   */
+  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
-      this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
+      this.avatarModular.buildAvatar(mentorAvatarConfig(this.biome)),
       this.assets.load(LIBRARIAN_BOOK).catch(error => {
         if (isAssetLoadCancelled(error)) throw error;
         return null;
@@ -3561,6 +4111,7 @@ export class World3dService {
       ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url)),
     ]);
     const g = build.group;
+    this.liftGuideLight(g);
     g.updateMatrixWorld(true);
     const h =
       build.baseHeight > 0
@@ -3577,6 +4128,25 @@ export class World3dService {
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
     const preparedClips = this.prepareLibrarianClips(clipSets.flat());
     return [g, preparedClips];
+  }
+
+  /** Lifts the light on the guide's textured parts, on copies of their materials (the cache is shared). */
+  private liftGuideLight(root: THREE.Object3D): void {
+    const lift = (material: THREE.Material): THREE.Material => {
+      const standard = material as THREE.MeshStandardMaterial;
+      if (!standard.isMeshStandardMaterial || !standard.map) return material;
+      const copy = standard.clone();
+      copy.emissive = new THREE.Color(0xffffff);
+      copy.emissiveMap = standard.map;
+      copy.emissiveIntensity = GUIDE_LIGHT_LIFT;
+      return copy;
+    };
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      // Hair, beard and mask are tinted through their own emissive color: leave them as they are.
+      if (!mesh.isMesh || TINTED_GUIDE_PARTS.has(mesh.name)) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(lift) : lift(mesh.material);
+    });
   }
 
   /**
@@ -3749,12 +4319,14 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
+      this.rewardChest?.update(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
       const layout = this.layout;
       if (!char || !cam || !layout || !this.camController || !this.charController) return;
 
+      this.startPendingWalk();
       const isLocked = this.camController.mode !== 'follow';
       this.charController.update(
         dt,
@@ -3870,6 +4442,7 @@ export class World3dService {
         if (
           (this.biome === 'pirate' || this.biome === 'japan') &&
           this.ocean &&
+          this.effectsOn &&
           !this.reducedMotion
         ) {
           this.ocean.update(t);
@@ -3877,7 +4450,7 @@ export class World3dService {
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
         // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
         // the whole scenery is shown but stays still, and there is no dust.
-        if (this.biome === 'space' && !this.reducedMotion) {
+        if (this.biome === 'space' && this.effectsOn && !this.reducedMotion) {
           if (this.stars) {
             this.stars.rotation.y += dt * 0.01;
             (this.stars.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 1.7) * 0.15;
@@ -3918,6 +4491,16 @@ export class World3dService {
       for (const fl of this.iconFloaters) {
         fl.obj.position.y = fl.baseY + Math.sin(t * 2 + fl.phase) * 0.15;
         fl.obj.rotation.y += dt * 0.7;
+      }
+
+      for (const mark of this.nodeMarks.values()) mark.update(t);
+
+      for (const r of this.recoveryRings) {
+        const wave = Math.sin(t * 2.4 + r.phase);
+        r.ring.scale.setScalar(1 + wave * 0.07);
+        (r.ring.material as THREE.MeshBasicMaterial).opacity = this.reducedMotion
+          ? 0.55
+          : 0.34 + (wave + 1) * 0.18;
       }
 
       // Confetti
@@ -4018,6 +4601,19 @@ export class World3dService {
           bestMarket = m;
         }
       }
+      // The chest sits inside the market's 3.5 radius (~2.5 away), so it claims proximity only when
+      // the character stands within 1.8 of the chest AND closer to the chest than to the market.
+      const chestDist = this.rewardChest
+        ? Math.hypot(
+            char.position.x - this.rewardChest.model.position.x,
+            char.position.z - this.rewardChest.model.position.z,
+          )
+        : Infinity;
+      const nearRewardChest = chestDist < 1.8 && (bestMarket === null || chestDist < md);
+      if (nearRewardChest !== this.lastNearRewardChest) {
+        this.lastNearRewardChest = nearRewardChest;
+        this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
+      }
       const marketId = bestMarket?.moduleId ?? null;
       if (marketId !== this.lastNearMarketId) {
         this.lastNearMarketId = marketId;
@@ -4047,7 +4643,7 @@ export class World3dService {
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
       // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
       if (this.npcs.length) {
-        let closest: { ctl: NpcController; spot: NpcSpot } | null = null;
+        let closest: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
         let cd = NPC_TALK_RADIUS;
         for (const npc of this.npcs) {
           npc.ctl.update(dt, char.position);
@@ -4062,6 +4658,10 @@ export class World3dService {
         if (closest !== this.nearNpc && !this.talkingNpc) {
           this.nearNpc = closest;
           this.ngZone.run(() => this.callbacks?.onNearNpc?.(closest?.spot ?? null));
+        }
+
+        for (const prof of this.professorNpcs) {
+          prof.build?.tick(t, dt);
         }
       }
       // Arrow over the character the student was told to talk to: follows it and bobs
@@ -4198,6 +4798,7 @@ export class World3dService {
       group.add(sprite);
       this.clouds.push(sprite);
     }
+    group.visible = this.effectsOn;
     this.japanCloudGroup = group;
     this.scene.add(group);
   }
@@ -4524,8 +5125,7 @@ export class World3dService {
    * ambience, so the X key (effects off) hides them.
    */
   private applyJapanVisibility(): void {
-    if (this.japanCityGroup) this.japanCityGroup.visible = this.effectsOn && !this.inStore;
-    if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
+    this.applyJapanEffectsState(this.effectsOn);
   }
 
   /**
@@ -4541,6 +5141,109 @@ export class World3dService {
       this.disposeGroup(portal.group);
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
     }
+  }
+
+  /**
+   * Marks the nodes with their result: a challenge tower with its attempt (passed or failed) and
+   * a content node (chest) once read (passed). A node that is not in the map has no mark. Marks
+   * are built once the layout is up and follow the map.
+   * @param states result of each node, by node id
+   */
+  setNodeStates(states: ReadonlyMap<string, TowerMarkState>): void {
+    // A mark is new when its result changed once the island had settled, which is decided here and
+    // not when its model arrives: a slow load must not make the old results play the entrance.
+    if (performance.now() > this.nodeMarksSettleAt) {
+      for (const id of changedStates(this.nodeMarkStates, states)) this.nodeMarksToAnimate.add(id);
+    }
+    this.nodeMarkStates = new Map(states);
+    void this.syncNodeMarks();
+  }
+
+  private async syncNodeMarks(): Promise<void> {
+    const generation = this.nodeMarkGeneration;
+    for (const [id, mark] of [...this.nodeMarks]) {
+      if (this.nodeMarkStates.get(id) === mark.state && this.nodeSpots.has(id)) continue;
+      this.removeNodeMark(id, mark);
+    }
+    // The models of every state in use are read together, not node by node
+    const pending = new Set<TowerMarkState>();
+    for (const [id, state] of this.nodeMarkStates) {
+      if (this.nodeSpots.has(id) && !this.nodeMarks.has(id)) pending.add(state);
+    }
+    const loaded = new Map<TowerMarkState, Promise<TowerMarkModels | null>>();
+    for (const state of pending) loaded.set(state, this.loadNodeMarkModels(state));
+    for (const [id, state] of this.nodeMarkStates) {
+      const spot = this.nodeSpots.get(id);
+      if (!spot || this.nodeMarks.has(id)) continue;
+      const models = await loaded.get(state);
+      const stale =
+        this.isDestroyed ||
+        generation !== this.nodeMarkGeneration ||
+        this.nodeMarkStates.get(id) !== state ||
+        this.nodeMarks.has(id);
+      if (!models || stale) continue;
+      const unit = spot.unit;
+      // The halo follows the silhouette of the node, always outside of it. Sizes come from the tile
+      // width, so every node gets the same line.
+      const perUnit = this.sx / unit;
+      const outline = footprintOutline(
+        spot.model,
+        { x: spot.x, z: spot.z },
+        spot.rotY,
+        unit,
+        HALO_SHARE.margin * perUnit,
+        spot.content ? 0.5 : 1,
+      );
+      const mark = createTowerMark(state, models, {
+        unit,
+        signHeight: spot.signY / unit,
+        animate: this.nodeMarksToAnimate.delete(id),
+        reducedMotion: this.reducedMotion,
+        halo: outline && {
+          points: outline.points,
+          width: HALO_SHARE.width * perUnit,
+          dash: HALO_SHARE.dash * perUnit,
+          gap: HALO_SHARE.gap * perUnit,
+        },
+        // The props stand clear of the building, whatever its size
+        clearance: (outline?.radius ?? spot.half / unit) + 0.5,
+      });
+      mark.group.position.set(spot.x, 0.05, spot.z);
+      mark.group.rotation.y = spot.rotY;
+      this.scene.add(mark.group);
+      this.nodeMarks.set(id, mark);
+      // The cyberpunk skyline animates the materials of its towers: those keep their own look
+      if (state === 'failed' && this.biome !== 'cyberpunk') tintTower(spot.model, true);
+    }
+  }
+
+  private async loadNodeMarkModels(state: TowerMarkState): Promise<TowerMarkModels | null> {
+    const models: TowerMarkModels = {};
+    try {
+      await Promise.all(
+        TOWER_MARK_MODELS_BY_STATE[state].map(async key => {
+          models[key] = await this.assets.load(TOWER_MARK_MODELS[key]);
+        }),
+      );
+    } catch (error: unknown) {
+      if (!isAssetLoadCancelled(error)) this.logger.warn('Could not load the tower marks', error);
+      return null;
+    }
+    return models;
+  }
+
+  private removeNodeMark(id: string, mark: TowerMark): void {
+    this.scene.remove(mark.group);
+    mark.dispose();
+    this.nodeMarks.delete(id);
+    const spot = this.nodeSpots.get(id);
+    if (spot && mark.state === 'failed') tintTower(spot.model, false);
+  }
+
+  private clearNodeMarks(): void {
+    this.nodeMarkGeneration++;
+    this.nodeMarksToAnimate.clear();
+    for (const [id, mark] of [...this.nodeMarks]) this.removeNodeMark(id, mark);
   }
 
   /** The portals of the layout, after dropping the ones of a previous island. */
@@ -4623,7 +5326,15 @@ export class World3dService {
     this.applyRoomLighting('tabletop');
   }
 
-  /** Shared room style for theme changes and immersive-biome FX resets. */
+  /** True when the active biome draws an animated or custom sky that should not be covered by room textures. */
+  private hasActiveImmersiveSky(): boolean {
+    if (!this.effectsOn) return false;
+    if (this.biome === 'lava') return this.lavaScenery !== null;
+    if (this.biome === 'snow') return this.snowScenery !== null;
+    if (this.biome === 'meadow') return this.currentTheme === 'tabletop';
+    return IMMERSIVE_SKY_BIOMES.has(this.biome);
+  }
+
   private applyRoomLighting(theme: EnvironmentTheme): void {
     const arcade = theme === 'arcade';
     if (this.renderer) {
@@ -4650,6 +5361,7 @@ export class World3dService {
       this.accentLight1.position.set(arcade ? -15 : 0, arcade ? 12 : 15, arcade ? 10 : 0);
       this.accentLight1.color.setHex(arcade ? 0x06b6d4 : 0xf59e0b);
       this.accentLight1.intensity = arcade ? 2.2 : 0.6;
+      this.accentLight1.distance = 70;
       this.accentLight1.visible = true;
     }
     if (this.accentLight2) {
@@ -4657,6 +5369,7 @@ export class World3dService {
         this.accentLight2.position.set(15, 12, 10);
         this.accentLight2.color.setHex(0xec4899);
         this.accentLight2.intensity = 2.2;
+        this.accentLight2.distance = 70;
       }
       this.accentLight2.visible = arcade;
     }
@@ -5214,6 +5927,7 @@ export class World3dService {
 
     this.spaceSky = new THREE.Group();
     this.spaceSky.add(sky, earth);
+    this.spaceSky.visible = this.effectsOn;
     this.earth = earth;
     this.scene.add(this.spaceSky);
   }
@@ -5243,6 +5957,177 @@ export class World3dService {
       g.visible = this.effectsOn;
       this.scene.add(g);
       this.planets.push({ g, baseY: p.y, spin: p.spin, phase: i * 2.1 });
+    }
+  }
+
+  /**
+   * Toggles between open-water Japanese archipelago (fx: on) and tabletop role-playing board (fx: off).
+   */
+  private applyJapanEffectsState(on: boolean): void {
+    if (this.biome !== 'japan') return;
+    const style = BIOME_STYLE.japan;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.ocean) this.ocean.mesh.visible = on;
+    if (this.japanCloudGroup) this.japanCloudGroup.visible = on;
+    if (this.japanCityGroup) this.japanCityGroup.visible = on && !this.inStore;
+    if (this.japanApartmentGroup) this.japanApartmentGroup.visible = on && this.inStore;
+    if (this.petals) this.petals.visible = on;
+
+    if (on) {
+      this.scene.background = new THREE.Color(style.sky);
+      this.scene.fog = new THREE.Fog(style.sky, 50, 140);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+    } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
+      this.applyRoomLighting(this.currentTheme);
+    }
+  }
+
+  /**
+   * Toggles between deep-space cosmos (fx: on) and tabletop role-playing board (fx: off).
+   * In tabletop mode, restores the store/arcade room background and lighting while hiding space sky & planets.
+   */
+  private applySpaceEffectsState(on: boolean): void {
+    if (this.biome !== 'space') return;
+    const style = BIOME_STYLE.space;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.spaceSky) this.spaceSky.visible = on;
+    if (this.stars) this.stars.visible = on;
+    for (const p of this.planets) p.g.visible = on;
+    this.voidUniforms.uVoidOn.value = on ? 1 : 0;
+    this.skyUniforms.uSkyOn.value = on ? 1 : 0;
+    if (this.earth) this.earth.visible = on;
+    if (!on) for (const d of this.dust) d.s.visible = false;
+
+    if (on) {
+      this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
+      this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+    } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
+      this.applyRoomLighting(this.currentTheme);
+    }
+  }
+
+  /**
+   * Toggles between ruined post-apocalyptic skyline (fx: on) and tabletop role-playing board (fx: off).
+   * In tabletop mode, restores the store/arcade room background and warm lighting while hiding the ruined city.
+   */
+  private applyZombieEffectsState(on: boolean): void {
+    if (this.biome !== 'zombie') return;
+    const style = BIOME_STYLE.zombie;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+
+    if (on) {
+      this.ensureZombieSkyline();
+      if (this.zombieSkyline) this.zombieSkyline.visible = true;
+      this.scene.background = new THREE.Color(ZOMBIE_SKY_COLOR);
+      const { radius: islandR } = this.islandBounds();
+      const radius = islandR + 60;
+      this.scene.fog = new THREE.Fog(ZOMBIE_HAZE_COLOR, radius * 0.5, radius * 2.2);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+    } else {
+      if (this.zombieSkyline) this.zombieSkyline.visible = false;
+      this.applyRoomLighting(this.currentTheme);
+    }
+  }
+
+  /**
+   * Toggles between neon night-city metropolis (fx: on) and tabletop role-playing board (fx: off).
+   * In tabletop mode, restores the store/arcade room background and room lighting while hiding skyscraper silhouettes and fog.
+   */
+  private applyCyberpunkEffectsState(on: boolean): void {
+    if (this.biome !== 'cyberpunk') return;
+    const style = BIOME_STYLE.cyberpunk;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.cyberpunkSkylineShell) this.cyberpunkSkylineShell.visible = on;
+
+    if (on) {
+      const { cx, cz, radius: islandR } = this.islandBounds();
+      const fogNear = Math.max(65, islandR * 2);
+      const fogFar = Math.max(180, islandR * 4.5);
+      const fog = this.scene.fog as THREE.Fog | null;
+      if (fog) {
+        fog.color.setHex(style.sky);
+        fog.near = fogNear;
+        fog.far = fogFar;
+      } else this.scene.fog = new THREE.Fog(style.sky, fogNear, fogFar);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+
+      if (this.renderer) {
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+      }
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xa594fd);
+        this.hemiLight.intensity = 1.1;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xd5dcff);
+        this.dirLight.intensity = 1.4;
+      }
+      this.scene.background = new THREE.Color(style.sky);
+
+      // Magenta / cyan rim lights from opposite sides, like neon signage
+      if (this.accentLight1) {
+        this.accentLight1.position.set(cx - 20, 14, cz + 10);
+        this.accentLight1.color.setHex(0x00e5ff);
+        this.accentLight1.intensity = 4.5;
+        this.accentLight1.distance = 90;
+        this.accentLight1.visible = true;
+      }
+      if (this.accentLight2) {
+        this.accentLight2.position.set(cx + 20, 14, cz + 10);
+        this.accentLight2.color.setHex(0xff2bd6);
+        this.accentLight2.intensity = 4.5;
+        this.accentLight2.distance = 90;
+        this.accentLight2.visible = true;
+      }
+    } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
+      this.applyRoomLighting(this.currentTheme);
+    }
+  }
+
+  /**
+   * Toggles between open-ocean pirate archipelago (fx: on) and tabletop role-playing board (fx: off).
+   * In tabletop mode, restores the store/arcade room background while hiding the ocean, ships and kraken tentacles.
+   */
+  private applyPirateEffectsState(on: boolean): void {
+    if (this.biome !== 'pirate') return;
+    const style = BIOME_STYLE.pirate;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.ocean) this.ocean.mesh.visible = on;
+    for (const ship of this.pirateShips) ship.mesh.visible = on;
+    for (const arm of this.pirateTentacles) arm.mesh.visible = on;
+    for (const f of this.pirateFoam) {
+      if (!on) f.mesh.visible = false;
+      else if (f.active) f.mesh.visible = true;
+    }
+    for (const p of this.piratePrints) {
+      if (!on) p.mesh.visible = false;
+      else if (p.active) p.mesh.visible = true;
+    }
+
+    if (on) {
+      this.scene.background = new THREE.Color(style.sky);
+      this.scene.fog = new THREE.Fog(style.sky, 50, 130);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+    } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
+      this.applyRoomLighting(this.currentTheme);
     }
   }
 
@@ -6184,6 +7069,9 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
+    this.rewardChest?.dispose();
+    this.rewardChest = null;
+    this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 
     // The ring is released with the rest of the scene; its callbacks never run after a teardown.
@@ -6277,6 +7165,7 @@ export class World3dService {
       this.rippleMat = null;
     }
     this.waterCoastData = [];
+    this.despawnProfessors();
     for (const npc of this.npcs) npc.ctl.dispose();
     this.npcs = [];
     if (this.npcArrow) {
@@ -6299,7 +7188,7 @@ export class World3dService {
     this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
     this.renderer = null;
     this.party = [];
     this.grow = [];
@@ -6332,6 +7221,7 @@ export class World3dService {
       });
     }
     this.neonObjs = [];
+    this.cyberpunkSkylineShell = null;
     this.skylineClouds = [];
     this.neonGlow = [];
     this.clickCleanups.forEach(d => d());
@@ -6339,6 +7229,15 @@ export class World3dService {
     this.spinners = [];
     this.floaters = [];
     this.iconFloaters = [];
+    for (const r of this.recoveryRings) {
+      r.ring.geometry.dispose();
+      (r.ring.material as THREE.Material).dispose();
+    }
+    this.recoveryRings = [];
+    this.pendingWalk = null;
+    this.clearSelectionRing();
+    this.clearNodeMarks();
+    this.nodeSpots.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

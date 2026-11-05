@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { TermsService } from '../../data-access/terms.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
@@ -42,6 +42,20 @@ function serverError(status: number): ApiError {
   );
 }
 
+function problemError(slug: ErrorTypeSlug, status: number): ApiError {
+  return new ApiError(
+    {
+      type: `https://tpi.utn.frc/errors/${slug}`,
+      title: slug,
+      status,
+      detail: slug,
+      instance: '/staff-invitations/verify-otp',
+      requestId: 'req-1',
+    },
+    slug,
+  );
+}
+
 function stubTermsService(
   doc: TermsOfServiceDocument | undefined = CURRENT_TERMS,
   error: unknown = undefined,
@@ -61,6 +75,9 @@ describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
+  let logout: ReturnType<typeof vi.fn>;
+  let isAuthenticated: WritableSignal<boolean>;
+  let currentUser: WritableSignal<{ email: string } | null>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
@@ -82,9 +99,13 @@ describe('StaffInvitationComponent', () => {
     fragment = 'token=private-token',
     terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
     termsError: unknown = undefined,
+    url = '/o/tup/staff-invitation',
   ): void {
     location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
+    logout = vi.fn(() => of(undefined));
+    isAuthenticated = signal(false);
+    currentUser = signal(null);
     api = {
       peek: vi.fn(() =>
         of({
@@ -111,12 +132,13 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { adoptSession },
+          useValue: { adoptSession, logout, isAuthenticated, currentUser },
         },
         { provide: TermsService, useValue: stubTermsService(terms, termsError) },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(url);
     fixture = TestBed.createComponent(StaffInvitationComponent);
     fixture.detectChanges();
   }
@@ -405,6 +427,10 @@ describe('StaffInvitationComponent', () => {
     component.submitRegistration();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Verificá tu correo');
+    const verify = (fixture.nativeElement as HTMLElement).querySelector(
+      '.verify-actions button[type="submit"]',
+    );
+    expect(verify?.classList).toContain('tpi-btn-block');
     expect(api.register).toHaveBeenCalledWith({
       token: 'private-token',
       firstNames: 'Ana',
@@ -425,7 +451,29 @@ describe('StaffInvitationComponent', () => {
     const button = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/o/tup/dashboard');
+  });
+
+  it('names the platform instead of an organization role and ends on the platform portal', () => {
+    create(undefined, undefined, undefined, '/platform/staff-invitation');
+    api.peek.mockReturnValue(
+      of({
+        role: 'ADMIN',
+        nextStep: 'register',
+        expiresAt: '2026-10-16T00:00:00Z',
+        email: 'ops@example.edu',
+      }),
+    );
+    continueFromLink();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-badge')?.textContent).toContain(
+      'Invitación para la plataforma',
+    );
+    expect(host.textContent).not.toContain('Administrador');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    (fixture.componentInstance as unknown as { goToPortal(): void }).goToPortal();
+    expect(navigate).toHaveBeenCalledWith('/platform');
   });
 
   it('resends only with the invitation token and uses a generic response', () => {
@@ -525,7 +573,11 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('no es válido o venció');
+    expect(host.querySelector('h1')?.textContent).toContain('No se pudo validar la invitación');
+    expect(host.querySelector('app-error-state [role="alert"]')).not.toBeNull();
+    expect(host.querySelector('app-error-state a')?.getAttribute('href')).toBe('/login');
   });
 
   it('keeps the link step and offers a retry when the network fails on peek', () => {
@@ -602,7 +654,7 @@ describe('StaffInvitationComponent', () => {
 
       expect(host.textContent).toContain('Verificá tu correo');
       expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
-      expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
       const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('generic-otp-input input'));
       expect(boxes.map(box => box.value).join('')).toBe('123456');
 
@@ -613,7 +665,7 @@ describe('StaffInvitationComponent', () => {
 
       expect(host.textContent).not.toContain('no es válido o venció');
       expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
-      expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
     },
   );
 
@@ -638,6 +690,65 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
   });
 
+  it.each([
+    ['invalid-code', 'El código es incorrecto o venció.'],
+    ['validation', 'Revisá los datos ingresados.'],
+  ] as const)(
+    'stays on the code step and keeps the typed code after a rejected code (%s)',
+    (slug, message) => {
+      create();
+      const component = fixture.componentInstance as unknown as {
+        state: { set(value: string): void };
+        otpForm: { controls: { code: { value: string; setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.state.set('otp');
+      component.otpForm.controls.code.setValue('123456');
+      api.verifyOtp.mockReturnValueOnce(throwError(() => problemError(slug, 400)));
+
+      component.verifyOtp();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.textContent).toContain('Verificá tu correo');
+      expect(host.textContent).toContain(message);
+      expect(host.textContent).not.toContain('no es válido o venció');
+      expect(host.querySelector('generic-otp-input')).not.toBeNull();
+      expect(component.otpForm.controls.code.value).toBe('123456');
+
+      // A corrected code goes through on the same step.
+      component.otpForm.controls.code.setValue('654321');
+      component.verifyOtp();
+      fixture.detectChanges();
+
+      expect(api.verifyOtp).toHaveBeenLastCalledWith('private-token', '654321');
+      expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+      expect(host.textContent).toContain('Ir al portal');
+    },
+  );
+
+  it.each(['invalid-invitation', 'invitation-locked'] as const)(
+    'closes the flow when the invitation itself is unusable (%s)',
+    slug => {
+      create();
+      const component = fixture.componentInstance as unknown as {
+        state: { set(value: string): void };
+        otpForm: { controls: { code: { setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.state.set('otp');
+      component.otpForm.controls.code.setValue('123456');
+      api.verifyOtp.mockReturnValueOnce(throwError(() => problemError(slug, 400)));
+
+      component.verifyOtp();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.textContent).toContain('no es válido o venció');
+      expect(host.querySelector('generic-otp-input')).toBeNull();
+    },
+  );
+
   it('offers sign-in when verification succeeded but adopting its session fails', () => {
     create();
     const component = fixture.componentInstance as unknown as {
@@ -653,9 +764,166 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
     expect(host.textContent).toContain('Iniciá sesión con tu correo para continuar');
     expect(host.textContent).not.toContain('no es válido o venció');
+  });
+
+  describe('session of another account in this browser', () => {
+    function signedInAs(email: string | null): void {
+      isAuthenticated.set(true);
+      currentUser.set(email ? { email } : null);
+    }
+
+    function host(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function logoutAndContinue(): void {
+      (fixture.componentInstance as unknown as { logoutAndContinue(): void }).logoutAndContinue();
+      fixture.detectChanges();
+    }
+
+    function buttonWith(text: string): HTMLButtonElement | undefined {
+      return Array.from(host().querySelectorAll('button')).find(button =>
+        button.textContent?.includes(text),
+      );
+    }
+
+    it('names both accounts and holds the invitation instead of opening the form', () => {
+      create(undefined, undefined, undefined, '/platform/staff-invitation');
+      signedInAs('admin@frc.utn.edu.ar');
+
+      continueFromLink();
+
+      expect(host().textContent).toContain('Estás logueado como');
+      expect(host().textContent).toContain('admin@frc.utn.edu.ar');
+      expect(host().textContent).toContain('staff@example.edu');
+      expect(host().querySelector('form')).toBeNull();
+      expect(buttonWith('Continuar')?.disabled).toBe(true);
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    it('asks to confirm before closing the session', () => {
+      create();
+      signedInAs('admin@frc.utn.edu.ar');
+      continueFromLink();
+
+      buttonWith('Cerrar sesión y continuar')?.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance as unknown as {
+        logoutConfirmOpen(): boolean;
+      };
+      expect(component.logoutConfirmOpen()).toBe(true);
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    it('closes the session and goes on with the same token', () => {
+      create();
+      signedInAs('admin@frc.utn.edu.ar');
+      continueFromLink();
+
+      logoutAndContinue();
+
+      expect(logout).toHaveBeenCalledOnce();
+      expect(host().querySelector('form')).not.toBeNull();
+      expect((fixture.componentInstance as unknown as { token: string }).token).toBe(
+        'private-token',
+      );
+      expect(api.peek).toHaveBeenCalledOnce();
+    });
+
+    it('warns as well on an invitation for an account that already exists', () => {
+      create(undefined, undefined, undefined, '/platform/staff-invitation');
+      api.peek.mockReturnValue(
+        of({
+          role: 'ADMIN',
+          nextStep: 'sign_in',
+          expiresAt: '2026-10-16T00:00:00Z',
+          email: 'staff@example.edu',
+        }),
+      );
+      signedInAs('admin@frc.utn.edu.ar');
+
+      continueFromLink();
+      expect(host().querySelector('a[href="/platform/login"]')).toBeNull();
+
+      logoutAndContinue();
+      expect(host().querySelector('a[href="/platform/login"]')).not.toBeNull();
+    });
+
+    it('warns about a session whose email a gate keeps unknown', () => {
+      create();
+      signedInAs(null);
+
+      continueFromLink();
+
+      expect(host().textContent).toContain('Hay otra sesión abierta en este navegador.');
+      expect(host().querySelector('form')).toBeNull();
+    });
+
+    it('does not warn the invited person, whatever the case of the address', () => {
+      create();
+      signedInAs(' STAFF@Example.edu ');
+
+      continueFromLink();
+
+      expect(host().textContent).not.toContain('Estás logueado como');
+      expect(host().querySelector('form')).not.toBeNull();
+    });
+  });
+
+  describe('sign-in link after the code', () => {
+    function verifyAnswering(nextStep: 'sign_in' | 'login'): void {
+      api.verifyOtp.mockReturnValue(of({ nextStep }));
+      const component = fixture.componentInstance as unknown as {
+        state: { set(value: string): void };
+        otpForm: { controls: { code: { setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.state.set('otp');
+      component.otpForm.controls.code.setValue('123456');
+      component.verifyOtp();
+      fixture.detectChanges();
+    }
+
+    it.each(['sign_in', 'login'] as const)(
+      'stays in the organization of the link when the server answers %s',
+      nextStep => {
+        create(undefined, undefined, undefined, '/o/codh/staff-invitation');
+
+        verifyAnswering(nextStep);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
+        expect(host.querySelector('a[href="/login"]')).toBeNull();
+      },
+    );
+
+    it('keeps the sign-in links of the register and error steps in the organization', () => {
+      create(undefined, undefined, undefined, '/o/codh/staff-invitation');
+      const host = fixture.nativeElement as HTMLElement;
+
+      continueFromLink();
+      expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
+
+      api.peek.mockReturnValue(throwError(() => problemError('invalid-invitation', 400)));
+      continueFromLink();
+      expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
+
+      expect(host.querySelector('a[href="/login"]')).toBeNull();
+    });
+
+    it('stays on the platform login for a platform invitation', () => {
+      create(undefined, undefined, undefined, '/platform/staff-invitation');
+
+      verifyAnswering('sign_in');
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('a[href="/platform/login"]'),
+      ).not.toBeNull();
+    });
   });
 
   it('handles malformed fragment encoding without sending a request', () => {

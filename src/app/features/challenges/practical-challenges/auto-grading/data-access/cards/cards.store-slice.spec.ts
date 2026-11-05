@@ -10,7 +10,9 @@ import { HttpGenericService } from '../../../../../../core/http';
 import { GradingProfile, GradingProfilesWire } from '../auto-grading.models';
 import { AutoGradingStore } from '../auto-grading.store';
 
-import { MAX_TEST_CARDS, TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
+import { MAX_TESTS } from '../totals/grading-totals';
+
+import { TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
 import { TestCardDraft } from './test-card.model';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -125,11 +127,11 @@ describe('withTestCards (without TestBed)', () => {
   });
 
   it('addCardIsRefusedAt100', () => {
-    for (let index = 1; index <= MAX_TEST_CARDS; index++) {
+    for (let index = 1; index <= MAX_TESTS; index++) {
       store.addCard('class', `Prueba ${index}`);
     }
 
-    expect(MAX_TEST_CARDS).toBe(100);
+    expect(MAX_TESTS).toBe(100);
     expect(store.cards().length).toBe(100);
     expect(store.canAddCard()).toBe(false);
 
@@ -456,10 +458,10 @@ describe('withTestCards (without TestBed)', () => {
       'uid-2': { points: 'required' },
     });
 
-    store.updateCard('uid-1', { points: 1.5, id: 'prueba-2' });
+    store.updateCard('uid-1', { points: 0, id: 'prueba-2' });
 
     expect(store.cardErrors()).toEqual({
-      'uid-1': { id: 'duplicate', points: 'notInteger' },
+      'uid-1': { id: 'duplicate', points: 'min' },
       'uid-2': { id: 'duplicate', points: 'required' },
     });
   });

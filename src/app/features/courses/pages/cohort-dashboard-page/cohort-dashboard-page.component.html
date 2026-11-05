@@ -9,6 +9,7 @@
   <app-cohort-dashboard-filters
     [filters]="filters.draft()"
     [today]="filters.today"
+    [defaults]="filters.defaults()"
     [applied]="filters.period()"
     [appliedStudentName]="filters.student()?.name ?? null"
     [students]="filters.students()"
@@ -16,6 +17,7 @@
     [studentsForbidden]="filters.roster.forbidden()"
     [progressLink]="filters.progressLink()"
     [studentNotFound]="filters.studentNotFound()"
+    [upcomingStart]="filters.upcomingStart()"
     (filtersChange)="filters.change($event)"
     (retryStudents)="filters.roster.reload()"
   />
@@ -57,7 +59,7 @@
       [student]="filters.student()?.name ?? null"
       (retry)="xpTimeline.reload()"
     />
-    <!-- These four belong to other backends: each one is offered only to who holds its permission. -->
+    <!-- Each of these asks its own permission: it is offered only to who holds it. -->
     @if (canReadRisk()) {
       <app-cohort-risk-summary
         [state]="risk.state()"
@@ -83,6 +85,19 @@
         (retry)="survey.reload()"
       />
     }
+    @if (canReadSurveyComments()) {
+      <app-cohort-survey-comments
+        [state]="surveyComments.state()"
+        [pages]="surveyComments.pages()"
+        [seed]="cohortId() ?? ''"
+        [forbidden]="surveyComments.forbidden()"
+        [hasMore]="surveyComments.hasMore()"
+        [loadingMore]="surveyComments.loadingMore()"
+        [moreFailed]="surveyComments.moreFailed()"
+        (retry)="surveyComments.reload()"
+        (loadMore)="surveyComments.loadMore()"
+      />
+    }
     @if (canReadCommunity()) {
       <app-cohort-community-summary
         [state]="community.state()"
@@ -91,6 +106,25 @@
         [notProvisioned]="communityNotProvisioned()"
         [cohortId]="cohortId()"
         (retry)="community.reload()"
+      />
+    }
+    @if (canReadGrades()) {
+      <app-cohort-grades-summary
+        [state]="grades.state()"
+        [summary]="grades.data()?.summary"
+        [gradebook]="grades.data()?.gradebook ?? null"
+        [gradesLink]="gradesLink()"
+        [forbidden]="grades.forbidden()"
+        (retry)="grades.reload()"
+      />
+    }
+    @if (canReadPractical()) {
+      <app-cohort-practical-summary
+        [state]="practical.state()"
+        [summary]="practical.data()"
+        [titles]="challengeTitles()"
+        [forbidden]="practical.forbidden()"
+        (retry)="practical.reload()"
       />
     }
   </div>

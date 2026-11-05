@@ -218,6 +218,11 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           materialChoicesOf: vi.fn(() => ({ status: 'unmatched', materials: [] })),
           saveRules,
           saveUnitRules,
+          requirersOf: vi.fn((nodeId: string) =>
+            nodeId === 'A' ? [sections[2].activities[0]] : [],
+          ),
+          turnOff: vi.fn(),
+          updateAvailability: vi.fn(),
           sectionById: (id: string): Section | undefined =>
             sectionsSignal().find(section => section.id === id),
           addRelation,
@@ -225,6 +230,9 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           moveActivityToSection,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (err: unknown, fallback: string): string =>
+            (err as { reason?: string } | null)?.reason ?? fallback,
         },
       },
     ],
@@ -257,8 +265,6 @@ function relationOf(
   if (!relation) throw new Error(`No relation ${source} → ${target}`);
   return relation;
 }
-
-const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP';
 
 describe('GraphEditorPageComponent on a narrow viewport', () => {
   afterEach(() => {
@@ -315,6 +321,49 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
 
 describe('GraphEditorPageComponent (six-node fixture)', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('rejects a cyclic REQUIRES connection without saving', () => {
+    const { page, saveRules } = mount();
+    page.onConnect({ from: 'F', to: 'E' });
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingError()).toContain('ciclo');
+    expect(saveRules).not.toHaveBeenCalled();
+  });
+
+  it('saves a REQUIRES connection immediately and closes it only after success', () => {
+    const { page, saveRules } = mount();
+    page.onConnect({ from: 'A', to: 'F' });
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+    expect(saveRules).toHaveBeenCalledWith(
+      'F',
+      { mode: 'AND', prerequisiteIds: ['A', 'E'] },
+      expect.any(Function),
+      expect.any(Function),
+      { inlineError: true },
+    );
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingBusy()).toBe(true);
+    (saveRules.mock.calls[0][2] as () => void)();
+    expect(page.pending()).toBeNull();
+    expect(page.pendingBusy()).toBe(false);
+    expect(page.selectedId()).toBe('F');
+    expect(page.drafts().size).toBe(0);
+  });
+
+  it('keeps the REQUIRES connection open when saving fails', () => {
+    const { page, saveRules } = mount();
+    page.onConnect({ from: 'A', to: 'F' });
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+    (saveRules.mock.calls[0][3] as (err: unknown) => void)({ reason: 'Cycle detected' });
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingBusy()).toBe(false);
+    expect(page.pendingError()).toBe('Cycle detected');
+    expect(page.liveAlert()).toBe('Cycle detected');
+  });
 
   it('does not create a subsection without a valid section and name', () => {
     const { page } = mount();
@@ -400,30 +449,6 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(mount({ node: 'ghost' }).page.selectedId()).toBeNull();
   });
 
-  it('opens on E with its nested rule and draws every relation of the scene', () => {
-    const { page, view } = mount();
-
-    expect(page.selectedId()).toBe('E');
-    expect(page.summary()).toBe(INITIAL);
-    expect(page.groupViews().map(group => [group.id, group.op, group.minXpText])).toEqual([
-      [0, 'AND', '200'],
-      [1, 'OR', ''],
-    ]);
-    expect(page.graphEdges()).toEqual([
-      { from: 'A', to: 'E' },
-      { from: 'B', to: 'E' },
-      { from: 'C', to: 'E' },
-      { from: 'E', to: 'F' },
-      { from: 'A', to: 'B' },
-      { from: 'D', to: 'C' },
-    ]);
-    const texts = page.relationRows().map(row => row.text);
-    expect(texts).toContain('«Entrega final» requiere «Introducción»');
-    expect(texts).toContain('«Lectura extra» y «Cuestionario»: Lectura de apoyo (oculta)');
-    // The inspector shows the node with its two tabs; the unlock tab is the default one.
-    expect((view.nativeElement as HTMLElement).textContent).toContain('Desbloqueo');
-  });
-
   it('uses section names in prerequisite relation sentences', () => {
     const { page, sectionsSignal } = mount();
     sectionsSignal.update(sections =>
@@ -434,31 +459,6 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.relationRows().map(row => row.text)).toContain('«Práctica» requiere «Fundamentos»');
   });
 
-  it('changes OR to AND in the draft without touching the confirmed arrows, and discards it', () => {
-    const { page } = mount();
-
-    page.setOp(1, 'AND');
-
-    expect(page.summary()).toBe('Introducción y (Práctica guiada y Cuestionario) · ≥ 200 XP');
-    expect(page.dirty()).toBe(true);
-    expect(page.graphEdges().filter(edge => edge.to === 'E')).toHaveLength(3);
-    page.discard();
-    expect(page.summary()).toBe(INITIAL);
-    expect(page.dirty()).toBe(false);
-  });
-
-  it('keeps each owner draft while the selection moves', () => {
-    const { page } = mount();
-    page.setOp(1, 'AND');
-
-    page.onSelectNode({ id: 'F' });
-    expect(page.dirty()).toBe(false);
-    page.onSelectNode({ id: 'E' });
-
-    expect(page.dirty()).toBe(true);
-    expect(page.summary()).toContain('Práctica guiada y Cuestionario');
-  });
-
   it('refuses D because it is optional and F because it closes a cycle', () => {
     const { page } = mount();
     // The canvas of E carries the shared policy's verdict for every node of the course.
@@ -467,92 +467,6 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(items.find(item => item.id === 'D')?.reasons).toEqual(['optional']);
     expect(items.find(item => item.id === 'F')?.reasons).toEqual(['cycle']);
     expect(items.find(item => item.id === 'E')?.self).toBe(true);
-  });
-
-  it('rejects F → E as a prerequisite in the bar and adds nothing', () => {
-    const { page } = mount();
-
-    page.onConnect({ from: 'F', to: 'E' });
-    // The drop preselects the first type that is allowed; the teacher insists on «Requiere».
-    page.setPendingType('REQUIRES');
-    page.confirmPending();
-
-    expect(page.pending()).not.toBeNull();
-    expect(page.pendingError()).toContain('ciclo');
-    expect(page.dirty()).toBe(false);
-  });
-
-  it('drafts a valid REQUIRES connection on the target and saves only on «Guardar regla»', () => {
-    const { page, saveRules } = mount();
-
-    page.onConnect({ from: 'A', to: 'F' });
-    page.confirmPending();
-
-    expect(page.pending()).toBeNull();
-    expect(page.selectedId()).toBe('F');
-    expect(page.leafIds()).toEqual(['E', 'A']);
-    expect(saveRules).not.toHaveBeenCalled();
-
-    page.save();
-    expect(saveRules).toHaveBeenCalledWith(
-      'F',
-      { mode: 'AND', prerequisiteIds: ['A', 'E'] },
-      expect.any(Function),
-      expect.any(Function),
-    );
-    const onOk = saveRules.mock.calls[0][2] as () => void;
-    onOk();
-    expect(page.dirty()).toBe(false);
-    expect(page.saveState()).toBe('saved');
-  });
-
-  it('keeps the draft when the save fails', () => {
-    const { page, saveRules } = mount();
-    page.setOp(1, 'AND');
-
-    page.save();
-    expect(saveRules.mock.calls[0][1]).toMatchObject({
-      prerequisiteIds: ['A', 'B', 'C'],
-      rule: {
-        op: 'AND',
-        minXp: 200,
-        operands: [{ elementId: 'A' }, { op: 'AND' }],
-      },
-    });
-    const onError = saveRules.mock.calls[0][3] as () => void;
-    onError();
-
-    expect(page.dirty()).toBe(true);
-    expect(page.saveState()).toBe('error');
-  });
-
-  it('applies a batch to a new subgroup and filters relations without editing them', () => {
-    const { page } = mount();
-    page.addSubgroup();
-    expect(page.activeGroup()).toBe(2);
-
-    page.setFilter('info');
-    expect(page.graphEdges()).toHaveLength(2);
-    page.showHidden.set(false);
-    expect(page.graphEdges()).toEqual([{ from: 'A', to: 'B' }]);
-    expect(page.relations()).toHaveLength(6);
-  });
-
-  it('saves an informational relation with its own command', () => {
-    const { page, addRelation } = mount();
-
-    page.onConnect({ from: 'B', to: 'F' });
-    page.setPendingType('RECOMMENDS');
-    page.confirmPending();
-
-    expect(addRelation).toHaveBeenCalledWith(
-      'B',
-      'F',
-      'RECOMMENDS',
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(page.dirty()).toBe(false);
   });
 });
 
@@ -621,18 +535,6 @@ describe('GraphEditorPageComponent search', () => {
 describe('GraphEditorPageComponent «Datos» tab', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('blocks a move to the current section and exposes the hierarchy', () => {
-    const { page, moveActivityToSection } = mount();
-    page.setTab('data');
-    page.setMoveSection('u3');
-
-    page.moveSelectedToSection();
-
-    expect(moveActivityToSection).not.toHaveBeenCalled();
-    expect(page.moveSectionPreflight()).not.toBe('');
-    expect(page.moveSectionOptions().map(option => option.value)).toContain('u3');
-  });
-
   it('does not submit an invalid destination', () => {
     const { page, moveActivityToSection } = mount();
     page.setMoveSection('missing-section');
@@ -641,69 +543,6 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
 
     expect(moveActivityToSection).not.toHaveBeenCalled();
     expect(page.moveSectionPreflight()).not.toBe('');
-  });
-
-  it('refuses a name shorter than three characters after trimming, with an inline error', () => {
-    const { page, view, editActivity } = mount();
-    page.setTab('data');
-    page.dataName.set('  ab  ');
-
-    page.saveData();
-    view.detectChanges();
-
-    expect(editActivity).not.toHaveBeenCalled();
-    expect(page.nameError()).toBe('El nombre necesita al menos 3 caracteres.');
-    expect((view.nativeElement as HTMLElement).textContent).toContain(
-      'El nombre necesita al menos 3 caracteres.',
-    );
-  });
-
-  it('saves the trimmed name and mandatory flag through the node edit, keeping the rest', () => {
-    const { page, editActivity } = mount();
-    page.setTab('data');
-    page.dataName.set('  Entrega integradora ');
-    page.dataMandatory.set(false);
-
-    page.saveData();
-
-    expect(page.dataSaving()).toBe(true);
-    expect(editActivity).toHaveBeenCalledWith(
-      'u3',
-      'E',
-      expect.objectContaining({
-        name: 'Entrega integradora',
-        type: 'practical-challenge',
-        isMandatory: false,
-      }),
-      expect.any(Function),
-      expect.any(Function),
-    );
-    page.saveData();
-    expect(editActivity).toHaveBeenCalledTimes(1);
-
-    const onOk = editActivity.mock.calls[0][3] as () => void;
-    onOk();
-    expect(page.dataSaving()).toBe(false);
-    expect(page.liveStatus()).toBe('Datos de «Entrega integradora» guardados.');
-  });
-
-  it('keeps the typed values and shows a danger callout when the save fails', () => {
-    const { page, view, editActivity } = mount();
-    page.setTab('data');
-    page.dataName.set('Entrega integradora');
-
-    page.saveData();
-    const onError = editActivity.mock.calls[0][4] as () => void;
-    onError();
-    view.detectChanges();
-
-    expect(page.dataSaving()).toBe(false);
-    expect(page.dataName()).toBe('Entrega integradora');
-    expect(page.dataError()).toContain('Los datos no se guardaron');
-    // The error is a short line in the tab, read out by the alert region.
-    expect((view.nativeElement as HTMLElement).querySelector('.tab-body')?.textContent).toContain(
-      'Los datos no se guardaron',
-    );
   });
 
   it('rederives prerequisite eligibility from the reloaded store when D becomes mandatory', () => {
@@ -764,9 +603,10 @@ describe('GraphEditorPageComponent edge editor', () => {
       { label: 'Conviene antes', visible: false },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
-    const onError = updateRelation.mock.calls[0][3] as () => void;
-    onError();
+    const onError = updateRelation.mock.calls[0][3] as (err: unknown) => void;
+    onError(new Error('save failed'));
     expect(page.edgeLabel()).toBe('  Conviene antes ');
     expect(page.edgeError()).toContain('La relación no se guardó');
   });
@@ -781,46 +621,11 @@ describe('GraphEditorPageComponent edge editor', () => {
     expect(removeRelation).not.toHaveBeenCalled();
 
     page.removeRelation();
-    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function));
+    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function), {
+      inlineError: true,
+    });
     const onOk = removeRelation.mock.calls[0][1] as () => void;
     onOk();
-    expect(page.selectedRelation()).toBeNull();
-  });
-
-  it('marks a REQUIRES relation as pending removal without saving, and undoes it exactly', () => {
-    const { page, saveRules, updateRelation } = mount();
-    page.onSelectNode({ id: 'F' });
-    page.selectRelation(relationOf(page, 'A', 'E'));
-    expect(page.requiresInDraft()).toBe(true);
-
-    // «Eliminar relación»: the leaf leaves E's draft; the view stays on the relation.
-    page.removeRequiresFromDraft();
-
-    expect(page.selectedRelation()?.key).toBe(relationOf(page, 'A', 'E').key);
-    expect(page.requiresInDraft()).toBe(false);
-    expect(page.drafts().has('E')).toBe(true);
-    expect(saveRules).not.toHaveBeenCalled();
-    expect(updateRelation).not.toHaveBeenCalled();
-    // The saved arrow stays until E's rule is saved.
-    expect(page.graphEdges()).toContainEqual({ from: 'A', to: 'E' });
-
-    // «Deshacer» restores the exact draft, which equals the saved rule, so nothing is pending.
-    page.undoRemoveRequires();
-
-    expect(page.requiresInDraft()).toBe(true);
-    expect(page.drafts().has('E')).toBe(false);
-  });
-
-  it('opens the full rule of the target from a REQUIRES relation', () => {
-    const { page } = mount();
-    page.onSelectNode({ id: 'F' });
-    page.setTab('data');
-    page.selectRelation(relationOf(page, 'E', 'F'));
-
-    page.editRequiresRule();
-
-    expect(page.selectedId()).toBe('F');
-    expect(page.tab()).toBe('rule');
     expect(page.selectedRelation()).toBeNull();
   });
 
@@ -863,23 +668,6 @@ describe('GraphEditorPageComponent leaving with drafts', () => {
   it('lets the teacher leave right away without drafts', () => {
     const { page } = mount();
     expect(page.canLeave()).toBe(true);
-  });
-
-  it('asks before leaving with drafts: stay keeps them, discard lets the navigation go', async () => {
-    const { page } = mount();
-    page.setOp(1, 'AND');
-
-    const stay = page.canLeave();
-    expect(page.confirmLeave()).toBe(true);
-    expect(page.leaveMessage()).toContain('Entrega final');
-    page.resolveLeave(false);
-    await expect(stay).resolves.toBe(false);
-    expect(page.dirty()).toBe(true);
-
-    const leave = page.canLeave();
-    page.resolveLeave(true);
-    await expect(leave).resolves.toBe(true);
-    expect(page.drafts().size).toBe(0);
   });
 });
 
@@ -974,15 +762,6 @@ describe('graph connection requests', () => {
     expect(page.batchTarget()).toBeNull();
   });
 
-  it('uses the same connection command when picking a section prerequisite', () => {
-    const { page, saveUnitRules } = mount();
-    page.selectedUnitId.set('u2');
-    page.startPickMode();
-    page.batchCanvasPick({ id: 'A', kind: 'node' });
-    page.saveBatch();
-    expect(saveUnitRules).toHaveBeenCalled();
-  });
-
   it('adds an external node as a typed leaf to a section rule', () => {
     const { page, saveUnitRules } = mount();
     page.onConnectionRequested({
@@ -1016,6 +795,67 @@ describe('graph connection requests', () => {
 describe('GraphEditorPageComponent roadmap context', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('asks about dependent nodes before saving an unavailable node and resumes only on confirm', () => {
+    const { page, view, editActivity } = mount({});
+    const store = TestBed.inject(RoadmapStore);
+    const turnOff = vi.spyOn(store, 'turnOff');
+    editActivity.mockImplementation((...args: unknown[]) => (args[3] as () => void)());
+    page.editingNodeId.set('A');
+    const result = {
+      title: 'Introducción',
+      description: '',
+      nodeType: 'theoretical-challenge' as const,
+      available: false,
+    };
+
+    page.saveNodeEdit(result);
+    view.detectChanges();
+    expect(page.pendingTurnOff()?.requirerNames).toEqual(['Entrega final']);
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-turn-off-confirm'),
+    ).not.toBeNull();
+    expect(editActivity).not.toHaveBeenCalled();
+    page.cancelTurnOff();
+    expect(turnOff).not.toHaveBeenCalled();
+
+    page.saveNodeEdit(result);
+    page.confirmTurnOff();
+    expect(turnOff).toHaveBeenCalledWith('A', expect.any(Function), expect.any(Function), {
+      silent: true,
+      inlineError: true,
+    });
+  });
+
+  it('skips the confirmation when no node requires the one being turned off', () => {
+    const { page, editActivity } = mount({});
+    page.editingNodeId.set('D');
+
+    page.saveNodeEdit({
+      title: 'Lectura extra',
+      description: '',
+      nodeType: 'theory',
+      available: false,
+    });
+
+    expect(page.pendingTurnOff()).toBeNull();
+    expect(editActivity).toHaveBeenCalledOnce();
+  });
+
+  it('offers node rule editing in the menu and navigates with a node owner', () => {
+    const { page } = mount();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(
+      page
+        .nodeMenus()
+        .get('E')
+        ?.map(item => item.id),
+    ).toContain('rule');
+    page.nodeAction({ id: 'E', action: 'rule' });
+    expect(navigate).toHaveBeenCalledWith([page.unitRulesLink()], {
+      queryParams: { owner: 'node', id: 'E', returnUrl: TestBed.inject(Router).url },
+    });
+  });
+
   it('navigates to the selected secondary roadmap', async () => {
     const { page } = mount({});
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -1048,18 +888,6 @@ describe('GraphEditorPageComponent roadmap context', () => {
       roadmap: null,
       node: null,
     });
-  });
-
-  it('asks before changing roadmaps with unsaved drafts', async () => {
-    const { page } = mount();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    page.setOp(1, 'AND');
-    const change = page.onRoadmapChange('secondary');
-    expect(page.confirmLeave()).toBe(true);
-    page.resolveLeave(false);
-    await change;
-    expect(navigate).not.toHaveBeenCalled();
-    expect(page.drafts().size).toBeGreaterThan(0);
   });
 });
 

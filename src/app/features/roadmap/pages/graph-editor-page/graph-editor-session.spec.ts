@@ -8,6 +8,26 @@ import { emptyRequirementDraft } from '../../domain/requirement-picker';
 import { GraphEditorSession } from './graph-editor-session';
 
 describe('GraphEditorSession', () => {
+  it('saves a connected prerequisite without creating a draft', () => {
+    let succeed = (): void => undefined;
+    const store = {
+      saveRules: vi.fn((_id: string, _choice: unknown, onOk: () => void) => {
+        succeed = onOk;
+      }),
+    };
+    TestBed.configureTestingModule({
+      providers: [GraphEditorSession, { provide: RoadmapStore, useValue: store }],
+    });
+    const session = TestBed.inject(GraphEditorSession);
+    const done = vi.fn();
+    session.saveRules('target', { op: 'AND', operands: [{ elementId: 'source' }] }, done, vi.fn());
+    expect(session.drafts().size).toBe(0);
+    expect(session.savingOwner()).toBe('target');
+    succeed();
+    expect(session.savingOwner()).toBeNull();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it('keeps drafts on failure and clears them only after confirmation', () => {
     let succeed: () => void = vi.fn();
     let fail: () => void = vi.fn();

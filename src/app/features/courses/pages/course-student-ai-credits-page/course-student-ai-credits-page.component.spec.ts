@@ -7,6 +7,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from 
 
 import { Subject } from 'rxjs';
 
+import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -25,7 +26,9 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CourseStudentAiCreditsPageComponent>>;
   let http: HttpTestingController;
   let params: Subject<ParamMap>;
+  const canWrite = signal(false);
   beforeEach(async () => {
+    canWrite.set(false);
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -66,7 +69,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
           useValue: {
             cohort: signal({ id: student.course_cohort_id, aiEnabled: true }),
             isStudent: signal(false),
-            canWrite: signal(false),
+            canWrite,
           },
         },
         { provide: TokenStoreService, useValue: { userId: signal('teacher') } },
@@ -126,6 +129,28 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(text()).toContain('Reserva sin cargo contabilizado');
     http.expectNone(req => req.url === DETAIL);
   });
+  it('takes a professor who can write to the Credits list with this student chosen', async () => {
+    canWrite.set(true);
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
+      anchor => anchor.textContent?.trim() === 'Cargar créditos',
+    );
+    expect(link?.getAttribute('href')).toBe(
+      `/courses/${student.course_cohort_id}/ai-consumption/credits?student=${student.student_id}`,
+    );
+  });
+
+  it('offers no credit action to a professor who cannot write', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    expect(text()).not.toContain('Cargar créditos');
+  });
+
   it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {
     tick();
     request(DETAIL).flush(student);
@@ -160,6 +185,55 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     http.expectNone(() => true);
     expect(page.activityType()).toBe('RESERVATIONS');
     expect(page.context.range().from).toBe('2026-10-01');
+  });
+  it('opens Until on today, which applies no range and no error until Since is typed', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    const page = fixture.componentInstance;
+    const [from, to] = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input[type="date"]',
+      ),
+    ];
+    expect(from.value).toBe('');
+    expect(to.value).toBe(todayDateValue());
+    /** Answers the reads an apply or a clear makes, none of them narrowed by a range. */
+    const flushUnranged = async (): Promise<void> => {
+      for (const pending of http.match(
+        req => req.url === DETAIL || req.url === BASE + '/history',
+      )) {
+        expect(pending.request.params.has('from')).toBe(false);
+        expect(pending.request.params.has('to')).toBe(false);
+        pending.flush(
+          pending.request.url === DETAIL ? student : { ...history, student_id: student.student_id },
+        );
+      }
+      await settle();
+    };
+    page.applyRange();
+    tick();
+    expect(page.context.rangeError()).toBe(false);
+    expect(page.context.range()).toEqual({});
+    await flushUnranged();
+
+    // Since alone asks for the period up to today.
+    page.context.from.set(todayDateValue());
+    page.applyRange();
+    tick();
+    const usage = request(DETAIL);
+    expect(usage.request.params.get('from')).toBe(todayDateValue());
+    expect(usage.request.params.get('to')).toBe(todayDateValue());
+    usage.flush(student);
+    flushHistory();
+    await settle();
+
+    page.context.clearRange();
+    tick();
+    expect(page.context.from()).toBe('');
+    expect(page.context.to()).toBe(todayDateValue());
+    await flushUnranged();
   });
   it('cancels late data from the previous student and resets history before querying the next', async () => {
     tick();
@@ -232,6 +306,29 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(text()).not.toContain('PRIVATE');
     expect(text()).not.toContain('Reintentar');
   });
+  it('keeps the data and shows a callout, not a full error state, when a refresh fails', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    const page = fixture.componentInstance;
+    const original = page.displayed();
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.refresh();
+    tick();
+    request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
+    flushHistory();
+    await settle();
+
+    expect(page.displayed()).toEqual(original);
+    expect(host.querySelector('app-error-state')).toBeNull();
+    const callout = Array.from(host.querySelectorAll('generic-callout')).find(item =>
+      item.querySelector('button')?.textContent?.includes('Reintentar'),
+    );
+    expect(callout).toBeDefined();
+  });
+
   it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
     tick();
     request(DETAIL).flush(student);

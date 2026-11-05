@@ -5,7 +5,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { API } from '../../../../../../core/config/api.config';
-import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -55,6 +62,7 @@ describe('UsersAuditPanelComponent', () => {
     body: Record<string, unknown> = { items: [ROLE_CHANGE_WIRE], total: 1 },
   ): Promise<URLSearchParams> {
     TestBed.tick();
+    answerDirectory();
     // The list, not the previous state of an open detail (which asks for a single entry)
     const request = http.expectOne(
       candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
@@ -63,6 +71,17 @@ describe('UsersAuditPanelComponent', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     fixture.detectChanges();
     return new URLSearchParams(request.request.params.toString());
+  }
+
+  /**
+   * The two people pickers list the first accounts of the directory as soon as the tab opens, so
+   * the ADMIN never faces an empty list. Their requests are answered here, empty, unless a test
+   * looks at them itself.
+   */
+  function answerDirectory(): void {
+    http
+      .match(candidate => candidate.url === API.users && !candidate.params.has('q'))
+      .forEach(request => request.flush({ items: [] }));
   }
 
   let exportService: {
@@ -99,7 +118,58 @@ describe('UsersAuditPanelComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    answerDirectory();
     http.verify();
+  });
+
+  it('pickers_beforeAnythingIsTyped_listTheFirstAccountsOfTheDirectory', async () => {
+    // GIVEN / WHEN: the tab opens
+    TestBed.tick();
+    const requests = http.match(
+      candidate => candidate.url === API.users && !candidate.params.has('q'),
+    );
+    requests.forEach(request =>
+      request.flush({
+        items: [{ id: ADMIN, first_names: 'Ana', last_names: 'Pérez', email: 'ana@utn.edu.ar' }],
+      }),
+    );
+    // The history is answered too: a request on its way keeps the app from settling.
+    http.expectOne(candidate => candidate.url === API.usersAdminAudit).flush({ items: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: one request serves both pickers (no text), and each already offers the account to choose
+    expect(requests).toHaveLength(1);
+    expect(fixture.componentInstance.actorOptions()).toContainEqual(
+      expect.objectContaining({ value: ADMIN, label: 'Ana Pérez' }),
+    );
+    expect(fixture.componentInstance.accountOptions()).toContainEqual(
+      expect.objectContaining({ value: ADMIN, label: 'Ana Pérez' }),
+    );
+  });
+
+  it('pageSize_changed_asksThatManyRowsFromTheFirstPage', async () => {
+    // GIVEN: on the second page
+    await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+    fixture.componentInstance.goToPage(1);
+    await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+
+    // WHEN
+    fixture.componentInstance.setPageSize(25);
+    const params = await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+
+    // THEN
+    expect(params.get('size')).toBe('25');
+    expect(params.get('page')).toBe('0');
+  });
+
+  it('pager_fewEntries_stillShowsTheRowsPerPageSelect', async () => {
+    // GIVEN / WHEN: one entry, fewer than one page
+    await answer();
+
+    // THEN
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
   });
 
   it('firstLoad_asksTheFirstPageOfTheLast7DaysOfEveryKind', async () => {
@@ -146,6 +216,98 @@ describe('UsersAuditPanelComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Beto Gómez');
     expect(text).toContain('Actualización de rol');
+  });
+
+  describe('search', () => {
+    const SECOND_WIRE = {
+      ...ROLE_CHANGE_WIRE,
+      entity_id: OTHER_ADMIN,
+      version: 8,
+      changed_at: '2026-10-28T15:00:00Z',
+      snapshot: { first_names: 'Carla', last_names: 'López', role: 'STUDENT' },
+    };
+
+    /** Both rows on screen, with the search empty. */
+    async function twoRows(): Promise<void> {
+      await answer({ items: [ROLE_CHANGE_WIRE, SECOND_WIRE], total: 2 });
+    }
+
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('search_empty_keepsEveryRowOfThePage', async () => {
+      await twoRows();
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(2);
+    });
+
+    it('search_onlySpaces_keepsEveryRowOfThePage', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('   ');
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(2);
+    });
+
+    it('search_byTheRecord_narrowsTheRowsAndTheTable', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('carla');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(1);
+      expect(text()).toContain('Carla López');
+      expect(text()).not.toContain('Beto Gómez');
+    });
+
+    it('search_otherCaseAndSurroundingSpaces_stillMatches', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('  BETO GÓMEZ ');
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(1);
+    });
+
+    it('search_byTheAction_matchesTheTextTheTableShows', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('actualización de rol');
+
+      // Both rows are a role update: the action label is searched, not only the record
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(2);
+    });
+
+    it('search_byTheDayAsTheTableShowsIt_findsThatRowOnly', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('28/10');
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(1);
+      expect(fixture.componentInstance.visibleEntries()[0]?.entityId).toBe(OTHER_ADMIN);
+    });
+
+    it('search_nothingMatches_leavesNoRowsAndKeepsThePageTotal', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('zzz-no-such-text');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.visibleEntries()).toEqual([]);
+      // The search narrows the page on screen; the history total is the server's
+      expect(fixture.componentInstance.total()).toBe(2);
+    });
+
+    it('sessionMovesToAnotherOrganization_clearsTheSearch', async () => {
+      await twoRows();
+      fixture.componentInstance.search.set('carla');
+      const tokenStore = TestBed.inject(TokenStoreService);
+
+      tokenStore.setFromMe({ ...meWithRole('ADMIN'), organizationId: 'org-tup-2w2' });
+      TestBed.tick();
+
+      expect(fixture.componentInstance.search()).toBe('');
+      // The panel asks the history again for the new organization
+      await answer({ items: [], total: 0 });
+    });
   });
 
   it('severalModulesChosen_asksOnlyThoseKindsFromTheFirstPage', async () => {
@@ -242,7 +404,7 @@ describe('UsersAuditPanelComponent', () => {
     expect(dates).toHaveLength(2);
   });
 
-  it('customPeriodChosen_prefillsTheLastWeekAndAsksForIt', async () => {
+  it('customPeriodChosen_prefillsTheConfiguredDefaultPeriodAndAsksForIt', async () => {
     // GIVEN the tab on its default period
     await answer();
 
@@ -250,18 +412,18 @@ describe('UsersAuditPanelComponent', () => {
     fixture.componentInstance.setPeriod('custom');
     const params = await answer({ items: [], total: 0 });
 
-    // THEN the days are filled in, from a week ago up to today, and shown in the date inputs
-    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-7));
+    // THEN the days are filled in with the last N configured days (30 by default, SYS-05)
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-29));
     expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
     const dates = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
         'generic-input input[type="date"]',
       ),
     );
-    expect(dates.map(date => date.value)).toEqual([dayOf(-7), dayOf(0)]);
+    expect(dates.map(date => date.value)).toEqual([dayOf(-29), dayOf(0)]);
     // AND the range is valid, so it is asked: `to` is exclusive in users-service, today included
     expect(fixture.componentInstance.rangeError()).toBe('');
-    expect(params.get('from')).toBe(new Date(`${dayOf(-7)}T00:00`).toISOString());
+    expect(params.get('from')).toBe(new Date(`${dayOf(-29)}T00:00`).toISOString());
     expect(params.get('to')).toBe(new Date(`${dayOf(1)}T00:00`).toISOString());
   });
 
@@ -295,6 +457,85 @@ describe('UsersAuditPanelComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'La fecha "desde" debe ser anterior a la fecha "hasta".',
     );
+  });
+
+  it('shortDateRange_belowSys05MinDays_asksNothingAndSaysWhy', async () => {
+    await answer();
+
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-10-25');
+    fixture.componentInstance.customTo.set('2026-10-27');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http.expectNone(candidate => candidate.url === API.usersAdminAudit);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('7');
+  });
+
+  it('longDateRange_aboveSys05MaxDays_asksNothingAndSaysWhy', async () => {
+    await answer();
+
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-01-01');
+    fixture.componentInstance.customTo.set('2026-10-27');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http.expectNone(candidate => candidate.url === API.usersAdminAudit);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('180');
+  });
+
+  it('exactMaxDaysDateRange_isValidAndQueriesTheBackend', async () => {
+    await answer();
+
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-01-01');
+    fixture.componentInstance.customTo.set('2026-06-29');
+    const params = await answer({ items: [], total: 0 });
+
+    expect(fixture.componentInstance.rangeError()).toBe('');
+    expect(params.get('from')).toBe(new Date('2026-01-01T00:00').toISOString());
+    expect(params.get('to')).toBe(new Date('2026-06-30T00:00').toISOString());
+  });
+
+  it('customPeriod_preservesBothFromAndToWhenOnlyCustomToIsEditedAndReLinksAfterPresetReset', async () => {
+    await answer();
+    const systemSettings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+    fixture.componentInstance.setPeriod('custom');
+    await answer({ items: [], total: 0 });
+    const initialFrom = fixture.componentInstance.customFrom();
+
+    // Edit ONLY customTo ("Hasta")
+    fixture.componentInstance.customTo.set(dayOf(-2));
+    await answer({ items: [], total: 0 });
+
+    // Changing SYS-05 defaultDays must NOT overwrite customFrom when customTo was edited
+    systemSettings.settings.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(fixture.componentInstance.customFrom()).toBe(initialFrom);
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(-2));
+
+    // Switching to a preset and back to custom re-links to SYS-05 defaultDays
+    fixture.componentInstance.setPeriod('7d');
+    await answer({ items: [], total: 0 });
+    fixture.componentInstance.setPeriod('custom');
+    await answer({ items: [], total: 0 });
+
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-13));
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
+
+    systemSettings.settings.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+    });
+    await answer({ items: [], total: 0 });
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-20));
   });
 
   it('responsibleChosen_asksOnlyWhatThatPersonDid', async () => {
@@ -359,6 +600,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN
     fixture.componentInstance.exportHistory('csv');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
@@ -400,6 +642,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN the history is exported as JSON; users-service sends traces and internal ids too
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush({
@@ -463,6 +706,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN the history is exported as JSON and an older page has another actor
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush({ items: [{ ...ROLE_CHANGE_WIRE, actor_user: OTHER_ADMIN }], total: 1 });
@@ -493,6 +737,7 @@ describe('UsersAuditPanelComponent', () => {
     fixture.detectChanges();
     vi.advanceTimersByTime(AUDIT_REFRESH_MS);
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.url === API.usersAdminAudit)
       .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
@@ -501,6 +746,7 @@ describe('UsersAuditPanelComponent', () => {
   it('listFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
     // GIVEN / WHEN the users history cannot be read
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.url === API.usersAdminAudit)
       .flush('unavailable', { status: 503, statusText: 'Service Unavailable' });
@@ -518,6 +764,7 @@ describe('UsersAuditPanelComponent', () => {
   /** Answers the open request for the users history with a failure and renders it. */
   async function fail(status: number): Promise<void> {
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(
         candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
@@ -608,6 +855,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN the export is refused
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush('forbidden', { status: 403, statusText: 'Forbidden' });

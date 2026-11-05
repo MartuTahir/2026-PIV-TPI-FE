@@ -3,7 +3,10 @@
     <div>
       <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
       <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+        <!-- In the tab of a course the course layout owns the h1. -->
+        <generic-title [level]="inCourse() ? 2 : 1">
+          {{ 'admin.teacherPanel.page.title' | t }}
+        </generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
       <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
@@ -16,32 +19,37 @@
     }
   </header>
 
-  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
-  <div class="course-selection-bar">
-    <!-- An account that only reads the whole platform has no course to pick. -->
-    @if (!aggregateOnly()) {
-      <app-teacher-panel-course-form
-        class="course-picker-control"
-        [courseId]="course()"
-        [allowPlatform]="canSeePlatform()"
-        [extraCourseIds]="knownCourseIds()"
-        (courseSelected)="onCourseSelected($event)"
-      />
-    }
+  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109). The tab of a
+       course has neither: the course is the one of the tab and its layout already names it. -->
+  @if (!inCourse()) {
+    <div class="course-selection-bar">
+      <!-- An account that only reads the whole platform has no course to pick. -->
+      @if (!aggregateOnly()) {
+        <app-teacher-panel-course-form
+          class="course-picker-control"
+          [courseId]="course()"
+          [allowPlatform]="canSeePlatform()"
+          [extraCourseIds]="knownCourseIds()"
+          (courseSelected)="onCourseSelected($event)"
+        />
+      }
 
-    @if (courseHeading(); as heading) {
-      <!-- The course by its name; when no name could be read it says so, never the identifier. -->
-      <div class="course-heading">
-        <generic-title [level]="2">{{ heading.name }}</generic-title>
-        <p class="course-detail">{{ heading.detail }}</p>
-      </div>
-    } @else if (isPlatform()) {
-      <div class="course-heading">
-        <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
-        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
-      </div>
-    }
-  </div>
+      @if (courseHeading(); as heading) {
+        <!-- The course by its name; when no name could be read it says so, never the identifier. -->
+        <div class="course-heading">
+          <generic-title [level]="2">{{ heading.name }}</generic-title>
+          <p class="course-detail">{{ heading.detail }}</p>
+        </div>
+      } @else if (isPlatform()) {
+        <div class="course-heading">
+          <generic-title [level]="2">
+            {{ 'admin.teacherPanel.page.platformTitle' | t }}
+          </generic-title>
+          <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
+        </div>
+      }
+    </div>
+  }
 
   @if (!course() && !isPlatform()) {
     <generic-empty-state
@@ -143,8 +151,30 @@
               {{ 'admin.teacherPanel.page.compare' | t }}
             </generic-button>
           }
+          <!-- A notice belongs to one course: the platform mixes courses, so it is offered per row. -->
+          @if (canNoticeList()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="openRemindDrawer(rows())"
+            >
+              <generic-icon name="edit" tone="primary" />
+              {{ 'admin.teacherPanel.page.noticeList' | t: { count: rows().length } }}
+            </generic-button>
+          }
         </div>
       </div>
+
+      @if (isPlatform() && canSendNotices() && rows().length > 0) {
+        <p class="search-note">{{ 'admin.teacherPanel.page.noticeListPlatform' | t }}</p>
+      }
+
+      @if (noticeListTooLong()) {
+        <p class="search-note">
+          {{ 'admin.teacherPanel.page.noticeListTooLong' | t: { max: noticeListMax } }}
+        </p>
+      }
 
       @if (searchNote(); as note) {
         <p class="search-note">{{ note }}</p>
@@ -251,11 +281,22 @@
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
     [canOpenProgress]="selectedProgressLink() !== null"
-    [sendingNotice]="remindSending()"
+    [sendingNotice]="inlineNoticeSending()"
     [noticeSent]="inlineNoticeSent()"
+    [canNotify]="canSendNotices()"
     (closed)="closeDetail()"
     (openProgress)="openSelectedProgress()"
     (sendNotice)="onInlineSendNotice($event)"
+  />
+
+  <!-- Hidden as soon as the permission to send notices goes away, even with the drawer open. -->
+  <app-manual-notice-drawer
+    [open]="remindDrawerOpen() && canSendNotices()"
+    [studentName]="remindRecipientLabel()"
+    [suggestedReason]="'admin.teacherPanel.notice.suggested' | t"
+    [sending]="remindSending()"
+    (closed)="closeRemindDrawer()"
+    (confirmed)="confirmRemindNotice($event)"
   />
 
   <app-teacher-panel-student-comparator

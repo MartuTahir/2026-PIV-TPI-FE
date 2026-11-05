@@ -9,6 +9,8 @@ import { GradeScale } from '../../data-access/grade-scale';
 type RubricView = Extract<SuggestionView, { kind: 'rubric' }>;
 type TermsView = Extract<SuggestionView, { kind: 'terms' }>;
 
+let nextId = 0;
+
 /** The one-line message of each case without a usable suggestion. */
 const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
   requested: 'manualCorrection.suggestion.requested',
@@ -59,10 +61,40 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
         @if (rubric.justification) {
           <p class="justification">{{ rubric.justification }}</p>
         }
+        @if (rubric.criteria.length > 0) {
+          <!-- D24 (T-R3): the AI's reading of each criterion; the points above already add them up. -->
+          <section class="criteria" [attr.aria-labelledby]="criteriaTitleId">
+            <h4 class="criteria-title" [id]="criteriaTitleId">
+              {{ 'manualCorrection.suggestion.criteria.title' | t }}
+            </h4>
+            <ul class="criteria-list">
+              @for (criterion of rubric.criteria; track criterion.key) {
+                <li class="criterion">
+                  <p class="criterion-head">
+                    <strong class="criterion-name">{{ criterion.name }}</strong>
+                    <span class="criterion-numbers">
+                      {{
+                        'manualCorrection.suggestion.criteria.numbers'
+                          | t: { weight: criterion.weight, score: criterion.score }
+                      }}
+                    </span>
+                  </p>
+                  <p class="justification">{{ criterion.justification }}</p>
+                </li>
+              }
+            </ul>
+          </section>
+        }
         <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
       </div>
     } @else if (terms(); as terms) {
       <div class="suggestion">
+        @if (terms.aiFailed) {
+          <!-- The AI failed: this is the fallback by key terms, so it is flagged before the verdict. -->
+          <generic-callout tone="warning" density="compact">
+            <p>{{ 'manualCorrection.suggestion.aiFailedTerms' | t }}</p>
+          </generic-callout>
+        }
         <span class="source">{{ 'manualCorrection.suggestion.termsSource' | t }}</span>
         <p class="verdict">
           <generic-badge [tone]="terms.correct ? 'success' : 'danger'" appearance="soft" size="sm">
@@ -123,6 +155,9 @@ export class CorrectionSuggestionComponent {
   readonly scale = input.required<GradeScale>();
   /** Whether the answer seems to carry instructions for a model. */
   readonly suspect = input(false);
+
+  /** Names the breakdown by criterion for screen readers; one per suggestion on the page. */
+  protected readonly criteriaTitleId = `suggestion-criteria-${nextId++}`;
 
   /** The suggestion by the professor's rubric, if that is the case. */
   protected readonly rubric = computed((): RubricView | null => {

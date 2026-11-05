@@ -286,6 +286,35 @@ describe('ChannelMessageItemComponent', () => {
     expect(fixture.componentInstance.canReport()).toBe(false);
   });
 
+  it('offers no report action when the room does not accept reports', () => {
+    render({
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+    });
+    expect(fixture.componentInstance.canReport()).toBe(true);
+
+    fixture.componentRef.setInput('reportable', false);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canReport()).toBe(false);
+  });
+
+  it('offers no report action on a line already in review', () => {
+    render({
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      text: 'Mensaje en revisión',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      review: 'pending',
+    });
+
+    expect(fixture.componentInstance.canReport()).toBe(false);
+  });
+
   it('renders custom displayMessage when present on BLOCKED message', () => {
     const element = render({
       id: '6',

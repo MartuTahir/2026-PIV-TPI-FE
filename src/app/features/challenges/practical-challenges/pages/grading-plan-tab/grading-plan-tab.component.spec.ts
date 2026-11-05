@@ -200,6 +200,34 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().pendingPreset()).toBeNull();
   });
 
+  it('asks before taking an evaluation out of the plan, and keeps it if the teacher cancels', () => {
+    render();
+    const before = tab().draft()?.items.length;
+
+    tab().askRemoveItem(0);
+
+    expect(tab().removalIndex()).toBe(0);
+    expect(tab().draft()?.items.length).toBe(before);
+
+    tab().cancelRemoveItem();
+    expect(tab().removalIndex()).toBeNull();
+    expect(tab().draft()?.items.length).toBe(before);
+
+    tab().askRemoveItem(0);
+    tab().confirmRemoveItem();
+    expect(tab().removalIndex()).toBeNull();
+    expect(tab().draft()?.items.length).toBe((before ?? 0) - 1);
+  });
+
+  it('asks nothing while a save is in flight', () => {
+    render();
+    tab().saving.set(true);
+
+    tab().askRemoveItem(0);
+
+    expect(tab().removalIndex()).toBeNull();
+  });
+
   it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
     service['presets'].mockReturnValue(resource({ language: 'JAVA', presets: [TEST_PRESET] }));
     render();
@@ -688,7 +716,7 @@ describe('GradingPlanTabComponent', () => {
 
       tab().changePromptInstructions('Another text.');
       expect(tab().showReview()).toBe(false);
-      // The same panel keeps going as the draft: nothing to approve until it is saved.
+      // The same panel keeps going as the draft, which can be approved at once.
       expect(tab().showPromptPanel()).toBe(true);
 
       tab().changePromptInstructions(null);
@@ -714,6 +742,19 @@ describe('GradingPlanTabComponent', () => {
       expect(tab().isDirty()).toBe(true);
       expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('approving a draft saves the plan and approves it in one request', () => {
+      render(pendingState());
+      service['approvePrompt'].mockClear();
+      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().approvePrompts([entry]);
+
+      expect(service['save']).toHaveBeenCalledTimes(1);
+      expect(service['save'].mock.calls[0][3]).toBe(true);
+      expect(service['approvePrompt']).not.toHaveBeenCalled();
     });
 
     it('never approves by itself when it saves: the teacher approves the saved prompt', () => {

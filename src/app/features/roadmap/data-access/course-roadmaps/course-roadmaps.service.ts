@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { catchError, map, type Observable, throwError } from 'rxjs';
 
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { toRoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
@@ -22,29 +23,47 @@ const ROADMAP_API_PREFIX = '/roadmap';
  * fail with `RoadmapApiError`, whose `code` is the problem+json `type` suffix.
  *
  * The `*Resource` factories wrap `httpResource`, so they must be called in an injection context
- * (a field initializer of the page).
+ * (a field initializer of the page). Every mutation skips the global toast: each screen that calls
+ * them (the roadmaps tab, the setup page, the group assignment modal) explains the failure itself.
  */
 @Injectable({ providedIn: 'root' })
 export class CourseRoadmapsService {
   private readonly http = inject(HttpGenericService);
 
-  /** Live roadmaps of the course, the primary first. Skips the call while the id is empty. */
-  listResource(courseId: () => string): HttpResourceRef<CourseRoadmap[] | undefined> {
+  /**
+   * Live roadmaps of the course, the primary first. Skips the call while the id is empty.
+   * @param options.quiet the caller renders the failure and the missing roadmap itself, so the
+   *   global toast would only repeat it; screens without their own error state keep the toast.
+   */
+  listResource(
+    courseId: () => string,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<CourseRoadmap[] | undefined> {
     return this.http.resource<CourseRoadmap[]>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps` : undefined;
+        if (!id) return undefined;
+        const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps`;
+        return options.quiet ? { url, context: skipErrorToast() } : url;
       },
       { parse: raw => (raw as ApiResponse<CourseRoadmap[]> | null)?.data ?? [] },
     );
   }
 
-  /** Settings of the course (`multiple_roadmaps_allowed`). A course without settings reads `false`. */
-  settingsResource(courseId: () => string): HttpResourceRef<CourseRoadmapSettings | undefined> {
+  /**
+   * Settings of the course (`multiple_roadmaps_allowed`). A course without settings reads `false`.
+   * `quiet` skips the global toast, for a screen that shows the failure itself.
+   */
+  settingsResource(
+    courseId: () => string,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<CourseRoadmapSettings | undefined> {
     return this.http.resource<CourseRoadmapSettings>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/settings` : undefined;
+        if (!id) return undefined;
+        const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/settings`;
+        return options.quiet ? { url, context: skipErrorToast() } : url;
       },
       { parse: raw => (raw as ApiResponse<CourseRoadmapSettings>).data },
     );
@@ -59,6 +78,7 @@ export class CourseRoadmapsService {
       .put<ApiResponse<CourseRoadmapSettings>>(
         `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/settings`,
         { multipleRoadmapsAllowed },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(response => response.data),
@@ -78,6 +98,7 @@ export class CourseRoadmapsService {
       .post<ApiResponse<CourseRoadmap>>(
         `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/roadmaps`,
         { name, ...(sectionSource ? { sectionSource } : {}) },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(response => response.data),
@@ -91,6 +112,7 @@ export class CourseRoadmapsService {
       .patch<ApiResponse<CourseRoadmap>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}`,
         patch,
+        { context: skipErrorToast() },
       )
       .pipe(
         map(response => response.data),
@@ -100,14 +122,21 @@ export class CourseRoadmapsService {
 
   /** Archives it (soft delete with its units and nodes, no undo; the progress is kept). */
   archive(roadmapId: string): Observable<void> {
-    return this.http
-      .post<void>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
-      .pipe(
-        map(() => undefined),
-        catchError((error: unknown) =>
-          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
-        ),
-      );
+    return (
+      this.http
+        // Like every mutation here, the roadmaps tab explains a failed archive itself.
+        .post<void>(
+          `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`,
+          {},
+          { context: skipErrorToast() },
+        )
+        .pipe(
+          map(() => undefined),
+          catchError((error: unknown) =>
+            throwError(() => toRoadmapApiError('archiveRoadmap', error)),
+          ),
+        )
+    );
   }
 
   /**
@@ -123,6 +152,7 @@ export class CourseRoadmapsService {
       .put<ApiResponse<CourseRoadmap>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/groups`,
         { all, groupIds: all ? [] : groupIds },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(response => response.data),
@@ -145,6 +175,7 @@ export class CourseRoadmapsService {
       .post<ApiResponse<ClonedRoadmap>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/clone`,
         { targetCourseId, name, ...(sectionSource ? { sectionSource } : {}) },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(response => response.data),

@@ -1,0 +1,118 @@
+<app-page
+  [title]="'calibrationFlow.newCases.title' | t"
+  [backLink]="launchLink()"
+  [backLabel]="'calibrationFlow.launch.title' | t"
+>
+  @if (loading()) {
+    <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+    <generic-skeleton variant="card" />
+  } @else if (rubric(); as current) {
+    <p class="intro">
+      {{ 'calibrationFlow.newCases.intro' | t: { name: current.name + ' · v' + current.version } }}
+    </p>
+    @if (who() !== 'manual' && !loaded()) {
+      @if (loadError()) {
+        <generic-callout tone="danger">
+          <p>{{ loadError() }}</p>
+          <generic-button variant="ghost" size="sm" (click)="loadPrompt()">
+            {{ 'calibrationFlow.common.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (who() === 'external') {
+        <generic-textarea
+          [label]="'calibrationFlow.newCases.promptLabel' | t"
+          [rows]="6"
+          [maxLength]="4000"
+          [value]="prompt()"
+          (valueChange)="prompt.set($event)"
+        />
+        <generic-button
+          variant="secondary"
+          [disabled]="!prompt().trim()"
+          (click)="refreshTemplate()"
+        >
+          {{ 'calibrationFlow.newCases.updateTemplate' | t }}
+        </generic-button>
+        <app-external-ai-panel
+          [copyText]="copyText()"
+          [pasted]="pasted()"
+          [checking]="checking()"
+          [check]="pasteCheck()"
+          (pastedChange)="setPasted($event)"
+          (validate)="validatePasted()"
+          (review)="reviewPasted()"
+          (retry)="loadPrompt()"
+        />
+      } @else {
+        <generic-textarea
+          [label]="'calibrationFlow.newCases.promptLabel' | t"
+          [rows]="8"
+          [maxLength]="4000"
+          [value]="prompt()"
+          (valueChange)="prompt.set($event)"
+        />
+        <generic-textarea
+          [label]="'calibrationFlow.newCases.statementLabel' | t"
+          [rows]="4"
+          [maxLength]="4000"
+          [value]="statement()"
+          (valueChange)="statement.set($event)"
+        />
+        @if (askError()) {
+          <generic-callout tone="danger">
+            <p>{{ askError() }}</p>
+          </generic-callout>
+        }
+        <footer class="actions">
+          <generic-button
+            variant="primary"
+            [disabled]="!prompt().trim() || generating()"
+            (click)="generate()"
+          >
+            {{
+              (generating()
+                ? 'calibrationFlow.newCases.generating'
+                : 'calibrationFlow.newCases.generate'
+              ) | t
+            }}
+          </generic-button>
+        </footer>
+      }
+    } @else {
+      <generic-input
+        class="name"
+        [label]="'calibrationFlow.newCases.nameLabel' | t"
+        [value]="name()"
+        (valueChange)="name.set($event)"
+      />
+      <app-cases-editor
+        [criteria]="criteria()"
+        [cases]="cases()"
+        [index]="index()"
+        (selectCase)="index.set($event)"
+        (caseChange)="updateCase($event)"
+      />
+      @if (error()) {
+        <generic-callout tone="danger" [title]="'calibrationFlow.confirm.errorTitle' | t">
+          <p>{{ error() }}</p>
+        </generic-callout>
+      }
+      <footer class="actions">
+        @if (missing()) {
+          <span class="hint">{{ 'calibrationFlow.newCases.missing' | t: { n: missing() } }}</span>
+        }
+        <generic-button
+          variant="primary"
+          [disabled]="!!missing() || !name().trim() || saving()"
+          (click)="save()"
+        >
+          {{
+            (saving() ? 'calibrationFlow.confirm.starting' : 'calibrationFlow.confirm.start') | t
+          }}
+        </generic-button>
+      </footer>
+    }
+  } @else {
+    <generic-callout tone="warning">{{ 'calibrationFlow.newCases.noRubric' | t }}</generic-callout>
+  }
+</app-page>

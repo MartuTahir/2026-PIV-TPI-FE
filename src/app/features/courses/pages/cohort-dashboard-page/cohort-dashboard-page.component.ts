@@ -1,5 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, Signal, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ResourceRef,
+  Signal,
+  computed,
+  inject,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -11,6 +17,9 @@ import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
+import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
+import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
+import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-comments.flag';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import type { CourseAiQuery } from '../../data-access/course-ai-consumption.models';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -19,13 +28,17 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortCommunitySummaryComponent } from '../../ui/cohort-community-summary/cohort-community-summary.component';
 import { CohortAiSummaryComponent } from '../../ui/cohort-ai-summary/cohort-ai-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
+import { CohortGradesSummaryComponent } from '../../ui/cohort-grades-summary/cohort-grades-summary.component';
+import { CohortPracticalSummaryComponent } from '../../ui/cohort-practical-summary/cohort-practical-summary.component';
 import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filters/cohort-dashboard-filters.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
 import { CohortRiskSummaryComponent } from '../../ui/cohort-risk-summary/cohort-risk-summary.component';
+import { CohortSurveyCommentsComponent } from '../../ui/cohort-survey-comments/cohort-survey-comments.component';
 import { CohortSurveySummaryComponent } from '../../ui/cohort-survey-summary/cohort-survey-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
+import { createCohortSurveyComments } from './cohort-survey-comments.state';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
 const FORBIDDEN = 403;
@@ -59,9 +72,12 @@ export interface DashboardBlock<T> {
     CohortAiSummaryComponent,
     CohortCoursesSummaryComponent,
     CohortDashboardFiltersComponent,
+    CohortGradesSummaryComponent,
+    CohortPracticalSummaryComponent,
     CohortProgressSummaryComponent,
     CohortStudentAttendanceComponent,
     CohortRiskSummaryComponent,
+    CohortSurveyCommentsComponent,
     CohortSurveySummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
@@ -78,6 +94,8 @@ export class CohortDashboardPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);
   private readonly aiConsumption = inject(CourseAiConsumptionService);
+  private readonly gradesSummary = inject(CohortGradesSummaryService);
+  private readonly practicalSummary = inject(CohortPracticalSummaryService);
   private readonly permissions = inject(PermissionsService);
 
   /**
@@ -108,20 +126,29 @@ export class CohortDashboardPageComponent {
   }
 
   /**
-   * Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance, and
-   * the period also to the AI usage.
+   * Student and period of the tab, kept in the URL. The student applies to the weekly XP and to
+   * the attendance of that student. The period, always a valid one, also reaches the cohort
+   * attendance (Courses), the average XP (Roadmap) and the AI usage; the toolbar always shows one
+   * (by default the course of the cohort, see `defaultPeriod`), so it is always sent and every
+   * "of the period" on screen is the period the toolbar shows.
    */
-  protected readonly filters = createCohortDashboardFilters(this.cohortId);
+  protected readonly filters = createCohortDashboardFilters(
+    this.cohortId,
+    computed(() => (this.cohortId() ? this.facade.cohort() : null)),
+  );
 
-  /** Enrollments, attendance, groups and team: Courses. */
+  /** Enrollments, groups and team (current) and the attendance of the period: Courses. */
   protected readonly courses = this.blockOf(
-    this.dashboard.summaryResource(this.cohortId),
+    this.dashboard.summaryResource(this.cohortId, this.filters.period),
     summary => summary.cohortId,
   );
 
-  /** Progress, XP and active students: Roadmap, whose `courseId` is the id of the cohort. */
+  /**
+   * Progress and active students (current) and the XP of the period: Roadmap, whose `courseId` is
+   * the id of the cohort. Still the whole cohort when a student is chosen.
+   */
   protected readonly progress = this.blockOf(
-    this.dashboard.progressResource(this.cohortId),
+    this.dashboard.progressResource(this.cohortId, this.filters.period),
     progress => progress.courseId,
   );
 
@@ -194,6 +221,62 @@ export class CohortDashboardPageComponent {
   );
 
   /**
+   * Free-text comments of the survey, anonymous: Courses, `course.surveys.read`. Courses names no
+   * cohort in the answer, so the pages are kept per cohort and start again when it changes. Behind
+   * {@link COHORT_SURVEY_COMMENTS_ENABLED}: off, the block is not drawn and nothing is asked.
+   */
+  private readonly surveyCommentsEnabled = inject(COHORT_SURVEY_COMMENTS_ENABLED);
+  protected readonly canReadSurveyComments = computed(
+    () => this.surveyCommentsEnabled && this.permissions.can('readCohortSurveyComments'),
+  );
+  private readonly surveyCommentsCohort = computed(() =>
+    this.canReadSurveyComments() ? this.cohortId() : undefined,
+  );
+  protected readonly surveyComments = createCohortSurveyComments(this.surveyCommentsCohort);
+
+  /**
+   * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),
+   * added up in the browser until Motor answers `grades/summary` (E1), which serves up to 200
+   * students. Only this service changes then: the page keeps reading the same model.
+   */
+  protected readonly canReadGrades = computed(() =>
+    this.permissions.can('readCohortGradesSummary'),
+  );
+  private readonly gradesCohort = this.cohortFor('readCohortGradesSummary');
+  protected readonly grades = this.blockOf(
+    this.gradesSummary.summaryResource(this.gradesCohort),
+    data => data.summary.courseId,
+    this.gradesCohort,
+  );
+
+  /** Where the whole gradebook is, offered under the grades of each student. */
+  protected readonly gradesLink = computed(() => {
+    const id = this.cohortId();
+    return id ? ['/courses', id, 'grades'] : null;
+  });
+
+  /** Deliveries, late ones, time to submit and tutor usage: Prácticos, `course-attempt-summary.read`. */
+  protected readonly canReadPractical = computed(() =>
+    this.permissions.can('readCohortPracticalSummary'),
+  );
+  private readonly practicalCohort = this.cohortFor('readCohortPracticalSummary');
+  protected readonly practical = this.blockOf(
+    this.practicalSummary.summaryResource(this.practicalCohort),
+    summary => summary.courseId,
+    this.practicalCohort,
+  );
+
+  /** Prácticos does not store the title of a challenge: the gradebook, when read, knows them. */
+  protected readonly challengeTitles = computed<Record<string, string>>(() =>
+    Object.fromEntries(
+      (this.grades.data()?.gradebook.columns ?? []).map(column => [
+        column.challengeId,
+        column.title,
+      ]),
+    ),
+  );
+
+  /**
    * @param resource the request of the block
    * @param cohortOf id of the cohort an answer names, to refuse the answer of another one
    * @param scope cohort the request runs for; the one of the tab unless the block needs a
@@ -201,7 +284,7 @@ export class CohortDashboardPageComponent {
    * @returns what the block needs to be drawn
    */
   private blockOf<T>(
-    resource: HttpResourceRef<T | undefined>,
+    resource: ResourceRef<T | undefined>,
     cohortOf: (value: T) => string,
     scope: () => string | undefined = this.cohortId,
   ): DashboardBlock<T> {

@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChild,
@@ -19,6 +20,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
+  GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSpinner,
@@ -49,10 +51,12 @@ import {
   RubricValidationState,
 } from '../../data-access/rubric-document.models';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { mandatoryConditionKind, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
+import { MandatoryConditionsPanelComponent } from '../../ui/mandatory-conditions-panel/mandatory-conditions-panel.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 
@@ -90,6 +94,7 @@ interface EvaluatorFailure {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericPageLoading,
     GenericSegmented,
     GenericSpinner,
     GradingPlanTabComponent,
@@ -97,6 +102,7 @@ interface EvaluatorFailure {
     HelpHintComponent,
     LlmGradingRubricTabComponent,
     LlmPromptApprovalModalComponent,
+    MandatoryConditionsPanelComponent,
     RubricEditorComponent,
     RubricLibraryPanelComponent,
     TPipe,
@@ -120,9 +126,7 @@ interface EvaluatorFailure {
             />
           </div>
           @if (evaluatorLoading()) {
-            <p class="evaluator-status" role="status">
-              {{ 'llmGradingRubric.evaluator.loading' | t }}
-            </p>
+            <generic-spinner size="sm" [label]="'llmGradingRubric.evaluator.loading' | t" />
           } @else if (evaluatorFailure(); as failure) {
             <generic-callout tone="warning" [title]="failure.title">
               <p>{{ failure.message }}</p>
@@ -159,6 +163,23 @@ interface EvaluatorFailure {
         </section>
       }
 
+      @if (mandatoryKind(); as kind) {
+        <!-- Same panel in every mode: no evaluator, weight or preset can switch the condition off. -->
+        <app-mandatory-conditions-panel
+          [kind]="kind"
+          [referenceRun]="referenceRun()"
+          [minComplexityImprovementPct]="minComplexityImprovementPct()"
+          [maxStyleRegressionPct]="maxStyleRegressionPct()"
+          (editPolicy)="editPolicy.emit()"
+        />
+      }
+
+      <!-- rubricPending() mirrors the branches below: a new branch here goes there too. -->
+      <generic-page-loading
+        [title]="'rubricAuthoring.loading' | t"
+        [level]="2"
+        [loading]="rubricPending()"
+      />
       @if (planMode) {
         <!-- The hybrid plan holds both kinds of evaluation: there is no evaluator to choose. -->
         <app-grading-plan-tab
@@ -168,10 +189,12 @@ interface EvaluatorFailure {
           [challengeType]="challengeType()"
         />
       } @else if (aiPending() || evaluatorLoading()) {
-        <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
-        <div class="rubric-loading" aria-live="polite">
-          <generic-spinner [label]="'llmGradingRubric.evaluator.loading' | t" />
-        </div>
+        <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. While
+             the evaluator is read, the spinner of the switch above says so; this one only covers
+             the moment before the challenge tells whether it grades with AI, when there is no switch. -->
+        @if (aiPending()) {
+          <generic-spinner size="sm" [label]="'llmGradingRubric.evaluator.loading' | t" />
+        }
       } @else if (evaluatorUnknown()) {
         <!-- The evaluator could not be read: the callout above offers to try again. -->
       } @else if (showLlm()) {
@@ -243,11 +266,6 @@ interface EvaluatorFailure {
             {{ 'rubricAuthoring.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else {
-        <div class="rubric-loading" aria-live="polite">
-          <generic-spinner [label]="'rubricAuthoring.loading' | t" />
-          <p>{{ 'rubricAuthoring.loading' | t }}</p>
-        </div>
       }
 
       @if (!planMode && aiEnabled()) {
@@ -303,25 +321,9 @@ interface EvaluatorFailure {
       gap: 0.5rem;
     }
 
-    .evaluator-status {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-
     .cost-list {
       margin: 0;
       padding-left: 1.1rem;
-    }
-
-    .rubric-loading {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .rubric-loading p {
-      margin: 0;
     }
 
     .saved-rubric h3 {
@@ -355,6 +357,16 @@ export class RubricAuthoringTabComponent {
   readonly language = input('JAVA');
   /** Challenge type, so the hybrid plan uses refactoring rubric metadata when it applies. */
   readonly challengeType = input<string | undefined>(undefined);
+  /** What the page knows of the reference run of the starter code, spelled out by the mandatory panel. */
+  readonly referenceRun = input<ReferenceRunState>('unknown');
+  /** Minimum complexity improvement the backend last reported for a refactoring draft, in percent. */
+  readonly minComplexityImprovementPct = input<number | null>(null);
+  /** Maximum style regression the backend last reported for a refactoring draft, in percent. */
+  readonly maxStyleRegressionPct = input<number | null>(null);
+  /** Asks the page to open the existing refactoring policy editor. */
+  readonly editPolicy = output<void>();
+  /** The mandatory condition of the challenge, decided only by its exact type; null for every other type. */
+  readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeType()));
   /** The tab edits the hybrid grading plan instead of the legacy rubric (see the flag). */
   protected readonly planMode = inject(GRADING_PLAN_ENABLED);
 
@@ -535,6 +547,22 @@ export class RubricAuthoringTabComponent {
   );
   readonly hasError = computed(
     () => !!this.service.document.error() || !!this.service.catalog.error(),
+  );
+  /**
+   * The rubric is still on its way: none of the branches of the template applies yet. It mirrors
+   * that chain, so the page loading can stay mounted outside it.
+   */
+  readonly rubricPending = computed(
+    () =>
+      !this.planMode &&
+      !this.aiPending() &&
+      !this.evaluatorLoading() &&
+      !this.evaluatorUnknown() &&
+      !this.showLlm() &&
+      !this.isReady() &&
+      !this.languageReadOnly() &&
+      !this.languageCatalog.failed() &&
+      !this.hasError(),
   );
   readonly isLoading = computed(
     () =>

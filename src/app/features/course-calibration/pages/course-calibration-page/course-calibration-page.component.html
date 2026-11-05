@@ -20,16 +20,18 @@
         >
           {{ 'courses.calibration.aiStatusLink' | t }}
         </a>
-        <a genericButton variant="secondary" size="sm" routerLink="/admin/ia-governance/alerts">
-          {{ 'courses.calibration.aiAlertsLink' | t }}
-        </a>
+        @if (canSeeAlerts()) {
+          <a genericButton variant="secondary" size="sm" routerLink="/admin/alerts">
+            {{ 'courses.calibration.aiAlertsLink' | t }}
+          </a>
+        }
       </nav>
     }
   </header>
 
   @if (courseId(); as id) {
     <app-course-ai-settings />
-    <app-course-ai-section-nav [cohortId]="id" [active]="activeTab()" />
+    <app-course-ai-section-nav [cohortId]="id" active="calibration" />
     <div class="panel">
       @switch (activeTab()) {
         @case ('rubric') {

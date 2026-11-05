@@ -31,6 +31,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -576,6 +577,7 @@ import {
 export class EvidenceReviewMarksComponent {
   protected readonly help = EVIDENCE_HELP_TOPICS;
   protected readonly fieldHelp = EVIDENCE_REVIEW_FIELD_HELP;
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly destroyRef = inject(DestroyRef);
@@ -873,6 +875,6 @@ export class EvidenceReviewMarksComponent {
   }
 
   timestamp(value: string | null): string {
-    return value ? formatEvidenceTimestamp(value, this.i18n.locale()) : '';
+    return value ? formatEvidenceTimestamp(value, this.regionalFormat) : '';
   }
 }

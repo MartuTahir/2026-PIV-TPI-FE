@@ -1,15 +1,28 @@
 import { GradeScale, formatInScale } from './grade-scale';
-import { CorrectionSuggestion, ReviewReason } from './manual-correction.models';
+import { CorrectionSuggestion, CriterionScore, ReviewReason } from './manual-correction.models';
+
+/** D24 (T-R3): one criterion of the breakdown, with its numbers already as text. */
+export interface CriterionScoreView {
+  readonly key: string;
+  readonly name: string;
+  /** The weight on 100, e.g. "33,3". */
+  readonly weight: string;
+  /** The share of the criterion the answer meets, on 100, e.g. "80". */
+  readonly score: string;
+  readonly justification: string;
+}
 
 /**
  * What the professor sees of the Tema 07 suggestion of an answer (HU123):
  * - `none`: the answer was queued before HU91;
  * - `requested`: Tema 07 has not answered yet;
- * - `unavailable`: Tema 07 failed or the AI could not grade it;
+ * - `unavailable`: Tema 07 failed, or the AI could not grade it and there is no usable
+ *   suggestion by key terms either;
  * - `noMaterial`: the question has no material to suggest from;
  * - `review`: the AI could not decide, or a value this front does not know;
  * - `rubric`: the AI graded it with the professor's rubric (`APPLIED`);
- * - `terms`: the suggestion comes from the key terms (`NOT_APPLIED`).
+ * - `terms`: the suggestion comes from the key terms: the AI was not used (`NOT_APPLIED`),
+ *   or it failed (`UNAVAILABLE`) and the key terms gave a verdict (`aiFailed`).
  *
  * Points are already on the content's scale, as text.
  */
@@ -24,6 +37,8 @@ export type SuggestionView =
       readonly met: boolean;
       readonly points: string;
       readonly justification: string | null;
+      /** D24 (T-R3): one row per weighted criterion; empty for a rubric of one text. */
+      readonly criteria: readonly CriterionScoreView[];
     }
   | {
       readonly kind: 'terms';
@@ -31,6 +46,8 @@ export type SuggestionView =
       readonly points: string;
       readonly matchedTerms: readonly string[];
       readonly missingTerms: readonly string[];
+      /** True when the AI failed and this is the fallback by key terms: the professor checks it. */
+      readonly aiFailed: boolean;
     };
 
 /** The reasons this front knows: any other one reads as "review it". */
@@ -56,6 +73,15 @@ const UNDECIDED_REASONS: ReadonlySet<string> = new Set<ReviewReason>([
 ]);
 
 const REVIEW: SuggestionView = { kind: 'review' };
+
+/**
+ * Whether the reason leaves the verdict in doubt: one this front does not know, or one
+ * that says the AI could not decide.
+ * @param reviewReason the reason Tema 07 sent, if any
+ * @returns false for no reason or a known, decided one
+ */
+const isUnclearReason = (reviewReason: string | null): boolean =>
+  reviewReason != null && (!KNOWN_REASONS.has(reviewReason) || UNDECIDED_REASONS.has(reviewReason));
 
 /**
  * Translates the suggestion into what the professor sees. It never reads an
@@ -94,15 +120,12 @@ const suggestedView = (
 ): SuggestionView => {
   const { aiOutcome, reviewReason, correct, suggestedPoints } = suggestion;
   if (aiOutcome === 'UNAVAILABLE') {
-    return { kind: 'unavailable' };
+    return termsFallbackView(suggestion, scale, locale);
   }
   if (reviewReason === 'NO_SUPPORT') {
     return { kind: 'noMaterial' };
   }
-  if (
-    reviewReason != null &&
-    (!KNOWN_REASONS.has(reviewReason) || UNDECIDED_REASONS.has(reviewReason))
-  ) {
+  if (isUnclearReason(reviewReason)) {
     return REVIEW;
   }
   if (correct == null || suggestedPoints == null) {
@@ -111,21 +134,79 @@ const suggestedView = (
   const points = formatInScale(suggestedPoints, scale, locale);
   switch (aiOutcome) {
     case 'APPLIED':
-      return { kind: 'rubric', met: correct, points, justification: suggestion.justification };
+      return {
+        kind: 'rubric',
+        met: correct,
+        points,
+        justification: suggestion.justification,
+        criteria: (suggestion.criteriaScores ?? []).map(each => criterionScoreView(each, locale)),
+      };
     // A suggestion saved before D19 has no outcome: it comes from the terms.
     case 'NOT_APPLIED':
     case null:
-      return {
-        kind: 'terms',
-        correct,
-        points,
-        matchedTerms: suggestion.matchedTerms ?? [],
-        missingTerms: suggestion.missingTerms ?? [],
-      };
+      return termsView(suggestion, correct, points, false);
     default:
       return REVIEW;
   }
 };
+
+/**
+ * When the AI failed, Tema 07 still sends the result by key terms. It is shown only
+ * when it gives a clear verdict with points; otherwise the AI simply could not help.
+ * @param suggestion the suggestion whose AI outcome is `UNAVAILABLE`
+ * @param scale the scale the professor reads grades in
+ * @param locale the language the points are written in
+ * @returns the suggestion by key terms flagged as a fallback, or `unavailable`
+ */
+const termsFallbackView = (
+  suggestion: CorrectionSuggestion,
+  scale: GradeScale,
+  locale?: string,
+): SuggestionView => {
+  const { reviewReason, correct, suggestedPoints } = suggestion;
+  if (
+    reviewReason === 'NO_SUPPORT' ||
+    isUnclearReason(reviewReason) ||
+    correct == null ||
+    suggestedPoints == null
+  ) {
+    return { kind: 'unavailable' };
+  }
+  return termsView(suggestion, correct, formatInScale(suggestedPoints, scale, locale), true);
+};
+
+const termsView = (
+  suggestion: CorrectionSuggestion,
+  correct: boolean,
+  points: string,
+  aiFailed: boolean,
+): SuggestionView => ({
+  kind: 'terms',
+  correct,
+  points,
+  matchedTerms: suggestion.matchedTerms ?? [],
+  missingTerms: suggestion.missingTerms ?? [],
+  aiFailed,
+});
+
+/**
+ * Writes one criterion of the breakdown as the professor reads it. Nothing is recalculated:
+ * the suggested points already are the weighted total (D24).
+ * @param criterion the criterion as the service sends it
+ * @param locale the language the numbers are written in
+ * @returns the criterion with its weight and score on 100, as text
+ */
+const criterionScoreView = (criterion: CriterionScore, locale?: string): CriterionScoreView => ({
+  key: criterion.key,
+  name: criterion.name,
+  weight: formatOn100(criterion.weight, locale),
+  score: formatOn100(criterion.score * 100, locale),
+  justification: criterion.justification,
+});
+
+/** A number on 100 with up to 2 decimals and no trailing zeros, e.g. "33,3" or "80". */
+const formatOn100 = (value: number, locale = 'es-AR'): string =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(value);
 
 /**
  * Whether "Aceptar sugerencia" makes sense: only when the AI graded the answer

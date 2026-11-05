@@ -17,7 +17,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericConfirmModal,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
@@ -48,7 +49,7 @@ export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
     GenericCard,
     GenericEmptyState,
     GenericConfirmModal,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -62,6 +63,7 @@ export class ActiveSessionsPageComponent {
   private readonly sessionsService = inject(ActiveSessionsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
@@ -69,6 +71,8 @@ export class ActiveSessionsPageComponent {
   });
 
   protected readonly sessionsResource = this.sessionsService.activeSessionsResource();
+  /** Rows of the placeholder shown on the first load, in place of the table of other sessions. */
+  protected readonly skeletonRows = [1, 2, 3, 4, 5];
   protected readonly closeConfirmOpen = signal(false);
   protected readonly selectedSession = signal<ActiveSession | null>(null);
   protected readonly closeAllRequested = signal(false);
@@ -151,10 +155,7 @@ export class ActiveSessionsPageComponent {
     if (date.getTime() <= 0 || Number.isNaN(date.getTime())) {
       return this.i18n.t('profile.sessions.noData');
     }
-    return date.toLocaleString(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+    return this.format.dateTime(value);
   }
 
   protected readonly closeDialogTitle = computed(() =>

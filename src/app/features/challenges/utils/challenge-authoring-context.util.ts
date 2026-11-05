@@ -18,12 +18,24 @@ export interface ChallengeAuthoringContext {
   /** Reusable Motor challenge title, optionally inherited from the roadmap node name. */
   readonly title?: string;
   /**
+   * Roadmap node already created and linked to this challenge, hidden until it is ready. The course
+   * then only reports the challenge and opens the node; no node editor waits for it.
+   */
+  readonly nodeId?: string;
+  /** Whether that node becomes visible to students once the challenge is published. */
+  readonly publishVisible?: boolean;
+  /**
    * Whether the roadmap node lets this challenge use the AI. Absent when the flow did not start from a
    * node: the course's own AI setting then decides.
    */
   readonly usesAi?: boolean;
   /** Programming language chosen when the challenge was created; absent means the default (Java). */
   readonly language?: string;
+  /**
+   * The course page that opened the editor waits for it on a step of its own: `content` is the
+   * «Contenido» step of the page that adds a challenge to a section. The way back names it.
+   */
+  readonly returnTo?: 'content';
 }
 
 /** Canonical UUID form: eight-four-four-four-twelve hexadecimal digits. */
@@ -57,9 +69,12 @@ export function readChallengeAuthoringContext(
   const courseCohortId = readUuid(params, 'courseCohortId');
   const sectionId = readUuid(params, 'sectionId');
   const nodeUnitId = params.get('nodeUnitId')?.trim() ?? '';
+  const nodeId = params.get('nodeId')?.trim() ?? '';
   const title = params.get('title')?.trim() ?? '';
   const language = params.get('language')?.trim().toUpperCase() ?? '';
   const usesAi = params.get('usesAi')?.trim();
+  const publishVisible = params.get('publishVisible')?.trim();
+  const returnTo = params.get('returnTo')?.trim();
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
     try {
@@ -75,10 +90,24 @@ export function readChallengeAuthoringContext(
     ...(sectionId ? { sectionId } : {}),
     ...(returnUrl ? { returnUrl } : {}),
     ...(ID_PATTERN.test(nodeUnitId) ? { nodeUnitId } : {}),
+    ...(ID_PATTERN.test(nodeId) ? { nodeId } : {}),
     ...(title.length > 0 && title.length <= 100 ? { title } : {}),
     ...(usesAi === 'true' || usesAi === 'false' ? { usesAi: usesAi === 'true' } : {}),
+    ...(publishVisible === 'true' || publishVisible === 'false'
+      ? { publishVisible: publishVisible === 'true' }
+      : {}),
     ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
+    // Only with a way back: the step it names is on the return page.
+    ...(returnTo === 'content' && returnUrl ? { returnTo } : {}),
   };
+}
+
+/**
+ * Whether the authoring flow was opened from a roadmap node and goes back to it: the way back then
+ * names the node, not the course. A flow that waits on the «Contenido» step names that step instead.
+ */
+export function returnsToNode(context: ChallengeAuthoringContext): boolean {
+  return Boolean(context.nodeUnitId && context.returnUrl) && context.returnTo !== 'content';
 }
 
 /** History-state key under which a challenge created for a roadmap node travels back. */
@@ -91,16 +120,50 @@ export const CREATED_CHALLENGE_STATE_KEY = 'createdChallengeForNode';
 export interface CreatedChallengeForNode {
   readonly nodeUnitId: string;
   readonly challengeId: string;
+  /** The node the course page already created for it; absent when a node editor waits instead. */
+  readonly nodeId?: string;
+  /** Whether that node becomes visible to students once the challenge is published. */
+  readonly publishVisible?: boolean;
+  /**
+   * The content editor saved the challenge right before handing it back; leaving the editor
+   * without saving hands it back without this. The roadmap wizard waiting for it then ends alone.
+   */
+  readonly contentSaved?: boolean;
 }
 
 /**
  * History state that hands the challenge back to the node editor that asked for it, or undefined
  * when the authoring flow was not opened from one.
+ * @param context the authoring context of the flow
+ * @param challengeId the challenge handed back
+ * @param contentSaved whether its content was saved right before leaving the editor
  */
 export function nodeHandBackState(
   context: ChallengeAuthoringContext,
   challengeId: string | undefined,
+  contentSaved = false,
 ): Record<string, CreatedChallengeForNode> | undefined {
   if (!context.nodeUnitId || !context.returnUrl || !challengeId) return undefined;
-  return { [CREATED_CHALLENGE_STATE_KEY]: { nodeUnitId: context.nodeUnitId, challengeId } };
+  return {
+    [CREATED_CHALLENGE_STATE_KEY]: {
+      nodeUnitId: context.nodeUnitId,
+      challengeId,
+      ...(context.nodeId ? { nodeId: context.nodeId } : {}),
+      ...(context.publishVisible === undefined ? {} : { publishVisible: context.publishVisible }),
+      ...(contentSaved ? { contentSaved: true } : {}),
+    },
+  };
+}
+
+/**
+ * Whether a history state hands back, with its content saved, the challenge a page waits for.
+ * @param state the history state the page was opened with
+ * @param challengeId the challenge the page waits for
+ * @returns true only for that challenge, saved
+ */
+export function handsBackSavedContent(state: unknown, challengeId: string): boolean {
+  if (typeof state !== 'object' || state === null) return false;
+  const handBack = (state as Record<string, unknown>)[CREATED_CHALLENGE_STATE_KEY] as
+    Partial<CreatedChallengeForNode> | undefined;
+  return handBack?.contentSaved === true && handBack.challengeId === challengeId;
 }

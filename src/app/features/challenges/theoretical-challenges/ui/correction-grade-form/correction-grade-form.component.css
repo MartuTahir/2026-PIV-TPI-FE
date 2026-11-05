@@ -1,42 +1,26 @@
 :host {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
+  display: grid;
+  gap: var(--space-4);
 }
 
 .reason-row,
 .feedback-row {
   display: grid;
   gap: var(--space-2);
-}
-
-.reason-row {
-  flex: 1 1 100%;
-}
-
-/* The feedback and the grade side by side when they fit: the answer above keeps the height. */
-.feedback-row {
-  flex: 1 1 24rem;
   min-width: 0;
 }
 
+/* The grade and its quick grades are one decision: the box, then one equal slot per shortcut. */
 .grade-row {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
   gap: var(--space-3);
+  min-width: 0;
 }
 
-.grade-block {
-  display: grid;
-  gap: var(--space-2);
-  width: 16rem;
+.grade-field {
   max-width: 100%;
 }
 
-/* One equal slot per quick grade, filling the width of the box above. */
 .grade-presets {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -48,11 +32,16 @@
   display: grid;
 }
 
+/* Save is the one primary action of the card; the history stays quiet under it. */
 .grade-actions {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: var(--space-2);
-  margin-inline-start: auto;
+  justify-items: center;
+}
+
+.save-button {
+  display: block;
+  width: 100%;
 }
 
 /* Enter settles: said to screen readers, without a line that takes height from the answer. */

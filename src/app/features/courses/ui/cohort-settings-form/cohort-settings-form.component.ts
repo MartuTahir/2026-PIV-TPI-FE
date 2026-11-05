@@ -15,9 +15,12 @@ import {
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericCallout,
+  GenericDateField,
   GenericIconName,
   GenericInput,
+  GenericTimeField,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -33,6 +36,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   CLASSROOM_MAX_LENGTH,
   COHORT_MODALITY_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
   CourseGeneralLink,
@@ -46,9 +50,11 @@ import {
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
@@ -78,6 +84,7 @@ const SECTION_ORDER = Object.keys(SECTION_ICONS) as CohortSettingsSection[];
 
 /** Section that holds each field the form can send, so a pending change marks it. */
 const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
+  courseBaseId: 'general',
   displayName: 'general',
   visibility: 'general',
   description: 'general',
@@ -113,8 +120,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericCallout,
+    GenericDateField,
     GenericInput,
+    GenericTimeField,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -137,7 +147,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('general', $event)"
         >
           <div class="group">
-            <div class="two-columns">
+            <!-- Subject, name and audience side by side: the three things that identify the course. -->
+            <div class="three-columns">
+              <div>
+                <generic-select
+                  class="subject-select"
+                  [label]="'courses.settingsForm.subject' | t"
+                  [hint]="subjectHint()"
+                  [options]="subjectOptions()"
+                  [disabled]="locked() || courseBasesLoading() || subjectOptions().length < 2"
+                  [value]="selectsReady() ? courseBaseId() : ''"
+                  (valueChange)="courseBaseId.set($event)"
+                />
+                @if (courseBasesUnavailable() && !locked()) {
+                  <generic-button variant="link" size="sm" (click)="subjectsRetry.emit()">
+                    {{ 'courses.settingsForm.subjectRetry' | t }}
+                  </generic-button>
+                }
+              </div>
+
               <div>
                 <generic-input
                   [label]="'courses.settingsForm.displayName' | t"
@@ -153,7 +181,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                       <span class="tpi-hint">
                         {{
                           'courses.settingsForm.displayNameHint'
-                            | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+                            | t
+                              : {
+                                  suffix: subjectName() ? ' (' + subjectName() + ')' : '',
+                                }
                         }}
                       </span>
                     </span>
@@ -207,6 +238,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.tags' | t"
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -226,7 +260,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         >
           <app-cohort-color-picker
             [disabled]="locked()"
-            [courseName]="displayName() || courseBaseName()"
+            [courseName]="displayName() || subjectName()"
             [(color)]="color"
           />
         </app-cohort-settings-section>
@@ -252,6 +286,8 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.classroom' | t"
                 [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
                 [error]="classroomError()"
                 [disabled]="locked()"
                 [(value)]="classroom"
@@ -259,28 +295,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="four-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.startDate' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="startDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.endDate' | t"
-                type="date"
                 [error]="datesError()"
+                [min]="startDate()"
                 [disabled]="locked()"
                 [(value)]="endDate"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.startTime' | t"
-                type="time"
                 [disabled]="locked()"
                 [(value)]="startTime"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.endTime' | t"
-                type="time"
                 [error]="timesError()"
                 [disabled]="locked()"
                 [(value)]="endTime"
@@ -312,16 +345,15 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="two-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentStart' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="enrollmentStartDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentDeadline' | t"
-                type="date"
                 [error]="enrollmentDatesError()"
+                [min]="enrollmentStartDate()"
                 [disabled]="locked()"
                 [(value)]="enrollmentDeadline"
               />
@@ -451,8 +483,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <div class="actions">
               <generic-button
                 variant="ghost"
+                destructive
                 [disabled]="locked() || !hasChanges()"
-                (click)="discard()"
+                (click)="confirmingDiscard.set(true)"
               >
                 {{ 'courses.settingsForm.discard' | t }}
               </generic-button>
@@ -470,6 +503,17 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </div>
       }
     </div>
+
+    <!-- Discarding drops every change of the form at once and cannot be undone. -->
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingDiscard"
+      [title]="'courses.settingsForm.discardConfirm.title' | t"
+      [message]="'courses.settingsForm.discardConfirm.message' | t"
+      [confirmLabel]="'courses.settingsForm.discardConfirm.confirm' | t"
+      [cancelLabel]="'courses.settingsForm.discardConfirm.cancel' | t"
+      (confirmed)="discard()"
+    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -484,6 +528,14 @@ export class CohortSettingsFormComponent {
   readonly initialStartDate = input.required<string>();
   readonly initialEndDate = input.required<string>();
   readonly courseBaseName = input('');
+  /** Subject the cohort belongs to, as saved. */
+  readonly initialCourseBaseId = input('');
+  /** Active subjects the cohort can move to. */
+  readonly courseBases = input<CourseBaseResponse[]>([]);
+  /** The subjects could not be read: only the current one is offered. */
+  readonly courseBasesUnavailable = input(false);
+  /** The subjects are still being read: the select waits for them. */
+  readonly courseBasesLoading = input(false);
   readonly readOnly = input(false);
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
@@ -496,6 +548,8 @@ export class CohortSettingsFormComponent {
   readonly saveSuccess = input(false);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
+  /** Asks to read the subjects again after they failed. */
+  readonly subjectsRetry = output<void>();
   /**
    * Whether the form holds unsaved changes. Emitted from an effect, which runs once the
    * inputs are bound: a parent reading `hasChanges()` through a query could run first.
@@ -507,6 +561,8 @@ export class CohortSettingsFormComponent {
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
 
   /** Help of the enrollment and invitation fields, beside their legends. */
@@ -529,9 +585,41 @@ export class CohortSettingsFormComponent {
     }));
   });
 
+  /**
+   * Subjects offered, sorted by name. The current subject is always one of them, even when it
+   * was deactivated or the list could not be read, so the select never shows an empty value.
+   */
+  readonly subjectOptions = computed<GenericSelectOption[]>(() => {
+    const options = this.courseBases()
+      .map(base => ({ value: base.id, label: base.name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }));
+    const currentId = this.initialCourseBaseId();
+    if (currentId && !options.some(option => option.value === currentId)) {
+      options.unshift({ value: currentId, label: this.courseBaseName() });
+    }
+    return options;
+  });
+
   /** The only open section; all of them start closed so the screen opens on the summaries. */
   readonly openSection = signal<CohortSettingsSection | null>(null);
 
+  readonly courseBaseId = linkedSignal(() => this.initialCourseBaseId());
+  /** Name of the subject picked in the form, which the name hint and the summary show. */
+  readonly subjectName = computed(
+    () =>
+      this.subjectOptions().find(option => option.value === this.courseBaseId())?.label ??
+      this.courseBaseName(),
+  );
+  /** Tells what moving the course keeps, or why there is nothing else to pick. */
+  readonly subjectHint = computed(() => {
+    this.i18n.lang();
+    if (this.courseBasesLoading()) return this.i18n.t('courses.settingsForm.subjectLoading');
+    if (this.courseBasesUnavailable())
+      return this.i18n.t('courses.settingsForm.subjectUnavailable');
+    return this.courseBaseId() !== this.initialCourseBaseId()
+      ? this.i18n.t('courses.settingsForm.subjectChangeHint', { name: this.subjectName() })
+      : this.i18n.t('courses.settingsForm.subjectHint');
+  });
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
   readonly longDescription = linkedSignal(() => this.settings().longDescription);
@@ -560,6 +648,8 @@ export class CohortSettingsFormComponent {
   );
 
   readonly submitHint = signal('');
+  /** Whether «Descartar cambios» is asking before it drops every change of the form. */
+  readonly confirmingDiscard = signal(false);
 
   /**
    * GenericSelect binds the native value before rendering its options, so the
@@ -619,6 +709,15 @@ export class CohortSettingsFormComponent {
     return this.classroom().trim().length > CLASSROOM_MAX_LENGTH
       ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: CLASSROOM_MAX_LENGTH })
       : '';
+  });
+
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
   });
 
   readonly enrollmentDatesError = computed(() => {
@@ -691,7 +790,7 @@ export class CohortSettingsFormComponent {
   /** Sections that hold at least one field with an error. */
   readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
     const invalid = new Set<CohortSettingsSection>();
-    if (this.displayNameError()) invalid.add('general');
+    if (this.displayNameError() || this.tagsError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (
       this.enrollmentDatesError() ||
@@ -783,6 +882,9 @@ export class CohortSettingsFormComponent {
       }
     }
     const changes: UpdateCohortConfigurationRequest = {};
+    if (this.courseBaseId() && this.courseBaseId() !== this.initialCourseBaseId()) {
+      changes.courseBaseId = this.courseBaseId();
+    }
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
     if (Object.keys(settings).length > 0) changes.settings = settings;
@@ -849,7 +951,9 @@ export class CohortSettingsFormComponent {
   private generalSummary(): string[] {
     const tags = this.parsedTags().length;
     return [
-      this.displayName().trim() || this.courseBaseName(),
+      // With a name of its own the subject goes beside it, so a pending move shows here too.
+      this.displayName().trim(),
+      this.subjectName(),
       this.i18n.t('courses.settings.sections.general.visibleFor', {
         audience: this.i18n.t(`courses.settings.sections.general.audience.${this.visibility()}`),
       }),
@@ -940,7 +1044,7 @@ export class CohortSettingsFormComponent {
 
   /** Formats an ISO date (`yyyy-MM-dd`) with the platform date format (SYS-03/SYS-04). */
   private formatDate(isoDate: string): string {
-    return this.regionalFormat.date(isoDate);
+    return this.regionalFormat.date(isoDate, 'UTC');
   }
 
   submit(): void {
@@ -961,6 +1065,7 @@ export class CohortSettingsFormComponent {
 
   discard(): void {
     const saved = this.settings();
+    this.courseBaseId.set(this.initialCourseBaseId());
     this.displayName.set(saved.displayName);
     this.shortDescription.set(saved.shortDescription);
     this.longDescription.set(saved.longDescription);

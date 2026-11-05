@@ -2,9 +2,10 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ChestOrderStatusEvent,
@@ -19,7 +20,11 @@ import {
   CourseWallet,
   MarketHeaderDataService,
 } from '../../data-access/market-header-data.service';
-import { CourseChestsStudentPageComponent } from './course-chests-student-page.component';
+import {
+  CHEST_COINS_CREDIT_LATE_MS,
+  CHEST_COINS_CREDIT_RELOADS_MS,
+  CourseChestsStudentPageComponent,
+} from './course-chests-student-page.component';
 
 describe('CourseChestsStudentPageComponent', () => {
   let fixture: ComponentFixture<CourseChestsStudentPageComponent>;
@@ -29,11 +34,12 @@ describe('CourseChestsStudentPageComponent', () => {
   let isLoadingSignal: WritableSignal<boolean>;
   let errorSignal: WritableSignal<unknown>;
 
-  let mockWallet: CourseWallet | null;
+  let mockWallet: WritableSignal<CourseWallet | null>;
   let mockLives: { currentLives: number; maxLives: number } | undefined;
   let reloadAccountSpy: () => void;
   let reloadChestsSpy: () => void;
 
+  let flySpy: ReturnType<typeof vi.fn>;
   let purchaseSubject: Subject<ChestPurchaseOrderResponse>;
   let trackOrderSubject: Subject<ChestOrderStatusEvent>;
   let toastSpy: {
@@ -108,7 +114,7 @@ describe('CourseChestsStudentPageComponent', () => {
     isLoadingSignal = signal(false);
     errorSignal = signal(undefined);
 
-    mockWallet = { available: 300, reserved: 0 };
+    mockWallet = signal<CourseWallet | null>({ available: 300, reserved: 0 });
     mockLives = undefined;
     reloadAccountSpy = vi.fn();
     reloadChestsSpy = vi.fn();
@@ -116,6 +122,7 @@ describe('CourseChestsStudentPageComponent', () => {
     purchaseSubject = new Subject();
     trackOrderSubject = new Subject();
     toastSpy = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
+    flySpy = vi.fn();
 
     const mockChestService = {
       chests: vi.fn().mockReturnValue({
@@ -140,9 +147,11 @@ describe('CourseChestsStudentPageComponent', () => {
     };
 
     const mockHeaderData = {
-      walletOf: vi.fn().mockImplementation(() => mockWallet),
+      accountErrorOf: vi.fn().mockReturnValue(false),
+      walletOf: vi.fn().mockImplementation(() => mockWallet()),
       accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
+      refreshOpenAccount: vi.fn(),
       openAccount: vi.fn(),
       assigned: { isLoading: signal(false) },
       courses: signal([]),
@@ -161,6 +170,7 @@ describe('CourseChestsStudentPageComponent', () => {
         { provide: MarketHeaderDataService, useValue: mockHeaderData },
         { provide: CourseMarketContextService, useValue: mockContext },
         { provide: ToastService, useValue: toastSpy },
+        { provide: WalletFlightService, useValue: { fly: flySpy } },
         provideFakeI18n({
           'marketplace.chests.student.title': 'Cofres de recompensa',
           'marketplace.chests.student.subtitle': 'Abrí cofres del curso',
@@ -188,6 +198,11 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.confirmedPrizePending':
             '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
           'marketplace.chests.student.retryLoadPrize': 'Reintentar cargar premio',
+          'marketplace.chests.student.coinsCreditLate':
+            'Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos.',
+          'marketplace.chests.student.coinsCreditedSoon':
+            'Las monedas se acreditan en tu saldo en unos segundos.',
+          'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
           'marketplace.chests.rarity.COMMON': 'Común',
           'marketplace.chests.rarity.RARE': 'Raro',
           'marketplace.chests.rarity.EPIC': 'Épico',
@@ -320,6 +335,8 @@ describe('CourseChestsStudentPageComponent', () => {
 
     expect(reloadAccountSpy).toHaveBeenCalled();
     expect(reloadChestsSpy).toHaveBeenCalled();
+    expect(flySpy).toHaveBeenCalledTimes(1);
+    expect(flySpy).toHaveBeenCalledWith(expect.objectContaining({ tier: 1, variant: 'azure' }));
   });
 
   it('says a drawn life was not credited when the student already had every life', () => {
@@ -334,6 +351,7 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(root.textContent).toContain('ya tenés el máximo de vidas');
     expect(root.textContent).not.toContain('¡Obtuviste: Vidilla!');
     expect(component.announcement()).toContain('no se pudo acreditar');
+    expect(flySpy).not.toHaveBeenCalled();
   });
 
   it('uses refreshed limits and prices for the selected chest after an opening', () => {
@@ -520,5 +538,135 @@ describe('CourseChestsStudentPageComponent', () => {
     component.retryLoadPrize();
     const mockService = TestBed.inject(ChestStudentService);
     expect(mockService.getOrder).toHaveBeenCalledWith('ord-pending');
+  });
+
+  describe('a coins prize (DEC-034)', () => {
+    const coins: OrderChestReward = {
+      rewardId: 502,
+      chestId: 10,
+      chestName: 'Cofre Novato',
+      rewardName: '150 monedas',
+      rarity: 'EPIC',
+      rewardKind: 'COINS',
+      coinAmount: 150,
+      itemValue: 150,
+    };
+
+    /** Opens the first chest (price 100, balance 300) and stops the roulette on the coins. */
+    function winCoins(): void {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(coins);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('names the coins by their amount and says they reach the balance in a few seconds', () => {
+      winCoins();
+
+      const banner = (fixture.nativeElement as HTMLElement).querySelector('.won-banner')!;
+      expect(banner.textContent).toContain('¡Obtuviste: 150 monedas!');
+      expect(banner.querySelector('.won-note')?.textContent).toContain(
+        'Las monedas se acreditan en tu saldo en unos segundos.',
+      );
+      expect(component.announcement()).toContain('se acreditan en tu saldo');
+    });
+
+    it('says nothing about a credit for an item prize', () => {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(mockDrawnPrize);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.won-note')).toBeNull();
+      expect(component.announcement()).not.toContain('se acreditan');
+    });
+
+    it('reads the balance again after 2, 5 and 10 seconds while the coins are missing', () => {
+      vi.useFakeTimers();
+      winCoins();
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[0]);
+      expect(reload).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+      expect(reload).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops reading the balance once it shows the coins', () => {
+      vi.useFakeTimers();
+      winCoins();
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      // 300 before the opening, 100 charged, 150 credited.
+      mockWallet.set({ available: 350, reserved: 0 });
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not read the balance again for an item prize', () => {
+      vi.useFakeTimers();
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(mockDrawnPrize);
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('drops the pending reads when the page goes away', () => {
+      vi.useFakeTimers();
+      winCoins();
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      fixture.destroy();
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('says the coins are late when the balance still lacks them after the last read', () => {
+      vi.useFakeTimers();
+      winCoins();
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+      fixture.detectChanges();
+
+      const note = (fixture.nativeElement as HTMLElement).querySelector('.won-note')!;
+      expect(note.textContent).toContain('todavía no se acreditaron');
+      expect(component.announcement()).toContain('todavía no se acreditaron');
+    });
+
+    it('drops the late notice once the coins reach the balance', () => {
+      vi.useFakeTimers();
+      winCoins();
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+
+      mockWallet.set({ available: 350, reserved: 0 });
+      fixture.detectChanges();
+
+      expect(component.coinsCreditLate()).toBe(false);
+      const note = (fixture.nativeElement as HTMLElement).querySelector('.won-note')!;
+      expect(note.textContent).not.toContain('todavía no se acreditaron');
+    });
+
+    it('does not call the coins late when they arrive in time', () => {
+      vi.useFakeTimers();
+      winCoins();
+
+      mockWallet.set({ available: 350, reserved: 0 });
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+
+      expect(component.coinsCreditLate()).toBe(false);
+      expect(component.announcement()).not.toContain('todavía no se acreditaron');
+    });
   });
 });

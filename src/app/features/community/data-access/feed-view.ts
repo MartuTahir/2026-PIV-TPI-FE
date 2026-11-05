@@ -24,7 +24,7 @@ import {
 export interface FeedQuery {
   tab: FeedTab;
   q: string;
-  tag: string;
+  tags: string[];
   page: number;
   size: number;
 }
@@ -68,6 +68,8 @@ export interface FeedCard {
   postType: PostType;
   /** A locked post takes no votes. */
   isLocked: boolean;
+  /** A teacher validated the post (a challenge resolution). */
+  isTeacherValidated?: boolean;
   /** Images shown complete in the card gallery, in upload order. */
   images: FeedCardImage[];
   /** Every other attachment, shown as a chip. */
@@ -91,6 +93,28 @@ export interface FeedCardFile {
 
 interface ParamReader {
   get(name: string): string | null;
+  getAll(name: string): string[];
+}
+
+/** Most tags the feed combines (the backend rejects more); a post must carry all of them. */
+export const MAX_FEED_TAGS = 5;
+
+/**
+ * Trims, drops empty entries, deduplicates ignoring case and keeps at most `MAX_FEED_TAGS`.
+ * @param values raw tag names
+ * @returns the tags the feed can use, in their original order
+ */
+export function normalizeTagList(values: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const value of values) {
+    const tag = value.trim();
+    if (tag && !seen.has(tag.toLowerCase())) {
+      seen.add(tag.toLowerCase());
+      tags.push(tag);
+    }
+  }
+  return tags.slice(0, MAX_FEED_TAGS);
 }
 
 /** Tags a card shows before "+N", so every card keeps the same height. */
@@ -115,7 +139,7 @@ export function parseFeedQuery(params: ParamReader): FeedQuery {
   return {
     tab: isFeedTab(tab) ? tab : DEFAULT_FEED_TAB,
     q: (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH),
-    tag: (params.get('tag') ?? '').trim(),
+    tags: normalizeTagList(params.getAll('tag')),
     page: Number.isInteger(page) && page >= 1 ? page - 1 : 0,
     size: (FEED_PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_FEED_PAGE_SIZE,
   };
@@ -127,11 +151,13 @@ export function parseFeedQuery(params: ParamReader): FeedQuery {
  * @param query the filters
  * @returns the parameters to merge into the current URL
  */
-export function toFeedQueryParams(query: FeedQuery): Record<string, string | number | null> {
+export function toFeedQueryParams(
+  query: FeedQuery,
+): Record<string, string | number | string[] | null> {
   return {
     tab: query.tab === DEFAULT_FEED_TAB ? null : query.tab,
     q: query.q || null,
-    tag: query.tag || null,
+    tag: query.tags.length ? query.tags : null,
     page: query.page > 0 ? query.page + 1 : null,
     size: query.size === DEFAULT_FEED_PAGE_SIZE ? null : query.size,
   };
@@ -187,6 +213,7 @@ export function toFeedCard(
     authorUserId: post.author.userId,
     postType: post.postType,
     isLocked: post.status === 'LOCKED',
+    isTeacherValidated: post.isTeacherValidated ?? false,
     ...splitAttachments(post.attachments ?? []),
   };
 }

@@ -137,6 +137,9 @@ export interface StudentBadge {
   nodeId?: string;
   /** ISO-8601 instant when the badge was awarded; undefined when pending. */
   grantedIn?: string;
+  /** Node and unit it was earned with, as they were named then; kept if the node is deleted. */
+  nodeName?: string;
+  unitName?: string;
   /** Metal the teacher painted the icon with; without it the icon keeps its own colors. */
   iconTier?: BadgeIconTier;
 }

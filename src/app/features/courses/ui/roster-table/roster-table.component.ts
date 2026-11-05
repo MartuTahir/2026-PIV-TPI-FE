@@ -44,6 +44,7 @@ const CHANNEL_TONES: Record<string, Tone> = {
   template: `
     <div class="roster-table" role="region" [attr.aria-label]="'courses.rosterTable.aria' | t">
       <generic-table
+        [caption]="'courses.rosterTable.aria' | t"
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"

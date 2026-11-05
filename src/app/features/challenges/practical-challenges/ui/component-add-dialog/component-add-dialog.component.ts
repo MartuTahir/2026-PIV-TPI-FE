@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -14,6 +15,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericInput,
   GenericModal,
   GenericOptionCard,
@@ -39,6 +41,9 @@ import {
   suggestComponentName,
   suggestRootPath,
 } from '../../data-access/component-add.models';
+import { ComponentAddStore } from '../../data-access/component-add.store';
+import { WebStackOption } from '../../data-access/technology-selection.models';
+import { WebStackSelectorComponent } from '../web-stack-selector/web-stack-selector.component';
 
 const FUNCTIONS: readonly ComponentFunction[] = ['BACKEND', 'FRONTEND'];
 
@@ -64,24 +69,37 @@ interface RootSource {
   readonly existing: readonly ExistingComponentRef[];
 }
 
+interface StackSource {
+  readonly open: boolean;
+  readonly fn: ComponentFunction | null;
+  readonly technologyId: string | null;
+  readonly stacks: readonly WebStackOption[];
+}
+
 /**
  * "Agregar componente": asks which function (backend or frontend) and which technology a new
  * component has, plus its id and root folder. It only emits that intent; nothing about files,
  * templates or runtimes is decided here. The technologies come from the capability model and the
  * conflicts found by the owner of the composition arrive as `diagnostics`. Cancelling emits
  * `closed` and nothing else, so no draft changes.
+ *
+ * A backend component also picks its web stack: the stack already names the language and the
+ * persistence, so it replaces a second persistence control instead of duplicating it. The example
+ * endpoints are authoring only and never reach the composition document.
  */
 @Component({
   selector: 'app-component-add-dialog',
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericInput,
     GenericModal,
     GenericOptionCards,
     GenericSelect,
     OverlayFocusDirective,
     TPipe,
+    WebStackSelectorComponent,
   ],
   template: `
     <generic-modal
@@ -107,6 +125,15 @@ interface RootSource {
           [value]="selectedFunction() ?? undefined"
           (valueChange)="chooseFunction($event)"
         />
+        @if (stackChoices().length > 0) {
+          <app-web-stack-selector
+            size="sm"
+            [stacks]="stackChoices()"
+            [value]="stackId()"
+            [disabled]="busy() || unavailable()"
+            (chosen)="chooseStack($event)"
+          />
+        }
         <generic-select
           [label]="'practicalAuthoringV2.componentAdd.technology.label' | t"
           [options]="technologyOptions()"
@@ -139,6 +166,13 @@ interface RootSource {
             (valueChange)="editRootPath($event)"
           />
         </div>
+        <generic-checkbox
+          [label]="'practicalAuthoringV2.componentAdd.exampleEndpoints.label' | t"
+          [description]="'practicalAuthoringV2.componentAdd.exampleEndpoints.hint' | t"
+          [disabled]="busy() || unavailable()"
+          [checked]="includeExamples()"
+          (checkedChange)="toggleExamples($event)"
+        />
         @if (generalDiagnostic(); as key) {
           <generic-callout tone="danger" density="compact">
             <p>{{ key | t }}</p>
@@ -167,6 +201,7 @@ export class ComponentAddDialogComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
+  private readonly componentAdd = inject(ComponentAddStore);
 
   readonly open = input(false);
   /** Technologies of the capability model, available or not, in the order to show them. */
@@ -185,6 +220,14 @@ export class ComponentAddDialogComponent {
   readonly closed = output<void>();
   /** A field changed, so the diagnostics of the previous intent no longer describe it. */
   readonly edited = output<void>();
+
+  constructor() {
+    // The capabilities the stack choice reads are asked for when the dialog opens, and a failed
+    // read is retried then; a dialog nobody opened pays for nothing.
+    effect(() => {
+      if (this.open()) this.componentAdd.openStacks();
+    });
+  }
 
   /** Functions that have at least one available technology. */
   protected readonly enabledFunctions = computed(() =>
@@ -228,6 +271,48 @@ export class ComponentAddDialogComponent {
         ? previous.value
         : (options[0]?.id ?? null);
     },
+  });
+
+  /**
+   * Web stacks the dialog offers: only a backend carries one, and only the stacks of a technology
+   * the platform can create right now. The framework is chosen first because the stack already
+   * names the language; each card names the persistence the stack carries, so there is no second
+   * persistence control.
+   */
+  protected readonly stackChoices = computed<readonly WebStackOption[]>(() => {
+    const fn = this.selectedFunction();
+    if (fn !== 'BACKEND') return [];
+    const offered = new Set(this.candidates(fn).map(technology => technology.id));
+    return this.componentAdd.stackOptions().filter(stack => offered.has(stack.technologyId));
+  });
+
+  /**
+   * The chosen stack, or null for none. It survives only while the chosen technology still backs it,
+   * the same rule the creation flow applies: choosing another language drops it instead of hiding
+   * it, so a stack the author did not pick again is never sent.
+   */
+  protected readonly stackId = linkedSignal<StackSource, string | null>({
+    source: () => ({
+      open: this.open(),
+      fn: this.selectedFunction(),
+      technologyId: this.technologyId(),
+      stacks: this.componentAdd.stackOptions(),
+    }),
+    computation: (source, previous) => {
+      const usable = (id: string | null): boolean =>
+        id !== null &&
+        source.fn === 'BACKEND' &&
+        source.stacks.some(stack => stack.id === id && stack.technologyId === source.technologyId);
+      return previous?.source.open === source.open && usable(previous.value)
+        ? previous.value
+        : null;
+    },
+  });
+
+  /** Whether the component also asks for the example endpoints the template stages; off by default. */
+  protected readonly includeExamples = linkedSignal<boolean, boolean>({
+    source: this.open,
+    computation: () => false,
   });
 
   /**
@@ -381,6 +466,23 @@ export class ComponentAddDialogComponent {
     this.edited.emit();
   }
 
+  protected chooseStack(id: string | null): void {
+    if (this.busy()) return;
+    const stack = id === null ? null : this.stackChoices().find(option => option.id === id);
+    if (id !== null && !stack) return;
+    // The stack already names the language it runs, so picking the framework picks the
+    // technology. Clearing the stack leaves the technology where the author left it.
+    if (stack) this.technologyId.set(stack.technologyId);
+    this.stackId.set(id);
+    this.edited.emit();
+  }
+
+  protected toggleExamples(value: boolean): void {
+    if (this.busy()) return;
+    this.includeExamples.set(value);
+    this.edited.emit();
+  }
+
   protected editName(value: string): void {
     this.name.set(value);
     this.edited.emit();
@@ -400,11 +502,14 @@ export class ComponentAddDialogComponent {
       this.focusInvalidField();
       return;
     }
+    const stackId = this.stackId();
     this.add.emit({
       technologyId,
       function: fn,
       name: this.name().trim(),
       rootPath: normalizeRootPath(this.rootPath()),
+      ...(stackId ? { stackId } : {}),
+      ...(this.includeExamples() ? { includeExamples: true } : {}),
     });
   }
 

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericButton, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -149,15 +149,10 @@ describe('StudentAuctionCardComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const buttons = el.querySelectorAll('generic-button');
+    const withdrawBtn = el.querySelector<HTMLButtonElement>('.withdraw-btn');
+    expect(withdrawBtn?.textContent).toContain('marketplace.studentAuctions.withdraw');
 
-    const withdrawBtn = Array.from(buttons).find(b =>
-      b.textContent?.includes('marketplace.studentAuctions.withdraw'),
-    );
-    expect(withdrawBtn).toBeTruthy();
-
-    const nativeBtn = withdrawBtn?.querySelector('button');
-    nativeBtn?.click();
+    withdrawBtn?.click();
     expect(withdrawEmitted).toBe(true);
   });
 
@@ -171,15 +166,11 @@ describe('StudentAuctionCardComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const buttons = el.querySelectorAll('generic-button');
-    const withdrawBtn = Array.from(buttons).find(b =>
-      b.textContent?.includes('marketplace.studentAuctions.withdraw'),
-    );
-    expect(withdrawBtn).toBeFalsy();
+    expect(el.querySelector('.withdraw-btn')).toBeNull();
     expect(el.textContent).not.toContain('marketplace.studentAuctions.withdraw');
   });
 
-  it('opens a compact (sm) details modal with key facts when clicking the title button or detail icon', () => {
+  it('opens a compact (sm) details modal with key facts when clicking the title button', () => {
     fixture.componentRef.setInput('myBid', 50);
     fixture.detectChanges();
     expect(fixture.componentInstance.detailOpen()).toBe(false);
@@ -209,11 +200,6 @@ describe('StudentAuctionCardComponent', () => {
     modal.closed.emit();
     fixture.detectChanges();
     expect(fixture.componentInstance.detailOpen()).toBe(false);
-
-    const eyeBtn = el.querySelector<HTMLButtonElement>('.detail-btn button');
-    eyeBtn?.click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.detailOpen()).toBe(true);
   });
 
   it('explains the new total and the extra coins when raising an active bid', () => {
@@ -225,10 +211,117 @@ describe('StudentAuctionCardComponent', () => {
     expect(hint?.textContent).toContain('marketplace.studentAuctions.raiseActive');
   });
 
+  it('states the coins deducted in singular and hides the amount while leading', () => {
+    fixture.componentRef.setInput('auction', { ...mockAuction, minIncrement: 1 });
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.action-hint')?.textContent).toContain(
+      'marketplace.studentAuctions.raiseActiveOne',
+    );
+    expect(el.querySelector('.state')?.textContent).not.toContain(
+      'marketplace.studentAuctions.myBid',
+    );
+    expect(el.querySelector('.min-hint')?.textContent).toContain(
+      'marketplace.studentAuctions.minHint',
+    );
+  });
+
+  it('draws the leading trophy in every appearance, where the kit hides decorative icons', () => {
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.detectChanges();
+
+    const icon = (fixture.nativeElement as HTMLElement).querySelector(
+      '.state generic-icon .icon.line-set',
+    );
+    expect(icon).not.toBeNull();
+  });
+
+  it('shows the own amount in the strip when outbid', () => {
+    fixture.componentRef.setInput('myBid', 40);
+    fixture.detectChanges();
+
+    const state = (fixture.nativeElement as HTMLElement).querySelector('.state');
+    expect(state?.classList).toContain('tone-state-warning');
+    expect(state?.textContent).toContain('40');
+  });
+
+  describe('amount stepper', () => {
+    const input = (): HTMLInputElement =>
+      (fixture.nativeElement as HTMLElement).querySelector('input')!;
+    const button = (name: 'up' | 'down'): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector('.step-' + name)!;
+
+    it('moves by the configured increment and never goes below the minimum', () => {
+      // bestBid = 50, minIncrement = 5 -> starts at the minimum, 55.
+      expect(button('down').disabled).toBe(true);
+
+      button('up').click();
+      fixture.detectChanges();
+      expect(input().value).toBe('60');
+
+      button('down').click();
+      fixture.detectChanges();
+      expect(input().value).toBe('55');
+      expect(button('down').disabled).toBe(true);
+    });
+
+    it('stops at the highest amount the balance covers', () => {
+      fixture.componentRef.setInput('balance', 58);
+      fixture.detectChanges();
+
+      button('up').click();
+      fixture.detectChanges();
+
+      expect(input().value).toBe('58');
+      expect(button('up').disabled).toBe(true);
+    });
+
+    it('moves a blind auction by one coin', () => {
+      fixture.componentRef.setInput('auction', {
+        ...mockAuction,
+        mode: 'BLIND',
+        bestBid: undefined,
+      });
+      fixture.detectChanges();
+      expect(input().value).toBe('10');
+
+      button('up').click();
+      fixture.detectChanges();
+
+      expect(input().value).toBe('11');
+    });
+
+    it('is disabled while the bid is being submitted', () => {
+      fixture.componentRef.setInput('isSubmitting', true);
+      fixture.detectChanges();
+
+      expect(button('up').disabled).toBe(true);
+      expect(button('down').disabled).toBe(true);
+    });
+  });
+
+  it('words the state and the help texts shorter in the list', () => {
+    fixture.componentRef.setInput('layout', 'row');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.state')?.textContent).toContain(
+      'marketplace.studentAuctions.my.NONE_SHORT',
+    );
+    expect(el.querySelector('.min-hint')?.textContent).toContain(
+      'marketplace.studentAuctions.minHintShort',
+    );
+    expect(el.querySelector('.action-hint')?.textContent).toContain(
+      'marketplace.studentAuctions.bidActiveShort',
+    );
+    expect(el.querySelector('generic-input')?.classList).toContain('auction-row-amount');
+  });
+
   it('renders in row layout mode without errors and uses sm button size', () => {
-    const firstButton = (): GenericButton =>
-      fixture.debugElement.query(By.css('generic-button:not(.detail-btn)'))
-        .componentInstance as GenericButton;
+    const firstButton = (): GenericButtonStyle =>
+      fixture.debugElement.query(By.css('.bid-btn')).injector.get(GenericButtonStyle);
 
     expect(firstButton().size()).toBe('md');
 

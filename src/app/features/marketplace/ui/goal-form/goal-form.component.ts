@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { endOfTodayDateTimeValue, RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   BaseTemplate,
@@ -533,7 +534,7 @@ function parseAmount(raw: string): number | undefined {
 
       <!-- Action buttons -->
       <div class="actions">
-        <generic-button variant="quiet" [disabled]="submitting()" (click)="cancelled.emit()">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="cancelled.emit()">
           {{ 'marketplace.goals.manage.form.cancel' | t }}
         </generic-button>
 
@@ -587,6 +588,7 @@ function parseAmount(raw: string): number | undefined {
 })
 export class GoalFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
   readonly initialGoal = input<GoalProfessorView | null | undefined>(null);
@@ -661,8 +663,12 @@ export class GoalFormComponent {
   readonly maxPerStudentStr = signal('');
   readonly fixedAmountStr = signal('');
   readonly onFailure = signal<string>('REFUND');
-  /** Closing time as the `datetime-local` input holds it: the browser's local time. */
-  readonly closesAt = signal('');
+  /**
+   * Closing time as the `datetime-local` input holds it: the browser's local time. It is required,
+   * so a new goal starts closing at the end of today (well inside the two-month limit); the loaded
+   * goal replaces it when editing.
+   */
+  readonly closesAt = signal(endOfTodayDateTimeValue());
 
   // Initial bounds for restricted edit (D12)
   readonly initialMinContribution = computed(
@@ -1350,14 +1356,7 @@ export class GoalFormComponent {
 
   /** The max closing date as dd/mm/yyyy hh:mm, in the order of the active locale. */
   private formattedMaxClosesAt(): string {
-    return this.maxClosesAt().toLocaleString(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
+    return this.format.dateTime(this.maxClosesAt());
   }
 
   /**

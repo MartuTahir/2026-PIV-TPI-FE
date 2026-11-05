@@ -2,6 +2,14 @@
   display: block;
 }
 
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .parameter-catalog {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -84,8 +92,8 @@
   white-space: nowrap;
 }
 
-.loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem 0;
+/* A plain block: the pager measures its own box to choose its layout */
+.pager-row {
+  display: block;
+  margin-top: var(--space-4);
 }

@@ -18,6 +18,7 @@ import {
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf } from '../../../../testing/dom.testing';
@@ -95,6 +96,7 @@ const courseMarketContextStub: Pick<
 
 const reloadAccount = vi.fn();
 const i18n = spanishI18n();
+let walletFlightSpy: ReturnType<typeof vi.fn>;
 
 describe('catalogErrorMessage', () => {
   it('explains a role that cannot open the student storefront', () => {
@@ -223,6 +225,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     wallet.set(undefined);
     accountState.set(undefined);
     reloadAccount.mockClear();
+    walletFlightSpy = vi.fn();
     reloadSpy.mockReset();
 
     await TestBed.configureTestingModule({
@@ -1500,6 +1503,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     orders = new OrdersServiceStub();
     logger = new LoggerServiceStub();
     generatedKeys = 0;
+    trackingStub.event.set(null);
+    trackingStub.interrupted.set(false);
     reloadAccount.mockClear();
     vi.spyOn(crypto, 'randomUUID').mockImplementation(() => uuid(++generatedKeys));
 
@@ -1513,6 +1518,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         { provide: OrdersService, useValue: orders },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         { provide: LoggerService, useValue: logger },
+        { provide: WalletFlightService, useValue: { fly: walletFlightSpy } },
       ],
     })
       .overrideComponent(CatalogPageComponent, {
@@ -1757,6 +1763,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       expect(dialog()).toBeNull();
       expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
       expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+      expect(walletFlightSpy).toHaveBeenCalledTimes(1);
+      expect(walletFlightSpy).toHaveBeenCalledWith(expect.objectContaining({ kind: 'shield' }));
 
       // Opening another offer before the fallback would have fired is not closed by it.
       clickCardPurchase('Escudo Rúnico');
@@ -1823,6 +1831,40 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(region?.textContent).toContain('La compra fue rechazada');
   });
 
+  it('reloads catalog and account when an accepted order is tracked as PROCESSING, again on a new status, not twice for the same status, and when tracking is interrupted', () => {
+    const component = fixture.componentInstance;
+    const catalogReloadSpy = vi.spyOn(component.catalog, 'reload');
+    reloadAccount.mockClear();
+
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(trackingStub.event()?.status).toBe('PROCESSING');
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(1);
+
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(1);
+
+    finishOrder('CONFIRMED');
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(2);
+
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(2);
+
+    trackingStub.interrupted.set(true);
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(3);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(3);
+
+    fixture.detectChanges();
+    expect(reloadAccount).toHaveBeenCalledTimes(3);
+    expect(catalogReloadSpy).toHaveBeenCalledTimes(3);
+  });
+
   it('leaves a rejected order to the tracking bar, with no toast and no dialog', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
@@ -1837,8 +1879,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(statusRegion()?.textContent).toContain(
       'No pudimos completar la compra. No se te cobró nada.',
     );
-    // A final status still refreshes the balances: the reserved coins were released.
-    expect(reloadAccount).toHaveBeenCalledTimes(1);
+    // Both statuses refresh the balances: PROCESSING on reserve, and final status on release.
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
   });
 
   it('shows a cancellation by the student in the tracking bar without an error toast', () => {

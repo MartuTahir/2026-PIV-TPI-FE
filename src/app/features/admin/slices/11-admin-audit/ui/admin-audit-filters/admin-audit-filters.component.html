@@ -91,12 +91,13 @@
       }
     </div>
 
-    <!-- 3. Period Select -->
-    <generic-select
+    <!-- 3. Period: one choice, drawn like the event type dropdown beside it -->
+    <app-multi-select-dropdown
+      [single]="true"
       [label]="'admin.backoffice.audit.filters.period' | t"
       [options]="periodOptions()"
-      [value]="period()"
-      (valueChange)="setPeriod($event)"
+      [selected]="[period()]"
+      (selectionChange)="setPeriod($event[0] ?? defaultPeriod)"
     />
 
     <!-- 4. Action Buttons -->
@@ -149,7 +150,9 @@
         />
       </div>
       @if (rangeError()) {
-        <span id="customRangeError" class="range-error" role="alert">{{ rangeError() | t }}</span>
+        <span id="customRangeError" class="range-error" role="alert">
+          {{ rangeError() | t: rangeErrorParams() }}
+        </span>
       }
     </div>
   }

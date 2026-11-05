@@ -1,0 +1,126 @@
+<app-page
+  [title]="data()?.title ?? ('courses.challengeIntro.routeTitle' | t)"
+  focusTitle
+  [backLink]="backLink()"
+  [backLabel]="'courses.challengeIntro.back' | t"
+>
+  <div class="intro">
+    @switch (state()) {
+      @case ('loading') {
+        <div class="loading" aria-busy="true">
+          <p class="visually-hidden" role="status">{{ 'courses.challengeIntro.loading' | t }}</p>
+          <generic-skeleton variant="title" aria-hidden="true" />
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
+      }
+      @case ('error') {
+        <app-error-state
+          [title]="
+            (missing()
+              ? 'courses.challengeIntro.missingTitle'
+              : 'courses.challengeIntro.errorTitle'
+            ) | t
+          "
+          [description]="
+            (missing()
+              ? 'courses.challengeIntro.missingDescription'
+              : 'courses.challengeIntro.errorDescription'
+            ) | t
+          "
+          [retryLabel]="missing() ? '' : ('courses.challengeIntro.retry' | t)"
+          (retry)="retry()"
+        />
+      }
+      @default {
+        @if (data(); as challenge) {
+          <header class="header">
+            <div class="badges">
+              <generic-badge tone="primary" size="sm">{{ typeLabel() }}</generic-badge>
+              @if (difficultyLabel()) {
+                <generic-badge size="sm">{{ difficultyLabel() }}</generic-badge>
+              }
+            </div>
+          </header>
+
+          <div class="layout">
+            <generic-card padding="md">
+              <h2 class="section-title">{{ 'courses.challengeIntro.statement' | t }}</h2>
+              @if (challenge.description?.trim()) {
+                <app-challenge-description [description]="challenge.description" />
+              } @else {
+                <p class="muted">{{ 'courses.challengeIntro.noStatement' | t }}</p>
+              }
+            </generic-card>
+
+            <aside class="side">
+              <generic-card padding="md">
+                <h2 class="section-title">{{ 'courses.challengeIntro.rules' | t }}</h2>
+                <dl class="facts">
+                  @for (fact of facts(); track fact.key) {
+                    <div class="fact" [attr.data-fact]="fact.key">
+                      <dt>{{ fact.label }}</dt>
+                      <dd>{{ fact.value }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (itemsAllowed() || llmAllowed()) {
+                  <ul class="helpers">
+                    @if (itemsAllowed()) {
+                      <li data-helper="items">{{ 'courses.challengeIntro.itemsAllowed' | t }}</li>
+                    }
+                    @if (llmAllowed()) {
+                      <li data-helper="llm">{{ 'courses.challengeIntro.llmAllowed' | t }}</li>
+                    }
+                  </ul>
+                }
+              </generic-card>
+
+              <div class="actions">
+                @if (gateRefusal(); as refusal) {
+                  <!-- The Motor refuses the entry: the page says why instead of letting the
+                       student press «Comenzar» for an attempt that cannot open. -->
+                  <p class="notice" role="alert">{{ refusal }}</p>
+                } @else if (exhausted()) {
+                  <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
+                } @else if (!canStart()) {
+                  <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
+                }
+                <button
+                  type="button"
+                  genericButton
+                  variant="primary"
+                  class="start"
+                  [disabled]="
+                    !!gateRefusal() || exhausted() || !canStart() || opening() || entryLocked()
+                  "
+                  [attr.aria-busy]="opening() || checkingEntry() || null"
+                  (click)="start()"
+                >
+                  <generic-icon
+                    [name]="running() ? 'arrow-right' : 'swords'"
+                    [size]="16"
+                    label=""
+                  />
+                  {{
+                    (running() ? 'courses.challengeIntro.resume' : 'courses.challengeIntro.start')
+                      | t
+                  }}
+                </button>
+              </div>
+            </aside>
+          </div>
+        }
+      }
+    }
+  </div>
+</app-page>
+
+<app-challenge-entry-confirm
+  [open]="entryConfirmation() !== null"
+  [items]="entryItems()"
+  [blocked]="entryBlocked()"
+  [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
+  [courseId]="entryConfirmation()?.command?.courseId ?? ''"
+  (confirmed)="confirmEntry()"
+  (cancelled)="cancelEntry()"
+/>

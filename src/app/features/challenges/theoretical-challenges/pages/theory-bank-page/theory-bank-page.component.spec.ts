@@ -19,6 +19,7 @@ import { GenericDropdown } from '@2026-p4-fe/ui';
 import {
   BankPage,
   BankSort,
+  TheoryItem,
   TheoryItemSummary,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
@@ -35,6 +36,7 @@ import {
   ALL_TYPES,
   DEFAULT_SORT,
   CAPACITY_DELAY_MS,
+  HIGHLIGHT_MS,
   SEARCH_DELAY_MS,
   TheoryBankPageComponent,
   VIEW_KEY,
@@ -99,6 +101,7 @@ describe('TheoryBankPageComponent', () => {
       isLoading: signal(false),
       error: signal<Error | undefined>(undefined),
     },
+    useCourse: vi.fn(),
     create: vi.fn(),
     rename: vi.fn(),
     delete: vi.fn(),
@@ -605,17 +608,220 @@ describe('TheoryBankPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-subtitle')).toBeNull();
   });
 
-  it('lists a question just created without filters and marks it, with no banner to close', () => {
+  it('marks a question just created, with no banner when nothing is filtered', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     value.set(bankPage([question(42), question(41)]));
 
     const page = render({ created: '42' });
 
-    expect(resetFilters).toHaveBeenCalled();
+    expect(resetFilters).not.toHaveBeenCalled();
+    expect(getItem).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalled();
     expect(page.markedId()).toBe(42);
     expect(table().selectedKey()).toBe('42');
-    expect(pageText()).not.toContain('Cerrar');
+    expect(pageText()).not.toContain('Cerrar aviso');
+  });
+
+  describe('a question just created while the list is filtered', () => {
+    const created = (extra: Partial<TheoryItem> = {}): TheoryItem => ({
+      ...question(42),
+      type: 'NUMERIC',
+      payload: {},
+      criterion: {},
+      categories: [{ id: 3, name: 'Herencia' }],
+      ...extra,
+    });
+
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      value.set(bankPage([question(7)]));
+    });
+
+    it('keeps the search, filters and page instead of resetting them', () => {
+      search.set('herencia');
+      selectedType.set('NUMERIC');
+      getItem.mockReturnValue(of(created({ statement: 'La herencia' })));
+
+      const page = render({ created: '42' });
+
+      expect(resetFilters).not.toHaveBeenCalled();
+      expect(searchStatements).not.toHaveBeenCalled();
+      expect(page.searchInput()).toBe('herencia');
+      expect(page.createdNotice()).toBeNull();
+    });
+
+    it('says where the question went when the type filter hides it, and keeps the filters', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(of(created()));
+
+      const page = render({ created: '42' });
+      fixture.detectChanges();
+
+      expect(getItem).toHaveBeenCalledWith(42);
+      expect(page.createdNotice()?.where).toContain('Herencia');
+      expect(pageText()).toContain('los filtros actuales no la muestran');
+      expect(filterByType).not.toHaveBeenCalled();
+    });
+
+    it('treats a category filter the question is not in as a mismatch', () => {
+      selectedCategory.set('9');
+      getItem.mockReturnValue(of(created()));
+
+      expect(render({ created: '42' }).createdNotice()).not.toBeNull();
+    });
+
+    it('treats the uncategorized filter as a mismatch for a question with categories', () => {
+      selectedCategory.set('NONE');
+      getItem.mockReturnValue(of(created()));
+
+      expect(render({ created: '42' }).createdNotice()).not.toBeNull();
+    });
+
+    it('treats a search the statement does not contain as a mismatch', () => {
+      search.set('polimorfismo');
+      getItem.mockReturnValue(of(created()));
+
+      expect(render({ created: '42' }).createdNotice()).not.toBeNull();
+    });
+
+    it('compares the search cut to the length the backend accepts, so a long one is no mismatch', () => {
+      search.set('a'.repeat(100) + 'zzz');
+      getItem.mockReturnValue(of(created({ statement: 'a'.repeat(100) })));
+
+      expect(render({ created: '42' }).createdNotice()).toBeNull();
+    });
+
+    it('compares the search ignoring case and accents', () => {
+      search.set('HERENCÍA');
+      getItem.mockReturnValue(of(created({ statement: 'La herencia' })));
+
+      expect(render({ created: '42' }).createdNotice()).toBeNull();
+    });
+
+    it('shows nothing when the question cannot be read', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(throwError(() => new Error('boom')));
+
+      expect(render({ created: '42' }).createdNotice()).toBeNull();
+    });
+
+    it('"Ver" clears the filters and the order and marks the question', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(of(created()));
+      const page = render({ created: '42' });
+      page.clearHighlight();
+
+      page.showCreated();
+
+      expect(filterByType).toHaveBeenCalledWith(undefined);
+      expect(filterByCategory).toHaveBeenCalledWith(undefined);
+      expect(searchStatements).toHaveBeenCalledWith('');
+      expect(sortBy).toHaveBeenCalledWith(undefined);
+      expect(page.createdNotice()).toBeNull();
+      expect(page.markedId()).toBe(42);
+    });
+
+    it('is a polite live region, so it is announced when it appears', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(of(created()));
+      render({ created: '42' });
+      fixture.detectChanges();
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector('.created-notice');
+      expect(notice?.querySelector('[role="status"]')).not.toBeNull();
+    });
+
+    it('goes away by itself once the filters list the new question', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(of(created()));
+      const page = render({ created: '42' });
+      fixture.detectChanges();
+      expect(page.createdNotice()).not.toBeNull();
+
+      selectedType.set('NUMERIC');
+      fixture.detectChanges();
+
+      expect(page.createdNotice()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.created-notice')).toBeNull();
+    });
+
+    it('stays while the filters still hide the new question', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(of(created()));
+      const page = render({ created: '42' });
+      fixture.detectChanges();
+
+      search.set('algo');
+      fixture.detectChanges();
+
+      expect(page.createdNotice()).not.toBeNull();
+    });
+
+    it('can be dismissed without touching the filters', () => {
+      selectedType.set('MULTIPLE_CHOICE');
+      getItem.mockReturnValue(of(created()));
+      const page = render({ created: '42' });
+      fixture.detectChanges();
+
+      const dismiss = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+      ).find(button => button.textContent?.includes('Cerrar aviso')) as HTMLElement;
+      dismiss.click();
+
+      expect(page.createdNotice()).toBeNull();
+      expect(filterByType).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the mark of a question just created', () => {
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      value.set(bankPage([question(42)]));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('ends at the first click on the page', () => {
+      const page = render({ created: '42' });
+      expect(page.markedId()).toBe(42);
+
+      (fixture.nativeElement as HTMLElement).click();
+
+      expect(page.markedId()).toBeNull();
+    });
+
+    it('ends at the first key press', () => {
+      const page = render({ created: '42' });
+
+      (fixture.nativeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+      );
+
+      expect(page.markedId()).toBeNull();
+    });
+
+    it('ends after a few seconds', () => {
+      vi.useFakeTimers();
+      const page = render({ created: '42' });
+
+      vi.advanceTimersByTime(HIGHLIGHT_MS - 1);
+      expect(page.markedId()).toBe(42);
+      vi.advanceTimersByTime(1);
+
+      expect(page.markedId()).toBeNull();
+    });
+
+    it('is not shown again when a question is opened and closed', () => {
+      getItem.mockReturnValue(of({ ...question(4), payload: {}, criterion: {} }));
+      const page = render({ created: '42' });
+
+      page.openPreview(question(4));
+      page.closePreview();
+
+      expect(page.markedId()).toBeNull();
+    });
   });
 
   it('marks a question just saved and keeps the filters the professor had', () => {
@@ -627,6 +833,51 @@ describe('TheoryBankPageComponent', () => {
 
     expect(resetFilters).not.toHaveBeenCalled();
     expect(page.markedId()).toBe(7);
+  });
+
+  describe('the visible count of questions', () => {
+    const count = (): string | undefined =>
+      (fixture.nativeElement as HTMLElement).querySelector('.bank-count')?.textContent?.trim();
+
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    });
+
+    it('shows how many questions the bank has next to the filters', () => {
+      value.set(bankPage([question(1), question(2)], 0, 24, 3));
+
+      render();
+
+      expect(count()).toBe('24 preguntas');
+    });
+
+    it('says one question in the singular', () => {
+      value.set(bankPage([question(1)]));
+
+      render();
+
+      expect(count()).toBe('1 pregunta');
+    });
+
+    it('says the count is of the filters when any is active', () => {
+      selectedType.set('NUMERIC');
+      value.set(bankPage([question(1), question(2)], 0, 2));
+
+      render();
+
+      expect(count()).toBe('2 preguntas con estos filtros');
+    });
+
+    it('keeps the live status for screen readers', () => {
+      value.set(bankPage([question(1), question(2)]));
+
+      render();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.tpi-sr-only[role="status"]')
+          ?.textContent,
+      ).toContain('2 preguntas');
+    });
   });
 
   describe('the state of the list lives in the URL', () => {
@@ -711,60 +962,197 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('Pregunta #4');
     });
 
-    it('keeps edit and duplicate navigation in the preview footer', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const footerMenu = (): GenericDropdown =>
+      fixture.debugElement.query(By.css('.preview-actions generic-dropdown'))
+        .componentInstance as GenericDropdown;
+    const navButton = (which: 'previous' | 'next'): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>(`[data-nav="${which}"] button`)!;
+    const pick = (id: string): void =>
+      footerMenu().itemSelect.emit(
+        footerMenu()
+          .items()
+          .find(entry => entry.id === id)!,
+      );
+
+    it('keeps only Edit and one actions menu in the preview footer', () => {
       const page = render();
       page.openPreview(question(4));
       fixture.detectChanges();
 
-      const links = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
-          '.preview-actions a',
-        ),
-      );
-      expect(links.find(link => link.textContent?.includes('Editar'))?.getAttribute('href')).toBe(
+      const footer = host().querySelector('.preview-actions')!;
+      const links = Array.from(footer.querySelectorAll<HTMLAnchorElement>('a'));
+      expect(links.map(link => link.textContent?.trim())).toEqual(['Editar']);
+      expect(links[0].getAttribute('href')).toBe(
         TestBed.inject(Router).serializeUrl(
           TestBed.inject(Router).createUrlTree(page.editLink(question(4))),
         ),
       );
-      expect(links.find(link => link.textContent?.includes('Duplicar'))?.getAttribute('href')).toBe(
-        TestBed.inject(Router).serializeUrl(
-          TestBed.inject(Router).createUrlTree(page.newQuestionLink(), {
-            queryParams: { from: 4 },
-          }),
-        ),
-      );
+      expect(footer.querySelectorAll('generic-dropdown')).toHaveLength(1);
+      expect(footer.querySelectorAll('generic-button')).toHaveLength(0);
+      const trigger = footer.querySelector('generic-dropdown button')!;
+      expect(trigger.getAttribute('aria-label')).toBe('Más acciones');
     });
 
-    it('opens category assignment from the preview footer', () => {
+    it('lists Duplicate, Categories and a danger Discard in the menu, in that order', () => {
       const page = render();
       page.openPreview(question(4));
       fixture.detectChanges();
 
-      const button = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.preview-actions button',
-        ),
-      ).find(button => button.textContent?.includes('Categorías'));
-      expect(button).toBeDefined();
-      button?.click();
+      expect(footerMenu().items()).toEqual([
+        { id: 'duplicate', label: 'Duplicar', danger: undefined },
+        { id: 'categories', label: 'Categorías', danger: undefined },
+        { id: 'discard', label: 'Dar de baja', danger: true },
+      ]);
+    });
+
+    it('duplicates the open question from the menu', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: false });
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      pick('duplicate');
+
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(page.newQuestionLink(), {
+        queryParams: { from: 4 },
+      });
+    });
+
+    it('opens category assignment from the menu', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      pick('categories');
+
       expect(page.assigning()?.itemId).toBe(4);
       expect(page.previewing()).toBeNull();
     });
 
-    it('asks for confirmation before discarding from the preview footer', () => {
+    it('asks for confirmation before discarding from the menu', () => {
       const page = render();
       page.openPreview(question(4));
       fixture.detectChanges();
 
-      const button = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.preview-actions button',
-        ),
-      ).find(button => button.textContent?.includes('Dar de baja'));
-      expect(button).toBeDefined();
-      button?.click();
+      pick('discard');
+
       expect(page.discarding()?.itemId).toBe(4);
       expect(deleteItem).not.toHaveBeenCalled();
+    });
+
+    it('titles the panel with the type of the question and its version', () => {
+      const page = render();
+      page.openPreview({ ...question(4), versionNumber: 3, totalVersions: 3 });
+      fixture.detectChanges();
+
+      const drawer = host().querySelector('[role="dialog"]')!;
+      expect(drawer.getAttribute('aria-label')).toBe(page.previewTypeLabel());
+      expect(page.previewTypeLabel()).not.toBe('');
+      expect(drawer.textContent).toContain('Versión 3');
+    });
+
+    describe('moving between the questions of the page', () => {
+      beforeEach(() => {
+        value.set(bankPage([question(4), question(5), question(6)]));
+      });
+
+      it('disables previous at the first question and next at the last', () => {
+        const page = render();
+        page.openPreview(question(4));
+        fixture.detectChanges();
+        expect(navButton('previous').disabled).toBe(true);
+        expect(navButton('next').disabled).toBe(false);
+        expect(host().querySelector('.preview-position')?.textContent).toContain('Pregunta 1 de 3');
+
+        page.openPreview(question(6));
+        fixture.detectChanges();
+        expect(navButton('previous').disabled).toBe(false);
+        expect(navButton('next').disabled).toBe(true);
+      });
+
+      it('changes the previewed question, reloads it and marks its row', () => {
+        const page = render();
+        page.openPreview(question(5));
+        fixture.detectChanges();
+
+        navButton('next').click();
+        fixture.detectChanges();
+        expect(page.previewing()?.itemId).toBe(6);
+        expect(page.markedId()).toBe(6);
+        expect(host().querySelector('.preview-position')?.textContent).toContain('Pregunta 3 de 3');
+
+        navButton('previous').click();
+        navButton('previous').click();
+        expect(page.previewing()?.itemId).toBe(4);
+      });
+
+      it('keeps the focus on a nav button when the clicked one reaches its edge', () => {
+        const page = render();
+        page.openPreview(question(5));
+        fixture.detectChanges();
+
+        page.stepPreview(1);
+        fixture.detectChanges();
+
+        expect(document.activeElement).toBe(navButton('previous'));
+      });
+
+      it('announces the position and the statement of the question it moves to', () => {
+        const page = render();
+        page.openPreview(question(4));
+        fixture.detectChanges();
+
+        navButton('next').click();
+        fixture.detectChanges();
+
+        const status = host().querySelector('.preview-position');
+        expect(status?.getAttribute('role')).toBe('status');
+        expect(status?.textContent).toContain('Pregunta 2 de 3');
+        expect(status?.textContent).toContain(question(5).statement);
+      });
+
+      it('lands focus on the enabled opposite button in a page of two questions', () => {
+        value.set(bankPage([question(4), question(5)]));
+        const page = render();
+        page.openPreview(question(4));
+        fixture.detectChanges();
+
+        navButton('next').click();
+        fixture.detectChanges();
+        expect(page.previewing()?.itemId).toBe(5);
+        expect(navButton('previous').disabled).toBe(false);
+        expect(document.activeElement).toBe(navButton('previous'));
+
+        navButton('previous').click();
+        fixture.detectChanges();
+        expect(page.previewing()?.itemId).toBe(4);
+        expect(navButton('next').disabled).toBe(false);
+        expect(document.activeElement).toBe(navButton('next'));
+      });
+
+      it('does not move past the page', () => {
+        const page = render();
+        page.openPreview(question(6));
+
+        page.stepPreview(1);
+
+        expect(page.previewing()?.itemId).toBe(6);
+      });
+
+      it('does not page the list with the arrow keys while the panel is open', () => {
+        value.set(bankPage([question(4), question(5)], 0, 30, 3));
+        const page = render();
+        page.openPreview(question(4));
+        fixture.detectChanges();
+
+        navButton('next').dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        );
+
+        expect(goToPage).not.toHaveBeenCalled();
+        expect(page.previewing()?.itemId).toBe(4);
+      });
     });
 
     it('a click on a row opens the panel instead of the editor', () => {
@@ -998,8 +1386,18 @@ describe('TheoryBankPageComponent', () => {
   });
 
   describe('HU110 - categories of the bank', () => {
-    const signals: ItemCategory = { id: 7, name: 'Angular moderno – signals', itemCount: 8 };
-    const subjects: ItemCategory = { id: 8, name: 'Angular moderno – subjects', itemCount: 1 };
+    const signals: ItemCategory = {
+      id: 7,
+      name: 'Angular moderno – signals',
+      itemCount: 8,
+      parentId: null,
+    };
+    const subjects: ItemCategory = {
+      id: 8,
+      name: 'Angular moderno – subjects',
+      itemCount: 1,
+      parentId: null,
+    };
 
     /** A 409 the way the interceptor hands it over. */
     const conflict = (detail: string): ApiError =>
@@ -1051,56 +1449,87 @@ describe('TheoryBankPageComponent', () => {
       expect(page.emptyTitle()).toBe('No hay preguntas con esta categoría');
     });
 
-    it('CA1 / Escenario 4 - a repeated name stays on the form and the drawer stays open', () => {
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('name: item.category.name_taken')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-      page.newCategoryName.set('signals');
+    describe('subcategories', () => {
+      const java: ItemCategory = { id: 1, name: 'Java', itemCount: 5, parentId: null };
+      const theory: ItemCategory = { id: 2, name: 'Teoría', itemCount: 2, parentId: 1 };
+      const other: ItemCategory = { id: 3, name: 'SQL', itemCount: 1, parentId: null };
 
-      page.createCategory('signals');
+      it('lists only the first-level categories in the filter, counting their subcategories', () => {
+        categories.set([other, theory, java]);
+        const page = render();
 
-      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
-      expect(page.managerOpen()).toBe(true);
-      expect(page.newCategoryName()).toBe('signals');
-    });
+        expect(page.categoryOptions().map(option => option.label)).toEqual([
+          'Todas',
+          'Sin categoría',
+          'Java (5)',
+          'SQL (1)',
+        ]);
+      });
 
-    it('CA1 - a created category empties the field and is announced', () => {
-      categoryStub.create.mockReturnValue(of({ id: 9, name: 'Signals', itemCount: 0 }));
-      const page = render();
-      page.newCategoryName.set('Signals');
+      it('shows a filter of subcategories once a category with some is chosen', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('1');
+        const page = render();
 
-      page.createCategory('Signals');
+        expect(page.selectedCategoryValue()).toBe('1');
+        expect(page.subcategoryOptions().map(option => option.label)).toEqual([
+          'Todas las subcategorías',
+          'Teoría (2)',
+        ]);
+        expect(page.selectedSubcategoryValue()).toBe('ALL');
+      });
 
-      expect(page.newCategoryName()).toBe('');
-      expect(page.categoryStatus()).toBe('Se creó la categoría Signals');
-    });
+      it('has no subcategory filter for a category without subcategories, or without a category', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('3');
+        expect(render().subcategoryOptions()).toEqual([]);
+        selectedCategory.set(undefined);
+        expect(render().subcategoryOptions()).toEqual([]);
+      });
 
-    it('CA1 - a rename closes its form and reloads the rows with the new name', () => {
-      categoryStub.rename.mockReturnValue(of({ ...signals, name: 'Señales' }));
-      const page = render();
-      page.renamingId.set(7);
+      it('filters by a subcategory keeping its parent chosen, and «Todas» goes back to the parent', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('2');
+        const page = render();
 
-      page.renameCategory({ id: 7, name: 'Señales' });
+        expect(page.selectedCategoryValue()).toBe('1');
+        expect(page.selectedSubcategoryValue()).toBe('2');
 
-      expect(categoryStub.rename).toHaveBeenCalledWith(7, 'Señales');
-      expect(page.renamingId()).toBeNull();
-      expect(reload).toHaveBeenCalled();
+        page.onSubcategoryChange('ALL');
+        expect(filterByCategory).toHaveBeenLastCalledWith('1');
+        page.onSubcategoryChange('2');
+        expect(filterByCategory).toHaveBeenLastCalledWith('2');
+      });
     });
 
     it('CA5 / Escenario 2 - deleting the filtered category goes back to every question', () => {
-      categoryStub.delete.mockReturnValue(of(undefined));
       selectedCategory.set('8');
       const page = render();
-      page.deleting.set(subjects);
 
-      page.deleteCategory();
+      page.onCategoryDeleted([8]);
 
-      expect(categoryStub.delete).toHaveBeenCalledWith(8);
       expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
-      expect(page.categoryStatus()).toContain('Sus preguntas siguen en el banco');
-      expect(page.deleting()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('a deleted category that is not the filtered one leaves the filter alone', () => {
+      selectedCategory.set('7');
+      const page = render();
+      filterByCategory.mockClear();
+
+      page.onCategoryDeleted([8]);
+
+      expect(filterByCategory).not.toHaveBeenCalled();
+    });
+
+    it('a filter by a subcategory goes back to every question when its category is deleted', () => {
+      selectedCategory.set('2');
+      const page = render();
+
+      page.onCategoryDeleted([1, 2]);
+
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
+      expect(reload).toHaveBeenCalled();
     });
 
     it('CA2 - the categories of a row are chosen from its action and saved without the editor', () => {
@@ -1135,19 +1564,6 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('pregunta #4');
     });
 
-    it('ERR-059 - a failed deletion is announced with our own copy, not the server text', () => {
-      categoryStub.delete.mockReturnValue(
-        throwError(() => conflict('id: item.category.still_in_use')),
-      );
-      const page = render();
-      page.deleting.set(subjects);
-
-      page.deleteCategory();
-
-      expect(page.categoryStatus()).toBe('No pudimos eliminar la categoría. Volvé a intentar.');
-      expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
-    });
-
     it('ERR-060 - a rejected assignment that names no category field falls back to our copy', () => {
       categories.set([signals, subjects]);
       const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
@@ -1180,32 +1596,6 @@ describe('TheoryBankPageComponent', () => {
 
       expect(page.assignError()).toBe('Una pregunta puede estar en hasta 20 categorías');
       expect(page.assignError()).not.toContain('item.category.too_many');
-    });
-
-    it('ERR-061 - a name refusal the catalog covers shows its own text, never the server one', () => {
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('name: item.category.name_taken')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
-      expect(page.createError()).not.toContain('item.category.name_taken');
-    });
-
-    it('ERR-061 - a name failure the catalog does not cover falls back to our copy', () => {
-      // The refusal names another field, so there is no specific text for the name to show.
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('statement: item.statement.required')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
     });
   });
 });

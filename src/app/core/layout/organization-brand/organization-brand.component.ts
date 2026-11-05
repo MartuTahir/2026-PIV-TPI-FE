@@ -25,7 +25,16 @@ import { TPipe } from '../../i18n';
       "
     >
       @if (logoUrl(); as logo) {
-        <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
+        <!-- width/height only give a provisional ratio, so the box is reserved before it loads. -->
+        <img
+          class="brand-logo"
+          [src]="logo"
+          alt=""
+          width="40"
+          height="40"
+          decoding="async"
+          (error)="onLogoError()"
+        />
       }
       @if (showText()) {
         <span class="brand-text" [class.has-logo]="logoUrl()">
@@ -51,10 +60,18 @@ export class OrganizationBrandComponent {
 
   /** The current logo to draw, or null when none is configured or it failed to load. */
   protected readonly logoUrl = computed(() => {
-    const logo = this.customBrand()
-      ? this.organizationLogoUrl()
-      : this.settings.settings().organizationLogo;
+    const logo = this.currentLogo();
     return logo && logo !== this.failedLogo() ? logo : null;
+  });
+
+  /** An organization's own logo wins; without one, the system-wide logo (SYS-07) applies. */
+  private readonly currentLogo = computed(() => {
+    const systemLogo = this.settings.settings().organizationLogo;
+    if (!this.customBrand()) return systemLogo;
+    // An empty string is "no logo of its own" too, so the system logo still applies.
+    const ownLogo = this.organizationLogoUrl()?.trim();
+    if (ownLogo) return ownLogo;
+    return systemLogo;
   });
 
   /** The name accompanies tenant logos; the system logo keeps its existing image-only treatment. */
@@ -65,8 +82,6 @@ export class OrganizationBrandComponent {
   );
 
   protected onLogoError(): void {
-    this.failedLogo.set(
-      this.customBrand() ? this.organizationLogoUrl() : this.settings.settings().organizationLogo,
-    );
+    this.failedLogo.set(this.currentLogo());
   }
 }

@@ -8,8 +8,11 @@ app-auth-card-head {
   text-align: center;
 }
 
+/* Fills the fixed height of the card, with the content centred under the title. */
 .form {
+  flex: 1;
   display: grid;
+  align-content: center;
   gap: var(--space-3);
   animation: step-in 0.28s var(--ease-out) both;
 }

@@ -1,0 +1,195 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { toStaffMovements, type BackendStaffMovement } from '../../data-access/staff-economy';
+import {
+  StaffMovementsTableComponent,
+  type StaffMovementRow,
+} from './staff-movements-table.component';
+
+const coins = (
+  id: string,
+  over: Partial<NonNullable<BackendStaffMovement['coins']>>,
+  requestedByRole: string | null = null,
+): BackendStaffMovement => ({
+  resource: 'COINS',
+  studentId: 's1',
+  coins: {
+    id,
+    amount: 150,
+    balanceAfter: 1180,
+    movementType: 'CHALLENGE_CREDIT',
+    sourceReferenceId: 'ATTEMPT-1',
+    description: 'internal 3cd62bbc',
+    createdDatetime: '2026-10-08T21:47:00Z',
+    reversionOfId: null,
+    reversedByEntryId: null,
+    ...over,
+  },
+  lives: null,
+  item: null,
+  requestedByRole,
+});
+
+const rows = (movements: BackendStaffMovement[]): StaffMovementRow[] =>
+  toStaffMovements(movements).map(movement => ({
+    ...movement,
+    student: 'Pérez, J.',
+    studentNumber: '45678',
+    title: 'Desafío resuelto',
+    sale: null,
+  }));
+
+describe('StaffMovementsTableComponent', () => {
+  let fixture: ComponentFixture<StaffMovementsTableComponent>;
+
+  async function render(movements: StaffMovementRow[]): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [StaffMovementsTableComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(StaffMovementsTableComponent);
+    fixture.componentRef.setInput('movements', movements);
+    fixture.componentRef.setInput('challengeTitles', new Map([['attempt-1', 'Práctico 3']]));
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const moreButtons = (host: HTMLElement): HTMLButtonElement[] =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>('button.more'));
+
+  async function open(host: HTMLElement, index: number): Promise<void> {
+    moreButtons(host)[index].click();
+    await fixture.whenStable();
+  }
+
+  it('shows who and what, with no action besides opening the detail', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    const text = host.textContent ?? '';
+    expect(text).toContain('Pérez, J.');
+    expect(text).toContain('(45678)');
+    expect(text).toContain('+150');
+    expect(host.querySelectorAll('tbody button').length).toBe(1);
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {
+    const [debit] = toStaffMovements([
+      coins('c1', { amount: -50, movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),
+    ]);
+    const itemRow: BackendStaffMovement = {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'o-1',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    };
+    // The item heads this row and the coins are its leg: the coins still go on top.
+    const [joined, single] = rows([itemRow, coins('c2', {})]);
+    const host = await render([
+      { ...joined, id: 'row-1', legs: [debit] },
+      { ...single, id: 'row-2' },
+    ]);
+    const lines = (id: string): string[] =>
+      Array.from(host.querySelectorAll(`tr:has([id="more-${id}"]) .amount-line`)).map(
+        line => line.textContent?.replace(/s+/g, ' ').trim() ?? '',
+      );
+    const joinedLines = lines('row-1');
+    expect(joinedLines.length).toBe(2);
+    expect(joinedLines[0]).toContain('−50');
+    expect(joinedLines[1]).toContain('+1');
+    const singleLines = lines('row-2');
+    expect(singleLines.length).toBe(1);
+    expect(singleLines[0]).toContain('+150');
+  });
+
+  it('shows the time of Argentina on a 24-hour clock, whatever the zone of the browser', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    expect(host.querySelector('.date')?.textContent?.trim()).toBe('08/10/2026 18:47');
+  });
+
+  it('never shows an id or the free text of a movement that is not a reversal', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    await open(host, 0);
+    const text = host.textContent ?? '';
+    expect(text).not.toContain('3cd62bbc');
+    expect(text).not.toContain('ATTEMPT-1');
+    expect(text).not.toContain('coins-c1');
+  });
+
+  it('opens one detail at a time, named by the button, with the challenge from Motor', async () => {
+    const host = await render(rows([coins('c1', {}), coins('c2', {})]));
+    const opened: (StaffMovementRow | null)[] = [];
+    fixture.componentInstance.opened.subscribe(row => opened.push(row));
+
+    await open(host, 0);
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('true');
+    const panel = moreButtons(host)[0].getAttribute('aria-controls') ?? '';
+    expect(host.querySelector(`[id="${panel}"]`)?.textContent).toContain('Práctico 3');
+
+    await open(host, 1);
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
+    expect(opened.map(row => row?.id)).toEqual(['coins-c1', 'coins-c2']);
+  });
+
+  it('keeps the detail open when the same movements arrive again', async () => {
+    const movements = rows([coins('c1', {}), coins('c2', {})]);
+    const host = await render(movements);
+    await open(host, 0);
+
+    fixture.componentRef.setInput(
+      'movements',
+      movements.map(movement => ({ ...movement, title: 'Escudo ×2' })),
+    );
+    await fixture.whenStable();
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('true');
+
+    fixture.componentRef.setInput('movements', rows([coins('c3', {})]));
+    await fixture.whenStable();
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('jumps from a reversal to its original when both are on the page', async () => {
+    const host = await render(
+      rows([
+        coins(
+          'r1',
+          {
+            movementType: 'COINS_REVERSAL',
+            amount: -150,
+            description: 'Entrega duplicada',
+            reversionOfId: 'c1',
+          },
+          'PROFESSOR',
+        ),
+        coins('c1', { reversedByEntryId: 'r1' }),
+      ]),
+    );
+    await open(host, 0);
+    expect(host.textContent).toContain('Entrega duplicada');
+
+    const link = Array.from(host.querySelectorAll<HTMLButtonElement>('.linked button'))[0];
+    link.click();
+    await fixture.whenStable();
+    expect(moreButtons(host)[1].getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps the text without the link when the other end is on another page', async () => {
+    const host = await render(rows([coins('c1', { reversedByEntryId: 'elsewhere' })]));
+    await open(host, 0);
+    expect(host.querySelector('.linked')).not.toBeNull();
+    expect(host.querySelector('.linked button')).toBeNull();
+  });
+});

@@ -2,14 +2,20 @@ import { Provider, computed, inject, signal } from '@angular/core';
 
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { StackBlockCode, TechnologyBlockCode } from './selection-compatibility';
 import {
   ExecutionFunction,
   SelectionResolution,
   TechnologyOption,
+  WebStackOption,
   isStandaloneLanguage,
   unavailableReasonOf,
 } from './technology-selection.models';
-import { SelectionState, TechnologySelectionStore } from './technology-selection.store';
+import {
+  SelectionState,
+  StackCatalogState,
+  TechnologySelectionStore,
+} from './technology-selection.store';
 
 /** A resolved answer for a selection, as the backend would give it; override what a spec drives. */
 export function resolvedSelection(
@@ -47,6 +53,7 @@ export class FakeTechnologySelectionStore {
   readonly challengeType = signal<string | undefined>(undefined);
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
   readonly dropped = signal<readonly string[]>([]);
+  readonly h2RemovedWithJava = signal(false);
   readonly droppedNames = computed(() =>
     this.dropped()
       .map(id => this.options().find(option => option.id === id)?.name ?? id)
@@ -58,6 +65,17 @@ export class FakeTechnologySelectionStore {
       .map(option => option.id),
   );
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
+  /** The halves the pick already fills; a spec drives it to check the control is drawn disabled. */
+  readonly functionBlocks = signal<readonly ExecutionFunction[]>([]);
+  readonly stackOptions = signal<readonly WebStackOption[]>([]);
+  readonly chosenStackId = signal<string | null>(null);
+  readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});
+  readonly technologyBlocks = signal<Readonly<Record<string, TechnologyBlockCode | null>>>({});
+  readonly stacksState = signal<StackCatalogState>('idle');
+  /** How many times a screen asked for the stack catalog. */
+  stackReads = 0;
+  /** How many times a screen asked for the stack catalog again after a failure. */
+  stackRetries = 0;
   readonly questions = computed(() => this.result()?.questions ?? []);
   readonly asksFunction = computed(() =>
     this.questions().some(question => question.id === 'execution_function'),
@@ -98,6 +116,18 @@ export class FakeTechnologySelectionStore {
 
   retry(): void {
     this.retries += 1;
+  }
+
+  openStacks(): void {
+    this.stackReads += 1;
+  }
+
+  retryStacks(): void {
+    this.stackRetries += 1;
+  }
+
+  chooseStack(id: string | null): void {
+    this.chosenStackId.set(id);
   }
 
   /** Makes the backend "answer" with a resolution for the current pick. */

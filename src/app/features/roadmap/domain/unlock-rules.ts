@@ -9,6 +9,7 @@ import type {
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import {
+  freeLivesOf,
   isEditableActivity,
   prerequisiteModeOf,
   sectionPath,
@@ -31,6 +32,16 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
     if (index >= 0) return editable.slice(0, index);
   }
   return [];
+}
+
+/** Names of everything a rule can require: nodes, units and zones, by id. */
+export function ruleElementNames(sections: readonly Section[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const section of withSubsections(sections)) {
+    names.set(section.id, section.name);
+    section.activities.forEach(activity => names.set(activity.id, activity.name));
+  }
+  return names;
 }
 
 /** Unit that owns the node, or undefined when no unit has it. */
@@ -190,8 +201,23 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
       };
     });
   const known = new Set(candidates.map(candidate => candidate.id));
+  // The legacy unit wizard is read-only for typed node rules, but still needs names for its summary.
+  const nodeNames = new Map(
+    all.flatMap(section => section.activities.map(node => [node.id, node.name] as const)),
+  );
+  const savedNodes = own.rule
+    ? ruleLeavesTyped(own.rule, 'section').filter(ref => ref.kind === 'node')
+    : [];
   return [
     ...candidates,
+    ...savedNodes
+      .filter(ref => !known.has(ref.id))
+      .map(ref => ({
+        id: ref.id,
+        name: nodeNames.get(ref.id) ?? ref.id,
+        blocked: true,
+        misplaced: false,
+      })),
     ...[...saved]
       .filter(id => id !== sectionId && !known.has(id))
       .map(id => ({
@@ -296,10 +322,13 @@ function nodeGateReason(
   const policy = activity.livesPolicy ?? 'STANDARD';
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
-  if (isChallenge && policy === 'RECOVERY' && progress.currentLives > 0) {
+  // Starting an attempt is decided with the lives the student can put in play: one held by an open
+  // attempt is still theirs, but it is already in play.
+  const freeLives = freeLivesOf(progress);
+  if (isChallenge && policy === 'RECOVERY' && freeLives > 0) {
     return 'lives_available';
   }
-  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && progress.currentLives <= 0) {
+  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && freeLives <= 0) {
     return 'no_lives';
   }
   // Without a saved tree, the edges (minus the boundary wiring) under the node's mode are its rule.
@@ -309,10 +338,28 @@ function nodeGateReason(
       prerequisiteModeOf(activity),
       prerequisitesOf(nodeConnectionsOf(roadmap), activity.id),
     );
-  if (missingRuleOf(rule, id => completed.has(id), progress.xpTotal) !== null) {
+  // A leaf may name a whole unit, which is met once the unit is complete.
+  const met = (id: string): boolean => {
+    const unit = unitsAndZones(roadmap.sections).find(section => section.id === id);
+    return completed.has(id) || (!!unit && unitComplete(unit, completed));
+  };
+  if (missingRuleOf(rule, met, progress.xpTotal) !== null) {
     return 'prerequisite_pending';
   }
   return null;
+}
+
+/**
+ * The first gate that keeps the student from entering a node right now, or null when it can be
+ * entered. Unlike {@link blockReasonOf} it does not invent a prerequisite reason, so a completed
+ * node that only fails the lives rule is reported as `no_lives` / `lives_available`.
+ */
+export function entryBlockReasonOf(
+  roadmap: Roadmap,
+  activity: Activity,
+  progress: Progress,
+): NodeBlockReason | null {
+  return nodeGateReason(roadmap, activity, progress, completedNodeIds(progress));
 }
 
 /**

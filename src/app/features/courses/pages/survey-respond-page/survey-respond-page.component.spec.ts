@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -42,12 +43,32 @@ function serviceDown(): ApiError {
   );
 }
 
+/** The evaluation form as the service hands it: a resource the spec answers by hand. */
+function formResource(): {
+  value: ReturnType<typeof signal<EvaluationFormResponse | undefined>>;
+  error: ReturnType<typeof signal<unknown>>;
+  isLoading: ReturnType<typeof signal<boolean>>;
+  reload: ReturnType<typeof vi.fn>;
+  hasValue: () => boolean;
+} {
+  const value = signal<EvaluationFormResponse | undefined>(undefined);
+  const error = signal<unknown>(undefined);
+  return {
+    value,
+    error,
+    isLoading: signal(false),
+    reload: vi.fn(() => true),
+    hasValue: () => value() !== undefined && !error(),
+  };
+}
+
 describe('SurveyRespondPageComponent', () => {
   let component: SurveyRespondPageComponent;
   let fixture: ComponentFixture<SurveyRespondPageComponent>;
   let router: Router;
+  let form: ReturnType<typeof formResource>;
   let mockSurveysService: {
-    getSurveyForm: ReturnType<typeof vi.fn>;
+    surveyForm: ReturnType<typeof vi.fn>;
     submitResponses: ReturnType<typeof vi.fn>;
   };
   let mockToast: {
@@ -107,8 +128,10 @@ describe('SurveyRespondPageComponent', () => {
   };
 
   beforeEach(async (): Promise<void> => {
+    form = formResource();
+    form.value.set(sampleForm);
     mockSurveysService = {
-      getSurveyForm: vi.fn().mockReturnValue(of(sampleForm)),
+      surveyForm: vi.fn().mockReturnValue(form),
       submitResponses: vi.fn().mockReturnValue(of(undefined)),
     };
     mockToast = {
@@ -145,8 +168,9 @@ describe('SurveyRespondPageComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('loads the survey form on init', () => {
-    expect(mockSurveysService.getSurveyForm).toHaveBeenCalledWith('cohort-101');
+  it('loads the survey form of the cohort in the route', () => {
+    const cohortOf = mockSurveysService.surveyForm.mock.calls[0][0] as () => string | undefined;
+    expect(cohortOf()).toBe('cohort-101');
     expect(component.form()).toEqual(sampleForm);
     expect(component.loading()).toBe(false);
     expect(component.steps().length).toBe(2);
@@ -207,11 +231,40 @@ describe('SurveyRespondPageComponent', () => {
     });
     expect(mockToast.success).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    expect(component.canLeave()).toBe(true);
+  });
+
+  describe('leaving with answers not sent', () => {
+    it('lets the student leave a survey without answers at once', () => {
+      expect(component.canLeave()).toBe(true);
+      expect(component.leaving()).toBe(false);
+    });
+
+    it('asks first, and staying keeps the answers', async () => {
+      component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+
+      const answer = component.canLeave();
+      expect(component.leaving()).toBe(true);
+
+      component.answerLeave(false);
+
+      await expect(answer).resolves.toBe(false);
+      expect(component.leaving()).toBe(false);
+      expect(component.answers()['q-1']?.selectedOption).toBe('EXCELENTE');
+    });
+
+    it('leaves once the student confirms', async () => {
+      component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+
+      const answer = component.canLeave();
+      component.answerLeave(true);
+
+      await expect(answer).resolves.toBe(true);
+    });
   });
 
   it('displays error callout when form fails to load', () => {
-    mockSurveysService.getSurveyForm.mockReturnValue(throwError(() => new Error('Not found')));
-    component.loadForm();
+    form.error.set(new Error('Not found'));
     fixture.detectChanges();
 
     expect(component.loadError()).toBe(LOAD_FAILED);
@@ -219,9 +272,19 @@ describe('SurveyRespondPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(LOAD_FAILED);
   });
 
+  it('reads the form again from the retry button', () => {
+    form.error.set(new Error('Not found'));
+    fixture.detectChanges();
+
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
+
+    expect(form.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the shared status text, never the backend detail, when the form fails to load', () => {
-    mockSurveysService.getSurveyForm.mockReturnValue(throwError(() => serviceDown()));
-    component.loadForm();
+    form.error.set(serviceDown());
     fixture.detectChanges();
 
     expect(component.loadError()).toBe(SERVICE_DOWN);

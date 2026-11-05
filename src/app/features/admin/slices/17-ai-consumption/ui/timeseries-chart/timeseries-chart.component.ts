@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
-
-import { GenericButton, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  afterEveryRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 
 /** One figure of the detail of a period, already formatted and translated. */
 export interface TimeseriesBarDetail {
@@ -8,137 +16,175 @@ export interface TimeseriesBarDetail {
   readonly value: string;
 }
 
-/** One bar of the chart: a period with its cost and, on demand, its exact figures. */
+/** State of a period: how much of it the amount counts. Each one has its own color. */
+export type TimeseriesState = 'closed' | 'partial' | 'clipped' | 'upcoming';
+
+/** One column of the chart: a period with its cost and, on demand, its exact figures. */
 export interface TimeseriesBar {
-  /** Stable identity of the period (its start date), to remember which details are open. */
+  /** Stable identity of the period (its start date), to remember which one is selected. */
   readonly key: string;
   /** Period label, with "(parcial)" or "(recortado)" already appended when it is incomplete. */
   readonly label: string;
-  /** Cost as a number, only to size the bar; never shown. */
+  /** Period label as it goes under its column: short, with no state suffix. */
+  readonly shortLabel: string;
+  /** Cost as a number, only to size the column. */
   readonly value: number;
   /** Cost formatted for display, rounded to the cent. */
   readonly amount: string;
   /**
-   * The period does not count all its days: it is still running, or the range cuts it. It is told
-   * apart by the label and the italics, the tone only repeats it.
+   * The period does not count all its days: it is still running, or the range cuts it. The tone
+   * of the column and the legend say it; the label of the period says it in words.
    */
   readonly isIncomplete: boolean;
-  /** Exact figures of the period, shown under its row when the admin asks for them. */
+  /** Its state, which picks the color of its column. */
+  readonly state: TimeseriesState;
+  /** Exact figures of the period, shown under the chart when the admin picks its column. */
   readonly details: readonly TimeseriesBarDetail[];
 }
 
-/** One entry of the legend: a state of the periods, its color and what it means. */
+/** One entry of the legend: a state of the periods and its color. */
 export interface TimeseriesLegendItem {
-  /** Stable identity of the state, e.g. `closed` or `clipped`. */
+  /** Stable identity of the state: also the one that picks its color. */
   readonly key: string;
   /** Name of the state, the same word the label of a period carries, e.g. "Recortado". */
   readonly label: string;
-  /** What the state means for the amount of the period. */
+  /** What the state means for the amount of the period; the page puts it in its help. */
   readonly description: string;
   /** Drawn with the tone of an incomplete period (gold) instead of the closed one. */
   readonly isIncomplete: boolean;
 }
 
+/** Free space kept under the chart, so it never touches the edge of the window. */
+const BOTTOM_GAP = 40;
+/** The columns never get shorter than this, whatever the window. */
+const MIN_TRACK = 64;
+const MAX_TRACK = 360;
+
 /** Counter that makes the ids of each chart instance unique. */
 let nextChartId = 0;
 
-// Rows on purpose, not GenericChart: its bars draw every label and value at a fixed size in a
-// 300×160 viewBox, so they overlap from about eight bars on (weeks over three months, any range of
-// days), and its accessible name reads every point in one go. One row per period composed with
-// GenericProgress scales to any number of periods, reads as "label, amount" one row at a time and
-// carries its own detail, so the team kept it as the design of this screen (ui-kit#84, where the
-// kit takes the "summary only, detail by the consumer" option for many columns).
-// GenericDisclosure is not used per row: it draws a card with an h2 per item.
 /**
- * Horizontal bar chart of the cost per period: one row per period with its label, a bar sized
- * against `scale` and the amount rounded to the cent. Each row has its own "Ver detalle" that opens
- * the exact figures (dates, cost, calls, tokens, status) right under it, inline, so the screen shows
- * one summary and the detail only of the periods the admin wants (overlays-and-disclosure skill).
- * The heading lives in the page and names the list through `labelledBy`. The bars are hidden from
- * screen readers: each row already reads as "label, amount", and the detail follows its button.
- * Above the bars, the legend names each color and what the state means (WCAG 1.4.1): the color only
- * repeats the word the label of the period already carries.
+ * Column chart of the cost per period: time runs from left to right, so the oldest period is on
+ * the left and the newest on the right, as in any evolution chart. Each column is as tall as its
+ * cost against `scale`, with the amount over it and the period under it. Picking a column (a real
+ * button, reachable with the keyboard) opens the exact figures of that period under the chart, one
+ * at a time. Incomplete periods are gold; the legend names the colors, and the page explains what
+ * each state means in its help. The heading lives in the page and names the chart through
+ * `labelledBy`; every column reads as "period, amount".
+ *
+ * Built by hand on purpose, not with GenericChart: its bars draw every label and value at a fixed
+ * size in a 300×160 viewBox, so they overlap from about eight bars on, and its accessible name
+ * reads every point in one go (ui-kit#84).
  */
 @Component({
   selector: 'app-timeseries-chart',
   standalone: true,
-  imports: [GenericButton, GenericProgress],
   template: `
     <div class="chart">
-      @if (note()) {
-        <p class="note">{{ note() }}</p>
-      }
       @if (legend().length) {
         <ul class="legend" role="list" [attr.aria-label]="legendLabel() || null">
           @for (item of legend(); track item.key) {
             <li class="legend-item">
-              <!-- Same fill tokens GenericProgress paints the bars with; the text carries the meaning. -->
               <span
                 class="legend-swatch"
-                [class.is-incomplete]="item.isIncomplete"
+                [class]="'legend-swatch tone-' + item.key"
                 aria-hidden="true"
               ></span>
-              <span class="legend-text">
-                <span class="legend-term">{{ item.label }}</span>
-                {{ item.description }}
-              </span>
+              {{ item.label }}
             </li>
           }
         </ul>
       }
       <!-- role="list": Safari/VoiceOver drops the list semantics of a list without bullets. -->
-      <ul class="bars" role="list" [attr.aria-labelledby]="labelledBy() || null">
+      <ul class="cols" role="list" [attr.aria-labelledby]="labelledBy() || null">
         @for (bar of bars(); track bar.key) {
-          @let isOpen = openKeys().has(bar.key);
-          <li class="bar-row" [class.is-incomplete]="bar.isIncomplete" [class.is-open]="isOpen">
-            <span class="bar-label">{{ bar.label }}</span>
-            <generic-progress
-              class="bar-track"
-              aria-hidden="true"
-              size="sm"
-              [value]="bar.value"
-              [max]="max()"
-              [tone]="bar.isIncomplete ? 'gold' : 'primary'"
-            />
-            <span class="bar-amount">{{ bar.amount }}</span>
-            <generic-button
-              class="bar-toggle"
-              variant="quiet"
-              size="sm"
-              [ariaLabel]="(isOpen ? hideDetailLabel() : showDetailLabel()) + ' ' + bar.label"
-              [ariaExpanded]="isOpen"
-              [ariaControls]="isOpen ? detailId(bar.key) : null"
+          @let isOpen = selectedKey() === bar.key;
+          <li
+            class="col"
+            [class]="'col tone-' + bar.state"
+            [class.is-incomplete]="bar.isIncomplete"
+            [class.is-selected]="isOpen"
+          >
+            <!-- ui-kit#84: custom column trigger; GenericChart bars cannot select a period. -->
+            <button
+              type="button"
+              class="col-button"
+              [attr.aria-label]="bar.label + ', ' + bar.amount"
+              [attr.aria-pressed]="isOpen"
+              [attr.aria-controls]="isOpen ? detailId() : null"
               (click)="toggle(bar.key)"
             >
-              {{ isOpen ? hideDetailLabel() : showDetailLabel() }}
-            </generic-button>
-            @if (isOpen) {
-              <dl class="bar-detail" [id]="detailId(bar.key)">
-                @for (detail of bar.details; track detail.term) {
-                  <div class="detail-item">
-                    <dt>{{ detail.term }}</dt>
-                    <dd>{{ detail.value }}</dd>
-                  </div>
-                }
-              </dl>
-            }
+              <span class="col-amount">{{ bar.amount }}</span>
+              <span class="col-track" aria-hidden="true">
+                <span class="col-bar" [style.block-size.%]="percent(bar)"></span>
+              </span>
+              <span class="col-label">{{ bar.shortLabel }}</span>
+            </button>
           </li>
         }
       </ul>
+      <!-- The figures have their place reserved: opening them never moves the chart. -->
+      <div class="detail-slot">
+        @if (selected(); as bar) {
+          <section class="detail" [id]="detailId()" [attr.aria-label]="bar.label">
+            <h3 class="detail-title">{{ bar.label }}</h3>
+            <dl class="detail-list">
+              @for (detail of bar.details; track detail.term) {
+                <div class="detail-item">
+                  <dt>{{ detail.term }}</dt>
+                  <dd>{{ detail.value }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+      </div>
     </div>
   `,
   styleUrl: './timeseries-chart.component.css',
+  host: {
+    '[style.--track-height.px]': 'trackHeight()',
+    '(window:resize)': 'onWindowResize()',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesChartComponent {
-  /** One bar per period on screen, in the order the server sent them. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /**
+   * Height of the columns, in px: what is left of the window under the chart once its labels and
+   * the reserved room for the figures are counted, so the chart always fills the screen and never
+   * scrolls it. `null` (not measured yet) leaves the CSS default.
+   */
+  protected readonly trackHeight = signal<number | null>(null);
+
+  constructor() {
+    // After every render, so the columns follow the periods that come in (another page, filters).
+    afterEveryRender(() => this.fitToWindow());
+  }
+
+  /** The window changed size: the columns take the new room. */
+  protected onWindowResize(): void {
+    this.fitToWindow();
+  }
+
+  private fitToWindow(): void {
+    const track = this.host.nativeElement.querySelector<HTMLElement>('.col-track');
+    if (!track || !window.innerHeight) {
+      return;
+    }
+    const { top, height } = track.getBoundingClientRect();
+    // What sits from the top of the columns to the end of the chart that is not column.
+    const rest = this.host.nativeElement.getBoundingClientRect().bottom - top - height;
+    const free = window.innerHeight - BOTTOM_GAP - top - rest;
+    this.trackHeight.set(Math.round(Math.min(MAX_TRACK, Math.max(MIN_TRACK, free))));
+  }
+
+  /** One column per period on screen, oldest first. */
   readonly bars = input.required<TimeseriesBar[]>();
 
   /** Id of the heading that names the chart, e.g. the page's "Costo por semana". */
   readonly labelledBy = input('');
-
-  /** Text above the bars: how to read them. */
-  readonly note = input('');
 
   /** States of the periods in the data, with their color; empty draws no legend. */
   readonly legend = input<readonly TimeseriesLegendItem[]>([]);
@@ -146,51 +192,44 @@ export class TimeseriesChartComponent {
   /** Accessible name of the legend, e.g. "Referencias del gráfico". */
   readonly legendLabel = input('');
 
-  /** Label of the button that opens the detail of a period, e.g. "Ver detalle". */
-  readonly showDetailLabel = input('');
-
-  /** Label of the same button while the detail is open, e.g. "Ocultar detalle". */
-  readonly hideDetailLabel = input('');
-
   /**
-   * Value of a full bar. A paged chart passes the most expensive period of the whole range, so a
-   * bar keeps its length from page to page; by default it is the longest bar shown.
+   * Value of a full column. A paged chart passes the most expensive period of the whole range, so
+   * a column keeps its height from page to page; by default it is the tallest column shown.
    */
   readonly scale = input<number | undefined>(undefined);
 
-  /**
-   * Periods whose detail is open. They all close when other periods come in (another page or other
-   * filters); a new language or a reformatted amount keeps them open.
-   */
-  protected readonly openKeys = linkedSignal<string, ReadonlySet<string>>({
+  /** Period whose figures are open; it closes when other periods come in (another page or filters). */
+  protected readonly selectedKey = linkedSignal<string, string | null>({
     source: () =>
       this.bars()
         .map(bar => bar.key)
         .join('|'),
-    computation: () => new Set<string>(),
+    computation: () => null,
   });
 
-  /** Value of a full bar. Never zero, so every bar has a valid scale. */
+  protected readonly selected = computed(
+    () => this.bars().find(bar => bar.key === this.selectedKey()) ?? null,
+  );
+
+  /** Value of a full column. Never zero, so every column has a valid scale. */
   protected readonly max = computed(
     () => (this.scale() ?? Math.max(0, ...this.bars().map(bar => bar.value))) || 1,
   );
 
-  /** Prefix of the ids of the details, unique per chart so two charts on a page do not clash. */
+  /** Id of the open figures, for the `aria-controls` of the column; unique per chart. */
   private readonly idPrefix = `timeseries-detail-${++nextChartId}`;
 
-  /** Id of the detail of a period, for the `aria-controls` of its button. */
-  protected detailId(key: string): string {
-    return `${this.idPrefix}-${key}`;
+  protected detailId(): string {
+    return this.idPrefix;
   }
 
-  /** Opens or closes the detail of one period; the others stay as they are. */
+  /** Height of a column as a share of the chart, 0 to 100. */
+  protected percent(bar: TimeseriesBar): number {
+    return Math.min(100, (bar.value / this.max()) * 100);
+  }
+
+  /** Picks a period, or closes it when it is the one already open. */
   protected toggle(key: string): void {
-    this.openKeys.update(keys => {
-      const next = new Set(keys);
-      if (!next.delete(key)) {
-        next.add(key);
-      }
-      return next;
-    });
+    this.selectedKey.update(current => (current === key ? null : key));
   }
 }

@@ -3,6 +3,7 @@ export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMI
 export type ParameterOrigin = 'DECLARED' | 'MANUAL';
 export type ParameterReadiness = 'READY' | 'PLANNED';
 export type ParameterScope = 'PLATFORM' | 'ORGANIZATION';
+export type ParameterClassification = 'COURSE' | 'SYSTEM';
 
 /**
  * A global parameter as returned by `GET /api/backoffice/parameters`
@@ -19,6 +20,7 @@ export interface GlobalParameter {
   valueType?: string;
   consumers?: string[];
   category?: ParameterCategory;
+  parameterType?: ParameterClassification;
   updatedAt?: string;
   sourceTeam?: string;
   dynamic?: boolean;
@@ -27,6 +29,35 @@ export interface GlobalParameter {
   scope?: ParameterScope;
   drift?: boolean;
   ownerMicroservice?: string;
+}
+
+/** Known system parameter keys from migration seeds (V35). */
+export const SEEDED_SYSTEM_KEYS = new Set<string>([
+  'PAR-06',
+  'PAR-07',
+  'PAR-10',
+  'PAR-11',
+  'PAR-14',
+  'PAR-15',
+  'PAR-16',
+  'PAR-17',
+  'PAR-18',
+  'PAR-22',
+  'PAR-23',
+  'PAR-24',
+  'PAR-26',
+  'PAR-27',
+]);
+
+/**
+ * Determines whether a parameter is classified as SYSTEM.
+ * Defaults to checking `parameterType === 'SYSTEM'` or the seeded system keys set.
+ */
+export function isSystemParameter(param: Pick<GlobalParameter, 'key' | 'parameterType'>): boolean {
+  if (param.parameterType) {
+    return param.parameterType === 'SYSTEM';
+  }
+  return SEEDED_SYSTEM_KEYS.has(param.key);
 }
 
 /**
@@ -46,11 +77,14 @@ export function isDynamicParameterKey(key: string | null | undefined): boolean {
 }
 
 /**
- * Parameters edited in the system settings screen (`/admin/settings`) instead of the catalog, so
- * the catalog does not list them twice: PAR-26, institutional email domains, and PAR-27, the
- * maximum of trusted devices per user.
+ * Parameters the catalog does not list because the system settings screen (`/admin/settings`)
+ * covers them: PAR-26, institutional email domains.
+ *
+ * PAR-27 stays in the catalog: it is the platform default of the maximum of trusted devices, and
+ * the settings screen now edits the organization's own value in Users instead. The catalog is
+ * where anyone who reads the parameters sees that default, read-only outside a platform session.
  */
-export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26', 'PAR-27'];
+export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26'];
 
 /**
  * External parameters not seeded by Backoffice, shown with default references
@@ -65,6 +99,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'COURSE',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -75,6 +110,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -85,6 +121,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -96,6 +133,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'COURSE',
     sourceTeam: 'Tema 08 (Banco)',
   },
   {
@@ -106,6 +144,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'SECURITY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 01 (Usuarios)',
   },
 ];

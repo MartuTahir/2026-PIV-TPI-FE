@@ -11,7 +11,7 @@
   <generic-card padding="md" class="preview-card">
     <div class="card-inner">
       <div class="chest-art-wrap" aria-hidden="true">
-        <generic-item-icon kind="chest" [size]="80" />
+        <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="80" />
       </div>
 
       <div class="chest-details">
@@ -65,6 +65,24 @@
             </span>
           }
         </div>
+
+        @if (averageView(); as average) {
+          <p class="preview-average">
+            <span class="average-label">
+              {{ 'marketplace.chests.manage.detail.groups.averageLabel' | t }}
+            </span>
+            <span class="tpi-num average-value">
+              <generic-item-icon kind="coin" [size]="16" />
+              {{ average.value }}
+            </span>
+            <span class="average-detail">{{ average.ofPrice }}</span>
+            @if (average.abovePrice) {
+              <generic-badge size="sm" tone="gold">
+                {{ 'marketplace.chests.manage.detail.groups.abovePrice' | t }}
+              </generic-badge>
+            }
+          </p>
+        }
       </div>
     </div>
   </generic-card>
@@ -97,6 +115,9 @@
             <generic-badge size="sm" appearance="soft" [tone]="rarityTone(item.rarity)">
               {{ rarityLabel(item) }}
             </generic-badge>
+            @if (probabilityOf(item); as probability) {
+              <span class="tpi-num prize-probability">{{ probability }}</span>
+            }
             @if (canRemove()) {
               <generic-button
                 class="prize-remove"

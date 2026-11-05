@@ -13,6 +13,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeIcons } from '../../data-access/chest-prize-icons';
 import {
   ChestAction,
@@ -20,7 +21,7 @@ import {
   chestActionItems,
 } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
-import { chestWarningCountText } from '../../data-access/chest-warning.text';
+import { chestWarningCount, chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
@@ -56,7 +57,7 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
   template: `
     <article class="chest-row" [attr.data-status]="chest().status">
       <div class="art">
-        <generic-item-icon kind="chest" [size]="36" />
+        <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="36" />
       </div>
 
       <div class="main">
@@ -166,6 +167,8 @@ export class ChestManageRowComponent {
   readonly deactivate = output<ChestResponse>();
   readonly reactivate = output<ChestResponse>();
 
+  protected readonly icon = computed(() => chestIconOf(this.chest()));
+
   protected readonly actions = computed(() => {
     this.i18n.lang();
     return chestActionItems(this.i18n, this.chest(), this.readOnly(), this.running());
@@ -192,7 +195,7 @@ export class ChestManageRowComponent {
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
 
-  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
+  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes, this.i18n));
 
   protected readonly prizesCountLabel = computed(() =>
     chestPrizeCountText(this.chest().prizes.length, this.i18n),
@@ -211,6 +214,6 @@ export class ChestManageRowComponent {
   });
 
   protected readonly warningCountLabel = computed(() =>
-    chestWarningCountText(this.chest().warnings.length, this.i18n),
+    chestWarningCountText(chestWarningCount(this.chest().warnings), this.i18n),
   );
 }

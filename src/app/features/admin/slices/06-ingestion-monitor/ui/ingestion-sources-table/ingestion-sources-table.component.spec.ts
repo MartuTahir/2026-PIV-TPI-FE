@@ -68,7 +68,35 @@ describe('IngestionSourcesTableComponent', () => {
     const disabled = fixture.componentInstance.views().find(view => view.sourceTeam === 'T07');
     expect(disabled?.status).toBe('Apagada');
     expect(disabled?.statusDetail).toBe('La recepción de eventos de esta fuente está apagada.');
-    expect(disabled?.lastEvent).toBe('Nunca envió eventos');
+    expect(disabled?.lastEventLabel).toBe('Nunca envió eventos');
+  });
+
+  it('headerArrow_sortsEverySourceBeforeCuttingThePage', async () => {
+    // GIVEN: one source per page
+    await createFixture();
+    fixture.componentInstance.pageSize.set(1);
+
+    // WHEN: the arrow of "Último evento", oldest first (never published goes first)
+    (
+      fixture.componentInstance as unknown as {
+        setSort: (event: { key: string; direction: 'asc' | 'desc' }) => void;
+      }
+    ).setSort({ key: 'lastEvent', direction: 'asc' });
+    fixture.detectChanges();
+
+    // THEN: the first page holds the first of the whole list, not of a page
+    expect(fixture.componentInstance.pageViews().map(view => view.sourceTeam)).toEqual(['T07']);
+    expect(fixture.componentInstance.columns().every(column => column.sortable)).toBe(true);
+  });
+
+  it('pager_offersTheRowsPerPage', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN
+    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
+    expect(pager?.querySelector('select')?.getAttribute('aria-label')).toBe('Filas por página');
+    expect(pager?.textContent).toContain('3');
   });
 
   it('actions_areBothInsideTheRowMenu', async () => {

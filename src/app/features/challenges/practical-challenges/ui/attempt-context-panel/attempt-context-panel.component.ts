@@ -8,6 +8,8 @@ import {
   PROGRAMMING_LANGUAGE_LABELS,
   ProgrammingLanguage,
 } from '../../data-access/practical-challenges.models';
+import { AttemptMandatoryCondition } from '../../data-access/practical-challenges.models';
+import { AttemptRequirementNoticeComponent } from '../attempt-requirement-notice/attempt-requirement-notice.component';
 import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 
 /**
@@ -18,11 +20,18 @@ import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.comp
  */
 @Component({
   selector: 'app-attempt-context-panel',
-  imports: [MarkdownViewerComponent, TPipe],
+  imports: [AttemptRequirementNoticeComponent, MarkdownViewerComponent, TPipe],
   template: `
     <section class="context-panel">
       <h2 class="context-panel__title">{{ 'practicalLabels.contextTitle' | t }}</h2>
       <app-markdown-viewer class="context-panel__statement" [source]="statement()" />
+
+      @if (mandatoryCondition(); as condition) {
+        <app-attempt-requirement-notice
+          [kind]="condition.kind"
+          [keepsPassingTests]="keepsPassingTests()"
+        />
+      }
 
       <dl class="context-panel__meta">
         <div class="context-panel__item">
@@ -136,6 +145,21 @@ export class AttemptContextPanelComponent {
    * challenge repository references stay hidden from the student.
    */
   readonly resources = input<readonly string[]>([]);
+
+  /**
+   * The mandatory condition the attempt was pinned to when it started, so the student reads the requirement that
+   * will really be applied. Absent for every other type.
+   */
+  readonly mandatoryCondition = input<AttemptMandatoryCondition | null>(null);
+
+  /**
+   * Whether the tests that already passed must keep passing. A bug-fixing attempt without a pinned rule version
+   * follows the historical rule and is only asked to fix the failing tests.
+   */
+  readonly keepsPassingTests = computed(() => {
+    const condition = this.mandatoryCondition();
+    return condition?.kind !== 'BUG_FIXING' || (condition.ruleVersion ?? 0) >= 1;
+  });
 
   /**
    * Human-readable label for the modality.

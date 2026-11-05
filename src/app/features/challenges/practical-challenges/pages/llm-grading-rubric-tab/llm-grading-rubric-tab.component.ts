@@ -18,6 +18,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericInput,
   GenericSkeleton,
   GenericTextarea,
@@ -68,6 +69,7 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericInput,
     GenericSkeleton,
     GenericTextarea,
@@ -186,7 +188,7 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                         variant="quiet"
                         size="sm"
                         [disabled]="saving()"
-                        (click)="removeCriterion(index)"
+                        (click)="askRemoveCriterion(index)"
                       >
                         {{ 'llmGradingRubric.criteria.remove' | t }}
                       </generic-button>
@@ -269,7 +271,7 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                         variant="quiet"
                         size="sm"
                         [disabled]="saving()"
-                        (click)="removeSection(index)"
+                        (click)="askRemoveSection(index)"
                       >
                         {{ 'llmGradingRubric.sections.remove' | t }}
                       </generic-button>
@@ -299,7 +301,7 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                   <generic-button
                     variant="ghost"
                     [disabled]="saving() || pendingChanges() === 0"
-                    (click)="reset()"
+                    (click)="askDiscard()"
                   >
                     {{ 'llmGradingRubric.discard' | t }}
                   </generic-button>
@@ -312,6 +314,16 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
           }
         </div>
       </div>
+      <generic-confirm-modal
+        destructive
+        [open]="pending() !== null"
+        [title]="'llmGradingRubric.confirm.' + pendingKind() + '.title' | t"
+        [message]="'llmGradingRubric.confirm.' + pendingKind() + '.message' | t"
+        [confirmLabel]="'llmGradingRubric.confirm.' + pendingKind() + '.confirm' | t"
+        [cancelLabel]="'common.actions.cancel' | t"
+        (confirmed)="confirmPending()"
+        (cancelled)="cancelPending()"
+      />
     </section>
   `,
   styleUrl: './llm-grading-rubric-tab.component.css',
@@ -500,6 +512,43 @@ export class LlmGradingRubricTabComponent {
     const draft = this.draft();
     if (!draft || this.saving()) return;
     this.patch({ criteria: adjustLlmWeights(draft.criteria) });
+  }
+
+  /** What waits for the teacher's yes: dropping the changes, a criterion or a section. */
+  readonly pending = signal<
+    | { kind: 'discard' }
+    | { kind: 'criterion'; index: number }
+    | { kind: 'section'; index: number }
+    | null
+  >(null);
+  protected readonly pendingKind = computed(() => this.pending()?.kind ?? 'discard');
+
+  askDiscard(): void {
+    if (this.saving() || this.pendingChanges() === 0) return;
+    this.pending.set({ kind: 'discard' });
+  }
+
+  askRemoveCriterion(index: number): void {
+    if (this.saving() || !this.draft()) return;
+    this.pending.set({ kind: 'criterion', index });
+  }
+
+  askRemoveSection(index: number): void {
+    if (this.saving() || !this.draft()) return;
+    this.pending.set({ kind: 'section', index });
+  }
+
+  cancelPending(): void {
+    this.pending.set(null);
+  }
+
+  confirmPending(): void {
+    const action = this.pending();
+    this.pending.set(null);
+    if (!action) return;
+    if (action.kind === 'discard') this.reset();
+    else if (action.kind === 'criterion') this.removeCriterion(action.index);
+    else this.removeSection(action.index);
   }
 
   /** Removes a criterion; if it was the open one, its nearest neighbour opens and takes the focus. */

@@ -230,6 +230,29 @@ describe('ReportExportTracker', () => {
       expect(tracker.error()).not.toContain('Backend technical detail');
     });
 
+    it('says there is nothing to export before any file exists, for a course report', () => {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.error(backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA'));
+
+      expect(tracker.error()).toBe(
+        'No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.',
+      );
+      expect(tracker.submitting()).toBe(false);
+      expect(tracker.jobs()).toEqual([]);
+      expect(api.download).not.toHaveBeenCalled();
+      expect(saveBlob).not.toHaveBeenCalled();
+    });
+
+    it('says there is nothing to export for a report to run too', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA'));
+
+      expect(tracker.error()).toBe(
+        'No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.',
+      );
+      expect(tracker.jobs()).toEqual([]);
+    });
+
     it('does not read the code of a refusal of the other reports', () => {
       tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
       requestSubject.error(backofficeError(422, 'BACKOFFICE_REPORT_PERIOD_TOO_LONG'));

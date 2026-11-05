@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import {
   GenericBadge,
   GenericButton,
@@ -27,7 +28,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { LocalDateTimePipe } from '../../../../core/format';
+import { LocalDateTimePipe, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   Challenge,
@@ -41,7 +42,6 @@ import { poolBadgeOf } from '../../practical-challenges/data-access/challenge-po
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
-  CHALLENGE_DESCRIPTION_MAX,
   canManageChallenge,
   challengeStatusTone,
   dueDateProblem,
@@ -90,6 +90,7 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 })
 export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly challenge = input.required<Challenge>();
   /** Pool rows of the challenge, base included; undefined when the list has no row for it. */
@@ -138,7 +139,7 @@ export class ChallengeSidePanelComponent {
   readonly saveError = input<string | null>(null);
   readonly save = output<UpdateChallengeRequest>();
 
-  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly title = signal('');
   readonly description = signal('');
   /** Backoffice experience by difficulty (PAR-01), so the settings can show experience in points. */
@@ -205,8 +206,8 @@ export class ChallengeSidePanelComponent {
   });
 
   readonly descriptionError = computed(() =>
-    this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
-      ? this.i18n.t('challengeForm.validation.descriptionTooLong')
+    this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH
+      ? this.i18n.t('challengeCreate.ui.validation.descriptionHtmlTooLong')
       : '',
   );
 
@@ -373,12 +374,12 @@ export class ChallengeSidePanelComponent {
     );
   }
 
-  formatDate(value: string | null | undefined): string {
+  dateTimeLabel(value: string | null | undefined): string {
     return formatChallengeDate(
       value,
       this.i18n.t('teacherCatalog.unavailableDate'),
       this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.lang(),
+      this.regionalFormat,
     );
   }
 }

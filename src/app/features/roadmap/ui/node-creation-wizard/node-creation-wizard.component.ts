@@ -1,10 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   ChangeDetectionStrategy,
   computed,
   effect,
   inject,
+  Injector,
   input,
   OnInit,
   output,
@@ -16,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericInput,
   GenericListItem,
   GenericRadioList,
@@ -208,6 +211,7 @@ const NODE_NAME_MIN = 2;
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericInput,
     GenericListItem,
     GenericRadioList,
@@ -229,7 +233,8 @@ const NODE_NAME_MIN = 2;
         size="lg"
         [title]="'nodeWizard.title' | t"
         [subtitle]="'nodeWizard.subtitle' | t"
-        (closed)="cancelled.emit()"
+        [confirmClose]="true"
+        (closeRequested)="requestCancel()"
       >
         <ng-container [ngTemplateOutlet]="wizardContent" />
       </generic-drawer>
@@ -245,7 +250,7 @@ const NODE_NAME_MIN = 2;
             type="button"
             size="sm"
             [attr.aria-label]="'common.actions.close' | t"
-            (click)="cancelled.emit()"
+            (click)="requestCancel()"
           >
             <generic-icon name="close" />
           </button>
@@ -475,7 +480,8 @@ const NODE_NAME_MIN = 2;
         [initialIsMandatory]="initialDraft()?.isMandatory ?? true"
         [initialLivesPolicy]="initialDraft()?.livesPolicy ?? 'STANDARD'"
         [initialAvailable]="initialDraft()?.available ?? true"
-        [initialUsesAi]="initialDraft()?.usesAi ?? false"
+        [initialUsesAi]="initialDraft()?.usesAi ?? null"
+        [initialAiRoles]="initialDraft()?.aiRoles"
         [initialAvailableFrom]="localDateTimeToIso(initialDraft()?.availableFromField ?? '')"
         [initialAvailableUntil]="localDateTimeToIso(initialDraft()?.availableUntilField ?? '')"
         [initialAllowedRetries]="countOf(initialDraft()?.allowedRetriesField ?? '') ?? undefined"
@@ -505,6 +511,17 @@ const NODE_NAME_MIN = 2;
         (resourceUploaded)="retryMaterials.emit()"
       />
     </ng-template>
+
+    <generic-confirm-modal
+      [destructive]="true"
+      [open]="discardConfirmationOpen()"
+      [title]="'nodeWizard.discard.title' | t"
+      [message]="'nodeWizard.discard.message' | t"
+      [confirmLabel]="'nodeWizard.discard.confirm' | t"
+      [cancelLabel]="'nodeWizard.discard.cancel' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmationOpen.set(false)"
+    />
   `,
   styleUrl: './node-creation-wizard.component.css',
 })
@@ -666,7 +683,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.difficulty.set(toNodeDifficulty(draft.difficulty));
     this.isMandatory.set(draft.isMandatory);
     this.livesPolicy.set(draft.livesPolicy === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
-    this.usesAi.set(draft.usesAi);
+    this.usesAi.set(draft.usesAi ?? null);
     this.available.set(draft.available);
     this.availableFromField.set(draft.availableFromField);
     this.availableUntilField.set(draft.availableUntilField);
@@ -776,8 +793,12 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isMandatory = signal(true);
   /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
   readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
-  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
-  readonly usesAi = signal(false);
+  /**
+   * Whether the new node uses the platform AI: `null` is the untouched default and means the node
+   * sets no override, so the challenge's own setting decides. `create()` forces `null` while the
+   * course has the AI disabled, so such a course cannot pin the node off for good.
+   */
+  readonly usesAi = signal<boolean | null>(null);
   /**
    * Availability window and challenge limits, as the node editor asks them (T-41.2). A new node is
    * available from today; emptying the field leaves it without a start bound.
@@ -930,7 +951,8 @@ export class NodeCreationWizardComponent implements OnInit {
       difficulty: result.difficulty ?? 'MEDIUM',
       isMandatory: result.isMandatory ?? true,
       livesPolicy: result.livesPolicy ?? 'STANDARD',
-      usesAi: result.usesAi ?? false,
+      usesAi: result.usesAi ?? null,
+      aiRoles: result.aiRoles,
       available: result.available ?? true,
       availableFromField: isoToLocalDateTime(result.availableFrom),
       availableUntilField: isoToLocalDateTime(result.availableUntil),
@@ -1372,12 +1394,16 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
   });
 
-  /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
+  /** Label of a PAR-01 key: base keys share the challenge labels, custom ones read as saved. */
   difficultyLabel(key: string): string {
     const normalized =
       key === 'BASIC' ? 'easy' : key === 'MEDIUM' ? 'medium' : key === 'ADVANCED' ? 'hard' : key;
     const base: readonly string[] = BASE_DIFFICULTIES;
-    if (base.includes(normalized)) return this.i18n.t(`nodeWizard.difficulty.${normalized}`);
+    if (base.includes(normalized)) {
+      const challengeKey =
+        normalized === 'easy' ? 'BASIC' : normalized === 'hard' ? 'ADVANCED' : 'MEDIUM';
+      return this.i18n.t(`teacherCatalog.difficulties.${challengeKey}`);
+    }
     return key.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   }
 
@@ -1496,27 +1522,12 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /**
-   * The rule the step starts from while the teacher has not touched it: the node before the new
-   * one, as the unit order would chain it, when the policy allows it; otherwise nothing.
+   * The rule the step starts from while the teacher has not touched it: empty, so a new node opens
+   * as soon as it exists. The teacher adds the prerequisites it needs.
    */
-  private readonly defaultPrerequisiteDraft = computed<RequirementDraft>(() => {
-    const nodes = this.unitNodes();
-    const position = this.effectivePosition();
-    const previous =
-      position === '__start'
-        ? undefined
-        : position === '__end'
-          ? nodes.at(-1)
-          : nodes.find(node => node.id === position);
-    const verdictOf = this.prerequisiteVerdictOf();
-    if (!previous || !verdictOf?.(previous.id).allowed) return emptyRequirementDraft();
-    return { ...emptyRequirementDraft(), operands: [requirementLeaf(previous.id)] };
-  });
-
-  /** What the teacher built; `null` while the step still shows the default. */
   private readonly editedPrerequisites = signal<RequirementDraft | null>(null);
   readonly prerequisiteDraft = computed(
-    () => this.editedPrerequisites() ?? this.defaultPrerequisiteDraft(),
+    () => this.editedPrerequisites() ?? emptyRequirementDraft(),
   );
 
   /** Two-way bridge of the step with the draft: any edit makes it the teacher's own. */
@@ -1639,6 +1650,66 @@ export class NodeCreationWizardComponent implements OnInit {
         operands: [requirementLeaf(prerequisite)],
       });
     }
+    // A restored draft is the teacher's work: closing asks. Otherwise the defaults settle first (the
+    // difficulty effect turns «MEDIUM» into a key PAR-01 offers), so the baseline waits for the
+    // first render; taken here, an untouched assistant would read as changed.
+    if (this.initialDraft()) this.baseline.set('');
+    else afterNextRender(() => this.baseline.set(this.fingerprint()), { injector: this.injector });
+  }
+
+  private readonly injector = inject(Injector);
+  /** What the assistant held once its defaults settled; null until then, '' with a draft. */
+  private readonly baseline = signal<string | null>(null);
+  /** Something was chosen or typed: closing the assistant asks before discarding it. */
+  readonly dirty = computed(() => {
+    const baseline = this.baseline();
+    return baseline !== null && baseline !== this.fingerprint();
+  });
+  readonly discardConfirmationOpen = signal(false);
+
+  /** X, Escape, the backdrop: with something chosen or typed it asks first; while saving it waits. */
+  requestCancel(): void {
+    if (this.saving()) return;
+    if (this.dirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmationOpen.set(false);
+    this.cancelled.emit();
+  }
+
+  /** The node or unit as far as it was filled in; the unit it goes to is not a choice of its own. */
+  private fingerprint(): string {
+    return JSON.stringify([
+      this.kind(),
+      this.nodeType(),
+      this.position(),
+      this.name(),
+      this.description(),
+      this.contentId(),
+      this.challengeId(),
+      this.difficulty(),
+      this.isMandatory(),
+      this.livesPolicy(),
+      this.usesAi(),
+      this.available(),
+      this.availableFromField(),
+      this.availableUntilField(),
+      this.allowedRetriesField(),
+      this.timeLimitField(),
+      this.ruleIds(),
+      this.ruleMode(),
+      this.editedPrerequisites(),
+      this.newSectionName(),
+      this.newSectionDescription(),
+      this.sectionBiome(),
+      this.sectionXp(),
+      this.sectionPosition(),
+    ]);
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */
@@ -1717,8 +1788,12 @@ export class NodeCreationWizardComponent implements OnInit {
         : this.nodeType() === 'boss'
           ? 'STANDARD'
           : this.livesPolicy(),
-      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      // The AI flag is saved on its own endpoint by the store; a course with the AI off leaves the
+      // decision to the challenge (`null`) instead of pinning the node off for good. A theoretical
+      // challenge sends no AI field: its correction is configured per open-answer question.
+      ...(type === 'practical-challenge' || type === 'boss'
+        ? { usesAi: this.aiAllowed() ? this.usesAi() : null }
+        : {}),
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,

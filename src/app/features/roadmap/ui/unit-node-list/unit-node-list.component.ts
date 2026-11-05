@@ -23,7 +23,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { NodeCountedAttempt } from '../../data-access/challenge-attempt/node-feedback.service';
+import type { NodeCountedAttempt } from '../../../challenges/data-access/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -31,6 +31,7 @@ import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
 import { resolveStudentNodeStatus } from '../../domain/node-student-status';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
+import { ExamCloudComponent } from '../exam-cloud/exam-cloud.component';
 
 type StatusTone = 'success' | 'neutral' | 'gold' | 'danger';
 
@@ -80,6 +81,8 @@ export interface NodeRow {
   /** Why the node is locked, in words; empty when it is not. */
   reason: string;
   typeIcon: GenericIconName;
+  /** True for an exam node (backend `NodeType.EXAM`), which carries the storm mark. */
+  isExam?: boolean;
   statusLabel: string;
   statusTone: StatusTone;
   statusIcon: GenericIconName;
@@ -93,6 +96,8 @@ export interface NodeRow {
   /** The rule marked with what the student did, when the backend says what is left (T-59.3). */
   missingRule?: { explained: ExplainedGroup; missing: MissingRule };
   action?: RowAction;
+  /** Shows where a locked node is on the map; the compact arrow of a locked row uses it. */
+  locate?: RowAction;
 }
 
 /** A titled block of rows. */
@@ -138,6 +143,7 @@ function missingIdsOf(missing: MissingRule): string[] {
     GenericIconButton,
     GenericTooltip,
     MissingRuleComponent,
+    ExamCloudComponent,
     TPipe,
   ],
   styleUrl: './unit-node-list.component.css',
@@ -292,14 +298,15 @@ export class UnitNodeListComponent {
       return !!entry && entry.status !== 'locked' && !!names.get(id);
     });
     const targetName = target ? names.get(target) : undefined;
+    const title = this.i18n.t('unitNodeList.lockedTitle', {
+      type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+      position,
+    });
     return {
       id: node.id,
       group: 'locked',
       locked: true,
-      title: this.i18n.t('unitNodeList.lockedTitle', {
-        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-        position,
-      }),
+      title,
       meta: '',
       detailMeta: this.i18n.t('unitNodeList.meta', {
         type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
@@ -309,6 +316,7 @@ export class UnitNodeListComponent {
       }),
       reason,
       typeIcon: TYPE_ICON[node.type],
+      isExam: node.type === 'boss',
       statusLabel: this.i18n.t('unitNodeList.locked'),
       statusTone: 'gold',
       statusIcon: 'lock',
@@ -318,6 +326,7 @@ export class UnitNodeListComponent {
       fog: '',
       missingRule,
       action: target && targetName ? this.goToAction(target, targetName) : undefined,
+      locate: this.locateAction(node.id, title),
     };
   }
 
@@ -363,17 +372,18 @@ export class UnitNodeListComponent {
     const label = this.i18n.t(
       node.type === 'theory' ? 'unitNodeList.goContent' : 'unitNodeList.goChallenge',
     );
+    const title =
+      fogged && lockedPosition
+        ? this.i18n.t('unitNodeList.lockedTitle', {
+            type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+            position: lockedPosition,
+          })
+        : (node.title ?? '');
     return {
       id: node.id,
       group: done ? 'done' : fogged ? 'locked' : 'open',
       locked: false,
-      title:
-        fogged && lockedPosition
-          ? this.i18n.t('unitNodeList.lockedTitle', {
-              type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-              position: lockedPosition,
-            })
-          : (node.title ?? ''),
+      title,
       meta: this.i18n.t('unitNodeList.meta', {
         type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
         requirement: this.i18n.t(
@@ -382,6 +392,7 @@ export class UnitNodeListComponent {
       }),
       reason: '',
       typeIcon: TYPE_ICON[node.type],
+      isExam: node.type === 'boss',
       statusLabel: fogged ? this.i18n.t('unitNodeList.locked') : status.label,
       statusTone: fogged ? 'gold' : status.tone,
       statusIcon: fogged ? 'lock' : status.icon,
@@ -404,6 +415,18 @@ export class UnitNodeListComponent {
         ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: node.title ?? '' }),
         button: false,
       },
+      locate: fogged ? this.locateAction(node.id, title) : undefined,
+    };
+  }
+
+  /** The arrow of a locked node: it shows where the node itself is, without opening it. */
+  private locateAction(targetId: string, title: string): RowAction {
+    const label = this.i18n.t('nodeMenu.go');
+    return {
+      targetId,
+      label,
+      ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title }),
+      button: false,
     };
   }
 

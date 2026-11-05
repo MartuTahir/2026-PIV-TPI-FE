@@ -1,13 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal, Signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, inject, signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Route, Router, UrlTree, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -42,14 +45,14 @@ describe('PostEditorPageComponent', () => {
   let permissionsMock: { can: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof CommunityStore>;
   const cohortLoader = { retry: vi.fn() };
-  let routerMock: { navigate: ReturnType<typeof vi.fn> };
+  let routerMock: { navigate: ReturnType<typeof vi.fn>; events: Subject<unknown> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   const agentAvailable = signal(true);
   let agentCourse: (() => string | undefined) | undefined;
   let activatedRouteMock: {
     snapshot: {
       paramMap: { get: ReturnType<typeof vi.fn> };
-      queryParamMap: { get: ReturnType<typeof vi.fn> };
+      queryParamMap: { get: ReturnType<typeof vi.fn>; getAll: ReturnType<typeof vi.fn> };
     };
     parent?: { snapshot: { paramMap: { get: ReturnType<typeof vi.fn> } } };
   };
@@ -253,6 +256,7 @@ describe('PostEditorPageComponent', () => {
 
     routerMock = {
       navigate: vi.fn().mockResolvedValue(true),
+      events: new Subject(),
     };
 
     toastMock = {
@@ -263,7 +267,7 @@ describe('PostEditorPageComponent', () => {
     activatedRouteMock = {
       snapshot: {
         paramMap: { get: vi.fn().mockReturnValue(null) },
-        queryParamMap: { get: vi.fn().mockReturnValue(null) },
+        queryParamMap: { get: vi.fn().mockReturnValue(null), getAll: vi.fn().mockReturnValue([]) },
       },
       parent: {
         snapshot: {
@@ -322,6 +326,31 @@ describe('PostEditorPageComponent', () => {
     fixture = TestBed.createComponent(PostEditorPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('titles the editor with an h2: the course header owns the only h1', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(root.querySelector('app-post-editor [aria-level="2"]')?.textContent?.trim()).toBe(
+      'Hacer una pregunta',
+    );
+  });
+
+  it('adds only Comunidad in front of the trail and leaves the course to the layout', () => {
+    const [crumbs, placement] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock
+      .calls[0];
+
+    // The course layout already puts the course in front of the trail.
+    expect(placement).toBe('before');
+    expect(crumbs()).toEqual([{ label: 'Comunidad', path: '/courses/cohort-100/community' }]);
+  });
+
+  it('adds no crumb when the feed hosts the editor in its drawer', () => {
+    fixture.componentRef.setInput('embedded', true);
+    const [crumbs] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock.calls[0];
+
+    expect(crumbs()).toEqual([]);
   });
 
   it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
@@ -869,6 +898,18 @@ describe('PostEditorPageComponent', () => {
     expect(await confirmed).toBe(true);
   });
 
+  it('keeps the publishing texts in the leave modal when a new post is written', () => {
+    component.formDirty.set(true);
+    void component.canLeave();
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('¿Salir sin publicar?');
+    expect(text).toContain('Vas a perder el contenido de esta pregunta.');
+    expect(text).toContain('Salir sin publicar');
+    expect(text).not.toContain('Salir sin guardar');
+  });
+
   it('debounces tag suggestions and suppresses results for an obsolete prefix', async () => {
     const http = TestBed.inject(HttpTestingController);
     component.tagPrefix.set('ja');
@@ -1146,5 +1187,290 @@ describe('PostEditorPageComponent', () => {
     it('keeps creating posts as before', () => {
       expect(component.isEditMode).toBe(false);
     });
+  });
+});
+
+@Component({ selector: 'app-thread-stub', template: 'thread' })
+class ThreadStubComponent {}
+
+describe('PostEditorPageComponent leaving the edit page (real router and modal)', () => {
+  const EDIT = '/courses/cohort-100/community/posts/post-1/edit';
+  const THREAD = '/courses/cohort-100/community/posts/post-1';
+  let harness: RouterTestingHarness;
+  let router: Router;
+
+  const post = {
+    id: 'post-1',
+    cohortId: 'cohort-100',
+    forumId: 'f-1',
+    authorUserId: 'u-1',
+    postType: 'QUESTION',
+    challengeId: null,
+    title: 'Pregunta sobre grafos',
+    contentMarkdown: 'Explicación detallada...',
+    status: 'OPEN',
+    isDeleted: false,
+    tags: [{ id: 1, name: 'grafos', slug: 'grafos' }],
+    attachments: [],
+    comments: [],
+    answers: [],
+  } as unknown as PostDetail;
+
+  const me: CohortMe = {
+    userId: 'u-1',
+    cohortId: 'cohort-100',
+    cohortRole: 'STUDENT',
+    isCohortModerator: false,
+    isReadOnly: false,
+    permissions: { canCreatePosts: true, canReply: true, canVote: true } as CohortMe['permissions'],
+  };
+
+  const page = (): PostEditorPageComponent =>
+    harness.routeDebugElement!.componentInstance as PostEditorPageComponent;
+  const root = (): HTMLElement => harness.routeNativeElement!;
+  const text = (): string => root().textContent ?? '';
+  const buttonByText = (label: string): HTMLElement =>
+    Array.from(root().querySelectorAll<HTMLElement>('button')).find(b =>
+      b.textContent?.includes(label),
+    )!;
+  const settle = async (): Promise<void> => {
+    await new Promise(resolve => setTimeout(resolve, 30));
+    harness.detectChanges();
+  };
+
+  const editTitle = (): void => {
+    const input = root().querySelector<HTMLInputElement>(
+      'input[name="title"], #post-title, input',
+    )!;
+    input.value = 'Pregunta sobre grafos dirigidos';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  const dirtyThenCancel = async (): Promise<void> => {
+    editTitle();
+    harness.detectChanges();
+    buttonByText('Cancelar').click();
+    await settle();
+  };
+
+  const setup = async (
+    editGuards: (typeof unsavedChangesGuard)[] = [unsavedChangesGuard],
+    extraRoutes: Route[] = [],
+  ): Promise<void> => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: 'courses/:cohortId/community/posts/:postId/edit',
+            canDeactivate: editGuards,
+            component: PostEditorPageComponent,
+          },
+          { path: 'courses/:cohortId/community/posts/:postId', component: ThreadStubComponent },
+          { path: 'other', component: ThreadStubComponent },
+          ...extraRoutes,
+        ]),
+        {
+          provide: AgentAvailabilityService,
+          useValue: { availability: (): Signal<boolean> => signal(false) },
+        },
+        CommunityStore,
+        {
+          provide: CommunityService,
+          useValue: { getPostThread: vi.fn().mockReturnValue(of(post)) },
+        },
+        { provide: CommunityCohortLoader, useValue: { retry: vi.fn() } },
+        { provide: MyAttemptsService, useValue: { listAll: vi.fn().mockReturnValue(of([])) } },
+        { provide: CohortChallengesService, useValue: { list: vi.fn().mockReturnValue(of([])) } },
+        { provide: PermissionsService, useValue: { can: vi.fn().mockReturnValue(false) } },
+        { provide: BreadcrumbService, useValue: { bindPageCrumbs: vi.fn() } },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
+    TestBed.inject(CommunityStore).applyCohortData({
+      me,
+      community: {
+        id: 'comm-1',
+        cohortId: 'cohort-100',
+        courseBaseId: 'course-1',
+        name: 'Comunidad',
+        status: 'ACTIVE',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: null,
+      },
+      forums: [],
+    });
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(EDIT);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  };
+
+  const alertDialogs = (): number => (text().includes('Seguir escribiendo') ? 1 : 0);
+  const waitReal = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+  /** Resolves with false when the navigation does not finish in time (never an unbounded wait). */
+  const navigatesWithin = async (url: string, ms: number): Promise<boolean> => {
+    const done = router.navigateByUrl(url);
+    return Promise.race([done, waitReal(ms).then(() => false)]);
+  };
+  const settleAll = async (): Promise<void> => {
+    await settle();
+    await waitReal(100);
+    harness.detectChanges();
+  };
+
+  it('returns to the thread after confirming "Salir sin guardar" and keeps navigating', async () => {
+    await setup();
+    await dirtyThenCancel();
+    expect(text()).toContain('Seguir escribiendo');
+
+    buttonByText('Salir sin guardar').click();
+    await settle();
+
+    expect(router.url).toBe(THREAD);
+    await router.navigateByUrl('/other');
+    expect(router.url).toBe('/other');
+  });
+
+  it('keeps the draft and closes the modal on "Seguir escribiendo", then still asks again', async () => {
+    await setup();
+    await dirtyThenCancel();
+
+    buttonByText('Seguir escribiendo').click();
+    await settle();
+
+    expect(router.url).toBe(EDIT);
+    expect(text()).not.toContain('Seguir escribiendo');
+    expect(page().dirty()).toBe(true);
+
+    await dirtyThenCancel();
+    expect(text()).toContain('Seguir escribiendo');
+    buttonByText('Salir sin guardar').click();
+    await settle();
+    expect(router.url).toBe(THREAD);
+  });
+
+  it('says the edit is lost, not that nothing is published, when leaving in edit mode', async () => {
+    await setup();
+    await dirtyThenCancel();
+
+    expect(text()).toContain('¿Salir sin guardar?');
+    expect(text()).toContain('Vas a perder los cambios de esta publicación.');
+    expect(text()).toContain('Salir sin guardar');
+    expect(text()).not.toContain('Salir sin publicar');
+    expect(text()).toContain('Seguir escribiendo');
+  });
+
+  it('does not deadlock when the router checks canDeactivate twice for the same navigation', async () => {
+    await setup([unsavedChangesGuard, unsavedChangesGuard]);
+    await dirtyThenCancel();
+
+    buttonByText('Salir sin guardar').click();
+    await settleAll();
+
+    expect(router.url).toBe(THREAD);
+    expect(alertDialogs()).toBe(0);
+    expect(await navigatesWithin('/other', 500)).toBe(true);
+    expect(router.url).toBe('/other');
+  });
+
+  it('does not deadlock when a redirect navigation starts right after the confirmation', async () => {
+    await setup([unsavedChangesGuard]);
+    // The thread route redirects: a second navigation begins while the editor is still active.
+    router.resetConfig([
+      {
+        path: 'courses/:cohortId/community/posts/:postId/edit',
+        canDeactivate: [unsavedChangesGuard],
+        component: PostEditorPageComponent,
+      },
+      {
+        path: 'courses/:cohortId/community/posts/:postId',
+        canActivate: [(): UrlTree => inject(Router).parseUrl('/moved')],
+        component: ThreadStubComponent,
+      },
+      { path: 'moved', component: ThreadStubComponent },
+      { path: 'other', component: ThreadStubComponent },
+    ]);
+    await dirtyThenCancel();
+
+    buttonByText('Salir sin guardar').click();
+    await settleAll();
+
+    expect(router.url).toBe('/moved');
+    expect(alertDialogs()).toBe(0);
+    expect(await navigatesWithin('/other', 500)).toBe(true);
+  });
+
+  it('answers true again at once after the person confirmed leaving', async () => {
+    await setup();
+    editTitle();
+    harness.detectChanges();
+
+    const first = page().canLeave();
+    harness.detectChanges();
+    buttonByText('Salir sin guardar').click();
+    await expect(first).resolves.toBe(true);
+
+    expect(page().canLeave()).toBe(true);
+  });
+
+  it('asks again after the person decided to stay', async () => {
+    await setup();
+    editTitle();
+    harness.detectChanges();
+
+    const first = page().canLeave();
+    harness.detectChanges();
+    buttonByText('Seguir escribiendo').click();
+    await expect(first).resolves.toBe(false);
+    await settle();
+    const again = page().canLeave();
+    await settle();
+    expect(again).toBeInstanceOf(Promise);
+    expect(page().confirmLeave()).toBe(true);
+    expect(alertDialogs()).toBe(1);
+  });
+
+  it('asks again after an approved navigation ends cancelled by another guard', async () => {
+    await setup(
+      [unsavedChangesGuard],
+      [{ path: 'blocked', canActivate: [(): boolean => false], component: ThreadStubComponent }],
+    );
+    editTitle();
+    harness.detectChanges();
+    const blocked = router.navigateByUrl('/blocked');
+    await settle();
+    buttonByText('Salir sin guardar').click();
+    await blocked;
+    await settleAll();
+    expect(router.url).toBe(EDIT);
+
+    const again = page().canLeave();
+    await settle();
+    expect(again).toBeInstanceOf(Promise);
+    expect(alertDialogs()).toBe(1);
+  });
+
+  it('resolves the leave decision when the navigation comes from the Back button', async () => {
+    await setup();
+    await router.navigateByUrl('/other');
+    router.initialNavigation();
+    await router.navigateByUrl(EDIT);
+    harness.detectChanges();
+    editTitle();
+    harness.detectChanges();
+
+    TestBed.inject(Location).back();
+    await waitReal(100);
+    await settle();
+    expect(text()).toContain('Seguir escribiendo');
+    buttonByText('Salir sin guardar').click();
+    await settleAll();
+
+    expect(router.url).toBe('/other');
+    expect(alertDialogs()).toBe(0);
   });
 });

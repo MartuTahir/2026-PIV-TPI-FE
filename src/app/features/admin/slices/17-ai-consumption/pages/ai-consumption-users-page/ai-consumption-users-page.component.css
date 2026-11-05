@@ -1,35 +1,26 @@
 :host {
   display: grid;
-  gap: var(--page-gap);
-}
-
-.page-head {
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-}
-
-/* The help sits beside the heading, never inside it, as on "Dominios". */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
   gap: var(--space-4);
+  min-width: 0;
 }
 
+/* The course filter sits in the shared head; the roles are the tabs under it, from the left edge. */
 .role-tabs {
-  flex: 1 1 auto;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-self: start;
+  max-inline-size: 100%;
+  min-width: 0;
+}
+
+.list {
+  min-width: 0;
 }
 
 .course-filter {
-  display: flex;
-  align-items: end;
-  gap: var(--space-2);
+  inline-size: min(16rem, 100%);
 }
 
 .list:focus {

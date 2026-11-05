@@ -35,6 +35,17 @@ generic-page-loading {
 }
 
 /*
+ * On tablets and phones one line of subtitle runs under the open course menu: it breaks in two
+ * lines of even length, which end before the column of the picker.
+ */
+@media (width < 1024px) {
+  .subtitle {
+    max-width: 45ch;
+    text-wrap: balance;
+  }
+}
+
+/*
  * The way back to the wallet shares one cell with the title, and only one of them is seen: the
  * link in the full list of movements, the title elsewhere. Both stay in the flow of every view, so
  * the slot always takes the wider of the two (the link never runs over the course picker, also
@@ -172,7 +183,11 @@ generic-page-loading {
   font-size: var(--fs-micro);
 }
 
+/* One line per resource the transaction moved, right-aligned like the full list. */
 .recent-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   white-space: nowrap;
 }
 
@@ -182,6 +197,15 @@ generic-page-loading {
 
 .recent-empty {
   margin-top: var(--space-3);
+}
+
+/*
+ * The kit writes the title of an empty state inline, before the description; these cards show
+ * it on a line of its own, above it.
+ * TODO(ui-kit#345): drop this once GenericEmptyState can stack its title over the description.
+ * ui-review: UI-004; the kit renders the title inline with no input to stack it (ui-kit#345). */
+.recent-empty ::ng-deep .tpi-empty b {
+  display: block;
 }
 
 /* The foot of the latest auctions: "Ver más" on the left and the button to the active auctions on

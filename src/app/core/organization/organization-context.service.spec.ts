@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AccentService } from '../accent/accent.service';
+import { AccentService } from '@2026-p4-fe/ui';
+
 import { API } from '../config/api.config';
 import { OrganizationContextService } from './organization-context.service';
 
@@ -69,5 +70,51 @@ describe('OrganizationContextService', () => {
     expect(context.slug()).toBeNull();
     expect(accent.accent()).toBe('#16a34a');
     expect(accent.active()).toBe('#16a34a');
+  });
+
+  describe('accent priority', () => {
+    const loadTup = async (): Promise<void> => {
+      context.load('tup').subscribe();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush({
+        slug: 'tup',
+        name: 'TUP',
+        logoUrl: null,
+        primaryColor: '#0b7285',
+        accessMethods: ['PASSWORD'],
+        selfRegistration: true,
+      });
+      TestBed.flushEffects();
+      // The public resource resolves asynchronously, as in the lookup test above.
+      await vi.waitFor(() => expect(context.slug()).toBe('tup'));
+    };
+
+    it('shows the organization colour when there is no personal accent', async () => {
+      const accent = TestBed.inject(AccentService);
+      await loadTup();
+
+      expect(accent.accent()).toBeNull();
+      expect(accent.active()).toBe('#0b7285');
+    });
+
+    it('keeps the personal accent over the organization colour', async () => {
+      const accent = TestBed.inject(AccentService);
+      accent.set('#16a34a');
+      await loadTup();
+
+      expect(accent.active()).toBe('#16a34a');
+    });
+
+    it('goes back to the organization colour after resetting the personal accent', async () => {
+      const accent = TestBed.inject(AccentService);
+      accent.set('#16a34a');
+      await loadTup();
+
+      accent.reset();
+      TestBed.flushEffects();
+
+      expect(accent.accent()).toBeNull();
+      expect(accent.active()).toBe('#0b7285');
+    });
   });
 });

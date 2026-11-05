@@ -3,6 +3,8 @@ import { provideRouter } from '@angular/router';
 
 import { GenericMenuItem } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -32,7 +34,11 @@ describe('TeacherCatalogTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherCatalogTableComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TeacherCatalogTableComponent);
@@ -221,7 +227,7 @@ describe('TeacherCatalogTableComponent', () => {
       {
         ...draft,
         approvalThreshold: 7,
-        dueDate: '2026-10-20T18:30:00',
+        dueDate: '2026-10-20T21:30:00Z',
         settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xp: 0 },
       },
     ]);
@@ -229,8 +235,8 @@ describe('TeacherCatalogTableComponent', () => {
 
     expect(element.textContent).toContain('7 / 10');
     expect(element.textContent).toContain('0 XP');
-    expect(element.querySelector('time[datetime="2026-10-20T18:30:00"]')?.textContent).toContain(
-      '20/10/2026, 18:30',
+    expect(element.querySelector('time[datetime="2026-10-20T21:30:00Z"]')?.textContent).toContain(
+      '20/10/2026 18:30',
     );
   });
 

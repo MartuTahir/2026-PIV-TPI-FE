@@ -35,6 +35,17 @@ const ACTION_TONES: Readonly<Record<UserAuditAction, BadgeTone>> = {
   unchanged: 'neutral',
 };
 
+/** The texts of one entry, as the table row and the card show them. */
+interface UserAuditRowView {
+  rowId: string;
+  changedAtLabel: string;
+  actor: string;
+  action: string;
+  tone: BadgeTone;
+  kind: string;
+  subject: string;
+}
+
 /** i18n prefix of the users and access texts. */
 const USERS_KEYS = 'admin.backoffice.audit.users';
 
@@ -60,6 +71,34 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
         [title]="'admin.backoffice.audit.users.table.emptyTitle' | t"
         [description]="'admin.backoffice.audit.users.table.emptyDescription' | t"
       />
+    } @else if (view() === 'cards') {
+      <ul class="audit-grid" role="list">
+        @for (row of views(); track row.rowId) {
+          <li class="audit-card">
+            <div class="card-top">
+              <generic-badge [tone]="row.tone" size="sm">{{ row.action }}</generic-badge>
+              <span class="card-date">{{ row.changedAtLabel }}</span>
+            </div>
+            <h3 class="card-subject">{{ row.subject }}</h3>
+            <span class="card-line">{{ row.kind }}</span>
+            <span class="card-line">{{ row.actor }}</span>
+            <div class="table-actions">
+              <button
+                genericButton
+                type="button"
+                variant="link"
+                size="sm"
+                [attr.aria-label]="
+                  'admin.backoffice.audit.users.table.viewDetailOf' | t: { name: row.subject }
+                "
+                (click)="openDetail(row.rowId, $event)"
+              >
+                {{ 'admin.backoffice.audit.users.table.viewDetail' | t }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
     } @else {
       <generic-table
         [columns]="columns()"
@@ -68,6 +107,7 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
         [pageSize]="entries().length"
         [caption]="'admin.backoffice.audit.users.table.caption' | t"
       >
+        <ng-template genericTableCell="changedAt" let-row>{{ row.changedAtLabel }}</ng-template>
         <ng-template genericTableCell="action" let-row>
           <generic-badge [tone]="row.tone" size="sm">{{ row.action }}</generic-badge>
         </ng-template>
@@ -103,6 +143,8 @@ export class UsersAuditTableComponent {
   readonly names = input<ReadonlyMap<string, string>>(new Map());
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
+  /** How the page is laid out: a table, or one card per entry. */
+  readonly view = input<'list' | 'cards'>('list');
 
   /** Emitted with the `rowId` of the entry whose detail the ADMIN opens. */
   readonly detailRequested = output<string>();
@@ -110,7 +152,9 @@ export class UsersAuditTableComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${USERS_KEYS}.table.columns.${column}`);
-    // Not sortable: the table holds one server page (TODO(ui-kit#K2): sort on the server).
+    // No column sorts: the table holds one server page, so a header would order only the rows on
+    // screen while the person believes the whole history is ordered. The history keeps the backend
+    // order, newest first (TODO(ui-kit#K2): sort on the server).
     return [
       { key: 'changedAt', header: header('changedAt') },
       { key: 'actor', header: header('actor') },
@@ -122,14 +166,15 @@ export class UsersAuditTableComponent {
     ];
   });
 
-  readonly rows = computed<GenericTableRow[]>(() => {
+  /** What the table row and the card of one entry show. */
+  readonly views = computed<UserAuditRowView[]>(() => {
     this.i18n.lang();
     const naming = { names: this.names(), resolving: this.resolving() };
     return this.entries().map(entry => {
       const action = userAuditAction(entry);
       return {
         rowId: entry.rowId,
-        changedAt: this.format.dateTime(entry.changedAt) || MISSING_VALUE,
+        changedAtLabel: this.format.dateTime(entry.changedAt) || MISSING_VALUE,
         actor: userAuditActorLabel(this.i18n, entry, naming),
         action: userAuditActionLabel(this.i18n, entry),
         tone: ACTION_TONES[action],
@@ -138,6 +183,8 @@ export class UsersAuditTableComponent {
       };
     });
   });
+
+  readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
 
   /** Opens the detail of an entry; the click must not also select the row. */
   openDetail(rowId: string, event?: Event): void {

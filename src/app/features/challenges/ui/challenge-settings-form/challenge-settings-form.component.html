@@ -65,37 +65,5 @@
       />
       <app-field-help class="field-help-slot" field="scoreRounding" />
     </div>
-    <div class="field-with-help">
-      <generic-input
-        type="number"
-        inputmode="numeric"
-        [min]="0"
-        [max]="100000"
-        [step]="1"
-        [label]="'challengeSettings.rewards.coins' | t"
-        [placeholder]="coinsPlaceholder()"
-        [value]="numberValue('coins')"
-        (valueChange)="setInteger('coins', $event)"
-        [error]="errorFor('coins')"
-        [disabled]="disabled()"
-      />
-      <app-field-help class="field-help-slot" field="coins" />
-    </div>
-    <div class="field-with-help">
-      <generic-input
-        type="number"
-        inputmode="numeric"
-        [min]="xpRange().min"
-        [max]="xpRange().max"
-        [step]="1"
-        [label]="xpLabel()"
-        [placeholder]="xpPlaceholder()"
-        [value]="xpPoints()"
-        (valueChange)="setXpPoints($event)"
-        [error]="errorFor('xp')"
-        [disabled]="disabled() || baseXp() === null"
-      />
-      <app-field-help class="field-help-slot" field="xp" />
-    </div>
   </div>
 </generic-card>

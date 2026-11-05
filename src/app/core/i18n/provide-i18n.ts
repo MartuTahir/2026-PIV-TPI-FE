@@ -12,9 +12,14 @@ import {
 
 import { provideTransloco } from '@jsverse/transloco';
 
-import { DEFAULT_LANG, HTML_LANG, SUPPORTED_LANGS } from './i18n.models';
+import { DEFAULT_LANG, HTML_LANG, LangCode, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
-import { readStoredLang } from './lang-preference';
+import {
+  BROWSER_LANG,
+  detectBrowserSupportedLang,
+  readStoredLang,
+  resolveActiveLang,
+} from './lang-preference';
 import { TranslocoHttpLoader } from './transloco-http.loader';
 import { TranslocoI18nAdapter } from './transloco-i18n.adapter';
 
@@ -51,7 +56,11 @@ export function provideI18n(): EnvironmentProviders {
         document.documentElement.lang = HTML_LANG[i18n.lang()];
       });
 
-      return i18n.setLang(readStoredLang() ?? DEFAULT_LANG);
+      const getBrowserLang: () => LangCode | null =
+        inject(BROWSER_LANG, { optional: true }) ??
+        ((): LangCode | null => detectBrowserSupportedLang());
+      const initialLang = resolveActiveLang(readStoredLang(), getBrowserLang(), DEFAULT_LANG);
+      return i18n.setLang(initialLang);
     }),
   ]);
 }

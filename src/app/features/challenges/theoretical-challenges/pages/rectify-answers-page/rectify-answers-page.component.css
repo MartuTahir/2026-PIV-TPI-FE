@@ -159,3 +159,9 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
 }
+
+/* The first-load skeleton takes the width and the height of the queue it stands in for. */
+.loading {
+  width: 100%;
+  min-height: 12rem;
+}

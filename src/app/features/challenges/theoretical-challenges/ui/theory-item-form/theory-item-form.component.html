@@ -7,7 +7,12 @@
     </legend>
     <generic-textarea
       class="statement-input"
-      [placeholder]="'theoryForm.statementPlaceholder' | t"
+      [placeholder]="
+        (type() === 'TRUE_FALSE'
+          ? 'theoryForm.tfStatementPlaceholder'
+          : 'theoryForm.statementPlaceholder'
+        ) | t
+      "
       [rows]="statementRows"
       [value]="statement()"
       (valueChange)="statement.set($event)"
@@ -50,6 +55,7 @@
     @case ('MULTIPLE_CHOICE') {
       <app-theory-choice-editor
         [options]="mcOptions()"
+        [optionIds]="mcOptionIds()"
         [mode]="mcMode()"
         [kind]="mcKind()"
         [modeOptions]="mcModeOptions()"
@@ -85,49 +91,36 @@
       <!-- HU122: the same layout as multiple choice; the answer is one of two big choices. -->
       <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <app-question-header [type]="type()" [label]="'theoryForm.answers' | t" />
+          <app-question-header [type]="type()" [label]="'theoryForm.correctAnswer' | t" />
         </legend>
         @if (getFieldError('payload')) {
           <generic-callout class="field-error-banner" tone="danger" density="compact">
             <p>{{ getFieldError('payload') }}</p>
           </generic-callout>
         }
-        <div
+        <!--
+          Two equal, neutral options: neither answer is "good" or "bad", the professor only picks one.
+          The group is given no `label`: the kit renders it as a visible legend of its inner fieldset, which
+          would repeat the title of this section. So that inner group has no accessible name of its own; the
+          legend of the outer fieldset above only names the section around it.
+          // ui-kit#TBD: GenericRadioGroup needs a visually hidden label (or an aria-label/aria-labelledby
+          // input forwarded to its inner fieldset) so the group can be named without repeating the title.
+        -->
+        <generic-radio-group
           class="tf-choices"
-          role="radiogroup"
-          [attr.aria-label]="'theoryForm.correctAnswer' | t"
-        >
-          <button
-            genericButton
-            type="button"
-            role="radio"
-            class="tf-choice tf-true"
-            [variant]="tfCorrectValue() ? 'success' : 'ghost'"
-            [attr.aria-checked]="tfCorrectValue()"
-            (click)="tfCorrectValue.set(true)"
-          >
-            <generic-icon name="check" [size]="32" />
-            {{ 'theoryForm.true' | t }}
-          </button>
-          <button
-            genericButton
-            type="button"
-            role="radio"
-            class="tf-choice tf-false"
-            [variant]="tfCorrectValue() ? 'ghost' : 'danger'"
-            [attr.aria-checked]="!tfCorrectValue()"
-            (click)="tfCorrectValue.set(false)"
-          >
-            <generic-icon name="close" [size]="32" />
-            {{ 'theoryForm.false' | t }}
-          </button>
-        </div>
+          name="tf-correct-value"
+          orientation="horizontal"
+          distribute="equal"
+          [options]="tfOptions()"
+          [value]="tfCorrectValue() ? 'true' : 'false'"
+          (valueChange)="tfCorrectValue.set($event === 'true')"
+        />
         @if (
           getFieldError('criterion.correct_value') ||
           getFieldError('criterion.scoring.floor') ||
           getFieldError('criterion')
         ) {
-          <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <generic-callout class="field-error-banner" tone="danger" density="compact" [live]="true">
             <p>
               {{
                 getFieldError('criterion.correct_value') ||
@@ -137,8 +130,8 @@
             </p>
           </generic-callout>
         }
-        <!-- The grading rule in the bottom right corner, as in every type. -->
-        <div class="check-help-row grading-rules">
+        <!-- The grading rule is not an answer: a quiet line under the choices. -->
+        <div class="check-help-row tf-penalty">
           <generic-checkbox
             [label]="'theoryForm.penaltyShort' | t"
             [checked]="penalty()"
@@ -157,6 +150,8 @@
     @case ('MATCHING') {
       <app-theory-matching-editor
         [left]="matchingLeft()"
+        [pairIds]="matchingPairIds()"
+        [distractorIds]="matchingDistractorIds()"
         [right]="matchingRight()"
         [errors]="fieldErrors()"
         (pairAdded)="addMatchingPair()"
@@ -173,6 +168,7 @@
     @case ('ORDERING') {
       <app-theory-ordering-editor
         [items]="orderingItems()"
+        [itemIds]="orderingIds()"
         [errors]="fieldErrors()"
         (addItem)="addOrderingItem()"
         (removeItem)="removeOrderingItem($event)"
@@ -199,10 +195,12 @@
           </generic-callout>
         }
         <ol class="row-list">
-          @for (answer of saAnswers(); track $index) {
+          @for (id of saAnswerIds(); track id) {
+            @let answer = saAnswers()[$index];
             <li class="row">
               <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
               <generic-input
+                [ariaLabel]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
                 [placeholder]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
                 [value]="answer"
                 (valueChange)="updateSaAnswer($index, $event)"
@@ -336,7 +334,7 @@
         </button>
         <!-- One card per marker of the text, in its order: removing the marker removes the gap. -->
         <ol class="row-list">
-          @for (gap of mwGaps(); track $index; let gapIdx = $index) {
+          @for (gap of mwGaps(); track gap.id; let gapIdx = $index) {
             <li class="sub-card">
               <div class="sub-card-head">
                 <span class="row">
@@ -344,7 +342,8 @@
                   {{ 'theoryForm.gapN' | t: { n: gapIdx + 1 } }}
                 </span>
               </div>
-              @for (opt of gap.options; track $index; let optIdx = $index) {
+              @for (optId of gap.optionIds; track optId; let optIdx = $index) {
+                @let opt = gap.options[optIdx];
                 <div class="row">
                   <button
                     type="button"
@@ -359,6 +358,7 @@
                     }
                   </button>
                   <generic-input
+                    [ariaLabel]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
                     [placeholder]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
                     [value]="opt"
                     (valueChange)="updateMwGapOption(gapIdx, optIdx, $event)"
@@ -415,7 +415,7 @@
           <generic-disclosure
             class="corrector-section"
             flush
-            [open]="!!(getFieldError('payload.instructions') || getFieldError('criterion.rubric'))"
+            [open]="!!getFieldError('payload.instructions')"
             [title]="'theoryForm.correctorTitle' | t"
             [summary]="'theoryForm.correctorSummary' | t"
           >
@@ -428,33 +428,22 @@
               (valueChange)="openInstructions.set($event)"
               [error]="getFieldError('payload.instructions') || getFieldError('payload')"
             />
-            <generic-textarea
-              class="open-field"
-              [label]="'theoryForm.rubricLabel' | t"
-              [placeholder]="'theoryForm.rubricPlaceholder' | t"
-              [rows]="3"
-              [value]="openRubric()"
-              (valueChange)="openRubric.set($event)"
-              [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
-            />
           </generic-disclosure>
         } @else {
           <p class="open-hint">{{ 'theoryForm.openManualHint' | t }}</p>
         }
         <!--
-          The criterion stays for every question: a new one starts from the default rubric, which
-          is what the AI corrector grades with.
+          The model answer is always asked, with the AI on or off: the corrector without AI takes its key
+          terms from it. The student never sees it.
         -->
-        <app-open-answer-criterion
+        <generic-textarea
           class="open-field"
-          [statement]="statement()"
-          [applyDefault]="item() === null"
-          [(text)]="openGradingInstructions"
-          [(rubricRef)]="openRubricRef"
-          (defaultApplied)="onDefaultCriterion()"
-          [error]="
-            getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
-          "
+          [label]="'theoryForm.rubricLabel' | t"
+          [placeholder]="'theoryForm.rubricPlaceholder' | t"
+          [rows]="3"
+          [value]="openRubric()"
+          (valueChange)="openRubric.set($event)"
+          [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
         />
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
         @if (courseHasAi()) {
@@ -463,6 +452,36 @@
             [hint]="'theoryForm.aiCorrectionHint' | t"
             [(checked)]="aiCorrection"
           />
+        }
+        <!--
+          The criterion is what the AI corrector grades with, so it is shown only when the AI corrects
+          this question. Hidden, its values stay: turning the AI back on shows them again. A new
+          question starts from the default rubric.
+        -->
+        @if (aiCorrects()) {
+          <app-open-answer-criterion
+            class="open-field"
+            [statement]="statement()"
+            [applyDefault]="item() === null"
+            [(text)]="openGradingInstructions"
+            [(rubricRef)]="openRubricRef"
+            (defaultApplied)="onDefaultCriterion()"
+            [withCriteria]="openCriteria().length > 0"
+            [error]="
+              getFieldError('criterion.grading_instructions') ||
+              getFieldError('criterion.rubric_ref') ||
+              getFieldError('criterion.criteria')
+            "
+          >
+            <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
+            <app-open-answer-criteria-library
+              [(criteria)]="openCriteria"
+              [(generalInstructions)]="openGradingInstructions"
+              [(rubricRef)]="openRubricRef"
+              [(savedRubricRef)]="openSavedRubricRef"
+              [errors]="fieldErrors()"
+            />
+          </app-open-answer-criterion>
         }
       </fieldset>
     }
@@ -512,7 +531,7 @@
 
       <!-- One row per variable; only the first one shows the names of the columns. -->
       <ol class="row-list">
-        @for (variable of calcVariables(); track $index; let v = $index) {
+        @for (variable of calcVariables(); track variable.id; let v = $index) {
           <li class="row calc-variable-row">
             @if (!isCalculatedSimple()) {
               <span class="row-rank" aria-hidden="true">{{ v + 1 }}</span>

@@ -153,6 +153,7 @@ export class ChallengeListPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
   private readonly authoringParameters = inject(AuthoringParametersService);
+
   private readonly poolCounts = inject(ChallengePoolCountService);
   /** Pool rows per challenge across the teacher's cohorts, for the variant badge of the catalog. */
   readonly variantCounts = this.poolCounts.variantCounts;
@@ -233,6 +234,7 @@ export class ChallengeListPageComponent {
 
   readonly versionsResource = this.service.getChallengeVersionsResource(
     () => this.historyTargetId() ?? undefined,
+    inlineErrors(),
   );
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),

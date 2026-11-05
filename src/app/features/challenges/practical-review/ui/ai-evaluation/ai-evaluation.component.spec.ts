@@ -1,9 +1,14 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
-import { TestBed } from '@angular/core/testing';
+import { Provider } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { describe, expect, it } from 'vitest';
 
-import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideFakeI18n,
+  spanishSubset,
+} from '../../../../../core/i18n/i18n-testing';
 
 import { AiEvaluation } from '../../data-access/ai-evaluation.models';
 import { AiEvaluationComponent } from './ai-evaluation.component';
@@ -21,20 +26,22 @@ describe('AiEvaluationComponent', () => {
     ],
   };
 
-  const render = (patch: Partial<AiEvaluation> = {}): HTMLElement => {
+  const renderFixture = (
+    patch: Partial<AiEvaluation> = {},
+    i18n: Provider = provideFakeI18n(
+      spanishSubset('practicalReview.aiEvaluation', 'practicalReview.resultBreakdown'),
+    ),
+  ): ComponentFixture<AiEvaluationComponent> => {
     TestBed.configureTestingModule({
-      providers: [
-        provideSystemSettingsTesting(),
-        provideFakeI18n(
-          spanishSubset('practicalReview.aiEvaluation', 'practicalReview.resultBreakdown'),
-        ),
-      ],
+      providers: [provideSystemSettingsTesting(), i18n],
     });
     const fixture = TestBed.createComponent(AiEvaluationComponent);
     fixture.componentRef.setInput('evaluation', { ...evaluation, ...patch });
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return fixture;
   };
+  const render = (patch: Partial<AiEvaluation> = {}, i18n?: Provider): HTMLElement =>
+    renderFixture(patch, i18n).nativeElement as HTMLElement;
 
   it('shows a real zero and distinguishes a missing explanation', () => {
     const host = render();
@@ -59,6 +66,120 @@ describe('AiEvaluationComponent', () => {
 
     expect(names).toEqual(['Claridad', 'Peer review', 'Independencia']);
     expect(host.textContent).not.toContain('clarity');
+  });
+
+  describe('rubric kind', () => {
+    const institutionalKeys = ['clarity', 'autonomy', 'compliance', 'efficiency', 'progression'];
+    const bareDimensions = (keys: readonly string[]): AiEvaluation['dimensions'] =>
+      keys.map(key => ({ ...evaluation.dimensions[0], key, label: key, weight: null }));
+    const names = (host: HTMLElement): (string | null)[] =>
+      Array.from(host.querySelectorAll('.eval-name')).map(node => node.textContent);
+
+    it('translates the five institutional keys in Spanish', () => {
+      const host = render({
+        rubricKind: 'DEFAULT_INSTITUTIONAL',
+        dimensions: bareDimensions(institutionalKeys),
+      });
+      expect(names(host)).toEqual([
+        'Claridad',
+        'Autonomía',
+        'Cumplimiento',
+        'Eficiencia',
+        'Progresión',
+      ]);
+    });
+
+    it('translates the five institutional keys in English', () => {
+      const host = render(
+        { rubricKind: 'DEFAULT_INSTITUTIONAL', dimensions: bareDimensions(institutionalKeys) },
+        provideEnglishI18n(),
+      );
+      expect(names(host)).toEqual([
+        'Clarity',
+        'Autonomy',
+        'Compliance',
+        'Efficiency',
+        'Progression',
+      ]);
+    });
+
+    it.each([undefined, null])('keeps translating the five keys when rubricKind is %s', kind => {
+      const host = render({ rubricKind: kind, dimensions: bareDimensions(institutionalKeys) });
+      expect(names(host)).toEqual([
+        'Claridad',
+        'Autonomía',
+        'Cumplimiento',
+        'Eficiencia',
+        'Progresión',
+      ]);
+    });
+
+    it('humanizes free keys of a modular rubric', () => {
+      const host = render({
+        rubricKind: 'MODULAR_CUSTOM',
+        dimensions: bareDimensions(['test_coverage', 'peer_review']),
+      });
+      expect(names(host)).toEqual(['Test coverage', 'Peer review']);
+    });
+
+    it('never borrows the institutional label for a colliding modular key', () => {
+      const host = render({
+        rubricKind: 'MODULAR_CUSTOM',
+        dimensions: bareDimensions(institutionalKeys),
+      });
+      expect(names(host)).toEqual([
+        'Clarity',
+        'Autonomy',
+        'Compliance',
+        'Efficiency',
+        'Progression',
+      ]);
+      expect(host.textContent).not.toContain('Claridad');
+    });
+
+    it.each(['SOMETHING_NEW', 'modular_custom', ''])(
+      'does not use institutional labels for the unrecognized kind "%s"',
+      kind => {
+        const host = render({ rubricKind: kind, dimensions: bareDimensions(institutionalKeys) });
+        expect(names(host)).toEqual([
+          'Clarity',
+          'Autonomy',
+          'Compliance',
+          'Efficiency',
+          'Progression',
+        ]);
+        expect(host.textContent).not.toContain('Claridad');
+      },
+    );
+
+    it('lets a label given by the API win on a modular rubric', () => {
+      const host = render({
+        rubricKind: 'MODULAR_CUSTOM',
+        dimensions: [{ ...evaluation.dimensions[0], key: 'clarity', label: 'Prompt quality' }],
+      });
+      expect(names(host)).toEqual(['Prompt quality']);
+    });
+
+    it('renders the justification of every dimension', () => {
+      const fixture = renderFixture({
+        rubricKind: 'MODULAR_CUSTOM',
+        dimensions: ['a', 'b', 'c'].map(key => ({
+          ...evaluation.dimensions[0],
+          key,
+          label: key,
+          justification: `Because ${key}`,
+        })),
+      });
+      const host = fixture.nativeElement as HTMLElement;
+      // The table opens one criterion at a time, so each is opened in turn.
+      const toggles = Array.from(host.querySelectorAll<HTMLElement>('.row-toggle'));
+      expect(toggles).toHaveLength(3);
+      ['a', 'b', 'c'].forEach((key, index) => {
+        if (toggles[index].getAttribute('aria-expanded') !== 'true') toggles[index].click();
+        fixture.detectChanges();
+        expect(host.textContent).toContain(`Because ${key}`);
+      });
+    });
   });
 
   it('draws the criteria in the same table as the result, without columns it has no data for', () => {

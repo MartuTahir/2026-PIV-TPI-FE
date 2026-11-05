@@ -1,8 +1,20 @@
-import type {
-  BackendCoinsMovement,
-  BackendLivesMovement,
+import type { RegionalFormatService } from '../../../core/format';
+import {
+  GRADE_CORRECTION_TYPES,
+  type BackendCoinsMovement,
+  type BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
+import {
+  isOrderRef,
+  joinTransactions,
+  mergeParts,
+  orderOrigin,
+  partRank,
+  phaseOf,
+  transactionRef,
+  type OrderOrigin,
+} from './movement-transactions';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 
 /**
@@ -32,6 +44,11 @@ export interface WalletMovement {
   auction: boolean;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
   reversal: boolean;
+  /**
+   * True for a correction of a grade or the reversal of one: it changes what the student earned,
+   * whatever its sign, and is never a spend.
+   */
+  correction: boolean;
   /** True when a later reversal entry undid this movement. */
   reversed: boolean;
   /**
@@ -40,9 +57,27 @@ export interface WalletMovement {
    * finds the item bought with it. Never shown.
    */
   orderId: string | null;
+  /**
+   * Transaction the movement belongs to, whatever its ledger (see `transactionRef`): the Mercado
+   * order of a purchase, the Motor attempt of a challenge, its rectification or its reversal. It
+   * joins them into one row (see {@link joinWalletTransactions}); null when it shares none.
+   */
+  transactionRef?: string | null;
+  /**
+   * Movements of other ledgers that the same transaction wrote, e.g. the item a purchase credited.
+   * The row shows them beside its own amount; empty or missing when it moved one resource only.
+   */
+  legs?: readonly WalletMovement[];
+  /** Ledger type, e.g. `DIRECT_PURCHASE_DEBIT`, or `XP`. Never shown. */
+  kind?: string;
   /** The item that moved; only in a movement of the `items` resource. */
   item?: ItemLedgerEntry;
   occurredAt: Date;
+}
+
+/** The movement and the movements its transaction wrote in other ledgers, in that order. */
+export function movementParts(movement: WalletMovement): readonly WalletMovement[] {
+  return movement.legs?.length ? [movement, ...movement.legs] : [movement];
 }
 
 /** Movements of one calendar day, newest first. */
@@ -155,6 +190,16 @@ export function customWindow(
 }
 
 /**
+ * Name of every entry Accounting writes when a professor rectifies a grade, in coins and lives.
+ * The amount says which way it went; a lives correction can be 0 (capped, or no lives left) and
+ * stays listed, because the ledger keeps it and the loss counts all the same.
+ */
+const GRADE_CORRECTION_KEY = 'accounting.movements.kinds.gradeCorrection';
+
+/** {@link GRADE_CORRECTION_KEY} followed by the title of the challenge. */
+const GRADE_CORRECTION_CHALLENGE_KEY = 'accounting.movements.withChallenge.gradeCorrection';
+
+/**
  * i18n key of the name of each coins movement. Exhaustive over the known types, so a type added
  * to the DTO does not compile until it has a name.
  */
@@ -164,6 +209,9 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
   COLLECTIVE_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_PURCHASE_DEBIT',
   COLLECTIVE_FORFEIT_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_FORFEIT_DEBIT',
+  CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
+  CHEST_REWARD_CREDIT: 'accounting.movements.kinds.coins.CHEST_REWARD_CREDIT',
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
 };
 
@@ -173,6 +221,10 @@ export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'
   CHALLENGE_DEDUCT: 'accounting.movements.kinds.lives.CHALLENGE_DEDUCT',
   CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.kinds.lives.CHALLENGE_RECOVERY_CREDIT',
   LIFE_PURCHASE_CREDIT: 'accounting.movements.kinds.lives.LIFE_PURCHASE_CREDIT',
+  CHALLENGE_LOSS_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_LOSS_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
   LIFE_REVERSAL: 'accounting.movements.kinds.lives.LIFE_REVERSAL',
 };
 
@@ -195,7 +247,7 @@ export type XpMovementKind =
 
 /** i18n key of the name of each XP movement kind. */
 export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
-  RECTIFICATION: 'accounting.movements.kinds.xp.RECTIFICATION',
+  RECTIFICATION: GRADE_CORRECTION_KEY,
   POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
   APPROVED: 'accounting.movements.kinds.xp.APPROVED',
   DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
@@ -279,7 +331,11 @@ export type Translate = (key: string, params?: Record<string, string>) => string
  */
 const CHALLENGE_COIN_KINDS: Readonly<
   Partial<Record<BackendCoinsMovement['movementType'], string>>
-> = { CHALLENGE_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_CREDIT' };
+> = {
+  CHALLENGE_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_CREDIT',
+  CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
+};
 
 /**
  * Same as {@link CHALLENGE_COIN_KINDS} for lives: the title already says it was a challenge, so
@@ -290,6 +346,10 @@ const CHALLENGE_LIFE_KINDS: Readonly<
 > = {
   CHALLENGE_DEDUCT: 'accounting.movements.withChallenge.CHALLENGE_DEDUCT',
   CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_RECOVERY_CREDIT',
+  CHALLENGE_LOSS_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_LOSS_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
+  CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
 };
 
 /**
@@ -353,6 +413,13 @@ export function toWalletMovements(
       : undefined;
     return key && title !== undefined ? translate(key, { challenge: title }) : kind;
   };
+  // ponytail: a reversal whose original is outside these entries reads as a plain reversal, so
+  // the totals of that period net it by its sign. Accounting would have to send the original's type.
+  const coinTypes = new Map(coins.map(entry => [entry.id, entry.movementType]));
+  const correctsGrade = (entry: BackendCoinsMovement): boolean => {
+    const original = entry.reversionOfId ? coinTypes.get(entry.reversionOfId) : undefined;
+    return GRADE_CORRECTION_TYPES.has(original ?? entry.movementType);
+  };
   const rows: WalletMovement[] = [
     ...coins.map(entry => ({
       id: `coins-${entry.id}`,
@@ -365,8 +432,11 @@ export function toWalletMovements(
       ),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
+      correction: correctsGrade(entry),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
+      transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+      kind: entry.movementType,
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
@@ -380,8 +450,11 @@ export function toWalletMovements(
       ),
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
+      correction: GRADE_CORRECTION_TYPES.has(entry.movementType),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: null,
+      transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+      kind: entry.movementType,
       occurredAt: new Date(entry.createdDatetime),
     })),
     // The XP of a roadmap with its own scope does not add to the course total, so listing it
@@ -391,9 +464,13 @@ export function toWalletMovements(
       .map((entry, index) => {
         const kind = xpMovementKind(entry);
         const title = challengeTitles.get(entry.idAttempt?.toLowerCase() ?? '');
+        const challengeKey =
+          kind === 'RECTIFICATION'
+            ? GRADE_CORRECTION_CHALLENGE_KEY
+            : `accounting.movements.withChallenge.xp.${kind}`;
         const kindName =
           kind !== 'OTHER' && title !== undefined
-            ? translate(`accounting.movements.withChallenge.xp.${kind}`, { challenge: title })
+            ? translate(challengeKey, { challenge: title })
             : name(XP_KIND_KEYS[kind]);
         return {
           // Roadmap sends no row id: the attempt and its revision identify the movement, and
@@ -403,11 +480,17 @@ export function toWalletMovements(
           amount: entry.xp,
           title: xpTitle(entry, kindName),
           auction: false,
-          // A correction of the grade undoes part of an earlier award instead of being new XP.
-          reversal: kind === 'RECTIFICATION',
+          reversal: false,
+          correction: kind === 'RECTIFICATION',
           // Roadmap does not say which row a correction corrected, so no row is marked undone.
           reversed: false,
           orderId: null,
+          // The XP of an attempt is part of its closure, or of the rectification that changed it.
+          transactionRef: transactionRef(
+            kind === 'RECTIFICATION' ? 'fix' : 'attempt',
+            entry.idAttempt,
+          ),
+          kind: 'XP',
           occurredAt: new Date(entry.recordedAt),
         };
       }),
@@ -430,12 +513,131 @@ export function itemsToWalletMovements(
     }),
     auction: false,
     reversal: false,
+    correction: false,
     reversed: false,
     orderId: null,
+    transactionRef: entry.transactionRef ?? null,
+    kind: entry.type ?? entry.kindKey,
     item: entry,
     occurredAt: entry.occurredAt,
   }));
 }
+
+/** Which movement heads a transaction (see `partRank`). */
+const headRank = (movement: WalletMovement): number => partRank(movement.resource, movement.kind);
+
+/**
+ * Origin of each Mercado order the coins name (lower case): an auction, a goal or a chest; a
+ * direct purchase that `chestOrders` names is a chest. The item ledger names its items with it.
+ */
+export function orderOrigins(
+  coins: readonly BackendCoinsMovement[],
+  chestOrders: ReadonlySet<string> = new Set(),
+): Map<string, OrderOrigin> {
+  const origins = new Map<string, OrderOrigin>();
+  for (const order of chestOrders) origins.set(order, 'chest');
+  for (const entry of coins) {
+    const ref = transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId);
+    const origin = orderOrigin(ref, [entry.movementType], chestOrders);
+    if (ref && origin && origin !== 'purchase') origins.set(ref.slice('order:'.length), origin);
+  }
+  return origins;
+}
+
+/**
+ * The movements of one transaction as one row: a Mercado purchase is the coins it cost and the
+ * item (or the life) it gave; a challenge its XP, coins, life and the charges it spent; a
+ * reversal everything it undid. The title of a purchase names what was bought, and several units
+ * of the same item read as one "Escudo ×3". A movement whose partners are not in the list
+ * (outside the period, or cut) stays a row of its own. Takes the list sorted, newest first, and
+ * keeps that order.
+ */
+export function joinWalletTransactions(
+  movements: readonly WalletMovement[],
+  translate: Translate,
+  chestOrders: ReadonlySet<string> = new Set(),
+): WalletMovement[] {
+  return joinTransactions(movements, {
+    ref: movement => movement.transactionRef ?? null,
+    rank: headRank,
+    time: movement => movement.occurredAt.getTime(),
+  }).map(({ head: original, legs }) => {
+    // A chest is paid as a purchase: its debit is named after the chest.
+    const chest =
+      original.resource === 'coins' &&
+      orderOrigin(
+        original.transactionRef,
+        [original, ...legs].map(movement => movement.kind ?? ''),
+        chestOrders,
+      ) === 'chest';
+    const head = chest ? { ...original, title: translate(CHEST_KIND_KEY) } : original;
+    if (legs.length === 0) {
+      return head;
+    }
+    // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
+    const [first, ...joined] = joinLegs([head, ...legs]);
+    return {
+      ...first,
+      title: isOrderRef(head.transactionRef)
+        ? transactionTitle(head, joined, translate, chest)
+        : head.title,
+      // Undone if any part was: the XP of a reversed challenge carries no mark of its own.
+      reversed: head.reversed || legs.some(leg => leg.reversed),
+      legs: joined,
+    };
+  });
+}
+
+/** True when two legs move the same thing: the same item, or the same resource without one. */
+function sameThing(a: WalletMovement, b: WalletMovement): boolean {
+  if (a.item && b.item) {
+    return (
+      a.item.kindKey === b.item.kindKey &&
+      a.item.itemName === b.item.itemName &&
+      a.item.art.kind === b.item.art.kind &&
+      a.item.unit === b.item.unit
+    );
+  }
+  // A chest debit and the coins it gave are not added up: one costs, the other is a prize.
+  return !a.item && !b.item && a.resource === b.resource && a.kind === b.kind;
+}
+
+/** Units of the same thing as one leg, with their amounts added: one purchase of three shields. */
+function joinLegs(legs: readonly WalletMovement[]): WalletMovement[] {
+  return mergeParts(legs, sameThing, (a, b) => ({ ...a, amount: a.amount + b.amount }));
+}
+
+/**
+ * Title of a joined transaction: the kind of the debit and what it bought, "Compra en Mercado -
+ * Escudo ×2". A life purchase already says it in its own title, "Vida comprada en Mercado".
+ */
+function transactionTitle(
+  head: WalletMovement,
+  legs: readonly WalletMovement[],
+  translate: Translate,
+  chest: boolean,
+): string {
+  const items = legs.flatMap(leg => {
+    if (!leg.item) return [];
+    return leg.amount > 1
+      ? [
+          translate('accounting.movements.itemUnits', {
+            item: leg.item.itemName,
+            units: `${leg.amount}`,
+          }),
+        ]
+      : [leg.item.itemName];
+  });
+  if (items.length > 0) {
+    return translate('accounting.movements.withItem', { kind: head.title, item: items.join(', ') });
+  }
+  // A chest keeps its name whatever it gave; a store purchase of a life takes the life's.
+  const life = chest ? undefined : legs.find(leg => leg.resource === 'lives');
+  return life?.title ?? head.title;
+}
+
+/** Name of a chest bought in Mercado: it is paid as a purchase, and it is not one. */
+const CHEST_KIND_KEY = 'accounting.movements.kinds.chest';
 
 /** Several lists of movements as one, newest first. */
 export function mergeMovements(...lists: (readonly WalletMovement[])[]): WalletMovement[] {
@@ -456,7 +658,7 @@ export function filterMovements(
   const needle = normalize(query);
   return movements.filter(
     movement =>
-      (resource === 'all' || movement.resource === resource) &&
+      (resource === 'all' || movementParts(movement).some(part => part.resource === resource)) &&
       (needle === '' || normalize(movement.title).includes(needle)),
   );
 }
@@ -464,9 +666,9 @@ export function filterMovements(
 /**
  * Totals of the given movements. A coins reversal is not a new gain or spend: a refund (positive)
  * is netted against what was spent and a reversed credit (negative) against what was gained. The
- * reversed movement can fall outside the period, so neither side crosses zero. Lives and XP are
- * a single net number: a correction of a grade subtracts from the XP of the period. Item movements
- * count none of them.
+ * reversed movement can fall outside the period, so neither side crosses zero. A correction of a
+ * grade, or its reversal, only moves what was gained. Lives and XP are a single net number: a
+ * correction of a grade subtracts from the XP of the period. Item movements count none of them.
  */
 export function summarizeMovements(movements: readonly WalletMovement[]): MovementSummary {
   let gained = 0;
@@ -475,7 +677,7 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
   let clawedBack = 0;
   let livesNet = 0;
   let xpNet = 0;
-  for (const movement of movements) {
+  for (const movement of movements.flatMap(movementParts)) {
     if (movement.resource === 'items') {
       continue;
     }
@@ -483,6 +685,12 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
       livesNet += movement.amount;
     } else if (movement.resource === 'xp') {
       xpNet += movement.amount;
+    } else if (movement.correction) {
+      if (movement.amount >= 0) {
+        gained += movement.amount;
+      } else {
+        clawedBack += movement.amount;
+      }
     } else if (movement.reversal) {
       if (movement.amount >= 0) {
         refunded += movement.amount;
@@ -505,33 +713,28 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
 
 /** How the day groups are named: today and yesterday by name, older days by `locale`. */
 export interface DayLabels {
-  locale: string;
   today: string;
   yesterday: string;
 }
 
 /**
- * Groups already-sorted movements by calendar day. Today and yesterday are named;
- * older days use the long date of `labels.locale`.
+ * Groups already-sorted movements by calendar day. The day is the one of the SYS-02 zone, the same
+ * the visible date uses, so a group never mixes two displayed days. Today and yesterday are named;
+ * older days use the date format of SYS-03.
  */
 export function groupMovementsByDay(
   movements: readonly WalletMovement[],
   labels: DayLabels,
+  format: Pick<RegionalFormatService, 'date' | 'dayKey' | 'todayAndYesterdayKeys'>,
   now: Date = new Date(),
 ): MovementDayGroup[] {
-  const longDate = new Intl.DateTimeFormat(labels.locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  const today = dayKey(now);
-  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const { today, yesterday } = format.todayAndYesterdayKeys(now);
   const groups: MovementDayGroup[] = [];
   for (const movement of movements) {
-    const key = dayKey(movement.occurredAt);
+    const key = format.dayKey(movement.occurredAt);
     let group = groups.at(-1);
     if (group?.key !== key) {
-      let label = longDate.format(movement.occurredAt);
+      let label = format.date(movement.occurredAt);
       if (key === today) {
         label = labels.today;
       } else if (key === yesterday) {
@@ -550,7 +753,7 @@ export function groupMovementsByDay(
  * is before `FIRST_YEAR`. `setFullYear` keeps years 0-99 as they are (`new Date(2, 0, 1)` would
  * be 1902).
  */
-function localDay(text: string): Date | undefined {
+export function localDay(text: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!match) {
     return undefined;
@@ -567,10 +770,6 @@ function localDay(text: string): Date | undefined {
     : undefined;
 }
 
-function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
-
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

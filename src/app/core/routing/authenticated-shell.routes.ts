@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, ResolveFn, Route, UrlSegment } from '@angular/router';
 
-import { Observable, map } from 'rxjs';
+import { Observable, defaultIfEmpty, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
@@ -11,6 +11,7 @@ import { MainLayoutComponent } from '../layout/main-layout/main-layout.component
 import { organizationSessionGuard } from '../organization/organization-context.guard';
 import { PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 
 /**
@@ -18,7 +19,18 @@ import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
  * read again when the language changes (see `LocalizedTitleStrategy`).
  */
 const sectionTitle =
-  (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
+  (
+    item:
+      | 'dashboard'
+      | 'courses'
+      | 'ranking'
+      | 'wallet'
+      | 'marketplace'
+      | 'challenges'
+      | 'chat'
+      | 'notifications'
+      | 'admin',
+  ): ResolveFn<string> =>
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
 
@@ -46,6 +58,24 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
     return result.pipe(map(allowed => (allowed === true || settingsOnly() ? true : allowed)));
   }
   return settingsOnly() ? true : result;
+};
+
+/**
+ * The teacher panel outside the Backoffice: matches `/admin/reports/teacher` only for an account
+ * that cannot open the Backoffice (a PROFESSOR). The Backoffice staff fails it and goes on to
+ * `admin`, so it keeps the panel inside its shell, with its sections and the platform view. It
+ * waits for the permission snapshot like `permissionGuard`, so a staff account is never sent here
+ * by a role fallback; the children decide whether the panel itself may open.
+ */
+export const teacherPanelOutsideBackofficeGuard: CanMatchFn = () => {
+  const tokenStore = inject(TokenStoreService);
+  if (!tokenStore.isAuthenticated()) return false;
+
+  const permissions = inject(PermissionsService);
+  const capabilities = inject(UserCapabilitiesService);
+  const outside = (): boolean => !permissions.can('openBackoffice');
+  if (capabilities.state() !== 'loading') return outside();
+  return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(outside));
 };
 
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
@@ -90,11 +120,17 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'challenges',
+          // The tab names the section on the pages without a title of their own; the crumb stays
+          // the sidebar entry (`breadcrumbHidden`). The same for attempts, chat, notifications, admin.
+          title: sectionTitle('challenges'),
+          data: { breadcrumbHidden: true },
           loadChildren: () =>
             import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
         },
         {
           path: 'attempts',
+          title: sectionTitle('challenges'),
+          data: { breadcrumbHidden: true },
           loadChildren: () =>
             import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
         },
@@ -124,10 +160,14 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'chat',
+          title: sectionTitle('chat'),
+          data: { breadcrumbHidden: true },
           loadChildren: () => import('../../features/chat/chat.routes').then(m => m.CHAT_ROUTES),
         },
         {
           path: 'notifications',
+          title: sectionTitle('notifications'),
+          data: { breadcrumbHidden: true },
           loadChildren: () =>
             import('../../features/notifications/notifications.routes').then(
               m => m.NOTIFICATIONS_ROUTES,
@@ -148,8 +188,21 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
               m => m.IA_GOVERNANCE_ROUTES,
             ),
         },
+        // The teacher panel of a PROFESSOR: the same URL as the Backoffice staff, declared before
+        // `admin` like the AI-governance console, so a professor does not need the Backoffice to
+        // reach it. Which courses they see is decided by the Backoffice with T02 membership.
+        {
+          path: 'admin/reports/teacher',
+          canMatch: [teacherPanelOutsideBackofficeGuard],
+          loadChildren: () =>
+            import('../../features/admin/slices/16-teacher-panel/teacher-panel.routes').then(
+              m => m.TEACHER_PANEL_ROUTES,
+            ),
+        },
         {
           path: 'admin',
+          title: sectionTitle('admin'),
+          data: { breadcrumbHidden: true },
           canMatch: [backofficeEntryGuard],
           loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
         },

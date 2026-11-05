@@ -22,20 +22,24 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericPopover,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { valueOr } from '../../../../core/http';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
-import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { bellNotices } from '../../data-access/bell-notices';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
-import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
+import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
+import {
+  resolveNotificationBody,
+  resolveNotificationTitle,
+} from '../../data-access/notification-localization';
 import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { filterTabLabel } from '../../data-access/notification-category-label';
@@ -112,7 +116,7 @@ interface PeekState {
     GenericCheckbox,
     GenericEmptyState,
     GenericPopover,
-    GenericSpinner,
+    GenericSkeleton,
     NgTemplateOutlet,
     CountBubbleDirective,
     NotificationFiltersComponent,
@@ -126,6 +130,7 @@ interface PeekState {
 export class NotificationBellComponent {
   readonly service = inject(NotificationsService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly names = inject(ChatPeopleNamesService);
   private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
@@ -136,20 +141,17 @@ export class NotificationBellComponent {
   readonly routePrefix = input('');
 
   private readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
-  private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
+  private readonly pendingInvitations = this.invitationsApi.pending(computed(() => false));
   /** Pending course-group invites, shown on the invitations shortcut. */
-  protected readonly invitationCount = computed(() =>
-    this.isStudent() ? (valueOr(this.pendingInvitations, undefined)?.length ?? 0) : 0,
-  );
+  protected readonly invitationCount = computed(() => 0);
 
   /**
-   * Chat notices stay in the list only for a role that has the panel. Anyone else
-   * would have nowhere to open them.
+   * Chat messages and mentions are on the chat button, never here. Requests and invitations stay
+   * for a role that has the chat panel; anyone else would have nowhere to open them.
    */
-  protected readonly visibleNotifications = computed(() => {
-    const items = this.service.notifications();
-    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
-  });
+  protected readonly visibleNotifications = computed(() =>
+    bellNotices(this.service.notifications(), this.chatPanel.available()),
+  );
 
   /**
    * Full card of a clamped item, shown over the list while the pointer is on the item or the
@@ -244,14 +246,14 @@ export class NotificationBellComponent {
   }
 
   itemBody(item: UserNotification): string {
-    return this.notices.messageOf(item);
+    return resolveNotificationBody(item, this.i18n, this.notices.messageOf(item));
   }
 
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
     const lookedUp = this.names.nameOf(authorId);
     const name = this.notices.nameFor(authorId) ?? lookedUp;
-    const title = chatNotificationTitle(item.title, name, item.notificationType, this.i18n);
+    const title = resolveNotificationTitle(item, this.i18n, name);
     if (name && isPlaceholderPersonName(title)) return name;
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
@@ -266,7 +268,7 @@ export class NotificationBellComponent {
     return presentedCategory(item);
   }
 
-  /** Category name of an item, one of the six short labels. */
+  /** Category name of an item, one of the seven short labels (Mensajes included). */
   itemCategory(item: UserNotification): string | null {
     const code = presentedCategory(item);
     return code ? filterTabLabel(this.i18n, code) : null;
@@ -315,6 +317,6 @@ export class NotificationBellComponent {
 
   /** How long ago the notice arrived, abbreviated: "Hace 4 min". */
   itemTime(item: UserNotification): string {
-    return relativeTime(item.createdAt, this.now(), this.i18n.locale(), 'short');
+    return relativeTime(item.createdAt, this.now(), this.i18n.locale(), this.format, 'short');
   }
 }

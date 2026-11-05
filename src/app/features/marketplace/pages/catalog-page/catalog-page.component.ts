@@ -22,6 +22,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 
 import {
   GenericButton,
@@ -42,6 +43,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -529,12 +531,14 @@ export class CatalogPageComponent {
   readonly purchaseTracking = viewChild<TemplateRef<unknown>>('purchaseTracking');
   readonly marketLink = injectStudentMarketLink();
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
+  private readonly walletFlight = inject(WalletFlightService);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -704,7 +708,9 @@ export class CatalogPageComponent {
   readonly pageOffers = computed(() => {
     const balance = this.balance();
     this.i18n.lang();
-    return this.offers().map(offer => forShopCard(toShopOffer(this.i18n, offer, balance)));
+    return this.offers().map(offer =>
+      forShopCard(toShopOffer(this.i18n, offer, balance, this.format)),
+    );
   });
 
   readonly errorMessage = computed(() => {
@@ -774,6 +780,8 @@ export class CatalogPageComponent {
   readonly isCancellingOrder = signal(false);
   readonly cancelNotice = signal<string | null>(null);
   protected readonly isCancellableOrderStatus = isCancellableOrderStatus;
+  private lastRefreshedOrderStatus: string | null = null;
+  private wasTrackingInterrupted = false;
 
   constructor() {
     clampToLastPage(
@@ -810,18 +818,40 @@ export class CatalogPageComponent {
       this.tracking.reset();
       this.isCancellingOrder.set(false);
       this.cancelNotice.set(null);
+      this.lastRefreshedOrderStatus = null;
+      this.wasTrackingInterrupted = false;
     });
     effect(() => {
       const event = this.tracking.event();
       const state = this.purchaseState();
+      const interrupted = this.tracking.interrupted();
+      const currentCourseId = this.courseId();
       if (event && !isCancellableOrderStatus(event.status)) {
         this.cancelNotice.set(null);
+      }
+      let shouldRefresh = false;
+      if (event && event.courseId === currentCourseId) {
+        const key = `${event.orderId}:${event.status}`;
+        if (this.lastRefreshedOrderStatus !== key) {
+          this.lastRefreshedOrderStatus = key;
+          shouldRefresh = true;
+        }
+      } else if (!event) {
+        this.lastRefreshedOrderStatus = null;
+      }
+      if (interrupted) {
+        if (!this.wasTrackingInterrupted) {
+          this.wasTrackingInterrupted = true;
+          shouldRefresh = true;
+        }
+      } else {
+        this.wasTrackingInterrupted = false;
       }
       if (
         event &&
         state.status === 'accepted' &&
         event.orderId === String(state.order.orderId) &&
-        event.courseId === this.courseId() &&
+        event.courseId === currentCourseId &&
         isFinalOrderStatus(event.status)
       ) {
         // Processing stays in the confirmation; other endings use the tracking bar.
@@ -831,11 +861,13 @@ export class CatalogPageComponent {
         } else if (this.selectedOffer()?.id === state.offerId) {
           this.isConfirmOpen.set(false);
         }
-        this.catalog.reload();
-        this.resourcesChanged.emit();
-        // Every final status refreshes the shared balances (also REJECTED/EXPIRED release the
-        // reserved coins), which the shop and the header both read.
-        this.header.reloadAccount();
+      }
+      if (shouldRefresh) {
+        untracked(() => {
+          this.catalog.reload();
+          this.header.reloadAccount();
+          this.resourcesChanged.emit();
+        });
       }
     });
   }
@@ -1011,6 +1043,11 @@ export class CatalogPageComponent {
 
   private endPurchaseSuccess(): void {
     this.clearSuccessTimer();
+    // Once the success step is gone, so the credited item leaves from where the modal was.
+    const offer = this.selectedOffer();
+    if (this.purchaseSuccess() && offer) {
+      this.walletFlight.fly(toShopOffer(this.i18n, offer, null).view);
+    }
     this.purchaseSuccess.set(null);
   }
 

@@ -13,10 +13,10 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
@@ -47,9 +47,11 @@ import {
 import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
 import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
 import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
+import { InlineAuthoringWorkbenchComponent } from '../../ui/inline-authoring-workbench/inline-authoring-workbench.component';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
@@ -202,6 +204,7 @@ describe('ChallengeContentPageComponent', () => {
   };
 
   beforeEach(async () => {
+    TestBed.resetTestingModule();
     vi.clearAllMocks();
     params.next(convertToParamMap({}));
     teachingStub.enabled.set(false);
@@ -373,6 +376,28 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.debugElement.queryAll(By.directive(GenericSelect))).toHaveLength(1);
   });
 
+  it('offers the backend stacks the platform publishes, and none when it offers none', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(0);
+
+    selection().stackOptions.set([
+      {
+        id: 'java-spring-boot-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
+        available: true,
+        reasonCode: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Spring Boot');
+  });
+
   it('asks for a single language when the type shows one file, and says what it dropped', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -387,6 +412,16 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(selector().single()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se quitó angular');
+  });
+
+  it('announces when H2 is removed together with Java on the content step', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    selection().h2RemovedWithJava.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se desmarcó la base H2 porque requiere Java',
+    );
   });
 
   it('sends every authoritative resolved field, including persistence, in the handoff', () => {
@@ -412,6 +447,32 @@ describe('ChallengeContentPageComponent', () => {
         compositionVersion: 3,
         executionFunction: null,
         persistenceKind: 'H2',
+      },
+    );
+  });
+
+  it('sends the web stack the professor chose, and shows the selector only while creating', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    composition(['java']);
+    selection().chosenStackId.set('java-spring-boot-h2');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+      'JAVA',
+      'NONE',
+      {
+        technologies: ['java'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+        stackId: 'java-spring-boot-h2',
       },
     );
   });
@@ -571,7 +632,12 @@ describe('ChallengeContentPageComponent', () => {
       cohortId: 'cohort-1',
     });
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    // The manual course fields stay hidden while a teaching assignment is offered.
+    expect(
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input label'),
+      ).some(label => label.textContent?.includes('Curso')),
+    ).toBe(false);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
@@ -803,6 +869,44 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.select).toHaveBeenCalledTimes(2);
     expect(serviceStub.select.mock.lastCall).toEqual(['challenge-1']);
     expect(serviceStub.reload).toHaveBeenCalled();
+  });
+
+  it('keeps the setup page on the workspace message and allows retrying when the Git workspace is not configured', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(503, 'Service unavailable', {
+            code: 'PRACTICAL_WORKSPACE_NOT_CONFIGURED',
+            type: undefined,
+            title: undefined,
+            detail: 'raw backend detail that must never be displayed',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
+    setChallenge();
+    fixture.detectChanges();
+
+    const message = spanishI18n().t('practicalLanguages.workspaceNotConfigured');
+    expect(fixture.componentInstance.ensureError()).toBe(message);
+    expect(nativeText()).toContain(message);
+    expect(nativeText()).not.toContain('raw backend detail');
+    expect(fixture.componentInstance.ensuring()).toBe(false);
+    // The page may normalise its own query params in place, but never leaves for the editor or setup.
+    const visited = [...navigate.mock.calls, ...navigateByUrl.mock.calls].map(call =>
+      JSON.stringify(call[0]),
+    );
+    expect(visited.some(url => url.includes('/challenges/practical/edit'))).toBe(false);
+    expect(visited.some(url => url.includes('/setup'))).toBe(false);
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.retryEnsure();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.ensureError()).toBe(message);
   });
 
   it('shows the frontend recovery copy when the backend rejects the selected combination', () => {
@@ -1057,6 +1161,50 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
+  });
+
+  it('writes the manual course and cohort through the UI kit inputs', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const inputs = fixture.debugElement.queryAll(By.directive(GenericInput));
+    expect(inputs.map(input => (input.componentInstance as GenericInput).label())).toEqual([
+      'Curso',
+      'Comisión (opcional)',
+    ]);
+
+    inputs[0].triggerEventHandler('valueChange', 'course-7');
+    inputs[1].triggerEventHandler('valueChange', 'cohort-2');
+
+    expect(fixture.componentInstance.courseForm.getRawValue()).toMatchObject({
+      course: 'course-7',
+      cohort: 'cohort-2',
+    });
+  });
+
+  it('draws the groups and the files with the UI kit tabs, naming unsaved files', () => {
+    seedReady([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java', content: 'y' },
+    ]);
+    fixture.detectChanges();
+    const [groups, files] = fixture.debugElement.queryAll(By.directive(GenericTabs));
+    expect((groups.componentInstance as GenericTabs).tabs().map(tab => tab.label)).toEqual([
+      'Proyecto',
+      'Tests',
+    ]);
+    expect((files.componentInstance as GenericTabs).activeId()).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'changed');
+    fixture.detectChanges();
+    expect((files.componentInstance as GenericTabs).tabs()[0].label).toBe(
+      'Main.java · Tiene cambios sin guardar',
+    );
+
+    groups.triggerEventHandler('tabChange', { id: 'tests', label: 'Tests' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {
@@ -1745,7 +1893,7 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
       expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
       expect(nativeText()).not.toContain('¿En qué curso se dicta este desafío?');
-      expect(nativeText()).toContain('Código que lee el alumno');
+      expect(nativeText()).toContain('Encontrar el bug · Configuración');
     });
 
     it('waits for the repository instead of failing, and reads the challenge again once ready', () => {
@@ -1887,7 +2035,7 @@ describe('ChallengeContentPageComponent', () => {
     setChallenge();
     fixture.detectChanges();
 
-    expect(nativeText()).toContain('Código que lee el alumno');
+    expect(nativeText()).toContain('Encontrar el bug · Configuración');
     expect(nativeText()).not.toContain('Agregar archivo');
     expect(fixture.componentInstance.isInline()).toBe(true);
     expect(fixture.componentInstance.inlineSource()).toBe('a\nb\nc\n');
@@ -2055,6 +2203,145 @@ describe('ChallengeContentPageComponent', () => {
     expect(parsedKey.blanks[0].options).toEqual(['println']);
   });
 
+  describe('inline authoring workbench', () => {
+    const seedBugHunting = (files: { path: string; content: string }[]): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.BugHunting,
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => files;
+      setChallenge();
+      fixture.detectChanges();
+    };
+
+    it('shows the workbench of an inline challenge with its own title and steps', () => {
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' }]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-inline-authoring-workbench')).not.toBeNull();
+      expect(host.querySelectorAll('h1, [role="heading"][aria-level="1"]').length).toBe(1);
+      expect(nativeText()).toContain('Suma');
+      expect(nativeText()).toContain('Main.java');
+      expect(nativeText()).toContain('Definí la respuesta directamente sobre el código.');
+      expect(host.hasAttribute('data-editor-viewport')).toBe(false);
+    });
+
+    it('saves the statement typed in the workbench dialog right away', () => {
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' }]);
+
+      fixture.componentInstance.saveInlineStatement('Encontrá la línea que resta.');
+
+      expect(serviceStub.updateStatement).toHaveBeenCalledWith('Encontrá la línea que resta.');
+      expect(fixture.componentInstance.statement()).toBe('Encontrá la línea que resta.');
+      expect(fixture.componentInstance.statementSaves()).toBe(1);
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('commits the code and the key the workbench edited when it saves, and returns to the unit', () => {
+      params.next(
+        convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, nodeUnitId: 'unit-7' }),
+      );
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' }]);
+      const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+      const workbench = fixture.debugElement.query(
+        element => element.name === 'app-inline-authoring-workbench',
+      );
+
+      workbench.triggerEventHandler('keyChange', {
+        type: ChallengeType.BugHunting,
+        scoringMode: 'ALL_OR_NOTHING',
+        answerMode: 'OPTIONS',
+        bugs: [{ id: 'bug-1', lines: { from: 2, to: 2 } }],
+        blanks: [],
+      });
+      workbench.triggerEventHandler('save', undefined);
+
+      const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+      ];
+      const key = files.find(file => file.path === 'tests/answer-key.yml');
+      expect((JSON.parse(key?.content ?? '{}') as { bugs: unknown[] }).bugs).toEqual([
+        { id: 'bug-1', lines: { from: 2, to: 2 } },
+      ]);
+      // The page is left at once: the toast is the visible confirmation of the save.
+      expect(success).toHaveBeenCalledWith('Contenido guardado.');
+      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: fixture.componentInstance.challengeId(),
+            contentSaved: true,
+          },
+        },
+      });
+    });
+
+    it('stays on the setup when the save fails', () => {
+      useContext();
+      serviceStub.syncTemplate.mockReturnValue(
+        throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
+      );
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+      const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const workbench = fixture.debugElement.query(
+        element => element.name === 'app-inline-authoring-workbench',
+      );
+
+      workbench.triggerEventHandler('keyChange', {
+        type: ChallengeType.BugHunting,
+        scoringMode: 'ALL_OR_NOTHING',
+        answerMode: 'OPTIONS',
+        bugs: [{ id: 'bug-1', lines: { from: 1, to: 1 } }],
+        blanks: [],
+      });
+      workbench.triggerEventHandler('save', undefined);
+
+      expect(serviceStub.syncTemplate).toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('names on its save where the professor goes once the challenge is saved', () => {
+      useContext();
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+
+      expect(nativeText()).toContain('Guardar y volver al curso');
+      expect(nativeText()).not.toContain('Guardar desafío');
+
+      params.next(
+        convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, returnTo: 'content' }),
+      );
+      fixture.detectChanges();
+
+      // The roadmap wizard that opened it ends by itself once the content is saved.
+      expect(nativeText()).toContain('Guardar y volver a la unidad');
+    });
+
+    it('keeps the workbench on screen while the files reload after a save', () => {
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' }]);
+      serviceStub.templateFiles.isLoading = (): boolean => true;
+      serviceStub.challenge.isLoading = (): boolean => true;
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pageLoading()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-inline-authoring-workbench'),
+      ).not.toBeNull();
+    });
+
+    it('does not commit a key the workbench still flags', () => {
+      seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' }]);
+
+      fixture.componentInstance.saveContent();
+
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.savingContent()).toBe(false);
+    });
+  });
+
   it('does not edit an answer key written by hand in plain YAML', () => {
     serviceStub.challenge.hasValue = (): boolean => true;
     serviceStub.challenge.value = (): unknown => ({
@@ -2142,6 +2429,19 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
+  it('names the roadmap node as the way back when a node opened the flow', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', nodeUnitId: 'unit-7', returnUrl: RETURN_URL }),
+    );
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.backLabelKey()).toBe('challengeForm.backToNode');
+    expect(fixture.componentInstance.saveAndReturnLabelKey()).toBe(
+      'contentPage.saveAndReturnToNode',
+    );
+  });
+
   it('returns to the authoring return URL only after the content save succeeds', () => {
     useContext();
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
@@ -2175,6 +2475,15 @@ describe('ChallengeContentPageComponent', () => {
     const [url, extras] = navigateByUrl.mock.calls[0] as [string, { state: unknown }];
     expect(url).toBe(RETURN_URL);
     expect(extras.state).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'unit-7',
+        challengeId: fixture.componentInstance.challengeId(),
+        // Saved: the roadmap wizard waiting for it then adds its node by itself.
+        contentSaved: true,
+      },
+    });
+    // The back link hands it back too, but unsaved: the wizard only reopens «Contenido».
+    expect(fixture.componentInstance.backState()).toEqual({
       createdChallengeForNode: {
         nodeUnitId: 'unit-7',
         challengeId: fixture.componentInstance.challengeId(),
@@ -2266,8 +2575,16 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.updateStatement).not.toHaveBeenCalled();
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.savingContent()).toBe(false);
-      // The key editor lists the problem under it; no toast repeats it.
-      expect(nativeText()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      // The workbench lists the problem in its pending panel; no toast repeats it.
+      expect(nativeText()).toContain('Pendientes: 1');
+      const workbench = fixture.debugElement.query(
+        element => element.name === 'app-inline-authoring-workbench',
+      ).componentInstance as InlineAuthoringWorkbenchComponent;
+      expect(workbench.issues().map(issue => workbench.issueText(issue))).toEqual([
+        duplicate
+          ? 'Hay un hueco repetido en el código: borrá el marcador de más.'
+          : 'Hay bugs que comparten líneas: volvé a marcarlos.',
+      ]);
       expect(toastError).not.toHaveBeenCalled();
     },
   );
@@ -2893,7 +3210,7 @@ describe('ChallengeContentPageComponent', () => {
 
       const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

@@ -36,6 +36,7 @@ import {
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { ContentPreviewComponent } from '../../ui/content-preview/content-preview.component';
+import { MarkContentReadComponent } from '../mark-content-read/mark-content-read.component';
 import { contentDetails } from '../../ui/section-resource-list/section-resource-list.component';
 
 /** Action on the file in flight, so its button is disabled while the signed URL arrives. */
@@ -58,6 +59,7 @@ type FileAction = 'open' | 'download';
     GenericButtonStyle,
     GenericPageLoading,
     GenericSkeleton,
+    MarkContentReadComponent,
     TPipe,
   ],
   template: `
@@ -78,6 +80,11 @@ type FileAction = 'open' | 'download';
             <p class="page-details">{{ details() }}</p>
           </div>
           <div class="page-actions">
+            <app-mark-content-read
+              [courseCohortId]="cohortId()"
+              [contentId]="file.id"
+              [externalUrl]="file.externalUrl"
+            />
             @if (file.type !== 'FILE') {
               <a
                 genericButton
@@ -171,7 +178,7 @@ export class ContentPreviewPageComponent {
   /** Page the user came from, offered as the way back when it is a local path. */
   readonly returnUrl = input<string>();
 
-  private readonly cohortId = computed(() => this.facade.cohort()?.id);
+  protected readonly cohortId = computed(() => this.facade.cohort()?.id);
 
   /**
    * Contents to look the file up in: its section's, or every content of the course the user can

@@ -239,16 +239,29 @@ export class ChallengeAuthoringService {
   });
 
   /**
-   * Last run of the hidden tests against the original code of the selected challenge. Only a
-   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   * Where the baseline of the selected challenge is read, or undefined while it must not be. It is
+   * a computed string on purpose: the capabilities snapshot is refreshed on a timer and publishes
+   * a new permission set each time, and the resource would cancel its in-flight read and send it
+   * again for every such refresh, endlessly for a challenge whose baseline answers 404.
    */
-  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+  private readonly bugFixBaselineUrl = computed<string | undefined>(() => {
     const id = this.challengeId();
     const isBugFixing =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
     return id && isBugFixing && this.permissions.can('readBugFixBaseline')
+      ? bugFixBaselineEndpoint(id)
+      : undefined;
+  });
+
+  /**
+   * Last run of the hidden tests against the original code of the selected challenge. Only a
+   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   */
+  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+    const url = this.bugFixBaselineUrl();
+    return url
       ? {
-          url: bugFixBaselineEndpoint(id),
+          url,
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
         }
       : undefined;
@@ -396,11 +409,14 @@ export class ChallengeAuthoringService {
    * metrics, without changing the stored baseline or the attempt gate.
    * @param files non-test editor files
    * @param signature draft signature the preview is computed from
+   * @param testSource `draft` runs the complete editor snapshot (sources, visible and private tests,
+   *   grading configuration and refactoring policy); `saved` sends the non-test files only
    * @returns the new preview, still pending
    */
   rerunRefactoringBaseline(
     files: readonly WorkspaceFileDto[],
     signature: string | null = null,
+    testSource: BugFixPreviewTestSource = 'draft',
   ): Observable<RefactoringPreview> {
     const id = this.challengeId();
     if (!id) {
@@ -409,7 +425,7 @@ export class ChallengeAuthoringService {
     return this.writeJson<RefactoringPreview>(
       'POST',
       `${refactoringBaselineEndpoint(id)}/previews`,
-      { files },
+      { files, testSource },
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(
       tap(preview => {
@@ -452,7 +468,8 @@ export class ChallengeAuthoringService {
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
    * @param composition the technologies the backend resolved for the challenge, with the version and
    *        execution function of that answer; the service resolves them again and refuses fields
-   *        that disagree with them
+   *        that disagree with them. It also carries the web stack the professor chose for the
+   *        backend, sent as `stack_id` only when one was chosen.
    * @returns the challenge as the service knows it. Not toasted: the setup page and the create
    *          page explain a failure in their own words.
    */
@@ -490,6 +507,7 @@ export class ChallengeAuthoringService {
               ...(composition.persistenceKind
                 ? { persistenceKind: composition.persistenceKind }
                 : {}),
+              ...(composition.stackId ? { stackId: composition.stackId } : {}),
             }
           : {}),
       },

@@ -43,6 +43,14 @@
   text-decoration: none;
 }
 
+.wallet-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+}
+
 .part {
   display: inline-flex;
   align-items: center;
@@ -61,11 +69,6 @@
   border-color: var(--border-highlight);
 }
 
-.tpi-tabs {
-  justify-content: center;
-  margin-bottom: 0;
-}
-
 .navigation-row {
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +77,7 @@
   gap: var(--space-3);
 }
 
-.navigation-row .tpi-tabs {
+.navigation-row generic-nav-tabs {
   flex: 1;
   min-width: 0;
 }

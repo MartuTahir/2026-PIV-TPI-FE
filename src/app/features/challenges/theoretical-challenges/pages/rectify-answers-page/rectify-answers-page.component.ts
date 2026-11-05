@@ -35,6 +35,7 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSkeleton,
   GenericSpinner,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -44,8 +45,6 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
-import { ChallengesService } from '../../../data-access/challenges.service';
-import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 import { correctionFailure, reasonError } from '../../data-access/correction-grading';
 import { isCorrectionExpired } from '../../data-access/correction-deadline';
 import { gradeError, typedCents } from '../../data-access/grade-input';
@@ -93,6 +92,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
+    GenericSkeleton,
     GenericSpinner,
     GenericTextarea,
     OverlayFocusDirective,
@@ -115,7 +115,6 @@ export class RectifyAnswersPageComponent {
     return this.cohortContext.cohort()?.id === this.cohortId && this.cohortContext.canWrite();
   });
   private readonly router = inject(Router);
-  private readonly challenges = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -163,13 +162,24 @@ export class RectifyAnswersPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? undefined);
-  private readonly contentResources = injectTheoreticalContentResources(
-    this.challenges,
-    this.challengeId,
+  /** The versions of the quiz with attempts in this course, from the quiz service: the engine does not know them. */
+  readonly versions = this.service.versions(this.challengeId, () => this.cohortId);
+  /** The version in the link if it is one of them, else the newest. */
+  readonly selectedVersion = computed(() => {
+    const versions = this.versions.value() ?? [];
+    const wanted = this.query().get('version');
+    return versions.find(version => version.contentId === wanted) ?? versions[0];
+  });
+  readonly contentId = computed(() => this.selectedVersion()?.contentId);
+  readonly versionOptions = computed<GenericSelectOption[]>(() =>
+    (this.versions.value() ?? []).map(version => ({
+      value: version.contentId,
+      label: this.i18n.t('rectifyAnswers.filters.versionOption', {
+        number: version.versionNumber,
+        attempts: version.attempts,
+      }),
+    })),
   );
-  readonly challenge = this.contentResources.challenge;
-  readonly versions = this.contentResources.versions;
-  readonly contentId = this.contentResources.contentId;
   readonly backTree = computed(() =>
     this.router.createUrlTree(['/challenges', this.challengeId(), 'tracking'], {
       queryParams: { cohortId: this.query().get('cohortId') },
@@ -192,13 +202,19 @@ export class RectifyAnswersPageComponent {
   readonly status = computed<'' | 'appealed'>(() =>
     this.query().get('status') === 'appealed' ? 'appealed' : '',
   );
-  /** The answer filters only make sense once the settled answers of the current quiz are on screen. */
+  /** Something the answers depend on is still being read: the filters wait, but stay in place. */
+  readonly answersLoading = computed(() => this.versions.isLoading() || this.resource.isLoading());
+  /**
+   * The answer filters belong to the settled answers of the current quiz. They are on screen while
+   * those load too (disabled, see `answersLoading`), so the row does not change shape when they land;
+   * they go away only when there is no quiz to filter or the read failed.
+   */
   readonly showsAnswerFilters = computed(
     () =>
       this.status() !== 'appealed' &&
-      !!this.contentId() &&
-      !this.resource.isLoading() &&
-      !this.resource.error(),
+      !this.resource.error() &&
+      !this.versions.error() &&
+      (!!this.contentId() || this.versions.isLoading()),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
@@ -361,8 +377,16 @@ export class RectifyAnswersPageComponent {
   }
 
   reloadContent(): void {
-    this.challenge.reload();
     this.versions.reload();
+  }
+
+  /** Each version has its own questions, so the answer filters go with the switch. */
+  setVersion(contentId: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { version: contentId || null, question: null, result: null, graded_by: null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   setFilter(key: keyof SettledCorrectionFilters, value: string): void {

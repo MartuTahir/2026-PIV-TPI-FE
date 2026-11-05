@@ -10,10 +10,10 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { RegionalFormatService } from '../../../../../../core/format';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
-import { AuditEntry } from '../../data-access/admin-audit.models';
+import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
   changedFieldCount,
@@ -23,7 +23,12 @@ import {
   isRemoval,
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
-import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
+import {
+  formatAuditTimestamp,
+  personLabel,
+  resourceKeyOf,
+  resourceOf,
+} from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
   eventLabelKey,
@@ -31,11 +36,25 @@ import {
   serviceRoleLabelKey,
 } from '../../data-access/audit-event-types';
 
-/** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
-export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
-
 /** Placeholder for a value T01 did not report. */
 export const MISSING_VALUE = '—';
+
+/** The visible text of every cell of one entry, which the table row and the card both show. */
+interface AuditRowView {
+  eventId: string;
+  /** ISO instant, so the table's own sort agrees with the backend's. */
+  occurredAt: string;
+  occurredAtText: string;
+  actor: string;
+  role: string;
+  action: string;
+  /** Raw event code: it keeps the badge tone. */
+  actionCode: string;
+  resource: string;
+  resourceKey: string;
+  change: string;
+  hasChange: boolean;
+}
 
 /** i18n prefix of the table texts. */
 const TABLE_KEYS = 'admin.backoffice.audit.table';
@@ -70,6 +89,43 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         [title]="'admin.backoffice.audit.table.emptyTitle' | t"
         [description]="'admin.backoffice.audit.table.emptyDescription' | t"
       />
+    } @else if (view() === 'cards') {
+      <ul class="audit-grid" role="list">
+        @for (row of views(); track row.eventId) {
+          <li class="audit-card">
+            <div class="card-top">
+              <generic-badge [tone]="tone(row.actionCode)" size="sm">
+                {{ row.action }}
+              </generic-badge>
+              <span class="card-date">{{ row.occurredAtText }}</span>
+            </div>
+            <h3 class="card-subject">{{ row.resource }}</h3>
+            <span class="card-line">
+              {{ row.actor }}
+              @if (row.role) {
+                · {{ row.role }}
+              }
+            </span>
+            @if (row.change) {
+              <span class="card-line change">{{ row.change }}</span>
+            }
+            <div class="table-actions">
+              <button
+                genericButton
+                type="button"
+                variant="link"
+                size="sm"
+                [attr.aria-label]="
+                  'admin.backoffice.audit.table.viewDetailOf' | t: { name: row.resource }
+                "
+                (click)="openChange(row.eventId, $event)"
+              >
+                {{ 'admin.backoffice.audit.table.viewDetail' | t }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
     } @else {
       <generic-table
         [columns]="columns()"
@@ -77,7 +133,11 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         [searchable]="false"
         [pageSize]="entries().length"
         [caption]="'admin.backoffice.audit.table.caption' | t"
+        (sortChange)="onSortChange($event.key, $event.direction)"
       >
+        <!-- The cell holds the ISO instant, so the table's own sort agrees with the backend's;
+             the person reads it in the fixed audit format (24h, as in the exports). -->
+        <ng-template genericTableCell="occurredAt" let-row>{{ row.occurredAtText }}</ng-template>
         <ng-template genericTableCell="actor" let-row>
           <div class="cell-line">
             <span class="cell-title">{{ row.actor }}</span>
@@ -92,9 +152,6 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
           <span class="cell-title">{{ row.resource }}</span>
-        </ng-template>
-        <ng-template genericTableCell="resourceKey" let-row>
-          <span class="cell-key">{{ row.resourceKey }}</span>
         </ng-template>
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
@@ -124,7 +181,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditTableComponent {
-  private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly roleLabel = inject(RoleLabelPipe);
 
@@ -133,22 +190,35 @@ export class AdminAuditTableComponent {
   readonly names = input<ReadonlyMap<string, string>>(new Map());
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
+  /** How the page is laid out: a table, or one card per entry. */
+  readonly view = input<'list' | 'cards'>('list');
 
   /** Emitted with the `eventId` of the entry whose detail the ADMIN opens. */
   readonly changeRequested = output<string>();
+
+  /** Emitted with the order the ADMIN picked on a header, as the backend names it (`entity_key,asc`). */
+  readonly sortRequested = output<string>();
+
+  /** Passes the sort of a header on, once it is one the backend can order by. */
+  protected onSortChange(key: string, direction: string): void {
+    const field = AUDIT_SORT_FIELDS[key];
+    if (field !== undefined) {
+      this.sortRequested.emit(`${field},${direction === 'desc' ? 'desc' : 'asc'}`);
+    }
+  }
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      // Not sortable: the table holds one server page, so a client sort would only reorder
-      // that page. TODO(ui-kit#K2): sort on the server once GenericTable has a server mode.
-      { key: 'occurredAt', header: header('occurredAt') },
+      // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
+      // the whole history. The person, the event, the name and the change are computed on screen:
+      // sorting them would order only the page on screen (TODO(ui-kit#K2): sort on the server).
+      { key: 'occurredAt', header: header('occurredAt'), sortable: true },
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
       { key: 'resource', header: header('resource') },
-      // The key and the change have their own columns, so the name stays readable at a glance.
-      { key: 'resourceKey', header: header('resourceKey'), width: '12rem' },
+      // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
       // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
@@ -164,16 +234,20 @@ export class AdminAuditTableComponent {
    * `resourceKey` is its key, and `change` is the short form of its before/after (`3 → 5`); each
    * one is the text of its own column.
    */
-  readonly rows = computed<GenericTableRow[]>(() => {
+  readonly views = computed<AuditRowView[]>(() => {
     this.i18n.lang();
     const naming = {
       unnamed: this.i18n.t(`${TABLE_KEYS}.unnamedPerson`),
       resolving: this.resolving(),
     };
     const names = this.names();
+    const { numberLocale, timeZone } = this.systemSettings.settings();
     return this.entries().map(entry => ({
       eventId: entry.eventId,
-      occurredAt: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
+      occurredAt: entry.occurredAt,
+      // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
+      occurredAtText:
+        formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
         : personLabel(entry.actorId, names, naming),
@@ -186,6 +260,8 @@ export class AdminAuditTableComponent {
       hasChange: hasChange(entry),
     }));
   });
+
+  readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
 
   /** Current name of the entity when the backend sends one, else the resource as a person or code. */
   private resourceName(

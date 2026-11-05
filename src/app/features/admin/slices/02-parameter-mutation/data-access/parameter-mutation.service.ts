@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { generateIdempotencyKey } from './idempotency-key';
 import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
@@ -43,7 +43,8 @@ export class ParameterMutationService {
       payload,
       {
         headers: { 'Idempotency-Key': idempotencyKey },
-        context: skipCaseConversion(),
+        // The catalog and the system settings (trusted devices) show a failed save themselves.
+        context: skipErrorToast(skipCaseConversion()),
       },
     );
   }
@@ -55,8 +56,10 @@ export class ParameterMutationService {
    * @returns the deprecated parameter response
    */
   deleteParameter(key: string): Observable<ParameterToEdit> {
+    // The catalog says a failed deletion in its confirmation (deleteError).
     return this.httpService.delete<ParameterToEdit>(
       `/backoffice/parameters/${encodeURIComponent(key)}`,
+      { context: skipErrorToast() },
     );
   }
 }

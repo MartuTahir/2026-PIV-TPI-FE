@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+
+.picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+p {
+  margin: 0;
+}
+
+.title {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* The preview takes the free width; the actions keep their size on the right. */
+app-organization-brand-preview {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-inline-start: auto;
+}
+
+.hint {
+  color: var(--tpi-text-secondary);
+}

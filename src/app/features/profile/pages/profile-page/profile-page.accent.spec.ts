@@ -1,11 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AppearanceService } from '@2026-p4-fe/ui';
+import { AccentService, AppearanceService } from '@2026-p4-fe/ui';
 import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
-import { AccentService } from '../../../../core/accent/accent.service';
+import { ACCENT_PRESETS, moderateAccent } from '../../../../core/accent/accent-color';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
@@ -135,7 +134,9 @@ describe('ProfilePageComponent accent colour', () => {
     openTab('Apariencia y color');
     pickPreset(2);
 
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[2].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(
+      moderateAccent(ACCENT_PRESETS[2].hex),
+    );
     expect(accent.accent()).toBeNull();
     expect(localStorage.getItem('generic-ui-accent')).toBeNull();
     expect(toasts).toEqual([]);
@@ -147,8 +148,8 @@ describe('ProfilePageComponent accent colour', () => {
     button('Guardar').click();
     fixture.detectChanges();
 
-    expect(accent.accent()).toBe(ACCENT_PRESETS[2].hex);
-    expect(localStorage.getItem('generic-ui-accent')).toBe(ACCENT_PRESETS[2].hex);
+    expect(accent.accent()).toBe(moderateAccent(ACCENT_PRESETS[2].hex));
+    expect(localStorage.getItem('generic-ui-accent')).toBe(moderateAccent(ACCENT_PRESETS[2].hex));
     expect(toasts).toEqual([
       {
         kind: 'success',
@@ -183,7 +184,9 @@ describe('ProfilePageComponent accent colour', () => {
     accent.set(ACCENT_PRESETS[3].hex);
     openTab('Apariencia y color');
     pickPreset(4);
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[4].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(
+      moderateAccent(ACCENT_PRESETS[4].hex),
+    );
 
     openTab('Mi cuenta');
     expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[3].hex);
@@ -192,17 +195,23 @@ describe('ProfilePageComponent accent colour', () => {
   it('drops an unsaved preview when the page is destroyed', () => {
     openTab('Apariencia y color');
     pickPreset(4);
-    expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[4].hex);
+    expect(root.style.getPropertyValue('--accent-primary')).toBe(
+      moderateAccent(ACCENT_PRESETS[4].hex),
+    );
 
     fixture.destroy();
     expect(root.style.getPropertyValue('--accent-primary')).toBe('');
   });
 
-  it('shows the picker while the sober style is active', () => {
+  it('shows the picker while the sober style is active, saying the color shows in Arcade', () => {
     openTab('Apariencia y color');
+    expect(host.textContent).not.toContain('El estilo Sobrio usa su propia paleta');
     TestBed.inject(AppearanceService).set('sober');
     fixture.detectChanges();
 
     expect(host.querySelector('app-accent-picker')).not.toBeNull();
+    expect(host.textContent).toContain(
+      'El estilo Sobrio usa su propia paleta. Tu color queda guardado y se ve en el estilo Arcade.',
+    );
   });
 });

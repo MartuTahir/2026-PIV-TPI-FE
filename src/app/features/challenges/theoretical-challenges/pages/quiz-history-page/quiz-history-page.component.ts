@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,11 +16,12 @@ import {
   GenericConfirmModal,
   GenericDisclosure,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { AppDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -63,7 +63,7 @@ function personName(person: CohortParticipant): string {
 @Component({
   selector: 'app-quiz-history-page',
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     GenericButton,
     GenericButtonStyle,
@@ -71,7 +71,7 @@ function personName(person: CohortParticipant): string {
     GenericConfirmModal,
     GenericDisclosure,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     TPipe,
   ],
@@ -80,8 +80,13 @@ function personName(person: CohortParticipant): string {
       <header>
         <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
       </header>
-      @if (history.isLoading()) {
-        <generic-spinner [label]="'quizHistory.loading' | t" />
+      <p class="tpi-sr-only" role="status">
+        @if (history.isLoading()) {
+          {{ 'quizHistory.loading' | t }}
+        }
+      </p>
+      @if (history.isLoading() && !history.value()) {
+        <generic-skeleton variant="text" [lines]="4" />
       } @else if (history.error()) {
         <generic-callout tone="danger" [title]="'quizHistory.loadFailed' | t">
           <generic-button variant="secondary" (click)="history.reload()">
@@ -99,7 +104,7 @@ function personName(person: CohortParticipant): string {
                 [summary]="operation(entry.operation)"
               >
                 <p>{{ actorLine(entry) }}</p>
-                <p>{{ entry.occurredAt | date: 'medium' }}</p>
+                <p>{{ entry.occurredAt | appDateTime }}</p>
                 <p>{{ detail(entry) }}</p>
                 @for (line of pointLines(entry); track $index) {
                   <p class="point-change">{{ line }}</p>

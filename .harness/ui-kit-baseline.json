@@ -8,10 +8,6 @@
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.html": {
     "button": 1
   },
-  "src/app/features/admin/pages/users-list-page/users-list-page.component.html": {
-    "table": 2,
-    "button": 5
-  },
   "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.html": {
     "button": 1,
     "input": 4
@@ -44,7 +40,7 @@
     "button": 7
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.html": {
-    "button": 4
+    "button": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/presentation-mode-picker/presentation-mode-picker.component.ts": {
     "input": 1
@@ -77,38 +73,21 @@
     "button": 1,
     "input": 3
   },
-  "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.html": {
-    "table": 1,
-    "button": 3
-  },
-  "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
-    "button": 14,
-    "input": 15
-  },
   "src/app/features/courses/ui/roster-upload-modal/roster-upload-modal.component.ts": {
     "input": 1
   },
   "src/app/features/courses/ui/section-reorder-list/section-reorder-list.component.ts": {
     "button": 1
   },
-  "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
-    "input": 1
-  },
-  "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {
-    "button": 1
-  },
-  "src/app/features/profile/ui/accent-picker/accent-picker.component.html": {
-    "button": 1,
-    "input": 1
-  },
   "src/app/features/profile/ui/profile-details-card/profile-details-card.component.html": {
     "input": 3
   },
-  "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
-    "table": 1
-  },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1
+  },
+  "src/app/shared/ui/accent-picker/accent-picker.component.html": {
+    "button": 1,
+    "input": 1
   },
   "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
     "button": 2,

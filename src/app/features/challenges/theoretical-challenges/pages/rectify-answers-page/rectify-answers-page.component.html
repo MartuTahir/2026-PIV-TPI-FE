@@ -5,10 +5,7 @@
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
-  <section
-    class="rectify-page"
-    [attr.aria-busy]="challenge.isLoading() || versions.isLoading() || resource.isLoading()"
-  >
+  <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
     <generic-button
       variant="secondary"
       size="sm"
@@ -43,19 +40,29 @@
     <div class="filters" [class.filters-appealed]="!showsAnswerFilters()">
       @if (showsAnswerFilters()) {
         <generic-select
+          [label]="'rectifyAnswers.filters.version' | t"
+          [disabled]="answersLoading()"
+          [options]="versionOptions()"
+          [value]="contentId() ?? ''"
+          (valueChange)="setVersion($event)"
+        />
+        <generic-select
           [label]="'rectifyAnswers.filters.question' | t"
+          [disabled]="answersLoading()"
           [options]="questionOptions()"
           [value]="filters().question"
           (valueChange)="setFilter('question', $event)"
         />
         <generic-select
           [label]="'rectifyAnswers.filters.result' | t"
+          [disabled]="answersLoading()"
           [options]="resultOptions()"
           [value]="filters().result"
           (valueChange)="setFilter('result', $event)"
         />
         <generic-select
           [label]="'rectifyAnswers.filters.gradedBy' | t"
+          [disabled]="answersLoading()"
           [options]="sourceOptions()"
           [value]="filters().gradedBy"
           (valueChange)="setFilter('gradedBy', $event)"
@@ -68,32 +75,43 @@
         (valueChange)="setStatus($event)"
       />
     </div>
+    <p class="tpi-sr-only" role="status">
+      @if (status() !== 'appealed' && (versions.isLoading() || resource.isLoading())) {
+        {{ 'rectifyAnswers.loading' | t }}
+      }
+    </p>
     @if (status() === 'appealed') {
       <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
       <app-appeal-queue-page [challengeId]="challengeId()" />
-    } @else if (challenge.isLoading() || versions.isLoading()) {
-      <generic-spinner [label]="'rectifyAnswers.loading' | t" />
-    } @else if (challenge.error() || versions.error()) {
-      <app-error-state
-        [title]="'rectifyAnswers.loadErrorTitle' | t"
-        [description]="'rectifyAnswers.contentError' | t"
-        [retryLabel]="'manualCorrection.retry' | t"
-        (retry)="reloadContent()"
-      />
+    } @else if (versions.isLoading() && !versions.value()) {
+      <div class="loading">
+        <generic-skeleton variant="text" [lines]="6" />
+      </div>
+    } @else if (versions.error()) {
+      <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
+      <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
+        <p>{{ 'rectifyAnswers.contentError' | t }}</p>
+        <generic-button variant="ghost" (click)="reloadContent()">
+          {{ 'manualCorrection.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (!contentId()) {
       <generic-empty-state
         [title]="'rectifyAnswers.emptyTitle' | t"
-        [description]="'rectifyAnswers.missingContent' | t"
+        [description]="'rectifyAnswers.noAttemptedVersions' | t"
       />
-    } @else if (resource.isLoading()) {
-      <generic-spinner [label]="'rectifyAnswers.loading' | t" />
+    } @else if (resource.isLoading() && !resource.value()) {
+      <div class="loading">
+        <generic-skeleton variant="text" [lines]="6" />
+      </div>
     } @else if (resource.error()) {
-      <app-error-state
-        [title]="'rectifyAnswers.loadErrorTitle' | t"
-        [description]="'rectifyAnswers.loadError' | t"
-        [retryLabel]="'manualCorrection.retry' | t"
-        (retry)="resource.reload()"
-      />
+      <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
+      <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">
+        <p>{{ 'rectifyAnswers.loadError' | t }}</p>
+        <generic-button variant="ghost" (click)="resource.reload()">
+          {{ 'manualCorrection.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else {
       <div class="actions-bar">
         <p role="status" aria-live="polite" aria-atomic="true">
@@ -180,7 +198,7 @@
         (closed)="selected.set(null)"
       >
         @if (history.isLoading()) {
-          <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
+          <generic-spinner size="sm" [label]="'manualCorrection.historyLoading' | t" />
         } @else if (history.error()) {
           <app-error-state
             [title]="'manualCorrection.historyErrorTitle' | t"
@@ -315,6 +333,7 @@
         @if (bulkSubmitting()) {
           <div class="bulk-progress-state" role="status" aria-live="polite">
             <generic-spinner
+              size="sm"
               aria-hidden="true"
               [label]="
                 'rectifyAnswers.bulk.progress'

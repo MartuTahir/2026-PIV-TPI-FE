@@ -73,6 +73,31 @@ describe('CohortMaterialCreatePageComponent', () => {
     });
   });
 
+  it('publishes a YouTube link as an external video', () => {
+    component.publishExternal({
+      type: 'LINK',
+      title: 'Clase de punteros',
+      externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+    });
+
+    expect(contentService.publish).toHaveBeenCalledWith('cohort-123', {
+      type: 'VIDEO_EXTERNAL',
+      title: 'Clase de punteros',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+    });
+  });
+
+  it('blocks a YouTube page that is not a video', () => {
+    component.publishExternal({
+      type: 'LINK',
+      title: 'Página principal',
+      externalUrl: 'https://www.youtube.com',
+    });
+
+    expect(contentService.publish).not.toHaveBeenCalled();
+    expect(component.requestError()).toContain('Pegá el enlace de un video');
+  });
+
   it('navigates back to safe returnUrl when specified', () => {
     fixture.componentRef.setInput('returnUrl', '/roadmap/play/c-123');
     fixture.detectChanges();
@@ -95,5 +120,37 @@ describe('CohortMaterialCreatePageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const callout = host.querySelector('generic-callout[tone="danger"]');
     expect(callout).not.toBeNull();
+  });
+
+  describe('in a section («Añadir contenido» of a section)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('sectionId', 'section-7');
+      fixture.componentRef.setInput('returnUrl', '/courses/cohort-123/general/sections/section-7');
+      fixture.detectChanges();
+    });
+
+    it('publishes the material in the section and goes back to it', () => {
+      const file = new File(['content'], 'guia.pdf', { type: 'application/pdf' });
+      component.publishFile(file);
+
+      expect(contentService.publish).toHaveBeenCalledWith(
+        'cohort-123',
+        { type: 'FILE', title: 'guia.pdf', file },
+        'section-7',
+      );
+      expect(router.navigateByUrl).toHaveBeenCalledWith(
+        '/courses/cohort-123/general/sections/section-7',
+      );
+    });
+
+    it('does not show the roadmap draft notice unless a node draft waits for it', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
+
+      fixture.componentRef.setInput('nodeDraft', true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-callout[tone="info"]')).not.toBeNull();
+    });
   });
 });

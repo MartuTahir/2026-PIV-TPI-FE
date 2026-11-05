@@ -26,8 +26,10 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericPagination,
   GenericSearchField,
   GenericSegmentedOption,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
@@ -47,7 +49,7 @@ import {
   DifusionHistoryItem,
 } from '../../data-access/chat-difusion-history.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
-import { ChatService } from '../../data-access/chat.service';
+import { BROADCAST_MESSAGES_PAGE_SIZE, ChatService } from '../../data-access/chat.service';
 import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -134,7 +136,9 @@ interface PanelTabOption extends GenericSegmentedOption {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericPagination,
     GenericSearchField,
+    GenericSkeleton,
     ChatBroadcastIconComponent,
     MultiSelectDropdownComponent,
     GenericTextarea,
@@ -151,6 +155,15 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
   readonly requests = inject(ChatMessageRequestsService);
+
+  /** Something waiting for an answer could not be read: an empty list may not mean there is none. */
+  readonly requestsFailed = computed(() => this.requests.failed() || this.invitations.failed());
+
+  /** Reads the requests and the invitations again. */
+  retryRequests(): void {
+    this.invitations.load();
+    this.requests.load();
+  }
   private readonly notifications = inject(NotificationsService);
 
   private readonly presence = inject(PresenceService);
@@ -406,6 +419,13 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    // The directory of the "+" is a pass through: it must not be open again the next time the
+    // panel opens.
+    effect(() => {
+      if (this.state.isOpen()) return;
+      untracked(() => this.closeNewGroup());
+    });
+
     effect(() => {
       const query = this.trimmedQuery();
       untracked(() => this.directorySearch.setQuery(query));
@@ -422,8 +442,9 @@ export class ChatPanelPageComponent {
       });
     });
 
-    // A notification asked for a conversation: once the data is loaded, select its course and
-    // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
+    // A notification asked for a conversation: once the data is loaded, select its course (when it
+    // has one) and tab and open it. A chat the list does not know yet triggers one reload before
+    // giving up; giving up leaves the list on screen, never the conversation that was open before.
     effect(() => {
       const pending = this.state.pendingTarget();
       const status = this.data.status();
@@ -431,10 +452,15 @@ export class ChatPanelPageComponent {
         return;
       }
       const resolved =
-        status === 'ready' ? resolvePendingTarget(pending, this.data.conversations()) : null;
+        status === 'ready'
+          ? resolvePendingTarget(pending, this.data.conversations(), this.data.roomNames())
+          : null;
       untracked(() => {
         if (resolved !== null) {
-          this.state.selectCourse(resolved.courseId);
+          // A room bound to no course keeps the selected course, or takes the first one now: left
+          // for later, the automatic course selection would close the conversation just opened.
+          const courseId = resolved.courseId ?? this.courseForCourselessRoom();
+          if (courseId !== null) this.state.selectCourse(courseId);
           this.state.selectTab(resolved.tab);
           this.state.openTarget(resolved.target);
         } else if (status === 'ready' && !this.reloadedForPending) {
@@ -610,6 +636,17 @@ export class ChatPanelPageComponent {
     this.noteOpen = this.openDirectoryChat(recipient, () => this.noteScope() === scope) ?? null;
   }
 
+  /**
+   * Course to show behind a room bound to no course: the selected one while it is still listed,
+   * otherwise the first course, the same choice the automatic course selection makes.
+   */
+  private courseForCourselessRoom(): string | null {
+    const courses = this.data.courses();
+    const current = this.state.courseId();
+    if (current !== null && courses.some(course => course.id === current)) return current;
+    return courses[0]?.id ?? null;
+  }
+
   private isNoteRole(role: string): role is ParticipantRole {
     return role === 'STUDENT' || role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
   }
@@ -645,18 +682,35 @@ export class ChatPanelPageComponent {
   /**
    * Opens the direct conversation of a searched person and switches the panel to it.
    * A person who already has a room of their course opens it directly, without a
-   * round-trip; anybody else gets the first-message form, since a request needs its text.
+   * round-trip; a person whose request waits for the caller's answer opens that request; anybody
+   * else gets the first-message form, since a request needs its text.
    */
   openResult(
-    result: PanelDirectoryPerson & { readonly existingConversationId?: string | null },
+    result: PanelDirectoryPerson & {
+      readonly existingConversationId?: string | null;
+      readonly incomingRequestFolder?: MessageRequestFolder | null;
+    },
     isCurrent: () => boolean = () => true,
   ): void {
     if (this.opening() || !isCurrent()) return;
+    if (result.incomingRequestFolder) {
+      this.openIncomingRequests(result.incomingRequestFolder);
+      return;
+    }
     if (result.existingConversationId != null) {
       this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
       return;
     }
     this.startFirstMessage(result, this.state.courseId());
+  }
+
+  /** Leaves the search for the folder that holds a request, read again so it is on the list. */
+  private openIncomingRequests(folder: MessageRequestFolder): void {
+    this.requests.load();
+    this.requestsFolder.set(folder);
+    this.state.setQuery('');
+    this.selectTab('requests');
+    this.selectExpandedTab('requests');
   }
 
   /** Opens the first-message form for someone the caller has never written to. */
@@ -677,8 +731,8 @@ export class ChatPanelPageComponent {
   }
 
   /**
-   * Sends the request with its first message. On success the form closes and the rooms reload;
-   * a refusal (a block, a request already waiting, a rejected text) stays on the form with the
+   * Sends the request with its first message. On success the form closes and the rooms and requests
+   * reload, since writing to someone who asked first accepts their request; a refusal (a block, a request already waiting, a rejected text) stays on the form with the
    * backend's reason.
    */
   sendFirstMessage(content: string): void {
@@ -701,7 +755,7 @@ export class ChatPanelPageComponent {
         next: () => {
           this.firstMessageTo.set(null);
           this.chat.conversations.reload();
-          this.requests.loadSent();
+          this.requests.load();
           this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
         error: (error: unknown) =>
@@ -942,6 +996,8 @@ export class ChatPanelPageComponent {
   readonly difusionThreadFailed = this.difusionHistoryStore.threadFailed;
   readonly difusionMessagePage = computed(() => this.difusionThread()?.page ?? 0);
   readonly difusionPageCount = computed(() => this.difusionThread()?.totalPages ?? 1);
+  /** Messages per page of a campaign, as the history store reads them. */
+  readonly difusionPageSize = BROADCAST_MESSAGES_PAGE_SIZE;
   readonly difusionVisibleMessages = computed(() => this.difusionThread()?.messages ?? []);
   /** True while a message of the diffusion is on its way. */
   readonly difusionSending = signal(false);
@@ -1069,8 +1125,9 @@ export class ChatPanelPageComponent {
     return this.regional.dateTime(sentAt);
   }
 
-  shiftDifusionPage(delta: number): void {
-    this.difusionHistoryStore.showPage(this.difusionMessagePage() + delta);
+  /** Shows a page of the open campaign, counted from 0 like the pager. */
+  showDifusionPage(page: number): void {
+    this.difusionHistoryStore.showPage(page);
   }
 
   /** Reads the history again after it failed. */

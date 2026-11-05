@@ -17,7 +17,9 @@ import {
   AccountingMetricsData,
   CourseCohortsSummaryDto,
   CourseMetricsData,
+  MarketCourseSalesSummaryDto,
   MarketMetricsData,
+  MarketSalesDataStatus,
   MarketSalesSummaryDto,
   UserAdminStatsDto,
   UserMetricsData,
@@ -46,6 +48,58 @@ const UNMEASURED_USER_FIGURES = {
   activeLast30d: null,
   twoFactorEnabledPct: null,
 } as const;
+
+/** A figure the backend reported, or null when it did not: a missing figure is never a 0. */
+function reportedFigure(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Confirmed and failed orders of the chart; a figure that was not reported is left out. */
+function orderStatusDistribution(
+  confirmed: number | null,
+  failed: number | null,
+): MarketMetricsData['orderStatusDistribution'] {
+  return [
+    ...(confirmed === null ? [] : [{ label: 'CONFIRMED', value: confirmed }]),
+    ...(failed === null ? [] : [{ label: 'FAILED', value: failed }]),
+  ];
+}
+
+/** `NO_DATA` when no purchase closed in the period, the same rule Market applies to its status. */
+function statusFromOrders(confirmed: number | null, failed: number | null): MarketSalesDataStatus {
+  return (confirmed ?? 0) + (failed ?? 0) === 0 ? 'NO_DATA' : 'OK';
+}
+
+function toPlatformMarketMetrics(dto: MarketSalesSummaryDto): MarketMetricsData {
+  const confirmed = reportedFigure(dto.confirmedOrders);
+  const failed = reportedFigure(dto.failedOrders);
+  const status: unknown = dto.status;
+  return {
+    status: status === 'OK' || status === 'NO_DATA' ? status : statusFromOrders(confirmed, failed),
+    coursesWithSales: reportedFigure(dto.coursesWithSales),
+    coinsSpent: reportedFigure(dto.totalCoinsSpent),
+    confirmedOrders: confirmed,
+    failedOrders: failed,
+    orderStatusDistribution: orderStatusDistribution(confirmed, failed),
+  };
+}
+
+/**
+ * The course summary has no `status` nor `coursesWithSales`: both follow from its orders (the one
+ * course has sales when it has a confirmed purchase).
+ */
+function toCourseMarketMetrics(dto: MarketCourseSalesSummaryDto): MarketMetricsData {
+  const confirmed = reportedFigure(dto.confirmedOrders);
+  const failed = reportedFigure(dto.failedOrders);
+  return {
+    status: statusFromOrders(confirmed, failed),
+    coursesWithSales: confirmed === null ? null : confirmed > 0 ? 1 : 0,
+    coinsSpent: reportedFigure(dto.totalCoinsSpent),
+    confirmedOrders: confirmed,
+    failedOrders: failed,
+    orderStatusDistribution: orderStatusDistribution(confirmed, failed),
+  };
+}
 
 function extractIsoDate(dateStr?: string | null): string {
   if (!dateStr) return '';
@@ -218,6 +272,7 @@ export class AdminDashboardsService {
   }
 
   getMarketMetrics(from?: string, to?: string, courseId?: string): Observable<MarketMetricsData> {
+    // The platform summary takes no course: a course is read from its own summary.
     let params = new HttpParams();
     if (from) {
       params = params.set('from', from);
@@ -225,29 +280,16 @@ export class AdminDashboardsService {
     if (to) {
       params = params.set('to', to);
     }
-    if (courseId) {
-      params = params.set('courseId', courseId);
-    }
+    const options = { params, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 
+    if (courseId) {
+      return this.http
+        .get<MarketCourseSalesSummaryDto>(API.marketCourseSalesSummary(courseId), options)
+        .pipe(map(toCourseMarketMetrics));
+    }
     return this.http
-      .get<MarketSalesSummaryDto>(API.marketSalesSummary, {
-        params,
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .pipe(
-        map(dto => ({
-          coursesWithSales: dto.coursesWithSales ?? 0,
-          totalSales: dto.totalSales ?? 0,
-          confirmedOrders: dto.confirmedOrders ?? 0,
-          failedOrders: dto.failedOrders ?? 0,
-          grossRevenue: dto.grossRevenue ?? 0,
-          activeOffers: dto.activeOffers ?? 0,
-          orderStatusDistribution: [
-            { label: 'CONFIRMED', value: dto.confirmedOrders ?? 0 },
-            { label: 'FAILED', value: dto.failedOrders ?? 0 },
-          ],
-        })),
-      );
+      .get<MarketSalesSummaryDto>(API.marketSalesSummary, options)
+      .pipe(map(toPlatformMarketMetrics));
   }
 
   private fallbackUserMetrics(
@@ -315,6 +357,16 @@ export class AdminDashboardsService {
           return acc;
         }, {});
 
+        const signupsByPeriod = filtered.reduce<Record<string, number>>((acc, u) => {
+          const created = extractIsoDate(u.createdAt);
+          const period = created ? created.slice(0, 7) : 'General';
+          acc[period] = (acc[period] ?? 0) + 1;
+          return acc;
+        }, {});
+        const signups = Object.entries(signupsByPeriod)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([period, count]) => ({ period, count }));
+
         return {
           totalUsers: total,
           activeUsers: active,
@@ -327,7 +379,7 @@ export class AdminDashboardsService {
             value,
           })),
           ...UNMEASURED_USER_FIGURES,
-          signups: [],
+          signups,
         };
       }),
     );

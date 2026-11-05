@@ -26,18 +26,19 @@ const DICTIONARY: Record<string, string> = {
   'challengeVariants.recalculation.title': 'Recalcular notas',
   'challengeVariants.recalculation.subtitle': 'Desafío {{ title }}',
   'challengeVariants.recalculation.back': 'Volver',
+  'challengeVariants.recalculation.whatHappens.title': 'Qué pasa cuando recalcule',
+  'challengeVariants.recalculation.whatHappens.summary': 'Cómo termina cada entrega.',
+  'challengeVariants.recalculation.whatHappens.APPLIED': 'Se actualiza la nota.',
+  'challengeVariants.recalculation.whatHappens.UNCHANGED': 'No se toca nada.',
+  'challengeVariants.recalculation.whatHappens.CONFLICT': 'Elegís cuál queda.',
+  'challengeVariants.recalculation.whatHappens.SKIPPED': 'Se omite con el motivo.',
+  'challengeVariants.recalculation.whatHappens.reason': 'El motivo queda guardado.',
   'challengeVariants.recalculation.loading': 'Cargando',
   'challengeVariants.recalculation.notAvailable.title': 'No disponible',
   'challengeVariants.recalculation.notAvailable.description': 'No existe o no lo podés ver.',
   'challengeVariants.recalculation.loadError.title': 'Error de carga',
   'challengeVariants.recalculation.loadError.description': 'Probá de nuevo.',
   'challengeVariants.recalculation.loadError.retry': 'Reintentar',
-  'challengeVariants.recalculation.intro.title': 'Cómo funciona',
-  'challengeVariants.recalculation.intro.body': 'Primero ves qué cambiaría.',
-  'challengeVariants.recalculation.steps.version': 'Versión',
-  'challengeVariants.recalculation.steps.preview': 'Vista previa',
-  'challengeVariants.recalculation.steps.confirm': 'Confirmar',
-  'challengeVariants.recalculation.steps.result': 'Resultado',
   'challengeVariants.recalculation.activePlan.heading': 'Versión activa',
   'challengeVariants.recalculation.activePlan.loading': 'Leyendo plan',
   'challengeVariants.recalculation.activePlan.readError': 'No pudimos leer el plan.',
@@ -244,6 +245,21 @@ describe('GradingRecalculationPageComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('explains in a collapsible what each outcome means once the preview is ready', () => {
+    mount();
+    const host = fixture.nativeElement as HTMLElement;
+    const text = host.textContent ?? '';
+    expect(text).toContain('Qué pasa cuando recalcule');
+    for (const sentence of [
+      'Se actualiza la nota.',
+      'No se toca nada.',
+      'Elegís cuál queda.',
+      'Se omite con el motivo.',
+    ]) {
+      expect(text).toContain(sentence);
+    }
+  });
 
   it('reads the row, its active plan version and the preview on entry', () => {
     mount();

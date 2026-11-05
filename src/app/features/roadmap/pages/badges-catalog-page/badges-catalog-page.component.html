@@ -3,9 +3,20 @@
   <app-page
     [title]="'badges.mine.title' | t"
     [backLink]="courseLink()"
-    [backLabel]="'badges.mine.backLabel' | t"
+    [backLabel]="backLabelKey() | t"
   >
     <app-help-hint titleAside [topic]="help.studentBadges" />
+    <generic-view-toggle
+      actions
+      size="control"
+      [groupLabel]="'badges.mine.viewLabel' | t"
+      [cardsLabel]="'badges.mine.viewCards' | t"
+      [cardsTitle]="'badges.mine.viewCardsTitle' | t"
+      [listLabel]="'badges.mine.viewList' | t"
+      [listTitle]="'badges.mine.viewListTitle' | t"
+      [mode]="mineView()"
+      (modeChange)="onMineViewChange($event)"
+    />
   </app-page>
 } @else {
   <header class="catalog-header">
@@ -25,26 +36,28 @@
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
 @if (isStudent()) {
-  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" />
+  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" [view]="mineView()" />
 } @else {
   @if (roles.role() === 'TEACHER') {
-    <generic-button
-      #newBadgeButton
-      variant="primary"
-      size="md"
-      class="new-badge"
-      (click)="showForm.set(true)"
-    >
-      {{ 'badges.catalog.new' | t }}
-    </generic-button>
-    @if (canSuggest()) {
-      <generic-callout tone="info" [title]="'badges.suggested.title' | t">
-        <p>{{ 'badges.suggested.description' | t }}</p>
-        <generic-button action variant="secondary" size="sm" (click)="openSuggested()">
-          {{ 'badges.suggested.create' | t }}
-        </generic-button>
-      </generic-callout>
-    }
+    <div class="badge-actions">
+      <generic-button
+        #newBadgeButton
+        class="new-badge"
+        variant="primary"
+        size="md"
+        (click)="showForm.set(true)"
+      >
+        {{ 'badges.catalog.new' | t }}
+      </generic-button>
+      <generic-button
+        variant="secondary"
+        size="md"
+        [disabled]="loading() || loadError()"
+        (click)="openSuggested()"
+      >
+        {{ 'badges.suggested.panelTitle' | t }}
+      </generic-button>
+    </div>
     <generic-modal
       [open]="showForm()"
       size="xl"
@@ -242,8 +255,19 @@
   }
 
   @if (suggestedOutcome(); as outcome) {
-    <generic-callout role="status" [tone]="outcome.tone" [title]="outcome.titleKey | t">
-      <p>{{ outcome.message }}</p>
+    <generic-callout
+      class="suggested-outcome"
+      [class.suggested-outcome-success]="outcome.tone === 'success'"
+      [tone]="outcome.tone"
+      [density]="'compact'"
+      [title]="outcome.title"
+    >
+      @if (outcome.message) {
+        <span>{{ outcome.message }}</span>
+      }
+      <generic-button action variant="ghost" size="sm" (click)="suggestedOutcome.set(null)">
+        {{ 'badges.suggested.dismiss' | t }}
+      </generic-button>
     </generic-callout>
   }
 
@@ -602,12 +626,15 @@
     [dismissable]="!suggestedRunning()"
     [closeLabel]="'badges.catalog.cancel' | t"
   >
+    @if (suggestedAvailable() === 0) {
+      <generic-callout density="compact" tone="info" [title]="'badges.suggested.allCreated' | t" />
+    }
     <div class="suggested-tools">
       <generic-button
         variant="ghost"
         size="sm"
         type="button"
-        [disabled]="suggestedRunning()"
+        [disabled]="suggestedAvailable() === 0 || suggestedRunning()"
         (click)="pickAllSuggested(true)"
       >
         {{ 'badges.suggested.selectAll' | t }}
@@ -616,30 +643,16 @@
         variant="ghost"
         size="sm"
         type="button"
-        [disabled]="suggestedRunning()"
+        [disabled]="suggestedAvailable() === 0 || suggestedRunning()"
         (click)="pickAllSuggested(false)"
       >
         {{ 'badges.suggested.selectNone' | t }}
       </generic-button>
     </div>
-    <div class="suggested-grid">
+    <div class="suggested-list">
       @for (item of suggestedItems(); track item.key) {
-        <generic-type-card
-          class="suggested-card"
-          [title]="item.name"
-          [description]="item.rule"
-          [selected]="!item.exists && suggestedPicked().has(item.key)"
-          [disabled]="item.exists || suggestedRunning()"
-          [actionLabel]="
-            item.exists
-              ? ('badges.suggested.exists' | t)
-              : suggestedPicked().has(item.key)
-                ? ('badges.suggested.cardPicked' | t)
-                : ('badges.suggested.cardPick' | t)
-          "
-          (picked)="toggleSuggested(item.key, !suggestedPicked().has(item.key))"
-        >
-          <span icon>
+        <div class="suggested-choice">
+          <span class="suggested-icon" aria-hidden="true">
             @if (insigniaImage(item.icon); as imageUrl) {
               <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
             } @else {
@@ -650,14 +663,38 @@
               />
             }
           </span>
-        </generic-type-card>
+          <generic-checkbox
+            [label]="item.name"
+            [description]="item.exists ? ('badges.suggested.exists' | t) : item.rule"
+            [checked]="!item.exists && suggestedPicked().has(item.key)"
+            [disabled]="item.exists || suggestedRunning()"
+            (checkedChange)="toggleSuggested(item.key, $event)"
+          />
+          <generic-input
+            class="suggested-value"
+            type="number"
+            [name]="'suggested-' + item.key"
+            [min]="1"
+            [max]="item.max"
+            [step]="1"
+            [label]="item.valueLabel"
+            [ariaDescribedBy]="'suggested-name-' + item.key"
+            [value]="item.rawValue"
+            [error]="suggestedPicked().has(item.key) ? item.error : ''"
+            [disabled]="item.exists || !suggestedPicked().has(item.key) || suggestedRunning()"
+            (valueChange)="setSuggestedValue(item.key, $event)"
+          />
+          <span class="suggested-name" [id]="'suggested-name-' + item.key">{{ item.name }}</span>
+        </div>
       }
     </div>
-    <generic-text class="suggested-count" role="status">
-      {{
-        'badges.suggested.selected' | t: { count: suggestedCount(), total: suggestedAvailable() }
-      }}
-    </generic-text>
+    @if (suggestedAvailable() > 0) {
+      <generic-text class="suggested-count" role="status">
+        {{
+          'badges.suggested.selected' | t: { count: suggestedCount(), total: suggestedAvailable() }
+        }}
+      </generic-text>
+    }
     <div footer class="suggested-footer">
       <generic-button
         variant="ghost"
@@ -672,7 +709,7 @@
         variant="primary"
         size="md"
         type="button"
-        [disabled]="suggestedCount() === 0 || suggestedRunning()"
+        [disabled]="suggestedCount() === 0 || !suggestedSelectionValid() || suggestedRunning()"
         (click)="createSuggested()"
       >
         {{

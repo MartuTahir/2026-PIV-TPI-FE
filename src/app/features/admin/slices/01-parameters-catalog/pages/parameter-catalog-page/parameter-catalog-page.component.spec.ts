@@ -14,6 +14,7 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
 import {
@@ -56,7 +57,11 @@ function stubResource<T>(state: {
   const resourceLoading = signal(state.isLoading ?? false);
   const resourceError = signal<unknown>(state.error);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => resourceValue(),
+    // As a real resource: reading the value of a failed one throws.
+    value: (): T | undefined => {
+      if (resourceError()) throw new Error('value() read while the resource is in error');
+      return resourceValue();
+    },
     isLoading: (): boolean => resourceLoading(),
     status: (): string =>
       resourceError()
@@ -147,6 +152,7 @@ describe('ParameterCatalogPageComponent', () => {
   let historyKeyAsked: () => string;
   let organizationScope: ReturnType<typeof signal<string>>;
   let sessionOrganizationId: ReturnType<typeof signal<string | null>>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let http: HttpTestingController;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
@@ -179,6 +185,7 @@ describe('ParameterCatalogPageComponent', () => {
           provide: TokenStoreService,
           useValue: { organizationId: sessionOrganizationId.asReadonly() },
         },
+        { provide: ToastService, useValue: toast },
         {
           provide: ParametersService,
           useValue: {
@@ -248,6 +255,7 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     organizationScope = signal('tpi:o:org-a:u:ana:');
     sessionOrganizationId = signal<string | null>('org-a');
+    toast = { success: vi.fn(), error: vi.fn() };
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     deleteCalls = [];
@@ -277,22 +285,35 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   function rowKeys(): string[] {
-    return Array.from(
+    const keys = Array.from(
       element().querySelectorAll('.param-key'),
       tag => tag.textContent?.trim() ?? '',
+    );
+    if (keys.length > 0) {
+      return keys;
+    }
+    return Array.from(
+      element().querySelectorAll('generic-dropdown[data-row-key]'),
+      el => el.getAttribute('data-row-key')?.trim() ?? '',
     );
   }
 
   function rowOf(key: string): HTMLElement | null {
     return (
       Array.from(element().querySelectorAll<HTMLElement>('tr')).find(
-        candidate => candidate.querySelector('.param-key')?.textContent?.trim() === key,
+        candidate =>
+          candidate.querySelector('.param-key')?.textContent?.trim() === key ||
+          candidate.querySelector(`generic-dropdown[data-row-key="${key}"]`) !== null,
       ) ?? null
     );
   }
 
   function actionsMenuOf(key: string): HTMLElement | null {
-    return rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ?? null;
+    return (
+      element().querySelector<HTMLElement>(`generic-dropdown[data-row-key="${key}"]`) ??
+      rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ??
+      null
+    );
   }
 
   /** Opens the three-dots menu of a row and picks one of its actions. */
@@ -315,21 +336,47 @@ describe('ParameterCatalogPageComponent', () => {
 
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
     const title = element().querySelector('generic-title [role="heading"]');
-    expect(title?.textContent?.trim()).toBe('Parámetros globales');
+    expect(title?.textContent?.trim()).toBe('Parámetros globales de cursos');
     expect(title?.getAttribute('aria-level')).toBe('1');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
 
-    const createHelp = element().querySelector<HTMLButtonElement>(
-      '.head-actions app-help-hint button[aria-haspopup]',
+    const titleRow = element().querySelector('.title-row');
+    expect(titleRow).not.toBeNull();
+
+    const titleHelp = element().querySelector<HTMLButtonElement>(
+      '.title-row app-help-hint button[aria-haspopup]',
     );
-    expect(createHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
-    expect(createHelp?.closest('generic-button')).toBeNull();
+    expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros globales');
+    expect(titleHelp?.closest('generic-title')).toBeNull();
     expect(element().querySelectorAll('app-help-hint').length).toBe(1);
+
+    // Switching to system tab updates page title and help topic
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+    expect(title?.textContent?.trim()).toBe('Parámetros de sistema');
+    expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros de sistema');
+  });
+
+  it('parameterCatalog_header_saysWhatEachTabIsForInOneLineUnderTheTitle', async () => {
+    // GIVEN: the courses tab
+    await createFixture();
+    const subtitle = (): string =>
+      element().querySelector('header.page-title generic-subtitle')?.textContent?.trim() ?? '';
+    expect(subtitle()).toContain('Reglas de juego de los cursos');
+
+    // WHEN
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    // THEN
+    expect(subtitle()).toBe('Ajustes internos de la plataforma y de los otros servicios.');
   });
 
   it('loads capabilities from the page container only while the create drawer is open', async () => {
     await createFixture();
+    fixture.componentInstance.activeTab.set('system');
+    fixture.detectChanges();
 
     expect(capabilityOwnerQuery?.()).toBeUndefined();
     fixture.componentInstance.openCreateDrawer();
@@ -343,6 +390,10 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('waits for the selected owner instead of reporting a stale response as a transport failure', async () => {
     await createFixture();
+    const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
       catalog_version: 1,
@@ -350,7 +401,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 'backoffice.legacy',
           name: 'Legacy setting',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'STRING',
           default_value: '',
           readiness: 'READY',
@@ -359,7 +410,6 @@ describe('ParameterCatalogPageComponent', () => {
         },
       ],
     });
-    const page = fixture.componentInstance;
     page.openCreateDrawer();
 
     expect(page.capabilities()).toHaveLength(1);
@@ -374,6 +424,9 @@ describe('ParameterCatalogPageComponent', () => {
   it('offers only current capabilities and preserves the snapshot state', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
@@ -382,7 +435,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.current',
           name: 'Current',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -392,7 +445,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.old',
           name: 'Old',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -413,9 +466,12 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilityCatalogVersion()).toBeNull();
   });
 
-  it('leaves out the system capabilities: the catalog is for course parameters', async () => {
+  it('filters capabilities according to the active tab', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     const capability = (param_key: string, parameter_type: 'COURSE' | 'SYSTEM'): object => ({
       param_key,
@@ -436,12 +492,15 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     } as never);
 
-    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.course.limit']);
+    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.system.flag']);
   });
 
   it('reports a capabilities lookup failure when the transport fails', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     capabilitiesResource.setError(new Error('network unavailable'));
     fixture.detectChanges();
@@ -525,7 +584,7 @@ describe('ParameterCatalogPageComponent', () => {
     }
   });
 
-  it('should not list PAR-27: the system settings screen edits it', async () => {
+  it('should list PAR-27: it is the platform default, and the settings screen edits each organization value', async () => {
     await createFixture({
       value: [
         ...apiParameters,
@@ -533,14 +592,11 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     });
 
-    expect(rowKeys()).not.toContain('PAR-27');
-    expect(fixture.componentInstance.allParameters().map(param => param.key)).not.toContain(
-      'PAR-27',
-    );
-    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
+    expect(fixture.componentInstance.allParameters().map(param => param.key)).toContain('PAR-27');
+    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 6);
   });
 
-  it('should keep PAR-27 out of the download too', async () => {
+  it('should keep PAR-27 in the download too', async () => {
     await createFixture({
       value: [...apiParameters, { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED' }],
     });
@@ -548,6 +604,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual([
       'PAR-01',
       'PAR-19',
+      'PAR-27',
     ]);
   });
 
@@ -624,13 +681,43 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toEqual(['PAR-01']);
   });
 
-  it('should offer no filter by status, only the search', async () => {
-    await createFixture();
+  it('should filter by status using generic-segmented, defaulting to ACTIVE', async () => {
+    // GIVEN
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 'PAR-30',
+          value: 'old',
+          version: 1,
+          status: 'DEPRECATED',
+          parameterType: 'SYSTEM',
+        },
+      ],
+    });
 
-    expect(element().querySelector('generic-segmented')).toBeNull();
-    expect(element().querySelector('generic-search-field')).not.toBeNull();
-    expect(element().textContent).not.toContain('Candidatos');
-    expect(element().textContent).not.toContain('Confirmados');
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    const segmented = element().querySelector('generic-segmented');
+    expect(segmented).not.toBeNull();
+    // Default is ACTIVE: PAR-30 (DEPRECATED) is not in the rows
+    expect(fixture.componentInstance.statusFilter()).toBe('ACTIVE');
+    expect(rowKeys()).not.toContain('PAR-30');
+
+    // WHEN: filtering by INACTIVE
+    fixture.componentInstance.setStatusFilter('INACTIVE');
+    fixture.detectChanges();
+
+    // THEN: only DEPRECATED is listed
+    expect(rowKeys()).toEqual(['PAR-30']);
+
+    // WHEN: filtering by ALL
+    fixture.componentInstance.setStatusFilter('ALL');
+    fixture.detectChanges();
+
+    // THEN: all system parameters are listed
+    expect(rowKeys()).toContain('PAR-30');
   });
 
   it('should list every parameter, the candidates too, whatever its status', async () => {
@@ -654,16 +741,16 @@ describe('ParameterCatalogPageComponent', () => {
     expect(table?.page()).toBe(1);
   });
 
-  it('should show a spinner while the registry loads', async () => {
+  it('should show skeleton rows while the registry loads', async () => {
     await createFixture({ isLoading: true });
 
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('.loading-state generic-skeleton')).not.toBeNull();
   });
 
   it('should keep the table on screen while a reload runs in the background', async () => {
     await createFixture({ value: apiParameters, isLoading: true });
 
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('.loading-state')).toBeNull();
     expect(rowKeys()).toContain('PAR-01');
   });
 
@@ -733,7 +820,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(menuItems().map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Eliminar',
+      'Restaurar valor compartido',
     ]);
   });
 
@@ -818,7 +905,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(entries.map(item => item.textContent?.trim())).toEqual([
       'Editar',
       'Historial',
-      'Eliminar',
+      'Restaurar valor compartido',
     ]);
     expect(entries.every(item => item.disabled)).toBe(true);
   });
@@ -842,9 +929,9 @@ describe('ParameterCatalogPageComponent', () => {
 
     expect(actions.find(item => item.id === 'edit')?.disabled).toBe(true);
     expect(actions.find(item => item.id === 'history')?.disabled).not.toBe(true);
-    expect(actions.find(item => item.id === 'delete')?.disabled).toBe(true);
+    expect(actions.find(item => item.id === 'restore')?.disabled).toBe(true);
     expect(fixture.componentInstance.openEditModal(platformParameter)).toBe(false);
-    expect(fixture.componentInstance.openDeleteConfirm(platformParameter.key)).toBe(false);
+    expect(fixture.componentInstance.openRestoreConfirm(platformParameter.key)).toBe(false);
   });
 
   it('should keep platform parameter mutations enabled outside an organization session', async () => {
@@ -1157,6 +1244,9 @@ describe('ParameterCatalogPageComponent', () => {
       await settle();
 
       expect(document.activeElement).toBe(kebabOf('PAR-01'));
+      expect(toast.success).toHaveBeenCalledWith(
+        'El parámetro PAR-01 fue actualizado exitosamente.',
+      );
     });
   });
 
@@ -1445,6 +1535,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('shows the create parameter button when user has admin role', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
 
       // WHEN
       const buttons = Array.from(element().querySelectorAll('generic-button'));
@@ -1470,6 +1562,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('opens create drawer when openCreateDrawer is called and closes on closeCreateDrawer', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
 
       // WHEN
@@ -1486,6 +1580,29 @@ describe('ParameterCatalogPageComponent', () => {
 
       // THEN
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+    });
+
+    it('hides the create parameter button when active tab is course', async () => {
+      // GIVEN
+      await createFixture();
+      fixture.componentInstance.activeTab.set('course');
+      fixture.detectChanges();
+
+      // WHEN / THEN
+      expect(element().querySelector('.head-actions generic-button')).toBeNull();
+
+      // openCreateDrawer does not open when tab is course
+      fixture.componentInstance.openCreateDrawer();
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+
+      // Switching to system tab shows it
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
+      const createBtn = element().querySelector<HTMLButtonElement>(
+        '.head-actions generic-button button',
+      );
+      expect(createBtn?.disabled).toBe(false);
+      expect(createBtn?.textContent).toContain('Crear parámetro');
     });
 
     it('submits create parameter definition and reloads catalog on success', async () => {
@@ -1525,6 +1642,8 @@ describe('ParameterCatalogPageComponent', () => {
           }),
       );
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       fixture.componentInstance.openCreateDrawer();
       fixture.detectChanges();
 
@@ -1532,7 +1651,7 @@ describe('ParameterCatalogPageComponent', () => {
         param_key: 'test.dup',
         name: 'Duplicate',
         owner_microservice: 'T12_BACKOFFICE',
-        parameter_type: 'COURSE',
+        parameter_type: 'SYSTEM',
         value_type: 'INTEGER',
         default_value: 1,
       };
@@ -1556,6 +1675,8 @@ describe('ParameterCatalogPageComponent', () => {
           }),
       );
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       fixture.componentInstance.openCreateDrawer();
       fixture.detectChanges();
 
@@ -1563,7 +1684,7 @@ describe('ParameterCatalogPageComponent', () => {
         param_key: 'test.forbidden',
         name: 'Forbidden',
         owner_microservice: 'T12_BACKOFFICE',
-        parameter_type: 'COURSE',
+        parameter_type: 'SYSTEM',
         value_type: 'INTEGER',
         default_value: 1,
       };
@@ -1573,7 +1694,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
+      expect(fixture.componentInstance.createError()).toContain('permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
@@ -1641,27 +1762,136 @@ describe('ParameterCatalogPageComponent', () => {
     });
   });
 
-  describe('parameter deletion', () => {
-    it('opens confirm modal with parameter key when picking delete action', async () => {
+  describe('parameter restore and tab separation', () => {
+    it('shows delete action in course tab for organization-owned parameters', async () => {
       // GIVEN
+      const orgParam: GlobalParameter = {
+        ...apiParameters[0],
+        key: 'PAR-99',
+        name: 'Custom Org Parameter',
+        parameterType: 'COURSE',
+        scope: 'ORGANIZATION',
+      };
+      await createFixture({ value: [orgParam] });
+
+      // WHEN
+      const row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-99');
+      const actions = fixture.componentInstance.rowMenuFor(row!);
+
+      // THEN
+      expect(actions.some(a => a.id === 'delete')).toBe(true);
+      expect(actions.some(a => a.id === 'restore')).toBe(false);
+    });
+
+    it('does not offer restore action in course tab when outside organization context', async () => {
+      // GIVEN
+      sessionOrganizationId.set(null);
       await createFixture();
 
       // WHEN
-      pickAction('PAR-01', 'Eliminar');
+      const row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
+      const actions = fixture.componentInstance.rowMenuFor(row!);
+      const restoreAction = actions.find(a => a.id === 'restore');
+
+      // THEN: in platform mode there is no organization override to restore
+      expect(restoreAction).toBeUndefined();
+    });
+
+    it('resets status filter to ACTIVE when switching back to course tab', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.selectTab('system');
+      comp.setStatusFilter('ALL');
+      fixture.detectChanges();
+      expect(comp.statusFilter()).toBe('ALL');
+
+      // WHEN
+      comp.selectTab('course');
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-01');
-      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-01');
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.statusFilter()).toBe('ACTIVE');
+    });
+
+    it('successfully confirms restore, calls deleteParameter, closes modal and reloads', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      const opened = comp.openRestoreConfirm('PAR-01');
+      expect(opened).toBe(true);
+      expect(comp.paramToRestore()?.key).toBe('PAR-01');
+
+      // WHEN
+      comp.confirmRestore();
+      fixture.detectChanges();
+
+      // THEN
+      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(comp.paramToRestore()).toBeNull();
+      expect(comp.isRestoring()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('handles restore error 409 and presents noOverride error message', async () => {
+      // GIVEN
+      deleteResult = throwError(
+        () => new HttpErrorResponse({ status: 409, error: { message: 'Conflict' } }),
+      );
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.openRestoreConfirm('PAR-01');
+
+      // WHEN
+      comp.confirmRestore();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.isRestoring()).toBe(false);
+      expect(comp.paramToRestore()).not.toBeNull();
+      expect(comp.restoreError()).toBeTruthy();
+    });
+  });
+
+  describe('parameter deletion', () => {
+    it('opens confirm modal with parameter key when picking delete action on system tab', async () => {
+      // GIVEN
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+            consumers: ['T02'],
+          },
+        ],
+      });
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+
+      // WHEN
+      pickAction('PAR-06', 'Eliminar');
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-06');
+      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-06');
       expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
-        'Desafíos de Código (T03)',
+        'Cursos y Materias (T02)',
       ]);
     });
 
     it('cancels delete and closes confirm modal without calling mutation service', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1675,7 +1905,9 @@ describe('ParameterCatalogPageComponent', () => {
     it('confirms delete, calls mutation service, reloads catalog and shows toast', async () => {
       // GIVEN
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1683,7 +1915,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(deleteCalls).toEqual(['PAR-06']);
       expect(fixture.componentInstance.paramToDelete()).toBeNull();
       expect(fixture.componentInstance.isDeleting()).toBe(false);
       expect(resource.reloadCalls).toBe(1);
@@ -1695,7 +1927,9 @@ describe('ParameterCatalogPageComponent', () => {
         () => new HttpErrorResponse({ status: 500, error: { message: 'Server error' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1708,7 +1942,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(deleteCalls).toEqual(['PAR-01']);
+      expect(deleteCalls).toEqual(['PAR-06']);
       expect(fixture.componentInstance.paramToDelete()).not.toBeNull();
       const modalPanel = element().querySelector('generic-confirm-modal [role="alertdialog"]');
       expect(modalPanel).not.toBeNull();
@@ -1717,13 +1951,16 @@ describe('ParameterCatalogPageComponent', () => {
       );
       expect(callout).not.toBeNull();
     });
+
     it('handles error on delete and preserves paramToDelete while showing error message', async () => {
       // GIVEN
       deleteResult = throwError(
         () => new HttpErrorResponse({ status: 403, error: { message: 'Forbidden' } }),
       );
       await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      fixture.componentInstance.selectTab('system');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN
@@ -1738,24 +1975,47 @@ describe('ParameterCatalogPageComponent', () => {
 
     it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
       // GIVEN
-      await createFixture();
-      pickAction('PAR-01', 'Eliminar');
+      await createFixture({
+        value: [
+          ...apiParameters,
+          {
+            key: 'PAR-06',
+            name: 'Precio de una vida',
+            value: 300,
+            version: 1,
+            parameterType: 'SYSTEM',
+            status: 'CONFIRMED',
+          },
+        ],
+      });
+      fixture.componentInstance.selectTab('system');
+      fixture.componentInstance.setStatusFilter('ALL');
+      fixture.detectChanges();
+      pickAction('PAR-06', 'Eliminar');
       fixture.detectChanges();
 
       // WHEN - simulate successful delete and reload returning DEPRECATED status
       fixture.componentInstance.confirmDelete();
-      const updatedParams = apiParameters.map(p =>
-        p.key === 'PAR-01' ? { ...p, status: 'DEPRECATED' as const } : p,
-      );
+      const updatedParams: GlobalParameter[] = [
+        ...apiParameters,
+        {
+          key: 'PAR-06',
+          name: 'Precio de una vida',
+          value: 300,
+          version: 2,
+          parameterType: 'SYSTEM',
+          status: 'DEPRECATED',
+        },
+      ];
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
       // THEN
-      const par01Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-01');
-      expect(par01Row).toBeDefined();
-      expect(par01Row!['isDeprecated']).toBe(true);
+      const par06Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-06');
+      expect(par06Row).toBeDefined();
+      expect(par06Row!['isDeprecated']).toBe(true);
 
-      const menu = fixture.componentInstance.rowMenuFor(par01Row!);
+      const menu = fixture.componentInstance.rowMenuFor(par06Row!);
       const editItem = menu.find(i => i.id === 'edit');
       const deleteItem = menu.find(i => i.id === 'delete');
       const historyItem = menu.find(i => i.id === 'history');
@@ -1765,41 +2025,128 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyItem?.disabled).toBeFalsy();
 
       // Attempting to open edit or delete modal directly returns false
-      const par01Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-01');
-      expect(fixture.componentInstance.openEditModal(par01Param!)).toBe(false);
-      expect(fixture.componentInstance.openDeleteConfirm('PAR-01')).toBe(false);
+      const par06Param = fixture.componentInstance.allParameters().find(p => p.key === 'PAR-06');
+      expect(fixture.componentInstance.openEditModal(par06Param!)).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
     });
 
-    it('handles deletion and DEPRECATED status for an external parameter key', async () => {
-      // GIVEN - catalog has PAR-03 provided by backend with DEPRECATED status
+    it('handles deletion and DEPRECATED status for a system parameter key', async () => {
+      // GIVEN - catalog has PAR-06 provided by backend with DEPRECATED status
       const updatedParams = [
         ...apiParameters,
         {
-          key: 'PAR-03',
-          name: 'Vidas iniciales',
+          key: 'PAR-06',
+          name: 'Umbral inactividad',
           value: 5,
           version: 2,
+          parameterType: 'SYSTEM' as const,
           status: 'DEPRECATED' as const,
         },
       ];
       await createFixture();
+      fixture.componentInstance.selectTab('system');
+      fixture.componentInstance.setStatusFilter('ALL');
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
-      // THEN - external parameters should not duplicate or overwrite DEPRECATED status
-      const par03Matches = fixture.componentInstance
+      // THEN
+      const par06Matches = fixture.componentInstance
         .allParameters()
-        .filter(p => p.key === 'PAR-03');
-      expect(par03Matches.length).toBe(1);
-      expect(par03Matches[0].status).toBe('DEPRECATED');
+        .filter(p => p.key === 'PAR-06');
+      expect(par06Matches.length).toBe(1);
+      expect(par06Matches[0].status).toBe('DEPRECATED');
 
-      const par03Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-03');
-      expect(par03Row!['isDeprecated']).toBe(true);
+      const par06Row = fixture.componentInstance.rows().find(r => r['key'] === 'PAR-06');
+      expect(par06Row!['isDeprecated']).toBe(true);
 
-      const menu = fixture.componentInstance.rowMenuFor(par03Row!);
+      const menu = fixture.componentInstance.rowMenuFor(par06Row!);
       expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
       expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
-      expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
+      expect(fixture.componentInstance.openDeleteConfirm('PAR-06')).toBe(false);
+    });
+  });
+
+  describe('Tabs and Pagination', () => {
+    it('initializes on course tab with course parameters and course columns', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // THEN
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.columns().map(c => c.key)).toEqual(['key', 'name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      // All filtered parameters in course tab are not system parameters
+      expect(
+        comp.filteredParameters().every(p => !['PAR-06', 'PAR-07', 'PAR-24'].includes(p.key)),
+      ).toBe(true);
+    });
+
+    it('switches to system tab and renders system parameters without key column', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // WHEN
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.activeTab()).toBe('system');
+      expect(comp.columns().map(c => c.key)).toEqual(['name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      expect(comp.filteredParameters().some(p => p.key === 'PAR-06')).toBe(true);
+      expect(comp.filteredParameters().every(p => p.key !== 'PAR-01')).toBe(true);
+    });
+
+    it('resets page to 0 when tab changes or search query changes', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(2);
+      expect(comp.page()).toBe(2);
+
+      // WHEN - tab changes
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+
+      // WHEN - page changed again and search query typed
+      comp.onPageChange(1);
+      expect(comp.page()).toBe(1);
+      comp.searchQuery.set('precio');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+    });
+
+    it('updates page size and resets page to 0 onPageSizeChange', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(1);
+
+      // WHEN
+      comp.onPageSizeChange(20);
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.pageSize()).toBe(20);
+      expect(comp.page()).toBe(0);
+    });
+
+    it('renders generic-tabs and generic-pagination in template', async () => {
+      // GIVEN
+      await createFixture();
+
+      // THEN
+      const tabsEl = element().querySelector('generic-tabs');
+      const paginationEl = element().querySelector('generic-pagination');
+      expect(tabsEl).not.toBeNull();
+      expect(paginationEl).not.toBeNull();
     });
   });
 });

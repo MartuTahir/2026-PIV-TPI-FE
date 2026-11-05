@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  Router,
+} from '@angular/router';
 
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
@@ -18,6 +25,7 @@ import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p
 
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -26,6 +34,7 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { postEditErrorKey } from '../../data-access/post-edit-errors';
+import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -41,7 +50,6 @@ import {
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { bindCohortCrumb } from '../../data-access/bind-cohort-crumb';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
 import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
 import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
@@ -167,6 +175,8 @@ export class PostEditorPageComponent {
   private readonly debouncedPrefix = signal<string | null>(null);
   private leaveDecision?: Promise<boolean>;
   private leaveResolver?: (leave: boolean) => void;
+  /** The person confirmed leaving: later checks of the same leaving flow pass without asking. */
+  private leaveApproved = false;
   private publicationCompleted = false;
   readonly loading = signal(false);
   readonly serverError = signal<string | null>(null);
@@ -321,10 +331,28 @@ export class PostEditorPageComponent {
   );
 
   constructor() {
-    bindCohortCrumb();
+    // The route title ends the trail; Comunidad goes in front of it. The feed drawer hosts the
+    // editor on the feed itself, where Comunidad already is the last crumb.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohortId = this.cohortId();
+      return this.embedded() || !cohortId
+        ? []
+        : [{ label: this.i18n.t('community.title'), path: `/courses/${cohortId}/community` }];
+    }, 'before');
     toObservable(this.tagPrefix)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(prefix => this.debouncedPrefix.set(prefix));
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const redirected =
+        event instanceof NavigationCancel && event.code === NavigationCancellationCode.Redirect;
+      if (
+        event instanceof NavigationEnd ||
+        event instanceof NavigationError ||
+        (event instanceof NavigationCancel && !redirected)
+      ) {
+        this.leaveApproved = false;
+      }
+    });
     this.destroyRef.onDestroy(() => this.resolveLeave(false));
   }
 
@@ -526,7 +554,9 @@ export class PostEditorPageComponent {
         error: (err: unknown) => {
           this.loading.set(false);
           this.fieldErrors.set(questionServerErrors(err));
-          this.serverError.set(this.i18n.t(postEditErrorKey(err)));
+          this.serverError.set(
+            errorCodeMessage(err, this.i18n) ?? this.i18n.t(postEditErrorKey(err)),
+          );
         },
       });
   }
@@ -539,6 +569,7 @@ export class PostEditorPageComponent {
 
   canLeave(): boolean | Promise<boolean> {
     if (this.publicationCompleted || (!this.dirty() && !this.loading())) return true;
+    if (this.leaveApproved) return true;
     this.confirmLeave.set(true);
     this.leaveDecision ??= new Promise<boolean>(resolve => {
       this.leaveResolver = resolve;
@@ -548,6 +579,7 @@ export class PostEditorPageComponent {
 
   resolveLeave(leave: boolean): void {
     this.confirmLeave.set(false);
+    this.leaveApproved = leave;
     this.leaveResolver?.(leave);
     this.leaveResolver = undefined;
     this.leaveDecision = undefined;

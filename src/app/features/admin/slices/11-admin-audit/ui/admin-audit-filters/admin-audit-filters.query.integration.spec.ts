@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
@@ -27,7 +28,7 @@ describe('AdminAuditFiltersComponent query building', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditFiltersComponent);
     component = fixture.componentInstance;
@@ -128,7 +129,7 @@ describe('AdminAuditFiltersComponent query building', () => {
   it('periodSelect_changingToAPreset_clearsTheCustomDates', () => {
     // GIVEN a custom range already typed
     component.period.set('custom');
-    component.customFrom.set('2026-03-15');
+    component.customFrom.set('2026-03-10');
     component.customTo.set('2026-03-20');
 
     // WHEN the ADMIN switches to a preset
@@ -142,6 +143,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     const { from, to } = calculatePeriodBounds('30d', '', '');
     expect(emitted[emitted.length - 1]).toEqual({
       resource: '',
+      q: '',
       actorId: '',
       eventType: '',
       entity: '',
@@ -202,7 +204,7 @@ describe('AdminAuditFiltersComponent query building', () => {
 
     // THEN the page receives it as a key search, with no button to press
     expect(emitted.length).toBe(2);
-    expect(emitted[1].resource).toBe('PAR-13');
+    expect(emitted[1].q).toBe('PAR-13');
     expect(emitted[1].actorId).toBe('');
 
     // WHEN the ADMIN clicks "Limpiar filtros"
@@ -234,7 +236,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     // GIVEN a custom range that was applied
     vi.useFakeTimers();
     component.setPeriod('custom');
-    component.customFrom.set('2026-03-15');
+    component.customFrom.set('2026-03-10');
     component.customTo.set('2026-03-20');
     fixture.detectChanges();
 
@@ -245,7 +247,7 @@ describe('AdminAuditFiltersComponent query building', () => {
 
     // THEN
     const filters = emitted[emitted.length - 1];
-    expect(filters.resource).toBe('PAR-13');
+    expect(filters.q).toBe('PAR-13');
     expect(filters.from).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     // A preset reaches the present: no upper bound, so nothing of the custom range is left over
     expect(filters.to).toBe('');

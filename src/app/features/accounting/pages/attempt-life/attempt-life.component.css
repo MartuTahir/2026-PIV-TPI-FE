@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+/* Nothing to show yet: the host takes no room in the result's layout. */
+:host(:empty) {
+  display: none;
+}
+
+/* Two lines about the size of the box (label and number), so little moves when the answer arrives. */
+.placeholder {
+  display: block;
+  width: 11rem;
+}
+
+.life-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.life-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--accent-danger);
+  background: color-mix(in srgb, var(--accent-danger-fill) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--accent-danger-fill) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.life-label,
+.life-value,
+.life-hint {
+  display: block;
+}
+
+.life-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.life-value {
+  color: var(--accent-danger);
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.life-hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

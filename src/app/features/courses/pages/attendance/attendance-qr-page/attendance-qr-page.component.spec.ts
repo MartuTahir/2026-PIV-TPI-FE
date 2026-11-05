@@ -145,6 +145,14 @@ describe('AttendanceQrPageComponent', () => {
         },
       ],
     });
+    TestBed.inject(CohortContextFacade).setCohort({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Course',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+    });
     TestBed.inject(CohortContextFacade).setMembership({
       courseCohortId: 'cohort-1',
       role: 'PROFESSOR',
@@ -173,6 +181,26 @@ describe('AttendanceQrPageComponent', () => {
     resolveAlert.mockClear();
     saveRecords.mockClear();
     closeClass.mockReset();
+  });
+
+  it('keeps the leave confirmation from being cancelled while the class is closing', async () => {
+    create();
+    await advance(0);
+    const closing = new Subject<AttendanceClass>();
+    closeClass.mockReturnValue(closing);
+
+    const leave = fixture.componentInstance.canLeave();
+    fixture.detectChanges();
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'));
+    // Cancelar on the left, the destructive confirm on the right.
+    buttons().at(-1)!.click();
+    fixture.detectChanges();
+
+    // The close is on its way: neither staying nor Esc may drop the navigation now.
+    expect(buttons().every(button => button.disabled)).toBe(true);
+    expect(leave).toBeInstanceOf(Promise);
+    closing.complete();
   });
 
   it('polls the live state every 3 seconds while the class is open', async () => {

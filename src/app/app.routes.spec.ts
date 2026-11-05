@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -72,7 +71,7 @@ const AUTH_SCREENS = ['/login', '/verify-code', '/resend-activation'];
 const platformPath = (url: string): string => `/platform${url}`;
 /** The login an anonymous visitor is sent to, carrying where they were headed. */
 const platformLogin = (returnUrl: string): string =>
-  `/platform/login?reason=not-authenticated&returnUrl=${encodeURIComponent(returnUrl)}`;
+  `/platform/login?returnUrl=${encodeURIComponent(returnUrl)}`;
 const PUBLIC_SCREENS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
 const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
@@ -145,9 +144,8 @@ describe('app routes', () => {
     });
 
     for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
-      it(`titles the tab of ${url} after its sidebar entry, as the other sections do`, async () => {
-        expect(await navigateAs(true, url)).toBe(url);
-        expect(TestBed.inject(Title).getTitle()).toBe('Inventario');
+      it(`sends a student from ${url} to their courses when they opened none`, async () => {
+        expect(await navigateAs(true, url)).toBe('/courses');
       });
     }
 

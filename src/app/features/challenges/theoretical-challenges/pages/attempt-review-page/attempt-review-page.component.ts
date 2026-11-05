@@ -12,6 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { UrlTree } from '@angular/router';
 import { EMPTY, Subscription, catchError, of } from 'rxjs';
 
 import {
@@ -25,6 +26,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
@@ -43,6 +46,7 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -97,12 +101,12 @@ export interface AppealFailure {
  * Maps a failed appeal to what the student reads (HU122). It decides by the `code` of the error
  * contract, never by its text, and shows the deadline only when the back sent it.
  * @param error the failed request
- * @param formatDate formats the deadline in the language of the interface
+ * @param formatDeadline formats the deadline with the active system settings
  * @returns the message and what to do next
  */
 export const appealFailureOf = (
   error: unknown,
-  formatDate: (iso: string) => string,
+  formatDeadline: (iso: string) => string,
 ): AppealFailure => {
   const code = errorCode(error);
   const params = errorBody(error)?.['params'];
@@ -114,7 +118,7 @@ export const appealFailureOf = (
     return { key: 'theoretical.appeal.errors.notGraded', params: {}, closes: true, reload: false };
   }
   if (code === 'THEORY_APPEAL_DEADLINE_PASSED') {
-    const date = typeof deadline === 'string' ? formatDate(deadline) : '';
+    const date = typeof deadline === 'string' ? formatDeadline(deadline) : '';
     return date
       ? {
           key: 'theoretical.appeal.errors.deadlinePassedOn',
@@ -174,10 +178,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
  */
 @Component({
   selector: 'app-attempt-review-page',
+  providers: [RoadmapReturnContext],
   imports: [
     BackLinkComponent,
     StatementViewComponent,
     GenericBadge,
+    ErrorStateComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -188,12 +194,18 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     TPipe,
   ],
   template: `
-    <main class="review-page">
-      <app-back-link [to]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
-      <header class="header">
-        <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
-        <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
-      </header>
+    <main
+      class="review-page"
+      [attr.role]="embedded() ? 'region' : null"
+      [attr.aria-label]="embedded() ? ('theoretical.attempt.review.title' | t) : null"
+    >
+      @if (!embedded()) {
+        <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
+        <header class="header">
+          <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
+          <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
+        </header>
+      }
 
       <generic-page-loading
         [title]="'theoretical.attempt.review.loading' | t"
@@ -203,9 +215,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       @if (loading()) {
         <!-- The page loading above covers the first load. -->
       } @else if (errorKey(); as key) {
-        <generic-callout tone="danger" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
-          <p>{{ key | t }}</p>
-        </generic-callout>
+        <app-error-state
+          [title]="'theoretical.attempt.review.loadErrorTitle' | t"
+          [description]="key | t"
+          [retryLabel]="canRetryLoad() ? ('common.actions.retry' | t) : null"
+          (retry)="retryLoad()"
+        />
       } @else if (review(); as current) {
         @if (!current.submitted) {
           <generic-callout
@@ -366,156 +381,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       }
     </main>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .review-page {
-        display: grid;
-        gap: var(--page-gap);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .summary p {
-        margin: 0 0 0.25rem;
-      }
-
-      .grade {
-        font-size: 1.25rem;
-        font-weight: 600;
-      }
-
-      .muted {
-        color: var(--tpi-text-secondary);
-        font-size: 0.875rem;
-      }
-
-      .questions {
-        display: grid;
-        gap: 0.75rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .question-card {
-        container-type: inline-size;
-      }
-
-      /* Title and statement share the wide column; the score sits in the top right corner. */
-      .question-head {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-          'title status'
-          'statement status';
-        gap: var(--space-2) var(--space-3);
-        align-items: start;
-      }
-
-      .question-title {
-        grid-area: title;
-        margin: 0;
-        font-size: 1rem;
-      }
-
-      .statement {
-        grid-area: statement;
-        min-width: 0;
-      }
-
-      .status {
-        grid-area: status;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-self: end;
-        gap: 0.75rem;
-      }
-
-      /* Narrow cards (phones, high zoom): the score drops under the title, in reading order. */
-      @container (max-width: 36rem) {
-        .question-head {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-areas:
-            'title'
-            'statement'
-            'status';
-        }
-
-        .status {
-          justify-self: start;
-        }
-      }
-
-      /* The student's own answer, boxed so it stands apart from the feedback and the statement. */
-      .answer-box {
-        margin-top: var(--space-3);
-        padding: var(--space-3);
-        border: 1px solid var(--tpi-border);
-        border-left: 0.25rem solid var(--tpi-primary);
-        border-radius: var(--radius-control);
-        background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
-      }
-
-      .answer-box .part-title {
-        margin-top: 0;
-      }
-
-      .points {
-        font-variant-numeric: tabular-nums;
-      }
-
-      .part-title {
-        margin: 1rem 0 0.25rem;
-        font-size: 0.875rem;
-        text-transform: none;
-      }
-
-      .variables,
-      .answer {
-        display: grid;
-        gap: 0.25rem;
-        margin: 0;
-        padding-left: 1.25rem;
-      }
-
-      .variables {
-        grid-auto-flow: row;
-      }
-
-      .part-label {
-        font-weight: 600;
-      }
-
-      .ai-assisted {
-        margin: 0.75rem 0 0;
-      }
-
-      .feedback {
-        margin: 0;
-        white-space: pre-wrap;
-      }
-
-      .appeal {
-        margin-top: 1rem;
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-review-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptReviewPageComponent {
+  readonly roadmapReturn = inject(RoadmapReturnContext);
   private readonly reviews = inject(AttemptReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly appealService = inject(StudentAppealService);
@@ -531,6 +403,8 @@ export class AttemptReviewPageComponent {
 
   /** Parent breadcrumb trail: connects to the course hierarchy or attempts list, never the catalog. */
   readonly parentCrumb = computed<ParentCrumb>(() => {
+    const roadmapParents = this.roadmapReturn.parents();
+    if (roadmapParents) return roadmapParents;
     const courseId = this.courseId();
     if (courseId) {
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
@@ -546,7 +420,7 @@ export class AttemptReviewPageComponent {
       }
       crumbs.push({
         label: this.i18n.t('myAttempts.title'),
-        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+        path: `/courses/${encodeURIComponent(courseId)}/progress/attempts`,
       });
       return crumbs;
     }
@@ -557,6 +431,9 @@ export class AttemptReviewPageComponent {
   readonly attemptId = input.required<string>();
   readonly courseId = input<string>();
   readonly challengeId = input<string>();
+
+  /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
+  readonly embedded = input(false);
 
   /** True while the data is on its way. */
   readonly loading = signal(true);
@@ -598,22 +475,43 @@ export class AttemptReviewPageComponent {
     return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
   });
 
-  /** Where "Volver al intento" goes: the attempt page of the same attempt. */
-  readonly backHref = computed(() => {
+  /**
+   * Where the back link goes: the attempts of the course when the review was opened from it, else
+   * the attempt page. Router commands, so a query is a real query and not part of the path.
+   */
+  readonly backTo = computed<UrlTree | readonly string[]>(() => {
+    const target = this.roadmapReturn.target();
+    if (target) return target.tree;
     const courseId = this.courseId();
-    const challengeId = this.challengeId();
     return courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts${
-          challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''
-        }`
-      : `/challenges/theoretical/attempts/${this.attemptId()}`;
+      ? ['/courses', courseId, 'progress', 'attempts']
+      : ['/challenges/theoretical/attempts', this.attemptId()];
+  });
+
+  /** The challenge the course attempts were filtered by, kept on the way back. */
+  readonly backQuery = computed(() => {
+    if (this.roadmapReturn.target()) return null;
+    const challengeId = this.challengeId();
+    return this.courseId() && challengeId ? { challengeId } : null;
+  });
+
+  /** The name of the destination of the back link: whichever view opened the review. */
+  readonly backLabelKey = computed(() => {
+    switch (this.roadmapReturn.target()?.kind) {
+      case 'world':
+        return 'challengePreview.backToRoadmap';
+      case 'course':
+        return 'challengePreview.backToCourse';
+      default:
+        return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
+    }
   });
 
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
   constructor() {
-    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
@@ -697,7 +595,7 @@ export class AttemptReviewPageComponent {
             return;
           }
           this.setAppealing(id, false);
-          const failure = appealFailureOf(error, iso => this.formatDate(iso));
+          const failure = appealFailureOf(error, iso => this.formatDeadline(iso));
           const message = this.i18n.t(failure.key, failure.params);
           if (failure.closes) {
             // It applies to every question, so the page says it once instead of one question only.
@@ -713,21 +611,16 @@ export class AttemptReviewPageComponent {
   }
 
   /**
-   * Writes the deadline the back sent. A date without a time (`2026-10-30`) is a calendar day, not
-   * an instant: it is read as UTC midnight, so it is written in UTC too or a browser behind UTC
-   * would show the day before. A moment with a time is written in the student's own time zone.
+   * Writes a calendar day in UTC or an instant with the active system date-time settings.
    */
-  private formatDate(iso: string): string {
+  private formatDeadline(iso: string): string {
     const date = new Date(iso);
     const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(iso);
     return Number.isNaN(date.getTime())
       ? ''
-      : date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-          ...(calendarDay ? { timeZone: 'UTC' } : {}),
-        });
+      : calendarDay
+        ? this.regionalFormat.date(iso, 'UTC')
+        : this.regionalFormat.dateTime(iso);
   }
 
   private setAppealing(itemVersionId: number, sending: boolean): void {
@@ -756,6 +649,16 @@ export class AttemptReviewPageComponent {
       review.status === 'GRADED' &&
       review.questions.some(question => this.isAppealable(question))
     );
+  }
+
+  /** Whether reading the review again can help: a forbidden or missing attempt will not change. */
+  protected readonly canRetryLoad = computed(
+    () => this.errorKey() === 'theoretical.attempt.review.generic',
+  );
+
+  /** Reads the review again after a failed read. */
+  protected retryLoad(): void {
+    this.load(this.attemptId());
   }
 
   /** Reads the appeals again after a failed read. */

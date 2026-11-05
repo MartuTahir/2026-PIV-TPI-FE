@@ -5,6 +5,7 @@ import { FeedPost, FeedTag } from './feed.models';
 import {
   FeedQuery,
   capExcerpt,
+  MAX_FEED_TAGS,
   parseFeedQuery,
   relativeTime,
   toFeedCard,
@@ -14,11 +15,14 @@ import {
   viewOfTab,
 } from './feed-view';
 
-const params = (values: Record<string, string>): { get(name: string): string | null } => ({
-  get: (name: string): string | null => values[name] ?? null,
+const params = (
+  values: Record<string, string | string[]>,
+): { get(name: string): string | null; getAll(name: string): string[] } => ({
+  get: (name: string): string | null => [values[name] ?? []].flat()[0] ?? null,
+  getAll: (name: string): string[] => [values[name] ?? []].flat(),
 });
 
-const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 12 };
+const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 12 };
 
 const post = (overrides: Partial<FeedPost> = {}): FeedPost => ({
   id: 'p1',
@@ -44,7 +48,7 @@ describe('parseFeedQuery', () => {
       parseFeedQuery(
         params({ tab: 'popular', q: 'spring boot', tag: 'java', page: '3', size: '12' }),
       ),
-    ).toEqual({ tab: 'popular', q: 'spring boot', tag: 'java', page: 2, size: 12 });
+    ).toEqual({ tab: 'popular', q: 'spring boot', tags: ['java'], page: 2, size: 12 });
   });
 
   it('falls back to the defaults when the URL has nothing', () => {
@@ -59,6 +63,23 @@ describe('parseFeedQuery', () => {
     ['a size the screen does not offer', { size: '50' }],
   ])('ignores %s', (_name, values) => {
     expect(parseFeedQuery(params(values))).toEqual(DEFAULTS);
+  });
+
+  it('reads repeated tag params as a list, in order', () => {
+    expect(parseFeedQuery(params({ tag: ['java', 'parcial'] })).tags).toEqual(['java', 'parcial']);
+  });
+
+  it('trims, drops empty tags and deduplicates them ignoring case', () => {
+    expect(parseFeedQuery(params({ tag: [' Java ', '', 'java', 'parcial'] })).tags).toEqual([
+      'Java',
+      'parcial',
+    ]);
+  });
+
+  it('keeps only the first MAX_FEED_TAGS tags of a hand-edited URL', () => {
+    const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(parseFeedQuery(params({ tag: six })).tags).toEqual(six.slice(0, MAX_FEED_TAGS));
+    expect(MAX_FEED_TAGS).toBe(5);
   });
 
   it('trims the search text and caps it at the 200 characters the backend accepts', () => {
@@ -77,13 +98,21 @@ describe('toFeedQueryParams', () => {
     });
   });
 
+  it('writes every tag under the tag key and an empty list as null', () => {
+    expect(toFeedQueryParams({ ...DEFAULTS, tags: ['java', 'parcial'] })['tag']).toEqual([
+      'java',
+      'parcial',
+    ]);
+    expect(toFeedQueryParams(DEFAULTS)['tag']).toBeNull();
+  });
+
   it('writes the page one based', () => {
     expect(
-      toFeedQueryParams({ tab: 'unanswered', q: 'jpa', tag: 'spring', page: 1, size: 10 }),
+      toFeedQueryParams({ tab: 'unanswered', q: 'jpa', tags: ['spring'], page: 1, size: 10 }),
     ).toEqual({
       tab: 'unanswered',
       q: 'jpa',
-      tag: 'spring',
+      tag: ['spring'],
       page: 2,
       size: 10,
     });
@@ -164,6 +193,13 @@ describe('toFeedCard', () => {
       createdAt: '2026-10-17T12:00:00Z',
       createdAgo: 'hace 2 horas',
     });
+  });
+
+  it('carries the teacher validation of the post and reads a missing flag as false', () => {
+    expect(toFeedCard(post({ isTeacherValidated: true }), now, 'es-AR').isTeacherValidated).toBe(
+      true,
+    );
+    expect(toFeedCard(post(), now, 'es-AR').isTeacherValidated).toBe(false);
   });
 
   it('defaults the vote to none and the excerpt to null while the backend does not send them', () => {

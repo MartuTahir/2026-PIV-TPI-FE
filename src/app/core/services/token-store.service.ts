@@ -33,7 +33,15 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     onb: me.firstLogin,
     organizationId: me.organizationId,
     organizationSlug: me.organizationSlug ?? null,
-    termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
+    // An account that never accepted any version (the bootstrap and recovered ADMIN, DEC-T08) has
+    // `termsVersion: null`. The backend blocks it on every route but the terms one, while it
+    // reports no re-acceptance: without this it would reach the onboarding first, whose last
+    // step is refused (terms-pending) and has to be done twice. With no active version there is
+    // nothing to accept, so the flag stays down instead of trapping the account on the terms page.
+    // The claim also covers a first acceptance: read it as "owes the terms", not only "re-accept".
+    termsReacceptanceRequired:
+      (me.termsReacceptanceRequired ?? false) ||
+      (me.termsVersion === null && me.currentTermsVersion != null),
     newerTermsAvailable: me.newerTermsAvailable ?? false,
     termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
     gitLinkRequired: me.gitLinkRequired ?? true,
@@ -249,8 +257,8 @@ export class TokenStoreService {
     if (!current && !this._authenticated()) return;
     if (
       current?.sub === message.userId &&
-      current.organizationId === message.organizationId &&
-      current.organizationSlug === message.organizationSlug
+      (current.organizationId ?? null) === (message.organizationId ?? null) &&
+      (current.organizationSlug ?? null) === (message.organizationSlug ?? null)
     ) {
       return;
     }

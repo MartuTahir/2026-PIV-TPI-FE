@@ -1,4 +1,3 @@
-import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings';
 import { formatAmount, formatInstant } from '../../../../core/format/regional-format';
 import { formatRelativeTime } from '../../../../core/format/relative-time';
 import type {
@@ -111,17 +110,6 @@ function normalizedKey(key: string): string {
 export function localeOf(lang: string): string {
   if (lang === 'pt') return 'pt-BR';
   return lang === 'en' ? 'en' : 'es-AR';
-}
-
-function localeDate(date: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
-  if (!match) {
-    const parsed = new Date(date);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-  const [, year, month, day] = match;
-  const parsed = new Date(Number(year), Number(month) - 1, Number(day));
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 export function stateView(state: WellbeingState | null): WellbeingStateView | null {
@@ -367,10 +355,10 @@ export function chartPoints(
     return [];
   }
   return evolution.days.map(point => {
-    const date = localeDate(point.date);
-    const label = date
-      ? formatInstant(date, 'EEE d', locale, DEFAULT_SYSTEM_SETTINGS.timeZone, 'd')
-      : point.date;
+    // A calendar day is formatted as it is: built as a local Date and read in another zone, it
+    // would move to the day before in a browser that is east of the platform zone.
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(point.date)?.[0];
+    const label = day ? formatInstant(day, 'EEE d', locale, 'UTC', 'd') : point.date;
     return {
       label: label.charAt(0).toUpperCase() + label.slice(1),
       value: point.score,

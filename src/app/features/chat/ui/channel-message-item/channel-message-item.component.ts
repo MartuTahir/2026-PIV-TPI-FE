@@ -754,6 +754,8 @@ export class ChannelMessageItemComponent {
   readonly institutional = input(false);
   /** Report of someone else's message to LLM moderation and teaching staff (HU 5/3). */
   readonly report = output<void>();
+  /** Whether the room accepts reports; only course groups do, 1:1 rooms hide the action. */
+  readonly reportable = input(true);
   /** The person picked "Responder". The reply itself is built by a later feature. */
   readonly reply = output<void>();
   /** Whether the room lets its members pin messages (course channels only). */
@@ -825,9 +827,10 @@ export class ChannelMessageItemComponent {
   /** A delivered message from someone else that the server stored can be reported, unless already reported. */
   readonly canReport = computed(
     () =>
+      this.reportable() &&
       !this.message().agent &&
       !this.message().reported &&
-      this.message().review !== 'cleared' &&
+      this.message().review === undefined &&
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       SERVER_MESSAGE_ID.test(this.message().id),

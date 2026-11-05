@@ -110,6 +110,17 @@ describe('SectionResourcesEditorComponent', () => {
     expect(requested).toBe(1);
   });
 
+  it('does not offer a repository where nobody opens its board', () => {
+    const component = fixture.componentInstance;
+    const values = (): unknown[] => component.resourceTypeOptions().map(option => option.value);
+    expect(values()).toContain('GITHUB_REPO');
+
+    fixture.componentRef.setInput('allowRepository', false);
+
+    expect(values()).not.toContain('GITHUB_REPO');
+    expect(values()).toContain('FILE');
+  });
+
   it('names a published HTML page as such, not as a file', () => {
     fixture.componentRef.setInput('contents', [
       {
@@ -142,5 +153,151 @@ describe('SectionResourcesEditorComponent', () => {
 
     expect(fixture.componentInstance.selectedFiles()).toEqual([]);
     expect(fixture.componentInstance.validationError()).toBeTruthy();
+  });
+
+  it('names the external video option after YouTube', () => {
+    const option = fixture.componentInstance
+      .resourceTypeOptions()
+      .find(candidate => candidate.value === 'VIDEO_EXTERNAL');
+    expect(option?.label).toBe('Video externo (YouTube)');
+  });
+
+  it('switches a YouTube video link to an external video', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+
+    component.setSelectedType('LINK');
+    component.title.set('Clase 1');
+    component.onExternalUrlChange('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    fixture.detectChanges();
+
+    expect(component.selectedType()).toBe('VIDEO_EXTERNAL');
+    expect(component.title()).toBe('Clase 1');
+    expect(component.externalUrl()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(component.youtubeNotice()).toEqual({ kind: 'switched', normalized: false });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Detectamos un enlace de YouTube',
+    );
+
+    component.submitExternal();
+
+    expect(emitted).toEqual([
+      {
+        type: 'VIDEO_EXTERNAL',
+        title: 'Clase 1',
+        externalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      },
+    ]);
+  });
+
+  it('keeps a YouTube page that is not a video as a link and does not publish it', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+
+    component.setSelectedType('LINK');
+    component.title.set('Canal');
+    component.onExternalUrlChange('https://www.youtube.com');
+    fixture.detectChanges();
+
+    expect(component.selectedType()).toBe('LINK');
+    expect(component.youtubeNotice()).toBeNull();
+    component.onExternalUrlFocusout();
+    fixture.detectChanges();
+    expect(component.youtubeNotice()).toEqual({ kind: 'not-a-video' });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Ese enlace de YouTube no es un video',
+    );
+
+    component.submitExternal();
+
+    expect(emitted).toEqual([]);
+  });
+
+  it('keeps a link to another site unchanged and without a notice', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+
+    component.setSelectedType('LINK');
+    component.onExternalUrlChange('https://example.com/guia');
+    fixture.detectChanges();
+
+    expect(component.selectedType()).toBe('LINK');
+    expect(component.youtubeNotice()).toBeNull();
+    component.submitExternal();
+
+    expect(emitted).toEqual([{ type: 'LINK', title: '', externalUrl: 'https://example.com/guia' }]);
+  });
+
+  it('keeps the start time of a youtu.be link when it switches the type', () => {
+    const component = fixture.componentInstance;
+    component.setSelectedType('LINK');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ?t=90');
+
+    expect(component.selectedType()).toBe('VIDEO_EXTERNAL');
+    expect(component.externalUrl()).toBe('https://youtu.be/dQw4w9WgXcQ?t=90');
+  });
+
+  it('rewrites a youtube-nocookie link to the watch format', () => {
+    const component = fixture.componentInstance;
+    component.setSelectedType('LINK');
+    component.onExternalUrlChange('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    fixture.detectChanges();
+
+    expect(component.selectedType()).toBe('VIDEO_EXTERNAL');
+    expect(component.externalUrl()).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(component.youtubeNotice()).toEqual({ kind: 'switched', normalized: true });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('reescribimos el enlace');
+  });
+
+  it('reverts an automatic switch when another site is entered and publishes a link', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+    component.setSelectedType('LINK');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.onExternalUrlChange('https://example.com/guide');
+    expect(component.selectedType()).toBe('LINK');
+    component.submitExternal();
+    expect(emitted).toEqual([
+      { type: 'LINK', title: '', externalUrl: 'https://example.com/guide' },
+    ]);
+  });
+
+  it('preserves an explicit video choice and keeps an explicit link choice selected', () => {
+    const component = fixture.componentInstance;
+    component.setSelectedType('VIDEO_EXTERNAL');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.onExternalUrlChange('https://example.com/guide');
+    expect(component.selectedType()).toBe('VIDEO_EXTERNAL');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.setSelectedType('LINK');
+    expect(component.selectedType()).toBe('LINK');
+    expect(component.youtubeNotice()).toEqual({ kind: 'switched', normalized: false });
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+    component.submitExternal();
+    expect(emitted).toEqual([
+      { type: 'VIDEO_EXTERNAL', title: '', externalUrl: 'https://youtu.be/dQw4w9WgXcQ' },
+    ]);
+  });
+
+  it('leaves an external video from another site as it was', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+
+    component.setSelectedType('VIDEO_EXTERNAL');
+    component.onExternalUrlChange('https://vimeo.com/76979871');
+    fixture.detectChanges();
+
+    expect(component.youtubeNotice()).toBeNull();
+    component.submitExternal();
+
+    expect(emitted).toEqual([
+      { type: 'VIDEO_EXTERNAL', title: '', externalUrl: 'https://vimeo.com/76979871' },
+    ]);
   });
 });

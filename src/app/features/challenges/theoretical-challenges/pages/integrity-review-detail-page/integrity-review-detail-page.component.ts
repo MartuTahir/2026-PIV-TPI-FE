@@ -14,23 +14,31 @@ import { map, Subscription } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
-  GenericTitle,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import {
+  IntegrityContactHistoryItem,
   IntegrityContactHistoryState,
   IntegrityContactResponse,
 } from '../../data-access/integrity-contact.models';
 import { IntegrityContactService } from '../../data-access/integrity-contact.service';
 import {
+  HIDDEN_TIMELINE_EVENTS,
+  integrityEventLabelKey,
+} from '../../data-access/integrity-event-labels';
+import {
+  IntegrityFlag,
   IntegrityReviewEvent,
   IntegrityReviewQuestion,
 } from '../../data-access/integrity-review.models';
@@ -44,7 +52,6 @@ import { IntegrityReviewService } from '../../data-access/integrity-review.servi
 import { IntegrityContactFormComponent } from '../../ui/integrity-contact-form/integrity-contact-form.component';
 import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
 const RESOLVED_CODE = 'THEORY_INTEGRITY_FLAG_RESOLVED';
@@ -59,157 +66,297 @@ interface FlagContactState {
 const IDLE_CONTACT: FlagContactState = { sending: false, errorKey: null, lastResult: null };
 const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], hasSnapshot: false };
 
+/** Badge tone of each alert state: attention, in progress, idle and confirmed (UI standard status map). */
+const FLAG_STATUS_TONES: Readonly<Record<IntegrityFlag['status'], FlagStatusTone>> = {
+  OPEN: 'gold',
+  CONTACTED: 'primary',
+  DISMISSED: 'neutral',
+  CONFIRMED: 'danger',
+};
+
+type FlagStatusTone = 'gold' | 'primary' | 'neutral' | 'danger';
+
+/** Resolution state key of the decision about the whole attempt. */
+const ATTEMPT_SCOPE = 'attempt';
+
+/** One alert as the screen shows it: its label, its state and the events that back it. */
+interface FlagView {
+  readonly flag: IntegrityFlag;
+  readonly label: string;
+  readonly statusTone: FlagStatusTone;
+  readonly resolvable: boolean;
+  /** The events behind the alert, already described ("Pegó 420 caracteres de afuera · 03:39:25"). */
+  readonly evidence: readonly string[];
+}
+
+/** One line of the timeline, with the alerts it is evidence of. */
+interface EventView {
+  readonly event: IntegrityReviewEvent;
+  readonly time: string;
+  readonly description: string;
+  /** Labels of the alerts that cite this event; empty when it backs none. */
+  readonly evidenceOf: readonly string[];
+}
+
+/** One question of the attempt, with what the template needs already worked out. */
+interface QuestionView {
+  readonly question: IntegrityReviewQuestion;
+  /** Resolution state key of the question decision, also used for its element ids. */
+  readonly scope: string;
+  readonly flags: readonly FlagView[];
+  readonly events: readonly EventView[];
+  /** The first alert still open: the one the question decision and the contact are sent for. */
+  readonly target: IntegrityFlag | null;
+  /** How many of its alerts are still open (OPEN or CONTACTED). */
+  readonly openCount: number;
+}
+
+/** Whether a question has nothing for the professor to look at: no alert, no activity, no snapshots. */
+const isQuiet = (view: QuestionView): boolean =>
+  view.flags.length === 0 && view.events.length === 0 && view.question.snapshots.length === 0;
+
 @Component({
   selector: 'app-integrity-review-detail-page',
   standalone: true,
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
-    GenericTitle,
+    GenericPageLoading,
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
+    PageComponent,
     RouterLink,
-    TheoryNavComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="detail-page" [attr.aria-busy]="detail.isLoading()">
-      @if (cohortId()) {
-        <a
-          class="back-link"
-          [routerLink]="['/challenges/theoretical/integrity']"
-          queryParamsHandling="preserve"
+    <app-page
+      focusTitle
+      [title]="pageTitle()"
+      [subtitle]="pageSubtitle()"
+      backLink="/challenges/theoretical/integrity"
+      [backQueryParams]="backQueryParams()"
+      [backLabel]="'integrity.title' | t"
+    >
+      <!-- Every action of the attempt in one row of the header: the utility first, the decision last. -->
+      <div actions class="header-actions">
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="detail.isLoading()"
+          (click)="detail.reload()"
         >
-          {{ 'integrity.backToList' | t }}
-        </a>
-      } @else {
-        <app-theory-nav />
-      }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="detail.isLoading()"
-        (click)="detail.reload()"
-      >
-        {{ (detail.isLoading() ? 'integrity.refreshingState' : 'integrity.refreshState') | t }}
-      </generic-button>
-      @if (detail.isLoading() && !detail.value()) {
-        <generic-spinner [label]="'integrity.loading' | t" />
-      } @else if (detail.error()) {
-        <generic-empty-state
-          [title]="'integrity.errorTitle' | t"
-          [description]="'integrity.detailErrorDescription' | t"
-        >
-          <generic-button variant="ghost" (click)="detail.reload()">
-            {{ 'integrity.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
-      } @else if (detail.value(); as attempt) {
-        <header>
-          <generic-title [level]="2">
-            {{ 'integrity.detailTitle' | t: { attempt: attempt.attemptLabel } }}
-          </generic-title>
-          <p>
-            {{ challengeTitle(attempt.challengeId) }} ·
-            <time [attr.datetime]="attempt.submittedAt">{{ formatDate(attempt.submittedAt) }}</time>
-          </p>
-          <p class="student-name">
-            <strong>{{ 'integrity.studentNameLabel' | t }}</strong>
-            {{ studentDisplayName(attempt.studentName) }}
-          </p>
-        </header>
-        <ol class="questions">
-          @for (question of orderedQuestions(); track question.itemVersionId) {
-            <li>
-              <generic-card padding="md">
-                <article>
-                  <header class="question-head">
-                    <h3>{{ 'integrity.question' | t: { order: question.order } }}</h3>
-                    @if (question.flags.length) {
-                      <generic-badge tone="gold" appearance="soft">
-                        {{ 'integrity.suspicious' | t }} ·
-                        {{ flagCountLabel(question.flags.length) }}
-                      </generic-badge>
-                    }
-                  </header>
-                  <p class="statement">{{ question.statement }}</p>
-                  @for (flag of question.flags; track flag.flagId) {
-                    <section class="flag" [attr.aria-label]="flagLabel(flag.code)">
-                      <generic-badge tone="gold" appearance="outline">
-                        {{ flagLabel(flag.code) }}
-                      </generic-badge>
-                      @if (
-                        canResolve() &&
-                        isResolvable(flag.status) &&
-                        contactStateOf(flag.flagId).errorKey !== 'integrityContactUi.resolved'
-                      ) {
+          {{ (detail.isLoading() ? 'integrity.refreshingState' : 'integrity.refreshState') | t }}
+        </generic-button>
+        @if (canResolve() ? attemptTarget() : null; as target) {
+          <app-integrity-flag-actions
+            [flag]="target"
+            [decisions]="annulAttempt"
+            [groupLabel]="'integrityResolution.attemptActionsLabel' | t"
+            [busy]="stateOf(attemptScope).busy"
+            [errorKey]="stateOf(attemptScope).errorKey"
+            (resolveRequested)="resolve(target.flagId, $event, attemptScope)"
+          />
+        } @else if (allReviewed()) {
+          <!-- Nothing left to decide: the header says so where the actions were, adding no height. -->
+          <div class="all-reviewed" role="status">
+            <generic-badge tone="success" appearance="soft" size="sm">
+              {{ 'integrity.allReviewed.title' | t }}
+            </generic-badge>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              routerLink="/challenges/theoretical/integrity"
+              [queryParams]="backQueryParams()"
+            >
+              {{ 'integrity.allReviewed.back' | t }}
+            </a>
+          </div>
+        }
+      </div>
+      <div class="detail-page" [attr.aria-busy]="detail.isLoading()">
+        <generic-page-loading
+          [title]="'integrity.loading' | t"
+          [level]="2"
+          [loading]="detail.isLoading() && !detail.value()"
+        />
+        <!-- A retry keeps the old error until it settles: it waits under the page loading. -->
+        @if (detail.error() && !detail.isLoading()) {
+          <generic-empty-state
+            [title]="'integrity.errorTitle' | t"
+            [description]="'integrity.detailErrorDescription' | t"
+          >
+            <generic-button variant="ghost" (click)="detail.reload()">
+              {{ 'integrity.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else if (detail.value(); as attempt) {
+          <ol class="questions">
+            @for (view of reviewedViews(); track view.question.itemVersionId) {
+              <li>
+                <generic-card padding="md">
+                  <article class="question" [attr.aria-labelledby]="'title-' + view.scope">
+                    <header class="question-head">
+                      <div class="question-title">
+                        <h2 [id]="'title-' + view.scope">
+                          {{ 'integrity.question' | t: { order: view.question.order } }}
+                        </h2>
+                        <!-- Only the alerts still open make a question suspicious; once all are resolved it reads as reviewed. -->
+                        @if (view.openCount) {
+                          <generic-badge tone="gold" appearance="soft" size="sm">
+                            {{ 'integrity.suspicious' | t }} ·
+                            {{ flagCountLabel(view.openCount) }}
+                          </generic-badge>
+                        } @else if (view.flags.length) {
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ 'integrity.reviewed' | t }}
+                          </generic-badge>
+                        }
+                      </div>
+                      @if (canResolve() ? view.target : null; as target) {
                         <app-integrity-flag-actions
-                          [flag]="flag"
-                          [busy]="stateOf(flag.flagId).busy"
-                          [errorKey]="stateOf(flag.flagId).errorKey"
-                          (resolveRequested)="resolve(flag.flagId, $event)"
+                          [flag]="target"
+                          [decisions]="annulItem"
+                          [groupLabel]="
+                            'integrityResolution.questionActionsLabel'
+                              | t: { order: view.question.order }
+                          "
+                          [subject]="'integrity.question' | t: { order: view.question.order }"
+                          [busy]="stateOf(view.scope).busy"
+                          [errorKey]="stateOf(view.scope).errorKey"
+                          (resolveRequested)="resolve(target.flagId, $event, view.scope)"
                         />
                       }
-                      <app-integrity-contact-form
-                        class="contact-form"
-                        [flag]="flag"
-                        [canContact]="canResolve()"
-                        [sending]="contactStateOf(flag.flagId).sending"
-                        [errorKey]="contactStateOf(flag.flagId).errorKey"
-                        [lastResult]="contactStateOf(flag.flagId).lastResult"
-                        [history]="historyOf(flag.flagId).items"
-                        [historyStatus]="historyOf(flag.flagId).status"
-                        [historyHasSnapshot]="historyOf(flag.flagId).hasSnapshot"
-                        (historyRefreshRequested)="loadHistory(flag.flagId)"
-                        (contactRequested)="contact(flag.flagId, $event)"
-                      />
-                    </section>
-                  }
-                  @if (question.events.length) {
-                    <section aria-labelledby="events-{{ question.itemVersionId }}">
-                      <h4 id="events-{{ question.itemVersionId }}">
-                        {{ 'integrity.timeline' | t }}
-                      </h4>
-                      <ol class="events">
-                        @for (event of question.events; track event.seq) {
-                          <li>
-                            <time [attr.datetime]="event.clientTs">
-                              {{ formatTime(event.clientTs) }}
-                            </time>
-                            <span>{{ eventDescription(event, question) }}</span>
-                          </li>
-                        }
-                      </ol>
-                    </section>
-                  }
-                  @if (question.snapshots.length) {
-                    <section class="playback" aria-label="{{ 'integrity.player.label' | t }}">
-                      <h4>{{ 'integrity.player.title' | t }}</h4>
-                      <app-integrity-snapshot-player
-                        [snapshots]="question.snapshots"
-                        [events]="question.events"
-                      />
-                    </section>
-                  } @else if (attempt.snapshotsPurgedAt) {
-                    <p class="playback snapshots-purged" role="status">
-                      {{
-                        'integrity.player.purged'
-                          | t: { date: formatDate(attempt.snapshotsPurgedAt) }
-                      }}
-                    </p>
-                  }
-                </article>
-              </generic-card>
-            </li>
+                    </header>
+                    <p class="statement">{{ view.question.statement }}</p>
+
+                    @if (view.flags.length) {
+                      <section class="block" [attr.aria-labelledby]="'flags-' + view.scope">
+                        <h3 [id]="'flags-' + view.scope">{{ 'integrity.alertsTitle' | t }}</h3>
+                        <ul class="flags">
+                          @for (item of view.flags; track item.flag.flagId) {
+                            <li class="flag" [attr.aria-label]="item.label">
+                              <div class="flag-info">
+                                <div class="flag-title">
+                                  <span class="flag-name">{{ item.label }}</span>
+                                  <generic-badge
+                                    [tone]="item.statusTone"
+                                    [appearance]="
+                                      item.statusTone === 'neutral' ? 'outline' : 'soft'
+                                    "
+                                    size="sm"
+                                  >
+                                    {{ 'integrity.flagStatus.' + item.flag.status | t }}
+                                  </generic-badge>
+                                </div>
+                                @if (item.evidence.length) {
+                                  <ul class="flag-evidence">
+                                    @for (line of item.evidence; track $index) {
+                                      <li>{{ line }}</li>
+                                    }
+                                  </ul>
+                                } @else {
+                                  <p class="flag-evidence">{{ 'integrity.noEvidence' | t }}</p>
+                                }
+                              </div>
+                              <!-- An alert the contact said is already resolved no longer offers its decision. -->
+                              @if (
+                                item.resolvable &&
+                                canResolve() &&
+                                contactStateOf(item.flag.flagId).errorKey !==
+                                  'integrityContactUi.resolved'
+                              ) {
+                                <app-integrity-flag-actions
+                                  class="flag-actions"
+                                  [flag]="item.flag"
+                                  [decisions]="dismissOnly"
+                                  [subject]="item.label"
+                                  [busy]="stateOf(item.flag.flagId).busy"
+                                  [errorKey]="stateOf(item.flag.flagId).errorKey"
+                                  (resolveRequested)="resolve(item.flag.flagId, $event)"
+                                />
+                              }
+                            </li>
+                          }
+                        </ul>
+                      </section>
+                    }
+
+                    <!-- A resolved question keeps its form: the history stays readable and the form says why it cannot send. -->
+                    @if (view.target ?? view.flags[0]?.flag; as target) {
+                      <div class="block">
+                        <app-integrity-contact-form
+                          class="contact-form"
+                          [flag]="target"
+                          [canContact]="canResolve()"
+                          [sending]="contactStateOf(target.flagId).sending"
+                          [errorKey]="contactStateOf(target.flagId).errorKey"
+                          [lastResult]="contactStateOf(target.flagId).lastResult"
+                          [history]="questionHistory(view.question)"
+                          [historyStatus]="questionHistoryStatus(view.question)"
+                          [historyHasSnapshot]="questionHistoryHasSnapshot(view.question)"
+                          (historyRefreshRequested)="loadQuestionHistory(view.question)"
+                          (contactRequested)="contact(target.flagId, $event)"
+                        />
+                      </div>
+                    }
+
+                    @if (view.events.length) {
+                      <section class="block" [attr.aria-labelledby]="'events-' + view.scope">
+                        <h3 [id]="'events-' + view.scope">{{ 'integrity.timeline' | t }}</h3>
+                        <ol class="events">
+                          @for (line of view.events; track line.event.seq) {
+                            <li [class.is-evidence]="line.evidenceOf.length > 0">
+                              <time [attr.datetime]="line.event.clientTs">{{ line.time }}</time>
+                              <span>{{ line.description }}</span>
+                              @if (line.evidenceOf.length) {
+                                <generic-badge tone="gold" appearance="outline" size="sm">
+                                  {{
+                                    'integrity.evidenceOf'
+                                      | t: { alerts: line.evidenceOf.join(', ') }
+                                  }}
+                                </generic-badge>
+                              }
+                            </li>
+                          }
+                        </ol>
+                      </section>
+                    }
+                    @if (view.question.snapshots.length) {
+                      <section class="block" [attr.aria-labelledby]="'playback-' + view.scope">
+                        <h3 [id]="'playback-' + view.scope">{{ 'integrity.player.title' | t }}</h3>
+                        <app-integrity-snapshot-player
+                          [snapshots]="view.question.snapshots"
+                          [events]="view.question.events"
+                        />
+                      </section>
+                    } @else if (attempt.snapshotsPurgedAt) {
+                      <p class="block snapshots-purged" role="status">
+                        {{
+                          'integrity.player.purged'
+                            | t: { date: formatDate(attempt.snapshotsPurgedAt) }
+                        }}
+                      </p>
+                    }
+                  </article>
+                </generic-card>
+              </li>
+            }
+          </ol>
+          <!-- A question with nothing recorded gets one line, not a card: the page fits without scrolling. -->
+          @if (quietQuestions(); as quiet) {
+            <p class="quiet-questions">
+              {{ 'integrity.quietQuestions' | t: { questions: quiet } }}
+            </p>
           }
-        </ol>
-      }
-    </section>
+        }
+      </div>
+    </app-page>
   `,
   styles: [
     `
@@ -217,48 +364,125 @@ const NO_HISTORY: IntegrityContactHistoryState = { status: 'idle', items: [], ha
         display: grid;
         gap: var(--space-4);
       }
-      .back-link {
-        justify-self: start;
-        color: var(--tpi-primary);
-        font-weight: 600;
-      }
       .questions,
-      .events {
+      .flags,
+      .events,
+      ul.flag-evidence {
         display: grid;
-        gap: var(--space-3);
         list-style: none;
         margin: 0;
         padding: 0;
       }
-      .question-head,
-      .flag,
-      .events li {
+      .questions {
+        gap: var(--space-4);
+      }
+      .question {
+        display: grid;
+        gap: var(--space-3);
+      }
+      .question-head {
         display: flex;
         align-items: center;
-        gap: var(--space-3);
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
         flex-wrap: wrap;
       }
-      h3,
-      h4 {
-        margin-block: 0 var(--space-2);
+      .question-title,
+      .flag-title {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+      }
+      h2,
+      h3 {
+        margin: 0;
+      }
+      h2 {
+        font-size: var(--fs-h3);
+      }
+      h3 {
+        font-size: var(--fs-body);
+        margin-bottom: var(--space-2);
+      }
+      p {
+        margin: 0;
       }
       .statement {
         white-space: pre-wrap;
       }
-      .student-name {
-        font-weight: 600;
+      .all-reviewed {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+      /* The decision of each alert sits on the right, centred on its row, the same size everywhere. */
+      .flag-actions {
+        flex: 0 0 auto;
+        align-self: center;
+      }
+      .quiet-questions {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+      .block {
+        border-top: 1px solid var(--tpi-border);
+        padding-top: var(--space-3);
+      }
+      .flags {
+        gap: var(--space-2);
       }
       .flag {
-        margin-block: var(--space-2);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+        flex-wrap: wrap;
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+      }
+      .flag-info {
+        display: grid;
+        gap: var(--space-1);
+        min-width: 0;
+        flex: 1 1 18rem;
+      }
+      .flag-name {
+        font-weight: 600;
+      }
+      .flag-evidence {
+        gap: var(--space-1);
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      .events {
+        gap: var(--space-2);
       }
       .events li {
+        display: flex;
         align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+        flex-wrap: wrap;
+        padding-inline-start: var(--space-3);
+        border-inline-start: 3px solid transparent;
+      }
+      .events li.is-evidence {
+        border-inline-start-color: var(--tpi-warning);
       }
       .events time {
         color: var(--tpi-text-secondary);
-      }
-      .playback {
-        margin-top: var(--space-4);
+        font-variant-numeric: tabular-nums;
       }
       .contact-form {
         display: block;
@@ -274,15 +498,11 @@ export class IntegrityReviewDetailPageComponent {
   private readonly historyRequests = new Map<string, Subscription>();
   private readonly historyRequestIds = new Map<string, number>();
   private readonly route = inject(ActivatedRoute);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly evaluationId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('evaluationId') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('evaluationId') ?? '' },
-  );
-  /** The course the review was opened from (`?cohortId=`): inside it, the way back is to the review of that course. */
-  protected readonly cohortId = toSignal(
-    this.route.queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
-    { initialValue: this.route.snapshot.queryParamMap.get('cohortId') ?? '' },
   );
   private readonly contacts = inject(IntegrityContactService);
   protected readonly review = inject(IntegrityReviewService);
@@ -290,6 +510,18 @@ export class IntegrityReviewDetailPageComponent {
   private readonly resolutions = inject(IntegrityResolutionService);
   private readonly permissions = inject(PermissionsService);
   private readonly cohortContext = inject(CohortContextFacade);
+  /** The course the review was opened from (`?cohortId=`): inside it, the way back is to the review of that course. */
+  protected readonly cohortId = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
+    { initialValue: this.route.snapshot.queryParamMap.get('cohortId') ?? '' },
+  );
+  /** The query the way back keeps: the course and the challenge filter the review was opened with. */
+  protected readonly backQueryParams = computed(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return null;
+    const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+    return challengeId ? { cohortId, challengeId } : { cohortId };
+  });
   /** Read-only readers (GESTOR, ADMIN, read-only professors) see the detail and the history, not the actions. */
   protected readonly canResolve = computed(() => {
     if (!this.permissions.can('resolveTheoreticalIntegrity')) return false;
@@ -300,31 +532,130 @@ export class IntegrityReviewDetailPageComponent {
     if (!cohortId) return true;
     return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
   });
-  protected readonly orderedQuestions = computed(() =>
-    [...(this.detail.value()?.questions ?? [])].sort((a, b) => a.order - b.order),
+  /**
+   * The detail once it loaded, or `undefined`. A failed read makes `value()` throw, and the title and
+   * the history read it on every render: read through this, the error state renders instead.
+   */
+  private readonly attempt = computed(() =>
+    this.detail.error() ? undefined : this.detail.value(),
   );
-  /** The state of each alert's decision, by `flagId`: whether it is on its way and why it failed. */
+  protected readonly orderedQuestions = computed(() =>
+    [...(this.attempt()?.questions ?? [])].sort((a, b) => a.order - b.order),
+  );
+  /** The state of each decision, by alert id or by scope (a question, the attempt). */
   private readonly resolutionByFlag = signal<Readonly<Record<string, FlagResolutionState>>>({});
-  protected readonly isResolvable = isResolvable;
+
+  protected readonly attemptScope = ATTEMPT_SCOPE;
+  protected readonly dismissOnly: readonly IntegrityResolutionAction[] = ['DISMISS'];
+  protected readonly annulItem: readonly IntegrityResolutionAction[] = ['ANNUL_ITEM'];
+  protected readonly annulAttempt: readonly IntegrityResolutionAction[] = ['ANNUL_ATTEMPT'];
+
+  protected readonly pageTitle = computed(() => {
+    const attempt = this.attempt();
+    return attempt
+      ? this.i18n.t('integrity.detailTitle', { attempt: attempt.attemptLabel })
+      : this.i18n.t('integrity.detailTitleShort');
+  });
+  protected readonly pageSubtitle = computed(() => {
+    const attempt = this.attempt();
+    // The student shares the subtitle line so the review fits the screen without scrolling.
+    return attempt
+      ? [
+          this.challengeTitle(attempt.challengeId),
+          this.formatDate(attempt.submittedAt),
+          `${this.i18n.t('integrity.studentNameLabel')} ${
+            this.studentName(attempt.studentName) ?? this.i18n.t('integrity.studentUnavailable')
+          }`,
+        ].join(' · ')
+      : undefined;
+  });
 
   /**
-   * The state of one alert's decision. An alert nobody has resolved yet has no entry.
-   * @param flagId the alert
+   * Each question with its alerts, their evidence and the timeline it shows. Annulling a question or the
+   * whole attempt confirms every open alert of that scope in the back (HU116), so those two decisions are
+   * offered once per scope and sent for its first open alert; each alert keeps only Discard.
+   */
+  protected readonly questionViews = computed<readonly QuestionView[]>(() => {
+    this.i18n.lang();
+    return this.orderedQuestions().map(question => {
+      const labels = new Map(question.flags.map(flag => [flag.flagId, this.flagLabel(flag.code)]));
+      const events = new Map(question.events.map(event => [event.seq, event]));
+      const flags = question.flags.map<FlagView>(flag => ({
+        flag,
+        label: labels.get(flag.flagId) ?? '',
+        statusTone: FLAG_STATUS_TONES[flag.status] ?? 'neutral',
+        resolvable: isResolvable(flag.status),
+        evidence: flag.evidenceSeqs
+          .map(seq => events.get(seq))
+          .filter((event): event is IntegrityReviewEvent => event !== undefined)
+          .map(
+            event =>
+              `${this.eventDescription(event, question)} · ${this.formatTime(event.clientTs)}`,
+          ),
+      }));
+      return {
+        question,
+        scope: `question-${question.itemVersionId}`,
+        flags,
+        target: question.flags.find(flag => isResolvable(flag.status)) ?? null,
+        openCount: question.flags.filter(flag => isResolvable(flag.status)).length,
+        events: question.events
+          .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
+          .map<EventView>(event => ({
+            event,
+            time: this.formatTime(event.clientTs),
+            description: this.eventDescription(event, question),
+            evidenceOf: question.flags
+              .filter(flag => flag.evidenceSeqs.includes(event.seq))
+              .map(flag => labels.get(flag.flagId) ?? ''),
+          })),
+      };
+    });
+  });
+
+  /** The questions with something to review: an alert, recorded activity or text snapshots. */
+  protected readonly reviewedViews = computed(() =>
+    this.questionViews().filter(view => !isQuiet(view)),
+  );
+
+  /** The questions with nothing recorded, named in one line; empty when there is none. */
+  protected readonly quietQuestions = computed(() =>
+    this.questionViews()
+      .filter(isQuiet)
+      .map(view => this.i18n.t('integrity.question', { order: view.question.order }))
+      .join(', '),
+  );
+
+  /** The first open alert of the attempt, which the attempt annulment is sent for; `null` when none is left. */
+  protected readonly attemptTarget = computed(
+    () => this.questionViews().find(view => view.target !== null)?.target ?? null,
+  );
+
+  /** Whether the attempt had alerts and every one is already resolved: nothing is left to do here. */
+  protected readonly allReviewed = computed(
+    () => this.attemptTarget() === null && this.questionViews().some(view => view.flags.length > 0),
+  );
+
+  /**
+   * The state of one decision. A decision nobody has sent yet has no entry.
+   * @param key the alert id, or the scope of a question or attempt decision
    * @returns whether a call for it is in flight and the message key of its last failure
    */
-  protected stateOf(flagId: string): FlagResolutionState {
-    return this.resolutionByFlag()[flagId] ?? IDLE;
+  protected stateOf(key: string): FlagResolutionState {
+    return this.resolutionByFlag()[key] ?? IDLE;
   }
 
   /**
-   * Sends the professor's decision about one alert (HU116). A success reloads the review, so the alert
-   * leaves the actions; a failure keeps the page and shows its message on that alert.
-   * @param flagId the alert to resolve
+   * Sends the professor's decision (HU116). A success reloads the review, so the resolved alerts leave the
+   * actions; a failure keeps the page and shows its message where the decision was taken.
+   * @param flagId the alert the decision is sent for
    * @param decision the decision and, to annul, its reason
+   * @param scope where the busy state and the failure are shown; the alert itself by default
    */
   protected resolve(
     flagId: string,
     decision: { action: IntegrityResolutionAction; reason: string | null },
+    scope: string = flagId,
   ): void {
     if (!this.canResolve()) return;
     const evaluationId = this.evaluationId();
@@ -333,19 +664,21 @@ export class IntegrityReviewDetailPageComponent {
       decision.reason === null
         ? { action: decision.action }
         : { action: decision.action, reason: decision.reason };
-    this.setState(flagId, { busy: true, errorKey: null });
+    this.setState(scope, { busy: true, errorKey: null });
     this.resolutions
       .resolve(evaluationId, flagId, request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           if (evaluationId !== this.evaluationId() || epoch !== this.contextEpoch) return;
-          this.setState(flagId, IDLE);
+          this.setState(scope, IDLE);
           this.detail.reload();
+          // The queue is shared with the list page: refresh it so the way back shows what is left.
+          this.review.list.reload();
         },
         error: (error: unknown) => {
           if (evaluationId !== this.evaluationId() || epoch !== this.contextEpoch) return;
-          this.setState(flagId, { busy: false, errorKey: resolutionErrorKey(error) });
+          this.setState(scope, { busy: false, errorKey: resolutionErrorKey(error) });
           if (httpStatusOf(error) === 0) this.detail.reload();
         },
       });
@@ -363,10 +696,7 @@ export class IntegrityReviewDetailPageComponent {
   );
   /** The alerts whose history is displayed, as one string: the history is read again only when that set changes. */
   private readonly contactableFlagIds = computed(() =>
-    (this.detail.value()?.evaluationId === this.evaluationId()
-      ? (this.detail.value()?.questions ?? [])
-      : []
-    )
+    (this.attempt()?.evaluationId === this.evaluationId() ? (this.attempt()?.questions ?? []) : [])
       .flatMap(question => question.flags)
       .map(flag => flag.flagId)
       .join(','),
@@ -415,6 +745,35 @@ export class IntegrityReviewDetailPageComponent {
   }
   protected historyOf(flagId: string): IntegrityContactHistoryState {
     return this.historyStates()[flagId] ?? NO_HISTORY;
+  }
+  /** Every contact recorded on the alerts of one question, oldest first: the form is shown once per question. */
+  protected questionHistory(
+    question: IntegrityReviewQuestion,
+  ): readonly IntegrityContactHistoryItem[] {
+    const items = question.flags.flatMap(flag => this.historyOf(flag.flagId).items);
+    return items.length < 2
+      ? items
+      : [...items].sort((a, b) => Date.parse(a.contactedAt) - Date.parse(b.contactedAt));
+  }
+  /** The question's history state: a failure or a read in flight on any of its alerts shows for the whole form. */
+  protected questionHistoryStatus(
+    question: IntegrityReviewQuestion,
+  ): IntegrityContactHistoryState['status'] {
+    const statuses = question.flags.map(flag => this.historyOf(flag.flagId).status);
+    for (const status of ['error', 'loading', 'loaded'] as const) {
+      if (statuses.includes(status)) return status;
+    }
+    return 'idle';
+  }
+  /** Whether every alert of the question has a history read from the back. */
+  protected questionHistoryHasSnapshot(question: IntegrityReviewQuestion): boolean {
+    return (
+      question.flags.length > 0 && question.flags.every(f => this.historyOf(f.flagId).hasSnapshot)
+    );
+  }
+  /** Reads again the history of every alert of the question. */
+  protected loadQuestionHistory(question: IntegrityReviewQuestion): void {
+    question.flags.forEach(flag => this.loadHistory(flag.flagId));
   }
   /** Refreshes one snapshot; a failure keeps older data visibly pending, never an empty success. */
   protected loadHistory(flagId: string): void {
@@ -488,18 +847,15 @@ export class IntegrityReviewDetailPageComponent {
     this.contactStates.update(states => ({ ...states, [flagId]: state }));
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
-  protected studentDisplayName(value: string | null): string {
+  /** The student's name, or `null` when the back could not resolve it. */
+  protected studentName(value: string | null): string | null {
     const name = value?.trim();
-    return name && name.length > 0 ? name : this.i18n.t('integrity.studentUnavailable');
+    return name && name.length > 0 ? name : null;
   }
   protected formatTime(value: string): string {
-    return new Date(value).toLocaleTimeString(this.i18n.locale(), {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return this.regionalFormat.timeWithSeconds(value);
   }
   protected challengeTitle(challengeId: string | null): string {
     return this.review.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');
@@ -547,7 +903,7 @@ export class IntegrityReviewDetailPageComponent {
           Number(event.data['inserted'] ?? 0) - Number(event.data['keystrokes'] ?? 0),
         ),
       });
-    return this.i18n.t(`integrity.events.${event.type}`);
+    return this.i18n.t(integrityEventLabelKey(event.type));
   }
 }
 
