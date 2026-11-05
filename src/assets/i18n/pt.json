@@ -12951,6 +12951,7 @@
             "processed": "Guardado corretamente",
             "fieldSource": "Fonte",
             "fieldEventType": "Evento",
+            "fieldChallenge": "Desafio",
             "fieldOccurredAt": "Aconteceu",
             "fieldReceivedAt": "Chegou ao Backoffice",
             "trace": "Histórico deste evento",

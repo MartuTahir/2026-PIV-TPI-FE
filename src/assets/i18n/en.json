@@ -12940,6 +12940,7 @@
             "processed": "Stored correctly",
             "fieldSource": "Source",
             "fieldEventType": "Event",
+            "fieldChallenge": "Challenge",
             "fieldOccurredAt": "Happened",
             "fieldReceivedAt": "Reached the Backoffice",
             "trace": "History of this event",
