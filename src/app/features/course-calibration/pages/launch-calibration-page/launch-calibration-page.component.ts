@@ -112,7 +112,7 @@ function averageProgress(group: StabilityGroup): number | null {
 }
 
 /** Rows of the history per page: the teachers dislike scrolling. */
-const PAGE_SIZE = 5;
+const PAGE_SIZES = [5, 10, 20];
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
 /** How many refreshes a just launched run may take to show up in the history. */
@@ -162,7 +162,8 @@ export class LaunchCalibrationPageComponent {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly pageSize = signal(PAGE_SIZES[0]);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canLaunch = computed(
@@ -295,7 +296,7 @@ export class LaunchCalibrationPageComponent {
   readonly total = computed(() => this.allGroups().length);
   /** Zero-based, and pulled back to the last page when the history shrinks under it. */
   readonly page = linkedSignal<number, number>({
-    source: () => Math.max(0, Math.ceil(this.total() / PAGE_SIZE) - 1),
+    source: () => Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
     computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
   });
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
@@ -317,7 +318,10 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const page = this.allGroups().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE);
+    const page = this.allGroups().slice(
+      this.page() * this.pageSize(),
+      (this.page() + 1) * this.pageSize(),
+    );
     return page.map(group => {
       const lead = leadRun(group);
       const difference = averageDifference(group);
