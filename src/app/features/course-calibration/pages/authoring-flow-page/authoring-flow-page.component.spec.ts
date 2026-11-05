@@ -11,6 +11,11 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { courseAuthoringScope } from '../../data-access/authoring-scope';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import { CourseRubricsService } from '../../data-access/course-calibration-api';
+import {
+  InstitutionalOffer,
+  InstitutionalOfferService,
+  OFFER_STALE_CODE,
+} from '../../data-access/institutional-offer-api';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   RubricBundle,
@@ -71,13 +76,34 @@ const platformTemplate = {
   ],
 };
 
+/** What the server says the course decided about the template `t1`. */
+const offerOf = (
+  status: InstitutionalOffer['status'],
+  id: string | null = 't1',
+): InstitutionalOffer => ({
+  rubric_version_id: id,
+  status,
+  decided_at: status === 'ACCEPTED' || status === 'REJECTED' ? '2026-11-01T10:00:00Z' : null,
+});
+
+/** The offer endpoints: pending on `t1` and a decision that saves what it was sent. */
+function offersApi(): Record<'offer' | 'decide', ReturnType<typeof vi.fn>> {
+  return {
+    offer: vi.fn(() => of(offerOf('PENDING'))),
+    decide: vi.fn((_course: string, decision: 'ACCEPTED' | 'REJECTED', id: string) =>
+      of(offerOf(decision, id)),
+    ),
+  };
+}
+
 /** Mounts the flow with another AI or the platform AI; `templates` are the published templates. */
 function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
-  toast: { success: ReturnType<typeof vi.fn> },
+  toast: Partial<Record<'success' | 'info' | 'warning', ReturnType<typeof vi.fn>>>,
   templates: unknown[] = [],
   mode: 'ai' | 'external' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
+  offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
@@ -129,6 +155,7 @@ function mountFlow(
         },
       },
       { provide: RubricAuthoringService, useValue: api },
+      { provide: InstitutionalOfferService, useValue: offers },
     ],
   });
   const fixture = TestBed.createComponent(AuthoringFlowPageComponent);
@@ -454,28 +481,58 @@ describe('AuthoringFlowPageComponent (with the platform AI)', () => {
 describe('AuthoringFlowPageComponent (platform template proposal)', () => {
   let fixture: ComponentFixture<AuthoringFlowPageComponent>;
   let page: AuthoringFlowPageComponent;
+  let offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>>;
+  let toast: Record<'success' | 'info' | 'warning', ReturnType<typeof vi.fn>>;
+  const templates = [
+    { ...platformTemplate, id: 't0', name: 'Vieja', version: 1 },
+    platformTemplate,
+  ];
+
+  function mount(): void {
+    fixture = mountFlow({}, toast, templates, 'external', undefined, offers);
+    page = fixture.componentInstance;
+  }
+
+  /** Mounts again with the offer the server answers. */
+  function mountWith(offer: InstitutionalOffer): void {
+    TestBed.resetTestingModule();
+    offers = offersApi();
+    offers.offer.mockReturnValue(of(offer));
+    mount();
+  }
 
   beforeEach(() => {
-    fixture = mountFlow({}, { success: vi.fn() }, [
-      { ...platformTemplate, id: 't0', name: 'Vieja', version: 1 },
-      platformTemplate,
-    ]);
-    page = fixture.componentInstance;
+    offers = offersApi();
+    toast = { success: vi.fn(), info: vi.fn(), warning: vi.fn() };
+    mount();
   });
 
-  it('proposes the latest published template and starts blank until the teacher answers', () => {
+  it('proposes the template the offer names and starts blank until the teacher answers', () => {
+    expect(offers.offer).toHaveBeenCalledWith('c1');
     expect(page.proposal()?.id).toBe('t1');
     expect(page.proposalOpen()).toBe(true);
     expect(page.store.templateId()).toBe('');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       '¿Usás la calibración que propone la administración?',
     );
+    expect(offers.decide).not.toHaveBeenCalled();
   });
 
-  it('uses the accepted template as it is, without asking before leaving', () => {
+  it('proposes the offered template even when it is not the latest of the catalog', () => {
+    mountWith(offerOf('PENDING', 't0'));
+    expect(page.proposal()?.id).toBe('t0');
+    page.acceptProposal();
+    expect(offers.decide).toHaveBeenCalledWith('c1', 'ACCEPTED', 't0');
+    expect(page.store.templateId()).toBe('platform:t0');
+  });
+
+  it('saves the acceptance and uses the template as it is, without asking before leaving', () => {
     page.acceptProposal();
     fixture.detectChanges();
+    expect(offers.decide).toHaveBeenCalledExactlyOnceWith('c1', 'ACCEPTED', 't1');
     expect(page.proposalOpen()).toBe(false);
+    expect(page.offer()?.status).toBe('ACCEPTED');
+    expect(page.proposal()).toBeNull();
     expect(page.store.templateId()).toBe('platform:t1');
     expect(page.store.criteria()).toEqual([
       { name: 'Claridad', weight: 100, description: 'Explica con sus palabras qué hace.' },
@@ -487,12 +544,84 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     expect(page.sameWarning()).toBeNull();
   });
 
-  it('starts blank when the teacher declines, and the template stays in the list', () => {
-    page.proposalOpen.set(false);
+  it('saves the rejection and starts blank, with the template still in the list', () => {
+    page.declineProposal();
     fixture.detectChanges();
+    expect(offers.decide).toHaveBeenCalledExactlyOnceWith('c1', 'REJECTED', 't1');
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.offer()?.status).toBe('REJECTED');
     expect(page.store.templateId()).toBe('');
     expect(page.store.criteria()).toEqual([{ name: '', weight: 100, description: '' }]);
     expect(page.templateOptions().map(item => item.value)).toContain('platform:t1');
+  });
+
+  it.each(['ACCEPTED', 'REJECTED'] as const)(
+    'does not ask again when the course already decided: %s',
+    status => {
+      mountWith(offerOf(status));
+      expect(page.proposal()).toBeNull();
+      expect(page.proposalOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        '¿Usás la calibración que propone la administración?',
+      );
+    },
+  );
+
+  it.each([offerOf('NONE', null), offerOf('PENDING', 'gone')])(
+    'asks nothing when there is no offer or its template is not in the catalog',
+    offer => {
+      mountWith(offer);
+      expect(page.proposalOpen()).toBe(false);
+      expect(offers.decide).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reads the offer again when the template changed meanwhile and asks about the new one', () => {
+    offers.decide.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { code: OFFER_STALE_CODE } })),
+    );
+    offers.offer.mockReturnValue(of(offerOf('PENDING', 't0')));
+    page.acceptProposal();
+    expect(toast.info).toHaveBeenCalledOnce();
+    expect(offers.offer).toHaveBeenCalledTimes(2);
+    expect(page.store.templateId()).toBe('');
+    expect(page.proposal()?.id).toBe('t0');
+    expect(page.proposalOpen()).toBe(true);
+    page.acceptProposal();
+    expect(offers.decide).toHaveBeenLastCalledWith('c1', 'ACCEPTED', 't0');
+    expect(page.store.templateId()).toBe('platform:t0');
+  });
+
+  it('keeps the choice of this session when the decision cannot be saved, and says so', () => {
+    offers.decide.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.acceptProposal();
+    expect(page.store.templateId()).toBe('platform:t1');
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(page.deciding()).toBe(false);
+    expect(page.proposal()?.id).toBe('t1');
+  });
+
+  it('does not send the decision twice while one is on its way', () => {
+    const answer = new Subject<InstitutionalOffer>();
+    offers.decide.mockReturnValue(answer);
+    page.acceptProposal();
+    page.declineProposal();
+    page.acceptProposal();
+    expect(offers.decide).toHaveBeenCalledOnce();
+    expect(page.deciding()).toBe(true);
+    answer.next(offerOf('ACCEPTED'));
+    answer.complete();
+    expect(page.deciding()).toBe(false);
+  });
+
+  it('starts blank and asks nothing when the offer cannot be read', () => {
+    TestBed.resetTestingModule();
+    offers = offersApi();
+    offers.offer.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    mount();
+    expect(page.ready()).toBe(true);
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('');
   });
 
   it('still blocks a course rubric loaded without changes', () => {

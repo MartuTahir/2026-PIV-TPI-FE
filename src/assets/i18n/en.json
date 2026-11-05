@@ -36081,7 +36081,9 @@
       "title": "Use the calibration the administration proposes?",
       "message": "The platform proposes «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
       "accept": "Use the proposal",
-      "decline": "Start blank"
+      "decline": "Start blank",
+      "stale": "The administration published another calibration while you were deciding. Review the new proposal.",
+      "notSaved": "We could not save your decision. You keep your choice for now, but we will ask again."
     },
     "undo": {
       "name": "change the name of «{{ name }}»",
