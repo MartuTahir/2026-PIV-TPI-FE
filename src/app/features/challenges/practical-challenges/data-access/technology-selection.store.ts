@@ -171,11 +171,16 @@ export class TechnologySelectionStore {
   /**
    * Why each technology cannot be added to the current selection, or null when it can. The pick
    * made first wins: a row that contradicts it stays, disabled, with its reason.
+   *
+   * A type that takes a single language never blocks one language with another: ticking one
+   * replaces the pick, so two technologies never meet and the rules that keep them apart (C#
+   * standing alone, SQL chosen alone) have nothing to protect.
    */
   readonly technologyBlocks = computed<Readonly<Record<string, TechnologyBlockCode | null>>>(() => {
+    const single = this.singleTechnology();
     const input = this.compatibility();
     return Object.fromEntries(
-      this.options().map(option => [option.id, technologyBlockCode(option, input)]),
+      this.options().map(option => [option.id, single ? null : technologyBlockCode(option, input)]),
     );
   });
 
@@ -191,6 +196,7 @@ export class TechnologySelectionStore {
    * {@link chooseFunction} refuses them, so no path can set a function the composition cannot hold.
    */
   readonly functionBlocks = computed<readonly ExecutionFunction[]>(() => {
+    if (this.singleTechnology()) return [];
     const dual = this.options().find(
       option => option.kind === 'dual' && this.picked().has(option.id),
     );
@@ -339,11 +345,15 @@ export class TechnologySelectionStore {
    */
   readonly questions = computed<readonly SelectionQuestion[]>(() => this.result()?.questions ?? []);
 
-  /** The function picker stays while the backend asked for it or resolved with one. */
+  /**
+   * The function picker stays while the backend asked for it or resolved with one. A type that
+   * takes a single language is never run, so how its language would execute does not apply.
+   */
   readonly asksFunction = computed(
     () =>
-      this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
-      (this.state() === 'answered' && this.result()?.executionFunction != null),
+      !this.singleTechnology() &&
+      (this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
+        (this.state() === 'answered' && this.result()?.executionFunction != null)),
   );
 
   /**
@@ -372,7 +382,9 @@ export class TechnologySelectionStore {
     const sql = this.options().find(entry => entry.kind === 'neutral');
     const h2 = this.options().find(entry => entry.kind === 'persistence');
     const hasJava = this.options().some(entry => entry.language === 'JAVA' && next.has(entry.id));
-    if (checked && sql && next.has(sql.id) && id !== sql.id) return;
+    // A SQL-alone exercise takes no other technology, except under a type that takes a single
+    // language: there SQL is just the language of the file, and the next tick replaces it.
+    if (checked && sql && next.has(sql.id) && id !== sql.id && !this.singleTechnology()) return;
     if (checked && option?.kind === 'neutral' && !this.singleTechnology() && next.size > 0) {
       if (!hasJava || !h2 || this.disabledReason(h2) !== null) return;
       id = h2.id;
@@ -421,9 +433,10 @@ export class TechnologySelectionStore {
 
   /** Answers the function question of a standalone JavaScript pick. */
   chooseFunction(value: ExecutionFunction): void {
-    // The half it would fill is already taken: the control is disabled, and the store refuses it
-    // too so no other path can set a function the composition cannot hold.
-    if (this.functionBlocks().includes(value)) return;
+    // A single-language type is never run, so it takes no function. Otherwise, the half it would
+    // fill is already taken: the control is disabled, and the store refuses it too so no other path
+    // can set a function the composition cannot hold.
+    if (this.singleTechnology() || this.functionBlocks().includes(value)) return;
     this.answer.set(value);
   }
 

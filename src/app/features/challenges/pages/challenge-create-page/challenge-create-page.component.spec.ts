@@ -2621,6 +2621,29 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.pendingType()).toBeNull();
   });
 
+  it('keeps an inline modality when SQL resolves: SQL is the language of the file', () => {
+    fakeLanguageCatalog().languages.set([
+      JAVA_LANGUAGE,
+      { ...JAVA_LANGUAGE, code: 'SQL', name: 'SQL' },
+    ]);
+    fakeLanguageCatalog().options.set([
+      catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name),
+      publishingOption('SQL', 'SQL', ['BUG_HUNTING', 'CODE_COMPLETION', 'SQL_QUERY']),
+    ]);
+    component.practicalType.set(PracticalChallengeType.BugHunting);
+    settle();
+    fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
+    settle();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'SQL_QUERY',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
+    expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
+    expect(component.pendingType()).toBeNull();
+  });
+
   describe('course AI permission on challenge creation (F7)', () => {
     const COHORT_A = '550e8400-e29b-41d4-a716-446655440001';
     const COHORT_B = '550e8400-e29b-41d4-a716-446655440002';

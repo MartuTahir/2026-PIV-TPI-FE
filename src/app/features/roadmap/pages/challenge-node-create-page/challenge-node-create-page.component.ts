@@ -258,6 +258,11 @@ interface TechnologyRow {
   readonly kind: TechnologyKind;
   /** Backend, frontend…; JavaScript shows its backend or frontend choice instead. */
   readonly kindLabel: string;
+  /**
+   * A language of a single-language challenge: it is solved in the browser and never run, so it
+   * says so instead of what it would run as, and never offers the backend or frontend choice.
+   */
+  readonly inline: boolean;
   readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
@@ -946,9 +951,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : row.kind === 'neutral'
         ? this.i18n.t('technologySelector.sqlName')
         : (option?.name ?? row.id);
+    const inline =
+      this.form.selection.singleTechnology() &&
+      !this.form.selection.notStandaloneIds().includes(row.id);
+    // Under an inline modality a language is the one file the student reads and never runs: its
+    // text says so instead of how it would run. SQL has its own text (it does not move the modality),
+    // every other language reads the default one.
+    const inlineTexts = 'challengeNodeCreate.content.practical.inlineTechnologies.';
+    const inlineKey = this.i18n.has(inlineTexts + row.id)
+      ? inlineTexts + row.id
+      : inlineTexts + 'default';
     const descriptionKey = row.persistence
       ? 'technologySelector.h2Description'
-      : 'challengeNodeCreate.content.practical.technologies.' + row.id;
+      : inline
+        ? inlineKey
+        : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
     const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
@@ -959,7 +976,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       iconId: row.iconId,
       label,
       kind: row.kind,
-      kindLabel: this.i18n.t('technologySelector.kind.' + row.kind),
+      kindLabel: this.i18n.t(
+        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + row.kind,
+      ),
+      inline,
       description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
       reason: blockedByModality
         ? ''
@@ -1010,9 +1030,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const result = this.form.selection.resolved() ? this.form.selection.result() : undefined;
+    // A single-language challenge is never run: its file is solved in the browser, whatever role
+    // the resolver names for the language.
+    const inline = this.form.selection.singleTechnology();
     const runs = (result?.components ?? [])
       .map(component => {
-        const role = `technologySelector.role.${component.role}`;
+        const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
         return `${this.technologyName(component.technology)} · ${
           this.i18n.has(role) ? t(role) : component.role
         }`;

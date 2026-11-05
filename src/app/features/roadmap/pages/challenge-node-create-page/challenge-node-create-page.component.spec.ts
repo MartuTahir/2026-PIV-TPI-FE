@@ -1864,6 +1864,26 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     expect(draw().textContent).toContain('Base H2 en memoria dentro de la app Java');
   });
 
+  it('describes every language as the file the student reads under an inline modality', () => {
+    publishCatalog([JAVA, JAVASCRIPT, SQL, H2]);
+    page.form.practicalType.set('BUG_HUNTING');
+    selection().selection.set(['java']);
+    draw();
+
+    const rows = [...page.technologyRows(), ...page.queryRows()];
+    const row = (id: string): (typeof rows)[number] | undefined =>
+      rows.find(entry => entry.value === id);
+    for (const id of ['java', 'javascript']) {
+      expect(row(id)).toMatchObject({
+        kindLabel: 'Se resuelve en el navegador',
+        description: 'Lenguaje del archivo que el alumno lee; no se ejecuta.',
+      });
+    }
+    expect(row('sql-query')?.description).toBe(
+      'Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL».',
+    );
+  });
+
   it('draws the SQL row as a query exercise on its own', () => {
     selection().selection.set(['sql-query']);
     const [sqlRow] = page.queryRows();

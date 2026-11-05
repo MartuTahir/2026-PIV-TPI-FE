@@ -606,6 +606,64 @@ describe('TechnologySelectionStore', () => {
       expect(store.notStandaloneForType(java)).toBe(false);
     });
 
+    it('replaces SQL with another language instead of locking the pick', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('sql-query', true);
+      store.toggle('java', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.challengeType()).toBe('BUG_HUNTING');
+      store.toggle('sql-query', true);
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['javascript']);
+      http.match(URL);
+    });
+
+    it('picks SQL as the file language after Java, never as its H2 database', async () => {
+      store.challengeType.set('CODE_COMPLETION');
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['sql-query']);
+      http.match(URL);
+    });
+
+    it('never blocks one language with another: the pick holds a single one', () => {
+      fakeLanguageCatalog().options.set([...LANGUAGES, option('csharp', { language: 'CSHARP' })]);
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('csharp', true);
+
+      expect(Object.values(store.technologyBlocks()).every(code => code === null)).toBe(true);
+      store.toggle('sql-query', true);
+      expect(Object.values(store.technologyBlocks()).every(code => code === null)).toBe(true);
+      http.match(URL);
+    });
+
+    it('never asks how JavaScript executes: the challenge is never run', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('javascript', true);
+      await settle();
+      http.expectOne(URL).flush(
+        resolved(['javascript'], {
+          language: 'JAVASCRIPT',
+          execution_function: 'BACKEND',
+          questions: [
+            { id: 'execution_function', selection: ['javascript'], options: ['BACKEND'] },
+          ],
+        }),
+      );
+      await settle();
+
+      expect(store.asksFunction()).toBe(false);
+      expect(store.functionBlocks()).toEqual([]);
+      store.chooseFunction('FRONTEND');
+      expect(store.chosenFunction()).toBeNull();
+    });
+
     it('leaves the other types combinable', async () => {
       store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       store.toggle('java', true);
