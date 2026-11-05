@@ -179,7 +179,6 @@ import {
   refactoringRunRequestProblem,
   refactoringRunStatus,
   refactoringSaveRequestProblem,
-  isRefactoringTestFile,
 } from '../../data-access/refactoring-baseline-notice';
 import { referenceRunState, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import {
@@ -877,7 +876,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                         genericIconButton
                         size="sm"
                         type="button"
-                        [disabled]="saving()"
+                        [disabled]="saving() || sampleTemplatePending()"
                         [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
                         [title]="sampleTooltipKey() | t"
                         (click)="requestSampleLoad()"
@@ -2254,8 +2253,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       'practicalAuthoringV2.loadErrorDescription',
     ),
   );
-  /** The sample challenge is a Java/Maven project, so it is only offered for Java. */
-  readonly sampleAvailable = computed(() => this.language().code === 'JAVA');
+  /**
+   * The sample challenge is a plain Java/Maven project: it is only offered for Java, and not over a composed
+   * project (`components/...`, such as Spring Boot), which it would leave with two incompatible trees.
+   */
+  readonly sampleAvailable = computed(
+    () =>
+      this.language().code === 'JAVA' &&
+      !this.draftFiles().some(file => file.path.startsWith('components/')),
+  );
+  /**
+   * Whether the template of the repository is still on its way: the repository is being created, the editor shows
+   * the provisional snapshot, or its content is being compared with the real one. A sample applied now would be
+   * replaced or mixed with the template that arrives next.
+   */
+  readonly sampleTemplatePending = computed(() => {
+    const status = this.provisioning.status();
+    return (
+      (status !== null && status !== 'READY') ||
+      this.seededSource() === 'SNAPSHOT' ||
+      this.verifyingBaseline()
+    );
+  });
   /**
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or
    * refactoring challenge has its own complete file set; any other Java challenge keeps the library sample.
@@ -4519,7 +4538,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   /** Asks before replacing a non-empty or modified draft with the sample challenge. */
   requestSampleLoad(): void {
-    if (this.saving() || !this.sampleAvailable()) return;
+    if (this.saving() || !this.sampleAvailable() || this.sampleTemplatePending()) return;
     if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
     else void this.loadSample();
   }
@@ -4536,7 +4555,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   async loadSample(): Promise<void> {
     this.sampleConfirmOpen.set(false);
-    if (this.saving() || !this.sampleAvailable() || this.sampleLoading) return;
+    if (
+      this.saving() ||
+      !this.sampleAvailable() ||
+      this.sampleTemplatePending() ||
+      this.sampleLoading
+    )
+      return;
     this.sampleLoading = true;
     const challengeId = this.challengeId();
     const kind = this.sampleKind();
@@ -4545,6 +4570,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const sample = await this.importSample(kind);
       const unchanged =
         !this.saving() &&
+        this.sampleAvailable() &&
+        !this.sampleTemplatePending() &&
         challengeId === this.challengeId() &&
         kind === this.sampleKind() &&
         draftAtRequest === this.draftFiles();
@@ -4986,10 +5013,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   rerunRefactoringBaseline(): void {
     if (!this.canPreviewRefactoring()) return;
     if (this.rerunningRefactoringBaseline()) return;
-    const draftFiles = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
-    const problem = refactoringDraftPreviewProblem(draftFiles, this.language());
+    const problem = refactoringDraftPreviewProblem(files, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -5017,10 +5043,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * private tests, grading configuration and refactoring policy), saved or not.
    */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    const language = this.language();
-    return this.draftFiles()
-      .filter(file => !isRefactoringTestFile(file.path, language))
-      .map(file => ({ path: file.path, content: file.content }));
+    return this.draftFiles().map(file => ({ path: file.path, content: file.content }));
   }
 
   /** Files that identify the preview: documentation never changes what the analyzer measures. */

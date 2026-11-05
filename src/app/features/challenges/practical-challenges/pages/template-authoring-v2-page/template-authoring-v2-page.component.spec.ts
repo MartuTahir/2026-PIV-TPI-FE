@@ -3453,15 +3453,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('previews the sources of the editor draft and leaves the test files out', () => {
+    it('previews the complete editor draft, tests included', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderRefactoring();
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
-      expect(previewFiles).toEqual([{ path: 'Main.java', content: 'class Main {}' }]);
+      expect(previewFiles).toEqual([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+      ]);
       expect(typeof previewSignature).toBe('string');
+    });
+
+    it('identifies the preview by the tests and the policy too, so editing them makes it outdated', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
+      expect(previewSignature).toBe(draftFilesSignature(previewFiles));
+      expect(previewSignature).not.toBe(
+        draftFilesSignature([{ path: 'Main.java', content: 'class Main {}' }]),
+      );
     });
 
     it('does not stale the preview for documentation-only changes', () => {
@@ -6075,6 +6092,60 @@ describe('TemplateAuthoringV2PageComponent', () => {
       await fixture.componentInstance.loadSample();
 
       expect(paths(fixture.componentInstance.draftFiles())).not.toContain('frontend/package.json');
+    });
+
+    it('is not offered over a composed project such as Spring Boot, which the plain Java sample would corrupt', async () => {
+      const composed = [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+        { path: 'components/api/src/main/java/App.java', content: 'class App {}' },
+      ];
+      for (const type of ['BUG_FIXING', 'REFACTORING', 'ALGORITHMS_WITH_AUTOMATIC_TESTS']) {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(composed, { type });
+        const component = fixture.componentInstance;
+
+        expect(component.sampleAvailable()).toBe(false);
+        expect((fixture.nativeElement as HTMLElement).querySelector('.codicon-beaker')).toBeNull();
+        component.requestSampleLoad();
+        await component.loadSample();
+
+        expect(component.sampleConfirmOpen()).toBe(false);
+        expect(paths(component.draftFiles())).toEqual(paths(composed));
+        fixture.destroy();
+      }
+    });
+
+    it('waits for the repository template: disabled and ignored while it is being created', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(EXISTING, { type: 'BUG_FIXING' });
+      const component = fixture.componentInstance;
+      component.provisioning.markProvisioning('challenge-1');
+      fixture.detectChanges();
+
+      const button = (fixture.nativeElement as HTMLElement)
+        .querySelector('.codicon-beaker')
+        ?.closest('button');
+      expect(component.sampleTemplatePending()).toBe(true);
+      expect(button?.disabled).toBe(true);
+      component.requestSampleLoad();
+      await component.loadSample();
+
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(paths(component.draftFiles())).toEqual(['Main.java']);
+      component.provisioning.stop();
+    });
+
+    it('does not apply a sample whose import finished after the repository started provisioning', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(EXISTING, { type: 'BUG_FIXING' });
+      const component = fixture.componentInstance;
+
+      const loading = component.loadSample();
+      component.provisioning.markProvisioning('challenge-1');
+      await loading;
+
+      expect(paths(component.draftFiles())).toEqual(['Main.java']);
+      component.provisioning.stop();
     });
 
     it('asks first for a typed challenge too and keeps everything when it is cancelled', () => {
