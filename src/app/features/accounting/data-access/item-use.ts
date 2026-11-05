@@ -73,15 +73,17 @@ export interface OwnedUnit {
 }
 
 /**
- * The item rules of a challenge that the front can know before entering it: whether the challenge
- * takes items at all (its intro) and the effects its roadmap node allows. The challenge's own
- * effect list and cap are only readable by staff, so the challenge may still take fewer items.
+ * The item rules of a challenge that the front can know before entering it. With the Motor's
+ * item policy (`GET .../item-policy`) they are the exact rules the reservation applies; without
+ * it, only whether the challenge takes items (its intro) and the effects its node allows.
  */
 export interface ChallengeItemRules {
   /** False when the challenge takes no items; null or absent when unknown. */
   itemsAllowed?: boolean | null;
-  /** Effects the node allows; absent means no restriction, an empty list means none. */
+  /** Effects allowed; absent means no restriction, an empty list means none. */
   allowedEffects?: readonly string[] | null;
+  /** Most effects the challenge takes, as Accounting's cap counts them; absent means no limit. */
+  maxItems?: number | null;
 }
 
 /** The Motor reads these names as the same effect (`AllowedItemEffect.canonicalAlias`). */
@@ -131,8 +133,7 @@ function equippedFor<T extends OwnedUnit>(
 /**
  * Equipped units a challenge would reserve when the student enters it, as Accounting
  * `ChallengeItemSelector` picks them: the ones whose backpack row applies and whose effect the
- * rules allow, oldest first, one per effect (units with no effect are all taken). The challenge's
- * own effect list and cap are not known here, so the challenge may still take fewer of them.
+ * rules allow, oldest first, one per effect (units with no effect are all taken), then the cap.
  * @param units every instance of the student in the course
  * @param content what the challenge is about
  * @param exam whether the attempt is an exam; unknown here, so by default it is not
@@ -143,6 +144,22 @@ export function unitsForChallenge<T extends OwnedUnit>(
   content: ChallengeContext['content'],
   exam = false,
   rules: ChallengeItemRules = {},
+): T[] {
+  const picked = pickedBeforeCap(units, content, exam, rules);
+  return hasCap(rules) ? picked.slice(0, rules.maxItems ?? 0) : picked;
+}
+
+/** A cap Accounting applies (`filter.maxItems() != null`); a negative one is treated as none. */
+function hasCap(rules: ChallengeItemRules): boolean {
+  return typeof rules.maxItems === 'number' && rules.maxItems >= 0;
+}
+
+/** The units the selection keeps before the cap cuts it, in Accounting's order. */
+function pickedBeforeCap<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam: boolean,
+  rules: ChallengeItemRules,
 ): T[] {
   // The same order the backpack uses to tell the spare units apart (pickedFirst).
   const key = (unit: T): SelectionKey => {
@@ -170,7 +187,8 @@ export function unitsForChallenge<T extends OwnedUnit>(
 
 /**
  * Equipped units that would go into the challenge by their backpack row, but that its rules
- * leave out: the challenge takes no items, or its node does not allow their effect.
+ * leave out: the challenge takes no items, does not allow their effect, or its cap leaves no room
+ * for them. They stay equipped and are not spent.
  * @param units every instance of the student in the course
  * @param content what the challenge is about
  * @param exam whether the attempt is an exam
@@ -182,9 +200,12 @@ export function unitsBlockedByChallenge<T extends OwnedUnit>(
   exam: boolean,
   rules: ChallengeItemRules,
 ): T[] {
-  return equippedFor(units, content, exam).filter(
+  const byEffect = equippedFor(units, content, exam).filter(
     unit => !challengeAllowsEffect(rules, unit.itemEffect),
   );
+  if (!hasCap(rules)) return byEffect;
+  const overCap = pickedBeforeCap(units, content, exam, rules).slice(rules.maxItems ?? 0);
+  return [...byEffect, ...overCap];
 }
 
 function boughtAt(item: AccountingItem, id: string): number {

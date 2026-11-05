@@ -38,7 +38,10 @@ const BASE = `/api/practical-challenge/attempts/${ATTEMPT}`;
 
 @Component({ selector: 'app-attempt-entry', template: 'launch page' })
 class EntryStub {
+  readonly starting = input(false);
+  readonly keepLaunch = input(false);
   readonly attemptId = input<string>();
+  readonly attemptResource = input<unknown>();
 }
 
 @Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
@@ -46,6 +49,9 @@ class SqlStub {
   readonly attemptId = input<string>();
   readonly result = signal<unknown>(undefined);
 }
+
+@Component({ template: 'login page' })
+class LoginStub {}
 
 const bugHunting = (overrides: Partial<InlineAttemptViewWire> = {}): InlineAttemptViewWire => ({
   attempt_id: ATTEMPT,
@@ -81,7 +87,7 @@ describe('PracticalAttemptPageComponent', () => {
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
-        provideRouter([]),
+        provideRouter([{ path: 'platform/login', component: LoginStub }]),
         provideChallengeRetestStub(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: ToastService, useValue: toast },
@@ -158,6 +164,33 @@ describe('PracticalAttemptPageComponent', () => {
     if (!button) throw new Error(`No button with text ${text}`);
     return button;
   };
+
+  it('keeps the same launch view while the provisional route receives its real attempt', async () => {
+    fixture.componentRef.setInput('attemptId', 'pending');
+    fixture.detectChanges();
+    const launch = elementOf(fixture).querySelector('app-attempt-entry');
+    expect(launch).not.toBeNull();
+    http.expectNone('/api/practical-challenge/attempts/pending');
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-attempt-entry')).toBe(launch);
+    http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Workspace));
+    await settle();
+    expect(elementOf(fixture).querySelector('app-attempt-entry')).toBe(launch);
+  });
+
+  it('still opens an inline attempt after the provisional route receives its identity', async () => {
+    fixture.componentRef.setInput('attemptId', 'pending');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Inline));
+    await settle();
+    http.expectOne(`${BASE}/inline`).flush(bugHunting());
+    await settle();
+    expect(elementOf(fixture).querySelector('app-attempt-entry')).toBeNull();
+    expect(textOf(fixture)).toContain('Encontrá el error');
+  });
 
   /** Marks lines through the workbench, as the student does. */
   const mark = (...ranges: LineRange[]): void => {
@@ -425,6 +458,43 @@ describe('PracticalAttemptPageComponent', () => {
 
       expect(textOf(fixture)).toContain('No se pudo cargar el intento');
       expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('stops the page loading once the attempt read fails', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(failure, failed);
+      await settle();
+
+      expect(textOf(fixture)).not.toContain('Cargando el desafío…');
+    });
+
+    it('opens the launch entry when Practical does not expose the attempt yet', async () => {
+      fixture.detectChanges();
+      http
+        .expectOne(BASE)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/attempt-not-found', status: 404 },
+          { status: 404, statusText: 'Not Found' },
+        );
+      await settle();
+
+      expect(textOf(fixture)).toContain('launch page');
+      expect(textOf(fixture)).not.toContain('No se pudo cargar el intento');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('keeps the generic callout for an authentication failure, not a missing attempt', async () => {
+      fixture.detectChanges();
+      http
+        .expectOne(BASE)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/not-authenticated', status: 401 },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+      await settle();
+
+      expect(textOf(fixture)).toContain('No se pudo cargar el intento');
+      expect(textOf(fixture)).not.toContain('launch page');
     });
 
     it('shows a failed autosave only in the save status', async () => {

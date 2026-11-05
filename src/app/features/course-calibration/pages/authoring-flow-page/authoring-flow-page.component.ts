@@ -9,13 +9,12 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericSegmented,
@@ -113,7 +112,6 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericSegmented,
@@ -124,7 +122,6 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
     LevelsEditorComponent,
     PageComponent,
     PromptDialogComponent,
-    RouterLink,
     RubricNameFieldComponent,
     TPipe,
   ],

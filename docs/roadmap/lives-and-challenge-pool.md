@@ -84,7 +84,9 @@ life:
 | 2       | 3        | 1                        |
 
 The budget still comes from the node override, the version and the cohort ceiling, frozen by the
-first attempt of the series.
+first attempt of the series. An attempt the professor annuls stops counting: the student gets that
+attempt back, and the introduction shows «Ya usaste todos los intentos» only when the budget is
+really spent.
 
 ## 3. Challenge pool: only your own challenges
 

@@ -1,18 +1,28 @@
 <section class="report-builder-page">
-  <div class="title-row">
-    <generic-title [level]="1">
+  <header class="page-title">
+    <div class="title-row">
+      <generic-title [level]="1">
+        {{
+          (activeView() === 'export'
+            ? 'admin.reportBuilder.page.titleExport'
+            : 'admin.reportBuilder.page.titleBuilder'
+          ) | t
+        }}
+      </generic-title>
+      <!-- The help explains the builder; the export tab has its own heading and no help yet. -->
+      @if (activeView() === 'builder') {
+        <app-help-hint [topic]="help.reportBuilder" />
+      }
+    </div>
+    <generic-subtitle>
       {{
         (activeView() === 'export'
-          ? 'admin.reportBuilder.page.titleExport'
-          : 'admin.reportBuilder.page.titleBuilder'
+          ? 'admin.reportBuilder.page.subtitleExport'
+          : 'admin.reportBuilder.page.subtitleBuilder'
         ) | t
       }}
-    </generic-title>
-    <!-- The help explains the builder; the export tab has its own heading and no help yet. -->
-    @if (activeView() === 'builder') {
-      <app-help-hint [topic]="help.reportBuilder" />
-    }
-  </div>
+    </generic-subtitle>
+  </header>
 
   @if (canExportReports) {
     <div class="view-tabs">
@@ -95,7 +105,8 @@
          on the dark theme, so the message carries its own bold heading instead. -->
     <p class="tpi-sr-only" aria-live="polite">{{ runStatus() }}</p>
 
-    @if (running()) {
+    <!-- Generating again or changing page keeps the results on screen, busy. -->
+    @if (running() && !result()) {
       <generic-spinner size="sm" [label]="'admin.reportBuilder.page.running' | t" />
     } @else if (result(); as result) {
       <generic-card padding="md">
@@ -104,7 +115,6 @@
           [loading]="running()"
           [courseNames]="courses.names()"
           [challengeNames]="challenges.names()"
-          (pageRequested)="onPageRequested($event)"
         />
       </generic-card>
     }

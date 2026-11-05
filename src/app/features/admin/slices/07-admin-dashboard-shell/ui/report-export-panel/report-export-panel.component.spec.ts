@@ -209,7 +209,7 @@ describe('ReportExportPanelComponent', () => {
 
       chooseReport('DYNAMIC_METRICS');
 
-      expect(courseInput().value).toBe('Toda la plataforma');
+      expect(courseInput().value).toBe('Todos los cursos');
       expect(courseInput().disabled).toBe(true);
     });
 

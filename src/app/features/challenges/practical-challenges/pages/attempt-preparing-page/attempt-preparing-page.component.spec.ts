@@ -96,7 +96,7 @@ describe('AttemptPreparingPageComponent', () => {
 
     expect(query('h1')?.textContent).toContain('Suma de números pares');
     expect(query('[data-testid="preparing-status"]')?.getAttribute('role')).toBe('status');
-    expect(textOf(fixture)).toContain('Estamos preparando tu intento');
+    expect(textOf(fixture)).toContain('Generando tu código');
     expect(textOf(fixture)).toContain('Escribí sumaPares.');
     expect(textOf(fixture)).toContain('Java');
     expect(query('[data-testid="preparing-command"]')).not.toBeNull();

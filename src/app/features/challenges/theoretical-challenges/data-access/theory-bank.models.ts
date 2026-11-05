@@ -887,6 +887,8 @@ export const ERROR_CODES: readonly string[] = [
   'item.category.name.too_long',
   'item.category.name_taken',
   'item.category.limit_reached',
+  'item.category.subcategory_limit_reached',
+  'item.category.too_deep',
   'item.category.too_many',
   'item.category_ids.required',
 ];

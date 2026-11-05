@@ -73,7 +73,7 @@
         type="date"
         [label]="'admin.backoffice.audit.users.filters.to' | t"
         [value]="customTo()"
-        [error]="rangeError() ? (rangeError() | t) : ''"
+        [error]="rangeError() ? (rangeError() | t: rangeErrorParams()) : ''"
         (valueChange)="customTo.set($event)"
       />
     }

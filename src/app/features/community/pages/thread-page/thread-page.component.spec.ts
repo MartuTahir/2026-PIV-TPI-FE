@@ -5,6 +5,10 @@ import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import {
   ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
   Router,
   convertToParamMap,
   provideRouter,
@@ -39,6 +43,7 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
+import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
@@ -1001,6 +1006,60 @@ describe('ThreadPageComponent', () => {
     expect(component.canUploadAttachments()).toBe(false);
     expect(component.canReply()).toBe(false);
     expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
+  });
+
+  describe('displayed status with an accepted answer', () => {
+    const setAccepted = (accepted: boolean): void => {
+      component.answers.update(list => list.map(a => ({ ...a, isAccepted: accepted })));
+    };
+    const badgeText = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('.badges-row generic-badge')
+        ?.textContent ?? '';
+
+    it('shows SOLVED for an OPEN post with an accepted answer', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      setAccepted(true);
+      fixture.detectChanges();
+
+      expect(component.displayStatus()).toBe('SOLVED');
+      expect(badgeText()).toContain('Resuelta');
+    });
+
+    it('keeps OPEN when no answer is accepted', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.displayStatus()).toBe('OPEN');
+      expect(badgeText()).toContain('Abierta');
+    });
+
+    it.each(['CLOSED', 'LOCKED', 'DUPLICATE', 'HIDDEN'] as const)(
+      'keeps %s even with an accepted answer',
+      async status => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        component.post.update(p => (p ? { ...p, status } : p));
+        setAccepted(true);
+
+        expect(component.displayStatus()).toBe(status);
+      },
+    );
+
+    it('goes back to OPEN when the answer is unaccepted locally', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      setAccepted(true);
+      expect(component.displayStatus()).toBe('SOLVED');
+      setAccepted(false);
+      fixture.detectChanges();
+
+      expect(component.displayStatus()).toBe('OPEN');
+      expect(badgeText()).toContain('Abierta');
+    });
   });
 
   it('ignores retrying non-retryable failed uploads in thread', async () => {
@@ -3362,12 +3421,12 @@ describe('ThreadPageComponent', () => {
       expect(reportButtons()).toHaveLength(0);
     });
 
-    it('keeps the report action next to the answer actions menu', async () => {
+    it('keeps the report action next to the answer actions menu in the answer header', async () => {
       store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
       await render();
 
       const actions = (fixture.nativeElement as HTMLElement).querySelector(
-        '#answer-answer-1 .answer-actions-bar',
+        '#answer-answer-1 .answer-header-actions',
       );
       expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
       expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
@@ -4182,6 +4241,394 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
 
       expect(block()?.title()).toBe('Grafos: BFS');
+    });
+  });
+
+  describe('leaving after the person confirmed (the router may ask more than once)', () => {
+    const router = (): Router => TestBed.inject(Router);
+    const emit = (event: unknown): void => (router().events as Subject<unknown>).next(event);
+    const modalOpen = (): boolean =>
+      (fixture.nativeElement as HTMLElement).querySelector('[role=alertdialog]') !== null;
+    const confirmLeaving = (): void => {
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('button'),
+      ).find(
+        b =>
+          b.textContent?.includes('leaveConfirm.confirm') ||
+          b.textContent?.includes('Salir sin guardar'),
+      );
+      button!.click();
+    };
+
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.answerText.set('Mi respuesta a medio escribir');
+      fixture.detectChanges();
+    });
+
+    it('answers true again at once once the person confirmed leaving', async () => {
+      const first = component.canLeave();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(first).toBeInstanceOf(Promise);
+      confirmLeaving();
+      await expect(first).resolves.toBe(true);
+
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks again after the person decided to stay', async () => {
+      const first = component.canLeave();
+      component.resolveLeave(false);
+      await expect(first).resolves.toBe(false);
+      fixture.detectChanges();
+
+      const again = component.canLeave();
+      fixture.detectChanges();
+
+      expect(again).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+      expect(modalOpen()).toBe(true);
+    });
+
+    it('keeps the approval across a redirect but forgets it when the navigation ends', async () => {
+      const first = component.canLeave();
+      component.resolveLeave(true);
+      await first;
+
+      emit(new NavigationCancel(1, '/x', '', NavigationCancellationCode.Redirect));
+      expect(component.canLeave()).toBe(true);
+
+      emit(new NavigationEnd(2, '/x', '/x'));
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+
+    it.each([
+      [
+        'a cancelled navigation',
+        (): unknown => new NavigationCancel(1, '/x', '', NavigationCancellationCode.GuardRejected),
+      ],
+      ['a failed navigation', (): unknown => new NavigationError(1, '/x', new Error('boom'))],
+    ])('forgets the approval after %s', async (_label, build) => {
+      const first = component.canLeave();
+      component.resolveLeave(true);
+      await first;
+      expect(component.canLeave()).toBe(true);
+
+      emit(build());
+
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+  });
+
+  describe('answer actions in the header', () => {
+    const asProfessor = (): void =>
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+
+    const create = (post: PostDetail = mockPost): void => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+    };
+
+    const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
+      create(post);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const answerOf = (host: HTMLElement): Element => host.querySelector('#answer-answer-1')!;
+
+    it('puts the answer menu in the header and not in the footer', async () => {
+      asProfessor();
+      const answer = answerOf(await render());
+
+      expect(
+        answer.querySelector('.answer-header #answer-actions-dropdown-answer-1'),
+      ).not.toBeNull();
+      expect(answer.querySelector('.answer-actions-bar generic-dropdown')).toBeNull();
+    });
+
+    it('puts the report button next to the menu in the header group', async () => {
+      asProfessor();
+      const answer = answerOf(await render());
+      const group = answer.querySelector('.answer-header .answer-header-actions');
+
+      expect(group?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(group?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(answer.querySelector('.answer-actions-bar app-community-report-button')).toBeNull();
+    });
+
+    it('leaves only the comment button and the accept action in the footer of an accepted answer', async () => {
+      const accepted: PostDetail = {
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isAccepted: true }],
+      };
+      const answer = answerOf(await render(accepted));
+      const footer = answer.querySelector('.answer-actions-bar')!;
+
+      expect(footer.querySelector('app-comment-button')).not.toBeNull();
+      expect(footer.querySelectorAll('.actions-right button')).toHaveLength(1);
+      expect(footer.querySelector('generic-dropdown')).toBeNull();
+      expect(footer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('renders no menu when the answer has no menu items', async () => {
+      asProfessor();
+      create();
+      vi.spyOn(component, 'getAnswerMenuItems').mockReturnValue([]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const answer = answerOf(fixture.nativeElement as HTMLElement);
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('.answer-header app-community-report-button')).not.toBeNull();
+    });
+
+    it('moves nothing to the header of an answer hidden from the viewer', async () => {
+      asProfessor();
+      const answer = answerOf(
+        await render({
+          ...mockPost,
+          answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown: null }],
+        }),
+      );
+
+      expect(answer.querySelector('.answer-header')).toBeNull();
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('renders no header actions for a deleted answer', async () => {
+      asProfessor();
+      const host = await render({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isDeleted: true }],
+      });
+
+      expect(host.querySelector('#answer-answer-1')).toBeNull();
+      expect(host.querySelector('#answer-actions-dropdown-answer-1')).toBeNull();
+      expect(host.querySelector('.answer-header-actions')).toBeNull();
+    });
+
+    it('hides the menu and the report button while the answer is being edited', async () => {
+      asProfessor();
+      const host = await render();
+      expect(answerOf(host).querySelector('.answer-header generic-dropdown')).not.toBeNull();
+
+      component.startEditAnswer(mockPost.answers[0]);
+      fixture.detectChanges();
+
+      const answer = answerOf(host);
+      expect(answer.querySelector('generic-dropdown')).toBeNull();
+      expect(answer.querySelector('app-community-report-button')).toBeNull();
+    });
+
+    it('keeps the group of the question header', async () => {
+      asProfessor();
+      const host = await render();
+      const group = host.querySelector('.thread-header-actions');
+
+      expect(group?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(group?.querySelector('#post-actions-dropdown')).not.toBeNull();
+    });
+  });
+
+  describe('retry of a thread that failed to load', () => {
+    const failWith = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: '',
+          status,
+          detail: 'raw backend text',
+          instance: '/api/community/posts/post-1',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    const openFailing = async (error: unknown): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(throwError(() => error));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const retryButton = (root: HTMLElement): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll<HTMLButtonElement>('.thread-error-container button')].find(
+        button => button.textContent.trim() === 'Reintentar',
+      );
+
+    it('offers no retry when the thread does not exist (404)', async () => {
+      const root = await openFailing(failWith(404));
+
+      expect(root.querySelector('.thread-error-container')?.textContent).toContain(
+        'No encontramos este hilo',
+      );
+      expect(retryButton(root)).toBeUndefined();
+    });
+
+    it.each([500, 503, 403])('keeps the retry for a %i and reloads the thread', async status => {
+      const root = await openFailing(failWith(status));
+      const loads = communityService.getPostThread.mock.calls.length;
+
+      expect(retryButton(root)).toBeDefined();
+      retryButton(root)!.click();
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(loads + 1);
+    });
+
+    it('keeps the retry on a network error', async () => {
+      const root = await openFailing(new Error('Network error'));
+
+      expect(retryButton(root)).toBeDefined();
+    });
+  });
+
+  describe('actions menu of the comments', () => {
+    const comment = (id: string, authorUserId: string, answerId: string | null): PostComment => ({
+      id,
+      postId: 'post-1',
+      answerId,
+      authorUserId,
+      author: { userId: authorUserId, displayName: authorUserId, avatarUrl: null },
+      contentText: `Texto de ${id}`,
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-22T10:00:00Z',
+    });
+    const thread: PostDetail = {
+      ...mockPost,
+      comments: [
+        comment('post-mine', 'user-author', null),
+        comment('post-theirs', 'user-other', null),
+      ],
+      answers: [
+        {
+          ...mockPost.answers[0],
+          comments: [comment('answer-theirs', 'user-other', 'answer-1')],
+        },
+      ],
+    };
+
+    const load = async (): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(thread));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const threads = (): CommentThreadComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(CommentThreadComponent))
+        .map(el => el.componentInstance as CommentThreadComponent);
+    const menuOf = (host: HTMLElement, commentId: string): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>(`#comment-${commentId} generic-dropdown button`);
+
+    it('gives the comments of the question and of an answer their menu', async () => {
+      const host = await load();
+
+      expect(menuOf(host, 'post-mine')).not.toBeNull();
+      expect(menuOf(host, 'post-theirs')).not.toBeNull();
+      expect(menuOf(host, 'answer-theirs')).not.toBeNull();
+      expect(menuOf(host, 'post-theirs')?.getAttribute('aria-label')).toBe(
+        'community.thread.comments.actionsLabel',
+      );
+      expect(host.querySelector('.comment-delete')).toBeNull();
+    });
+
+    it('tells both comment blocks which cohort they report in', async () => {
+      await load();
+
+      expect(threads().map(block => block.cohortId())).toEqual(['c-100', 'c-100']);
+    });
+
+    it('keeps the report buttons of the question and the answers as they were', async () => {
+      await load();
+
+      const visible = fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent)
+        .filter(button => !button.hideTrigger());
+
+      expect(visible.map(button => [button.targetType(), button.targetId()])).toEqual([
+        ['ANSWER', 'answer-1'],
+      ]);
+    });
+
+    it('still opens the delete confirmation from the menu of an own comment', async () => {
+      const host = await load();
+      menuOf(host, 'post-mine')?.click();
+      fixture.detectChanges();
+
+      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      fixture.detectChanges();
+
+      expect(component.confirmingCommentId()).toBe('post-mine');
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolution badge in the header', () => {
+    const load = async (post: PostDetail): Promise<void> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const badgeTexts = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.badges-row generic-badge'),
+      ).map(badge => badge.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    const resolution = (overrides: Partial<PostDetail> = {}): PostDetail => ({
+      ...mockPost,
+      postType: 'CHALLENGE_RESOLUTION',
+      isFeatured: false,
+      ...overrides,
+    });
+
+    it.each(['OPEN', 'ANSWERED', 'SOLVED'] as const)(
+      'shows «Resolución» and no status badge for a %s resolution',
+      async status => {
+        await load(resolution({ status }));
+
+        expect(badgeTexts()).toEqual(['community.feed.card.resolution']);
+      },
+    );
+
+    it.each([
+      ['CLOSED', 'community.thread.status.CLOSED'],
+      ['LOCKED', 'Cerrada'],
+      ['DUPLICATE', 'Duplicada'],
+      ['HIDDEN', 'community.thread.status.HIDDEN'],
+    ] as const)('keeps the moderation status %s next to «Resolución»', async (status, label) => {
+      await load(resolution({ status }));
+
+      expect(badgeTexts()).toEqual(['community.feed.card.resolution', label]);
+    });
+
+    it('keeps the validated badge of a validated resolution', async () => {
+      await load(resolution({ isTeacherValidated: true }));
+
+      expect(badgeTexts()).toEqual(['community.feed.card.resolution', 'Validada por el docente']);
+    });
+
+    it('leaves the header of a question as it was', async () => {
+      await load({ ...mockPost, isFeatured: true, isTeacherValidated: true, status: 'OPEN' });
+
+      expect(badgeTexts()).toEqual(['Abierta', 'Destacada', 'Validada por el docente']);
     });
   });
 });

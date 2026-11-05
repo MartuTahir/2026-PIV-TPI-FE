@@ -112,13 +112,15 @@
   border-radius: var(--radius-control);
 }
 
+/* Drawn like the real focus ring: an outline in the accent, no fill. */
 .zone-badge {
-  padding: var(--space-1) var(--space-1);
+  padding: var(--space-1) var(--space-2);
   font-size: var(--fs-micro);
   font-weight: 700;
-  color: #fff;
-  background: var(--accent-danger-fill);
-  border-radius: 999px;
+  color: var(--tpi-text);
+  border-radius: var(--radius-control);
+  outline: var(--focus-ring-width) solid var(--zone-accent);
+  outline-offset: 2px;
 }
 
 .hex-label {

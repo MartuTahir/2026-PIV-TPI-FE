@@ -169,6 +169,8 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.category.name.too_long',
   'item.category.name_taken',
   'item.category.limit_reached',
+  'item.category.subcategory_limit_reached',
+  'item.category.too_deep',
   'item.category.too_many',
   'item.category_ids.required',
 ];

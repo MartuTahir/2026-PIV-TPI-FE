@@ -7,12 +7,6 @@
   gap: var(--space-5);
 }
 
-.channels-loading {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-6);
-}
-
 /* Cards share the row only while each one keeps enough room for its words. */
 .integration-grid {
   display: grid;
@@ -270,7 +264,12 @@
   background: var(--tpi-warning);
 }
 
+/* Same colour as the filter tab of each row: Comunidad takes the text colour, Sistema keeps grey. */
 .category-dot[data-index='5'] {
+  background: var(--tpi-text);
+}
+
+.category-dot[data-index='6'] {
   background: var(--tpi-text-secondary);
 }
 

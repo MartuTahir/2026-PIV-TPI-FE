@@ -163,9 +163,37 @@ export interface RubricBundleConfirmationInput {
   base_rubric_version_id?: string;
 }
 
-/** `GoldenSetConfirmationInput`: new test cases for a published rubric, written by hand. */
+/** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
+export interface GoldenCasesBundle {
+  schema_version: 1;
+  golden_cases: RubricBundle['golden_cases'];
+  provenance?: RubricBundle['provenance'];
+}
+
+/** `GoldenCasesExternalTemplate`. */
+export interface GoldenCasesExternalTemplate {
+  schema_version: 1;
+  instructions_text: string;
+  json_template: GoldenCasesBundle;
+}
+
+/** `GoldenCasesExternalValidation`: always answered with 200. */
+export interface GoldenCasesExternalValidation {
+  valid: boolean;
+  errors: RubricBundleError[];
+  bundle?: GoldenCasesBundle;
+}
+
+/** `GoldenCasesProposalInput`: without the statement the server uses the prompt. */
+export interface GoldenCasesProposalInput {
+  user_prompt: string;
+  case_count: number;
+  challenge_context?: { statement: string };
+}
+
+/** `CourseGoldenSetConfirmationInput`: new test cases for a published rubric, by hand or with AI. */
 export interface GoldenSetConfirmationInput {
-  origin: 'MANUAL';
+  origin: AuthoringOrigin;
   name: string;
   golden_cases: RubricBundle['golden_cases'];
 }

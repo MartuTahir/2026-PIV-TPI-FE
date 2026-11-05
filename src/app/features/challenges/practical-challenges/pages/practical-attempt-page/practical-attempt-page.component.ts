@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { Subscription, catchError, of } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
@@ -24,6 +24,7 @@ import {
   PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
@@ -42,7 +43,9 @@ import {
   ChallengeType,
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
@@ -98,11 +101,15 @@ const problemSlug = (error: unknown): string | undefined =>
   template: `
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
-      [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
+      [loading]="
+        !launchJourney() &&
+        ((!attemptDetail() && !attemptResource.error()) ||
+          (!notInline() && viewResource.isLoading() && !view()))
+      "
     />
-    <tpi-grade-review-notice [attemptId]="attemptId()" />
+    <tpi-grade-review-notice [attemptId]="realAttemptId()" />
     <!-- With which equipped items the student entered, and once graded which were spent. -->
-    @if (attemptId(); as id) {
+    @if (realAttemptId(); as id) {
       <app-attempt-items
         class="entry-items"
         [courseId]="entryCourseId"
@@ -111,15 +118,25 @@ const problemSlug = (error: unknown): string | undefined =>
         [settled]="settled()"
       />
     }
-    @if (attemptResource.error()) {
+    @if (attemptResource.error() && !attemptMissing()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())) {
-      <app-attempt-entry [attemptId]="attemptId()" />
+    } @else if (
+      launchJourney() ||
+      attemptMissing() ||
+      notInline() ||
+      (attemptDetail() && !inlineMode() && !modeUnknown())
+    ) {
+      <app-attempt-entry
+        [attemptId]="realAttemptId()"
+        [attemptResource]="attemptResource"
+        [starting]="starting()"
+        [keepLaunch]="launchJourney()"
+      />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
@@ -195,11 +212,24 @@ const problemSlug = (error: unknown): string | undefined =>
 export class PracticalAttemptPageComponent {
   /** Attempt id from the route. */
   readonly attemptId = input<string>();
+  private readonly handoff = inject(PracticalLaunchHandoff);
+  readonly placeholder = computed(() => this.attemptId() === 'pending');
+  readonly starting = computed(() => this.placeholder() && this.handoff.progress() !== null);
+  readonly realAttemptId = computed(() => (this.placeholder() ? undefined : this.attemptId()));
+  private readonly beganPending = signal(false);
+  readonly launchJourney = computed(
+    () =>
+      (this.placeholder() || this.beganPending()) &&
+      !this.inlineMode() &&
+      !this.view() &&
+      !this.sqlUnsupported(),
+  );
 
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
@@ -236,7 +266,15 @@ export class PracticalAttemptPageComponent {
    * 409 not-inline-attempt, an expected conflict that still showed up as a
    * failed request in the browser.
    */
-  readonly attemptResource = this.challenges.attemptContextResource(() => this.attemptId());
+  readonly attemptResource = this.challenges.attemptContextResource(() => this.realAttemptId());
+
+  /**
+   * Practical does not expose the attempt yet (or at all). The Motor already returned the
+   * identity before this route, so a 404 is not a connectivity failure: the launch entry reads
+   * Motor's projection and keeps the screen truthful while the row appears or the preparation
+   * ends technically. Any other failure (401, 403, 5xx, network) keeps the existing callout.
+   */
+  readonly attemptMissing = computed(() => httpStatusOf(this.attemptResource.error()) === 404);
 
   /** Detail of the attempt, once the read matches the id on the screen. */
   readonly attemptDetail = computed<AttemptDetail | undefined>(() => {
@@ -385,6 +423,9 @@ export class PracticalAttemptPageComponent {
   private attemptRequests = new Subscription();
 
   constructor() {
+    effect(() => {
+      if (this.placeholder()) this.beganPending.set(true);
+    });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.saveTimer);
@@ -423,18 +464,19 @@ export class PracticalAttemptPageComponent {
   }
 
   /**
-   * Unit the attempt was opened from, when the entry point provided it.
-   * @returns the roadmap link of the unit, or null when the course or the unit is unknown
+   * Where the attempt was opened from: the course page that lists it, or the unit of the world.
+   * Null when the entry point named neither.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Where the student goes back once the attempt is graded: its unit, or the courses. */
-  get backLink(): readonly string[] {
-    return this.roadmapLink ?? ['/courses'];
+  /**
+   * Where the student goes back once the attempt is graded: its origin, or the courses. A `UrlTree`
+   * travels as it is: serialized into a command, its query and fragment would be escaped.
+   */
+  get backLink(): UrlTree | readonly string[] {
+    return this.returnLink?.target ?? ['/courses'];
   }
 
   /** Course the attempt was opened from, when the entry point provided it. */
