@@ -16587,11 +16587,6 @@
     "staffEconomy": {
       "title": "Economía del curso",
       "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
-      "screensLabel": "Pantallas de movimientos",
-      "screens": {
-        "economy": "Economía",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "Este mes",
         "week": "Esta semana",

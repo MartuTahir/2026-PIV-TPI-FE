@@ -16587,11 +16587,6 @@
     "staffEconomy": {
       "title": "Course economy",
       "subtitle": "All the coin, life and item activity of the cohort",
-      "screensLabel": "Movements screens",
-      "screens": {
-        "economy": "Economy",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "This month",
         "week": "This week",
