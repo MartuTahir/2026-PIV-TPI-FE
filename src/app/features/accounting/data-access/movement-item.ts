@@ -2,11 +2,13 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
+import { catchError, map, of } from 'rxjs';
+
 import type { ItemKind } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { catchError, map, of } from 'rxjs';
 
 import { itemArt } from './item-art';
 import { readAllPages } from './read-all-pages';
@@ -74,12 +76,6 @@ export class MovementItemService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Signal-based query of one own order; must be called in an injection context.
-   * @param orderRef reference the ledger keeps for the purchase, the `orderRef` of its order;
-   * undefined skips the call
-   * @returns the order resource
-   */
-  /**
    * The own chest orders of a course, so a chest is not read as a plain purchase: Accounting pays
    * it as one. A failure answers none, and the chests read as purchases, as before.
    * @param courseId course of the orders; undefined skips the call
@@ -94,7 +90,7 @@ export class MovementItemService {
           page =>
             this.http.get<BackendOrdersPage>('/market/orders', {
               params: { courseId: id, page, size: ORDERS_PAGE_SIZE },
-              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+              context: skipErrorToast(),
             }),
           order => order.orderRef ?? '',
           first => first.page?.totalPages,
@@ -106,6 +102,12 @@ export class MovementItemService {
     });
   }
 
+  /**
+   * Signal-based query of one own order; must be called in an injection context.
+   * @param orderRef reference the ledger keeps for the purchase, the `orderRef` of its order;
+   * undefined skips the call
+   * @returns the order resource
+   */
   orderResource(
     orderRef: () => string | undefined,
   ): HttpResourceRef<BackendMarketOrder | undefined> {
