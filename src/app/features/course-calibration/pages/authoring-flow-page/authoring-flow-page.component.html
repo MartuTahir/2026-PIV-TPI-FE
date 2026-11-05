@@ -293,6 +293,6 @@
     [confirmLabel]="'calibrationFlow.proposal.accept' | t"
     [cancelLabel]="'calibrationFlow.proposal.decline' | t"
     (confirmed)="acceptProposal()"
-    (cancelled)="proposalOpen.set(false)"
+    (cancelled)="declineProposal()"
   />
 </app-page>

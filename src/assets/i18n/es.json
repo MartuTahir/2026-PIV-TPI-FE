@@ -36091,7 +36091,9 @@
       "title": "¿Usás la calibración que propone la administración?",
       "message": "La plataforma propone «{{ name }}», con {{ n }} criterios. Si la aceptás, arrancás con esos criterios y podés usarlos tal cual o cambiarlos. Si no, empezás en blanco. Después podés cambiarla desde «Plantilla».",
       "accept": "Usar la propuesta",
-      "decline": "Empezar en blanco"
+      "decline": "Empezar en blanco",
+      "stale": "La administración publicó otra calibración mientras decidías. Revisá la nueva propuesta.",
+      "notSaved": "No pudimos guardar tu decisión. Seguís con tu elección, pero te volveremos a preguntar."
     },
     "undo": {
       "name": "cambiar el nombre de «{{ name }}»",

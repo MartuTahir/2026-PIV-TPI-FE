@@ -61,6 +61,12 @@ import {
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
 } from '../../data-access/rubric-authoring.models';
+import {
+  InstitutionalOffer,
+  InstitutionalOfferService,
+  isStaleOffer,
+  OfferDecision,
+} from '../../data-access/institutional-offer-api';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
@@ -136,6 +142,7 @@ export class AuthoringFlowPageComponent {
   readonly store = inject(AuthoringFlowStore);
   readonly request = inject(PlatformAiRequest);
   private readonly api = inject(RubricAuthoringService);
+  private readonly offers = inject(InstitutionalOfferService);
   /** The course, or the platform for the admin: same screens, other endpoints. */
   readonly scope = inject(AUTHORING_SCOPE);
   private readonly router = inject(Router);
@@ -233,25 +240,88 @@ export class AuthoringFlowPageComponent {
     if (pending) this.store.restore(pending);
     this.initialSignature = this.snapshot();
     this.ready.set(true);
-    if (!base && !pending && this.proposal()) this.proposalOpen.set(true);
+    // Only a new rubric from scratch is offered the institutional template, and only once.
+    if (!base && !pending && !this.scope.platform) this.loadOffer(courseId);
   }
 
   // ---- Platform template proposal --------------------------------------------------------
 
-  /** The latest published platform template: the admin proposes it to every new rubric. */
-  readonly proposal = computed(
-    () =>
-      [...(this.templates?.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
-  );
-  readonly proposalOpen = signal(false);
+  /** What the server says the course decided about the current template; null until read. */
+  readonly offer = signal<InstitutionalOffer | null>(null);
 
-  /** Loads the proposed template, to use it as it is or to change it; it is not a change yet. */
+  /**
+   * The template the admin offers and the teacher has not answered yet. It is the one the offer
+   * names, which may not be the latest of the catalog; without it in the catalog there is nothing
+   * to load, so nothing is asked.
+   */
+  readonly proposal = computed(() => {
+    const offer = this.offer();
+    if (offer?.status !== 'PENDING' || !offer.rubric_version_id) return null;
+    return (
+      (this.templates?.value()?.items ?? []).find(item => item.id === offer.rubric_version_id) ??
+      null
+    );
+  });
+  readonly proposalOpen = signal(false);
+  /** A decision on its way: a second click must not send it twice. */
+  readonly deciding = signal(false);
+
+  /** Reads the offer and asks the teacher only when it is pending; a failed read asks nothing. */
+  private loadOffer(courseId: string): void {
+    this.offers.offer(courseId).subscribe({
+      next: offer => {
+        this.offer.set(offer);
+        if (this.proposal()) this.proposalOpen.set(true);
+      },
+      error: () => this.offer.set(null),
+    });
+  }
+
+  /** Saves that the course uses the proposal, then loads it to use as it is or to change it. */
   acceptProposal(): void {
     const proposal = this.proposal();
     this.proposalOpen.set(false);
     if (!proposal) return;
-    this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
-    this.initialSignature = this.snapshot();
+    this.decide('ACCEPTED', proposal.id, () => {
+      this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
+      this.initialSignature = this.snapshot();
+    });
+  }
+
+  /** Saves that the course declines the proposal: the flow starts blank and it is not asked again. */
+  declineProposal(): void {
+    const proposal = this.proposal();
+    this.proposalOpen.set(false);
+    if (proposal) this.decide('REJECTED', proposal.id, () => undefined);
+  }
+
+  /**
+   * One decision at a time. A stale answer means the admin published another template meanwhile:
+   * the offer is read again and asked anew. Any other failure keeps what the teacher chose for
+   * this session and says it was not saved, so it will be asked again next time.
+   */
+  private decide(decision: OfferDecision, versionId: string, apply: () => void): void {
+    const courseId = this.courseId();
+    if (!courseId || this.deciding()) return;
+    this.deciding.set(true);
+    this.offers
+      .decide(courseId, decision, versionId)
+      .pipe(finalize(() => this.deciding.set(false)))
+      .subscribe({
+        next: offer => {
+          this.offer.set(offer);
+          apply();
+        },
+        error: (failure: unknown) => {
+          if (isStaleOffer(failure)) {
+            this.toast.info(this.i18n.t('calibrationFlow.proposal.stale'));
+            this.loadOffer(courseId);
+            return;
+          }
+          apply();
+          this.toast.warning(this.i18n.t('calibrationFlow.proposal.notSaved'));
+        },
+      });
   }
 
   private snapshot(): string {
