@@ -413,6 +413,7 @@ function errorCode(error: unknown): string | undefined {
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
         [section]="section"
+        [subsections]="descendantsOf(section.id)"
         (saved)="sectionsResource.reload()"
         (closed)="drawerSection.set(null)"
       />
@@ -947,6 +948,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     return grouped;
   });
   readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
+
+  /** Subsections inside a section at any depth, parents before their children. */
+  descendantsOf(sectionId: string): SectionResponse[] {
+    const children = this.subsectionsByParent().get(sectionId) ?? [];
+    return children.flatMap(child => [child, ...this.descendantsOf(child.id)]);
+  }
   readonly groupsResource = this.cohortGroupsService.listGroups(
     () => (this.canListGroups() ? this.cohortId() : undefined),
     { quiet: true },
