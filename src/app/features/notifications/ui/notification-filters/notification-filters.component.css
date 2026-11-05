@@ -21,12 +21,12 @@
   min-width: 0;
 }
 
-/* Seven equal tabs. The panel padding is the same space on both sides. */
+/* Six equal tabs. The panel padding is the same space on both sides. */
 .filters-tabs {
   display: grid;
   grid-column: 2;
   grid-row: 1;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.25rem;
   min-width: 0;
   width: 100%;
@@ -114,7 +114,7 @@
 }
 
 /*
- * Narrow screens: seven tabs do not fit next to the search. The search, the tabs, the dates and
+ * Narrow screens: six tabs do not fit next to the search. The search, the tabs, the dates and
  * "No leídas" get a row each, and the tabs keep one line and scroll sideways like in the bell.
  */
 @media (width <= 64rem) {

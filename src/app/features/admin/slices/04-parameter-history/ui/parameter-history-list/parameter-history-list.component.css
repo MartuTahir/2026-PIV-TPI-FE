@@ -28,14 +28,14 @@
 }
 
 .in-force {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-primary);
 }
 
 .when {
   margin-left: auto;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
 }
@@ -54,7 +54,7 @@
 
 .version-actor {
   margin: -0.25rem 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
@@ -78,7 +78,7 @@
 
 .changes-title,
 .unchanged {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }
 

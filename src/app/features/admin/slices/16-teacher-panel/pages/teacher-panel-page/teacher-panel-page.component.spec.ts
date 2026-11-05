@@ -6,6 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
@@ -158,6 +159,8 @@ describe('TeacherPanelPageComponent', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  /** The URL the router is on: the platform root, or inside an organization (`/o/:slug`). */
+  let routerUrl: string;
   /** Every account lookup the page sent, in order. */
   let lookups: TestRequest[];
   /** Every read of the freshness of the sources the page sent, in order. */
@@ -171,6 +174,7 @@ describe('TeacherPanelPageComponent', () => {
     // Only the timer of the refresh is faked: requests and rendering keep their real clock.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     navigate = vi.fn();
+    routerUrl = '/admin/reports/teacher';
     lookups = [];
     freshnessReads = [];
     freshness = [];
@@ -196,7 +200,15 @@ describe('TeacherPanelPageComponent', () => {
           ),
         ),
         provideSystemSettingsTesting(),
-        { provide: Router, useValue: { navigate } },
+        {
+          provide: Router,
+          useValue: {
+            navigate,
+            get url(): string {
+              return routerUrl;
+            },
+          },
+        },
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
@@ -401,10 +413,31 @@ describe('TeacherPanelPageComponent', () => {
       return `${label}: ${chosen}`;
     });
 
-  /** Clicks the Detail button of the student listed at `position` (0-based). */
+  /** The ⋮ button of the row listed at `position` (0-based). */
+  const rowMenuTrigger = (position: number): HTMLElement =>
+    element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button')[position];
+
+  /** Items of the open row menu: the kit renders it in a CDK overlay, outside the table. */
+  const rowMenuItems = (): HTMLElement[] =>
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+
+  /** Opens the ⋮ menu of the student listed at `position` (0-based). */
+  function openRowMenu(position: number): void {
+    rowMenuTrigger(position).click();
+    fixture.detectChanges();
+  }
+
+  /** Opens the ⋮ menu of the student listed at `position` (0-based) and picks Detail. */
   function openDetailOf(position: number): void {
-    const buttons = element().querySelectorAll<HTMLElement>('tbody button.action');
-    buttons[position].click();
+    openRowMenu(position);
+    const detail = fixture.componentInstance.actions()[0].label;
+    rowMenuItems()
+      .find(item => item.textContent?.trim() === detail)!
+      .click();
     fixture.detectChanges();
   }
 
@@ -859,6 +892,68 @@ describe('TeacherPanelPageComponent', () => {
       ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
       { queryParams: { returnTo: '/admin/reports/teacher/CURS-1' } },
     );
+  });
+
+  it('should come back to the tab of the course from the progress when the panel is that tab', async () => {
+    // GIVEN: the panel as the teacher-panel tab of the course of a professor
+    fixture.componentRef.setInput('inCourse', true);
+    openCourse();
+    await answer(
+      panel({
+        students: [student({ studentId: 'red-0001', riskLevel: 'RED' })],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+    openDetailOf(0);
+    navigate.mockClear();
+
+    // WHEN
+    fixture.componentInstance.openSelectedProgress();
+
+    // THEN: "back" returns to the tab, not to the Backoffice
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
+      { queryParams: { returnTo: '/courses/CURS-1/teacher-panel' } },
+    );
+  });
+
+  it('should show no course picker and an h2 heading when the panel is the tab of a course', async () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('inCourse', true);
+    openCourse();
+    await answer(panel());
+
+    // THEN: the course is the one of the tab, named by the course layout, which owns the h1
+    expect(element().querySelector('.course-selection-bar')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-course-form')).toBeNull();
+    const heading = element().querySelector('.title-row generic-title [role="heading"]');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+    expect(heading?.textContent).toContain('Panel docente');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(0);
+    expect(fixture.componentInstance.isPlatform()).toBe(false);
+  });
+
+  it('should open the tab of the course a professor picks', () => {
+    // GIVEN: the picker of `/admin/reports/teacher` for a professor
+    fixture.componentRef.setInput('pickerOpensCourseTab', true);
+
+    // WHEN
+    fixture.componentInstance.onCourseSelected('CURS-9');
+
+    // THEN: their panel lives in the course
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'CURS-9', 'teacher-panel']);
+  });
+
+  it('should open the tab of the course inside the organization of the URL', () => {
+    // GIVEN: the picker reached as `/o/tup/admin/reports/teacher`
+    routerUrl = '/o/tup/admin/reports/teacher';
+    fixture.componentRef.setInput('pickerOpensCourseTab', true);
+
+    // WHEN
+    fixture.componentInstance.onCourseSelected('CURS-9');
+
+    // THEN: the professor does not leave their organization
+    expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', 'CURS-9', 'teacher-panel']);
   });
 
   it('should not go anywhere when no student is open', async () => {
@@ -3130,6 +3225,52 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(actionIds).toEqual(['detail', 'remind']);
+    });
+
+    it('rowMenu_whenTheAccountCanNotify_offersTheDetailAndTheReminder', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      openRowMenu(0);
+
+      // THEN
+      expect(rowMenuItems().map(item => item.textContent?.trim())).toEqual(
+        fixture.componentInstance.actions().map(action => action.label),
+      );
+      expect(rowMenuItems().length).toBe(2);
+    });
+
+    it('rowMenu_whenTheAccountCannotNotify_offersOnlyTheDetail', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      openRowMenu(0);
+
+      // THEN
+      expect(rowMenuItems().map(item => item.textContent?.trim())).toEqual([
+        fixture.componentInstance.actions()[0].label,
+      ]);
+    });
+
+    it('rowMenu_everyRow_isNamedAfterItsStudent', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // THEN: a screen reader hears whose menu each ⋮ opens, not ten times the same name
+      const rows = fixture.componentInstance.tableRows();
+      const triggers = element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button');
+      expect(triggers.length).toBeGreaterThan(1);
+      triggers.forEach((trigger, index) => {
+        expect(trigger.getAttribute('aria-label')).toContain(String(rows[index]['student']));
+      });
     });
 
     it('table_whenTheAccountCannotNotify_hidesTheReminderAndTheListNotice', async () => {

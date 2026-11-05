@@ -32,8 +32,10 @@ import {
   groupMovementsByDay,
   isMovementPeriod,
   isMovementResourceFilter,
+  movementParts,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import type {
   CustomRangeProblem,
   MovementDayGroup,
@@ -48,6 +50,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
@@ -88,6 +91,7 @@ interface DayView extends MovementDayGroup {
     GenericSelect,
     GenericSkeleton,
     HelpHintComponent,
+    ResourceAmountComponent,
   ],
   templateUrl: './wallet-movements.component.html',
   styleUrl: './wallet-movements.component.css',
@@ -254,6 +258,18 @@ export class WalletMovementsComponent {
     return this.unitOf(movement.resource, movement.amount);
   }
 
+  /** What a row moved, one entry per resource: the coins of a purchase and the item it gave. */
+  protected parts(movement: WalletMovement): readonly WalletMovement[] {
+    return movementParts(movement);
+  }
+
+  /** The items a joined transaction gave, which its detail names without asking Mercado. */
+  protected itemLegs(movement: WalletMovement): (WalletMovement & { item: ItemLedgerEntry })[] {
+    return (movement.legs ?? []).filter(
+      (leg): leg is WalletMovement & { item: ItemLedgerEntry } => !!leg.item,
+    );
+  }
+
   /** Sprite of a movement: its item, or the one of its resource. */
   protected art(movement: WalletMovement): ItemArt {
     if (movement.item) return movement.item.art;
@@ -278,10 +294,11 @@ export class WalletMovementsComponent {
    */
   private dayNet(movements: readonly WalletMovement[]): string {
     const resources: MovementResource[] = ['coins', 'lives', 'xp'];
+    const parts = movements.flatMap(movementParts);
     return resources
       .map(resource => ({
         resource,
-        total: movements
+        total: parts
           .filter(movement => movement.resource === resource)
           .reduce((sum, movement) => sum + movement.amount, 0),
       }))

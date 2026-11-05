@@ -2,7 +2,7 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 
 import { onSessionReset } from '../../../core/auth/session-reset';
 import type { NotificationPreferenceCategoryCode } from './models/notification-preferences.model';
-import { tabForCategory, type NotificationFilterTabId } from './notification-filter-tabs';
+import { tabForCategory, type NotificationGroupId } from './notification-filter-tabs';
 import { NotificationPreferencesService } from './services/notification-preferences.service';
 
 /**
@@ -13,14 +13,14 @@ import { NotificationPreferencesService } from './services/notification-preferen
 @Injectable({ providedIn: 'root' })
 export class NotificationMuteService {
   private readonly preferences = inject(NotificationPreferencesService);
-  private readonly mutedState = signal<ReadonlySet<NotificationFilterTabId>>(new Set());
+  private readonly mutedState = signal<ReadonlySet<NotificationGroupId>>(new Set());
 
   readonly muted = this.mutedState.asReadonly();
 
   constructor() {
     effect(() => {
       const categories = this.preferences.categories();
-      const muted = new Set<NotificationFilterTabId>();
+      const muted = new Set<NotificationGroupId>();
       for (const [code, enabled] of Object.entries(categories)) {
         if (enabled === false) {
           const tab = tabForCategory(code);

@@ -84,13 +84,6 @@
   border-top: 1px solid var(--tpi-border);
 }
 
-.alert-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .filter-btn-content {
   display: inline-flex;
   align-items: center;
@@ -114,18 +107,6 @@
 
 .status-modal-content p {
   margin: 0;
-}
-
-.reason-field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.reason-error-msg {
-  font-size: var(--fs-small);
-  color: var(--tpi-danger);
-  font-weight: 500;
 }
 
 /* Secondary context under the header: no card, just a label and one row. */

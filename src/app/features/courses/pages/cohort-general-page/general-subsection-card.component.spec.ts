@@ -162,11 +162,16 @@ describe('GeneralSubsectionCardComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('recursively renders child subsections', () => {
+  it('recursively renders child subsections once it is expanded', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsectionsByParent', (parentId: string) =>
       parentId === 'sub-2' ? [SUBSECTION_L3] : [],
     );
+    fixture.detectChanges();
+    // The default settings start it collapsed, as a section: its children stay hidden until then.
+    expect(host().querySelectorAll('app-general-subsection-card').length).toBe(0);
+
+    fixture.componentInstance.toggleExpanded();
     fixture.detectChanges();
 
     const nestedCards = host().querySelectorAll('app-general-subsection-card');

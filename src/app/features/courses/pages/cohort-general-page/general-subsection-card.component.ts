@@ -5,14 +5,23 @@ import {
   forwardRef,
   inject,
   input,
+  linkedSignal,
   output,
   viewChild,
 } from '@angular/core';
 
-import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericDropdown,
+  GenericIcon,
+  GenericIconButton,
+  GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import {
+  DEFAULT_SECTION_SETTINGS,
   SectionBlockedBy,
   SectionResponse,
   VisibilityConfig,
@@ -20,13 +29,17 @@ import {
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { resourceCountOf } from '../../data-access/section-resource-counts';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
+import { sectionBodyContent } from './section-body-content';
 
 /**
  * Recursive presentational component for a subsection at any depth (from level 2 up to 5).
+ * It honours the same settings as a section: design, accent color, body format, collapsing and
+ * what the header shows.
  * Emits action events upwards to the parent card and page.
  */
 @Component({
@@ -36,9 +49,12 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    GenericIconButton,
     RichContentComponent,
+    SectionMarkdownComponent,
     SectionResourcesContainerComponent,
     TPipe,
+    VisionColorPipe,
     forwardRef(() => GeneralSubsectionCardComponent),
   ],
   templateUrl: './general-subsection-card.component.html',
@@ -66,6 +82,31 @@ export class GeneralSubsectionCardComponent {
   readonly action = output<SectionCardAction>();
   readonly completionRequested = output<SectionResponse>();
   private readonly resourcesContainer = viewChild(SectionResourcesContainerComponent);
+
+  readonly presentation = computed(() => this.subsection().settings.presentation);
+  /** Chosen color; null when the professor removed it (the default), so nothing is painted. */
+  readonly accentColor = computed(() => {
+    const color = this.presentation().accentColor;
+    return !color ||
+      color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
+      ? null
+      : color;
+  });
+  readonly contentFormat = computed(() => this.subsection().settings.content.format.toUpperCase());
+  readonly bodyContent = computed(() => sectionBodyContent(this.subsection()));
+
+  /** Open unless it can be collapsed and starts collapsed. */
+  private readonly expandedByDefault = computed(
+    () => !this.presentation().collapsible || !this.presentation().collapsedByDefault,
+  );
+  /** Kept across reloads of the same data; only a changed setting resets the choice. */
+  readonly expanded = linkedSignal(() => this.expandedByDefault());
+
+  toggleExpanded(): void {
+    if (this.presentation().collapsible) {
+      this.expanded.update(open => !open);
+    }
+  }
 
   readonly childSubsections = computed(() => this.subsectionsByParent()(this.subsection().id));
   readonly canAddSubsection = computed(() => this.depth() < 5 && this.canWrite());

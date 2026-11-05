@@ -49,7 +49,12 @@
     <!-- The switches save themselves; these only appear to retry or undo after a failed save. -->
     @if (dirty() && error() && !saving()) {
       <div class="actions">
-        <generic-button variant="ghost" [disabled]="locked() || !dirty()" (click)="discard.emit()">
+        <generic-button
+          variant="ghost"
+          destructive
+          [disabled]="locked() || !dirty()"
+          (click)="discard.emit()"
+        >
           {{ 'courses.settingsForm.discard' | t }}
         </generic-button>
         <generic-button variant="primary" [disabled]="locked() || !dirty()" (click)="save.emit()">

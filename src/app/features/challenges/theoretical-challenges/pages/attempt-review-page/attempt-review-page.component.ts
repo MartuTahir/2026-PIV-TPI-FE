@@ -495,10 +495,16 @@ export class AttemptReviewPageComponent {
     return this.courseId() && challengeId ? { challengeId } : null;
   });
 
-  /** The name of the destination of the back link. */
+  /** The name of the destination of the back link: whichever view opened the review. */
   readonly backLabelKey = computed(() => {
-    if (this.roadmapReturn.target()) return 'challengePreview.backToRoadmap';
-    return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
+    switch (this.roadmapReturn.target()?.kind) {
+      case 'world':
+        return 'challengePreview.backToRoadmap';
+      case 'course':
+        return 'challengePreview.backToCourse';
+      default:
+        return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
+    }
   });
 
   /** The notice of a state without a final grade, or null. */

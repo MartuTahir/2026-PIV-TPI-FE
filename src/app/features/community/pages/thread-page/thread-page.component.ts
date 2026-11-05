@@ -36,7 +36,6 @@ import {
   GenericIcon,
   type GenericMenuItem,
   GenericSkeleton,
-  GenericSpinner,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -147,7 +146,6 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     GenericDropdown,
     GenericIcon,
     GenericSkeleton,
-    GenericSpinner,
     GenericTextarea,
     GenericTooltip,
     ChallengeResolutionLinkComponent,
@@ -232,6 +230,19 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     if (!post) return null;
     const isOpenLike = post.status === 'OPEN' || post.status === 'ANSWERED';
     return isOpenLike && this.answers().some(a => a.isAccepted) ? 'SOLVED' : post.status;
+  });
+
+  /** The post is a challenge resolution, told apart from a question by its own badge. */
+  readonly isResolution = computed(() => this.post()?.postType === 'CHALLENGE_RESOLUTION');
+
+  /**
+   * Whether the header shows the status badge. A resolution is not a question that waits for an
+   * answer, so it hides the open, answered and solved states; moderation states always show.
+   */
+  readonly showStatusBadge = computed(() => {
+    const status = this.displayStatus();
+    if (!status) return false;
+    return !(this.isResolution() && ['OPEN', 'ANSWERED', 'SOLVED'].includes(status));
   });
 
   /** Visible answers that have not been deleted. */

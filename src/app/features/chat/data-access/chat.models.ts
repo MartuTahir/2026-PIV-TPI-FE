@@ -132,6 +132,8 @@ export interface GlobalDirectoryPerson {
   readonly conversationId: string | null;
   /** State of the request the caller sent this person; null when the caller sent none. */
   readonly requestStatus: MessageRequestStatus | null;
+  /** Folder of the request this person sent the caller; null when none waits for an answer. */
+  readonly incomingRequestFolder: MessageRequestFolder | null;
 }
 
 /** One page of the global chat directory. */
