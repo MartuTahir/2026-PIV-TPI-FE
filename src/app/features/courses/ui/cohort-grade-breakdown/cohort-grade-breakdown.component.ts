@@ -306,8 +306,14 @@ export class CohortGradeBreakdownComponent {
       // Motor names the attempt that counts; while none counts yet (pending, in progress) the
       // newest attempt is still the one the professor needs to see first.
       const countedIndex = attempts.findIndex(attempt => attempt.counted);
+      const firstPassedIndex = attempts.reduce(
+        (index, attempt, current) => (attempt.verdict === 'PASSED' ? current : index),
+        -1,
+      );
       const primaryIndex = this.studentView()
-        ? 0
+        ? firstPassedIndex >= 0
+          ? firstPassedIndex
+          : 0
         : countedIndex >= 0
           ? countedIndex
           : attempts.length - 1;

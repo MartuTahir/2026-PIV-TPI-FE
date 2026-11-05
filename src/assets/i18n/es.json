@@ -20490,7 +20490,7 @@
         },
         "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
-        "previousAttempts": "Intentos anteriores ({{ count }})",
+        "previousAttempts": "Otros intentos ({{ count }})",
         "delivery": "Ver entrega",
         "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
