@@ -85,6 +85,40 @@ describe('unit content (HU-05, T-05.4)', () => {
     expect(isUnitLocked(entries)).toBe(true);
   });
 
+  it('reveals only a locked recovery challenge name so the student can recognize it', async () => {
+    const section = seed.sections[0];
+    const activity = section.activities.find(item => item.type === 'practical-challenge')!;
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    const recoverySection: Section = {
+      ...section,
+      activities: [
+        {
+          ...activity,
+          name: 'Rescate de emergencia',
+          livesPolicy: 'RECOVERY',
+        },
+      ],
+    };
+    const lockedProgress: Progress = {
+      ...progress,
+      nodes: [
+        {
+          nodeId: activity.id,
+          status: 'locked',
+          blockReason: 'lives_available',
+        },
+      ],
+    };
+
+    expect(unitNodeEntriesOf(recoverySection, lockedProgress, [])[0]).toEqual(
+      expect.objectContaining({
+        title: 'Rescate de emergencia',
+        livesPolicy: 'RECOVERY',
+        status: 'locked',
+      }),
+    );
+  });
+
   it('leaves out the nodes the teacher switched off or whose challenge was archived', async () => {
     const section = seed.sections[0];
     const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));

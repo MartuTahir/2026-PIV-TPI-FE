@@ -203,6 +203,9 @@ export function unitNodeEntriesOf(
         return {
           ...base,
           status: 'locked',
+          // Recovery nodes are deliberately recognizable before they open: students need to know
+          // where they can get a life back. Other locked nodes keep their title private (HU-05).
+          ...(activity.livesPolicy === 'RECOVERY' ? { title: activity.name } : {}),
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,

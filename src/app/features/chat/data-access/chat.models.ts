@@ -132,6 +132,8 @@ export interface GlobalDirectoryPerson {
   readonly conversationId: string | null;
   /** State of the request the caller sent this person; null when the caller sent none. */
   readonly requestStatus: MessageRequestStatus | null;
+  /** Folder of the request this person sent the caller; null when none waits for an answer. */
+  readonly incomingRequestFolder: MessageRequestFolder | null;
 }
 
 /** One page of the global chat directory. */
@@ -499,6 +501,32 @@ export interface Conversation {
   readonly members?: readonly ConversationMember[];
   /** Whether the signed-in person silenced the notices of this room (HU3/17). */
   readonly muted: boolean;
+}
+
+/**
+ * The largest page of `GET /api/notifications/chat/conversations` the backend serves.
+ */
+export const CHAT_CONVERSATIONS_PAGE_SIZE = 100;
+
+/**
+ * The conversations of a `GET /api/notifications/chat/conversations` answer. The backend answers
+ * one page (`content` plus its counters, 20 conversations unless `size` asks for more, 100 at most);
+ * before tpi-notifications#385 it answered the bare list. Both are read, so the panel keeps
+ * listing conversations whichever version is deployed. Anything else lists no conversation.
+ */
+export function conversationsOf(body: unknown): Conversation[] {
+  if (Array.isArray(body)) return body as Conversation[];
+  const content = (body as { content?: unknown } | null | undefined)?.content;
+  return Array.isArray(content) ? (content as Conversation[]) : [];
+}
+
+/** One page of conversations returned by `GET /api/notifications/chat/conversations`. */
+export interface ConversationPage {
+  readonly content: readonly Conversation[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
 }
 
 /**

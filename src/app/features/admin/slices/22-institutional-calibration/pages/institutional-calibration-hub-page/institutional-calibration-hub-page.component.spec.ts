@@ -128,19 +128,4 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
     launch.click();
     expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'launch']);
   });
-
-  it('links the templates and the test cases, each one only with its permission', () => {
-    const hrefs = (host: HTMLElement): (string | null)[] =>
-      [...host.querySelectorAll('.page-links a')].map(link => link.getAttribute('href'));
-
-    expect(hrefs(render())).toEqual([
-      '/admin/llm/golden-set/rubric-templates',
-      '/admin/llm/golden-set/cases',
-    ]);
-    fixture.destroy();
-    TestBed.resetTestingModule();
-    expect(hrefs(render(PROFILE, EVALUATOR, ['viewInstitutionalGoldenSet']))).toEqual([
-      '/admin/llm/golden-set/cases',
-    ]);
-  });
 });

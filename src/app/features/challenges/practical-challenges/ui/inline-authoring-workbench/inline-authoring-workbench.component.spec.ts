@@ -103,6 +103,34 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(fixture.componentInstance.phase()).toBe('code');
   });
 
+  it('goes back to marking the bugs from the editor tools after «Editar código»', () => {
+    render(ChallengeType.BugHunting, BUG_SOURCE);
+
+    exactButton('Editar código').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('code');
+
+    exactButton('Marcar bugs').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('answer');
+    expect(lineButtons().length).toBeGreaterThan(0);
+    expect(exactButton('Editar código')).toBeTruthy();
+  });
+
+  it('goes back to the blanks from the editor tools after «Editar código»', () => {
+    render(ChallengeType.CodeCompletion, COMPLETION_SOURCE);
+
+    exactButton('Editar código').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('code');
+    expect(() => exactButton('Marcar bugs')).toThrow();
+
+    exactButton('Marcar huecos').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.phase()).toBe('answer');
+    expect(fixture.componentInstance.tab()).toBe('answer');
+  });
+
   it('marks the reference lines of a bug hunting on the code, as blocks', () => {
     render(ChallengeType.BugHunting, BUG_SOURCE);
 

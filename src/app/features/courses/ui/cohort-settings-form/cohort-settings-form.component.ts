@@ -66,7 +66,14 @@ import {
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
-  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'danger';
+  | 'general'
+  | 'appearance'
+  | 'schedule'
+  | 'enrollment'
+  | 'links'
+  | 'streaks'
+  | 'integrations'
+  | 'danger';
 
 /** Icon shown next to the title of each section. */
 const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
@@ -75,6 +82,7 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   schedule: 'calendar',
   enrollment: 'users',
   links: 'chat',
+  streaks: 'trending-up',
   integrations: 'link',
   danger: 'alert',
 };
@@ -110,7 +118,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
  * Presentational form to edit the configurable data of a Course Cohort, split in
  * collapsible sections of which only one stays open. It only emits the fields
  * that changed, so untouched settings are never overwritten. The page projects
- * the integrations panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`).
+ * the goals and streaks panel (`[settingsStreaks]`, shown with `showStreaks`), the integrations
+ * panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`). The streaks
+ * panel saves on its own, so it never marks this form as modified.
  *
  * The container is not a `<form>`: the projected integrations panel has its own
  * form, and nesting them would submit this one too.
@@ -428,6 +438,21 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           </div>
         </app-cohort-settings-section>
 
+        @if (showStreaks()) {
+          <app-cohort-settings-section
+            data-section="streaks"
+            [icon]="icons.streaks"
+            [title]="'courses.streaks.settings.title' | t"
+            [summary]="'courses.streaks.settings.disclosureSummary' | t"
+            [open]="openSection() === 'streaks'"
+            (openChange)="toggleSection('streaks', $event)"
+          >
+            <div class="group">
+              <ng-content select="[settingsStreaks]" />
+            </div>
+          </app-cohort-settings-section>
+        }
+
         <app-cohort-settings-section
           data-section="integrations"
           [state]="sectionState('integrations')"
@@ -542,6 +567,8 @@ export class CohortSettingsFormComponent {
   readonly connectedGroups = input(0);
   /** Whether the cohort has a GitHub organization linked (canonical GET state). */
   readonly gitConnected = input(false);
+  /** Shows the goals and streaks section, for who may configure the streaks of the cohort. */
+  readonly showStreaks = input(false);
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -957,7 +984,9 @@ export class CohortSettingsFormComponent {
   }
 
   /** One-line description of each section, shown while it is closed. */
-  readonly summaries = computed<Record<Exclude<CohortSettingsSection, 'danger'>, string>>(() => {
+  readonly summaries = computed<
+    Record<Exclude<CohortSettingsSection, 'danger' | 'streaks'>, string>
+  >(() => {
     this.i18n.lang();
     const withPending = (section: CohortSettingsSection, parts: string[]): string => {
       const state = this.sectionState(section);

@@ -16,7 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { Observable, concatMap, finalize, map, of } from 'rxjs';
+import { Observable, concatMap, finalize, from, last, map, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -33,7 +33,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { courseErrorMessage } from '../../data-access/http-error.utils';
-import { SectionResponse } from '../../data-access/section.models';
+import { SectionPresentationSettings, SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -127,6 +127,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly section = input.required<SectionResponse>();
+  /** Every subsection inside the section, at any depth, as the page listed them. */
+  readonly subsections = input<readonly SectionResponse[]>([]);
   readonly closed = output<void>();
   readonly saved = output<void>();
 
@@ -158,6 +160,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
+  readonly inheriting = signal(false);
+  readonly inheritFeedback = signal<{ text: string; error: boolean } | null>(null);
 
   /** Roadmap unit of the Courses section, absent until the section is synced. */
   readonly unit = computed<Section | undefined>(() =>
@@ -501,6 +505,42 @@ export class SectionEditorDrawerComponent implements OnInit {
       ...groups.map(group => ({ value: group.id, label: group.name })),
     ];
   });
+
+  // --- Presentation of the subsections ------------------------------------------------------
+
+  /**
+   * Copies the presentation the form holds to every subsection, one after another, each with the
+   * revision the page listed. Only the presentation is patched; the rest of each subsection stays.
+   */
+  inheritPresentation(presentation: SectionPresentationSettings): void {
+    const targets = this.subsections();
+    if (!targets.length || this.inheriting()) return;
+    this.inheriting.set(true);
+    this.inheritFeedback.set(null);
+    from(targets)
+      .pipe(
+        concatMap(target =>
+          this.sections.patchSectionSettings(target.id, target.settings.revision, { presentation }),
+        ),
+        last(),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.inheriting.set(false);
+          // Even a partial copy changed some subsections: the page reads them again.
+          this.sections.invalidateListingCache();
+          this.saved.emit();
+        }),
+      )
+      .subscribe({
+        next: () =>
+          this.inheritFeedback.set({
+            text: this.i18n.t('courses.sectionEditor.inheritPresentationDone'),
+            error: false,
+          }),
+        error: (error: unknown) =>
+          this.inheritFeedback.set({ text: this.errorText(error), error: true }),
+      });
+  }
 
   // --- Save ----------------------------------------------------------------------------------
 
