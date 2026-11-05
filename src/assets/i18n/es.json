@@ -36919,7 +36919,7 @@
           "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
         },
         "inlineTechnologies": {
-          "javascript": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
+          "default": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
           "sql-query": "Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL»."
         }
       }

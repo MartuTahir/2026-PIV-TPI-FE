@@ -48,9 +48,7 @@ single standalone language and none of the rules that keep two technologies apar
   request never sends `execution_function` (Practical's `TechnologySelectionResolver` neither asks
   for it nor accepts it for these types). Each language reads «Se resuelve en el navegador»
   (`technologySelector.role.INLINE`) instead of backend/frontend, in the rows, the cards, the
-  composition summary and the «Cómo se ejecuta» summary of the node page. The descriptions of SQL and
-  JavaScript name the file language instead (`challengeNodeCreate.content.practical.inlineTechnologies`,
-  `technologySelector.sqlInlineDescription`).
+  composition summary and the «Cómo se ejecuta» summary of the node page. The description of each language names the file language instead: `challengeNodeCreate.content.practical.inlineTechnologies.default` for every language, SQL with its own text, and `technologySelector.sqlInlineDescription` on the SQL card.
 
 Every other modality keeps its rules unchanged: SQL picked under algorithms still moves the modality
 to the SQL query and is chosen alone, C# still stands alone and JavaScript still asks how it runs.

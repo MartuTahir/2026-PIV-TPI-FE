@@ -211,7 +211,7 @@ export interface TechnologyToggle {
       min-width: 0;
       flex: 1;
       line-height: 1.2;
-      /* The kit button does not wrap; a long role («Se resuelve en el navegador») must, at 320px. */
+      /* The kit button does not wrap; a long role (technologySelector.role.INLINE) must, at 320px. */
       white-space: normal;
       overflow-wrap: anywhere;
     }

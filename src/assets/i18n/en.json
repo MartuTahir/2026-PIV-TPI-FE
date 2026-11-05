@@ -36919,7 +36919,7 @@
           "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
         },
         "inlineTechnologies": {
-          "javascript": "Language of the file the student reads; it is not run.",
+          "default": "Language of the file the student reads; it is not run.",
           "sql-query": "Language of the file the student reads: SQL, without moving to «SQL query»."
         }
       }
