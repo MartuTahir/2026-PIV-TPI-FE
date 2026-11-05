@@ -32563,6 +32563,28 @@
             "description": "Lo ven los administradores y docentes asignados."
           }
         },
+        "surveyComments": {
+          "title": "Comentarios de la encuesta",
+          "anonymity": "Son anónimos: no se muestra quién los escribió.",
+          "loading": "Cargando comentarios de la encuesta...",
+          "listLabel": "Comentarios de los alumnos",
+          "loadMore": "Ver más comentarios",
+          "loadingMore": "Cargando más comentarios...",
+          "noMore": "No hay más comentarios.",
+          "moreError": "No pudimos cargar más comentarios. Los que ya ves siguen disponibles.",
+          "empty": {
+            "title": "Todavía no hay comentarios para mostrar",
+            "description": "Los comentarios se muestran cuando la encuesta está cerrada y alcanza la cantidad mínima de respuestas."
+          },
+          "error": {
+            "title": "No pudimos cargar los comentarios",
+            "description": "El servicio de cursos no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a estos comentarios",
+            "description": "Los ven los administradores, los gestores y los docentes asignados a la cohorte."
+          }
+        },
         "grades": {
           "title": "Notas y aprobación",
           "summary": "Aprobados: {{ approved }} de {{ total }} · A corregir: {{ pending }}",
