@@ -4,7 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { StaffEconomyService } from './staff-economy.service';
+import { StaffEconomyService, type SalesRead } from './staff-economy.service';
 
 describe('StaffEconomyService', () => {
   let service: StaffEconomyService;
@@ -83,11 +83,10 @@ describe('StaffEconomyService', () => {
   });
 
   it('reads the sales of the course in one query, by order, with their kind', () => {
-    let found:
-      ReadonlyMap<string, { itemName?: string | null; orderKind?: string | null }> | undefined;
+    let read: SalesRead | undefined;
     service
       .sales('c1', { from: '2026-10-09', to: '2026-10-13' })
-      .subscribe(value => (found = value));
+      .subscribe(value => (read = value));
 
     const sales = http.expectOne(r => r.url.endsWith('/sales/history'));
     expect(sales.request.params.has('student_id')).toBe(false);
@@ -96,8 +95,23 @@ describe('StaffEconomyService', () => {
       content: [{ orderRef: 'ORDER-1', orderKind: 'CHEST', itemName: 'Cofre', units: 1 }],
     });
 
-    expect(found?.get('order-1')?.itemName).toBe('Cofre');
-    expect(found?.get('order-1')?.orderKind).toBe('CHEST');
+    expect(read?.byOrder.get('order-1')?.itemName).toBe('Cofre');
+    expect(read?.byOrder.get('order-1')?.orderKind).toBe('CHEST');
+    expect(read?.cut).toBe(false);
+  });
+
+  it('says when the sales of the window are more than a read takes', () => {
+    let read: SalesRead | undefined;
+    service
+      .sales('c1', { from: '2026-10-09', to: '2026-10-13' })
+      .subscribe(value => (read = value));
+    http
+      .expectOne(r => r.url.endsWith('/sales/history'))
+      .flush({
+        content: [{ orderRef: 'ORDER-1', orderKind: 'DIRECT', itemName: 'Escudo', units: 1 }],
+        page: { totalPages: 1, totalElements: 2500 },
+      });
+    expect(read?.cut).toBe(true);
   });
 
   it('fails when Mercado fails, so the screen can say the chests may read as purchases', () => {

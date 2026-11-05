@@ -48,7 +48,14 @@ export interface StaffMovementsQuery {
 /** Page of Mercado's sales: its counters sit under `page`. */
 interface SalesPage {
   content: BackendSale[];
-  page?: { totalPages: number };
+  page?: { totalPages: number; totalElements?: number };
+}
+
+/** The sales of a window, by order reference in lower case, and whether the read was cut. */
+export interface SalesRead {
+  byOrder: ReadonlyMap<string, BackendSale>;
+  /** More sales than a read takes: the chests among the rest read as purchases. */
+  cut: boolean;
 }
 
 const economy = (courseId: string): string =>
@@ -161,7 +168,7 @@ export class StaffEconomyService {
    * purchase bought and whether it was a chest. A failure is an error of the read: the rows keep
    * the plain title, and the screen says the purchases and chests may be mixed up.
    */
-  sales(courseId: string, window: SalesWindow): Observable<ReadonlyMap<string, BackendSale>> {
+  sales(courseId: string, window: SalesWindow): Observable<SalesRead> {
     const url = `/market/courses/${encodeURIComponent(courseId)}/sales/history`;
     return readAllPages(
       page =>
@@ -175,21 +182,21 @@ export class StaffEconomyService {
       MAX_MOVEMENT_PAGES,
       READ_CONCURRENCY,
     ).pipe(
-      map(
-        (page): ReadonlyMap<string, BackendSale> =>
-          new Map(
-            page.content.flatMap(sale =>
-              sale.orderRef
-                ? [
-                    [
-                      sale.orderRef.toLowerCase(),
-                      { ...sale, itemName: withoutIds(sale.itemName) },
-                    ] as const,
-                  ]
-                : [],
-            ),
+      map((page): SalesRead => ({
+        byOrder: new Map(
+          page.content.flatMap(sale =>
+            sale.orderRef
+              ? [
+                  [
+                    sale.orderRef.toLowerCase(),
+                    { ...sale, itemName: withoutIds(sale.itemName) },
+                  ] as const,
+                ]
+              : [],
           ),
-      ),
+        ),
+        cut: page.content.length < (page.page?.totalElements ?? 0),
+      })),
     );
   }
 }

@@ -338,19 +338,32 @@ export class StaffEconomyPageComponent {
     () => !!this.sales.error() && (this.filter() === 'purchase' || this.filter() === 'chest'),
   );
 
-  /** Chest orders of the period: Accounting pays a chest as a purchase. */
-  private readonly chestOrders = computed(() =>
-    chestOrdersOf(valueOr(this.sales, undefined) ?? new Map()),
+  /** The sales of the period by order; empty while they are read or when they failed. */
+  private readonly salesByOrder = computed(
+    () => valueOr(this.sales, undefined)?.byOrder ?? new Map<string, BackendSale>(),
   );
+
+  /**
+   * The period has more sales than a read takes, and the filter depends on them: the chests
+   * among the rest read as purchases.
+   */
+  protected readonly salesCut = computed(
+    () =>
+      !!valueOr(this.sales, undefined)?.cut &&
+      (this.filter() === 'purchase' || this.filter() === 'chest'),
+  );
+
+  /** Chest orders of the period: Accounting pays a chest as a purchase. */
+  private readonly chestOrders = computed(() => chestOrdersOf(this.salesByOrder()));
 
   protected readonly rows = computed<StaffMovementRow[]>(() => {
     this.i18n.lang();
     const students = this.studentById();
-    const sales = valueOr(this.sales, undefined);
+    const sales = this.salesByOrder();
     const chests = this.chestOrders();
     return this.ledger().map(({ movement, amounts }) => {
       const student = students.get(movement.studentId);
-      const sale = sales?.get(movement.orderRef?.toLowerCase() ?? '') ?? null;
+      const sale = sales.get(movement.orderRef?.toLowerCase() ?? '') ?? null;
       return {
         ...movement,
         student: student?.name ?? this.i18n.t('accounting.staffEconomy.unknownStudent'),

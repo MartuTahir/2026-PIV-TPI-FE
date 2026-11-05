@@ -16529,6 +16529,7 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
       "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
+      "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
       "col": {

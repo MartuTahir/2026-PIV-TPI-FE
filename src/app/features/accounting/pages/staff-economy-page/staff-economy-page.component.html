@@ -94,6 +94,14 @@
           </generic-callout>
         }
 
+        @if (salesCut()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.salesCut' | t"
+          />
+        }
+
         @if (searchCut()) {
           <generic-callout
             tone="warning"
