@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -50,7 +50,7 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
+    GenericSkeleton,
     TPipe,
     DiscordReturnDrawerComponent,
     ExternalGroupLinksComponent,

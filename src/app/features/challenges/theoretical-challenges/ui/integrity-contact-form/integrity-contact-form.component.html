@@ -15,7 +15,7 @@
         variant="secondary"
         size="sm"
         type="button"
-        [attr.aria-expanded]="false"
+        [ariaExpanded]="false"
         (click)="expanded.set(true)"
       >
         <span [id]="titleId()">{{ 'integrityContactUi.title' | t }}</span>
@@ -44,14 +44,8 @@
       <generic-button variant="ghost" type="button" [disabled]="sending()" (click)="cancel()">
         {{ 'integrityContactUi.cancel' | t }}
       </generic-button>
-      <generic-button
-        variant="primary"
-        type="button"
-        [disabled]="!canSend()"
-        [attr.aria-busy]="sending()"
-        (click)="send()"
-      >
-        {{ 'integrityContactUi.send' | t }}
+      <generic-button variant="primary" type="button" [disabled]="!canSend()" (click)="send()">
+        {{ (sending() ? 'integrityContactUi.sending' : 'integrityContactUi.send') | t }}
       </generic-button>
     </div>
   }

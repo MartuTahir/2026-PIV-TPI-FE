@@ -22,7 +22,7 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericPopover,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -116,7 +116,7 @@ interface PeekState {
     GenericCheckbox,
     GenericEmptyState,
     GenericPopover,
-    GenericSpinner,
+    GenericSkeleton,
     NgTemplateOutlet,
     CountBubbleDirective,
     NotificationFiltersComponent,

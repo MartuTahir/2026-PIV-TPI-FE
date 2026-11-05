@@ -55,12 +55,26 @@
     }
 
     <!-- A reload keeps what is on screen (and what the person is typing); only the first load
-         shows the spinner. -->
+         shows the skeleton. -->
+    <p class="tpi-sr-only" role="status">
+      @if (groupsResource.isLoading() && !groupsResource.hasValue()) {
+        {{ 'notifications.loading' | t }}
+      }
+    </p>
     @if (groupsResource.isLoading() && !groupsResource.hasValue()) {
-      <generic-spinner [label]="'notifications.loading' | t" />
+      <generic-skeleton variant="text" [lines]="4" />
     } @else if (groupsResource.error()) {
       <generic-callout tone="danger" [title]="'notifications.externalGroups.title' | t">
         <p>{{ 'notifications.externalGroups.loadError' | t }}</p>
+        <generic-button
+          action
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="groupsResource.reload()"
+        >
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
       </generic-callout>
     } @else {
       <app-external-group-links [telegramUrl]="telegramJoinUrl()" [discordUrl]="discordJoinUrl()" />
