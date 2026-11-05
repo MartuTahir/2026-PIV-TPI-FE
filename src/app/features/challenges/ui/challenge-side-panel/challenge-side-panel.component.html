@@ -120,8 +120,6 @@
           [(settings)]="settings"
           [context]="settingsContext()"
           [disabled]="saving()"
-          [xpUnavailable]="xpUnavailable()"
-          (xpRetry)="xpRetry.emit()"
         />
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>

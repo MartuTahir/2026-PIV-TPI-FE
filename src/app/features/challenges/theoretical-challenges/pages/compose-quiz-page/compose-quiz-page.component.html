@@ -17,7 +17,7 @@
         }
         <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
         <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
-          {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
+          {{ headingTitle() }}
         </generic-title>
       </div>
 
@@ -27,10 +27,12 @@
   }
 
   @if (isEditing()) {
+    <generic-page-loading
+      [title]="'myQuiz.edit.loading' | t"
+      [level]="2"
+      [loading]="editLoad() === 'loading'"
+    />
     @switch (editLoad()) {
-      @case ('loading') {
-        <generic-spinner [label]="'myQuiz.edit.loading' | t" />
-      }
       @case ('ready') {
         @if (editAttempts(); as attempts) {
           <generic-callout tone="info" [title]="'myQuiz.edit.attemptsTitle' | t">
@@ -56,6 +58,17 @@
             <p>{{ 'myQuiz.edit.correctingKey' | t }}</p>
           </generic-callout>
         }
+      }
+      @case ('forbidden') {
+        <generic-callout tone="danger" [title]="'myQuiz.edit.forbiddenTitle' | t">
+          <p>{{ 'myQuiz.edit.forbidden' | t }}</p>
+          <generic-button variant="secondary" size="sm" (click)="viewChallenge()">
+            {{ 'myQuiz.edit.forbiddenView' | t }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
+            {{ 'myQuiz.edit.backToCatalog' | t }}
+          </generic-button>
+        </generic-callout>
       }
       @case ('failed') {
         <generic-callout tone="danger" [title]="'myQuiz.edit.failedTitle' | t">
@@ -424,11 +437,13 @@
         [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"
         [submitError]="submitError()"
         [reviewHidden]="embedded()"
+        [exitHidden]="embedded()"
         (split)="splitPointsEvenly()"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
         (review)="goToStep(1)"
         (jump)="jumpToQuestion($event)"
+        (exit)="leaveEdit()"
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
@@ -469,7 +484,7 @@
 <!-- The bank, on demand: search, filter by type, look at a question and add it to the quiz. -->
 <generic-drawer
   side="right"
-  size="lg"
+  size="xl"
   class="bank-drawer"
   [(open)]="bankOpen"
   [title]="'myQuiz.composer.bankTitle' | t"
@@ -482,6 +497,8 @@
     [typeValue]="selectedTypeValue()"
     [categoryOptions]="categoryOptions()"
     [categoryValue]="selectedCategoryValue()"
+    [subcategoryOptions]="subcategoryOptions()"
+    [subcategoryValue]="selectedSubcategoryValue()"
     [canAddAll]="!!bankCategory()"
     [addingAll]="addingAll()"
     [addAllFailed]="addAllFailed()"
@@ -495,9 +512,12 @@
     [total]="bankTotal()"
     [checkedCount]="bankChecked().size"
     [gradeScale]="gradeScale()"
+    [creating]="bankCreating()"
+    [createError]="bankCreateError()"
     (searchChange)="onBankSearchInput($event)"
     (typeChange)="onTypeChange($event)"
     (categoryChange)="onCategoryChange($event)"
+    (subcategoryChange)="onSubcategoryChange($event)"
     (addAll)="addAllOfFilter()"
     (add)="addItem($event)"
     (checkChange)="onBankCheck($event.item, $event.checked)"
@@ -508,9 +528,17 @@
     (retry)="bank.reload()"
     (clearFilters)="clearBankFilters()"
     (create)="createFromBank()"
+    (manageCategories)="categoriesOpen.set(true)"
     (back)="bankOpen.set(false)"
   />
 </generic-drawer>
+
+<!-- HU110: the categories of the course, created and managed from the bank without leaving the quiz. -->
+<app-item-categories-drawer
+  [(open)]="categoriesOpen"
+  (renamed)="bank.reload()"
+  (deleted)="onCategoryDeleted($event)"
+/>
 
 <!--
   HU122: the question is written beside the panel of types, over the quiz that stays blurred
@@ -539,7 +567,7 @@
             {{ 'myQuiz.preview.retry' | t }}
           </generic-button>
         } @else {
-          <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+          <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
         }
       }
       <!--
@@ -553,12 +581,45 @@
             <app-theory-item-form
               class="editor-form"
               [type]="type"
-              [item]="state.key === null ? null : editorItem()"
+              [item]="
+                state.key === null
+                  ? type === state.seed?.type
+                    ? editorSeed()
+                    : null
+                  : editorItem()
+              "
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
               [courseHasAi]="courseHasAi()"
             />
           </div>
+        }
+      }
+      @if (state.intoBank) {
+        <!-- HU110: the question goes into the categories chosen here; none is fine. -->
+        <app-item-category-picker
+          [heading]="'theoryBankUi.categories.editorTitle' | t"
+          [categories]="courseCategories()"
+          [label]="'theoryBankUi.categories.pickerLabel' | t"
+          [(selected)]="bankCategoryIds"
+        />
+        @if (bankCreating() > 0) {
+          <p class="editor-status" role="status">
+            {{ 'myQuiz.bank.creatingQuestions' | t: { count: bankCreating() } }}
+          </p>
+        } @else if (bankAdded()) {
+          <p class="editor-status" role="status">
+            {{ 'myQuiz.composer.questionAdded' | t: { statement: bankAdded() } }}
+          </p>
+        }
+        @if (bankCreateError()) {
+          <generic-callout tone="danger" [title]="bankCreateError()">
+            @if (bankFailed()) {
+              <generic-button action variant="ghost" size="sm" (click)="recoverFailedQuestion()">
+                {{ 'myQuiz.bank.recoverQuestion' | t }}
+              </generic-button>
+            }
+          </generic-callout>
         }
       }
       @if (editorProblems().length) {
@@ -568,6 +629,16 @@
               <li>{{ problem }}</li>
             }
           </ul>
+          <button
+            action
+            genericIconButton
+            type="button"
+            size="sm"
+            [attr.aria-label]="'myQuiz.composer.closeEditorProblems' | t"
+            (click)="editorProblems.set([])"
+          >
+            <generic-icon name="close" [size]="16" />
+          </button>
         </generic-callout>
       }
     </ng-container>

@@ -1,10 +1,16 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  DefaultUrlSerializer,
+  type ParamMap,
+  Router,
+  convertToParamMap,
+} from '@angular/router';
 
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GenericPagination, GenericTabs } from '@2026-p4-fe/ui';
 
@@ -111,6 +117,8 @@ describe('NotificationsPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let router: {
     url: string;
+    parseUrl: DefaultUrlSerializer['parse'];
+    serializeUrl: DefaultUrlSerializer['serialize'];
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
   };
@@ -174,8 +182,9 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
-      // The page reads the active URL to keep the organization prefix on the notification target.
       url: '/notifications',
+      parseUrl: new DefaultUrlSerializer().parse,
+      serializeUrl: new DefaultUrlSerializer().serialize,
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };
@@ -183,7 +192,6 @@ describe('NotificationsPageComponent', () => {
     pendingInvitations = [];
     invitationsFailure = undefined;
     invitationsApi = {
-      // Like an Angular resource: reading the value of one that failed throws.
       pending: (): Record<string, () => unknown> => ({
         value: (): ExternalInvitation[] => {
           if (invitationsFailure) throw new Error('The resource is in error');
@@ -408,8 +416,9 @@ describe('NotificationsPageComponent', () => {
     http.fail = true;
     create();
 
-    const error = host().querySelector('app-error-state [role="alert"]');
-    expect(error?.textContent).toContain('No se pudieron cargar las notificaciones.');
+    expect(host().querySelector('app-error-state [role="alert"]')?.textContent).toContain(
+      'No se pudieron cargar las notificaciones.',
+    );
     http.fail = false;
     http.items = [notification('a')];
     fixture.componentInstance.reload();
@@ -531,6 +540,62 @@ describe('NotificationsPageComponent', () => {
       expect(host().textContent).not.toContain('Aviso chat');
       expect(host().textContent).toContain('Aviso otro');
       expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    /** One of each chat notice, as the backend types them, and a notice of another kind. */
+    function chatNoticesAndOther(): UserNotification[] {
+      const room = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      return [
+        notification('mensaje', {
+          notificationType: 'CHAT_MESSAGE_SENT',
+          targetUrl: `/chat/${room}`,
+        }),
+        notification('mencion', {
+          notificationType: 'CHAT_MENTION',
+          targetUrl: `/chat/courses/${room}`,
+        }),
+        notification('solicitud', {
+          notificationType: 'CHAT_MESSAGE_REQUEST',
+          targetUrl: '/chat/requests',
+        }),
+        notification('invitacion', {
+          notificationType: 'CHAT_GROUP_INVITATION',
+          targetUrl: '/chat/invitations',
+        }),
+        notification('otro', { category: 'MARKET' }),
+      ];
+    }
+
+    // The topbar turns the chat panel on for students and professors only.
+    it.each(['STUDENT', 'PROFESSOR'])(
+      'lists a %s message requests and invitations, but no messages or mentions',
+      () => {
+        http.items = chatNoticesAndOther();
+        create();
+        TestBed.inject(ChatPanelStateService).setAvailable(true);
+        fixture.detectChanges();
+
+        const text = host().textContent ?? '';
+        expect(text).not.toContain('Aviso mensaje');
+        expect(text).not.toContain('Aviso mencion');
+        expect(text).toContain('Aviso solicitud');
+        expect(text).toContain('Aviso invitacion');
+        expect(text).toContain('Aviso otro');
+      },
+    );
+
+    it.each(['ADMIN', 'GESTOR'])('lists a %s, who has no chat panel, no chat notice at all', () => {
+      http.items = chatNoticesAndOther();
+      create();
+      TestBed.inject(ChatPanelStateService).setAvailable(false);
+      fixture.detectChanges();
+
+      const text = host().textContent ?? '';
+      expect(text).not.toContain('Aviso mensaje');
+      expect(text).not.toContain('Aviso mencion');
+      expect(text).not.toContain('Aviso solicitud');
+      expect(text).not.toContain('Aviso invitacion');
+      expect(text).toContain('Aviso otro');
     });
 
     it('marks it read without navigating when there is no target', () => {

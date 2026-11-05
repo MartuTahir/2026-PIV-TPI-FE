@@ -192,7 +192,13 @@
 
     <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
     @if (showTabs() && !hostedOnPage()) {
-      <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />
+      <generic-tabs
+        #nodeTabs
+        [idPrefix]="tabPrefix"
+        [tabs]="tabs()"
+        [activeId]="activeTab()"
+        (activeIdChange)="onTabChange($event)"
+      />
     }
 
     @if (challengeSelectionOpen()) {
@@ -416,7 +422,17 @@
           }
         </fieldset>
 
-        @if (kind() === 'node' && nodeType() === 'theory') {
+        @if (repositoryContentId(); as repositoryId) {
+          <app-repository-selection-page
+            [inline]="true"
+            [contentId]="repositoryId"
+            [cohortId]="courseCohortId() ?? undefined"
+            [sectionId]="courseSectionId()"
+            (saved)="onRepositorySaved()"
+            (saveFailed)="onRepositorySaveFailed()"
+          />
+        }
+        @if (kind() === 'node' && nodeType() === 'theory' && !repositoryContentId()) {
           <fieldset class="editor-section">
             <legend>{{ 'entityEditor.sections.theoryContent' | t }}</legend>
             @if (offerResourceChoice()) {
@@ -465,25 +481,12 @@
                         <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
                       </span>
                       <span class="row-actions">
-                        @if (canReplaceResource(resource)) {
-                          <generic-button
-                            variant="quiet"
-                            size="sm"
-                            [iconOnly]="true"
-                            [disabled]="uploadingResource()"
-                            [ariaLabel]="
-                              'entityEditor.replaceResourceAria' | t: { name: resource.title }
-                            "
-                            (click)="replaceResource(resource)"
-                          >
-                            <generic-icon name="upload" [size]="16" />
-                          </generic-button>
-                        }
                         @if (canEditResource(resource)) {
                           <generic-button
                             variant="quiet"
                             size="sm"
                             [iconOnly]="true"
+                            [disabled]="uploadingResource()"
                             [ariaLabel]="
                               'entityEditor.editResourceAria' | t: { name: resource.title }
                             "
@@ -656,7 +659,7 @@
           />
         }
 
-        @if (kind() === 'node' && supportsChallengeConfig()) {
+        @if (kind() === 'node' && supportsChallengeConfig() && !repositoryContentId()) {
           <section class="node-card" aria-labelledby="node-challenge-title">
             <header class="node-card-head">
               <h2 id="node-challenge-title">
@@ -777,7 +780,6 @@
             }
           </section>
         }
-
         @if (kind() === 'node' && (showsExamOption() || supportsChallengeConfig() || !isNew())) {
           <!--
             Node options: the exam switch, whether the node is mandatory and whether it is open.
@@ -926,6 +928,8 @@
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
+                  [placeholder]="timeLimitPlaceholder()"
+                  [hint]="timeLimitHint()"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
                   (valueChange)="markOwn('timeLimit')"
@@ -994,13 +998,15 @@
                 [(value)]="availableUntilField"
               />
             </div>
-            @if (supportsChallengeConfig()) {
+            @if (retriesEditable()) {
               <div class="group-body">
                 <div class="group-field">
                   <generic-input
                     type="number"
                     inputmode="numeric"
                     [label]="'entityEditor.allowedRetries' | t"
+                    [placeholder]="retriesPlaceholder()"
+                    [hint]="retriesHint()"
                     [error]="retriesError()"
                     [(value)]="allowedRetriesField"
                     (valueChange)="markOwn('retries')"
@@ -1062,6 +1068,7 @@
                 <generic-select
                   [label]="'entityEditor.difficulty' | t"
                   [options]="difficultyOptions()"
+                  [hint]="difficultyHint()"
                   [(value)]="difficultyValue"
                   (valueChange)="markOwn('difficulty')"
                 />

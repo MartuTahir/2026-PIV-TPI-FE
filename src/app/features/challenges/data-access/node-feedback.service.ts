@@ -44,7 +44,8 @@ export interface AttemptFeedbackSummary {
 export interface AttemptFeedbackResult {
   /** `PASSED` or `FAILED` once graded. */
   verdict?: string | null;
-  reservedItems?: readonly { itemInstanceId: string; itemEffect: string }[] | null;
+  reservedItems?:
+    readonly { itemInstanceId: string; itemEffect: string; multiplier?: number | null }[] | null;
   consumedItemIds?: readonly string[] | null;
   experience?: number | null;
   coins?: number | string | null;

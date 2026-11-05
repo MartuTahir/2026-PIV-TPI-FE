@@ -77,6 +77,33 @@ describe('rubric authoring (wire contract)', () => {
     http.expectOne(`${base}/lock`);
   });
 
+  it('asks for new cases of a published rubric on its own routes', () => {
+    const cases = '/api/llm/courses/c%201/rubric-packs/v%2F1/golden-set-authoring';
+    service.previewCasesPrompt('c 1', 'v/1', 4).subscribe();
+    expect(http.expectOne(`${cases}/prompt-previews`).request.body).toEqual({ case_count: 4 });
+
+    service.casesExternalTemplate('c 1', 'v/1', 'p', 3).subscribe();
+    expect(http.expectOne(`${cases}/external-templates`).request.body).toEqual({
+      user_prompt: 'p',
+      case_count: 3,
+    });
+
+    service.validateCasesExternal('c 1', 'v/1', 'texto').subscribe();
+    expect(http.expectOne(`${cases}/external-validations`).request.body).toEqual({
+      pasted_text: 'texto',
+    });
+
+    service
+      .requestCasesProposal('c 1', 'v/1', { user_prompt: 'p', case_count: 3 }, 'k4')
+      .subscribe();
+    const proposal = http.expectOne(`${cases}/proposals`);
+    expect(proposal.request.headers.get('Idempotency-Key')).toBe('k4');
+    expect(proposal.request.body).toEqual({ user_prompt: 'p', case_count: 3 });
+
+    service.casesProposal('c 1', 'v/1', 'x/1').subscribe();
+    expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
+  });
+
   it('confirms everything in one request with the key of the review', () => {
     service
       .confirm('c 1', { origin: 'EXTERNAL_AI', rubric_name: 'TP2', user_prompt: 'p', bundle }, 'k3')
@@ -95,7 +122,7 @@ describe('rubric authoring (wire contract)', () => {
 });
 
 describe('authoring problems', () => {
-  const failure = (status: number, body: Record<string, unknown>) =>
+  const failure = (status: number, body: Record<string, unknown>): HttpErrorResponse =>
     new HttpErrorResponse({ status, error: body });
 
   it('reads the stable code, the bundle errors and when to try again', () => {

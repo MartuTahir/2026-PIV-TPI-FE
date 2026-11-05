@@ -29,6 +29,7 @@ import { I18nPort, TPipe } from '../../../core/i18n';
 import { MiniProfile } from '../../../core/models/mini-profile.model';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { MiniProfileService } from '../../../core/services/mini-profile.service';
+import { RegionalFormatService } from '../../../core/format';
 import { countryName, localTimeIn } from '../../../core/utils/profile-place.util';
 import { SocialLinkView, describeSocialLink } from '../../../core/utils/social-link.util';
 import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
@@ -98,6 +99,7 @@ type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 export class UserMiniProfileComponent {
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -149,7 +151,7 @@ export class UserMiniProfileComponent {
 
   /** The person's current time; it follows the clock below while the card stays open. */
   protected readonly localTime = computed(() =>
-    localTimeIn(this.profile()?.timeZone, this.i18n.locale(), this.clock()),
+    localTimeIn(this.profile()?.timeZone, this.format, this.clock()),
   );
 
   protected readonly workplace = computed(() => {

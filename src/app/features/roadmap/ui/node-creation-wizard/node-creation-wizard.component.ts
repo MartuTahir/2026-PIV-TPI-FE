@@ -1522,27 +1522,12 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /**
-   * The rule the step starts from while the teacher has not touched it: the node before the new
-   * one, as the unit order would chain it, when the policy allows it; otherwise nothing.
+   * The rule the step starts from while the teacher has not touched it: empty, so a new node opens
+   * as soon as it exists. The teacher adds the prerequisites it needs.
    */
-  private readonly defaultPrerequisiteDraft = computed<RequirementDraft>(() => {
-    const nodes = this.unitNodes();
-    const position = this.effectivePosition();
-    const previous =
-      position === '__start'
-        ? undefined
-        : position === '__end'
-          ? nodes.at(-1)
-          : nodes.find(node => node.id === position);
-    const verdictOf = this.prerequisiteVerdictOf();
-    if (!previous || !verdictOf?.(previous.id).allowed) return emptyRequirementDraft();
-    return { ...emptyRequirementDraft(), operands: [requirementLeaf(previous.id)] };
-  });
-
-  /** What the teacher built; `null` while the step still shows the default. */
   private readonly editedPrerequisites = signal<RequirementDraft | null>(null);
   readonly prerequisiteDraft = computed(
-    () => this.editedPrerequisites() ?? this.defaultPrerequisiteDraft(),
+    () => this.editedPrerequisites() ?? emptyRequirementDraft(),
   );
 
   /** Two-way bridge of the step with the draft: any edit makes it the teacher's own. */

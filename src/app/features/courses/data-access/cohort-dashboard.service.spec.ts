@@ -17,6 +17,8 @@ import {
   cohortProgressEndpoint,
   cohortRiskEndpoint,
   cohortSummaryEndpoint,
+  SurveyCommentsQuery,
+  cohortSurveyCommentsEndpoint,
   cohortSurveyKpiEndpoint,
   cohortXpTimelineEndpoint,
 } from './cohort-dashboard.service';
@@ -172,6 +174,99 @@ describe('CohortDashboardService', () => {
       .flush({ ...WIRE_SUMMARY, cohort_id: 'cohort-2' });
     await settle();
     expect(summary.value()?.cohortId).toBe('cohort-2');
+  });
+
+  it('summaryResource_withPeriod_asksCoursesForTheClassesOfThatRange', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    TestBed.runInInjectionContext(() =>
+      service.summaryResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne(
+      req => req.url === '/api/course/course-cohorts/cohort-1/summary',
+    );
+    expect(request.request.params.get('from')).toBe('2026-08-03');
+    expect(request.request.params.get('to')).toBe('2026-10-25');
+    request.flush({ ...WIRE_SUMMARY, from: '2026-08-03', to: '2026-10-25' });
+  });
+
+  it('summaryResource_noPeriod_sendsNoDatesSoCoursesAnswersTheCumulativeTotals', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    TestBed.runInInjectionContext(() => service.summaryResource(cohortId, () => undefined));
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne('/api/course/course-cohorts/cohort-1/summary');
+    expect(request.request.params.keys()).toEqual([]);
+    request.flush(WIRE_SUMMARY);
+  });
+
+  it('summaryResource_answerWithItsPeriod_keepsThePeriodCoursesApplied', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const summary = TestBed.runInInjectionContext(() =>
+      service.summaryResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne(req => req.url === '/api/course/course-cohorts/cohort-1/summary')
+      .flush({ ...WIRE_SUMMARY, from: '2026-08-03', to: '2026-10-25' });
+    await settle();
+
+    // THEN
+    expect(summary.value()?.period).toEqual({ from: '2026-08-03', to: '2026-10-25' });
+    expect(summary.value()?.attendance.classesGiven).toBe(12);
+    expect('from' in (summary.value() ?? {})).toBe(false);
+  });
+
+  it('summaryResource_answerWithoutPeriod_saysTheTotalsAreCumulative', async () => {
+    // GIVEN: Courses sends `from`/`to` as null without a period, and a version before #243 omits them
+    const cohortId = signal<string | undefined>('cohort-1');
+    const summary = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne('/api/course/course-cohorts/cohort-1/summary')
+      .flush({ ...WIRE_SUMMARY, from: null, to: null });
+    await settle();
+
+    // THEN
+    expect(summary.value()?.period).toBeNull();
+  });
+
+  it('summaryResource_periodChanges_readsTheSummaryAgain', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const period = signal({ from: '2026-08-03', to: '2026-10-25' });
+    TestBed.runInInjectionContext(() => service.summaryResource(cohortId, period));
+    TestBed.tick();
+    http
+      .expectOne(req => req.url === '/api/course/course-cohorts/cohort-1/summary')
+      .flush(WIRE_SUMMARY);
+    await settle();
+
+    // WHEN
+    period.set({ from: '2026-09-01', to: '2026-09-30' });
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne(
+      req => req.url === '/api/course/course-cohorts/cohort-1/summary',
+    );
+    expect(request.request.params.get('from')).toBe('2026-09-01');
+    expect(request.request.params.get('to')).toBe('2026-09-30');
+    request.flush(WIRE_SUMMARY);
   });
 
   it('summaryResource_forbidden_reportsTheErrorWithItsStatus', async () => {
@@ -363,6 +458,96 @@ describe('CohortDashboardService (Roadmap)', () => {
     expect(progress.value()?.activeLast7Days).toBeNull();
   });
 
+  it('progressResource_withPeriod_asksRoadmapForTheXpOfThatRange', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    TestBed.runInInjectionContext(() =>
+      service.progressResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne(
+      req => req.url === '/api/roadmap/courses/cohort-1/progress/summary',
+    );
+    expect(request.request.params.get('from')).toBe('2026-08-03');
+    expect(request.request.params.get('to')).toBe('2026-10-25');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(roadmapEnvelope(WIRE_PROGRESS));
+  });
+
+  it('progressResource_answerWithItsPeriod_keepsThePeriodRoadmapApplied', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() =>
+      service.progressResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne(req => req.url === '/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(
+        roadmapEnvelope({ ...WIRE_PROGRESS, period: { from: '2026-08-03', to: '2026-10-25' } }),
+      );
+    await settle();
+
+    // THEN
+    expect(progress.value()?.period).toEqual({ from: '2026-08-03', to: '2026-10-25' });
+  });
+
+  it('progressResource_answerWithoutPeriod_saysTheXpIsCumulative', async () => {
+    // GIVEN: Roadmap sends `period: null` without a period, and a version before #366 omits it
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(roadmapEnvelope({ ...WIRE_PROGRESS, period: null }));
+    await settle();
+
+    // THEN
+    expect(progress.value()?.period).toBeNull();
+  });
+
+  it('progressResource_periodWithAMissingDay_isNotTakenAsAPeriod', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(roadmapEnvelope({ ...WIRE_PROGRESS, period: { from: '2026-08-03' } }));
+    await settle();
+
+    // THEN
+    expect(progress.value()?.period).toBeNull();
+  });
+
+  it('progressResource_periodThatIsNotADay_isNotTakenAsAPeriod', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(
+        roadmapEnvelope({ ...WIRE_PROGRESS, period: { from: 'yesterday', to: '2026-10-25' } }),
+      );
+    await settle();
+
+    // THEN: it could not be written as a date, so the card says the XP is the cumulative one
+    expect(progress.value()?.period).toBeNull();
+  });
+
   it('progressResource_hiddenStatistics_keepTheNullsAsNulls', async () => {
     // GIVEN
     const cohortId = signal<string | undefined>('cohort-1');
@@ -474,6 +659,7 @@ const WIRE_COMMUNITY = {
   open_reports: 1,
   active_participants_7d: 17,
   median_first_response_seconds: 5400,
+  questions_resolved_pct: 62.5,
 };
 
 describe('cohortCommunityStatsEndpoint', () => {
@@ -556,7 +742,39 @@ describe('CohortDashboardService (Community)', () => {
       openReports: 1,
       activeParticipants7d: 17,
       medianFirstResponseSeconds: 5400,
+      questionsResolvedPct: 62.5,
     });
+  });
+
+  it('communityStatsResource_cohortWithoutQuestions_keepsTheResolvedRateNull', async () => {
+    // GIVEN / WHEN: Community sends null when the cohort has no visible question
+    const stats = await answered({ ...WIRE_COMMUNITY, questions_resolved_pct: null });
+
+    // THEN
+    expect(stats.value()?.questionsResolvedPct).toBeNull();
+  });
+
+  it('communityStatsResource_resolvedRateNotSent_isLeftUnreportedNotNull', async () => {
+    // GIVEN: a Community before #238 does not send the key at all
+    const { questions_resolved_pct: _removed, ...withoutRate } = WIRE_COMMUNITY;
+
+    // WHEN
+    const stats = await answered(withoutRate);
+
+    // THEN: absent is "not reported", which the card explains apart from "no questions yet"
+    expect(stats.value()?.questionsResolvedPct).toBeUndefined();
+  });
+
+  it('communityStatsResource_resolvedRateWithInsufficientSample_isStillRead', async () => {
+    // GIVEN / WHEN: Community hides the median under a small sample, never the rate
+    const stats = await answered({
+      ...WIRE_COMMUNITY,
+      status: 'INSUFFICIENT_SAMPLE',
+      median_first_response_seconds: null,
+    });
+
+    // THEN
+    expect(stats.value()?.questionsResolvedPct).toBe(62.5);
   });
 
   it('communityStatsResource_keyAlreadyInCamelCase_givesTheSameActiveParticipants', async () => {
@@ -707,5 +925,85 @@ describe('CohortDashboardService (Risk, Survey)', () => {
     expect(val?.responses).toBe(28);
     expect(val?.satisfiedPct).toBe(92.5);
     expect(val?.distribution[5]).toBe(14);
+  });
+});
+
+describe('cohortSurveyCommentsEndpoint', () => {
+  it('cohortSurveyCommentsEndpoint_cohortId_pointsAtTheCoursesCommentsAndIsEncoded', () => {
+    // GIVEN / WHEN / THEN
+    expect(cohortSurveyCommentsEndpoint('c 1')).toBe(
+      '/course/course-cohorts/c%201/survey/analytics/comments',
+    );
+  });
+});
+
+describe('CohortDashboardService (survey comments)', () => {
+  let service: CohortDashboardService;
+  let http: HttpTestingController;
+  const url = '/api/course/course-cohorts/cohort-1/survey/analytics/comments';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CohortDashboardService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('surveyCommentsResource_noQuery_sendsNoRequest', () => {
+    // GIVEN
+    const query = signal<SurveyCommentsQuery | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.surveyCommentsResource(query));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('surveyCommentsResource_query_asksThePageOfTwentyWithoutTheGlobalToast', () => {
+    // GIVEN
+    const query = signal<SurveyCommentsQuery | undefined>({ cohortId: 'cohort-1', page: 2 });
+    TestBed.runInInjectionContext(() => service.surveyCommentsResource(query));
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne(req => req.url === url);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('20');
+    expect(request.request.params.has('questionId')).toBe(false);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush([]);
+  });
+
+  it('surveyCommentsResource_wireBody_isReadAsCommentsWithoutIdsOrEmptyTexts', async () => {
+    // GIVEN
+    const query = signal<SurveyCommentsQuery | undefined>({ cohortId: 'cohort-1', page: 0 });
+    const comments = TestBed.runInInjectionContext(() => service.surveyCommentsResource(query));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne(req => req.url === url)
+      .flush([
+        { answer_id: 'a-1', question_text: '¿Qué mejorarías?', text_value: 'Más práctica' },
+        { answer_id: 'a-2', question_text: '¿Qué mejorarías?', text_value: '' },
+      ]);
+    await settle();
+
+    // THEN
+    expect(comments.value()).toEqual({
+      comments: [{ text: 'Más práctica', questionText: '¿Qué mejorarías?' }],
+      received: 2,
+    });
   });
 });

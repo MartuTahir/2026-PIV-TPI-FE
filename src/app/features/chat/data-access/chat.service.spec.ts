@@ -22,8 +22,10 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
+  CHAT_ROOMS_PAGE_SIZE,
   ChannelMuteState,
   ChatMessageDto,
+  chatRoomsOf,
   ChatUnreadBreakdown,
   CourseChannel,
   DirectoryRequest,
@@ -107,6 +109,32 @@ describe('ChatService', () => {
     expect(request.url).toBe('/notifications/chat/channels');
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.headers).toBeUndefined();
+  });
+
+  it('asks GET /chat/channels for its largest page, since the endpoint is paged', () => {
+    const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.params).toEqual({ size: CHAT_ROOMS_PAGE_SIZE });
+  });
+
+  describe('chatRoomsOf', () => {
+    const rooms = [
+      { id: 'room-1', name: 'Grupo 1' },
+      { id: 'room-2', name: 'Amigos' },
+    ];
+
+    it('reads the rooms of a page answer', () => {
+      expect(chatRoomsOf({ content: rooms, page: 0, size: 100, totalElements: 2 })).toEqual(rooms);
+    });
+
+    it('still reads the bare list older backends answer', () => {
+      expect(chatRoomsOf(rooms)).toEqual(rooms);
+    });
+
+    it('names no room for an answer with neither shape', () => {
+      expect(chatRoomsOf(null)).toEqual([]);
+      expect(chatRoomsOf({ total: 2 })).toEqual([]);
+    });
   });
 
   it('lists 1:1 conversations quietly, without a user header', () => {

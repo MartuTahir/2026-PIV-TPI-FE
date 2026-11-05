@@ -67,11 +67,17 @@ h6 {
 :root[data-theme='light'] {
   --border-control: #64748b; /* 4.76:1 on white */
   --link-color: #0369a1; /* 5.39:1 on --bg-app */
+
+  /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
+  --category-mix: var(--text-primary);
 }
 
 :root[data-theme='dark'] {
   --border-control: #7c8696; /* 4.77:1 on --bg-surface */
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
+
+  /* On dark they lean towards the surface instead, so they glow less. */
+  --category-mix: var(--bg-surface);
 }
 
 /* App-level aliases the ui-kit does not ship, built on its real tokens so they
@@ -434,4 +440,69 @@ generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
 .tpi-select-option .tpi-select-check {
   order: -1;
   color: var(--accent-success);
+}
+
+/* Selected tab: the accent only underlines it; the label keeps the text colour, so a custom
+   accent never clashes with the theme blue. TODO(ui-kit#365): move to the kit tab styles. */
+.tpi-tab[aria-selected='true'],
+.tpi-tab[aria-current='page'] {
+  color: var(--text-primary);
+}
+
+/* Secondary button hover: the kit only swaps the background for one almost equal to the page, so
+   in the sober theme the hover did not show. TODO(ui-kit#366): move to the kit button styles. */
+.tpi-btn-secondary:hover {
+  border-color: var(--border-highlight);
+}
+
+/* Professor home: the numbers read as a row, not as four boxes. GenericStat draws its strip with
+   a border and a fill, so they are taken off here. TODO(ui-kit#368): a borderless GenericStat. */
+app-professor-home .stats .tpi-stat-strip {
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+app-professor-home .stats .tpi-stat-strip > div {
+  padding: 0;
+}
+
+app-professor-home .stats .tpi-v {
+  font-size: var(--fs-display);
+}
+
+/* The stat bar always takes the gold fill, brown on the sober light theme; it is a share of
+   students, not a reward, so it takes the accent like the course bars. ui-kit#368 */
+app-professor-home .stats .tpi-bar > span {
+  background: var(--accent-primary-fill);
+}
+
+app-professor-home .stats a:hover .tpi-v {
+  color: var(--tpi-primary);
+}
+
+/* Gold buttons in the sober appearance render as secondary ones. Gold reads brown on the sober
+   light theme, and as a primary it put two or three filled buttons side by side (Modo Aventura,
+   Roadmap next to Nueva sección): each group keeps a single primary. Arcade keeps its gold.
+   TODO(ui-kit#366): move to the kit, which today renders gold as primary. */
+:root[data-appearance='sober'] .tpi-btn-gold {
+  color: var(--text-primary);
+  background: transparent;
+  border-color: var(--border-control);
+}
+
+:root[data-appearance='sober'] .tpi-btn-gold:hover {
+  background: var(--bg-surface-alt);
+  border-color: var(--border-highlight);
+  filter: none;
+}
+
+/* Gold badges in the sober appearance (the level chip of GenericXpBar, for one) go neutral, like
+   the gold buttons: yellow on dark and brown on light read as a stray colour. Arcade keeps gold.
+   TODO(ui-kit#367): move to the kit. */
+:root[data-appearance='sober'] .tpi-badge-gold {
+  color: var(--text-primary);
+  background: var(--bg-surface-alt);
+  border-color: var(--border-subtle);
 }

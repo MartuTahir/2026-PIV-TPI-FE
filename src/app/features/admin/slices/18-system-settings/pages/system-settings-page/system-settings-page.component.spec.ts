@@ -59,9 +59,8 @@ import {
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
-/** A collapsible group by its key; the Git groups, which are not collapsible, by their heading. */
-const groupKey = (group: HTMLElement): string | null =>
-  group.dataset['settingsGroup'] ?? group.getAttribute('aria-labelledby');
+/** A collapsible group by its key. */
+const groupKey = (group: HTMLElement): string | null => group.dataset['settingsGroup'] ?? null;
 
 /** Accessible name of a group: the text of its heading, which `aria-labelledby` points to. */
 const groupName = (group: HTMLElement): string | undefined =>
@@ -303,7 +302,7 @@ describe('SystemSettingsPageComponent', () => {
     // Repository linking is platform-only: without that capability the group is not rendered.
     expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
       'organization',
-      'h-settings-organization-git',
+      'organizationGit',
       'trustedDevices',
       'region',
     ]);
@@ -345,7 +344,7 @@ describe('SystemSettingsPageComponent', () => {
   const gitLinkSwitch = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('input[role="switch"]')!;
   const organizationGitGroup = (): HTMLElement =>
-    element.querySelector<HTMLElement>('[aria-labelledby="h-settings-organization-git"]')!;
+    element.querySelector<HTMLElement>('fieldset[data-settings-group="organizationGit"]')!;
   const organizationGitButton = (): HTMLButtonElement =>
     organizationGitGroup().querySelector<HTMLButtonElement>('.organization-git-action button')!;
   const toggleGitLink = (): void => {
@@ -910,6 +909,22 @@ describe('SystemSettingsPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/admin/parameters');
   });
 
+  it('writes the saved time on the 24-hour clock of SYS-03, even in English', () => {
+    const page = fixture.componentInstance as unknown as {
+      lastSavedAt: { set: (at: Date) => void };
+      savedNote: () => string;
+    };
+    // 17:52 UTC is 14:52 in Córdoba, the zone of the settings.
+    page.lastSavedAt.set(new Date('2026-11-03T17:52:00Z'));
+
+    settings.settings.update(saved => ({ ...saved, language: 'en' }));
+    expect(page.savedNote()).toContain('14:52');
+    expect(page.savedNote()).not.toMatch(/AM|PM/i);
+
+    settings.settings.update(saved => ({ ...saved, dateTimeFormat: 'dd/MM/yyyy hh:mm a' }));
+    expect(page.savedNote()).toMatch(/02:52\s?PM/i);
+  });
+
   it('keeps unsaved edits when the saved settings reload', () => {
     choose(selects()[2], 'yyyy-MM-dd HH:mm');
 
@@ -982,9 +997,7 @@ describe('SystemSettingsPageComponent', () => {
       const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
       const labels = groups.map(groupKey);
 
-      expect(labels.indexOf('h-settings-organization-git')).toBe(
-        labels.indexOf('organization') + 1,
-      );
+      expect(labels.indexOf('organizationGit')).toBe(labels.indexOf('organization') + 1);
       expect(organizationGitGroup().textContent).toContain('Organización de GitHub');
       expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
         'org-login',
@@ -1301,7 +1314,7 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
     };
     const group = (): HTMLElement =>
-      element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
+      element.querySelector<HTMLElement>('fieldset[data-settings-group="gitLink"]')!;
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
@@ -1751,7 +1764,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(groupKey)).toEqual([
         'organization',
-        'h-settings-organization-git',
+        'organizationGit',
         'trustedDevices',
         'region',
         'formats',
@@ -1764,9 +1777,7 @@ describe('SystemSettingsPageComponent', () => {
         expect(groupName(group)).toBe(heading?.textContent?.trim());
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
-        const help = group.dataset['settingsGroup']
-          ? group.querySelector('app-help-hint[disclosureBadges]')
-          : heading?.nextElementSibling;
+        const help = group.querySelector('app-help-hint[disclosureBadges]');
         // These groups have no contextual help definition approved by the person yet.
         if (groupKey(group) === 'trustedDevices') {
           expect(group.querySelector('app-help-hint')).toBeNull();
@@ -1788,7 +1799,14 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   describe('collapsible groups', () => {
-    const keys = ['organization', 'trustedDevices', 'region', 'formats', 'reports'];
+    const keys = [
+      'organization',
+      'organizationGit',
+      'trustedDevices',
+      'region',
+      'formats',
+      'reports',
+    ];
     const toggle = (key: string): HTMLButtonElement =>
       element.querySelector<HTMLButtonElement>(
         `fieldset[data-settings-group="${key}"] h2 button[aria-expanded]`,
@@ -1803,7 +1821,101 @@ describe('SystemSettingsPageComponent', () => {
       const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
 
       // THEN
-      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false']);
+      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false']);
+    });
+
+    it('tells the GitHub installation and the repository linking under their closed titles', () => {
+      // GIVEN
+      gitLinkEnabled.set(true);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(summaryOf('organizationGit')).toBe('org-login · Vinculada');
+      expect(summaryOf('gitLink')).toBe('Obligatoria');
+      expect(toggle('organizationGit').getAttribute('aria-expanded')).toBe('false');
+      expect(toggle('gitLink').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('follows the drafted switch in the summary of the closed repository linking', () => {
+      // GIVEN
+      gitLinkEnabled.set(true);
+      fixture.detectChanges();
+
+      // WHEN
+      toggleGitLink();
+
+      // THEN
+      expect(summaryOf('gitLink')).toBe('Opcional');
+    });
+
+    it('opens the GitHub installation by itself while its link is pending', () => {
+      // GIVEN
+      organizationGitStored.set(undefined);
+      organizationGitError.set(new HttpErrorResponse({ status: 404 }));
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(toggle('organizationGit').getAttribute('aria-expanded')).toBe('true');
+      expect(organizationGitButton().closest('[hidden]')).toBeNull();
+    });
+
+    it.each([
+      ['needs attention', { status: 'INACTIVE' }],
+      ['is disabled', { enabled: false }],
+    ])('opens the GitHub installation by itself when it %s', (_state, change) => {
+      // GIVEN
+      organizationGitStored.set({ ...organizationGit, ...change });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(toggle('organizationGit').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens the GitHub installation by itself when it cannot be read', () => {
+      // GIVEN
+      organizationGitStored.set(undefined);
+      organizationGitError.set(new HttpErrorResponse({ status: 503 }));
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(toggle('organizationGit').getAttribute('aria-expanded')).toBe('true');
+      expect(summaryOf('organizationGit')).toBeUndefined();
+    });
+
+    it('opens the repository linking by itself when it cannot be loaded', () => {
+      // GIVEN
+      gitLinkStored.set(undefined);
+      gitLinkEnabled.set(true);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(toggle('gitLink').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens the repository linking by itself when its save fails', async () => {
+      // GIVEN
+      gitLinkUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      gitLinkEnabled.set(true);
+      fixture.detectChanges();
+      toggleGitLink();
+      expect(toggle('gitLink').getAttribute('aria-expanded')).toBe('false');
+
+      // WHEN
+      await submit();
+
+      // THEN
+      expect(toggle('gitLink').getAttribute('aria-expanded')).toBe('true');
+      expect(element.textContent).toContain('No se pudo guardar. Intentá de nuevo.');
     });
 
     it('tells the drafted values of each closed group under its title', () => {

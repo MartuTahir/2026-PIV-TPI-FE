@@ -31,6 +31,8 @@ import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -113,6 +115,8 @@ function lifecycleErrorKey(error: unknown): string {
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
     LocalDateTimePipe,
     PageComponent,
     TPipe,
@@ -191,7 +195,6 @@ export class PlatformAccountsPageComponent {
     this.invitePacks().map(pack => ({
       value: pack.id,
       label: this.packName(pack),
-      description: this.packDescription(pack) || undefined,
       disabled: !this.canGive(pack),
     })),
   );

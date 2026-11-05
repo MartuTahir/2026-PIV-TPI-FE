@@ -262,6 +262,22 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });
 
+  it('does not show the read-only notice while a cohort the user can write reloads', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    facade.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(facade.canWrite()).toBe(false);
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Acceso de solo lectura');
+  });
+
   it('navigates back to /courses when goBack is called', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {

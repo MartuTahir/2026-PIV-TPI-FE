@@ -34,9 +34,10 @@ export interface CohortAttendanceTotals {
 }
 
 /**
- * Counters of one cohort (`GET /course/course-cohorts/{id}/summary`), as the screen reads them once
- * the case interceptor turned the snake_case body into camelCase. Courses answers the DTO itself,
- * without the envelope Roadmap uses. `last_connection_buckets` is left out: it is always `null`.
+ * Counters of one cohort (`GET /course/course-cohorts/{id}/summary?from&to`), as the screen reads
+ * them once the case interceptor turned the snake_case body into camelCase. Courses answers the DTO
+ * itself, without the envelope Roadmap uses. `last_connection_buckets` is left out: it is always
+ * `null`. With `from`/`to` only the attendance changes (tpi-course #243).
  */
 export interface CohortSummary {
   cohortId: string;
@@ -52,7 +53,28 @@ export interface CohortSummary {
   attendance: CohortAttendanceTotals;
   /** Moment Courses read the numbers (ISO-8601, UTC). */
   generatedAt: string;
+  /**
+   * Period Courses applied to the attendance (only the classes of those days count), as it said in
+   * its answer; `null` when it answered the cumulative totals. Enrollments, invitations, groups and
+   * team are always the current totals.
+   */
+  period: SummaryPeriod | null;
 }
+
+/**
+ * The days a summary was calculated on, both inclusive (`YYYY-MM-DD`), as the service reports
+ * them in its answer: the screen says what was applied, never only what it asked for.
+ */
+export interface SummaryPeriod {
+  from: string;
+  to: string;
+}
+
+/** The Courses summary as it reaches the front: the period comes as two loose days. */
+export type CohortSummaryWire = Omit<CohortSummary, 'period'> & {
+  from?: string | null;
+  to?: string | null;
+};
 
 /**
  * CSAT / NPS KPI data of a cohort from Backoffice (`GET /api/backoffice/reports/courses/{id}/kpis`).

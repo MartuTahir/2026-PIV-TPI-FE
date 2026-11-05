@@ -15,12 +15,12 @@
 .blocks {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .body {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .body.split {
@@ -30,7 +30,7 @@
 .column {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -40,55 +40,28 @@
   }
 }
 
-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-/* The title and, on its right, the month: one row instead of a bar of its own. */
-.head-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-}
-
 /* A select as wide as its longest month ("Septiembre de 2026") reads as a control, not a sliver. */
 .filters generic-select {
-  inline-size: min(16rem, 100%);
+  flex: none;
+  max-inline-size: 100%;
 }
 
+.filters .year {
+  inline-size: 7rem;
+}
+
+.filters .month {
+  inline-size: 10.5rem;
+}
+
+/* The month select needs no visible label (its value says it); its accessible name stays on the
+   control and the legend. */
 .filters {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-2);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-/* A heading and its help button side by side; the row never shrinks under the button. */
-.title-row {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-/* On a wide page the blocks get more air between them and bigger figures; the blocks read the size from `--figure-size`. */
-@container (min-width: 80rem) {
-  .summary {
-    --figure-size: var(--fs-h1);
-  }
-
-  .blocks,
-  .body,
-  .column {
-    gap: var(--space-6);
-  }
 }

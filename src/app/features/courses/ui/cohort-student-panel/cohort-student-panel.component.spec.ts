@@ -105,6 +105,18 @@ describe('CohortStudentPanelComponent', () => {
     expect(coins()).toBe('1,250');
   });
 
+  it('keeps a held life on its own line, without moving the other stats', () => {
+    fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+    fixture.detectChanges();
+
+    const lives = host().querySelector('.hud-item');
+    const hearts = lives?.querySelector('.hud-hearts');
+
+    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('1');
+    // Its own row: the panel top-aligns the items, so the stats beside it do not move.
+    expect(hearts?.querySelector('.hud-reserved')).toBeNull();
+  });
+
   it('keeps the links while the course economy has not answered yet', () => {
     expect(host().querySelector('generic-progress')).toBeNull();
     expect(links().length).toBe(2);

@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -223,6 +224,57 @@ describe('ChatPanelDataService', () => {
     coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
     coursesStub.cohorts$.complete();
   }
+
+  describe('courses that could not be read', () => {
+    const status = (code: number): HttpErrorResponse =>
+      new HttpErrorResponse({ status: code, url: '/x' });
+
+    it('says which course failed to give its people or its room, instead of leaving them out silently', () => {
+      httpStub.handler = (endpoint: string): Observable<unknown> =>
+        endpoint.includes('role=STUDENT')
+          ? throwError(() => status(503))
+          : of({ content: [participant('profe', 'Luis', 'PROFESSOR')] });
+      chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+        courseId === 'c-2'
+          ? throwError(() => status(0))
+          : of(channel(`g-${courseId}`, courseId, 1));
+
+      service.load();
+      coursesStub.cohorts$.next([cohort('c-1', 'Matemática'), cohort('c-2', 'Física')]);
+      coursesStub.cohorts$.complete();
+
+      expect(service.status()).toBe('ready');
+      expect([...service.failedCourses()].sort()).toEqual(['c-1', 'c-2']);
+      expect(service.coursesIncomplete()).toBe(true);
+    });
+
+    it('does not count a refusal as a failure: a role may not list that roster', () => {
+      httpStub.handler = (endpoint: string): Observable<unknown> =>
+        endpoint.includes('role=PROFESSOR')
+          ? throwError(() => status(403))
+          : of({ content: [participant('ana', 'Ana', 'STUDENT')] });
+      chatStub.channelHandler = (): Observable<CourseChannel> => throwError(() => status(404));
+
+      service.load();
+      coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+      coursesStub.cohorts$.complete();
+
+      expect(service.failedCourses().size).toBe(0);
+      expect(service.coursesIncomplete()).toBe(false);
+    });
+
+    it('forgets the failures when it loads again', () => {
+      httpStub.handler = (): Observable<unknown> => throwError(() => status(500));
+      service.load();
+      coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+      coursesStub.cohorts$.complete();
+      expect(service.coursesIncomplete()).toBe(true);
+
+      service.reload();
+
+      expect(service.failedCourses().size).toBe(0);
+    });
+  });
 
   it('walks idle -> loading -> ready and hydrates every signal', () => {
     httpStub.handler = (endpoint: string): Observable<unknown> =>
@@ -698,7 +750,7 @@ describe('ChatPanelDataService', () => {
     expect(service.status()).toBe('ready');
   });
 
-  it('adds the organization administrators to the staff of a professor', () => {
+  it('leaves the organization administrators out of the staff of a professor', () => {
     tokenStub.roles.set(['PROFESSOR']);
     httpStub.handler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/notifications/chat/directory')
@@ -734,7 +786,8 @@ describe('ChatPanelDataService', () => {
     coursesStub.cohorts$.complete();
 
     expect(httpStub.calls).toContain('/notifications/chat/directory?scope=all&page=0&size=50');
-    expect(directory.roleOf('ada')).toBe('ADMIN');
+    // Admins have no chat, so they are not offered; only professors are kept.
+    expect(directory.roleOf('ada')).toBeNull();
     expect(directory.roleOf('luis')).toBe('PROFESSOR');
     // Only staff is kept: a student of the directory is not offered to a professor here.
     expect(directory.roleOf('ana')).toBeNull();

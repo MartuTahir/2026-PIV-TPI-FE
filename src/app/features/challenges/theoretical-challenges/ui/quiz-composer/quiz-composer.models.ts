@@ -17,7 +17,7 @@ export interface BankSelection extends QuizPointsEntry {
   drawRule?: number;
 }
 
-/** A question created in this quiz; it reaches the bank when the quiz is saved. */
+/** A unique question created in this quiz: saved with it, never listed in the bank. */
 export interface DraftSelection extends QuizPointsEntry {
   kind: 'draft';
   key: string;
@@ -104,6 +104,6 @@ export interface QuizQuestionRow {
   pointsHidden?: boolean;
   /** Question pool: an open question, which the draw cannot hold. */
   excludedFromDraw?: boolean;
-  /** Created or edited here: saving it writes to the bank. */
+  /** A bank question edited here: saving writes the edit to the bank as a new version. */
   pendingBankWrite: boolean;
 }

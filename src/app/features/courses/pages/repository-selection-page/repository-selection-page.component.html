@@ -1,9 +1,14 @@
 <!-- In a drawer the panel brings its own title and chrome; as a route it is a whole page. -->
-@if (embedded()) {
-  <div class="embedded-head">
-    <p class="embedded-context">{{ context() }}</p>
-    <app-help-hint [topic]="helpTopic" />
-  </div>
+@if (embedded() || inline()) {
+  @if (inline()) {
+    <h2 class="inline-title">{{ 'courses.repositorySelection.editTitle' | t }}</h2>
+  }
+  @if (!inline()) {
+    <div class="embedded-head">
+      <p class="embedded-context">{{ context() }}</p>
+      <app-help-hint [topic]="helpTopic" />
+    </div>
+  }
   <ng-container [ngTemplateOutlet]="body" />
 } @else {
   <app-page [title]="pageTitle()" [subtitle]="context()" [backLink]="backLink()">
@@ -66,6 +71,7 @@
                 [error]="titleError()"
                 [disabled]="saving()"
                 [maxlength]="titleMaxLength"
+                [hint]="titleHint()"
                 (valueChange)="title.set($event)"
               />
               <div class="field url-field">
@@ -279,33 +285,44 @@
         }
 
         <!-- 3. The one action of the screen closes the reading path, bottom right. -->
-        <footer class="actions">
-          <p class="actions-note">
+        @if (inline()) {
+          <p class="actions-note" role="status">
             {{
               (summary().files === 0
-                ? 'courses.repositorySelection.chooseSomething'
-                : editing() && !canSave()
-                  ? 'courses.repositorySelection.noChanges'
-                  : 'courses.repositorySelection.readyNote'
+                ? 'courses.repositorySelection.inlineChooseSomething'
+                : 'courses.repositorySelection.inlineSaveHint'
               ) | t: { files: summary().files }
             }}
           </p>
-          <div class="actions-buttons">
-            <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
-              {{ 'courses.common.cancel' | t }}
-            </generic-button>
-            <generic-button variant="primary" [disabled]="!canSave()" (click)="save()">
+        } @else {
+          <footer class="actions">
+            <p class="actions-note">
               {{
-                (saving()
-                  ? 'courses.repositorySelection.saving'
-                  : editing()
-                    ? 'courses.repositorySelection.saveChanges'
-                    : 'courses.repositorySelection.publish'
-                ) | t
+                (summary().files === 0
+                  ? 'courses.repositorySelection.chooseSomething'
+                  : editing() && !canSave()
+                    ? 'courses.repositorySelection.noChanges'
+                    : 'courses.repositorySelection.readyNote'
+                ) | t: { files: summary().files }
               }}
-            </generic-button>
-          </div>
-        </footer>
+            </p>
+            <div class="actions-buttons">
+              <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
+                {{ 'courses.common.cancel' | t }}
+              </generic-button>
+              <generic-button variant="primary" [disabled]="!canSave()" (click)="save()">
+                {{
+                  (saving()
+                    ? 'courses.repositorySelection.saving'
+                    : editing()
+                      ? 'courses.repositorySelection.saveChanges'
+                      : 'courses.repositorySelection.publish'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          </footer>
+        }
       }
     }
   </div>

@@ -211,14 +211,38 @@ function fileSlug(text: string): string {
 }
 
 /**
- * File name of a downloaded export, e.g. `resumen-de-curso-programacion-iv.csv`. The course shows
- * by its name, never by its id; without a known name the file says only `curso`.
+ * A date and time written with the system pattern (SYS-03), made safe for a file name: the
+ * separators of the date and the time become hyphens and the gap between them an underscore, so
+ * `05/11/2026 02:07` is `05-11-2026_02-07`.
+ *
+ * @param text the date and time as the system settings write it
+ * @returns the text for a file name, empty when nothing usable is left
+ */
+export function reportExportFileStamp(text: string): string {
+  return text
+    .trim()
+    .replace(/[/:]+/g, '-')
+    .replace(/\s+/g, '_')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '');
+}
+
+/**
+ * File name of a downloaded export, e.g. `resumen-de-curso-programacion-iv.csv`, or
+ * `resumen-de-curso-programacion-iv-05-11-2026_02-07.pdf` for a PDF or an Excel, which carry the
+ * date and time of the export. The course shows by its name, never by its id; without a known
+ * name the file says only `curso`.
  *
  * @param job the export job
  * @param courseName name of the course of the job, when it is known
+ * @param stamp date and time of the export for a file name, see `reportExportFileStamp`
  * @returns the file name
  */
-export function reportExportFileName(job: ReportExportJob, courseName?: string): string {
+export function reportExportFileName(
+  job: ReportExportJob,
+  courseName?: string,
+  stamp?: string,
+): string {
   const scope = job.courseId === null ? 'plataforma' : fileSlug(courseName ?? '') || 'curso';
-  return `${fileSlug(reportExportLabel(job.exportType))}-${scope}.${job.format.toLowerCase()}`;
+  const dated = stamp && job.format !== 'CSV' ? `-${stamp}` : '';
+  return `${fileSlug(reportExportLabel(job.exportType))}-${scope}${dated}.${job.format.toLowerCase()}`;
 }

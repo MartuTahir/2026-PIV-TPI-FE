@@ -48,6 +48,7 @@ import {
 import { ChatRecordedAudio } from '../../ui/chat-audio-recorder/chat-audio-recorder.component';
 import { ChatPollDraft } from '../../ui/chat-poll-composer/chat-poll-composer.component';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
+import { reviewOf } from '../../data-access/chat-review.logic';
 import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
@@ -373,11 +374,7 @@ export class CourseChannelPageComponent {
       replyTo: this.replyQuote(message),
       reported: reportedIds.has(message.id || message.clientMessageId),
       conductBlock: message.conductBlock === true,
-      review: reportedIds.has(message.id || message.clientMessageId)
-        ? clearedIds.has(message.id || message.clientMessageId)
-          ? 'cleared'
-          : 'pending'
-        : undefined,
+      review: reviewOf(message, reportedIds, clearedIds),
       ...(message.kind === 'POLL' && message.poll
         ? {
             kind: 'POLL' as const,

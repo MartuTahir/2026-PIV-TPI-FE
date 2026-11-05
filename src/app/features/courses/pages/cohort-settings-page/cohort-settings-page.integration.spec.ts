@@ -318,13 +318,17 @@ describe('CohortSettingsPageComponent (integration)', () => {
     expect(section('general').classList).toContain('is-modified');
   });
 
-  it('discards every change from the save bar', async () => {
+  it('discards every change from the save bar once the professor confirms', async () => {
     await open();
     type(displayNameInput(), 'Comisión 2');
     type(maxStudentsInput(), '30');
     expect(saveStatus()).toBe('Tenés 2 cambios sin guardar');
 
     saveBarButton('Descartar').click();
+    await settle();
+    // Discarding cannot be undone: it asks first and keeps the changes until confirmed.
+    expect(saveStatus()).toBe('Tenés 2 cambios sin guardar');
+    dialogButton('app-cohort-settings-form generic-confirm-modal', 'Descartar cambios')!.click();
     await settle();
 
     expect(saveStatus()).toBe('Sin cambios');

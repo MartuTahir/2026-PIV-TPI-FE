@@ -13,8 +13,10 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import {
+  AuctionBidAttemptStatus,
   AuctionOwnBidResponse,
   StudentAuctionItem,
+  AuctionBidStatus,
 } from '../../data-access/course-auctions-student.models';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
@@ -69,7 +71,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   let mockOwnBids: Record<
     string,
-    { bidId: number; auctionId: string; amount: number; status: 'ACTIVE' }
+    { bidId: number; auctionId: string; amount: number; status: AuctionBidStatus }
   > = {
     'auc-1': { bidId: 1, auctionId: 'auc-1', amount: 45, status: 'ACTIVE' },
   };
@@ -85,14 +87,17 @@ describe('CourseAuctionsStudentPageComponent', () => {
         createdAt: '2026-10-24T12:00:00Z',
       }),
     fetchOwnBids: (): Observable<{
-      bids: Record<string, { bidId: number; auctionId: string; amount: number; status: 'ACTIVE' }>;
+      bids: Record<
+        string,
+        { bidId: number; auctionId: string; amount: number; status: AuctionBidStatus }
+      >;
       hasErrors: boolean;
     }> =>
       of({
         bids: { ...mockOwnBids },
         hasErrors: false,
       }),
-    placeBid: (): Observable<{ attemptId: number; status: 'PENDING' }> =>
+    placeBid: (): Observable<{ attemptId: number; status: AuctionBidAttemptStatus }> =>
       of({ attemptId: 10, status: 'PENDING' as const }),
     withdrawBid: (): Observable<{ bidId: number; status: 'WITHDRAWN' }> =>
       of({ bidId: 1, status: 'WITHDRAWN' as const }),
@@ -105,8 +110,12 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
   let wallet: { available: number; reserved: number } | undefined;
   const mockHeaderData = {
+    accountErrorOf: (): boolean => false,
+    accountOf: (): undefined => undefined,
+    accountLoadingOf: (): boolean => false,
     walletOf: (): { available: number; reserved: number } | undefined => wallet,
     reloadAccount: vi.fn(),
+    refreshOpenAccount: vi.fn(),
     courses: signal([]),
     assigned: { isLoading: signal(false) },
     openAccount: (): void => {
@@ -239,6 +248,31 @@ describe('CourseAuctionsStudentPageComponent', () => {
     };
     const shown = target.shown();
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
+  });
+
+  it('sums the coins held by own bids, an outbid one included, but not a hold still requested nor a settled win', () => {
+    mockOwnBids = {
+      'won-closed': { bidId: 4, auctionId: 'won-closed', amount: 80, status: 'WINNING' },
+      'open-no-bid': { bidId: 1, auctionId: 'open-no-bid', amount: 100, status: 'ACTIVE' },
+      'bid-z': { bidId: 2, auctionId: 'bid-z', amount: 50, status: 'OUTBID' },
+      'bid-a': { bidId: 3, auctionId: 'bid-a', amount: 30, status: 'HOLD_REQUESTED' },
+    };
+    auctionsSignal.set(
+      ['open-no-bid', 'bid-z', 'bid-a', 'won-closed'].map(id => ({
+        id,
+        status: 'OPEN',
+        mode: 'VISIBLE',
+        endsAt: '2099-01-01T00:00:00Z',
+        lot: { name: id, itemType: 'SHIELD', templateId: 't-' + id },
+      })),
+    );
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance as unknown as { reservedInBids: () => number };
+    expect(comp.reservedInBids()).toBe(150);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stat-chip.active'),
+    ).not.toBeNull();
   });
 
   it('keeps the auctions and the bids count on screen while the auctions reload after a bid', () => {
@@ -507,6 +541,22 @@ describe('CourseAuctionsStudentPageComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reloads account and auctions when the first response has status REJECTED', () => {
+    vi.spyOn(mockAuctionService, 'placeBid').mockReturnValueOnce(
+      of({ attemptId: 10, status: 'REJECTED' as const }),
+    );
+
+    const card = fixture.debugElement.query(By.directive(StudentAuctionCardComponent));
+    card.triggerEventHandler('bid', 50);
+
+    expect(mockToast.error).toHaveBeenCalledWith(
+      'marketplace.studentAuctions.bidErrorTitle',
+      'marketplace.studentAuctions.bidErrorDetail',
+    );
+    expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+    expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
   });
 
   it('stops pending poll timer and avoids firing requests when component is destroyed', () => {

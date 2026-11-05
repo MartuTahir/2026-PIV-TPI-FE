@@ -47,8 +47,8 @@ const priorityOf = (type: TheoryItemType): number => {
 /**
  * Picks the type of a question (HU122): one row per type, with its icon, its name and a short
  * description. The most used types are on the first page and the rest on the second, and the
- * parent shows the pager; the rows of a page share the whole height, so nothing is left empty
- * below them. The chosen type stays marked while the professor writes it.
+ * parent shows the pager; the rows share one height, so they keep their size whatever the
+ * form beside them needs. The chosen type stays marked while the professor writes it.
  */
 @Component({
   selector: 'app-question-type-picker',
@@ -85,19 +85,29 @@ const priorityOf = (type: TheoryItemType): number => {
       min-height: 0;
     }
 
-    /* The rows share the height of the column: none is left empty below the last one. */
+    /*
+     * Every row has the same height, whatever the form beside the list needs: the list only takes
+     * what its rows take, so a long form never stretches the types. On a short window all the rows
+     * give way by the same amount (down to a minimum) before the list scrolls, and even then it
+     * shows no scrollbar: the list is still reachable with the wheel and the keyboard.
+     */
     .type-list {
-      flex: 1;
+      flex: 0 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
       overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .type-list::-webkit-scrollbar {
+      display: none;
     }
 
     .type-row {
-      flex: 1 1 0;
-      min-height: 64px;
+      flex: 0 1 6.5rem;
+      min-height: 3.5rem;
       display: flex;
       align-items: center;
       gap: var(--space-3);
