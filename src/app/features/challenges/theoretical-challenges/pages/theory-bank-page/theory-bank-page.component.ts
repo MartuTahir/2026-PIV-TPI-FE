@@ -86,11 +86,7 @@ import {
 } from '../../data-access/course-bank';
 import { TheoryBankService, bankSearchText } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
-import {
-  CategoryRename,
-  SubcategoryCreate,
-  ItemCategoriesManagerComponent,
-} from '../../ui/item-categories-manager/item-categories-manager.component';
+import { ItemCategoriesDrawerComponent } from '../item-categories-drawer/item-categories-drawer.component';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import {
   BankRowAction,
@@ -234,7 +230,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericSkeleton,
     GenericSpinner,
     GenericViewToggle,
-    ItemCategoriesManagerComponent,
+    ItemCategoriesDrawerComponent,
     ItemCategoryPickerComponent,
     OverlayFocusDirective,
     TPipe,
@@ -449,6 +445,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             @if (viewMode() === 'cards') {
               <app-theory-bank-cards
                 [items]="pageItems()"
+                [parentNames]="parentNames()"
                 [columns]="cardColumns()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
@@ -459,6 +456,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               <app-theory-bank-table
                 [caption]="'theoryBankUi.title' | t"
                 [items]="pageItems()"
+                [parentNames]="parentNames()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
                 (rowClick)="openPreview($event)"
@@ -538,7 +536,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.preview.studentView' | t }}
             </h3>
             @if (preview.isLoading()) {
-              <generic-spinner [label]="'theoryBankUi.preview.loading' | t" />
+              <generic-spinner size="sm" [label]="'theoryBankUi.preview.loading' | t" />
             } @else if (preview.error()) {
               <generic-callout tone="danger" [title]="'theoryBankUi.preview.failed' | t">
                 <generic-button variant="ghost" size="sm" (click)="preview.reload()">
@@ -573,35 +571,12 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       </div>
     </generic-drawer>
 
-    <!-- HU110: the professor's categories, created, renamed and deleted without leaving the bank. -->
-    <generic-drawer
-      side="right"
-      size="md"
+    <!-- HU110: the categories of the course, created, renamed and deleted without leaving the bank. -->
+    <app-item-categories-drawer
       [(open)]="managerOpen"
-      [title]="'theoryBankUi.categories.title' | t"
-      [subtitle]="'theoryBankUi.categories.subtitle' | t"
-      [closeLabel]="'theoryBankUi.close' | t"
-    >
-      <app-item-categories-manager
-        [categories]="categories()"
-        [loading]="categoryService.categories.isLoading() && !categoryService.categories.hasValue()"
-        [failed]="!!categoryService.categories.error()"
-        [busy]="categoryBusy()"
-        [createError]="createError()"
-        [renameError]="renameError()"
-        [childError]="childError()"
-        [status]="categoryStatus()"
-        [(newName)]="newCategoryName"
-        [(editingId)]="renamingId"
-        [(addingToId)]="addingToId"
-        [(childName)]="childName"
-        (create)="createCategory($event)"
-        (createSub)="createSubcategory($event)"
-        (rename)="renameCategory($event)"
-        (remove)="deleting.set($event)"
-        (retry)="categoryService.reload()"
-      />
-    </generic-drawer>
+      (renamed)="service.reload()"
+      (deleted)="onCategoryDeleted($event)"
+    />
 
     <!-- HU110: the categories of one question, from its row; saving them creates no version. -->
     <generic-drawer
@@ -640,18 +615,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
       }
     </generic-drawer>
-
-    <!-- Deleting a category leaves its questions in the bank: the confirmation says so. -->
-    <generic-confirm-modal
-      destructive
-      [open]="deleting() !== null"
-      [title]="'theoryBankUi.categories.deleteConfirm.title' | t: { name: deleting()?.name ?? '' }"
-      [message]="deleteMessage()"
-      [confirmLabel]="'theoryBankUi.categories.deleteConfirm.confirm' | t"
-      [cancelLabel]="'theoryBankUi.categories.cancel' | t"
-      (confirmed)="deleteCategory()"
-      (cancelled)="cancelDelete()"
-    />
 
     <!-- Logical deletion (HU59 #3023) from the list, without opening the editor. -->
     <generic-confirm-modal
@@ -1066,32 +1029,9 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** The drawer of the categories is open. */
   readonly managerOpen = signal(false);
-  /** A create, rename, delete or assignment of categories is running. */
+  /** An assignment of categories is running. */
   readonly categoryBusy = signal(false);
-  readonly newCategoryName = signal('');
-  readonly renamingId = signal<number | null>(null);
-  readonly createError = signal('');
-  readonly renameError = signal('');
-  /** The category a subcategory is being added to, its typed name and why it could not be created. */
-  readonly addingToId = signal<number | null>(null);
-  readonly childName = signal('');
-  readonly childError = signal('');
-  /** Result of the last action on the categories, for screen readers. */
-  readonly categoryStatus = signal('');
-  /** The category waiting for its delete confirmation, or null. */
-  readonly deleting = signal<ItemCategory | null>(null);
 
-  /** The confirmation of a deletion: it says that the subcategories go too, and how many. */
-  readonly deleteMessage = computed((): string => {
-    this.i18n.lang();
-    const id = this.deleting()?.id;
-    const n = this.categories().filter(
-      category => id !== undefined && category.parentId === id,
-    ).length;
-    return n > 0
-      ? this.i18n.t('theoryBankUi.categories.deleteConfirm.messageWithSubs', { n })
-      : this.i18n.t('theoryBankUi.categories.deleteConfirm.message');
-  });
   /** The question whose categories are being chosen from its row, or null. */
   readonly assigning = signal<TheoryItemSummary | null>(null);
   readonly assignedIds = signal<number[]>([]);
@@ -1112,6 +1052,19 @@ export class TheoryBankPageComponent implements OnInit {
     stream: ({ params }) => this.service.getItem(params),
   });
 
+  /** The name of the parent of each subcategory: the list and the panel show categories only. */
+  readonly parentNames = computed((): ReadonlyMap<number, string> => {
+    const byId = new Map(this.categories().map(category => [category.id, category.name]));
+    return new Map(
+      this.categories()
+        .filter(hasParent)
+        .flatMap(category => {
+          const parent = byId.get(category.parentId);
+          return parent === undefined ? [] : [[category.id, parent] as const];
+        }),
+    );
+  });
+
   /** The data of the open question, as the list shows them. */
   readonly previewData = computed((): GenericDataItem[] => {
     this.i18n.lang();
@@ -1121,7 +1074,10 @@ export class TheoryBankPageComponent implements OnInit {
     return [
       { label: label('versionHeader'), value: formatVersion(this.i18n, item) },
       { label: label('usage'), value: formatUsage(this.i18n, item.usedInContents) },
-      { label: label('categories'), value: formatCategories(this.i18n, item) },
+      {
+        label: label('categories'),
+        value: formatCategories(this.i18n, item, this.parentNames()),
+      },
       { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.regionalFormat) },
     ];
   });
@@ -1172,8 +1128,6 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** The row marked in the list: the open question, or the one just created or saved. */
   readonly markedId = computed(() => this.previewing()?.itemId ?? this.highlightedId());
-
-  private readonly manager = viewChild(ItemCategoriesManagerComponent);
 
   /** The list, where the focus goes after moving to another page. */
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
@@ -1437,110 +1391,16 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * HU110: creates a category. A repeated name stays on the form, with the drawer open.
-   * @param name the trimmed name
+   * HU110: a category was deleted from the drawer, with its subcategories. A filter by any of
+   * them would list nothing: go back to every question.
+   * @param removedIds the category deleted and its subcategories
    */
-  createCategory(name: string): void {
-    this.createError.set('');
-    this.categoryBusy.set(true);
-    this.categoryService.create(name).subscribe({
-      next: created => {
-        this.categoryBusy.set(false);
-        this.newCategoryName.set('');
-        this.categoryStatus.set(
-          this.i18n.t('theoryBankUi.categories.created', { name: created.name }),
-        );
-      },
-      error: err => {
-        this.categoryBusy.set(false);
-        this.createError.set(this.nameError(err));
-      },
-    });
-  }
-
-  /**
-   * HU110: creates a subcategory. Its errors (a repeated name among its siblings, the limit of 20)
-   * stay on its own form.
-   * @param create the parent and the trimmed name
-   */
-  createSubcategory({ parentId, name }: SubcategoryCreate): void {
-    this.childError.set('');
-    this.categoryBusy.set(true);
-    this.categoryService.create(name, parentId).subscribe({
-      next: created => {
-        this.categoryBusy.set(false);
-        this.childName.set('');
-        this.addingToId.set(null);
-        this.categoryStatus.set(
-          this.i18n.t('theoryBankUi.categories.created', { name: created.name }),
-        );
-      },
-      error: err => {
-        this.categoryBusy.set(false);
-        this.childError.set(this.nameError(err));
-      },
-    });
-  }
-
-  /**
-   * HU110: renames a category; the rows show the new name once the bank reloads.
-   * @param rename the category and its new name
-   */
-  renameCategory({ id, name }: CategoryRename): void {
-    this.renameError.set('');
-    this.categoryBusy.set(true);
-    this.categoryService.rename(id, name).subscribe({
-      next: renamed => {
-        this.categoryBusy.set(false);
-        this.renamingId.set(null);
-        this.categoryStatus.set(
-          this.i18n.t('theoryBankUi.categories.renamed', { name: renamed.name }),
-        );
-        this.service.reload();
-      },
-      error: err => {
-        this.categoryBusy.set(false);
-        this.renameError.set(this.nameError(err));
-      },
-    });
-  }
-
-  /** HU110: the professor confirmed: the category goes, its questions stay. */
-  deleteCategory(): void {
-    const category = this.deleting();
-    if (!category) return;
-    this.deleting.set(null);
-    this.categoryBusy.set(true);
-    this.categoryService.delete(category.id).subscribe({
-      next: () => {
-        this.categoryBusy.set(false);
-        // A filter by the deleted category would list nothing: go back to every question.
-        if (this.service.selectedCategory() === String(category.id)) {
-          this.service.filterByCategory(undefined);
-        }
-        this.service.reload();
-        this.categoryStatus.set(
-          this.i18n.t('theoryBankUi.categories.deleted', { name: category.name }),
-        );
-        this.manager()?.focusList();
-      },
-      error: err => {
-        this.categoryBusy.set(false);
-        this.categoryStatus.set(
-          isCategoryReadOnly(err)
-            ? this.i18n.t(CATEGORY_READ_ONLY_KEY)
-            : (errorCodeMessage(err, this.i18n) ??
-                this.i18n.t('theoryBankUi.categories.deleteFailed')),
-        );
-        this.manager()?.focusList();
-      },
-    });
-  }
-
-  /** Keeps the category and gives the focus back to the list. */
-  cancelDelete(): void {
-    this.deleting.set(null);
-    this.manager()?.focusList();
+  onCategoryDeleted(removedIds: readonly number[]): void {
+    const selected = this.service.selectedCategory();
+    if (selected !== undefined && removedIds.includes(Number(selected))) {
+      this.service.filterByCategory(undefined);
+    }
+    this.service.reload();
   }
 
   /**
@@ -1705,22 +1565,6 @@ export class TheoryBankPageComponent implements OnInit {
         );
       },
     });
-  }
-
-  /**
-   * Why a name was refused: the backend names the field `name` (a repeated name is a 409).
-   * @param err the failed create or rename
-   * @returns the message to show next to the name
-   */
-  private nameError(err: unknown): string {
-    const parsed = parseBackendError(this.i18n, err);
-    if (isCategoryReadOnly(err)) return this.i18n.t(CATEGORY_READ_ONLY_KEY);
-    return (
-      parsed.fieldErrors['name'] ??
-      parsed.fieldErrors['parent_id'] ??
-      errorCodeMessage(err, this.i18n) ??
-      this.i18n.t('theoryBankUi.categories.saveFailed')
-    );
   }
 
   /**

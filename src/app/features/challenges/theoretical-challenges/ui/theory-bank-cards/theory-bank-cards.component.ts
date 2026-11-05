@@ -104,6 +104,8 @@ export class TheoryBankCardsComponent {
 
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
+  /** The name of the parent of each subcategory, by its id: a card lists categories only. */
+  readonly parentNames = input<ReadonlyMap<number, string>>(new Map());
 
   /** Actions of the menu of each card, the same as the rows of the table. */
   readonly actions = input<GenericTableAction[]>([]);
@@ -135,7 +137,7 @@ export class TheoryBankCardsComponent {
       statement: statementText(item.statement),
       type: theoryItemTypeLabel(this.i18n, item.type),
       version: formatVersion(this.i18n, item),
-      categories: formatCategories(this.i18n, item),
+      categories: formatCategories(this.i18n, item, this.parentNames()),
       usage: formatUsage(this.i18n, item.usedInContents),
       used: item.usedInContents > 0,
       edited: this.i18n.t('theoryBankUi.cards.edited', {

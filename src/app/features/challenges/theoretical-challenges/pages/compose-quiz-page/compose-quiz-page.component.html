@@ -27,10 +27,12 @@
   }
 
   @if (isEditing()) {
+    <generic-page-loading
+      [title]="'myQuiz.edit.loading' | t"
+      [level]="2"
+      [loading]="editLoad() === 'loading'"
+    />
     @switch (editLoad()) {
-      @case ('loading') {
-        <generic-spinner [label]="'myQuiz.edit.loading' | t" />
-      }
       @case ('ready') {
         @if (editAttempts(); as attempts) {
           <generic-callout tone="info" [title]="'myQuiz.edit.attemptsTitle' | t">
@@ -495,6 +497,8 @@
     [typeValue]="selectedTypeValue()"
     [categoryOptions]="categoryOptions()"
     [categoryValue]="selectedCategoryValue()"
+    [subcategoryOptions]="subcategoryOptions()"
+    [subcategoryValue]="selectedSubcategoryValue()"
     [canAddAll]="!!bankCategory()"
     [addingAll]="addingAll()"
     [addAllFailed]="addAllFailed()"
@@ -510,14 +514,10 @@
     [gradeScale]="gradeScale()"
     [creating]="bankCreating()"
     [createError]="bankCreateError()"
-    [categoryBusy]="categoryBusy()"
-    [categoryError]="categoryError()"
-    [(categoryFormOpen)]="categoryFormOpen"
-    [(categoryName)]="categoryName"
-    (createCategory)="createCategory($event)"
     (searchChange)="onBankSearchInput($event)"
     (typeChange)="onTypeChange($event)"
     (categoryChange)="onCategoryChange($event)"
+    (subcategoryChange)="onSubcategoryChange($event)"
     (addAll)="addAllOfFilter()"
     (add)="addItem($event)"
     (checkChange)="onBankCheck($event.item, $event.checked)"
@@ -528,9 +528,17 @@
     (retry)="bank.reload()"
     (clearFilters)="clearBankFilters()"
     (create)="createFromBank()"
+    (manageCategories)="categoriesOpen.set(true)"
     (back)="bankOpen.set(false)"
   />
 </generic-drawer>
+
+<!-- HU110: the categories of the course, created and managed from the bank without leaving the quiz. -->
+<app-item-categories-drawer
+  [(open)]="categoriesOpen"
+  (renamed)="bank.reload()"
+  (deleted)="onCategoryDeleted($event)"
+/>
 
 <!--
   HU122: the question is written beside the panel of types, over the quiz that stays blurred
@@ -559,7 +567,7 @@
             {{ 'myQuiz.preview.retry' | t }}
           </generic-button>
         } @else {
-          <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+          <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
         }
       }
       <!--
@@ -588,6 +596,13 @@
         }
       }
       @if (state.intoBank) {
+        <!-- HU110: the question goes into the categories chosen here; none is fine. -->
+        <app-item-category-picker
+          [heading]="'theoryBankUi.categories.editorTitle' | t"
+          [categories]="courseCategories()"
+          [label]="'theoryBankUi.categories.pickerLabel' | t"
+          [(selected)]="bankCategoryIds"
+        />
         @if (bankCreating() > 0) {
           <p class="editor-status" role="status">
             {{ 'myQuiz.bank.creatingQuestions' | t: { count: bankCreating() } }}

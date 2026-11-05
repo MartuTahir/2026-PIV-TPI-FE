@@ -28,12 +28,13 @@ import {
   GenericSegmentedOption,
   GenericTabs,
   GenericTabItem,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../../../core/http';
@@ -61,6 +62,9 @@ import {
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
+  PARAMETER_FILE_EXTENSIONS,
+  ParameterExportTab,
+  ParameterFileFormat,
   parameterExportFilename,
   toExportRows,
 } from '../../data-access/parameter-export';
@@ -98,6 +102,7 @@ const PAGE_SIZE = 10;
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -105,7 +110,7 @@ const PAGE_SIZE = 10;
     GenericDropdown,
     GenericSearchField,
     GenericSegmented,
-    GenericSpinner,
+    GenericSkeleton,
     GenericPagination,
     GenericTabs,
     GenericTable,
@@ -143,11 +148,32 @@ export class ParameterCatalogPageComponent {
 
   readonly parametersResource = this.parametersService.parametersResource();
 
-  /** Formats the catalog can be downloaded in. */
-  readonly exportFormats: GenericMenuItem[] = [
-    { id: 'json', label: 'JSON' },
-    { id: 'csv', label: 'CSV' },
-  ];
+  /** Whether a PDF or Excel file is on its way from the Backoffice. */
+  readonly isDownloading = signal(false);
+
+  /** "Exportar", or "Descargando…" while a file is on its way. */
+  readonly exportLabel = computed(() =>
+    this.i18n.t(
+      this.isDownloading()
+        ? 'admin.backoffice.parameters.download.inProgress'
+        : 'admin.backoffice.parameters.export',
+    ),
+  );
+
+  /**
+   * Formats the open tab can be downloaded in. JSON and CSV are built here; PDF and Excel come
+   * from the Backoffice. The kit dropdown has no disabled trigger, so while one of them is on its
+   * way its entries are disabled instead: picking one again would ask for the same file twice.
+   */
+  readonly exportFormats = computed<GenericMenuItem[]>(() => {
+    const busy = this.isDownloading();
+    return [
+      { id: 'json', label: 'JSON' },
+      { id: 'csv', label: 'CSV' },
+      { id: 'pdf', label: 'PDF', disabled: busy },
+      { id: 'xlsx', label: 'Excel (XLSX)', disabled: busy },
+    ];
+  });
 
   /** Actions of every table row, in the three-dots menu. */
   readonly rowActions: GenericMenuItem[] = [
@@ -226,10 +252,22 @@ export class ParameterCatalogPageComponent {
     ),
   );
 
-  /** What a download contains: the registry the backend returned, without the static references. */
-  readonly exportableRows = computed(() => toExportRows(this.registryParameters()));
-
   readonly activeTab = signal<'course' | 'system'>('course');
+
+  /**
+   * What a download contains: the registry the backend returned for the open tab, whatever the
+   * search or the status filter show, without the static references. It comes in the order of the
+   * table (the number in the key), as the PDF and Excel files the Backoffice builds do; the
+   * registry itself has no order.
+   */
+  readonly exportableRows = computed(() => {
+    const system = this.activeTab() === 'system';
+    return toExportRows(
+      this.registryParameters()
+        .filter(param => isSystemParameter(param) === system)
+        .sort((a, b) => keyNumber(a.key) - keyNumber(b.key) || a.key.localeCompare(b.key)),
+    );
+  });
 
   readonly pageTitle = computed(() =>
     this.activeTab() === 'system'
@@ -305,7 +343,8 @@ export class ParameterCatalogPageComponent {
   );
 
   readonly pageSize = signal(PAGE_SIZE);
-  readonly pageSizeOptions = [5, 10, 25, 50];
+  /** The standard page sizes of a list (`list-views`). */
+  readonly pageSizeOptions = [10, 12, 20];
   readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);
@@ -956,21 +995,112 @@ export class ParameterCatalogPageComponent {
   }
 
   /**
-   * Downloads the registry in the chosen format; with nothing to export it does nothing.
+   * Downloads the parameters of the open tab in the chosen format; with nothing to export it does
+   * nothing. JSON and CSV are built in the browser; PDF and Excel are asked of the Backoffice.
    *
-   * @param format id of the menu item picked: `json` or `csv`.
+   * @param format id of the menu item picked: `json`, `csv`, `pdf` or `xlsx`.
    */
   exportCatalog(format: string): void {
     const rows = this.exportableRows();
     if (rows.length === 0) {
       return;
     }
-    const filename = parameterExportFilename(new Date());
+    const tab = this.activeTab();
+    const filename = parameterExportFilename(new Date(), tab);
     if (format === 'json') {
       this.exportService.exportToJson(rows, filename);
     } else if (format === 'csv') {
       this.exportService.exportToCsv(rows, filename, PARAMETER_CSV_COLUMNS);
+    } else if (format === 'pdf') {
+      this.downloadFile(tab, 'PDF', filename);
+    } else if (format === 'xlsx') {
+      this.downloadFile(tab, 'XLSX', filename);
     }
+  }
+
+  /**
+   * Asks the Backoffice for the file of a tab and saves it. A second request waits until the
+   * first one ends.
+   *
+   * @param tab tab of the catalog the file holds.
+   * @param format file format the Backoffice builds.
+   * @param filename name of the saved file, without extension.
+   */
+  private downloadFile(
+    tab: ParameterExportTab,
+    format: ParameterFileFormat,
+    filename: string,
+  ): void {
+    if (this.isDownloading()) {
+      return;
+    }
+    this.isDownloading.set(true);
+    this.parametersService
+      .downloadParametersExport(tab === 'system' ? 'SYSTEM' : 'COURSE', format)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: blob => {
+          this.isDownloading.set(false);
+          this.saveDownload(blob, `${filename}.${PARAMETER_FILE_EXTENSIONS[format]}`, tab, format);
+        },
+        error: () => {
+          this.isDownloading.set(false);
+          this.downloadFailed('requestFailed');
+        },
+      });
+  }
+
+  /**
+   * Saves the file the Backoffice answered, or tells the admin why there is none to save.
+   *
+   * @param blob body of the answer.
+   * @param filename name of the saved file, with extension.
+   * @param tab tab of the catalog the file holds.
+   * @param format file format of the file.
+   */
+  private saveDownload(
+    blob: Blob | null,
+    filename: string,
+    tab: ParameterExportTab,
+    format: ParameterFileFormat,
+  ): void {
+    if (!blob || blob.size === 0) {
+      this.downloadFailed('emptyFile');
+      return;
+    }
+    // An error answered as JSON is not a file.
+    if (blob.type.includes('application/json') || blob.type.includes('text/json')) {
+      this.downloadFailed('notFile');
+      return;
+    }
+    try {
+      this.exportService.saveBlob(blob, filename);
+      this.toast.success(
+        this.i18n.t('admin.backoffice.parameters.download.toast.downloaded.title'),
+        this.i18n.t('admin.backoffice.parameters.download.toast.downloaded.body', {
+          scope: this.i18n.t(`admin.backoffice.parameters.download.scope.${tab}`),
+          format: format === 'PDF' ? 'PDF' : 'Excel',
+        }),
+      );
+    } catch {
+      this.toast.error(
+        this.i18n.t('admin.backoffice.parameters.download.toast.saveFailed.title'),
+        this.i18n.t('admin.backoffice.parameters.download.toast.saveFailed.body'),
+      );
+    }
+  }
+
+  /**
+   * Tells the admin that the file could not be downloaded.
+   *
+   * @param reason which failure it was; its text lives under
+   *   `admin.backoffice.parameters.download.toast.downloadFailed`.
+   */
+  private downloadFailed(reason: 'emptyFile' | 'notFile' | 'requestFailed'): void {
+    this.toast.error(
+      this.i18n.t('admin.backoffice.parameters.download.toast.downloadFailed.title'),
+      this.i18n.t(`admin.backoffice.parameters.download.toast.downloadFailed.${reason}`),
+    );
   }
 }
 

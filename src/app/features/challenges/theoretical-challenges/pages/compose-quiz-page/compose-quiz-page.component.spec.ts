@@ -34,6 +34,7 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
   EditImpactPreview,
@@ -60,6 +61,8 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 const challengeId = '11111111-1111-4111-8111-111111111111';
 /** HU111: the course the challenge is opened from, where new questions of the bank land. */
 const courseCohortId = '22222222-2222-4222-8222-222222222222';
+/** The categories of the course the stub of the category service answers with. */
+const courseCategories = signal<ItemCategory[]>([]);
 const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
@@ -250,7 +253,12 @@ describe('ComposeQuizPageComponent', () => {
         {
           provide: ItemCategoryService,
           useValue: {
-            categories: { value: (): never[] => [], hasValue: (): boolean => true },
+            categories: {
+              value: () => courseCategories(),
+              hasValue: (): boolean => true,
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+            },
             useCourse: vi.fn(),
           },
         },
@@ -465,22 +473,99 @@ describe('ComposeQuizPageComponent', () => {
         );
     });
 
-    it('drops the error of the category form when the form closes', () => {
-      page.categoryFormOpen.set(true);
+    it('HU110 - drops the filter of a deleted category, or of one of its subcategories, and reloads the bank', async () => {
+      await start();
       page.bankOpen.set(true);
-      page.categoryError.set('Ya existe.');
-      fixture.detectChanges();
-      expect(page.categoryError()).toBe('Ya existe.');
-
-      page.categoryFormOpen.set(false);
-      fixture.detectChanges();
-
-      expect(page.categoryError()).toBe('');
+      page.onCategoryChange('8');
+      TestBed.tick();
       http
         .match(candidate => candidate.url === bankEndpoint)
         .forEach(read =>
           read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
         );
+
+      page.onCategoryDeleted([7, 8]);
+      TestBed.tick();
+
+      expect(page.bankCategory()).toBeUndefined();
+      expect(page.bankPage()).toBe(0);
+      const reads = http.match(candidate => candidate.url === bankEndpoint);
+      expect(reads.length).toBeGreaterThan(0);
+      expect(reads.every(read => !read.request.params.has('categoryId'))).toBe(true);
+      reads.forEach(read =>
+        read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+      );
+    });
+
+    it('HU110 - keeps the filter when the category deleted is another one', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onCategoryChange('9');
+      TestBed.tick();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+
+      page.onCategoryDeleted([7, 8]);
+      TestBed.tick();
+
+      expect(page.bankCategory()).toBe('9');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    it('opens the panel of the categories from the bank drawer', () => {
+      page.bankOpen.set(true);
+      fixture.detectChanges();
+
+      expect(page.categoriesOpen()).toBe(false);
+      page.categoriesOpen.set(true);
+      fixture.detectChanges();
+
+      expect(page.categoriesOpen()).toBe(true);
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    /** Writes one question into the bank from the drawer with the categories given, and returns its request. */
+    async function createInBankWith(categoryIds: number[]): Promise<{ categoryIds?: number[] }> {
+      await start();
+      page.bankOpen.set(true);
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categorías.');
+      editorForm().openInstructions.set('Justificá.');
+      page.bankCategoryIds.set(categoryIds);
+      page.confirmEditor();
+      fixture.detectChanges();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+      return createItem.mock.calls[0][0] as { categoryIds?: number[] };
+    }
+
+    it('HU110 - creates the question in the categories chosen and empties the choice for the next', async () => {
+      const request = await createInBankWith([7, 8]);
+
+      expect(request.categoryIds).toEqual([7, 8]);
+      expect(page.bankCategoryIds()).toEqual([]);
+    });
+
+    it('HU110 - creates the question without a category when none is chosen', async () => {
+      const request = await createInBankWith([]);
+
+      expect(request.categoryIds).toBeUndefined();
     });
 
     it('creates the question in the bank at once and adds it to the quiz, drawer still open', async () => {
@@ -2261,6 +2346,72 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.step()).toBe('compose');
       expect(element.querySelector('.page-title .back-button')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HU110 - category filter of the bank', () => {
+    const java: ItemCategory = { id: 7, name: 'Java', itemCount: 3, parentId: null };
+    const theory: ItemCategory = { id: 8, name: 'Teoría', itemCount: 2, parentId: 7 };
+    const sql: ItemCategory = { id: 9, name: 'SQL', itemCount: 0, parentId: null };
+
+    beforeEach(() => courseCategories.set([sql, theory, java]));
+    afterEach(() => courseCategories.set([]));
+
+    it("asks the bank for the course with the category: the categories are the course's", async () => {
+      await start();
+
+      page.onCategoryChange('7');
+      TestBed.tick();
+
+      const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(request.request.params.get('categoryId')).toBe('7');
+      expect(request.request.params.get('cohortId')).toBe(courseCohortId);
+      request.flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
+    });
+
+    it('lists the first-level categories only and, once one is chosen, its subcategories', async () => {
+      await start();
+
+      expect(page.categoryOptions().map(option => option.label)).toEqual([
+        'Todas',
+        'Sin categoría',
+        'Java',
+        'SQL',
+      ]);
+      expect(page.subcategoryOptions()).toEqual([]);
+
+      page.onCategoryChange('7');
+
+      expect(page.selectedCategoryValue()).toBe('7');
+      expect(page.subcategoryOptions().map(option => option.label)).toEqual([
+        'Todas las subcategorías',
+        'Teoría',
+      ]);
+      expect(page.selectedSubcategoryValue()).toBe('ALL');
+    });
+
+    it('filters by a subcategory and goes back to the whole category with «Todas»', async () => {
+      await start();
+      page.onCategoryChange('7');
+
+      page.onSubcategoryChange('8');
+
+      expect(page.bankCategory()).toBe('8');
+      expect(page.selectedCategoryValue()).toBe('7');
+      expect(page.selectedSubcategoryValue()).toBe('8');
+
+      page.onSubcategoryChange('ALL');
+
+      expect(page.bankCategory()).toBe('7');
+      expect(page.selectedSubcategoryValue()).toBe('ALL');
+    });
+
+    it('offers no subcategory filter for a category without subcategories', async () => {
+      await start();
+
+      page.onCategoryChange('9');
+
+      expect(page.subcategoryOptions()).toEqual([]);
     });
   });
 

@@ -100,7 +100,6 @@ import type {
 import {
   CHALLENGE_ITEM_EFFECTS,
   type ChallengeSettings,
-  type SettingsContext,
 } from '../../../challenges/types/challenge-settings';
 import {
   EXECUTION_FUNCTION_QUESTION,
@@ -258,6 +257,11 @@ interface TechnologyRow {
   readonly kind: TechnologyKind;
   /** Backend, frontend…; JavaScript shows its backend or frontend choice instead. */
   readonly kindLabel: string;
+  /**
+   * A language of a single-language challenge: it is solved in the browser and never run, so it
+   * says so instead of what it would run as, and never offers the backend or frontend choice.
+   */
+  readonly inline: boolean;
   readonly description: string;
   /** Why the row cannot be picked right now; empty when it can. */
   readonly reason: string;
@@ -406,12 +410,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly regional = inject(RegionalFormatService);
   private readonly authoring = inject(AuthoringParametersService);
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoring.failed());
-
-  protected retryXpParameters(): void {
-    this.authoring.reload();
-  }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -644,11 +642,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       baseXpFor(this.courseXp(), this.form.difficulty()) ??
       FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(this.form.difficulty())],
   );
-  /** The rules card reads this page's XP default; the range is the editor's, per difficulty. */
-  readonly rulesContext = computed<SettingsContext>(() => ({
-    ...this.form.settingsContext(),
-    baseXp: this.defaultXp(),
-  }));
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
   readonly rulesStepValid = computed(
@@ -946,9 +939,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : row.kind === 'neutral'
         ? this.i18n.t('technologySelector.sqlName')
         : (option?.name ?? row.id);
+    const inline =
+      this.form.selection.singleTechnology() &&
+      !this.form.selection.notStandaloneIds().includes(row.id);
+    // Under an inline modality a language is the one file the student reads and never runs: its
+    // text says so instead of how it would run. SQL has its own text (it does not move the modality),
+    // every other language reads the default one.
+    const inlineTexts = 'challengeNodeCreate.content.practical.inlineTechnologies.';
+    const inlineKey = this.i18n.has(inlineTexts + row.id)
+      ? inlineTexts + row.id
+      : inlineTexts + 'default';
     const descriptionKey = row.persistence
       ? 'technologySelector.h2Description'
-      : 'challengeNodeCreate.content.practical.technologies.' + row.id;
+      : inline
+        ? inlineKey
+        : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
     const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
@@ -959,7 +964,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       iconId: row.iconId,
       label,
       kind: row.kind,
-      kindLabel: this.i18n.t('technologySelector.kind.' + row.kind),
+      kindLabel: this.i18n.t(
+        inline ? 'technologySelector.role.INLINE' : 'technologySelector.kind.' + row.kind,
+      ),
+      inline,
       description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
       reason: blockedByModality
         ? ''
@@ -1010,9 +1018,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const result = this.form.selection.resolved() ? this.form.selection.result() : undefined;
+    // A single-language challenge is never run: its file is solved in the browser, whatever role
+    // the resolver names for the language.
+    const inline = this.form.selection.singleTechnology();
     const runs = (result?.components ?? [])
       .map(component => {
-        const role = `technologySelector.role.${component.role}`;
+        const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
         return `${this.technologyName(component.technology)} · ${
           this.i18n.has(role) ? t(role) : component.role
         }`;
@@ -1199,8 +1210,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       },
     ];
   });
-  /** The coins it pays, apart from the figures: the kit draws them with their own sprite. */
-  readonly reviewCoins = computed(() => this.form.settings().coins ?? 0);
+  /**
+   * The coins it pays, apart from the figures: the kit draws them with their own sprite. Null
+   * while the challenge keeps the platform amount, which this page cannot know.
+   */
+  readonly reviewCoins = computed(() => this.form.settings().coins);
   /** The rest of the challenge's rules; items and AI show as icons and badges. */
   readonly reviewChallenge = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -1840,7 +1854,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const llmAllowed =
       Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed';
     this.challenges
-      .createChallenge(this.requestWithXp(llmAllowed), {
+      .createChallenge(this.withTheoreticalCohort(this.form.createRequest(llmAllowed)), {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1863,25 +1877,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           );
         },
       });
-  }
-
-  /**
-   * The engine request with the XP always written: left empty, the engine would use its own PAR-01
-   * base, while this page offers the course's amount for the difficulty. A default stays flat.
-   */
-  private requestWithXp(llmAllowed: boolean): CreateChallengeRequest {
-    const request = this.withTheoreticalCohort(this.form.createRequest(llmAllowed));
-    const settings = this.form.settingsToSend(llmAllowed);
-    if (settings.xp !== null) return request;
-    return {
-      ...request,
-      settings: {
-        ...settings,
-        // The course's PAR-01 for the difficulty: the course's parameters stay untouched.
-        xp: this.defaultXp(),
-        xpSemantics: 'FLAT',
-      },
-    };
   }
 
   /** A theoretical challenge belongs to this node's course in Motor; practical ones keep their own flow. */
@@ -2148,23 +2143,51 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     void this.router.navigateByUrl(this.exitUrl()).finally(() => this.saving.set(false));
   }
 
-  /** Publishes the challenge just created; its node is enabled by the course once this succeeds. */
+  /**
+   * Publishes the challenge just created; its node is enabled by the course once this succeeds.
+   * The engine may have published it already when its content was confirmed, so the state is read
+   * first and the request is only sent when it is still needed.
+   */
   private publishAndLeave(challengeId: string): void {
     this.leaveConfirmed = false;
     this.saving.set(true);
     this.errorMessage.set('');
-    this.challenges.updateChallengeStatus(challengeId, 'PUBLISHED').subscribe({
-      next: published => {
-        this.progress.update(progress => ({
-          ...progress,
-          challenge: progress.challenge ?? published,
-          published: true,
-        }));
-        this.writeDraft();
-        this.enableNodeAndLeave(challengeId);
-      },
-      error: (err: unknown) => this.publishFailure(challengeId, err),
-    });
+    this.challenges
+      .getChallenge(challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: current => {
+          if (current.status === 'PUBLISHED') {
+            this.markPublishedAndLeave(challengeId);
+            return;
+          }
+          this.requestPublication(challengeId);
+        },
+        // The read only avoids a redundant request: without it the publication is attempted anyway.
+        error: () => this.requestPublication(challengeId),
+      });
+  }
+
+  private requestPublication(challengeId: string): void {
+    this.challenges
+      .updateChallengeStatus(challengeId, 'PUBLISHED')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: published => {
+          this.progress.update(progress => ({
+            ...progress,
+            challenge: progress.challenge ?? published,
+          }));
+          this.markPublishedAndLeave(challengeId);
+        },
+        error: (err: unknown) => this.publishFailure(challengeId, err),
+      });
+  }
+
+  private markPublishedAndLeave(challengeId: string): void {
+    this.progress.update(progress => ({ ...progress, published: true }));
+    this.writeDraft();
+    this.enableNodeAndLeave(challengeId);
   }
 
   /**
@@ -2176,12 +2199,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .getChallenge(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: current => {
           if (current.status === 'PUBLISHED') {
-            this.progress.update(progress => ({ ...progress, published: true }));
-            this.writeDraft();
-            this.enableNodeAndLeave(challengeId);
+            this.markPublishedAndLeave(challengeId);
             return;
           }
           this.fail(this.i18n.t(challengePublicationErrorKey(error)));
@@ -2206,12 +2228,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       nodeId,
       true,
       () => this.leaveWithChallenge(challengeId),
-      () => this.leaveWithChallenge(challengeId),
+      () => this.fail(this.i18n.t('challengeNodeCreate.errors.enableFailed')),
       { silent: true },
     );
   }
 
   private leaveWithChallenge(challengeId: string): void {
+    if (this.destroyRef.destroyed) return;
     const nodeId = this.progress().nodeId;
     if (!nodeId) return;
     this.leaveConfirmed = true;
@@ -2238,6 +2261,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private fail(message: string): void {
+    if (this.destroyRef.destroyed) return;
     this.leaveConfirmed = false;
     this.saving.set(false);
     this.errorMessage.set(message);

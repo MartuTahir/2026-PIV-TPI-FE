@@ -1,12 +1,12 @@
-import type { NotificationFilterTabId } from './notification-filter-tabs';
+import type { NotificationGroupId } from './notification-filter-tabs';
 import { tabForCategoryOrNull } from './notification-filter-tabs';
 import type { UserNotification } from './models/notification.model';
 
 /**
- * Feature paths keyed by tab id. ALERTS is intentionally absent: retention alerts carry a
+ * Feature paths keyed by group id. ALERTS is intentionally absent: retention alerts carry a
  * specific `targetUrl` when actionable; without one there is no generic destination.
  */
-const ROUTE_FOR_TAB: Readonly<Partial<Record<NotificationFilterTabId, string>>> = {
+const ROUTE_FOR_TAB: Readonly<Partial<Record<NotificationGroupId, string>>> = {
   GRADES: '/courses',
   CHALLENGES: '/courses',
   CHAT: '/chat',

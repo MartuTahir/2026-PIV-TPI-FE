@@ -43,6 +43,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
 import { resourceCountOf } from '../../data-access/section-resource-counts';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
+import { sectionBodyContent } from './section-body-content';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 /** A menu action picked on a section or on one of its subsections. */
@@ -171,14 +172,7 @@ export class GeneralSectionCardComponent {
   });
 
   /** HTML or plain text body for the expanded section body. */
-  readonly sectionContent = computed(() => {
-    const html = this.section().settings.content.html?.trim() || '';
-    const desc = this.section().description?.trim() || '';
-    if (!html || html === desc || html.replace(/<[^>]*>/g, '').trim() === desc) {
-      return '';
-    }
-    return html;
-  });
+  readonly sectionContent = computed(() => sectionBodyContent(this.section()));
 
   readonly sectionExpanded = linkedSignal({
     source: () => ({

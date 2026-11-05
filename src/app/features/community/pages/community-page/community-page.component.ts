@@ -39,7 +39,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -47,7 +47,11 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunitySideStore } from '../../data-access/community-side.store';
-import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
+import {
+  FORUM_MAX_PER_COHORT,
+  ForumFieldErrors,
+  ForumFormValue,
+} from '../../data-access/community-forum-form.models';
 import { Forum, UpdateForumRequest, VoteValue } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -69,7 +73,9 @@ import { CommunityDiscoveryComponent } from '../../ui/community-discovery/commun
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
+import { CommunityForumReorderComponent } from '../../ui/community-forum-reorder/community-forum-reorder.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { ForumActionRequest } from '../../ui/community-forum-selector/forum-menu';
 import { CommunityHeroSearchComponent } from '../../ui/community-hero-search/community-hero-search.component';
 import { CommunitySideBlocksComponent } from '../../ui/community-side-blocks/community-side-blocks.component';
 import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
@@ -138,6 +144,7 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityFeedComponent,
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
+    CommunityForumReorderComponent,
     CommunityForumSelectorComponent,
     CommunityHeroSearchComponent,
     CommunitySideBlocksComponent,
@@ -186,6 +193,15 @@ export class CommunityPageComponent {
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
   readonly canManageForums = this.store.canManageForums;
+  /** The cohort has the most forums it can hold, archived ones included: no more can be created. */
+  readonly isForumLimitReached = computed(() => this.forums().length >= FORUM_MAX_PER_COHORT);
+  /**
+   * Editing, archiving, deleting and reordering forums are forum writes: the same permission as
+   * creating one, and a community that is not read-only.
+   */
+  readonly canWriteForums = computed(() => this.canManageForums() && !this.isReadOnly());
+  /** Reordering needs a forum to move past: at least two, and the permission to write them. */
+  readonly canReorderForums = computed(() => this.canWriteForums() && this.forums().length > 1);
 
   /** Person shown next to the composer prompt; null until the session is known (icon instead). */
   readonly composerUser = computed(() => {
@@ -310,8 +326,13 @@ export class CommunityPageComponent {
   readonly isForumDiscardConfirmOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
   readonly isSubmitting = signal(false);
+  /** The reorder drawer is open. */
+  readonly isReorderOpen = signal(false);
+  /** True while a new forum order is being saved: the reorder list cannot be moved. */
+  readonly isReordering = signal(false);
   readonly fieldErrors = signal<ForumFieldErrors>({});
   readonly formError = signal<string | null>(null);
+  readonly formErrorParams = signal<I18nParams>({});
 
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
@@ -525,14 +546,14 @@ export class CommunityPageComponent {
   }
 
   openCreateForm(): void {
+    if (this.isForumLimitReached()) return;
     this.resetFormFeedback();
     this.editingForum.set(null);
     this.isFormOpen.set(true);
   }
 
-  openEditForm(): void {
-    const forum = this.selectedForum();
-    if (!forum) return;
+  /** Opens the drawer on the given forum, which is not necessarily the selected one. */
+  openEditForm(forum: Forum): void {
     this.resetFormFeedback();
     this.editingForum.set(forum);
     this.isFormOpen.set(true);
@@ -558,6 +579,48 @@ export class CommunityPageComponent {
 
   cancelForumDiscard(): void {
     this.isForumDiscardConfirmOpen.set(false);
+  }
+
+  openReorder(): void {
+    if (!this.canReorderForums()) return;
+    this.isReorderOpen.set(true);
+  }
+
+  /** The drawer closed itself (X, Escape, backdrop). A save in flight goes on. */
+  closeReorder(): void {
+    this.isReorderOpen.set(false);
+  }
+
+  /**
+   * Applies the new forum order at once and saves it. If the save fails the previous order comes
+   * back and the person is told why, so the list never shows an order the server does not have.
+   * A new drop while one is being saved is ignored (the selector is disabled meanwhile).
+   */
+  onForumsReordered(orderedIds: string[]): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.isReordering() || !this.canWriteForums()) return;
+
+    const previous = this.store.reorderForums(orderedIds);
+    // The person may leave for another cohort while the request is in flight: that list is not ours.
+    const isStillHere = (): boolean => {
+      const current = this.store.currentCohortId();
+      return current === null || current === cohortId;
+    };
+    this.isReordering.set(true);
+    this.communityService.reorderForums(cohortId, orderedIds).subscribe({
+      next: forums => {
+        this.isReordering.set(false);
+        if (isStillHere()) this.store.replaceForums(forums);
+      },
+      error: (err: unknown) => {
+        this.isReordering.set(false);
+        if (isStillHere()) this.store.restoreForums(previous);
+        const failure = toForumMutationError(err);
+        const key =
+          failure.kind === 'validation' || failure.kind === 'unknown' ? null : failure.messageKey;
+        this.notify(key ?? 'community.forums.errors.reorderFailed', {}, 'danger');
+      },
+    });
   }
 
   submitForm(value: ForumFormValue): void {
@@ -586,13 +649,31 @@ export class CommunityPageComponent {
         const failure = toForumMutationError(err);
         this.fieldErrors.set(failure.fieldErrors);
         this.formError.set(failure.messageKey);
+        this.formErrorParams.set(failure.messageParams ?? {});
       },
     });
   }
 
-  requestArchive(): void {
-    const forum = this.selectedForum();
-    if (!forum || forum.isArchived) return;
+  /** Routes an entry picked in the menu of a forum row to the matching handler. */
+  onForumAction({ action, forum }: ForumActionRequest): void {
+    switch (action) {
+      case 'edit':
+        this.openEditForm(forum);
+        break;
+      case 'archive':
+        this.requestArchive(forum);
+        break;
+      case 'restore':
+        this.restoreForum(forum);
+        break;
+      case 'delete':
+        this.requestForumDelete(forum);
+        break;
+    }
+  }
+
+  requestArchive(forum: Forum): void {
+    if (forum.isArchived) return;
     this.forumToArchive.set(forum);
     this.isArchiveConfirmOpen.set(true);
   }
@@ -610,15 +691,12 @@ export class CommunityPageComponent {
   }
 
   /** Restoring is reversible and not destructive, so it needs no confirmation. */
-  restoreForum(): void {
-    const forum = this.selectedForum();
-    if (forum?.isArchived) this.changeArchivedState(forum, false);
+  restoreForum(forum: Forum): void {
+    if (forum.isArchived) this.changeArchivedState(forum, false);
   }
 
   /** Deleting cannot be undone, so it is always confirmed. The backend refuses a forum with posts. */
-  requestForumDelete(): void {
-    const forum = this.selectedForum();
-    if (!forum) return;
+  requestForumDelete(forum: Forum): void {
     this.forumToDelete.set(forum);
     this.isForumDeleteConfirmOpen.set(true);
   }
@@ -775,6 +853,11 @@ export class CommunityPageComponent {
     });
   });
 
+  /** The reorder drawer cannot stay open once there is nothing to reorder or no permission. */
+  private readonly closeReorderWhenUnavailable = effect(() => {
+    if (!this.canReorderForums()) this.isReorderOpen.set(false);
+  });
+
   private navigateToForum(forumId: string | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -788,6 +871,7 @@ export class CommunityPageComponent {
   private resetFormFeedback(): void {
     this.fieldErrors.set({});
     this.formError.set(null);
+    this.formErrorParams.set({});
   }
 
   private notify(

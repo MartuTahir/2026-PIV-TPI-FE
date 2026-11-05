@@ -21,7 +21,8 @@
       </div>
       @if (current.reservedLives) {
         <!-- Una vida retenida por un intento abierto: no se puede jugar, y se dice con texto y
-             candado, no solo con color. -->
+             candado, no solo con color. Va en su propia línea; el panel alinea sus items arriba,
+             así que una reserva no mueve a los demás. -->
         <span class="hud-reserved">
           <generic-icon name="lock" [size]="12" />
           {{ 'courses.studentCard.reservedLives' | t: { count: current.reservedLives } }}

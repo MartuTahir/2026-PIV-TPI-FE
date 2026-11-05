@@ -211,6 +211,24 @@ describe('SokobanPlayPageComponent', () => {
     });
   });
 
+  describe('touch pad', () => {
+    beforeEach(() => render());
+
+    it('moves with the direction the pad sends, like the arrow keys', () => {
+      fixture.componentInstance.move('left');
+
+      expect(store.move.mock.lastCall).toEqual(['left']);
+    });
+
+    it('does not move from the pad while a popup is open', () => {
+      store.overlayOpen.set(true);
+
+      fixture.componentInstance.move('up');
+
+      expect(store.move).not.toHaveBeenCalled();
+    });
+  });
+
   describe('states', () => {
     it('shows the board and the side panel when ready', () => {
       render();

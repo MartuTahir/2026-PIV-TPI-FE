@@ -63,7 +63,7 @@ import type { NodeRow } from './unit-node-list.component';
         <generic-button variant="ghost" (click)="dismissed.emit()">
           {{ 'common.actions.close' | t }}
         </generic-button>
-        @if (row()?.action; as action) {
+        @if (row()?.action ?? row()?.locate; as action) {
           <generic-button variant="success" (click)="navigate.emit(action.targetId)">
             {{ (action.button ? 'nodeMenu.goPrerequisite' : 'nodeMenu.go') | t }}
             <generic-icon name="arrow-right" [size]="16" />

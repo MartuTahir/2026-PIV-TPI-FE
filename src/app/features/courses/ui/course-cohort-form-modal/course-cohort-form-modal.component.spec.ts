@@ -389,7 +389,7 @@ describe('CourseCohortFormModalComponent', () => {
     expect(placeholders).toContain('Ej. organizacion-2028');
   });
 
-  it('limits the course name to 100 characters and shows how many are used', () => {
+  it('limits the course name to 50 characters and shows how many are used', () => {
     component.startDate.set('2028-03-01');
     component.displayName.set('PIV-2028');
     fixture.detectChanges();
@@ -398,8 +398,8 @@ describe('CourseCohortFormModalComponent', () => {
       'input[placeholder="Ej. PROGRAMACION"]',
     );
     const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
-    expect(nameInput?.maxLength).toBe(100);
-    expect(count?.textContent).toContain('8/100');
+    expect(nameInput?.maxLength).toBe(50);
+    expect(count?.textContent).toContain('8/50');
   });
 
   it('keeps the course base chosen to create a course after trying the clone mode', () => {
@@ -945,6 +945,9 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.maxStudents.set('10.5');
     expect(component.maxStudentsError()).toBe('El cupo debe ser un número entero mayor a 0.');
+
+    component.maxStudents.set('351');
+    expect(component.maxStudentsError()).toBe('Ingresá un número entero entre 1 y 350.');
 
     component.maxStudents.set('50');
     expect(component.maxStudentsError()).toBe('');

@@ -63,7 +63,15 @@
 
 .notice {
   grid-column: 2;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.notice-text {
   display: -webkit-box;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   color: var(--tpi-danger);
