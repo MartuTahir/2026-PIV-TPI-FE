@@ -8,10 +8,10 @@
 >
   @if (row(); as student) {
     <div class="detail">
-      <section class="block" aria-labelledby="detail-identity">
+      <section class="block panel identity" aria-labelledby="detail-identity">
         <h3 id="detail-identity">{{ 'admin.teacherPanel.detail.studentSection' | t }}</h3>
         <div class="who">
-          <generic-avatar [name]="student.name" size="md" />
+          <generic-avatar [name]="student.name" [src]="avatarSrc()" size="md" />
           <dl>
             <div>
               <dt>{{ 'admin.teacherPanel.detail.legajo' | t }}</dt>
@@ -40,7 +40,7 @@
         }
       </section>
 
-      <section class="block" aria-labelledby="detail-challenges">
+      <section class="block panel" aria-labelledby="detail-challenges">
         <h3 id="detail-challenges">{{ 'admin.teacherPanel.detail.challengesSection' | t }}</h3>
         <generic-progress
           size="md"
@@ -102,7 +102,7 @@
         }
       </section>
 
-      <section class="block wide" aria-labelledby="detail-risk">
+      <section class="block wide panel risk" aria-labelledby="detail-risk">
         <h3 id="detail-risk">{{ 'admin.teacherPanel.detail.riskSection' | t }}</h3>
         <div class="risk-meta-row">
           <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>
@@ -143,7 +143,7 @@
         student.coins !== null ||
         (student.currentXp !== null && student.levelXp !== null && student.level !== null)
       ) {
-        <section class="block wide" aria-labelledby="detail-gamification">
+        <section class="block wide panel" aria-labelledby="detail-gamification">
           <h3 id="detail-gamification">
             {{ 'admin.teacherPanel.detail.gamificationSection' | t }}
           </h3>
