@@ -36239,6 +36239,10 @@
       "summaryHint": "Toque em uma célula",
       "caseColumn": "Caso",
       "caseNumber": "Caso {{ n }}",
+      "levelLabel": "Nível do caso",
+      "levelPlaceholder": "Escolha o nível",
+      "levelNone": "Sem nível",
+      "levelMissing": "Escolha qual nível é este caso: baixo, médio ou alto.",
       "missing": "falta",
       "cellLabel": "Caso {{ n }}, {{ criterion }}: {{ score }}",
       "cellMissingLabel": "Caso {{ n }}, {{ criterion }}: falta a pontuação",
@@ -36279,6 +36283,7 @@
       "rolesMissing": "tem que haver uma mensagem do aluno e uma do tutor",
       "emptyMessage": "há uma mensagem vazia",
       "missingScore": "falta a pontuação",
+      "missingLevel": "falta escolher o nível do caso",
       "required": {
         "behavior": "falta o que o aluno faz",
         "example": "falta o exemplo",

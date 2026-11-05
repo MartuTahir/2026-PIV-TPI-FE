@@ -27,7 +27,8 @@ export interface MessageDraft {
 
 /** A test case: a made-up conversation and the score the teacher gives it in each criterion. */
 export interface CaseDraft {
-  hint: LevelHint;
+  /** The level the teacher says this case is; null until it is chosen. */
+  hint: LevelHint | null;
   messages: MessageDraft[];
   /** One per criterion, in the order of the criteria; null while it has no score. */
   scores: (number | null)[];
@@ -58,8 +59,6 @@ export function parseScore(text: string | number): number | null {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-const HINTS: readonly LevelHint[] = ['LOW', 'MEDIUM', 'HIGH'];
-
 /** @returns the bundle the server proposed or validated, as an editable draft */
 export function draftFromBundle(bundle: RubricBundle, criteria: readonly Criterion[]): BundleDraft {
   const keys = criterionKeys(criteria.map(item => item.name));
@@ -72,8 +71,8 @@ export function draftFromBundle(bundle: RubricBundle, criteria: readonly Criteri
     }));
     return { levels: levels as DimensionDraft['levels'] };
   });
-  const cases = bundle.golden_cases.map((item, index) => ({
-    hint: item.level_hint ?? HINTS[index % HINTS.length],
+  const cases = bundle.golden_cases.map(item => ({
+    hint: item.level_hint ?? null,
     messages: item.transcript.map(message => ({ role: message.role, text: message.content })),
     scores: keys.map(key =>
       typeof item.reference_scores?.[key] === 'number' ? item.reference_scores[key] : null,
@@ -96,8 +95,8 @@ export function blankDraft(criteria: number, cases: number): BundleDraft {
         score,
       })) as DimensionDraft['levels'],
     })),
-    cases: Array.from({ length: cases }, (_, index) => ({
-      hint: HINTS[index % HINTS.length],
+    cases: Array.from({ length: cases }, () => ({
+      hint: null,
       messages: [
         { role: 'STUDENT' as const, text: '' },
         { role: 'TUTOR' as const, text: '' },
@@ -130,7 +129,7 @@ export function bundleFromDraft(criteria: readonly Criterion[], draft: BundleDra
       ) as Record<BundleLevel, { behavior: string; example: string; reference_score: number }>,
     })),
     golden_cases: draft.cases.map(item => ({
-      level_hint: item.hint,
+      ...(item.hint ? { level_hint: item.hint } : {}),
       transcript: item.messages.map(message => ({ role: message.role, content: message.text })),
       reference_scores: Object.fromEntries(
         inputs.map((input, index) => [input.key, item.scores[index] ?? 0]),
@@ -176,7 +175,11 @@ export function messageProblems(item: CaseDraft): I18nText[] {
 
 /** @returns how many things are missing in a case (for its badge in the list) */
 export function caseProblemCount(item: CaseDraft): number {
-  return item.scores.filter(score => score === null).length + messageProblems(item).length;
+  return (
+    item.scores.filter(score => score === null).length +
+    messageProblems(item).length +
+    (item.hint === null ? 1 : 0)
+  );
 }
 
 /** @returns whether a criterion's levels go up from low to high */
@@ -217,6 +220,9 @@ export function draftProblems(criteria: readonly Criterion[], draft: BundleDraft
   });
   draft.cases.forEach((item, index) => {
     const where = { key: `${P}.whereCase`, params: { n: index + 1 } };
+    if (item.hint === null) {
+      problems.push({ step: 'cases', index, where, what: { key: `${P}.missingLevel` } });
+    }
     messageProblems(item).forEach(what => problems.push({ step: 'cases', index, where, what }));
     item.scores.forEach((score, position) => {
       if (score === null) {
