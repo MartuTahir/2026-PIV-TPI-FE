@@ -3,7 +3,8 @@ import { TechnologyKind, TechnologyOption } from './technology-selection.models'
 /**
  * How a row of the pick is offered right now, always derived from the current selection:
  * - `available`: it can be ticked, or it already is.
- * - `exclusive`: a SQL-only exercise is on, so no other technology can join it.
+ * - `exclusive`: a SQL-only exercise is on, so no other technology can join it (never under a
+ *   single-language type, where a new tick replaces SQL).
  * - `needs-java`: the H2 persistence row of a project that is not Java.
  * - `not-offered`: the catalog publishes no H2 persistence, so SQL is only a query.
  * - `unavailable`: the backend published a reason for it.
@@ -119,9 +120,11 @@ export function technologyPickRows(input: TechnologyPickInput): readonly Technol
       return [row(option.id, option.id, option.kind, state)];
     }
 
+    // Under a single-language type SQL is the language of the file, not a SQL-alone exercise:
+    // ticking another language replaces it instead of being refused.
     const state: TechnologyPickState = selection.includes(option.id)
       ? 'available'
-      : sqlTicked
+      : sqlTicked && !single
         ? 'exclusive'
         : reason !== null
           ? 'unavailable'

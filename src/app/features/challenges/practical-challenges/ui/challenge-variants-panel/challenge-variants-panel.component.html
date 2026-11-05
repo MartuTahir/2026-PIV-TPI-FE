@@ -8,7 +8,7 @@
 
   @switch (loadState()) {
     @case ('loading') {
-      <generic-spinner [label]="'challengeVariants.loading' | t" />
+      <generic-spinner size="sm" [label]="'challengeVariants.loading' | t" />
     }
     @case ('not-found') {
       <app-error-state

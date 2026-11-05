@@ -7,12 +7,6 @@
   gap: var(--space-5);
 }
 
-.channels-loading {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-6);
-}
-
 /* Cards share the row only while each one keeps enough room for its words. */
 .integration-grid {
   display: grid;

@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import {
   BackendEffectiveParameters,
@@ -21,8 +22,13 @@ import {
 export class CourseParametersStore {
   private readonly http = inject(HttpGenericService);
   private readonly roadmapStore = inject(RoadmapStore);
+  private readonly permissions = inject(PermissionsService);
 
   private readonly resource = this.http.resource<ApiResponse<BackendEffectiveParameters>>(() => {
+    // The endpoint asks `roadmap.graph-tools.read`, which a student does not hold: the course
+    // page is shared with students, so this store must not turn their visit into a 403. The
+    // platform base difficulties stay as the fallback (see parameters).
+    if (!this.permissions.can('editRoadmap')) return undefined;
     const id = this.roadmapStore.courseCohortId();
     return id
       ? {

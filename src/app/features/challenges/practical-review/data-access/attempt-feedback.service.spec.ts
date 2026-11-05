@@ -191,6 +191,31 @@ describe('AttemptFeedbackService', () => {
     http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 3 });
   });
 
+  for (const status of [403, 404]) {
+    it(`does not ask again for a counted attempt answered ${status}`, async () => {
+      const resource = TestBed.runInInjectionContext(() =>
+        service.countedAttempt(() => ({ courseId: 'k1', nodeId: 'n1', challengeId: 'c1' })),
+      );
+      TestBed.tick();
+      http
+        .expectOne(COUNTED('k1', 'n1'))
+        .flush({}, { status, statusText: status === 403 ? 'Forbidden' : 'Not Found' });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      resource.reload();
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      http.expectNone(COUNTED('k1', 'n1'));
+
+      service.clearCache();
+      resource.reload();
+      TestBed.tick();
+      http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 2 });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(resource.value()?.attemptsLeft).toBe(2);
+    });
+  }
+
   it('reuses the counted attempt of the same node within 30 seconds', async () => {
     const node = signal('n1');
     TestBed.runInInjectionContext(() =>

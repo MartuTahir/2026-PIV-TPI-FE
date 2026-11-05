@@ -4,6 +4,8 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GenericDrawer } from '@2026-p4-fe/ui';
@@ -86,6 +88,13 @@ const replaceHtml = vi.fn(() =>
   of({ content: PUBLISHED_CONTENT, relinkedNodes: 1, previousRemoved: true }),
 );
 const replaceFile = vi.fn(() => of(PUBLISHED_CONTENT));
+const PUBLISHED_EXTERNAL_CONTENT = {
+  id: 'replacement-link-1',
+  title: 'Enlace actualizado',
+  type: 'LINK',
+  externalUrl: 'https://example.com/guide-v2',
+} as CourseContent;
+const replaceExternal = vi.fn(() => of(PUBLISHED_EXTERNAL_CONTENT));
 const sourceHtml = vi.fn(() => of('<p>Contenido existente</p>'));
 const deleteContent = vi.fn(() => of(undefined));
 
@@ -3184,6 +3193,26 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
+
+  it('hides the retry budget on a profile that does not number attempts', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'STANDARD', initialAllowedRetries: 3 });
+    const component = fixture.componentInstance;
+
+    expect(component.retriesEditable()).toBe(true);
+    expect(component.retriesOrigin()).toBe('own');
+
+    component.setChallengeProfile('free');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    // The hidden field cannot leave an override behind: the request sends none for this profile.
+    expect(component.retriesOrigin()).toBe('inherit');
+    expect(component.allowedRetriesField()).toBe('');
+
+    component.setChallengeProfile('recovery');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    expect(component.retriesOrigin()).toBe('inherit');
+  });
 });
 
 describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
@@ -3397,7 +3426,14 @@ describe('EntityEditorDialogComponent — resources already published for a read
   async function open(initialContentId: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+      providers: [
+        provideSpanishI18n(),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: { replaceExternal, deleteContent },
+        },
+      ],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3461,18 +3497,38 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.externalModalOpen()).toBe(false);
   });
 
-  it('offers to replace an uploaded file, which has no in-place edit', async () => {
+  it('offers the edit pencil to replace an uploaded file', async () => {
     await open('mat-1');
 
     const file = component.visibleResources()[0];
-    expect(component.canEditResource(file)).toBe(false);
+    expect(component.canEditResource(file)).toBe(true);
     expect(component.canReplaceResource(file)).toBe(true);
 
-    component.replaceResource(file);
+    component.editResource(file);
     expect(component.uploadModalOpen()).toBe(true);
 
     component.closeUploadModal();
     expect(component.uploadModalOpen()).toBe(false);
+  });
+
+  it('keeps the published title when replacing an external link with an empty node title', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
+    fixture.detectChanges();
+    component.title.set('');
+
+    component.editResource(component.visibleResources()[0]);
+    component.externalUrl.set('https://example.com/guide-v2');
+    replaceExternal.mockClear();
+    component.submitExternalResource();
+
+    expect(replaceExternal).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'mat-1',
+      expect.objectContaining({ title: 'Guía de lectura' }),
+    );
   });
 
   it('warns about a legacy link to the YouTube home and does not save it', async () => {
@@ -3592,6 +3648,101 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     const fixture = await open(true);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+  });
+});
+
+describe('EntityEditorDialogComponent — another professor changes the challenge', () => {
+  const AUTHOR = '91acce51-c42a-421f-af24-681d7534c705';
+
+  const version = (versionNumber: number, retries: number) => ({
+    id: `v-${versionNumber}`,
+    versionNumber,
+    title: 'Recursión',
+    description: null,
+    difficulty: 'MEDIUM',
+    mandatory: true,
+    retries,
+    approvalThreshold: 60,
+    changedFields: ['RETRIES'],
+    createdBy: AUTHOR,
+    createdAt: '2026-11-05T10:00:00Z',
+  });
+
+  let versions: ReturnType<typeof vi.fn>;
+  let show: ReturnType<typeof vi.fn>;
+  let professors: { id: string; name: string }[] = [];
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Runs one watch tick, as the interval and the tab becoming visible do. */
+  const poll = (): Promise<void> =>
+    (
+      component as unknown as {
+        pollChanges(): Promise<void>;
+      }
+    ).pollChanges();
+
+  beforeEach(async () => {
+    versions = vi.fn(() => of([version(3, 1)]));
+    show = vi.fn();
+    professors = [{ id: AUTHOR, name: 'Ana' }];
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ToastService, useValue: { show } },
+        { provide: ChallengesService, useValue: { getChallengeVersions: versions } },
+        { provide: CoursesService, useValue: { getProfessors: () => of(professors) } },
+        { provide: RoadmapDataPort, useValue: { getNodeEditLog: () => of([]) } },
+      ],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('nodeId', 'node-1');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('names the professor, the field and its new value', async () => {
+    // The first read only primes the watch: the dialog already shows that version.
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Ana cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
+  });
+
+  it('says nothing while the challenge does not change', async () => {
+    versions.mockReturnValue(of([version(3, 1)]));
+    await poll();
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('falls back to «Otro profesor» when the author cannot be named', async () => {
+    professors = [];
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Otro profesor cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
   });
 });
 

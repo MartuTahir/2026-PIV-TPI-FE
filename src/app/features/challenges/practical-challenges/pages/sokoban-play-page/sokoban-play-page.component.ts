@@ -147,6 +147,12 @@ export class SokobanPlayPageComponent {
     this.store.move(direction);
   }
 
+  /** A direction of the touch pad moves the player, like the arrow keys, unless a popup is open. */
+  move(direction: SokobanDirection): void {
+    if (this.store.phase() !== 'ready' || this.store.overlayOpen()) return;
+    this.store.move(direction);
+  }
+
   onResetOpenChange(open: boolean): void {
     if (!open) this.store.cancelReset();
   }
