@@ -89,6 +89,13 @@ export interface Challenge {
 }
 
 /**
+ * What the roadmap needs to know about a challenge it just linked to a node: who it is, what
+ * kind, where it stands and how it is called. Read from the list or, when the challenge is not on
+ * its newest page, from its identity and its versions.
+ */
+export type ChallengeLookup = Pick<Challenge, 'id' | 'type' | 'status' | 'title' | 'difficulty'>;
+
+/**
  * Identity and lifecycle view returned by GET /challenges/{id}.
  * The engine deliberately leaves title, instructions and material out of it.
  */
@@ -141,6 +148,11 @@ export interface CreateChallengeRequest {
   retries: number;
   approvalThreshold: number;
   settings?: ChallengeSettings;
+  /**
+   * `false` keeps the challenge as a draft after creation (the Motor publishes it otherwise). Used by
+   * the course import, which never publishes what the teacher has not reviewed.
+   */
+  autoPublish?: boolean;
   /**
    * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
    * service binds the first quiz to it instead of trusting the composing professor.

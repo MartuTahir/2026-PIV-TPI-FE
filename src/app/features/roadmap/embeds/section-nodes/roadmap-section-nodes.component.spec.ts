@@ -11,7 +11,9 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { RequestOptions } from '../../../../core/http';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeLookup } from '../../../challenges/types/challenge-response';
 import type {
   CourseContent,
   CourseContentDraft,
@@ -57,6 +59,16 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
           useValue: {
             getChallengePreview: (): Observable<{ retries: number }> => of({ retries: 2 }),
             getOwnChallenges: (): Observable<{ content: never[] }> => of({ content: [] }),
+            // The lookup of the real service on the list page; the tests spy on getOwnChallenges.
+            findChallenge(
+              this: Pick<ChallengesService, 'getOwnChallenges'>,
+              id: string,
+              options?: RequestOptions,
+            ): Observable<ChallengeLookup | undefined> {
+              return this.getOwnChallenges({ size: 100 }, options).pipe(
+                map(page => page.content.find(item => item.id === id)),
+              );
+            },
           },
         },
       ],
@@ -1501,6 +1513,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       livesPolicy: 'RECOVERY',
       available: false,
     });
+    if (component.pendingTurnOff()) component.confirmTurnOff();
 
     expect(component.editing()).toBeNull();
     store().open(COURSE_SEED_ID);
@@ -1525,9 +1538,58 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       nodeType: node.type,
       available: false,
     });
+    if (component.pendingTurnOff()) component.confirmTurnOff();
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  it('asks before turning off a required node, cancels without saving, then uses turnOff', () => {
+    const section = store().sections()[0];
+    const node = section.activities[0];
+    const fixture = mount(section.name);
+    const component = fixture.componentInstance;
+    const edit = vi.spyOn(store(), 'editActivity');
+    const turnOff = vi.spyOn(store(), 'turnOff');
+    const result = {
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      available: false,
+    };
+
+    component.editNode(section.id, node);
+    component.onSave(result);
+    fixture.detectChanges();
+    expect(component.pendingTurnOff()?.requirerNames).toContain(section.activities[1].name);
+    expect(document.body.querySelector('app-turn-off-confirm')).not.toBeNull();
+    expect(edit).not.toHaveBeenCalled();
+    component.cancelTurnOff();
+    expect(component.editing()).not.toBeNull();
+    expect(turnOff).not.toHaveBeenCalled();
+
+    component.onSave(result);
+    component.confirmTurnOff();
+    expect(turnOff).toHaveBeenCalledWith(node.id, expect.any(Function), expect.any(Function));
+  });
+
+  it('turns off a node without requirers without opening the confirmation', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      activity => store().requirersOf(activity.id).length === 0,
+    );
+    const component = fixture.componentInstance;
+    const turnOff = vi.spyOn(store(), 'turnOff');
+    component.editNode(section.id, node);
+
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      available: false,
+    });
+
+    expect(component.pendingTurnOff()).toBeNull();
+    expect(turnOff).toHaveBeenCalledOnce();
   });
 
   it('saves an empty item list on a challenge without an override, so it allows no item', () => {
@@ -1602,6 +1664,48 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     // The node is already stored: only the AI flag waits for the backend.
     expect(component.editing()).toBeNull();
+  });
+
+  describe('node the teacher switched off with «Disponible»', () => {
+    /** Rewrites the first practical node of the seed the way the backend answers for it. */
+    function editFirstChallengeNode(change: Partial<Activity>): { fixture: Fixture } {
+      const target = store()
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a => (a.id === target.id ? { ...a, ...change } : a)),
+            })),
+          })),
+        ),
+      );
+      store().reload();
+      const { fixture } = firstNodeWhere(a => a.id === target.id);
+      return { fixture };
+    }
+
+    it('tells the teacher that the students do not see it, with a flag of its own', () => {
+      const { fixture } = editFirstChallengeNode({ available: false });
+
+      expect(text(fixture)).toContain('No disponible: los alumnos no lo ven');
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('.node-flag')).toHaveLength(1);
+    });
+
+    it('leaves a node whose challenge was archived to its own flag', () => {
+      const { fixture } = editFirstChallengeNode({ available: false, challengeUnavailable: true });
+
+      expect(text(fixture)).toContain('Desafío dado de baja');
+      expect(text(fixture)).not.toContain('No disponible: los alumnos no lo ven');
+    });
   });
 
   describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
@@ -2950,7 +3054,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expectMissingToast(errorToast);
     });
 
-    it('tells so when the catalogue read fails, once: the read raises no toast of its own', () => {
+    it('says it could not read it when the catalogue read fails, once: no toast of its own', () => {
       const section = handBack('PUBLISHED');
       const read = vi
         .spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges')
@@ -2959,7 +3063,11 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       mount(section.name);
 
-      expectMissingToast(errorToast);
+      // a failed read is not "it does not exist": it says it could not be read, once
+      const failed = spanishI18n().t('roadmapNodes.createdChallengeLookupFailed');
+      expect(errorToast).toHaveBeenCalledTimes(1);
+      expect(errorToast.mock.calls[0][0]).toBe(failed);
+      expect(failed).not.toBe(CREATED_MISSING());
       const options = read.mock.calls[0][1];
       expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });

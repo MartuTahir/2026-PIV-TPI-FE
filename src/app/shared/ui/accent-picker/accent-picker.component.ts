@@ -42,6 +42,8 @@ export class AccentPickerComponent {
   readonly value = input<string | null>(null);
   /** Active theme name (kept for the parent binding; the preview no longer tints the sidebar). */
   readonly theme = input('dark');
+  /** Hides the save button when the parent takes every previewed colour as the value (create forms). */
+  readonly showSave = input(true);
 
   /** Emitted on every change before saving, to show it live. */
   readonly previewColor = output<string>();
@@ -66,7 +68,11 @@ export class AccentPickerComponent {
     // `setColor` reads and writes `hsv`, so it runs untracked or the effect would retrigger itself.
     effect(() => {
       const saved = this.value() ?? DEFAULT_ACCENT;
-      untracked(() => this.setColor(saved, false));
+      // A parent that adopts each previewed colour echoes it back; rewriting the hex draft then would
+      // expand a half-typed shorthand like `abc` under the user's cursor.
+      untracked(() => {
+        if (normalizeHex(saved) !== this.current()) this.setColor(saved, false);
+      });
     });
   }
 

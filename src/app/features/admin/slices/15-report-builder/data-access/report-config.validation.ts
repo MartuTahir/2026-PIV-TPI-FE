@@ -4,22 +4,35 @@ import { ReportConfig } from '../../../data-access/reports.models';
 import {
   MAX_PERIOD_DAYS,
   MIN_PERIOD_DAYS,
-  periodDays,
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
   todayIsoDate,
+  validatePeriodBounds,
 } from '../../../utils/date-range.util';
+import { SURVEY_GROUP_BY, hasSurveyMetric } from './survey-metrics';
+
+/** Errors of the survey rules; their wording lives only in the dictionaries. */
+export type SurveyConfigError =
+  | 'SURVEY_RISK_DISTRIBUTION_CONFLICT'
+  | 'SURVEY_GROUPING_NOT_ALLOWED'
+  | 'SURVEY_RISK_FILTER_NOT_ALLOWED';
+
+/** Errors of the period of a report, which does not depend on its metrics. */
+export type PeriodConfigError =
+  'PERIOD_MISSING' | 'PERIOD_REVERSED' | 'PERIOD_FUTURE' | 'PERIOD_TOO_SHORT' | 'PERIOD_TOO_LONG';
 
 /** Reasons a report definition cannot be run, checked before calling the backend. */
 export type ReportConfigError =
-  | 'NO_METRICS'
-  | 'RISK_LEVEL_REQUIRED'
-  | 'PERIOD_MISSING'
-  | 'PERIOD_REVERSED'
-  | 'PERIOD_FUTURE'
-  | 'PERIOD_TOO_SHORT'
-  | 'PERIOD_TOO_LONG';
+  'NO_METRICS' | 'RISK_LEVEL_REQUIRED' | SurveyConfigError | PeriodConfigError;
 
-/** Message shown to the user for each validation error. */
-export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
+/**
+ * Message shown to the user for each validation error that existed before the survey rules.
+ * The survey errors have no entry: read their text through REPORT_CONFIG_ERROR_KEYS.
+ */
+export const REPORT_CONFIG_ERROR_MESSAGES: Record<
+  Exclude<ReportConfigError, SurveyConfigError>,
+  string
+> = {
   NO_METRICS: 'Elegí al menos una métrica.',
   RISK_LEVEL_REQUIRED:
     'La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».',
@@ -34,11 +47,15 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
 export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
   NO_METRICS: 'admin.reportBuilder.validation.noMetrics',
   RISK_LEVEL_REQUIRED: 'admin.reportBuilder.validation.riskLevelRequired',
+  SURVEY_RISK_DISTRIBUTION_CONFLICT:
+    'admin.reportBuilder.validation.surveyRiskDistributionConflict',
+  SURVEY_GROUPING_NOT_ALLOWED: 'admin.reportBuilder.validation.surveyGroupingNotAllowed',
+  SURVEY_RISK_FILTER_NOT_ALLOWED: 'admin.reportBuilder.validation.surveyRiskFilterNotAllowed',
   PERIOD_MISSING: 'admin.reportBuilder.validation.periodMissing',
   PERIOD_REVERSED: 'admin.reportBuilder.validation.periodReversed',
   PERIOD_FUTURE: 'admin.reportBuilder.validation.periodFuture',
-  PERIOD_TOO_SHORT: 'admin.reportBuilder.validation.periodTooShort',
-  PERIOD_TOO_LONG: 'admin.reportBuilder.validation.periodTooLong',
+  PERIOD_TOO_SHORT: PERIOD_TOO_SHORT_KEY,
+  PERIOD_TOO_LONG: PERIOD_TOO_LONG_KEY,
 };
 
 /**
@@ -47,7 +64,9 @@ export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
  * minimum and maximum lengths configured through SYS-05. The engine answers
  * 422 when the configured period bounds are exceeded.
  * RISK_DISTRIBUTION only makes sense split by risk level, so it requires that
- * dimension; the rest of the metric x dimension matrix is not checked here.
+ * dimension. The survey metrics can only be grouped by course and never filtered by risk
+ * level, which also rules out combining them with RISK_DISTRIBUTION; the rest of the
+ * metric x dimension matrix is not checked here.
  *
  * @param config report definition built in the form
  * @param today current date, `yyyy-MM-dd`; defaults to the browser's local today
@@ -63,26 +82,57 @@ export function validateReportConfig(
   if (config.metrics.length === 0) {
     errors.push('NO_METRICS');
   }
-  if (config.metrics.includes('RISK_DISTRIBUTION') && !config.groupBy.includes('RISK_LEVEL')) {
-    errors.push('RISK_LEVEL_REQUIRED');
+  const surveyMetrics = hasSurveyMetric(config.metrics);
+  if (config.metrics.includes('RISK_DISTRIBUTION')) {
+    // With a survey metric the risk level grouping cannot be fixed, so the pair is the error.
+    if (surveyMetrics) {
+      errors.push('SURVEY_RISK_DISTRIBUTION_CONFLICT');
+    } else if (!config.groupBy.includes('RISK_LEVEL')) {
+      errors.push('RISK_LEVEL_REQUIRED');
+    }
   }
-  if (!config.from || !config.to) {
-    errors.push('PERIOD_MISSING');
+  if (surveyMetrics && config.groupBy.some(dimension => dimension !== SURVEY_GROUP_BY)) {
+    errors.push('SURVEY_GROUPING_NOT_ALLOWED');
+  }
+  if (surveyMetrics && config.riskLevels.length > 0) {
+    errors.push('SURVEY_RISK_FILTER_NOT_ALLOWED');
+  }
+  errors.push(...validateReportPeriod(config.from, config.to, today, limits));
+  return errors;
+}
+
+/**
+ * Validates only the period of a report: both ends present, not reversed, inside the SYS-05
+ * limits and not in the future. It is the period part of `validateReportConfig`, for the screens
+ * that have a fixed set of metrics and only let the user choose the dates.
+ *
+ * @param from first day, `yyyy-MM-dd`; empty when missing
+ * @param to last day, `yyyy-MM-dd`; empty when missing
+ * @param today current date, `yyyy-MM-dd`; defaults to the browser's local today
+ * @param limits active SYS-05 limits, or the seed while settings are unavailable
+ * @returns every rule the period breaks; empty when it is valid
+ */
+export function validateReportPeriod(
+  from: string,
+  to: string,
+  today: string = todayIsoDate(),
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): PeriodConfigError[] {
+  if (!from || !to) {
+    return ['PERIOD_MISSING'];
+  }
+  const errors: PeriodConfigError[] = [];
+  if (to < from) {
+    // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
+    errors.push('PERIOD_REVERSED');
   } else {
-    if (config.to < config.from) {
-      // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
-      errors.push('PERIOD_REVERSED');
-    } else {
-      const days = periodDays(config.from, config.to);
-      if (days < limits.minDays) {
-        errors.push('PERIOD_TOO_SHORT');
-      } else if (days > limits.maxDays) {
-        errors.push('PERIOD_TOO_LONG');
-      }
+    const boundsViolation = validatePeriodBounds(from, to, limits);
+    if (boundsViolation) {
+      errors.push(boundsViolation);
     }
-    if (config.from > today || config.to > today) {
-      errors.push('PERIOD_FUTURE');
-    }
+  }
+  if (from > today || to > today) {
+    errors.push('PERIOD_FUTURE');
   }
   return errors;
 }

@@ -62,9 +62,41 @@ describe('SectionRestrictionEditorComponent', () => {
   it('validates that a date condition has at least one boundary', () => {
     const component = fixture.componentInstance;
     component.addCondition('DATE');
+    component.updateDate(component.conditions()[0].clientId, 'from', '');
     component.submit();
 
     expect(component.validationError()).toContain('apertura, cierre o ambos');
+  });
+
+  it('opens a new date condition now and leaves its end empty', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 3, 10, 15, 30));
+      const component = fixture.componentInstance;
+      component.addCondition('DATE');
+      const condition = component.conditions()[0];
+
+      expect(component.toLocalValue(condition.from)).toBe('2026-11-03T10:16');
+      expect(condition.from).toMatch(/^2026-11-03T10:16:00[+-]\d{2}:\d{2}$/);
+      expect(condition.until).toBeUndefined();
+      component.submit();
+      expect(component.validationError()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the dates of a date condition that was already saved', () => {
+    fixture.componentRef.setInput('configuration', {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [{ type: 'DATE', until: '2026-12-01T18:00:00-03:00' }],
+    } satisfies SectionRestrictionConfiguration);
+    TestBed.tick();
+    const condition = fixture.componentInstance.conditions()[0];
+
+    expect(condition.from).toBeUndefined();
+    expect(condition.until).toBe('2026-12-01T18:00:00-03:00');
   });
 
   it('uses clear combination labels without boolean terminology', () => {

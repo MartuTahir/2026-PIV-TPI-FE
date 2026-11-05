@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import {
   DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionPresentationSettings,
   SectionResponse,
 } from '../../data-access/section.models';
 import {
@@ -38,6 +39,38 @@ describe('SectionSettingsEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('disables copying the presentation while there are no subsections', () => {
+    expect(inheritButton().disabled).toBe(true);
+    fixture.componentRef.setInput('subsectionCount', 2);
+    fixture.detectChanges();
+    expect(inheritButton().disabled).toBe(false);
+  });
+
+  it('emits the presentation the form holds, saved or not, for the subsections', () => {
+    const component = fixture.componentInstance;
+    const inherited = vi.fn<(value: SectionPresentationSettings) => void>();
+    component.inheritPresentation.subscribe(inherited);
+    fixture.componentRef.setInput('subsectionCount', 1);
+    component.setDisplayStyle('PAINTED');
+    component.accentColor.set('#f97316');
+    fixture.detectChanges();
+
+    inheritButton().click();
+
+    const emitted = inherited.mock.calls[0][0];
+    expect(emitted.displayStyle).toBe('PAINTED');
+    expect(emitted.accentColor).toBe('#f97316');
+  });
+
+  function inheritButton(): HTMLButtonElement {
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      '.inherit-row generic-button',
+    );
+    const button = host?.querySelector('button');
+    if (!button) throw new Error('Missing inherit button');
+    return button;
+  }
+
   it('emits core data and the complete typed settings document', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(value: SectionEditorValue) => void>();
@@ -59,6 +92,20 @@ describe('SectionSettingsEditorComponent', () => {
     });
     expect(emitted.settings.presentation.accentColor).toBe('#FF0000');
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
+  });
+
+  it('knows when the form differs from the saved section, to ask before leaving', () => {
+    const component = fixture.componentInstance;
+    expect(component.hasChanges()).toBe(false);
+
+    component.title.set('Unidad editada');
+    expect(component.hasChanges()).toBe(true);
+
+    component.title.set('Unidad 1');
+    expect(component.hasChanges()).toBe(false);
+
+    component.setDisplayStyle('BANNER');
+    expect(component.hasChanges()).toBe(true);
   });
 
   it('offers the painted display style and emits it', () => {

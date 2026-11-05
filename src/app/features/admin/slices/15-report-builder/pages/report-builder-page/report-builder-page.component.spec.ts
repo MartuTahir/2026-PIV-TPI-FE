@@ -357,21 +357,6 @@ describe('ReportBuilderPageComponent', () => {
       expect(exportedReport()).toEqual(CONFIG);
     });
 
-    it('displayedConfig_anotherPageOfTheSameRun_keepsTheConfig', async () => {
-      // GIVEN
-      await render(true);
-      component.onConfigSubmitted(CONFIG);
-      service.run.value.set(RESPONSE);
-
-      // WHEN
-      component.onPageRequested(1);
-      service.run.value.set({ ...RESPONSE, page: 1 });
-      fixture.detectChanges();
-
-      // THEN
-      expect(exportedReport()).toEqual(CONFIG);
-    });
-
     it('displayedConfig_newRunWithTheOtherConfig_followsTheNewOne', async () => {
       // GIVEN
       await render(true);
@@ -585,34 +570,6 @@ describe('ReportBuilderPageComponent', () => {
       page: 0,
       size: 20,
     });
-  });
-
-  it('onPageRequested_afterARun_keepsTheConfigAndChangesThePage', async () => {
-    // GIVEN
-    await render(true);
-    component.onConfigSubmitted(CONFIG);
-
-    // WHEN
-    component.onPageRequested(3);
-
-    // THEN
-    expect(service.runRequestFn?.()).toEqual({
-      templateId: null,
-      config: CONFIG,
-      page: 3,
-      size: 20,
-    });
-  });
-
-  it('onPageRequested_beforeAnyRun_runsNothing', async () => {
-    // GIVEN
-    await render(true);
-
-    // WHEN
-    component.onPageRequested(1);
-
-    // THEN
-    expect(service.runRequestFn?.()).toBeUndefined();
   });
 
   it('render_runResult_showsTheResults', async () => {
@@ -1348,7 +1305,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 100 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
@@ -1375,24 +1332,30 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(element().querySelector('app-report-results')).toBeNull();
   });
 
-  it('onPageRequested_realHttp_keepsTheDefinitionAndAsksTheNextPage', async () => {
-    // GIVEN: a run with more than one page
+  it('run_realHttp_aReportOfSeveralBackendPages_asksTheRestAndPagesItHere', async () => {
+    // GIVEN: a report of 120 rows, which the backend sends 100 at a time
     await render();
     component.onConfigSubmitted(CONFIG);
     await settle();
-    http.expectOne(RUN_URL).flush({ ...RESPONSE, totalElements: 120 });
+    const rowsOf = (from: number, count: number): typeof RESPONSE.rows =>
+      Array.from({ length: count }, (_, index) => ({
+        dimensions: { WEEK: `2026-W${from + index}` },
+        values: { APPROVAL_RATE: from + index },
+      }));
+    const first = http.expectOne(RUN_URL);
+    expect(first.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 100 });
+    first.flush({ ...RESPONSE, rows: rowsOf(1, 100), size: 100, totalElements: 120 });
     await settle();
 
-    // WHEN
-    component.onPageRequested(1);
+    // WHEN the second backend page arrives
+    const second = http.expectOne(RUN_URL);
+    expect(second.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 100 });
+    second.flush({ ...RESPONSE, rows: rowsOf(101, 20), page: 1, size: 100, totalElements: 120 });
     await settle();
 
-    // THEN
-    const nextPage = http.expectOne(RUN_URL);
-    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 20 });
-    nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
-    await settle();
-    expect(text()).toContain('Mostrando 51–100 de 120 filas');
+    // THEN the table pages the whole report by itself: ten rows, under the table
+    expect(text()).toContain('Mostrando 1–10 de 120 filas');
+    expect(element().querySelector('generic-table')!.querySelectorAll('tbody tr').length).toBe(10);
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {
