@@ -26,7 +26,8 @@ export function goldenSetPreparedFor(
   return (
     items
       .filter(
-        item => item.state === 'PUBLISHED' && item.prepared_for_rubric_version_id === rubricVersionId,
+        item =>
+          item.state === 'PUBLISHED' && item.prepared_for_rubric_version_id === rubricVersionId,
       )
       .sort((a, b) => b.version - a.version)[0] ?? null
   );
@@ -37,7 +38,10 @@ export function goldenSetPreparedFor(
  * @param keys the dimension keys of the rubric, in the order of its criteria
  * @returns the cases as editable drafts, scored per criterion by position
  */
-export function casesFromGoldenSet(cases: readonly GoldenSetCase[], keys: readonly string[]): CaseDraft[] {
+export function casesFromGoldenSet(
+  cases: readonly GoldenSetCase[],
+  keys: readonly string[],
+): CaseDraft[] {
   return [...cases]
     .sort((a, b) => a.order - b.order)
     .map((item, index) => {

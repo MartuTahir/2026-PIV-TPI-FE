@@ -52,7 +52,11 @@ describe('base draft', () => {
         prepared_for_rubric_version_id: rubric,
       }) as GoldenSetVersion;
     const found = goldenSetPreparedFor(
-      [item('a', 1, 'PUBLISHED', 'p1'), item('b', 2, 'PUBLISHED', 'p1'), item('c', 3, 'DRAFT', 'p1')],
+      [
+        item('a', 1, 'PUBLISHED', 'p1'),
+        item('b', 2, 'PUBLISHED', 'p1'),
+        item('c', 3, 'DRAFT', 'p1'),
+      ],
       'p1',
     );
     expect(found?.id).toBe('b');
@@ -101,7 +105,10 @@ describe('AuthoringFlowStore (next version from a base)', () => {
   it.each([
     ['a level', () => store.updateLevel(0, 1, { behavior: 'Otra cosa' })],
     ['a case', () => store.updateCase(0, { ...store.draft()!.cases[0], scores: [80] })],
-    ['a criterion', () => store.editCriterion(0, 'description', 'Explica qué hace con sus palabras.')],
+    [
+      'a criterion',
+      () => store.editCriterion(0, 'description', 'Explica qué hace con sus palabras.'),
+    ],
   ])('stops being unchanged when %s changes', (_name, change) => {
     load();
     change();

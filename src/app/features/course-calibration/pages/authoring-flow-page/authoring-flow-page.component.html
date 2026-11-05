@@ -232,9 +232,7 @@
               }
               <generic-button
                 variant="primary"
-                [disabled]="
-                  problemTexts().length > 0 || confirming() || store.unchangedFromBase()
-                "
+                [disabled]="problemTexts().length > 0 || confirming() || store.unchangedFromBase()"
                 (click)="start()"
               >
                 {{
