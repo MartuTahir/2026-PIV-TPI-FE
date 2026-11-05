@@ -288,7 +288,7 @@ export class NewCasesPageComponent {
     const keys = (this.rubric()?.dimensions ?? []).map(item => item.key);
     this.cases.set(
       bundle.golden_cases.map(item => ({
-        hint: item.level_hint ?? 'MEDIUM',
+        hint: item.level_hint ?? null,
         messages: item.transcript.map(message => ({ role: message.role, text: message.content })),
         scores: keys.map(key => item.reference_scores?.[key] ?? null),
         justifications: keys.map(key => item.score_justifications?.[key] ?? ''),
@@ -329,7 +329,7 @@ export class NewCasesPageComponent {
     // The scores go under the rubric's own keys, the ones the cases are prepared for.
     const keys = (rubric.dimensions ?? []).map(item => item.key);
     const goldenCases: RubricBundle['golden_cases'] = this.cases().map(item => ({
-      level_hint: item.hint,
+      ...(item.hint ? { level_hint: item.hint } : {}),
       transcript: item.messages.map(message => ({ role: message.role, content: message.text })),
       reference_scores: Object.fromEntries(keys.map((key, i) => [key, item.scores[i] ?? 0])),
       score_justifications: Object.fromEntries(

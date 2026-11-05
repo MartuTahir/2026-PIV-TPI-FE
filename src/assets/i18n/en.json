@@ -36218,6 +36218,10 @@
       "summaryHint": "Tap a cell",
       "caseColumn": "Case",
       "caseNumber": "Case {{ n }}",
+      "levelLabel": "Case level",
+      "levelPlaceholder": "Choose the level",
+      "levelNone": "No level",
+      "levelMissing": "Choose which level this case is: low, medium or high.",
       "missing": "missing",
       "cellLabel": "Case {{ n }}, {{ criterion }}: {{ score }}",
       "cellMissingLabel": "Case {{ n }}, {{ criterion }}: the score is missing",
@@ -36258,6 +36262,7 @@
       "rolesMissing": "it needs a message from the student and one from the tutor",
       "emptyMessage": "a message is empty",
       "missingScore": "the score is missing",
+      "missingLevel": "the case level is not chosen",
       "required": {
         "behavior": "what the student does is missing",
         "example": "the example is missing",

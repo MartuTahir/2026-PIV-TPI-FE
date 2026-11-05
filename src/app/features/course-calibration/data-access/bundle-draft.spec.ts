@@ -4,6 +4,7 @@ import { Criterion } from './authoring-criteria';
 import {
   addMessage,
   BundleDraft,
+  blankDraft,
   bundleFromDraft,
   CaseDraft,
   caseProblemCount,
@@ -84,6 +85,35 @@ describe('bundle and draft', () => {
     expect(draftFromBundle(bundle, criteria)).toEqual(draft());
   });
 
+  it('keeps the level the bundle brings and leaves the case without one otherwise', () => {
+    const bundle: RubricBundle = {
+      schema_version: 1,
+      dimensions: [],
+      golden_cases: [
+        { level_hint: 'HIGH', transcript: [], reference_scores: {}, score_justifications: {} },
+        { transcript: [], reference_scores: {}, score_justifications: {} },
+        { transcript: [], reference_scores: {}, score_justifications: {} },
+      ],
+    };
+    expect(draftFromBundle(bundle, criteria).cases.map(item => item.hint)).toEqual([
+      'HIGH',
+      null,
+      null,
+    ]);
+  });
+
+  it('starts a blank draft with no level chosen in any case', () => {
+    expect(blankDraft(2, 3).cases.map(item => item.hint)).toEqual([null, null, null]);
+  });
+
+  it('does not send a level for a case that has none', () => {
+    const value = draft();
+    value.cases[0] = caseOf({ hint: null });
+    const [first, second] = bundleFromDraft(criteria, value).golden_cases;
+    expect('level_hint' in first).toBe(false);
+    expect(second.level_hint).toBe('MEDIUM');
+  });
+
   it('leaves blanks for what the bundle does not bring', () => {
     const bundle: RubricBundle = {
       schema_version: 1,
@@ -95,7 +125,7 @@ describe('bundle and draft', () => {
     const result = draftFromBundle(bundle, criteria);
     expect(result.dimensions[1].levels[2]).toEqual({ behavior: '', example: '', score: 0 });
     expect(result.cases[0]).toEqual({
-      hint: 'LOW',
+      hint: null,
       messages: [],
       scores: [50, null],
       justifications: ['', ''],
@@ -123,6 +153,16 @@ describe('draft problems', () => {
     ]);
     expect(problems[0].where.params).toEqual({ criterion: 'Corrección técnica', level: 'medium' });
     expect(caseProblemCount(value.cases[2])).toBe(3);
+  });
+
+  it('blocks the draft while a case has no level chosen', () => {
+    const value = draft();
+    value.cases[1] = caseOf({ hint: null });
+    const problems = draftProblems(criteria, value);
+    expect(problems.map(item => [item.step, item.index, item.what.key])).toEqual([
+      ['cases', 1, 'calibrationFlow.problems.missingLevel'],
+    ]);
+    expect(caseProblemCount(value.cases[1])).toBe(1);
   });
 
   it('asks for both roles in the conversation', () => {
