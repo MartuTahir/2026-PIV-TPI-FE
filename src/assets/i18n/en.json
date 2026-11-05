@@ -945,17 +945,6 @@
       "used": "Attempts used: {{ count }}.",
       "left": "Attempts left: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "This is the attempt that counts",
-      "another": "Another attempt counts for this node",
-      "score": "Counted score: {{ score }}.",
-      "open": "Open the attempt that counts",
-      "rules": {
-        "BEST": "Your best attempt counts.",
-        "LAST": "Your latest closed attempt counts.",
-        "FIRST_PASSED": "Your first passed attempt counts."
-      }
-    },
     "technical": {
       "title": "Technical feedback",
       "scope": "What the automatic grader measured on your code. It is independent from the academic score.",
@@ -20543,7 +20532,7 @@
         "mandatory": "Mandatory",
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
-        "previousAttempts": "Previous attempts ({{ count }})",
+        "previousAttempts": "Other attempts ({{ count }})",
         "delivery": "View submission",
         "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",

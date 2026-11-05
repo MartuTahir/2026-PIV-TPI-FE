@@ -122,7 +122,6 @@ import {
 } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
-import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -257,7 +256,6 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
-    CountedAttemptCardComponent,
     ResultBreakdownComponent,
     ResultSummaryComponent,
     FindingsListComponent,
@@ -1573,6 +1571,13 @@ export class PracticalReviewPageComponent {
   /** Score after the retry penalty; unavailable (null) when the history does not have it. */
   readonly attemptScore = computed(() => this.entry()?.effectiveScore ?? null);
   readonly originalScore = computed(() => this.entry()?.score ?? this.current()?.score ?? null);
+  readonly penaltyOriginalScore = computed(() => {
+    const effective = this.attemptScore();
+    const original = this.originalScore();
+    return effective !== null && original !== null && effective !== original
+      ? this.regional.number(original, '1.0-2')
+      : null;
+  });
   readonly countedScore = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,
   );

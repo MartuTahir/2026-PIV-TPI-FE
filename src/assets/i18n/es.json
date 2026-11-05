@@ -945,17 +945,6 @@
       "used": "Intentos usados: {{ count }}.",
       "left": "Intentos restantes: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "Este es el intento que cuenta",
-      "another": "Para este nodo cuenta otro intento",
-      "score": "Nota que cuenta: {{ score }}.",
-      "open": "Ver el intento que cuenta",
-      "rules": {
-        "BEST": "Cuenta tu mejor intento.",
-        "LAST": "Cuenta tu último intento cerrado.",
-        "FIRST_PASSED": "Cuenta tu primer intento aprobado."
-      }
-    },
     "technical": {
       "title": "Feedback técnico",
       "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
@@ -20543,7 +20532,7 @@
         },
         "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
-        "previousAttempts": "Intentos anteriores ({{ count }})",
+        "previousAttempts": "Otros intentos ({{ count }})",
         "delivery": "Ver entrega",
         "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
