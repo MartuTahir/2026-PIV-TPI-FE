@@ -78,6 +78,15 @@ const isSearch = (request: HttpRequest<unknown>): boolean =>
 const isRequestQueue = (request: HttpRequest<unknown>): boolean =>
   request.url === '/api/users/whitelist/requests/paged';
 
+/** One-page answer of the paged review queue, as the page walks it. */
+const requestQueuePage = (content: unknown[]): object => ({
+  content,
+  page: 0,
+  size: 20,
+  totalElements: content.length,
+  totalPages: 1,
+});
+
 const normalize = (text: string | null | undefined): string =>
   (text ?? '').replace(/\s+/g, ' ').trim();
 
@@ -135,7 +144,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
-    http.expectOne(API.whitelistRequests).flush([pendingRequest]);
+    http.expectOne(isRequestQueue).flush(requestQueuePage([pendingRequest]));
     fixture.detectChanges();
     // Only the search debounce runs on timers here; everything else stays real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -654,7 +663,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     expect(pagerButton('Página anterior')!.disabled).toBe(true);
     expect(compiled.querySelector('tbody tr')?.textContent).toContain(pendingRequest.email);
-    http.expectNone(API.whitelistRequests);
+    http.expectNone(isRequestQueue);
     show('Finalizadas');
     expect(compiled.textContent).toContain('Aprobada');
   });
@@ -1094,13 +1103,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   function load(rows: WhitelistRequest[]): void {
-    http.expectOne(isRequestQueue).flush({
-      content: rows,
-      page: 0,
-      size: 20,
-      totalElements: rows.length,
-      totalPages: 1,
-    });
+    http.expectOne(isRequestQueue).flush(requestQueuePage(rows));
     fixture.detectChanges();
   }
 
@@ -1397,16 +1400,18 @@ describe('WhitelistAdminPageComponent in English', () => {
     }).compileComponents();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
-    http.expectOne(API.whitelistRequests).flush([
-      {
-        id: 'request-1',
-        email: 'requested@example.com',
-        status: 'PENDING',
-        reason: 'Course invitation',
-        createdAt: '2026-09-30T15:45:00Z',
-      },
-      { id: 'request-2', email: 'done@example.com', status: 'APPROVED' },
-    ]);
+    http.expectOne(isRequestQueue).flush(
+      requestQueuePage([
+        {
+          id: 'request-1',
+          email: 'requested@example.com',
+          status: 'PENDING',
+          reason: 'Course invitation',
+          createdAt: '2026-09-30T15:45:00Z',
+        },
+        { id: 'request-2', email: 'done@example.com', status: 'APPROVED' },
+      ]),
+    );
     http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
     fixture.detectChanges();
     const text = normalize((fixture.nativeElement as HTMLElement).textContent);
@@ -1432,12 +1437,14 @@ describe('WhitelistAdminPageComponent in English', () => {
     }).compileComponents();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
-    http.expectOne(API.whitelistRequests).flush(
-      Array.from({ length: 11 }, (_, index) => ({
-        id: `request-${index}`,
-        email: `requested-${index}@example.com`,
-        status: 'PENDING',
-      })),
+    http.expectOne(isRequestQueue).flush(
+      requestQueuePage(
+        Array.from({ length: 11 }, (_, index) => ({
+          id: `request-${index}`,
+          email: `requested-${index}@example.com`,
+          status: 'PENDING',
+        })),
+      ),
     );
     http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
     fixture.detectChanges();

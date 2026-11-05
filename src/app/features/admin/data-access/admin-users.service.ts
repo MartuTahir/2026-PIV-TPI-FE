@@ -39,11 +39,10 @@ export class AdminUsersService {
    * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
   listUsers(options: { quiet?: boolean } = {}): Observable<AdminUser[]> {
-    const context = new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false);
     return fetchAllPages(page =>
       this.http.get<UserDirectoryPage>(API.users, {
         params: { page, size: MAX_DIRECTORY_PAGE_SIZE },
-        context,
+        context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
       }),
     );
   }
