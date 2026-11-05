@@ -21,6 +21,7 @@ import {
   GenericEmptyState,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -197,6 +198,7 @@ function isPendingInstallationConflict(error: unknown): boolean {
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     ParameterCreateDrawerComponent,

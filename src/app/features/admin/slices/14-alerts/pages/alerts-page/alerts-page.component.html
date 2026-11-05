@@ -1,10 +1,13 @@
 <section class="alerts-page" aria-labelledby="alerts-page-title">
   <header class="page-head">
-    <div class="title-row">
-      <generic-title id="alerts-page-title" [level]="1">
-        {{ 'admin.alerts.title' | t }}
-      </generic-title>
-      <app-help-hint [topic]="help.alertsAndThresholds" />
+    <div class="titles">
+      <div class="title-row">
+        <generic-title id="alerts-page-title" [level]="1">
+          {{ 'admin.alerts.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.alertsAndThresholds" />
+      </div>
+      <generic-subtitle>{{ 'admin.alerts.subtitle' | t }}</generic-subtitle>
     </div>
 
     <div class="header-actions">

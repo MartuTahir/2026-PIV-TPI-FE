@@ -10901,7 +10901,8 @@
       "removeDialog": {
         "title": "¿Eliminar esta alerta?",
         "message": "La alerta dejará de aparecer en las listas. Su registro se conserva. Si el indicador sigue fuera de rango, el monitoreo puede generar otra alerta."
-      }
+      },
+      "subtitle": "Alertas activas de la plataforma y los umbrales que las disparan."
     },
     "reportBuilder": {
       "rowsNoun": "filas",
@@ -10927,7 +10928,9 @@
         "exportTab": "Exportar archivos",
         "generatingStatus": "Generando el reporte.",
         "generatedStatus": "Reporte generado: {{ rows }} en total.",
-        "savedTemplate": "Plantilla «{{ name }}» guardada."
+        "savedTemplate": "Plantilla «{{ name }}» guardada.",
+        "subtitleBuilder": "Armá reportes con las métricas y los filtros que necesites.",
+        "subtitleExport": "Descargá los reportes ya generados."
       },
       "results": {
         "label": "Resultado del reporte",
@@ -11284,7 +11287,8 @@
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
           "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
         }
-      }
+      },
+      "subtitle": "Qué tan conformes están los alumnos con sus cursos, según las encuestas."
     },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
@@ -13081,7 +13085,8 @@
             "name": "Parámetro",
             "value": "Valor vigente",
             "actions": "Acciones"
-          }
+          },
+          "subtitle": "Parámetros globales que definen cómo se comporta la plataforma."
         },
         "create": {
           "button": "Crear parámetro",
@@ -13573,7 +13578,8 @@
           "exportPartialTitle": "Exportación parcial",
           "exportErrorTitle": "No se pudo exportar la auditoría",
           "noun": "registros",
-          "navLabel": "Paginación de la auditoría"
+          "navLabel": "Paginación de la auditoría",
+          "subtitle": "Registro de los cambios de configuración y las acciones administrativas."
         },
         "platformScope": {
           "title": "La auditoría se consulta dentro de una organización",
@@ -15166,12 +15172,13 @@
           "failed": "No pudimos completar la vinculación. Intentá de nuevo."
         }
       },
-      "createConfigButton": "Crear configuración"
+      "createConfigButton": "Crear configuración",
+      "subtitle": "Ajustes globales de la plataforma y su valor vigente."
     },
     "goldenSetCases": {
       "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",
       "title": "Casos de prueba",
-      "subtitle": "Los casos con los que se calibra el evaluador de la plataforma: conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales. Cada curso puede copiar una versión publicada como base.",
+      "subtitle": "Casos de ejemplo con los que se calibra el evaluador de IA; cada curso puede copiar una versión publicada.",
       "rule": "Se publica con 3 a 5 casos, todos con sus cinco notas. Una versión publicada no se edita: para cambiarla, sacá la siguiente.",
       "noun": "golden sets",
       "loading": "Cargando el golden set institucional…",
@@ -36062,7 +36069,7 @@
     },
     "hub": {
       "title": "Calibración",
-      "intro": "Calibrar es probar al evaluador de IA con conversaciones de ejemplo para ver si pone las notas que pondrías vos.",
+      "intro": "Probá al evaluador de IA con conversaciones de ejemplo para ver si pone las notas que pondrías vos.",
       "current": "Calibración actual:",
       "currentUnnamed": "una rúbrica que ya no figura en el curso",
       "currentUnknown": "no se pudo consultar.",

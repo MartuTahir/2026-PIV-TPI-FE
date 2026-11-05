@@ -10901,7 +10901,8 @@
       "removeDialog": {
         "title": "Delete this alert?",
         "message": "The alert will be removed from the lists. Its record is preserved. If the indicator remains out of range, monitoring may generate another alert."
-      }
+      },
+      "subtitle": "Active platform alerts and the thresholds that trigger them."
     },
     "reportBuilder": {
       "rowsNoun": "rows",
@@ -10927,7 +10928,9 @@
         "exportTab": "Export files",
         "generatingStatus": "Generating the report.",
         "generatedStatus": "Report generated: {{ rows }} in total.",
-        "savedTemplate": "Template “{{ name }}” saved."
+        "savedTemplate": "Template “{{ name }}” saved.",
+        "subtitleBuilder": "Build reports with the metrics and filters you need.",
+        "subtitleExport": "Download the reports you have already generated."
       },
       "results": {
         "label": "Report result",
@@ -11284,7 +11287,8 @@
           "step1": "It shows how many answers each score received, from 1 to 5 stars.",
           "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden."
         }
-      }
+      },
+      "subtitle": "How satisfied students are with their courses, based on surveys."
     },
     "courseCatalog": {
       "unnamed": "Unnamed course",
@@ -13081,7 +13085,8 @@
             "name": "Parameter",
             "value": "Current value",
             "actions": "Actions"
-          }
+          },
+          "subtitle": "Global parameters that define how the platform behaves."
         },
         "create": {
           "button": "Create parameter",
@@ -13573,7 +13578,8 @@
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
           "noun": "records",
-          "navLabel": "Audit pagination"
+          "navLabel": "Audit pagination",
+          "subtitle": "Record of configuration changes and administrative actions."
         },
         "platformScope": {
           "title": "The audit is read inside an organization",
@@ -15166,12 +15172,13 @@
           "failed": "We couldn't complete the connection. Try again."
         }
       },
-      "createConfigButton": "Create configuration"
+      "createConfigButton": "Create configuration",
+      "subtitle": "Global platform settings and their current value."
     },
     "goldenSetCases": {
       "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
       "title": "Test cases",
-      "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
+      "subtitle": "Sample cases used to calibrate the AI evaluator; each course can copy a published version.",
       "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
       "noun": "golden sets",
       "loading": "Loading the institutional golden set…",
@@ -36062,7 +36069,7 @@
     },
     "hub": {
       "title": "Calibration",
-      "intro": "Calibrating means testing the AI evaluator with sample conversations to see whether it gives the scores you would give.",
+      "intro": "Test the AI evaluator with sample conversations to see whether it grades the way you would.",
       "current": "Current calibration:",
       "currentUnnamed": "a rubric no longer listed in the course",
       "currentUnknown": "could not be checked.",

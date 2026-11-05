@@ -103,3 +103,9 @@
   display: block;
   margin-top: var(--space-4);
 }
+
+.titles {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}

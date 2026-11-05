@@ -1,17 +1,27 @@
 <section class="report-builder-page">
-  <div class="title-row">
-    <generic-title [level]="1">
+  <div class="titles">
+    <div class="title-row">
+      <generic-title [level]="1">
+        {{
+          (activeView() === 'export'
+            ? 'admin.reportBuilder.page.titleExport'
+            : 'admin.reportBuilder.page.titleBuilder'
+          ) | t
+        }}
+      </generic-title>
+      <!-- The help explains the builder; the export tab has its own heading and no help yet. -->
+      @if (activeView() === 'builder') {
+        <app-help-hint [topic]="help.reportBuilder" />
+      }
+    </div>
+    <generic-subtitle>
       {{
         (activeView() === 'export'
-          ? 'admin.reportBuilder.page.titleExport'
-          : 'admin.reportBuilder.page.titleBuilder'
+          ? 'admin.reportBuilder.page.subtitleExport'
+          : 'admin.reportBuilder.page.subtitleBuilder'
         ) | t
       }}
-    </generic-title>
-    <!-- The help explains the builder; the export tab has its own heading and no help yet. -->
-    @if (activeView() === 'builder') {
-      <app-help-hint [topic]="help.reportBuilder" />
-    }
+    </generic-subtitle>
   </div>
 
   @if (canExportReports) {

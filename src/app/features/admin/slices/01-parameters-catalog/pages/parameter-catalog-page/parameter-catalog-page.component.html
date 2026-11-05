@@ -1,8 +1,11 @@
 <section class="parameter-catalog">
-  <header class="title-row">
-    <generic-title [level]="1">{{ pageTitle() }}</generic-title>
-    <app-help-hint [topic]="currentHelpTopic()" />
-  </header>
+  <div class="titles">
+    <header class="title-row">
+      <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+      <app-help-hint [topic]="currentHelpTopic()" />
+    </header>
+    <generic-subtitle>{{ 'admin.backoffice.parameters.catalog.subtitle' | t }}</generic-subtitle>
+  </div>
 
   <generic-tabs
     idPrefix="parameters-tabs"

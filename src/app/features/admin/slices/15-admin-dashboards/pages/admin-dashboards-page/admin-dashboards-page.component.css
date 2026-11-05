@@ -16,12 +16,6 @@
   min-width: 0;
 }
 
-.dashboards-subtitle {
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
-}
-
 .filters-toolbar {
   display: flex;
   align-items: flex-start;
