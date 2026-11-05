@@ -1,10 +1,7 @@
 <div class="table-container">
   @if (participants().length === 0) {
     <generic-empty-state [title]="emptyTitle() | t" [description]="emptyDescription() | t" />
-  }
-
-  <!-- Kept mounted while empty: the sort the headers show survives a search with no matches. -->
-  <div class="table-region" [class.is-hidden]="participants().length === 0">
+  } @else {
     <generic-table
       [caption]="'courses.participantsTable.aria' | t"
       [emptyMessage]="emptyTitle() | t"
@@ -14,7 +11,6 @@
       [searchable]="false"
       [pageSize]="tablePageSize()"
       [selectedRowKey]="activeEditId()"
-      (sortChange)="onTableSort($event)"
     >
       <ng-template genericTableCell="name" let-row>
         @if (participantOf(row); as participant) {
@@ -128,26 +124,26 @@
         }
       </ng-template>
     </generic-table>
-  </div>
 
-  @if (participants().length > 0 && totalPages() > 1) {
-    <div class="table-pagination">
-      <generic-pagination
-        appAnnouncePagination
-        [page]="page()"
-        [pageSize]="pageSize()"
-        [pageSizeOptions]="[]"
-        [total]="total()"
-        (pageChange)="onPageChange($event)"
-        [noun]="'courses.participantsTable.paginationNoun' | t"
-        [showingLabel]="'common.pagination.showing' | t"
-        [ofLabel]="'common.pagination.of' | t"
-        [pageSizeLabel]="'common.pagination.pageSize' | t"
-        [navLabel]="'common.pagination.nav' | t"
-        [previousLabel]="'common.pagination.previous' | t"
-        [nextLabel]="'common.pagination.next' | t"
-        [pageLabel]="'common.pagination.page' | t"
-      />
-    </div>
+    @if (totalPages() > 1) {
+      <div class="table-pagination">
+        <generic-pagination
+          appAnnouncePagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          (pageChange)="onPageChange($event)"
+          [noun]="'courses.participantsTable.paginationNoun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
+      </div>
+    }
   }
 </div>

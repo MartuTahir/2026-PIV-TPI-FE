@@ -11,6 +11,7 @@ import {
   GenericEmptyState,
   GenericModal,
   GenericSearchField,
+  GenericSelect,
   GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
@@ -731,21 +732,17 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.upload.manualSuccess()).toBe('');
   });
 
-  it('offers role, group and status selects with translated options, and no sort select', () => {
+  it('offers sort, role, group and status selects with translated options', () => {
     // The selects live in the filters panel, rendered in an overlay only while it is open.
     expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(0);
 
     component.filtersOpen.set(true);
     fixture.detectChanges();
 
-    // The column headers of the table are the only sort control.
-    const labels = Array.from(
-      document.body.querySelectorAll<HTMLLabelElement>('.filters-panel generic-select label'),
-    ).map(label => label.textContent?.trim());
-    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(3);
-    expect(labels).not.toContain('Ordenar por');
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(4);
     expect(component.roleFilterOptions()[0].label).toBe('Todos los roles');
     expect(component.groupFilterOptions().map(option => option.value)).toContain('UNASSIGNED');
+    expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
   });
 
   it('selects role and group from filter menu and clears them', () => {
@@ -770,30 +767,64 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants().length).toBe(2);
   });
 
-  it('sorts participants by last connection date from the column header', () => {
+  it('sorts participants by last connection date', () => {
     // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
-    component.onSortChange({ key: 'lastConnection', dir: 'desc' });
+    component.sortBy.set('NEWEST_CONNECTION');
     fixture.detectChanges();
     let sorted = component.filteredParticipants();
     expect(sorted[0].fullName).toBe('Román Riquelme');
 
-    component.onSortChange({ key: 'lastConnection', dir: 'asc' });
+    component.sortBy.set('OLDEST_CONNECTION');
     fixture.detectChanges();
     sorted = component.filteredParticipants();
     expect(sorted[0].fullName).toBe('Mario Santos');
   });
 
-  it('resets the page on a header sort and keeps the sort when the filters are cleared', () => {
+  it('applies the picked sort option and resets the page', () => {
     component.page.set(2);
-    component.onSortChange({ key: 'name', dir: 'desc' });
+    component.selectSort('NEWEST_CONNECTION');
+    expect(component.sortBy()).toBe('NEWEST_CONNECTION');
     expect(component.page()).toBe(0);
 
-    // The sort is shown by the column headers, not by the filters panel: clearing keeps it.
-    component.selectRole('PROFESSOR');
+    component.selectSort('anything-else');
+    expect(component.sortBy()).toBe('DEFAULT');
+  });
+
+  it('orders the table rows by the sort select, the only sort control, and clears it', () => {
+    const rowNames = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll(
+          'app-cohort-participants-table generic-table tbody tr .user-fullname',
+        ),
+      ).map(name => name.textContent?.trim() ?? '');
+
+    // The table headers do not sort.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-cohort-participants-table thead th button',
+      ).length,
+    ).toBe(0);
+
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+    const sortSelect = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .find(select => (select.componentInstance as GenericSelect).label() === 'Ordenar por');
+    expect(sortSelect).toBeDefined();
+
+    sortSelect!.triggerEventHandler('valueChange', 'NEWEST_CONNECTION');
+    fixture.detectChanges();
+    expect(rowNames()).toEqual(['Román Riquelme', 'Mario Santos']);
+
+    sortSelect!.triggerEventHandler('valueChange', 'OLDEST_CONNECTION');
+    fixture.detectChanges();
+    expect(rowNames()).toEqual(['Mario Santos', 'Román Riquelme']);
+
+    // "Limpiar filtros" also resets the sort to its default.
     component.clearAllFilters();
-    expect(component.roleFilter()).toBe('');
-    expect(component.sortKey()).toBe('name');
-    expect(component.sortDir()).toBe('desc');
+    expect(component.sortBy()).toBe('DEFAULT');
+    expect(component.sortKey()).toBeNull();
+    expect(component.sortDir()).toBe('asc');
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {

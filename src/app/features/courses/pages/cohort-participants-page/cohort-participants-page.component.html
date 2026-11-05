@@ -105,6 +105,13 @@
               [value]="statusFilter()"
               (valueChange)="selectStatus($event)"
             />
+            <!-- The only sort control: the table headers do not sort. -->
+            <generic-select
+              [label]="'courses.participants.sortBy' | t"
+              [options]="sortSelectOptions()"
+              [value]="sortBy()"
+              (valueChange)="selectSort($event)"
+            />
             <!-- Each filter applies as soon as it changes; "Listo" only closes the panel. -->
             <div class="filters-actions">
               <generic-button
@@ -190,8 +197,6 @@
           [pageSize]="pageSize()"
           [totalPages]="totalPages()"
           [total]="totalElements()"
-          [sortKey]="sortKey()"
-          [sortDir]="sortDir()"
           [canEdit]="canWrite()"
           [showProgress]="effectiveCohortId() !== ''"
           [emptyTitle]="
@@ -204,7 +209,6 @@
               ? 'courses.participants.noMatchesDescription'
               : 'courses.participants.emptyDescription'
           "
-          (sortChange)="onSortChange($event)"
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"
           (toggleGroup)="onToggleParticipantGroup($event)"

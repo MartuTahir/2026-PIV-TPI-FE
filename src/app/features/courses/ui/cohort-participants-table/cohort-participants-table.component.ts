@@ -49,19 +49,11 @@ export type ParticipantSortKey = 'name' | 'email' | 'role' | 'group' | 'status' 
 /** Sort direction. */
 export type ParticipantSortDir = 'asc' | 'desc';
 
-/** Columns the header can sort by; the page sorts the whole roster by them. */
-const SORTABLE_COLUMNS: readonly ParticipantSortKey[] = [
-  'name',
-  'role',
-  'group',
-  'status',
-  'lastConnection',
-];
-
 /**
  * Presentational table displaying cohort participants (students, professors and gestors), built
- * on `GenericTable`. The page filters, sorts and slices the whole roster; this table shows one page
- * of it, the column headers are the only sort control and `GenericPagination` moves between pages.
+ * on `GenericTable`. The page filters, sorts (its "Ordenar por" select is the only sort control)
+ * and slices the whole roster; this table shows one page of it, in the order it comes, and
+ * `GenericPagination` moves between pages. The headers do not sort: they would only see one page.
  */
 @Component({
   selector: 'app-cohort-participants-table',
@@ -129,15 +121,6 @@ export class CohortParticipantsTableComponent {
   /** i18n key of the empty state description when no participants match. */
   readonly emptyDescription = input<string>('courses.participants.emptyDescription');
 
-  /** Active column sort key. */
-  readonly sortKey = input<ParticipantSortKey | null>(null);
-
-  /** Active column sort direction ('asc' | 'desc'). */
-  readonly sortDir = input<ParticipantSortDir>('asc');
-
-  /** Emitted when a sortable column header is clicked. */
-  readonly sortChange = output<{ key: ParticipantSortKey; dir: ParticipantSortDir }>();
-
   /** Emitted when the user asks to open the progress of a student. */
   readonly viewProgress = output<CohortParticipant>();
 
@@ -197,12 +180,11 @@ export class CohortParticipantsTableComponent {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`courses.participantsTable.${key}`);
     const columns: GenericTableColumn[] = [
-      { key: 'name', header: header('name'), sortable: true, width: '32%', minWidth: '16rem' },
+      { key: 'name', header: header('name'), width: '32%', minWidth: '16rem' },
       // Fixed width: the longest role ("Profesor de solo lectura") fits whole in its select.
       {
         key: 'role',
         header: header('role'),
-        sortable: true,
         width: '15rem',
         minWidth: '15rem',
         priority: 'secondary',
@@ -210,16 +192,14 @@ export class CohortParticipantsTableComponent {
       {
         key: 'group',
         header: header('group'),
-        sortable: true,
         width: '18%',
         minWidth: '10rem',
         priority: 'secondary',
       },
-      { key: 'status', header: header('status'), sortable: true, width: '15%', minWidth: '8rem' },
+      { key: 'status', header: header('status'), width: '15%', minWidth: '8rem' },
       {
         key: 'lastConnection',
         header: header('lastConnection'),
-        sortable: true,
         width: '20%',
         minWidth: '9rem',
         priority: 'secondary',
@@ -237,23 +217,12 @@ export class CohortParticipantsTableComponent {
   );
 
   /**
-   * Rows of the table, in the order the page sorted them. `GenericTable` re-sorts the rows it gets
-   * by the clicked column, and it has no controlled sort (TODO(ui-kit#K2)), so every sortable
-   * column carries the position of the row in the page's order (negated when descending): the
-   * kit's own sort then leaves that order as it is, and the page keeps its comparators (missing
-   * dates and groups last, roles by rank) across the whole roster.
+   * Rows of the table, in the order the page sorted them. Each one only carries the participant id:
+   * every column renders from its cell template, which finds the participant by that id.
    */
-  readonly rows = computed<GenericTableRow[]>(() => {
-    const descending = this.sortDir() === 'desc';
-    return this.participants().map((participant, index) => {
-      const position = descending ? -index : index;
-      const row: GenericTableRow = { id: participant.id, actions: null };
-      for (const key of SORTABLE_COLUMNS) {
-        row[key] = position;
-      }
-      return row;
-    });
-  });
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.participants().map(participant => ({ id: participant.id })),
+  );
 
   /** One page of rows: the kit never paginates them; `GenericPagination` does it below. */
   readonly tablePageSize = computed<number>(() => Math.max(1, this.participants().length));
@@ -273,14 +242,6 @@ export class CohortParticipantsTableComponent {
       { value: participant.role, label: this.getRoleLabel(participant.role), disabled: true },
       ...options,
     ];
-  }
-
-  /** The kit emitted a header sort; the page sorts the whole roster by it. */
-  onTableSort(event: { key: string; direction: 'asc' | 'desc' }): void {
-    if (!(SORTABLE_COLUMNS as readonly string[]).includes(event.key)) {
-      return;
-    }
-    this.sortChange.emit({ key: event.key as ParticipantSortKey, dir: event.direction });
   }
 
   getDisplayName(participant: CohortParticipant): string {

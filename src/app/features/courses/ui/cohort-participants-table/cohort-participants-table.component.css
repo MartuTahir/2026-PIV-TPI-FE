@@ -8,10 +8,6 @@
   gap: var(--space-4);
 }
 
-.table-region.is-hidden {
-  display: none;
-}
-
 .name-cell {
   display: block;
   min-width: 0;

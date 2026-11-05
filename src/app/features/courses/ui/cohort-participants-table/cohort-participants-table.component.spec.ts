@@ -87,11 +87,6 @@ describe('CohortParticipantsTableComponent', () => {
     return bodyRows().map(row => row.querySelector('.user-fullname')?.textContent?.trim() ?? '');
   }
 
-  /** Sort button of a column header of the kit table. */
-  function sortButton(key: string): HTMLButtonElement | null {
-    return element.querySelector<HTMLButtonElement>(`thead th[data-col="${key}"] button`);
-  }
-
   /** Picks "Editar participante" in the row menu of the given row, as a user would. */
   function editRow(index: number): void {
     rowActions()[index].onSelect({ id: 'edit', label: '' });
@@ -104,8 +99,7 @@ describe('CohortParticipantsTableComponent', () => {
 
     const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
     expect(emptyState).not.toBeNull();
-    // The kit table stays mounted (so its sort survives) but hidden, and there is no pager.
-    expect(element.querySelector('.table-region')?.classList.contains('is-hidden')).toBe(true);
+    expect(element.querySelector('generic-table')).toBeNull();
     expect(element.querySelector('generic-pagination')).toBeNull();
   });
 
@@ -117,7 +111,6 @@ describe('CohortParticipantsTableComponent', () => {
     expect(emptyState).toBeNull();
 
     expect(fixture.debugElement.query(By.directive(GenericTable))).not.toBeNull();
-    expect(element.querySelector('.table-region')?.classList.contains('is-hidden')).toBe(false);
     expect(bodyRows().length).toBe(3);
     // The kit names the table with its caption.
     expect(element.querySelector('generic-table caption')?.textContent?.trim()).toBe(
@@ -141,11 +134,12 @@ describe('CohortParticipantsTableComponent', () => {
       'Última actividad',
       'Acciones',
     ]);
-    // Every data column sorts from its header; the actions column does not.
-    for (const key of ['name', 'role', 'group', 'status', 'lastConnection']) {
-      expect(sortButton(key)).not.toBeNull();
-    }
-    expect(sortButton('actions')).toBeNull();
+    // The headers do not sort: the page's "Ordenar por" select is the only sort control.
+    expect(element.querySelectorAll('thead th button').length).toBe(0);
+    expect(element.querySelectorAll('thead th[aria-sort]').length).toBe(0);
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    expect(table.columns().some(column => column.sortable)).toBe(false);
 
     const tableText = element.querySelector('table')?.textContent ?? '';
     expect(tableText).not.toContain('Legajo');
@@ -439,53 +433,15 @@ describe('CohortParticipantsTableComponent', () => {
     expect(component.activeEditId()).toBeNull();
   });
 
-  it('emits sortChange from the kit column headers and marks the sorted column', () => {
+  it('shows the rows in the order the page sorted them', () => {
+    // A plain sort by name would put Bianchi first: the table keeps the page's order.
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.detectChanges();
+    expect(rowNames()).toEqual(['Martín Palermo', 'Juan Riquelme', 'Carlos Bianchi']);
 
-    const sortEvents: { key: string; dir: string }[] = [];
-    component.sortChange.subscribe(e => sortEvents.push(e));
-
-    sortButton('name')?.click();
-    fixture.detectChanges();
-    expect(sortEvents).toEqual([{ key: 'name', dir: 'asc' }]);
-    expect(element.querySelector('thead th[data-col="name"]')?.getAttribute('aria-sort')).toBe(
-      'ascending',
-    );
-
-    // Clicking name again toggles to desc
-    sortButton('name')?.click();
-    fixture.detectChanges();
-    expect(sortEvents[1]).toEqual({ key: 'name', dir: 'desc' });
-    expect(element.querySelector('thead th[data-col="name"]')?.getAttribute('aria-sort')).toBe(
-      'descending',
-    );
-
-    // Clicking role switches to role asc
-    sortButton('role')?.click();
-    expect(sortEvents[2]).toEqual({ key: 'role', dir: 'asc' });
-  });
-
-  it('keeps the order the page sorted, whatever column the kit sorts by', () => {
-    // The page sorted these by last connection: a plain sort by name would put Bianchi first.
-    fixture.componentRef.setInput('participants', mockParticipants);
-    fixture.componentRef.setInput('sortKey', 'lastConnection');
-    fixture.componentRef.setInput('sortDir', 'asc');
-    fixture.detectChanges();
-    const pageOrder = ['Martín Palermo', 'Juan Riquelme', 'Carlos Bianchi'];
-    expect(rowNames()).toEqual(pageOrder);
-
-    sortButton('name')?.click();
-    fixture.componentRef.setInput('sortKey', 'name');
-    fixture.detectChanges();
-    expect(rowNames()).toEqual(pageOrder);
-
-    // Descending, the page hands the rows already reversed; the kit keeps them as they come.
-    sortButton('name')?.click();
-    fixture.componentRef.setInput('sortDir', 'desc');
     fixture.componentRef.setInput('participants', [...mockParticipants].reverse());
     fixture.detectChanges();
-    expect(rowNames()).toEqual([...pageOrder].reverse());
+    expect(rowNames()).toEqual(['Carlos Bianchi', 'Juan Riquelme', 'Martín Palermo']);
   });
 
   describe('progress of a student', () => {
