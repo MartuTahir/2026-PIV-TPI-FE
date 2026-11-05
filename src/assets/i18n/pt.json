@@ -15299,7 +15299,6 @@
       }
     },
     "institutionalCalibration": {
-      "relatedLinks": "Acessos relacionados",
       "evaluator": "Avaliador em uso:",
       "noEvaluator": "nenhum ainda",
       "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",
