@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import {
   DEFAULT_SECTION_SETTINGS,
   SectionContentFormat,
@@ -140,6 +141,8 @@ export interface TinyMceEditorConfig {
             <generic-input
               [label]="'courses.sectionForm.title' | t"
               [value]="title()"
+              [maxlength]="titleMaxLength"
+              [hint]="titleHint()"
               [error]="titleError()"
               [disabled]="saving()"
               (valueChange)="title.set($event)"
@@ -462,6 +465,8 @@ export class SectionSettingsEditorComponent {
     }
   }
   readonly isVisible = linkedSignal(() => this.section().isVisible);
+  readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
   readonly titleError = signal('');
   readonly descriptionError = signal('');
   readonly descriptionMaxLength = SECTION_DESCRIPTION_MAX_LENGTH;
@@ -679,6 +684,12 @@ export class SectionSettingsEditorComponent {
     const title = this.title().trim();
     if (!title) {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+      return null;
+    }
+    if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength }),
+      );
       return null;
     }
     this.titleError.set('');

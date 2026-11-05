@@ -583,7 +583,8 @@ export class ChatPanelDataService {
    * `GET /api/notifications/chat/directory?scope=all` (tpi-notifications, paginates up
    * to 50 per request, cached server-side with Redis).
    *
-   * Only PROFESSOR needs to load this on init: professors see admins to contact them.
+   * Only PROFESSOR loads this on init, to name and offer other professors. Admins have no chat,
+   * so they are left out of the staff a professor may contact.
    * ADMINs do not use this method — their directory search is driven by
    * AdminSupportService reactively when they type a query.
    * A forbidden or failed call stays empty silently, without the global toast.
@@ -602,7 +603,7 @@ export class ChatPanelDataService {
       .subscribe(page => {
         const people = (page.content ?? []).flatMap(person => {
           const staffRole = chatRole(person.role);
-          if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
+          if (staffRole !== 'PROFESSOR') return [];
           const name =
             person.fullName?.trim() ??
             `${person.firstNames ?? ''} ${person.lastNames ?? ''}`.trim();

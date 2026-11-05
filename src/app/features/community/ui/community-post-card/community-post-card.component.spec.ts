@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
+import es from '../../../../../assets/i18n/es.json';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FeedCard } from '../../data-access/feed-view';
@@ -99,6 +100,75 @@ describe('CommunityPostCardComponent', () => {
 
     expect(host.querySelectorAll('generic-badge')).toHaveLength(1);
     expect(text(host, 'generic-badge')).toBe(key);
+  });
+
+  describe('challenge resolution', () => {
+    const badgeTexts = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('.detail generic-badge')).map(
+        badge => badge.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    it.each(['unanswered', 'answered', 'resolved'] as const)(
+      'shows the resolution badge and no state badge (%s)',
+      status => {
+        const host = render(card({ postType: 'CHALLENGE_RESOLUTION', status }));
+
+        expect(badgeTexts(host)).toEqual(['community.feed.card.resolution']);
+      },
+    );
+
+    it('gives the resolution badge a gold tone, a small size and an icon hidden from readers', () => {
+      render(card({ postType: 'CHALLENGE_RESOLUTION' }));
+      const badge = fixture.debugElement.query(By.css('generic-badge.resolution-badge'));
+      const icon = (badge.nativeElement as HTMLElement).querySelector('generic-icon');
+
+      expect((badge.componentInstance as GenericBadge).tone()).toBe('gold');
+      expect((badge.componentInstance as GenericBadge).size()).toBe('sm');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(text(fixture.nativeElement as HTMLElement, 'generic-badge.resolution-badge')).toBe(
+        'community.feed.card.resolution',
+      );
+    });
+
+    it('says «Resolución» in the real Spanish dictionary', () => {
+      expect(
+        (es as { community: { feed: { card: Record<string, string> } } }).community.feed.card[
+          'resolution'
+        ],
+      ).toBe('Resolución');
+    });
+
+    it('adds the teacher validation badge only when a teacher validated it', () => {
+      const validated = render(
+        card({ postType: 'CHALLENGE_RESOLUTION', isTeacherValidated: true }),
+      );
+      expect(badgeTexts(validated)).toEqual([
+        'community.feed.card.resolution',
+        'community.feed.card.teacherValidated',
+      ]);
+
+      const plain = render(card({ postType: 'CHALLENGE_RESOLUTION', isTeacherValidated: false }));
+      expect(badgeTexts(plain)).toEqual(['community.feed.card.resolution']);
+    });
+
+    it('keeps the lifecycle badge of a locked resolution', () => {
+      const host = render(card({ postType: 'CHALLENGE_RESOLUTION', lifecycleStatus: 'LOCKED' }));
+
+      expect(badgeTexts(host)).toEqual([
+        'community.feed.card.resolution',
+        'community.thread.status.LOCKED',
+      ]);
+    });
+
+    it.each(['unanswered', 'answered', 'resolved'] as const)(
+      'leaves a question exactly as before (%s): its state badge, no resolution badge',
+      status => {
+        const host = render(card({ postType: 'QUESTION', status, isTeacherValidated: true }));
+
+        expect(badgeTexts(host)).toEqual([`community.feed.status.${status}`]);
+        expect(host.querySelector('.resolution-badge')).toBeNull();
+      },
+    );
   });
 
   it.each([

@@ -1,5 +1,7 @@
 :host {
   display: block;
+  min-width: 0;
+  max-width: 100%;
 
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
@@ -27,6 +29,9 @@
 /* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
 .section-card {
   --section-accent: var(--tpi-primary);
+
+  min-width: 0;
+  max-width: 100%;
 
   /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
   --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
@@ -62,6 +67,7 @@
 
 .section-disclosure {
   min-width: 0;
+  max-width: 100%;
 }
 
 .locked-node {
@@ -98,6 +104,8 @@
   background-color: var(--summary-tint, transparent);
   background-image: var(--summary-image, none);
   cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
   list-style: none;
   user-select: none;
 }
@@ -152,6 +160,7 @@
 
 .section-summary-copy {
   min-width: 0;
+  max-width: 100%;
   flex: 1;
 }
 
@@ -250,6 +259,8 @@
 .section-heading {
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .section-title {
@@ -258,6 +269,9 @@
   font-size: var(--fs-h3);
   font-weight: 700;
   line-height: 1.25;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 :root:not([data-appearance='sober']) .section-title {

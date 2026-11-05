@@ -251,7 +251,7 @@ describe('PlatformAccountsPageComponent', () => {
 
   it('does not expose the invitation controls without the account write permission', () => {
     expect(root().querySelector('.toolbar-new')).toBeNull();
-    expect(root().textContent).not.toContain('Invitar cuenta');
+    expect(root().textContent).not.toContain('Nuevo usuario');
   });
 
   it('offers the invitation to those who can manage accounts', () => {
