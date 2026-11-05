@@ -295,9 +295,15 @@ export class LaunchCalibrationPageComponent {
   );
   readonly total = computed(() => this.allGroups().length);
   /** Zero-based, and pulled back to the last page when the history shrinks under it. */
-  readonly page = linkedSignal<number, number>({
-    source: () => Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
-    computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
+  readonly page = linkedSignal<{ lastPage: number; size: number }, number>({
+    source: () => ({
+      lastPage: Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
+      size: this.pageSize(),
+    }),
+    computation: (source, previous) =>
+      previous && previous.source.size !== source.size
+        ? 0
+        : Math.min(previous?.value ?? 0, source.lastPage),
   });
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 

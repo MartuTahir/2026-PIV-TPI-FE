@@ -15195,7 +15195,6 @@
       }
     },
     "institutionalCalibration": {
-      "relatedLinks": "Related links",
       "evaluator": "Evaluator in use:",
       "noEvaluator": "none yet",
       "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades the platform.",

@@ -15195,7 +15195,6 @@
       }
     },
     "institutionalCalibration": {
-      "relatedLinks": "Accesos relacionados",
       "evaluator": "Evaluador en uso:",
       "noEvaluator": "ninguno todavía",
       "launchIntro": "Elegí una plantilla, sus casos de prueba y el modelo a calibrar. La calibración tarda unos minutos; si aprueba, ese modelo pasa a evaluar la plataforma.",
