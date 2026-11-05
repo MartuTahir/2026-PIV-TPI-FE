@@ -20976,6 +20976,7 @@
         "name": "Nombre de la rúbrica",
         "create": "Crear rúbrica",
         "required": "Elegí una plantilla y poné un nombre.",
+        "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Elegí otro.",
         "noTemplates": "No hay plantillas publicadas. Pedíselas a un administrador.",
         "preview": {
           "open": "Ver la plantilla",
@@ -21021,6 +21022,7 @@
         "name": "Nombre del Golden Set",
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
+        "nameTaken": "Ya hay un Golden Set con ese nombre en el curso. Elegí otro.",
         "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva.",
         "deleting": "Eliminando…"
       },

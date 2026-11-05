@@ -38,6 +38,7 @@ import {
   MIN_CASES,
   VersionState,
 } from '../../../data-access/calibration.models';
+import { isNameTaken } from '../../../data-access/authoring-criteria';
 import {
   CourseGoldenSetsService,
   IdempotencyKeys,
@@ -177,6 +178,15 @@ export class GoldenSetVersionsTabComponent {
     const name = this.name().trim();
     if (!name) {
       this.error.set(this.i18n.t('courses.calibration.goldenSet.nameRequired'));
+      return;
+    }
+    if (
+      isNameTaken(
+        name,
+        (this.goldenSets.value()?.items ?? []).map(item => item.name),
+      )
+    ) {
+      this.error.set(this.i18n.t('courses.calibration.goldenSet.nameTaken'));
       return;
     }
     const courseId = this.courseId();
