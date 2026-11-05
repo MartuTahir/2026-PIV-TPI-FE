@@ -10907,8 +10907,9 @@
       "download": {
         "label": "Descargar el reporte",
         "action": "Descargar reporte",
-        "hint": "El archivo trae todas las filas del reporte, no solo la página que ves.",
-        "generatingStatus": "Estamos generando el archivo. Se descarga solo cuando esté listo."
+        "hint": "El archivo trae todas las filas del reporte, sin la búsqueda ni los filtros de la tabla.",
+        "generatingStatus": "Estamos generando el archivo. Se descarga solo cuando esté listo.",
+        "savedStatus": "Listo, se descargó el archivo."
       },
       "page": {
         "titleBuilder": "Reportes dinámicos",

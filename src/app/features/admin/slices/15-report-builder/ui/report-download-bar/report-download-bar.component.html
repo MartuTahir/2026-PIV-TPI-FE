@@ -14,10 +14,12 @@
 
 <p class="hint">{{ 'admin.reportBuilder.download.hint' | t }}</p>
 
-<!-- Always in the page, so a screen reader hears the file being generated. -->
+<!-- Always in the page, so a screen reader hears the file being generated and then saved. -->
 <p class="tpi-sr-only" role="status">
   @if (state() === 'generating') {
     {{ 'admin.reportBuilder.download.generatingStatus' | t }}
+  } @else if (saved()) {
+    {{ 'admin.reportBuilder.download.savedStatus' | t }}
   }
 </p>
 

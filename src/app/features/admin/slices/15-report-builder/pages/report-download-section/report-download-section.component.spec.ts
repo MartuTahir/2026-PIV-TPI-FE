@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { ReportConfig } from '../../../../data-access/reports.models';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
 import { ReportExportService } from '../../../07-admin-dashboard-shell/services/report-export.service';
 import { ReportDownloadBarComponent } from '../../ui/report-download-bar/report-download-bar.component';
@@ -179,6 +180,86 @@ describe('ReportDownloadSectionComponent', () => {
     expect(api.download).toHaveBeenCalledTimes(2);
     expect(files.saveBlob).toHaveBeenCalledOnce();
     expect(bar().state()).toBe('idle');
+  });
+
+  it('saved_fileSaved_isTrueUntilTheNextFileIsAskedFor', async () => {
+    await render();
+    const saved = new Subject<Blob>();
+    api.download.mockReturnValueOnce(saved.asObservable());
+    askForThePdf();
+    finishTheFile();
+    expect(bar().saved()).toBe(false);
+
+    saved.next(new Blob(['a,b']));
+    fixture.detectChanges();
+
+    expect(bar().state()).toBe('idle');
+    expect(bar().saved()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="status"]')?.textContent?.trim(),
+    ).toBe('Listo, se descargó el archivo.');
+
+    bar().downloadRequested.emit('CSV');
+    fixture.detectChanges();
+
+    expect(bar().state()).toBe('generating');
+    expect(bar().saved()).toBe(false);
+  });
+
+  it('saved_saveFails_isNotAnnounced', async () => {
+    await render();
+    api.download.mockReturnValueOnce(
+      new Observable<Blob>(subscriber => subscriber.error(new HttpErrorResponse({ status: 500 }))),
+    );
+    askForThePdf();
+
+    finishTheFile();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(bar().state()).toBe('ready');
+    expect(bar().saved()).toBe(false);
+  });
+
+  it('saved_fileExpiredBeforeItWasSaved_isNotAnnounced', async () => {
+    await render();
+    api.download.mockReturnValueOnce(
+      new Observable<Blob>(subscriber => subscriber.error(new HttpErrorResponse({ status: 410 }))),
+    );
+    askForThePdf();
+
+    finishTheFile();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(bar().state()).toBe('idle');
+    expect(bar().saved()).toBe(false);
+    expect(files.saveBlob).not.toHaveBeenCalled();
+  });
+
+  it('requestRefusedForHavingNoRows_showsTheMessageOfTheBackendAndAllowsAskingAgain', async () => {
+    await render();
+    const problem: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Backend title',
+      status: 422,
+      detail: 'Backend technical detail',
+      instance: '/backoffice/reports/exports',
+      requestId: 'req-1',
+      code: 'BACKOFFICE_EXPORT_NO_DATA',
+      params: {},
+      errors: [],
+    };
+
+    bar().downloadRequested.emit('CSV');
+    requests.error(new ApiError(problem, null));
+    fixture.detectChanges();
+
+    expect(bar().state()).toBe('idle');
+    expect(bar().error()).toBe(
+      'No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.',
+    );
+    expect(bar().saved()).toBe(false);
   });
 
   it('requestFails_showsTheMessageAndAllowsAskingAgain', async () => {

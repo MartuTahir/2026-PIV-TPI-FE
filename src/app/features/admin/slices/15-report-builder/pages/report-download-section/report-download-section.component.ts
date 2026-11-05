@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   untracked,
 } from '@angular/core';
 
@@ -34,6 +35,7 @@ import {
     <app-report-download-bar
       [state]="state()"
       [error]="reportExports.error()"
+      [saved]="saved()"
       (downloadRequested)="request($event)"
       (readyDownloadRequested)="saveReady()"
     />
@@ -58,6 +60,27 @@ export class ReportDownloadSectionComponent {
       return 'generating';
     }
     return this.reportExports.readyJob() ? 'ready' : 'idle';
+  });
+
+  /**
+   * True from the moment a download ends without a failure until the next file is asked for.
+   * Coming back to idle from a download is not enough: a file that expired before it could be saved
+   * ends the same way, with a notice and no error, so an expired job rules the announcement out.
+   */
+  protected readonly saved = linkedSignal<ReportDownloadState, boolean>({
+    source: this.state,
+    computation: (state, previous) => {
+      if (state !== 'idle') {
+        return false;
+      }
+      if (previous?.source === 'downloading') {
+        return (
+          this.reportExports.error() === null &&
+          !this.reportExports.jobs().some(job => job.status === 'EXPIRED')
+        );
+      }
+      return previous?.value ?? false;
+    },
   });
 
   constructor() {

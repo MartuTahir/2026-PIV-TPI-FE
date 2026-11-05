@@ -105,10 +105,32 @@ describe('ReportDownloadBarComponent', () => {
     expect(downloadRequested).not.toHaveBeenCalled();
   });
 
-  it('hint_saysTheFileHoldsEveryRow', () => {
+  it('hint_saysTheFileHoldsEveryRowWithoutTheSearchNorTheFilters', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'todas las filas del reporte, no solo la página que ves',
+      'todas las filas del reporte, sin la búsqueda ni los filtros de la tabla',
     );
+  });
+
+  it('saved_announcesTheEndOfTheDownloadInTheLiveRegion', () => {
+    // GIVEN a bar that is idle and has not saved anything
+    expect(liveRegion()).toBe('');
+
+    // WHEN the section says the last file was saved
+    fixture.componentRef.setInput('saved', true);
+    fixture.detectChanges();
+
+    // THEN the region says so, once it is back to idle
+    expect(liveRegion()).toBe('Listo, se descargó el archivo.');
+  });
+
+  it('saved_whileAnotherFileIsBeingGenerated_announcesTheGenerationNotTheSave', () => {
+    // GIVEN
+    fixture.componentRef.setInput('saved', true);
+    setState('generating');
+
+    // WHEN / THEN
+    expect(liveRegion()).toContain('Estamos generando el archivo');
+    expect(liveRegion()).not.toContain('descargó');
   });
 
   it('error_showsItInACallout', () => {

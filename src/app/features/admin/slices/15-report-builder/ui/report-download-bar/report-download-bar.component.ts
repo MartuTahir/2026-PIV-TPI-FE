@@ -40,6 +40,9 @@ export class ReportDownloadBarComponent {
   /** Safe, translated message of the last failure; null when there is none. */
   readonly error = input<string | null>(null);
 
+  /** True once the last file was saved, so a screen reader hears the end of the download. */
+  readonly saved = input(false);
+
   /** Emits the format the admin asked for. */
   readonly downloadRequested = output<ReportExportFormat>();
 

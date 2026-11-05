@@ -10907,8 +10907,9 @@
       "download": {
         "label": "Download the report",
         "action": "Download report",
-        "hint": "The file holds every row of the report, not only the page you see.",
-        "generatingStatus": "We are generating the file. It downloads by itself when it is ready."
+        "hint": "The file holds every row of the report, without the search or the filters of the table.",
+        "generatingStatus": "We are generating the file. It downloads by itself when it is ready.",
+        "savedStatus": "Done, the file was downloaded."
       },
       "page": {
         "titleBuilder": "Dynamic reports",
