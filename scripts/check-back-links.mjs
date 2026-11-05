@@ -33,9 +33,6 @@ const ALLOWED_ARROW = ['offer-form.component.ts'];
  */
 const UNMIGRATED_APP_BACK_LINKS = new Set([
   'features/accounting/pages/accounting-page/accounting-page.component.html',
-  'features/admin/slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component.html',
-  'features/admin/slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component.html',
-  'features/admin/slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component.html',
   'features/challenges/pages/submission-tracking-page/submission-tracking-page.component.html',
   'features/challenges/practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component.ts',
   'features/challenges/practical-review/pages/practical-review-page/practical-review-page.component.html',

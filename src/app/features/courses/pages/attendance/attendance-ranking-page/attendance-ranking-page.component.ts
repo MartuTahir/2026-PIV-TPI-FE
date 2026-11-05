@@ -118,6 +118,7 @@ function normalize(text: string): string {
           </div>
 
           <generic-table
+            [caption]="'courses.attendance.ranking.title' | t"
             [columns]="columns()"
             [rows]="rows()"
             [searchable]="false"

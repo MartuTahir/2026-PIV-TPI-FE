@@ -33,11 +33,33 @@ export function toExportRows(parameters: readonly GlobalParameter[]): ExportedPa
   }));
 }
 
+/** Tab of the catalog a download belongs to: the parameters of one tab, never both. */
+export type ParameterExportTab = 'course' | 'system';
+
+/** Formats the Backoffice builds; JSON and CSV are built in the browser. */
+export type ParameterFileFormat = 'PDF' | 'XLSX';
+
+/** Extension of the saved file per format; a new format adds its entry here. */
+export const PARAMETER_FILE_EXTENSIONS: Readonly<Record<ParameterFileFormat, string>> = {
+  PDF: 'pdf',
+  XLSX: 'xlsx',
+};
+
+/** Name of each tab inside a file name. */
+const TAB_FILE_NAMES: Readonly<Record<ParameterExportTab, string>> = {
+  course: 'curso',
+  system: 'sistema',
+};
+
 /**
- * Name of the downloaded file, without extension.
+ * Name of the downloaded file, without extension. It carries the day of the admin:
+ * `toISOString()` would use the UTC day, which from UTC-3 is already tomorrow after 21:00.
  *
  * @param now moment of the download.
+ * @param tab tab of the catalog the file holds.
  */
-export function parameterExportFilename(now: Date): string {
-  return `parametros-globales-${now.toISOString().slice(0, 10)}`;
+export function parameterExportFilename(now: Date, tab: ParameterExportTab): string {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `parametros-${TAB_FILE_NAMES[tab]}-${now.getFullYear()}-${month}-${day}`;
 }

@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -43,7 +44,11 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
-import { ItemCategory } from '../../data-access/item-category.models';
+import {
+  CATEGORY_READ_ONLY_KEY,
+  ItemCategory,
+  isCategoryReadOnly,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
@@ -159,6 +164,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly cohortId = routeCohortId();
 
   private readonly course = inject(CohortContextFacade);
+
+  /** HU110: the categories are those of the course of the route (the editor lives under it). */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.cohortId()),
+  );
 
   /**
    * HU123: whether this course has AI, which an open answer needs to ask the AI correction. The
@@ -612,6 +622,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         const parsed = parseBackendError(this.i18n, err);
         // ERR-060: the drawer's own copy explains what to check, never the server wording.
         const reason =
+          (isCategoryReadOnly(err) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
           parsed.fieldErrors['category_ids'] ??
           parsed.generalError ??
           this.i18n.t('theoryBankUi.categories.assignFailedDetail');

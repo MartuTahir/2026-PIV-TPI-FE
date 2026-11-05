@@ -97,7 +97,7 @@ type FailureKey =
       }
 
       @if (loading()) {
-        <generic-spinner [label]="'challengeRetest.candidates.heading' | t" />
+        <generic-spinner size="sm" [label]="'challengeRetest.candidates.heading' | t" />
       } @else if (loadFailed()) {
         <generic-button variant="secondary" (click)="loadCandidates()">
           {{ 'challengeRetest.candidates.retry' | t }}

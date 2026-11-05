@@ -37,9 +37,11 @@
             (error)="onImageError(image.id)"
           />
         } @else {
-          <div class="loading" role="status">
-            <generic-spinner [label]="'kit.loading' | t" size="md" />
-            <span>{{ 'community.thread.attachments.preview.loading' | t }}</span>
+          <div class="loading">
+            <generic-spinner
+              size="sm"
+              [label]="'community.thread.attachments.preview.loading' | t"
+            />
           </div>
         }
         <figcaption class="caption">

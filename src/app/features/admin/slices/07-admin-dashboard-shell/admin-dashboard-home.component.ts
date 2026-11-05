@@ -11,7 +11,7 @@ import {
   type Signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, type Observable } from 'rxjs';
 
 import {
@@ -65,7 +65,7 @@ import {
   countTrends,
 } from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
-import { agoOf, buildAttentionItems } from './data-access/attention';
+import { ALERTS_TAB_QUERY, agoOf, buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { platformRiskCounts } from './data-access/platform-overview.models';
 import { PlatformOverviewService } from './data-access/platform-overview.service';
@@ -233,6 +233,7 @@ export class AdminDashboardHomeComponent {
 
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly courseCatalog = inject(AdminCourseCatalogService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
@@ -348,6 +349,9 @@ export class AdminDashboardHomeComponent {
       value,
     }));
   });
+  readonly dashboardAllQueryParams = computed(() =>
+    this.selectedCourse() ? { courseId: this.selectedCourse()! } : undefined,
+  );
   readonly dashboardCourseQueryParams = computed(() => {
     const courseId = this.selectedCourse();
     return courseId ? { tab: 'courses', courseId } : { tab: 'courses' };
@@ -432,19 +436,49 @@ export class AdminDashboardHomeComponent {
 
   /**
    * What the admin picked: a course id, an empty text for the whole platform (the value of the
-   * "whole platform" option of the picker), or null before picking. The overview opens on the
+   * "whole platform" option of the picker), or undefined before picking. The overview opens on the
    * whole platform when the caller may read it, and on the busiest course otherwise.
    */
   private readonly explicitPick = signal<string | null | undefined>(undefined);
 
-  /** What the admin sees picked: the whole platform needs its permission, even if it was picked. */
-  private readonly pickedCourse = computed<string | null>(() => {
+  /** Initial courseId parameter from the URL, if any. */
+  private readonly initialCourseParam =
+    this.route.snapshot?.queryParamMap?.get('courseId')?.trim() ?? null;
+
+  /** Whether a course is valid within the accessible courses. */
+  private isAccessibleCourse(courseId: string): boolean {
+    if (!courseId) {
+      return false;
+    }
+    if (this.seenCourseIds().includes(courseId)) {
+      return true;
+    }
+    if (this.courseCatalog.state() === 'ready' && this.catalogCourseIds().has(courseId)) {
+      return true;
+    }
+    return false;
+  }
+
+  /** What the admin sees picked: explicit pick, or valid initial URL param, or fallback default. */
+  private readonly pickedCourse = computed<string | null | undefined>(() => {
     const explicit = this.explicitPick();
     const platform = this.canReadPlatformOverview();
-    if (explicit === undefined) {
+    if (explicit !== undefined) {
+      return explicit === '' && !platform ? null : explicit;
+    }
+
+    const urlCourse = this.initialCourseParam;
+    if (urlCourse) {
+      if (this.isAccessibleCourse(urlCourse)) {
+        return urlCourse;
+      }
+      if (this.courseCatalog.state() === 'idle' || this.courseCatalog.state() === 'loading') {
+        return undefined;
+      }
       return platform ? '' : null;
     }
-    return explicit === '' && !platform ? null : explicit;
+
+    return platform ? '' : null;
   });
 
   /** Whether the admin asked for the whole platform instead of one course. */
@@ -456,8 +490,11 @@ export class AdminDashboardHomeComponent {
    */
   readonly selectedCourse = computed<string | null>(() => {
     const picked = this.pickedCourse();
-    if (picked !== null) {
+    if (picked !== undefined && picked !== null) {
       return picked || null;
+    }
+    if (picked === undefined) {
+      return null;
     }
     const { ids, busiest, catalogDefault } = this.courseChoice();
     return busiest ?? ids[0] ?? catalogDefault;
@@ -680,10 +717,14 @@ export class AdminDashboardHomeComponent {
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
         courseName: id => this.courses.label(id),
+        scope: path => this.scopePath(path),
       },
       (key, params) => this.i18n.t(key, params),
     );
   });
+
+  /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */
+  protected readonly alertsTab = ALERTS_TAB_QUERY;
 
   /** Welcome with the user's name, as on the generic home; the section title when it is unknown. */
   readonly greeting = computed(() => {

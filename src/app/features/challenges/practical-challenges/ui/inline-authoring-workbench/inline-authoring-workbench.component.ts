@@ -147,7 +147,18 @@ let nextAuthoringId = 0;
             [meta]="editorMeta()"
           >
             <div workbenchTools class="tools">
-              @if (phase() !== 'code') {
+              <!-- The tool that leaves a step always brings the professor back to it. -->
+              @if (phase() === 'code') {
+                <generic-button variant="ghost" size="sm" (click)="goTo('answer')">
+                  <generic-icon [name]="isBugHunting() ? 'search' : 'cloze'" [size]="16" />
+                  {{
+                    (isBugHunting()
+                      ? 'inlineWorkbench.tools.markBugs'
+                      : 'inlineWorkbench.tools.markBlanks'
+                    ) | t
+                  }}
+                </generic-button>
+              } @else {
                 <generic-button variant="ghost" size="sm" (click)="goTo('code')">
                   <generic-icon name="edit" [size]="16" />
                   {{ 'inlineWorkbench.tools.editCode' | t }}

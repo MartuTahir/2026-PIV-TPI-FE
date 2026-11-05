@@ -23,6 +23,16 @@ export const MIN_PAGE_SIZE = 1;
 export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_PAGE_SIZE = 20;
 
+/**
+ * Rows of a report the builder loads at most. The backend sends them 100 at a time, the builder
+ * joins them and pages, searches and filters them here, because the names of courses and
+ * challenges are only known to the front. A bigger report is cut and says so.
+ */
+export const MAX_LOADED_ROWS = 1000;
+
+/** Rows per page the table offers, the first being its default; the largest stays under the backend's. */
+export const TABLE_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
+
 /** UI label of every metric and grouping dimension; they live with the shared report contracts. */
 export {
   DIMENSION_LABELS,

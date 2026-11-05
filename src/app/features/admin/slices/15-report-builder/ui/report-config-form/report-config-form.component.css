@@ -85,6 +85,11 @@
   color: var(--tpi-text-secondary);
 }
 
+/* A hint that opens its section instead of closing it. */
+.hint-first {
+  margin: 0 0 var(--space-3);
+}
+
 .summary {
   margin: 0;
   font-size: var(--fs-body);
