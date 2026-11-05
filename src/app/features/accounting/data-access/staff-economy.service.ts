@@ -32,6 +32,8 @@ const MOVEMENTS_PAGE_SIZE = 100;
  * into one row, so it needs all of them to cut pages of the same size; a longer period is cut.
  */
 export const MAX_MOVEMENT_PAGES = 20;
+/** Pages in flight at once while reading them all: the list waits a little, the server is spared. */
+export const READ_CONCURRENCY = 4;
 const SALES_PAGE_SIZE = 100;
 
 /** What the movements table is asking for. */
@@ -90,6 +92,7 @@ export class StaffEconomyService {
           first => first.totalPages,
           (first, content) => ({ ...first, content, size: content.length, totalPages: 1 }),
           MAX_MOVEMENT_PAGES,
+          READ_CONCURRENCY,
         ),
     });
   }
@@ -170,6 +173,7 @@ export class StaffEconomyService {
       first => first.page?.totalPages,
       (first, content) => ({ ...first, content }),
       MAX_MOVEMENT_PAGES,
+      READ_CONCURRENCY,
     ).pipe(
       map(
         (page): ReadonlyMap<string, BackendSale> =>
