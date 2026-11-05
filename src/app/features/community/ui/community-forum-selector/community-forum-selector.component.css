@@ -141,13 +141,13 @@ generic-list-item:has(:focus-visible) {
   max-width: 100%;
 }
 
-/* ui-review: UI-004; GenericListItem has no input to shrink its text slot (scoped to this list). */
+/* ui-review: UI-004; ui-kit#386: GenericListItem has no input to shrink its text slot yet. */
 .forum-list ::ng-deep .text {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-/* ui-review: UI-004; GenericListItem has no input to clamp its title to two lines. */
+/* ui-review: UI-004; ui-kit#386: replace with GenericListItem `titleLines` once it ships. */
 .forum-list ::ng-deep .title {
   display: -webkit-box;
   min-width: 0;
