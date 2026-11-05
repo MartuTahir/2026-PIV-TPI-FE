@@ -623,8 +623,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
-        { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
-        { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
+        { provide: GRADING_PLAN_ENABLED, useFactory: (): boolean => gradingPlanOn },
+        {
+          provide: GradingPlanService,
+          useFactory: (): { state: () => unknown } => ({ state: (): unknown => savedPlanState }),
+        },
         { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: RubricLibraryService, useValue: rubricLibraryApi },
