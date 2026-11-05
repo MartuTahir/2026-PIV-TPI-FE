@@ -11,7 +11,9 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { RequestOptions } from '../../../../core/http';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeLookup } from '../../../challenges/types/challenge-response';
 import type {
   CourseContent,
   CourseContentDraft,
@@ -55,8 +57,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         {
           provide: ChallengesService,
           useValue: {
-            getChallengeVersions: (): Observable<{ retries: number }[]> => of([{ retries: 2 }]),
+            getChallengePreview: (): Observable<{ retries: number }> => of({ retries: 2 }),
             getOwnChallenges: (): Observable<{ content: never[] }> => of({ content: [] }),
+            // The lookup of the real service on the list page; the tests spy on getOwnChallenges.
+            findChallenge(
+              this: Pick<ChallengesService, 'getOwnChallenges'>,
+              id: string,
+              options?: RequestOptions,
+            ): Observable<ChallengeLookup | undefined> {
+              return this.getOwnChallenges({ size: 100 }, options).pipe(
+                map(page => page.content.find(item => item.id === id)),
+              );
+            },
           },
         },
       ],
@@ -1053,12 +1065,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).toContain(node.id);
     const dialog = root.querySelector('generic-modal');
     for (const dependent of dependents) expect(dialog?.textContent).toContain(dependent.name);
-    const labels = Array.from(
+    const actions = Array.from(
       root.querySelectorAll<HTMLButtonElement>('generic-modal .modal-actions button'),
-    ).map(button => button.textContent?.trim());
-    expect(labels).toEqual(['Cancelar', 'Borrar igual', 'Editar dependientes']);
+    );
+    expect(actions.map(button => button.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Borrar igual',
+      'Editar dependientes',
+    ]);
 
-    component.confirmRemoval();
+    // The real «Borrar igual» button of the dialog, not the handler called by hand.
+    actions[1].click();
     fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
@@ -1069,7 +1086,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.removeRow({ kind: 'node', node });
-    component.cancelRemoval();
+    fixture.detectChanges();
+    const cancel = document.body.querySelector<HTMLButtonElement>(
+      'generic-modal .modal-actions button',
+    );
+    if (!cancel) throw new Error('the dialog has no cancel button');
+    cancel.click();
+    fixture.detectChanges();
 
     expect(component.pendingRemoval()).toBeNull();
     expect(nodeIds(section.id)).toContain(node.id);
@@ -1490,6 +1513,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       livesPolicy: 'RECOVERY',
       available: false,
     });
+    if (component.pendingTurnOff()) component.confirmTurnOff();
 
     expect(component.editing()).toBeNull();
     store().open(COURSE_SEED_ID);
@@ -1514,9 +1538,58 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       nodeType: node.type,
       available: false,
     });
+    if (component.pendingTurnOff()) component.confirmTurnOff();
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  it('asks before turning off a required node, cancels without saving, then uses turnOff', () => {
+    const section = store().sections()[0];
+    const node = section.activities[0];
+    const fixture = mount(section.name);
+    const component = fixture.componentInstance;
+    const edit = vi.spyOn(store(), 'editActivity');
+    const turnOff = vi.spyOn(store(), 'turnOff');
+    const result = {
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      available: false,
+    };
+
+    component.editNode(section.id, node);
+    component.onSave(result);
+    fixture.detectChanges();
+    expect(component.pendingTurnOff()?.requirerNames).toContain(section.activities[1].name);
+    expect(document.body.querySelector('app-turn-off-confirm')).not.toBeNull();
+    expect(edit).not.toHaveBeenCalled();
+    component.cancelTurnOff();
+    expect(component.editing()).not.toBeNull();
+    expect(turnOff).not.toHaveBeenCalled();
+
+    component.onSave(result);
+    component.confirmTurnOff();
+    expect(turnOff).toHaveBeenCalledWith(node.id, expect.any(Function), expect.any(Function));
+  });
+
+  it('turns off a node without requirers without opening the confirmation', () => {
+    const { fixture, section, node } = firstNodeWhere(
+      activity => store().requirersOf(activity.id).length === 0,
+    );
+    const component = fixture.componentInstance;
+    const turnOff = vi.spyOn(store(), 'turnOff');
+    component.editNode(section.id, node);
+
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      available: false,
+    });
+
+    expect(component.pendingTurnOff()).toBeNull();
+    expect(turnOff).toHaveBeenCalledOnce();
   });
 
   it('saves an empty item list on a challenge without an override, so it allows no item', () => {
@@ -1593,6 +1666,48 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.editing()).toBeNull();
   });
 
+  describe('node the teacher switched off with «Disponible»', () => {
+    /** Rewrites the first practical node of the seed the way the backend answers for it. */
+    function editFirstChallengeNode(change: Partial<Activity>): { fixture: Fixture } {
+      const target = store()
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a => (a.id === target.id ? { ...a, ...change } : a)),
+            })),
+          })),
+        ),
+      );
+      store().reload();
+      const { fixture } = firstNodeWhere(a => a.id === target.id);
+      return { fixture };
+    }
+
+    it('tells the teacher that the students do not see it, with a flag of its own', () => {
+      const { fixture } = editFirstChallengeNode({ available: false });
+
+      expect(text(fixture)).toContain('No disponible: los alumnos no lo ven');
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('.node-flag')).toHaveLength(1);
+    });
+
+    it('leaves a node whose challenge was archived to its own flag', () => {
+      const { fixture } = editFirstChallengeNode({ available: false, challengeUnavailable: true });
+
+      expect(text(fixture)).toContain('Desafío dado de baja');
+      expect(text(fixture)).not.toContain('No disponible: los alumnos no lo ven');
+    });
+  });
+
   describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
     /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
     function archiveFirstChallengeNode(): { fixture: Fixture; section: Section; node: Activity } {
@@ -1660,7 +1775,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBeNull();
 
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
+    vi.spyOn(challenges, 'getChallengePreview').mockReturnValue(
       throwError(() => new Error('403 forbidden')),
     );
     vi.spyOn(challenges, 'getOwnChallenges').mockReturnValue(
@@ -1686,13 +1801,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const [first, second] = nodes;
     if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
 
-    const firstRead = new Subject<{ retries: number }[]>();
-    const secondRead = new Subject<{ retries: number }[]>();
+    const firstRead = new Subject<{ retries: number }>();
+    const secondRead = new Subject<{ retries: number }>();
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
+    vi.spyOn(challenges, 'getChallengePreview').mockImplementation(
       challengeId =>
         (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
-          ChallengesService['getChallengeVersions']
+          ChallengesService['getChallengePreview']
         >,
     );
 
@@ -1700,8 +1815,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     component.editNode(first.section.id, first.node);
     component.editNode(second.section.id, second.node);
 
-    secondRead.next([{ retries: 5 }]);
-    firstRead.next([{ retries: 9 }]);
+    secondRead.next({ retries: 5 });
+    firstRead.next({ retries: 9 });
 
     expect(component.retriesFromMotor()).toBe(5);
   });
@@ -2025,14 +2140,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       if (!row) throw new Error('no row for the material');
 
       component.removeRow(row);
+      fixture.detectChanges();
       expect(removed).toEqual([]);
       // The material is deleted from the course, not unlinked: the confirmation says so.
       expect(component.removalTexts(row).lead).toBe('roadmapNodes.removeResourceConfirmLead');
 
-      component.confirmRemoval();
+      // The confirmation lives in its own container at the end of the body: click its real
+      // confirm button, the flow the teacher uses (the kit closes the modal after emitting).
+      const modal = document.querySelector('generic-confirm-modal');
+      const buttons = Array.from(
+        modal?.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button') ?? [],
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Eliminar material',
+      ]);
+      buttons[1].click();
+      fixture.detectChanges();
 
       expect(removed).toEqual([FILE.id]);
       expect(component.pendingRemoval()).toBeNull();
+    });
+
+    it('keeps the material when the confirmation is dismissed with Escape', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+
+      component.removeRow(row);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.pendingRemoval()).toBeNull();
+      expect(removed).toEqual([]);
     });
 
     it('offers every node action on a resource', () => {
@@ -2909,7 +3054,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expectMissingToast(errorToast);
     });
 
-    it('tells so when the catalogue read fails, once: the read raises no toast of its own', () => {
+    it('says it could not read it when the catalogue read fails, once: no toast of its own', () => {
       const section = handBack('PUBLISHED');
       const read = vi
         .spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges')
@@ -2918,7 +3063,11 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       mount(section.name);
 
-      expectMissingToast(errorToast);
+      // a failed read is not "it does not exist": it says it could not be read, once
+      const failed = spanishI18n().t('roadmapNodes.createdChallengeLookupFailed');
+      expect(errorToast).toHaveBeenCalledTimes(1);
+      expect(errorToast.mock.calls[0][0]).toBe(failed);
+      expect(failed).not.toBe(CREATED_MISSING());
       const options = read.mock.calls[0][1];
       expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });

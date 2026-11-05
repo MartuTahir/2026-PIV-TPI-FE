@@ -7,8 +7,9 @@ export const PROVISIONING_MS = 6000;
 
 /**
  * Challenge ids that exercise the start flow, and the attempt each one opens:
+ * - `demo-early`: the pending attempt is returned at once (activation contract revision 1).
  * - `demo-slow`: slow start, repository PROVISIONING for 6 s and then READY.
- * - `demo-slow-failed`: slow start, repository FAILED.
+ * - `demo-slow-failed`: slow start, repository FAILED (technical abort with pending cleanup).
  * - `demo-slow-no-fields`: slow start, session status without `workspace_status` (tolerance of a backend that does not send it).
  * - `demo-exhausted`: 409 attempts exhausted. `demo-unavailable`: 503.
  * Any other challenge id behaves like `demo-slow-no-fields`.
@@ -49,6 +50,19 @@ export function registerPracticalLaunchMock(app, requireSession) {
   });
   app.post('/api/engine-challenge/challenges/:id/intentos', (req, res) => {
     const challengeId = req.params.id;
+    if (challengeId === 'demo-early') {
+      // The async opening: the persisted attempt is returned before the repository is ready.
+      firstRead.delete('demo-provisioning');
+      return res.status(201).json({
+        attempt_id: 'demo-provisioning',
+        challenge_id: challengeId,
+        status: 'PROVISIONING',
+        provisioning_phase: 'PREPARING_WORKSPACE',
+        started_at: null,
+        expires_at: null,
+        reserved_items: [],
+      });
+    }
     if (challengeId === 'demo-exhausted' || challengeId === 'demo-unavailable') {
       const exhausted = challengeId === 'demo-exhausted';
       return setTimeout(
@@ -73,6 +87,25 @@ export function registerPracticalLaunchMock(app, requireSession) {
         }),
       SLOW_START_MS,
     );
+  });
+  // Motor's lifecycle read, used only for the technical compensation of an aborted attempt.
+  app.get('/api/engine-challenge/challenges/:challengeId/intentos/:attemptId', (req, res) => {
+    const attemptId = req.params.attemptId;
+    const phase =
+      attemptId === 'demo-failed'
+        ? 'COMPENSATION_PENDING'
+        : attemptId === 'demo-aborted-confirmed'
+          ? 'COMPENSATION_CONFIRMED'
+          : attemptId === 'demo-aborted-preserved'
+            ? 'COMPENSATION_REJECTED'
+            : 'COMPENSATION_NOT_REQUIRED';
+    res.json({
+      attempt_id: attemptId,
+      status: attemptId.startsWith('demo-') ? 'FAILED' : 'STARTED',
+      provisioning_phase: phase,
+      started_at: null,
+      expires_at: null,
+    });
   });
   // The attempt route probes inline support before rendering the desktop launch page.
   app.get(`${base}/attempts/:id/inline`, (req, res) => {
@@ -216,7 +249,7 @@ export function registerPracticalLaunchMock(app, requireSession) {
       connection: connected ? 'ONLINE' : null,
       closeReason: closed ? 'SUBMIT' : null,
       closedAt: closed ? new Date().toISOString() : null,
-      ...workspaceField(req.params.id, firstRead),
+      ...lifecycleFields(req.params.id, firstRead),
     });
   });
   app.post(`${base}/assessment/attempts/:id/pairing-codes`, (req, res) => {
@@ -245,16 +278,82 @@ export function registerPracticalLaunchMock(app, requireSession) {
 }
 
 /**
- * `workspace_status` of a session status. Only the demo attempts report it, so every other
- * attempt answers exactly as before the field existed:
- * - `demo-provisioning`: PROVISIONING for 6 s after it is first read, then READY.
- * - `demo-failed`: FAILED. `demo-null`: an explicit `null`.
+ * Student session-status fields of the async activation contract. Only the demo attempts report
+ * them, so every other attempt answers exactly as before the fields existed:
+ * - `demo-provisioning`: PROVISIONING for 6 s after it is first read, then READY, activation PENDING.
+ * - `demo-failed`: FAILED, technically aborted by the 120 s preparation limit, cleanup PENDING.
+ * - `demo-ready-waiting`: READY, activation PENDING, no desktop connected yet.
+ * - `demo-connected`: READY and ACTIVE, with the authoritative deadline.
+ * - `demo-aborted-preserved` / `demo-aborted-confirmed`: terminal cleanup outcomes.
+ * - `demo-null`: an explicit `null` workspace status.
  */
-function workspaceField(attemptId, firstRead) {
-  if (attemptId === 'demo-failed') return { workspace_status: 'FAILED' };
+function lifecycleFields(attemptId, firstRead) {
   if (attemptId === 'demo-null') return { workspace_status: null };
+  if (attemptId === 'demo-failed') {
+    return {
+      workspace_status: 'FAILED',
+      ...activation({ state: 'ABORTED', cleanup: 'PENDING' }),
+      technical_aborted_at: new Date().toISOString(),
+      technical_abort_reason: 'PREPARATION_TIMEOUT',
+    };
+  }
+  if (attemptId === 'demo-ready-waiting') {
+    return {
+      workspace_status: 'READY',
+      workspace_ready_at: new Date(Date.now() - 3_000).toISOString(),
+      ...activation({ state: 'PENDING', preparing: false }),
+    };
+  }
+  if (attemptId === 'demo-connected') {
+    const activatedAt = new Date(Date.now() - 60_000).toISOString();
+    const deadline = new Date(Date.now() + 3_600_000).toISOString();
+    return {
+      workspace_status: 'READY',
+      workspace_ready_at: activatedAt,
+      deadline,
+      ...activation({ state: 'ACTIVE', activatedAt, deadline }),
+    };
+  }
+  if (attemptId === 'demo-aborted-preserved' || attemptId === 'demo-aborted-confirmed') {
+    return {
+      workspace_status: 'FAILED',
+      ...activation({
+        state: 'ABORTED',
+        cleanup: attemptId === 'demo-aborted-preserved' ? 'PRESERVED' : 'CONFIRMED',
+      }),
+      technical_aborted_at: new Date().toISOString(),
+      technical_abort_reason: 'PROVIDER_TERMINAL_FAILURE',
+    };
+  }
   if (attemptId !== 'demo-provisioning') return {};
   if (!firstRead.has(attemptId)) firstRead.set(attemptId, Date.now());
   const provisioning = Date.now() - firstRead.get(attemptId) < PROVISIONING_MS;
-  return { workspace_status: provisioning ? 'PROVISIONING' : 'READY' };
+  return {
+    workspace_status: provisioning ? 'PROVISIONING' : 'READY',
+    ...(provisioning ? {} : { workspace_ready_at: new Date().toISOString() }),
+    ...activation({ state: 'PENDING', preparing: provisioning }),
+  };
+}
+
+/** Activation fields of a demo attempt, always with the contract delimiter fields. */
+function activation({
+  state,
+  cleanup = 'NOT_REQUIRED',
+  activatedAt = null,
+  deadline = null,
+  preparing = false,
+}) {
+  const preparingDeadline =
+    state === 'PENDING' && preparing ? new Date(Date.now() + 120_000).toISOString() : null;
+  return {
+    activation_supported: true,
+    activation_required: true,
+    activation_state: state,
+    activated_at: activatedAt,
+    activation_deadline: deadline,
+    preparation_deadline_at: preparingDeadline,
+    technical_deadline_at: preparingDeadline,
+    cleanup_state: cleanup,
+    cleanup_reason: null,
+  };
 }

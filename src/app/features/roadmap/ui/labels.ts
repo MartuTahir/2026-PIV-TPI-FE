@@ -34,6 +34,15 @@ export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
   pirate: { icon: '🏴‍☠️', label: 'roadmapLabels.biome.pirate' },
 };
 
+/**
+ * Biomes a teacher can choose: the ones that have a world of their own. Sandstone only exists in
+ * the mock data and the backend has no value for it, so it would be saved as meadow; it stays in
+ * {@link BIOME_LABEL} to name a stored value, but it is not offered.
+ */
+export const SELECTABLE_BIOMES: readonly Biome[] = (Object.keys(BIOME_LABEL) as Biome[]).filter(
+  biome => biome !== 'Sandstone',
+);
+
 export const DIFFICULTY_LABEL: Record<string, string> = {
   easy: 'roadmapLabels.difficulty.easy',
   medium: 'roadmapLabels.difficulty.medium',

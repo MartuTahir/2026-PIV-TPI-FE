@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
+import { Observable, catchError, defer, forkJoin, map, of, switchMap, timeout } from 'rxjs';
 
 import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -13,14 +13,24 @@ import {
   unitsForChallenge,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
-import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
+import {
+  type ChallengeItemPolicy,
+  ChallengeIntroService,
+} from '../../../courses/data-access/challenge-intro.service';
 import type { AttemptNodeType } from './challenge-attempt.models';
 
 /** Longest wait for the inventory before an attempt; past it the attempt opens as before. */
 export const ENTRY_ITEMS_TIMEOUT_MS = 3000;
 
-/** Longest wait for the challenge intro: shorter, so a slow intro never drops the inventory. */
-const INTRO_TIMEOUT_MS = 2000;
+/**
+ * Longest wait for the Motor's item policy. Policy and intro are read one after the other (the
+ * intro only when the policy fails), so both waits fit in the entry wait and never drop the
+ * inventory.
+ */
+export const ITEM_POLICY_TIMEOUT_MS = 1000;
+
+/** Longest wait for the challenge intro, read only when the item policy could not be. */
+const INTRO_TIMEOUT_MS = 1500;
 
 /** Statuses of an attempt the Motor resumes instead of opening a new one. */
 const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
@@ -52,10 +62,17 @@ export interface EntryItems {
    * takes none (its intro) or its node allows no effect, so equipping is not the way in.
    */
   acceptsItems: boolean;
+  /**
+   * True when the lists follow the Motor's item policy, the same rules the reservation applies;
+   * false when the front only knew part of them, so the challenge may still take fewer items.
+   */
+  exact: boolean;
 }
 
 /** What the caller already knows about the challenge's item rules. */
 export interface EntryItemsOptions {
+  /** Roadmap node the attempt opens from, so the item policy applies its decisions. */
+  nodeId?: string;
   /** Whether the node is an exam, where the exercises-only row does not go in. */
   exam?: boolean;
   /** Effects the node allows; absent when it does not restrict them. */
@@ -98,33 +115,64 @@ export class ChallengeEntryItemsService {
     options: EntryItemsOptions = {},
   ): Observable<EntryItems | null> {
     const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
-    const exam = options.exam === true;
-    return this.accounting.getMyItems(courseId).pipe(
-      switchMap(inventory => {
+    return forkJoin({
+      inventory: this.accounting.getMyItems(courseId),
+      policy: this.itemPolicy(courseId, challengeId, options.nodeId),
+    }).pipe(
+      switchMap(({ inventory, policy }) => {
         const units = inventory.items ?? [];
-        // The intro only matters when some equipped unit would go in by its row; a screen that
-        // already shows it passes its answer, so it is never read twice.
-        const applies = unitsForChallenge(units, content, exam).length > 0;
-        const itemsAllowed$ =
-          options.itemsAllowed !== undefined
-            ? of(options.itemsAllowed)
-            : applies
-              ? this.itemsAllowed(courseId, challengeId)
-              : of(null);
-        return itemsAllowed$.pipe(map(itemsAllowed => ({ units, itemsAllowed })));
+        return policy
+          ? of(exactEntry(units, content, policy))
+          : this.approximateEntry(courseId, challengeId, units, content, options);
       }),
       timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
-      map(({ units, itemsAllowed }) => {
-        const rules: ChallengeItemRules = {
+      catchError(() => of(null)),
+    );
+  }
+
+  /**
+   * The entry as the front could tell it before the item policy existed: the intro's answer and
+   * the node's effects, without the version's effects and cap.
+   */
+  private approximateEntry(
+    courseId: string,
+    challengeId: string,
+    units: BackendInventoryItem[],
+    content: 'THEORETICAL' | 'PRACTICAL',
+    options: EntryItemsOptions,
+  ): Observable<EntryItems> {
+    const exam = options.exam === true;
+    // The intro only matters when some equipped unit would go in by its row; a screen that
+    // already shows it passes its answer, so it is never read twice.
+    const applies = unitsForChallenge(units, content, exam).length > 0;
+    const itemsAllowed$ =
+      options.itemsAllowed !== undefined
+        ? of(options.itemsAllowed)
+        : applies
+          ? this.itemsAllowed(courseId, challengeId)
+          : of(null);
+    return itemsAllowed$.pipe(
+      map(itemsAllowed =>
+        entryFor(units, content, exam, false, {
           itemsAllowed,
           allowedEffects: options.nodeEffects ?? null,
-        };
-        return {
-          items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
-          blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
-          acceptsItems: itemsAllowed !== false && rules.allowedEffects?.length !== 0,
-        };
-      }),
+        }),
+      ),
+    );
+  }
+
+  /**
+   * The Motor's item policy for the next attempt; null when it cannot be read (a Motor without
+   * the endpoint, an error or a slow answer), so the entry falls back to what the front knows.
+   */
+  private itemPolicy(
+    courseId: string,
+    challengeId: string,
+    nodeId: string | undefined,
+  ): Observable<ChallengeItemPolicy | null> {
+    return defer(() => this.intro.itemPolicy(courseId, challengeId, nodeId)).pipe(
+      timeout({ first: ITEM_POLICY_TIMEOUT_MS }),
+      map(policy => (typeof policy?.itemsAllowed === 'boolean' ? policy : null)),
       catchError(() => of(null)),
     );
   }
@@ -173,6 +221,40 @@ export class ChallengeEntryItemsService {
       catchError(() => of(false)),
     );
   }
+}
+
+/**
+ * The entry with the Motor's item policy: the same rules it sends to Accounting, so the lists are
+ * exactly what the reservation takes. An empty effect list with items allowed means every effect,
+ * and the exam flag is the Motor's, not the node's guess.
+ */
+function exactEntry(
+  units: BackendInventoryItem[],
+  content: 'THEORETICAL' | 'PRACTICAL',
+  policy: ChallengeItemPolicy,
+): EntryItems {
+  const effects = policy.allowedItemEffects ?? [];
+  return entryFor(units, content, policy.exam === true, true, {
+    itemsAllowed: policy.itemsAllowed,
+    allowedEffects: policy.itemsAllowed && effects.length === 0 ? null : effects,
+    maxItems: policy.maxItemsPerAttempt ?? null,
+  });
+}
+
+function entryFor(
+  units: BackendInventoryItem[],
+  content: 'THEORETICAL' | 'PRACTICAL',
+  exam: boolean,
+  exact: boolean,
+  rules: ChallengeItemRules,
+): EntryItems {
+  return {
+    items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
+    blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
+    acceptsItems:
+      rules.itemsAllowed !== false && rules.allowedEffects?.length !== 0 && rules.maxItems !== 0,
+    exact,
+  };
 }
 
 function toEntryItem(item: BackendInventoryItem): EntryItem {

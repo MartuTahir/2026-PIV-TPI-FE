@@ -47,3 +47,6 @@ docs/skills/ui-review/reports/
 
 # Local prototypes and notes, not product code
 scratchpad/
+
+# Agent skill pointers generated locally
+.agents/

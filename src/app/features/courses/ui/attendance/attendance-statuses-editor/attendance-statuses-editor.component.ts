@@ -63,6 +63,7 @@ type TextField = 'name' | 'letter';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-table
+      [caption]="'courses.attendance.settings.statuses.title' | t"
       [columns]="columns()"
       [rows]="rows()"
       [searchable]="false"

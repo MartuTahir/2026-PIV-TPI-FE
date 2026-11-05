@@ -17,7 +17,10 @@ describe('StudentCourseCardComponent', () => {
   const course: StudentCourse = {
     id: 'cohort-1',
     name: 'Metodología de Sistemas II',
+    subject: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   };
@@ -97,7 +100,7 @@ describe('StudentCourseCardComponent', () => {
         const card = element().querySelector<HTMLElement>('.grid-card');
         expect(card?.classList).toContain('tile-card');
         expect(card?.classList).toContain('tpi-card');
-        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3b82f6');
+        expect(card?.style.getPropertyValue('--cohort-color')).toContain('var(--category-1)');
 
         fixture.componentRef.setInput('view', 'list');
         fixture.detectChanges();
@@ -183,8 +186,11 @@ describe('StudentCourseCardComponent', () => {
     const richCourse: StudentCourse = {
       id: 'cohort-2',
       name: 'Programación IV',
+      subject: 'Programación IV',
       description: 'Materia avanzada de desarrollo',
       period: '1/3/2026 – 30/6/2026',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
       active: true,
       status: 'ACTIVE',
       modality: 'VIRTUAL',

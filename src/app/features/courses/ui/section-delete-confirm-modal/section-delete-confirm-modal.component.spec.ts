@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericModal } from '@2026-p4-fe/ui';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -41,11 +41,19 @@ describe('SectionDeleteConfirmModalComponent', () => {
     fixture.detectChanges();
   });
 
-  it('is a small modal, as the standard asks of a confirmation that waits for the server', () => {
-    const modal = fixture.debugElement.query(By.directive(GenericModal))
-      .componentInstance as GenericModal;
+  it('is a destructive confirmation that waits for the server before closing', () => {
+    const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
+      .componentInstance as GenericConfirmModal;
 
-    expect(modal.size()).toBe('sm');
+    expect(modal.destructive()).toBe(true);
+    expect(modal.closeOnConfirm()).toBe(false);
+    expect(modal.confirmDisabled()).toBe(false);
+
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    expect(modal.confirmDisabled()).toBe(true);
+    expect(modal.cancelDisabled()).toBe(true);
   });
 
   it('reports the affected activity count and the consequences', () => {

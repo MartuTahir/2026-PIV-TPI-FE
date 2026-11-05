@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
@@ -14,6 +14,7 @@ import { AttemptItemsView, durationParts } from '../../data-access/attempt-summa
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.component';
+import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 
 /**
  * How the delivered attempt went (HU62): once it is graded, one card with three areas. On the left
@@ -33,75 +34,97 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
     GenericButton,
     GenericCard,
     GenericIcon,
+    ResultSummaryComponent,
     TPipe,
   ],
   template: `
     @if (result().status === 'GRADED') {
       <generic-card class="summary" padding="md" [fill]="true">
-        <div class="head">
-          <h2 class="title">{{ 'attemptResult.result' | t }}</h2>
-          @if (verdict(); as current) {
-            <generic-badge
-              [tone]="current === 'passed' ? 'success' : 'danger'"
-              appearance="soft"
-              size="md"
-            >
-              <generic-icon [name]="current === 'passed' ? 'check' : 'close'" [size]="16" />
-              {{ 'attemptResult.verdict.' + current | t }}
-            </generic-badge>
-          }
-        </div>
-        <div class="columns">
-          <section class="column attempt" [attr.aria-label]="'attemptResult.attempt.title' | t">
-            <p class="grade">
-              <!-- One text node after the label keeps its space: between two elements it would be dropped. -->
-              <strong>
-                <span class="label">{{ 'attemptResult.yourGrade' | t }}</span>
-                {{ gradeLabel().obtained }}
-              </strong>
-              {{ 'attemptResult.gradeOutOf' | t: { scale: gradeLabel().scale } }}
-            </p>
-            @if (total() > 0) {
-              <p class="line">
-                {{
-                  (total() === 1 ? 'attemptResult.correctOne' : 'attemptResult.correctMany')
-                    | t: { correct: correctCount(), total: total(), percent: correctPercent() }
-                }}
-              </p>
+        <div class="summary-content">
+          <div class="head">
+            <h2 class="title">{{ 'attemptResult.result' | t }}</h2>
+            @if (verdict(); as current) {
+              <generic-badge
+                [tone]="current === 'passed' ? 'success' : 'danger'"
+                appearance="soft"
+                size="md"
+              >
+                <generic-icon [name]="current === 'passed' ? 'check' : 'close'" [size]="16" />
+                {{ 'attemptResult.verdict.' + current | t }}
+              </generic-badge>
             }
-            @if (durationLabel(); as duration) {
-              <p class="line time">
-                <strong class="label">{{ 'attemptResult.attempt.duration' | t }}</strong>
-                {{ duration }}
-                @if (limitLabel(); as limit) {
-                  {{ 'attemptResult.summary.ofLimit' | t: { limit: limit } }}
+          </div>
+          <div class="columns">
+            <section class="column attempt" [attr.aria-label]="'attemptResult.attempt.title' | t">
+              <p class="grade">
+                <!-- One text node after the label keeps its space: between two elements it would be dropped. -->
+                <strong>
+                  <span class="label">{{ 'practicalReview.metrics.original.label' | t }}:</span>
+                  {{ gradeLabel().obtained }}
+                </strong>
+                {{ 'attemptResult.gradeOutOf' | t: { scale: gradeLabel().scale } }}
+              </p>
+              @if (total() > 0) {
+                <p class="line">
+                  {{
+                    (total() === 1 ? 'attemptResult.correctOne' : 'attemptResult.correctMany')
+                      | t: { correct: correctCount(), total: total(), percent: correctPercent() }
+                  }}
+                </p>
+              }
+              @if (durationLabel(); as duration) {
+                <p class="line time">
+                  <strong class="label">{{ 'attemptResult.attempt.duration' | t }}</strong>
+                  {{ duration }}
+                  @if (limitLabel(); as limit) {
+                    {{ 'attemptResult.summary.ofLimit' | t: { limit: limit } }}
+                  }
+                </p>
+              }
+              @if (result().manuallyAdjusted) {
+                <p>
+                  <generic-badge tone="gold" appearance="soft" size="sm">
+                    {{ 'attemptResult.manuallyAdjusted' | t }}
+                  </generic-badge>
+                </p>
+              }
+              <!-- Apart from the grade: which attempt it was and when it was delivered, the date last. -->
+              <ul class="facts">
+                @if (attemptNumber(); as position) {
+                  <li>{{ 'attemptResult.attempt.number' | t: { number: position } }}</li>
                 }
-              </p>
+                @if (deliveredAt(); as at) {
+                  <li>
+                    {{ 'attemptResult.attempt.deliveredAt' | t: { date: (at | appDateTime) } }}
+                  </li>
+                }
+              </ul>
+            </section>
+            @if (reward()) {
+              <app-attempt-reward
+                class="column earned"
+                [step]="reward()"
+                [items]="items()"
+                [itemsLoading]="itemsLoading()"
+                [showSharedBar]="false"
+              />
             }
-            @if (result().manuallyAdjusted) {
-              <p>
-                <generic-badge tone="gold" appearance="soft" size="sm">
-                  {{ 'attemptResult.manuallyAdjusted' | t }}
-                </generic-badge>
-              </p>
+          </div>
+          @if (reward(); as current) {
+            @if (
+              animationActive() &&
+              current.kind === 'settled' &&
+              current.experienceBreakdown &&
+              canUseSharedBar(current.experienceBreakdown)
+            ) {
+              <app-result-summary
+                [barOnly]="true"
+                [experience]="current.xp ?? null"
+                [experienceBreakdown]="current.experienceBreakdown"
+                [textAnimationActive]="animationActive()"
+                [textAnimationKey]="'theoretical-result'"
+              />
             }
-            <!-- Apart from the grade: which attempt it was and when it was delivered, the date last. -->
-            <ul class="facts">
-              @if (attemptNumber(); as position) {
-                <li>{{ 'attemptResult.attempt.number' | t: { number: position } }}</li>
-              }
-              @if (deliveredAt(); as at) {
-                <li>{{ 'attemptResult.attempt.deliveredAt' | t: { date: (at | appDateTime) } }}</li>
-              }
-            </ul>
-          </section>
-          @if (reward()) {
-            <app-attempt-reward
-              class="column earned"
-              [step]="reward()"
-              [items]="items()"
-              [itemsLoading]="itemsLoading()"
-            />
           }
         </div>
       </generic-card>
@@ -129,6 +152,13 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
         flex: 1 1 auto;
       }
 
+      .summary-content {
+        display: grid;
+        gap: var(--space-5);
+        padding: var(--space-5) var(--space-6);
+        min-width: 0;
+      }
+
       /* "Resultado" and the verdict badge, on one line. */
       .head {
         display: flex;
@@ -136,27 +166,12 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
         align-items: center;
         gap: var(--space-2) var(--space-3);
         /* 1.75rem: no token between space-5 and space-6, so they are added. */
-        margin: 0 0 calc(var(--space-5) + var(--space-1));
+        margin: 0;
       }
 
       .title {
         margin: 0;
         font-size: var(--fs-h2);
-      }
-
-      /* More room on the left of everything in the card. */
-      .head,
-      .columns {
-        padding-inline-start: var(--space-6);
-      }
-
-      /* And the same room above "Resultado" as below the last row. */
-      .head {
-        padding-block-start: var(--space-5);
-      }
-
-      .columns {
-        padding-block-end: var(--space-5);
       }
 
       /*
@@ -169,7 +184,13 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
         grid-template-columns: minmax(0, 1fr);
         align-items: start;
         /* 5rem: the scale ends at space-7, so two tokens are added. */
-        gap: var(--space-5) calc(var(--space-7) + var(--space-6));
+        gap: var(--space-7);
+      }
+
+      @media (width <= 40rem) {
+        .summary-content {
+          padding: var(--space-4);
+        }
       }
 
       @media (width >= 60rem) {
@@ -186,7 +207,7 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
       /* The grade stands out; the right answers, the time and the facts share the body size. */
       .grade {
         margin: 0 0 var(--space-3);
-        font-size: var(--fs-h2);
+        font-size: var(--fs-body);
       }
 
       .line {
@@ -205,7 +226,7 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
       /* The time a little apart from the right answers, bigger than them and smaller than the grade. */
       .time {
         margin-block-start: var(--space-3);
-        font-size: var(--fs-lead);
+        font-size: var(--fs-body);
       }
 
       /* A part of its own: the attempt number and the delivery date, apart from the grade. */
@@ -213,7 +234,7 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
         display: grid;
         gap: var(--space-1);
         /* 3.5rem: the scale ends at space-7, so two tokens are added. */
-        margin: calc(var(--space-7) + var(--space-2)) 0 0;
+        margin: var(--space-2) 0 0;
         font-size: var(--fs-body);
         padding: 0;
         list-style: none;
@@ -241,6 +262,21 @@ import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.compone
 export class AttemptSummaryComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected canUseSharedBar(
+    breakdown: NonNullable<
+      Extract<AttemptSettlementStep, { kind: 'settled' }>['experienceBreakdown']
+    >,
+  ): boolean {
+    return (
+      breakdown.rows.some(row => row.xpAwarded > 0) &&
+      breakdown.modifiers.every(
+        modifier =>
+          modifier.bonusXp === 0 ||
+          ['ITEM_XP_BOOST', 'DAILY_STREAK_BOOST', 'CHALLENGE_STREAK_BOOST'].includes(modifier.type),
+      )
+    );
+  }
+
   /** The result of the attempt, as the backend resolved it. */
   readonly result = input.required<AttemptResult>();
 
@@ -252,6 +288,7 @@ export class AttemptSummaryComponent {
 
   /** The summary of the items is still being read. */
   readonly itemsLoading = input(false);
+  readonly animationActive = input(true);
 
   /** "Ver mis respuestas". */
   readonly viewAnswers = output<void>();
@@ -323,11 +360,11 @@ export class AttemptSummaryComponent {
   readonly durationLabel = computed(() => this.format(this.facts()?.durationSeconds));
 
   /**
-   * How long the attempt allowed, written the same way, after the time: "de 20 min 0 s". Null
+   * How long the attempt allowed, written the same way, after the time: "de 20 min". Null
    * without a time limit or without a time to put it after, so the time speaks alone.
    */
   readonly limitLabel = computed(() =>
-    this.durationLabel() ? this.format(this.facts()?.limitSeconds) : null,
+    this.durationLabel() ? this.formatLimit(this.facts()?.limitSeconds) : null,
   );
 
   /**
@@ -335,6 +372,21 @@ export class AttemptSummaryComponent {
    * @param seconds the stretch, in seconds
    * @returns the text, or null when there is no stretch to write
    */
+  private formatLimit(seconds: number | null | undefined): string | null {
+    this.i18n.lang();
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return null;
+    const totalMinutes = Math.ceil(seconds / 60);
+    return this.i18n.t(
+      totalMinutes >= 60
+        ? 'attemptResult.attempt.durationFormat.hm'
+        : 'attemptResult.attempt.durationFormat.m',
+      {
+        hours: Math.floor(totalMinutes / 60),
+        minutes: totalMinutes % 60,
+      },
+    );
+  }
+
   private format(seconds: number | null | undefined): string | null {
     this.i18n.lang();
     const parts = durationParts(seconds);

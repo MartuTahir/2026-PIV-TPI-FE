@@ -128,13 +128,15 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     // GIVEN a page with one change of two stored keys
     await answerAudit();
 
-    // THEN the row names the resource and its key, never the UUID
+    // THEN the row names the resource, never the UUID
     expect(drawerText()).toContain('Vidas del alumno');
-    expect(drawerText()).toContain('PAR-12');
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.events.parameterChanged'));
 
     // WHEN the ADMIN opens its detail
     openRow(0);
+
+    // THEN the drawer subtitle shows the resource key
+    expect(drawerText()).toContain('PAR-12');
 
     // THEN the comparison has the Before and After columns the ADMIN reads
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
@@ -248,8 +250,8 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     });
 
     // THEN the entry is not dropped from the trail and its detail opens
-    expect(drawerText()).toContain('PAR-12');
     openRow(0);
+    expect(drawerText()).toContain('PAR-12');
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
   });
 });

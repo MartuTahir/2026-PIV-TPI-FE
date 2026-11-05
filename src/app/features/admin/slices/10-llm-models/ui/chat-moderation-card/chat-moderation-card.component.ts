@@ -24,7 +24,6 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
-  GenericSpinner,
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
@@ -58,7 +57,6 @@ import {
     GenericPopover,
     GenericSelect,
     GenericSkeleton,
-    GenericSpinner,
     GenericStatusIcon,
     OverlayFocusDirective,
     TPipe,

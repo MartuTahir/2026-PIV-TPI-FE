@@ -1,15 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { SortDirection, SortHeaderComponent } from '../sort-header/sort-header.component';
-
-/** A key of a provider, as the chip that filters "Saldo por key" shows it. */
-export interface ProviderKeyChip {
-  readonly id: string;
-  readonly name: string;
-}
 
 /** A provider with every amount already formatted once for the locale. */
 export interface ProviderBalanceRow {
@@ -25,9 +19,8 @@ export interface ProviderBalanceRow {
   readonly periodWithoutKey: string | null;
   readonly liveStatus: 'LIVE' | 'DECLARED_ONLY';
   readonly lastUpdate: string | null;
-  readonly keys: readonly ProviderKeyChip[];
-  /** "US$ 0,15 sin key" when the provider also used the AI without a key. */
-  readonly withoutKey: string | null;
+  /** "2 keys · US$ 0,08 sin key": what the provider adds up, and its usage that has no balance. */
+  readonly keysSummary: string;
 }
 
 /** The columns that order the providers, as the `sort` field the page keeps in the URL. */
@@ -35,12 +28,12 @@ export type ProviderSortField =
   'name' | 'funded' | 'consumed' | 'remaining' | 'periodSpent' | 'lastUpdate';
 
 /**
- * "Saldo por proveedor" as a table of rows that fits one screen: the numbers first, the keys of
- * each provider as chips that filter "Saldo por key", and sort arrows on every column title.
+ * "Saldo por proveedor" as a table of rows that fits one screen: the numbers first and sort
+ * arrows on every column title.
  */
 @Component({
   selector: 'app-provider-balance-list',
-  imports: [GenericBadge, GenericButtonStyle, SortHeaderComponent, TPipe],
+  imports: [GenericBadge, SortHeaderComponent, TPipe],
   template: `
     <div class="balance">
       <div
@@ -135,35 +128,7 @@ export type ProviderSortField =
 
               <span class="small end" role="cell">{{ item.lastUpdate ?? '-' }}</span>
 
-              <span class="end" role="cell">
-                <span
-                  class="chips"
-                  role="group"
-                  [attr.aria-label]="
-                    'admin.aiConsumption.providers.keysOf' | t: { name: item.displayName }
-                  "
-                >
-                  @for (key of item.keys; track key.id) {
-                    <button
-                      genericButton
-                      size="sm"
-                      type="button"
-                      class="chip"
-                      [variant]="activeKey() === key.id ? 'primary' : 'secondary'"
-                      [attr.aria-pressed]="activeKey() === key.id"
-                      [attr.aria-label]="
-                        'admin.aiConsumption.providers.filterByKey' | t: { name: key.name }
-                      "
-                      (click)="keyPick.emit(key.id)"
-                    >
-                      {{ key.name }}
-                    </button>
-                  }
-                </span>
-                @if (item.withoutKey; as withoutKey) {
-                  <span class="also">{{ withoutKey }}</span>
-                }
-              </span>
+              <span class="small end" role="cell">{{ item.keysSummary }}</span>
             </div>
           }
         </div>
@@ -175,15 +140,12 @@ export type ProviderSortField =
 })
 export class ProviderBalanceListComponent {
   readonly items = input.required<readonly ProviderBalanceRow[]>();
-  /** The key "Saldo por key" is filtered by, if any: its chip shows as pressed. */
-  readonly activeKey = input<string | null>(null);
   /** The field and direction the providers are ordered by now. */
   readonly sort = input<{ field: string; direction: SortDirection }>({
     field: 'name',
     direction: 'asc',
   });
 
-  readonly keyPick = output<string>();
   readonly sortBy = output<ProviderSortField>();
 
   protected directionOf(field: ProviderSortField): SortDirection | null {

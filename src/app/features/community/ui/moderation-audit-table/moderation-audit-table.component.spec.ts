@@ -201,6 +201,7 @@ describe('ModerationAuditTableComponent', () => {
       'EDIT_TITLE',
       'EDIT_BODY',
       'EDIT_TAGS',
+      'DISMISS_REPORT',
     ]);
   });
 
@@ -325,6 +326,22 @@ describe('ModerationAuditTableComponent with a real backend page', () => {
     expect(text).not.toContain('undefined');
     expect(text).toContain('Unlock post');
     expect(text).toContain('Administrator');
+  });
+
+  it('shows the dismissal of a report with its label, role and delegation, and filters by it', async () => {
+    const host = await render(provideSpanishI18n());
+    const options = Array.from(host.querySelectorAll('generic-select option')).map(
+      option => (option as HTMLOptionElement).value,
+    );
+    expect(options).toContain('DISMISS_REPORT');
+
+    const row = Array.from(host.querySelectorAll('generic-table tbody tr')).find(tr =>
+      tr.textContent?.includes('Rechazar reporte'),
+    );
+    expect(row).toBeDefined();
+    expect(row?.textContent).toContain('Alumno');
+    expect(row?.textContent).toContain('Sí');
+    expect(row?.textContent).not.toContain('Dismiss report');
   });
 
   it('offers one action filter option per action code the backend records', async () => {

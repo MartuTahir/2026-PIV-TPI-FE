@@ -64,7 +64,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
-    'configureCohortStreaks',
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
@@ -103,6 +102,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
@@ -119,7 +119,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
-    'configureCohortStreaks',
     'readUsers',
     'managePersonalAiKeys',
     'previewChallenges',
@@ -144,13 +143,12 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCohortEconomy',
     'viewCourseStats',
     'readCohortCommunityStats',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
   ],
   ADMIN: [
-    'configureCohortStreaks',
-    'administerCohortStreaks',
     'editRoadmap',
     'sendStudentNotices',
     'readUsers',
@@ -204,6 +202,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
@@ -892,6 +891,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortCommunityStats', 'community.audit.read'],
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortSurveyComments', 'course.surveys.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
     ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
     ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
@@ -1310,6 +1310,7 @@ describe('PermissionsService · cohort summary blocks', () => {
     ['readCohortCommunityStats', 'community.audit.read'],
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortSurveyComments', 'course.surveys.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
     ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
     ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
@@ -1346,6 +1347,30 @@ describe('PermissionsService · cohort summary blocks', () => {
       expect(permissionsFor('PROFESSOR', 'error').can(capability)).toBe(true);
       TestBed.resetTestingModule();
     }
+  });
+
+  it('offers the survey comments to the roles Courses answers by legacy role while the snapshot is not ready', () => {
+    // `legacyRoles = {"ADMIN", "GESTOR", "PROFESSOR"}` on `/survey/analytics/comments`.
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'error').can('readCohortSurveyComments')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('STUDENT', 'error').can('readCohortSurveyComments')).toBe(false);
+  });
+
+  it('decides the survey comments by the surveys read code once the snapshot is ready', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['course.surveys.read']).can('readCohortSurveyComments'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('readCohortSurveyComments')).toBe(false);
+    TestBed.resetTestingModule();
+    // The answering code of a student never opens the staff reading.
+    expect(
+      permissionsFor('STUDENT', 'ready', ['course.surveys.respond']).can(
+        'readCohortSurveyComments',
+      ),
+    ).toBe(false);
   });
 
   it('opens the risk block to a GESTOR whose pack holds the reports code', () => {

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, resource, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
@@ -53,6 +53,16 @@ export class MarketHeaderDataService {
       return courses;
     },
   });
+  constructor() {
+    // The course header reads the all-courses balances: each read of this account (the header's
+    // silent refresh too) carries lives released by an attempt or coins over to it.
+    effect(() => {
+      const courseId = this.accountCourse();
+      const account = this.account.hasValue() ? this.account.value() : undefined;
+      if (courseId && account) untracked(() => this.accounting.applyAccount(courseId, account));
+    });
+  }
+
   readonly courses = computed(() =>
     (this.assigned.error() ? [] : (this.assigned.value() ?? [])).map(course => ({
       id: course.id,
