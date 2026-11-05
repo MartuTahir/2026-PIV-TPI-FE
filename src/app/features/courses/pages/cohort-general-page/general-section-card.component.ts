@@ -451,9 +451,14 @@ export class GeneralSectionCardComponent {
 
   /**
    * An entry of the section menu. Every entry is the page's business; the card only keeps the
-   * resource shortcuts that need the roadmap editor of the section.
+   * resource shortcuts that need the roadmap editor of the section, and the unit rules, which the
+   * roadmap of the section opens (the page has no case for them).
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.resources()?.openUnitRules();
+      return;
+    }
     this.action.emit({ section, item });
   }
 
