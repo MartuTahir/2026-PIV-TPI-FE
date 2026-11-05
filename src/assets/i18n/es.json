@@ -10904,6 +10904,13 @@
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte",
+      "download": {
+        "label": "Descargar el reporte",
+        "action": "Descargar reporte",
+        "hint": "El archivo trae todas las filas del reporte, sin la búsqueda ni los filtros de la tabla.",
+        "generatingStatus": "Estamos generando el archivo. Se descarga solo cuando esté listo.",
+        "savedStatus": "Listo, se descargó el archivo."
+      },
       "page": {
         "titleBuilder": "Reportes dinámicos",
         "titleExport": "Exportar reportes",
@@ -11091,6 +11098,15 @@
         "course": "Curso",
         "format": "Formato"
       },
+      "filters": {
+        "bar": "Filtros de las exportaciones",
+        "searchPlaceholder": "Buscar por reporte, curso o formato",
+        "clearSearch": "Limpiar búsqueda",
+        "status": "Estado",
+        "from": "Creado desde",
+        "to": "Creado hasta",
+        "moreLabel": "Filtrar por fecha de creación"
+      },
       "types": {
         "cohortSummary": "Resumen de curso",
         "teacherPanel": "Panel docente",
@@ -11128,6 +11144,7 @@
       },
       "jobs": {
         "label": "Exports de esta sesión",
+        "noun": "exportaciones",
         "availableUntil": "Disponible hasta el",
         "download": "Descargar",
         "downloading": "Descargando…",

@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericInput, GenericPagination, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -867,6 +870,165 @@ describe('ReportExportPanelComponent', () => {
 
       expect(downloaded).toHaveBeenCalledWith(job());
       expect(document.activeElement).toBe(button('Generar CSV'));
+    });
+  });
+
+  describe('search and filters of the list of exports', () => {
+    const day = (dayOfMonth: number): string => new Date(2026, 10, dayOfMonth, 12).toISOString();
+
+    const sessionJobs = (): ReportExportJob[] => [
+      job({ jobId: 'a', exportType: 'COHORT_SUMMARY', format: 'CSV', createdAt: day(3) }),
+      job({
+        jobId: 'b',
+        exportType: 'TEACHER_PANEL',
+        format: 'PDF',
+        status: 'FAILED',
+        createdAt: day(4),
+      }),
+      job({
+        jobId: 'c',
+        exportType: 'DYNAMIC_METRICS',
+        format: 'XLSX',
+        status: 'PROCESSING',
+        courseId: null,
+        createdAt: day(5),
+      }),
+    ];
+
+    const withJobs = (list: ReportExportJob[]): void => {
+      fixture.componentRef.setInput('jobs', list);
+      fixture.detectChanges();
+    };
+
+    const shown = (): string[] => component.pageJobs().map(candidate => candidate.jobId);
+
+    const bar = (): HTMLElement => host().querySelector('app-list-filter-bar')!;
+
+    const type = (value: string): void => {
+      fixture.debugElement
+        .query(By.directive(GenericSearchField))
+        .triggerEventHandler('valueChange', value);
+      fixture.detectChanges();
+    };
+
+    /** The select of the filter bar with that label (the form above has its own "Formato"). */
+    const pick = (label: string, value: string): void => {
+      fixture.debugElement
+        .query(By.css('app-list-filter-bar'))
+        .queryAll(By.directive(GenericSelect))
+        .find(debug => (debug.componentInstance as GenericSelect).label() === label)
+        ?.triggerEventHandler('valueChange', value);
+      fixture.detectChanges();
+    };
+
+    const setDate = (label: string, value: string): void => {
+      fixture.debugElement
+        .queryAll(By.directive(GenericInput))
+        .find(debug => (debug.componentInstance as GenericInput).label() === label)
+        ?.triggerEventHandler('valueChange', value);
+      fixture.detectChanges();
+    };
+
+    it('has no bar while there are no exports', () => {
+      expect(host().querySelector('app-list-filter-bar')).toBeNull();
+    });
+
+    it('shows the bar with the count of the exports', () => {
+      withJobs(sessionJobs());
+
+      expect(bar()).not.toBeNull();
+      expect(bar().textContent).toContain('3 resultados');
+    });
+
+    it('searches by what the list says, ignoring case and accents', () => {
+      withJobs(sessionJobs());
+
+      type('PANEL DOCENTE');
+      expect(shown()).toEqual(['b']);
+
+      type('toda la plataforma');
+      expect(shown()).toEqual(['c']);
+
+      type('metricas');
+      expect(shown()).toEqual(['c']);
+    });
+
+    it('filters by state and by format', () => {
+      withJobs(sessionJobs());
+
+      pick('Estado', 'FAILED');
+      expect(shown()).toEqual(['b']);
+
+      pick('Estado', '');
+      pick('Formato', 'XLSX');
+      expect(shown()).toEqual(['c']);
+    });
+
+    it('filters by the day the export was created, both ends included', () => {
+      withJobs(sessionJobs());
+
+      setDate('Creado desde', '2026-11-04');
+      expect(shown()).toEqual(['b', 'c']);
+
+      setDate('Creado hasta', '2026-11-04');
+      expect(shown()).toEqual(['b']);
+    });
+
+    it('counts the filters, clears them and brings every export back', () => {
+      withJobs(sessionJobs());
+      type('panel');
+      pick('Estado', 'FAILED');
+      expect(bar().textContent).toContain('Limpiar filtros (2)');
+
+      bar().querySelector<HTMLButtonElement>('.clear button')!.click();
+      fixture.detectChanges();
+
+      expect(shown()).toEqual(['a', 'b', 'c']);
+      expect(bar().textContent).not.toContain('Limpiar filtros (');
+    });
+
+    it('says so, with a way out, when nothing matches', () => {
+      withJobs(sessionJobs());
+
+      type('zzz');
+
+      expect(host().textContent).toContain('No hay resultados con estos filtros');
+      expect(host().querySelector('ul.jobs')).toBeNull();
+    });
+
+    it('pages the list under it, ten at a time and with a limit to choose', () => {
+      withJobs(
+        Array.from({ length: 12 }, (_, index) =>
+          job({ jobId: `job-${index + 1}`, createdAt: day(3) }),
+        ),
+      );
+      const pagination = fixture.debugElement.query(By.directive(GenericPagination));
+      const pager = pagination.componentInstance as GenericPagination;
+      const list = host().querySelector('ul.jobs')!;
+
+      // ten on the first page and a pager under the list, outside of it
+      expect(shown()).toHaveLength(10);
+      expect(pager.pageSizeOptions()).toEqual([10, 20, 50]);
+      expect(list.contains(pagination.nativeElement as HTMLElement)).toBe(false);
+      expect(list.compareDocumentPosition(pagination.nativeElement as HTMLElement)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
+      // the second page has the rest
+      pagination.triggerEventHandler('pageChange', 1);
+      fixture.detectChanges();
+      expect(shown()).toEqual(['job-11', 'job-12']);
+
+      // a bigger page brings everything back to the first page
+      pagination.triggerEventHandler('pageSizeChange', 20);
+      fixture.detectChanges();
+      expect(shown()).toHaveLength(12);
+    });
+
+    it('hides the pager when every export fits in ten', () => {
+      withJobs(sessionJobs());
+
+      expect(host().querySelector('generic-pagination')).toBeNull();
     });
   });
 });
