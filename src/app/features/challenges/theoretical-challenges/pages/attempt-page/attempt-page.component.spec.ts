@@ -3054,10 +3054,27 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      const notice = host().querySelector('.bar .notice');
+      const notice = host().querySelector('.bar .notice-text');
       expect(notice?.getAttribute('role')).toBe('alert');
       expect(notice?.textContent).toContain('theoretical.attempt.errors.saveFailed');
       expect(host().querySelector('.attempt-footer')).toBeNull();
+    });
+
+    it('offers «Reintentar» in the bar of the question when the save failed for a passing reason', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      fixture.detectChanges();
+      const calls = service.saveDraft.mock.calls.length;
+
+      const retry = host().querySelector<HTMLElement>('.bar .notice generic-button button');
+      expect(retry?.textContent?.trim()).toBe('common.actions.retry');
+      service.saveDraft.mockReturnValue(of(undefined));
+      retry?.click();
+
+      expect(service.saveDraft.mock.calls.length).toBe(calls + 1);
     });
   });
 

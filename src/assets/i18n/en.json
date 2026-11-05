@@ -373,6 +373,7 @@
       "BACKOFFICE_EXPORT_EXPIRED": "The export link expired. Request a new download.",
       "BACKOFFICE_EXPORT_NOT_READY": "The export is still being generated. Wait a few seconds and try again.",
       "BACKOFFICE_EXPORT_FAILED": "The export could not be generated. Request a new one.",
+      "BACKOFFICE_EXPORT_NO_DATA": "There is no data to export for this selection. Choose another course or adjust the report filters.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "The course of the export does not match the course of the report. Request the export again from the report on screen.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "This type of report does not take its own definition. To export a report from the builder, choose “Dynamic metrics”.",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "AI evaluation is not configured yet. Configure an AI provider and try again.",
@@ -5239,11 +5240,13 @@
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
+      "countryNoMatch": "No country matches what you typed.",
       "province": "Province",
       "provincePlaceholder": "Choose a province",
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
+      "timeZoneNoMatch": "No time zone matches what you typed.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguay",
@@ -7133,7 +7136,7 @@
       },
       "clearFilters": "Clear filters",
       "stats": {
-        "myBids": "{{ count }} participating",
+        "reservedInBids": "{{ amount }} held in bids",
         "closingSoon": "{{ count }} closing soon"
       },
       "filtersAria": "Auction filters",
@@ -8843,6 +8846,7 @@
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
+        "incoming": "You have a request",
         "pending": "Pending",
         "declined": "Declined",
         "count": "Results: {{ count }}",
@@ -10932,7 +10936,19 @@
         "emptyBody": "There is no data for the chosen period and filters.",
         "allCourses": "All courses",
         "unnamedCourse": "Unnamed course",
-        "unknownChallenge": "Unidentified challenge"
+        "unknownChallenge": "Unidentified challenge",
+        "filters": {
+          "bar": "Results filters",
+          "searchPlaceholder": "Search the rows of the report",
+          "clearSearch": "Clear search",
+          "moreLabel": "Filter by metric values",
+          "rangeMin": "{{ metric }}: minimum",
+          "rangeMax": "{{ metric }}: maximum"
+        },
+        "truncated": {
+          "title": "Showing the first {{ shown }} of {{ total }} rows",
+          "body": "Narrow the period or group by fewer dimensions to see them all. The exported file does hold every row."
+        }
       },
       "form": {
         "label": "Report definition",
@@ -10948,6 +10964,9 @@
         "groupByLegend": "Group by",
         "riskLegend": "Filter by risk level",
         "riskHint": "With no selection, every level is included.",
+        "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
+        "surveyGroupByHint": "With survey metrics you can only group by course: each survey belongs to one course.",
+        "surveyRiskHint": "Survey metrics cannot be filtered by risk level, so answers are never crossed with subgroups of students.",
         "errorsTitle": "Review the report definition",
         "summary": "Summary:",
         "saveAsTemplate": "Save as template",
@@ -10982,11 +11001,20 @@
           "step1": "You pick the period, the metrics (the columns) and the course; an administrator can leave it on every course.",
           "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
           "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
+        },
+        "surveyMetrics": {
+          "title": "Survey metrics",
+          "step1": "A course shows its values only once its survey is closed and at least the minimum number of people answered it (PAR-18 rule). Otherwise the cell stays \"—\".",
+          "step2": "The report period does not apply: each course uses its closed survey.",
+          "step3": "When ungrouped, the total adds up only the courses that show their values, not every course."
         }
       },
       "validation": {
         "noMetrics": "Choose at least one metric.",
         "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
+        "surveyRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey metrics: one groups by risk level, the other only by course.",
+        "surveyGroupingNotAllowed": "Survey metrics can only be grouped by \"Course\" or left ungrouped.",
+        "surveyRiskFilterNotAllowed": "Survey metrics cannot be filtered by risk level.",
         "periodMissing": "Fill in the start and end dates of the period.",
         "periodReversed": "The end date cannot be earlier than the start date.",
         "periodFuture": "The period cannot include future dates.",
@@ -11445,6 +11473,10 @@
         "enforcementDateBeforeEffectiveFrom": "The deadline to accept can't be earlier than the active date.",
         "enforcementDateRequired": "Set the deadline to accept.",
         "enforcementDateOutOfRange": "The deadline to accept is invalid or too far from the active date."
+      },
+      "toasts": {
+        "draftDeleted": "Draft deleted.",
+        "scheduleCancelled": "Schedule cancelled: the version is a draft again."
       }
     },
     "userCreate": {
@@ -11526,7 +11558,23 @@
         "server": "The server could not process the request. Please try again in a few moments.",
         "generic": "We could not load the users. If your internet connection works, try again in a few moments."
       },
-      "rowActionsAria": "Actions for {{ name }}"
+      "rowActionsAria": "Actions for {{ name }}",
+      "loading": "Loading users…",
+      "sort": {
+        "label": "Sort by",
+        "options": {
+          "createdAtDesc": "Created: newest first",
+          "createdAtAsc": "Created: oldest first",
+          "nameAsc": "User: A to Z",
+          "nameDesc": "User: Z to A",
+          "emailAsc": "Email: A to Z",
+          "emailDesc": "Email: Z to A",
+          "roleAsc": "Role: Student to Administrator",
+          "roleDesc": "Role: Administrator to Student",
+          "statusAsc": "Status: Active to Deactivated",
+          "statusDesc": "Status: Deactivated to Active"
+        }
+      }
     },
     "whitelist": {
       "title": "Access requests",
@@ -17625,12 +17673,9 @@
       "alreadyArchived": "The course is already archived.",
       "noPermission": "Only a Manager or a professor with edit permission can archive.",
       "onlyActive": "Only an active course can be archived.",
-      "closeConfirmation": "Close confirmation",
       "earlyTitle": "The course hasn't ended yet",
       "earlyAck": "I understand the course hasn't ended yet and I want to archive it anyway",
       "readOnlyAfter": "The course will become read-only.",
-      "confirmAria": "Confirm archive",
-      "archivingAria": "Archiving course",
       "archiving": "Archiving...",
       "confirm": "Confirm archive",
       "questionNamed": "Are you sure you want to archive «{{ name }}»?",
@@ -17700,9 +17745,9 @@
       "creating": "Creating...",
       "submit": "Create subject",
       "errors": {
-        "shortNameLength": "The short name can have up to 50 characters.",
+        "shortNameLength": "The short name can have up to 10 characters.",
         "nameRequired": "The name is required.",
-        "nameLength": "The name can have up to 100 characters.",
+        "nameLength": "The name can have up to 45 characters.",
         "shortDescriptionLength": "The short description can have up to 255 characters.",
         "longDescriptionLength": "The long description can have up to 4000 characters."
       },
@@ -18019,6 +18064,7 @@
       "myAttempts": "My attempts",
       "general": "General",
       "dashboard": "Summary",
+      "teacherPanel": "Teacher panel",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -18195,6 +18241,10 @@
       "reviewQueue": {
         "title": "Submissions to review",
         "description": "Which submissions of a challenge to look at first."
+      },
+      "teacherPanel": {
+        "title": "Teacher panel",
+        "description": "The students of the course with their risk level, to know who to support first."
       }
     },
     "archiveErrors": {
@@ -18254,7 +18304,6 @@
       "activateModalTitle": "Activate course",
       "activateModalSubtitle": "This enables the course and generates its invitation code.",
       "activateQuestion": "Do you confirm you want to activate",
-      "activatingAria": "Activating course",
       "activating": "Activating...",
       "confirmActivation": "Confirm activation",
       "deleteModalTitle": "Remove course",
@@ -18690,8 +18739,7 @@
       "affectsStart": "It affects",
       "affectsEnd": "active activity(ies).",
       "studentsLoseAccess": "Students will no longer see the section.",
-      "dataKept": "Activities, progress and history are kept.",
-      "confirmAria": "Confirm removal of section {{ title }}"
+      "dataKept": "Activities, progress and history are kept."
     },
     "reorder": {
       "listAria": "Sections to reorder",
@@ -18785,6 +18833,12 @@
         "contentForbidden": "You don't have permission to manage resources in this section.",
         "contentInvalid": "The resource isn't valid. Check its data and try again.",
         "contentGeneric": "Couldn't publish the resource."
+      },
+      "leave": {
+        "title": "Leave without saving the changes?",
+        "message": "You have unsaved changes in the section settings. If you leave now, they are lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "sectionForm": {
@@ -19041,7 +19095,6 @@
       },
       "exporting": "Exporting...",
       "export": "Export",
-      "sortAria": "Open sorting options",
       "sortBy": "Sort by",
       "filterAria": "Open filtering options",
       "filter": "Filter",
@@ -26772,7 +26825,8 @@
     "columnPoints": "Score",
     "columnScale": "Scale",
     "columnQuestions": "Questions",
-    "columnCreated": "Created"
+    "columnCreated": "Created",
+    "caption": "Quizzes"
   },
   "myQuizzes": {
     "title": "My theoretical challenges",
@@ -28118,7 +28172,14 @@
       "tooltip": "Replace the files with a prepared sample challenge",
       "confirmTitle": "Replace the files with the sample challenge?",
       "confirmMessage": "The current draft will be replaced. Nothing is saved until you press Save.",
-      "confirm": "Replace files"
+      "confirm": "Replace files",
+      "bugFixingReadme": "# Shipping: delivery cost\n\nSample project in Java 21, Maven and JUnit 5 for a **bug-fixing** challenge.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
+      "refactoringReadme": "# Tickets: price table\n\nSample project in Java 21, Maven and JUnit 5 for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
+      "error": "The sample challenge could not be loaded. The draft was not changed.",
+      "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
+      "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
+      "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
+      "confirmMessageRefactoring": "The current draft will be replaced by a refactoring sample, with its policy in tests/refactoring.yml. Nothing is saved until you press Save."
     },
     "create": "Create",
     "openFiles": "Open files",
@@ -28230,7 +28291,14 @@
       "pending": "Pending",
       "solved": "Solved",
       "score": "Score",
-      "scoreNote": "For information only: it does not count towards the grade."
+      "scoreNote": "For information only: it does not count towards the grade.",
+      "pad": "Move the character",
+      "move": {
+        "up": "Move up",
+        "down": "Move down",
+        "left": "Move left",
+        "right": "Move right"
+      }
     },
     "gate": {
       "subtitle": "Solve the code to be able to step on this block.",
@@ -29234,7 +29302,7 @@
       "discordName": "Personal Discord",
       "configure": "Configure",
       "matrixTitle": "Preferences by category",
-      "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web always gets them: messages on the chat button and the rest in the bell.",
       "dataProtected": "Your data is protected",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29359,6 +29427,7 @@
         "telegramHeader": "Personal Telegram",
         "discordHeader": "Personal Discord",
         "webAlwaysActive": "Always active",
+        "webInChat": "On the chat button",
         "categoryLabels": {
           "GRADES": "Grades",
           "CHALLENGES": "Challenges",
@@ -29544,7 +29613,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
         "step3Title": "3. Choose what you want to receive",
-        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
@@ -30449,6 +30518,8 @@
       },
       "card": {
         "featured": "Featured",
+        "resolution": "Resolution",
+        "teacherValidated": "Teacher validated",
         "hidden": "Hidden",
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
@@ -30677,6 +30748,7 @@
           "REOPEN_POST": "Reopen post",
           "LOCK_POST": "Lock post",
           "UNLOCK_POST": "Unlock post",
+          "DISMISS_REPORT": "Dismiss report",
           "unknown": "Unknown action"
         },
         "roles": {
@@ -31369,6 +31441,7 @@
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",
         "delete": "Delete comment",
+        "actionsLabel": "Comment actions",
         "composerLabel": "Your comment",
         "placeholder": "Write a comment...",
         "submit": "Comment",
@@ -34064,6 +34137,7 @@
       },
       "detail": {
         "data": "Data",
+        "color": "Color",
         "edit": "Edit",
         "save": "Save changes",
         "saving": "Saving…",
@@ -34554,9 +34628,10 @@
         "search": "Search by email"
       },
       "emailTooLong": "Use up to 255 characters.",
-      "inviteAction": "Invite account",
+      "inviteAction": "+ New user",
+      "inviteSubmit": "Send invitation",
       "inviting": "Sending invitation…",
-      "inviteTitle": "Invite a platform account",
+      "inviteTitle": "New user",
       "inviteDescription": "We email the person so they can register and choose their own name and password.",
       "inviteError": "We couldn't send the invitation. Check the details and try again.",
       "invitedToast": "Invitation sent to {{email}}.",

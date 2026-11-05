@@ -1146,8 +1146,8 @@ describe('CohortSettingsPageComponent', () => {
     component.openConfirmation();
     fixture.detectChanges();
 
-    const question = [...document.querySelectorAll('generic-modal .modal-message')].find(node =>
-      node.textContent?.includes('querés activar'),
+    const question = [...document.querySelectorAll('[role="alertdialog"] .modal-message')].find(
+      node => node.textContent?.includes('querés activar'),
     );
     expect(question?.querySelector('strong')?.textContent?.trim()).toBe('Comisión 1');
   });

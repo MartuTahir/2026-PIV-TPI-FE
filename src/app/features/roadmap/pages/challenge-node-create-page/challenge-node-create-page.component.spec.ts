@@ -1202,6 +1202,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       fakeComposer(null, () => page.onContentSaved());
       page.setPublishVisible(true);
       reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
 
       page.submit();
       await settle();
@@ -1246,6 +1247,22 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledTimes(1);
     });
 
+    it('skips the publish request when the challenge is already published', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+
+      page.submit();
+      await settle();
+
+      expect(getChallenge).toHaveBeenCalledWith(CREATED.id, expect.anything());
+      expect(publishChallenge).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe('');
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
     it('goes on when the challenge was already published by an earlier attempt', async () => {
       fillTheoretical();
       fakeComposer(null, () => page.onContentSaved());
@@ -1254,7 +1271,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
       publishChallenge.mockReturnValue(
         throwError(() => ({ status: 409, code: 'INVALID_STATE_TRANSITION' })),
       );
-      getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+      // The state read before publishing still sees a draft; the engine publishes it right after.
+      getChallenge
+        .mockReturnValueOnce(of({ ...CREATED, status: 'DRAFT' }))
+        .mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
 
       page.submit();
       await settle();

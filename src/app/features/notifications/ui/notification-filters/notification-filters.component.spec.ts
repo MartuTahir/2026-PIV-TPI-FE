@@ -96,14 +96,13 @@ describe('NotificationFiltersComponent', () => {
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-  it('shows the seven category tabs across the row', () => {
+  it('shows the six category tabs across the row, without Mensajes', () => {
     create('compact');
 
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Calificaciones',
       'Desafíos',
       'Alertas',
-      'Mensajes',
       'Mercado',
       'Comunidad',
       'Sistema',
@@ -124,17 +123,17 @@ describe('NotificationFiltersComponent', () => {
     fixture.detectChanges();
     tabs()[3]?.click();
 
-    expect(emitted.map(filters => filters.categories)).toEqual([['CHAT'], []]);
+    expect(emitted.map(filters => filters.categories)).toEqual([['MARKET'], []]);
   });
 
   it('marks the tab whose codes are applied', () => {
-    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CHAT'] });
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['MARKET'] });
     expect(tabs()[3]?.classList.contains('is-on')).toBe(true);
     expect(tabs()[3]?.getAttribute('aria-selected')).toBe('true');
 
     fixture.componentRef.setInput('filters', {
       ...EMPTY_NOTIFICATION_FILTERS,
-      categories: ['CHAT', 'CUSTOM'],
+      categories: ['MARKET', 'CUSTOM'],
     });
     fixture.detectChanges();
 

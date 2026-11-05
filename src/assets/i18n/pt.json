@@ -373,6 +373,7 @@
       "BACKOFFICE_EXPORT_EXPIRED": "O link de exportação expirou. Solicite um novo download.",
       "BACKOFFICE_EXPORT_NOT_READY": "A exportação ainda está sendo gerada. Aguarde alguns segundos e tente novamente.",
       "BACKOFFICE_EXPORT_FAILED": "A exportação não pôde ser gerada. Solicite uma nova.",
+      "BACKOFFICE_EXPORT_NO_DATA": "Não há dados para exportar com esta seleção. Escolha outro curso ou ajuste os filtros do relatório.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "O curso da exportação não coincide com o do relatório. Solicite a exportação novamente a partir do relatório exibido na tela.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de relatório não aceita uma definição própria. Para exportar um relatório do construtor, escolha «Métricas dinâmicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "A avaliação com IA ainda não está configurada. Configure um provedor de IA e tente de novo.",
@@ -5239,11 +5240,13 @@
       "edit": "Editar dados",
       "country": "País",
       "countryPlaceholder": "Escolha um país",
+      "countryNoMatch": "Nenhum país corresponde ao que você digitou.",
       "province": "Província",
       "provincePlaceholder": "Escolha uma província",
       "city": "Cidade",
       "timeZone": "Fuso horário",
       "timeZonePlaceholder": "Escolha um fuso horário",
+      "timeZoneNoMatch": "Nenhum fuso horário corresponde ao que você digitou.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguai",
@@ -7133,7 +7136,7 @@
       },
       "clearFilters": "Limpar filtros",
       "stats": {
-        "myBids": "{{ count }} participantes",
+        "reservedInBids": "{{ amount }} reservadas em lances",
         "closingSoon": "{{ count }} fecham em breve"
       },
       "filtersAria": "Filtros de leilão",
@@ -8843,6 +8846,7 @@
         "clear": "Limpar pesquisa",
         "existing": "Você já tem um chat",
         "new": "Iniciar bate-papo",
+        "incoming": "Você tem uma solicitação",
         "pending": "Pendente",
         "declined": "Recusada",
         "count": "Resultados: {{ count }}",
@@ -10932,7 +10936,19 @@
         "emptyBody": "Não há dados do período e dos filtros escolhidos.",
         "allCourses": "Todos os cursos",
         "unnamedCourse": "Curso sem nome",
-        "unknownChallenge": "Desafio não identificado"
+        "unknownChallenge": "Desafio não identificado",
+        "filters": {
+          "bar": "Filtros dos resultados",
+          "searchPlaceholder": "Buscar nas linhas do relatório",
+          "clearSearch": "Limpar busca",
+          "moreLabel": "Filtrar por valores das métricas",
+          "rangeMin": "{{ metric }}: mínimo",
+          "rangeMax": "{{ metric }}: máximo"
+        },
+        "truncated": {
+          "title": "Mostrando as primeiras {{ shown }} de {{ total }} linhas",
+          "body": "Restrinja o período ou agrupe por menos dimensões para vê-las todas. O arquivo exportado traz todas as linhas."
+        }
       },
       "form": {
         "label": "Definição de relatório",
@@ -10948,6 +10964,9 @@
         "groupByLegend": "Agrupar por",
         "riskLegend": "Filtrar por nível de risco",
         "riskHint": "Sem seleção, todos os níveis são incluídos.",
+        "surveyMetricsHint": "As métricas de pesquisa são calculadas por curso, com a pesquisa já encerrada. O período do relatório não se aplica a elas.",
+        "surveyGroupByHint": "Com métricas de pesquisa só é possível agrupar por curso: cada pesquisa pertence a um curso.",
+        "surveyRiskHint": "As métricas de pesquisa não podem ser filtradas por nível de risco, para que as respostas não sejam cruzadas com subgrupos de alunos.",
         "errorsTitle": "Revise a definição do relatório",
         "summary": "Resumo:",
         "saveAsTemplate": "Salvar como modelo",
@@ -10982,11 +11001,20 @@
           "step1": "Você escolhe o período, as métricas (as colunas) e o curso; um administrador pode deixá-lo em todos os cursos.",
           "step2": "Por padrão, o período vai de 7 a 180 dias contando início e fim, sem datas futuras, e começa com os últimos 30. Os dias são contados no horário de Córdoba.",
           "step3": "Agrupar por divide as linhas por semana, desafio, nível de risco ou curso. Um modelo guarda a definição e só quem o criou o vê."
+        },
+        "surveyMetrics": {
+          "title": "Métricas de pesquisa",
+          "step1": "Um curso mostra seus valores somente se a pesquisa já foi encerrada e pelo menos o mínimo de pessoas a respondeu (regra PAR-18). Caso contrário, a célula fica em «—».",
+          "step2": "O período do relatório não se aplica: usa-se a pesquisa encerrada de cada curso.",
+          "step3": "Sem agrupar, o total soma apenas os cursos que mostram seus valores, não todos os cursos."
         }
       },
       "validation": {
         "noMetrics": "Escolha pelo menos uma métrica.",
         "riskLevelRequired": "A métrica «Distribuição de risco» precisa agrupar por «Nível de risco».",
+        "surveyRiskDistributionConflict": "«Distribuição de risco» não pode ser combinada com métricas de pesquisa: uma agrupa por nível de risco e a outra só por curso.",
+        "surveyGroupingNotAllowed": "As métricas de pesquisa só podem ser agrupadas por «Curso» ou ficar sem agrupamento.",
+        "surveyRiskFilterNotAllowed": "As métricas de pesquisa não aceitam filtro por nível de risco.",
         "periodMissing": "Preencha a data de início e a de término do período.",
         "periodReversed": "A data de término não pode ser anterior à data de início.",
         "periodFuture": "O período não pode incluir datas futuras.",
@@ -11445,6 +11473,10 @@
         "enforcementDateBeforeEffectiveFrom": "O prazo para aceitação não pode ser anterior à data de publicação.",
         "enforcementDateRequired": "Indique o prazo para aceitar.",
         "enforcementDateOutOfRange": "O prazo para aceitação é inválido ou muito distante da data de publicação."
+      },
+      "toasts": {
+        "draftDeleted": "Rascunho excluído.",
+        "scheduleCancelled": "Programação cancelada: a versão voltou a ser rascunho."
       }
     },
     "userCreate": {
@@ -11526,7 +11558,23 @@
         "server": "O servidor não pôde processar a solicitação. Tente novamente em alguns instantes.",
         "generic": "Não foi possível carregar os usuários. Se sua conexão com a Internet estiver funcionando corretamente, tente novamente em alguns instantes."
       },
-      "rowActionsAria": "Ações para {{ name }}"
+      "rowActionsAria": "Ações para {{ name }}",
+      "loading": "Carregando usuários…",
+      "sort": {
+        "label": "Ordenar por",
+        "options": {
+          "createdAtDesc": "Criação: mais recentes primeiro",
+          "createdAtAsc": "Criação: mais antigas primeiro",
+          "nameAsc": "Usuário: de A a Z",
+          "nameDesc": "Usuário: de Z a A",
+          "emailAsc": "E-mail: de A a Z",
+          "emailDesc": "E-mail: de Z a A",
+          "roleAsc": "Função: de Aluno a Administrador",
+          "roleDesc": "Função: de Administrador a Aluno",
+          "statusAsc": "Estado: de Ativo a Desativado",
+          "statusDesc": "Estado: de Desativado a Ativo"
+        }
+      }
     },
     "whitelist": {
       "title": "Solicitações de acesso",
@@ -17625,12 +17673,9 @@
       "alreadyArchived": "O curso já está arquivado.",
       "noPermission": "Só um Gestor ou um professor com permissão de edição pode arquivar.",
       "onlyActive": "Só é possível arquivar um curso ativo.",
-      "closeConfirmation": "Fechar confirmação",
       "earlyTitle": "O curso ainda não acabou",
       "earlyAck": "Entendo que o curso ainda não terminou e quero arquivá-lo mesmo assim",
       "readOnlyAfter": "O curso ficará em somente leitura.",
-      "confirmAria": "Confirmar arquivado",
-      "archivingAria": "Arquivando curso",
       "archiving": "Arquivando...",
       "confirm": "Confirmar arquivado",
       "questionNamed": "Você confirma que deseja arquivar «{{ name }}»?",
@@ -17700,9 +17745,9 @@
       "creating": "Criando...",
       "submit": "Criar disciplina",
       "errors": {
-        "shortNameLength": "O nome abreviado pode ter até 50 caracteres.",
+        "shortNameLength": "O nome abreviado pode ter até 10 caracteres.",
         "nameRequired": "O nome é obrigatório.",
-        "nameLength": "O nome pode ter até 100 caracteres.",
+        "nameLength": "O nome pode ter até 45 caracteres.",
         "shortDescriptionLength": "A descrição curta pode ter até 255 caracteres.",
         "longDescriptionLength": "A descrição longa pode ter até 4.000 caracteres."
       },
@@ -18019,6 +18064,7 @@
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
       "dashboard": "Resumo",
+      "teacherPanel": "Painel docente",
       "chat": "Bate-papo",
       "participants": "Participantes",
       "attendance": "Presenças",
@@ -18195,6 +18241,10 @@
       "reviewQueue": {
         "title": "Entregas a revisar",
         "description": "Quais entregas de um desafio olhar primeiro."
+      },
+      "teacherPanel": {
+        "title": "Painel docente",
+        "description": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro."
       }
     },
     "archiveErrors": {
@@ -18254,7 +18304,6 @@
       "activateModalTitle": "Ativar curso",
       "activateModalSubtitle": "Esta ação habilitará o curso e gerará seu código de convite.",
       "activateQuestion": "Você confirma que deseja ativar",
-      "activatingAria": "Ativando curso",
       "activating": "Ativando...",
       "confirmActivation": "Confirmar ativação",
       "deleteModalTitle": "Desativar curso",
@@ -18690,8 +18739,7 @@
       "affectsStart": "Afeta",
       "affectsEnd": "atividade(s) ativa(s).",
       "studentsLoseAccess": "Os alunos não verão mais a seção.",
-      "dataKept": "Atividades, progresso e histórico são mantidos.",
-      "confirmAria": "Confirmar a remoção da seção {{ title }}"
+      "dataKept": "Atividades, progresso e histórico são mantidos."
     },
     "reorder": {
       "listAria": "Seções para reordenar",
@@ -18785,6 +18833,12 @@
         "contentForbidden": "Você não tem permissão para gerenciar recursos nesta seção.",
         "contentInvalid": "O recurso não é válido. Verifique seus dados e tente novamente.",
         "contentGeneric": "Não foi possível publicar o recurso."
+      },
+      "leave": {
+        "title": "Sair sem salvar as alterações?",
+        "message": "Você tem alterações não salvas nas configurações da seção. Se sair agora, elas serão perdidas.",
+        "stay": "Continuar editando",
+        "confirm": "Sair sem salvar"
       }
     },
     "sectionForm": {
@@ -19041,7 +19095,6 @@
       },
       "exporting": "Exportando...",
       "export": "Exportar",
-      "sortAria": "Abrir opções de classificação",
       "sortBy": "Classificar por",
       "filterAria": "Abrir opções de filtro",
       "filter": "Filtrar",
@@ -26772,7 +26825,8 @@
     "columnPoints": "Pontuação",
     "columnScale": "Escala",
     "columnQuestions": "Perguntas",
-    "columnCreated": "Criado"
+    "columnCreated": "Criado",
+    "caption": "Questionários"
   },
   "myQuizzes": {
     "title": "Meus desafios teóricos",
@@ -28262,7 +28316,14 @@
       "tooltip": "Substitui os arquivos por um desafio de exemplo preparado",
       "confirmTitle": "Substituir arquivos por desafio de exemplo?",
       "confirmMessage": "O rascunho atual será substituído. Nada é salvo até que você pressione Salvar.",
-      "confirm": "Substituir arquivos"
+      "confirm": "Substituir arquivos",
+      "bugFixingReadme": "# Envios: custo de entrega\n\nProjeto de exemplo em Java 21, Maven e JUnit 5 para um desafio de **correção de erros**.\n\n## O que faz\n\n`ShippingCalculator.shippingCostCents` calcula o que o cliente paga pelo envio. Os valores estão em centavos (inteiros), então não há arredondamentos.\n\n## Regras\n\n- O envio padrão custa 799 centavos (7,99).\n- Se o total do carrinho for de 5000 centavos (50,00) **ou mais**, o envio padrão é grátis.\n- O serviço expresso soma sempre 1500 centavos (15,00), também quando o envio padrão é grátis.\n- Um total negativo não é válido: é rejeitado com `IllegalArgumentException`.\n\n## O que se pede\n\nO projeto compila e os testes visíveis passam, mas há um erro que esses testes não detectam. Encontre-o e corrija-o sem quebrar o resto do comportamento. Os testes da correção, que você não vê, verificam as regras acima.\n\n## Como validar\n\n```\nmvn test\n```\n\nUma falha de compilação, ou um `mvn` que não inicia, é um problema diferente do erro que você precisa corrigir: revise seu código antes de continuar.",
+      "refactoringReadme": "# Ingressos: tabela de preços\n\nProjeto de exemplo em Java 21, Maven e JUnit 5 para um desafio de **refatoração**.\n\n## O que faz\n\n`TicketPricer.priceCents` calcula o preço de um ingresso em centavos (inteiros) conforme a idade, se a pessoa é estudante, se é fim de semana e se é sócia.\n\n## Regras (o comportamento atual está correto)\n\n| Categoria | Quem | Preço base | Acréscimo de fim de semana |\n| --- | --- | --- | --- |\n| Criança | menos de 12 anos | 600 | 100 |\n| Idoso | 65 anos ou mais | 800 | 100 |\n| Estudante | de 12 a 64 anos, estudante | 900 | 200 |\n| Geral | os demais | 1200 | 200 |\n\n- A idade decide antes do indicador de estudante.\n- Ser sócia ou sócio desconta 100 centavos de qualquer ingresso.\n- Uma idade negativa é rejeitada com `IllegalArgumentException`.\n\n## O que se pede\n\nRefatore `TicketPricer` para que o código fique mais simples e menos repetitivo **sem mudar nenhum preço**. Os testes que você não vê verificam que o comportamento é mantido e a política do desafio mede quanto o código melhorou.\n\n## Como validar\n\n```\nmvn test\n```\n\nUma falha de compilação, ou um `mvn` que não inicia, não faz parte do exercício: revise seu código antes de continuar.",
+      "error": "Não foi possível carregar o exemplo de desafio. O rascunho não foi alterado.",
+      "tooltipBugFixing": "Substitui os arquivos por um exemplo de correção de erros: seu código inicial tem um erro que um teste privado detecta de propósito",
+      "tooltipRefactoring": "Substitui os arquivos por um exemplo de refatoração: seu código inicial funciona e a política de tests/refactoring.yml mede quanto ele melhora",
+      "confirmMessageBugFixing": "O rascunho atual será substituído por um exemplo de correção de erros, cujo código inicial falha um teste privado de propósito. Nada é salvo até que você pressione Salvar.",
+      "confirmMessageRefactoring": "O rascunho atual será substituído por um exemplo de refatoração, com sua política em tests/refactoring.yml. Nada é salvo até que você pressione Salvar."
     },
     "create": "Criar",
     "openFiles": "Arquivos abertos",
@@ -28362,7 +28423,14 @@
       "pending": "Pendente",
       "solved": "Resolvido",
       "score": "Pontuação",
-      "scoreNote": "Informativo: não conta para a nota."
+      "scoreNote": "Informativo: não conta para a nota.",
+      "pad": "Mover o personagem",
+      "move": {
+        "up": "Mover para cima",
+        "down": "Mover para baixo",
+        "left": "Mover para a esquerda",
+        "right": "Mover para a direita"
+      }
     },
     "gate": {
       "subtitle": "Resolva o código para poder pisar neste bloco.",
@@ -29366,7 +29434,7 @@
       "discordName": "Discord pessoal",
       "configure": "Configurar",
       "matrixTitle": "Preferências por categoria",
-      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. O sininho da web sempre as recebe.",
+      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. Na web elas sempre chegam: as mensagens no botão do chat e o resto no sininho.",
       "dataProtected": "Seus dados estão protegidos",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29491,6 +29559,7 @@
         "telegramHeader": "Telegram pessoal",
         "discordHeader": "Discord pessoal",
         "webAlwaysActive": "Sempre ativo",
+        "webInChat": "No botão do chat",
         "categoryLabels": {
           "GRADES": "Avaliações",
           "CHALLENGES": "Desafios",
@@ -29676,7 +29745,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "Em Configuração de canais, toque em Vincular Telegram e depois em Abrir no Telegram. No app, pressione Iniciar antes que o link expire.",
         "step3Title": "3. Escolha o que deseja receber",
-        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
+        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado, Comunidade ou Sistema em cada canal. Na web eles sempre chegam: as mensagens no botão do chat e o resto no sininho."
       },
       "alerts": {
         "step1Title": "1. Avisos se o curso esfriar",
@@ -30581,6 +30650,8 @@
       },
       "card": {
         "featured": "Destacada",
+        "resolution": "Resolução",
+        "teacherValidated": "Validada pelo docente",
         "hidden": "Oculto",
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",
@@ -30798,6 +30869,7 @@
           "REOPEN_POST": "Reabrir publicação",
           "LOCK_POST": "Bloquear publicação",
           "UNLOCK_POST": "Desbloquear publicação",
+          "DISMISS_REPORT": "Dispensar denúncia",
           "unknown": "Ação desconhecida"
         },
         "roles": {
@@ -31501,6 +31573,7 @@
         "deleted": "Comentário excluído",
         "hidden": "Comentário oculto pela moderação",
         "delete": "Excluir comentário",
+        "actionsLabel": "Ações do comentário",
         "composerLabel": "Seu comentário",
         "placeholder": "Escreva um comentário...",
         "submit": "Comentar",
@@ -35025,6 +35098,7 @@
       },
       "detail": {
         "data": "Dados",
+        "color": "Cor",
         "edit": "Editar",
         "save": "Salvar alterações",
         "saving": "Salvando…",
@@ -35515,9 +35589,10 @@
         "search": "Buscar por e-mail"
       },
       "emailTooLong": "Use até 255 caracteres.",
-      "inviteAction": "Convidar conta",
+      "inviteAction": "+ Novo usuário",
+      "inviteSubmit": "Enviar convite",
       "inviting": "Enviando convite…",
-      "inviteTitle": "Convidar conta de plataforma",
+      "inviteTitle": "Novo usuário",
       "inviteDescription": "Enviamos um e-mail para a pessoa se registrar e escolher o próprio nome e a própria senha.",
       "inviteError": "Não conseguimos enviar o convite. Revise os dados e tente de novo.",
       "invitedToast": "Convite enviado para {{email}}.",

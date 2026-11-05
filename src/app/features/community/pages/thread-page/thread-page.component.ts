@@ -234,6 +234,19 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     return isOpenLike && this.answers().some(a => a.isAccepted) ? 'SOLVED' : post.status;
   });
 
+  /** The post is a challenge resolution, told apart from a question by its own badge. */
+  readonly isResolution = computed(() => this.post()?.postType === 'CHALLENGE_RESOLUTION');
+
+  /**
+   * Whether the header shows the status badge. A resolution is not a question that waits for an
+   * answer, so it hides the open, answered and solved states; moderation states always show.
+   */
+  readonly showStatusBadge = computed(() => {
+    const status = this.displayStatus();
+    if (!status) return false;
+    return !(this.isResolution() && ['OPEN', 'ANSWERED', 'SOLVED'].includes(status));
+  });
+
   /** Visible answers that have not been deleted. */
   readonly visibleAnswers = computed(() => this.answers().filter(a => !a.isDeleted));
 
