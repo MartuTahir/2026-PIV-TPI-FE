@@ -30,6 +30,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { AUTHORING_LIMITS } from '../../../data-access/rubric-authoring.models';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
 import {
   CourseRubricsService,
@@ -97,6 +98,8 @@ export class RubricVersionsTabComponent {
   );
   readonly previewOpen = signal(false);
   readonly name = signal('');
+  /** Longest name for a new rubric; older, longer names stay valid. */
+  readonly nameMax = AUTHORING_LIMITS.rubricNameMax;
   readonly busy = signal(false);
   /** The published version whose next draft is being created: its row shows the busy text. */
   readonly nextFrom = signal<string | null>(null);

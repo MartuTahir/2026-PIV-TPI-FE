@@ -36022,6 +36022,7 @@
       "label": "Rubric name",
       "placeholder": "For example: Assignment 3 · Stacks and queues",
       "hint": "Type it and confirm it with the check or Enter.",
+      "countLabel": "Characters used:",
       "confirm": "Confirm the name",
       "edit": "Edit the name",
       "nextVersion": "becomes v{{ version }}",

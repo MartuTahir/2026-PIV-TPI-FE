@@ -18,7 +18,7 @@ export type LevelHint = 'LOW' | 'MEDIUM' | 'HIGH';
 export const AUTHORING_LIMITS = {
   minCriteria: 1,
   maxCriteria: 10,
-  rubricNameMax: 160,
+  rubricNameMax: 30,
   criterionNameMax: 120,
   descriptionMax: 1000,
   descriptionMin: 15,

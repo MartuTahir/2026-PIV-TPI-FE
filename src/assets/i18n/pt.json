@@ -36033,6 +36033,7 @@
       "label": "Nome da rubrica",
       "placeholder": "Por exemplo: Entrega TP3 · Pilhas e filas",
       "hint": "Escreva e confirme com o visto ou com Enter.",
+      "countLabel": "Caracteres usados:",
       "confirm": "Confirmar o nome",
       "edit": "Editar o nome",
       "nextVersion": "passa a v{{ version }}",
