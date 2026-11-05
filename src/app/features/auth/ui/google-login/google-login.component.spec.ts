@@ -172,7 +172,9 @@ describe('GoogleLoginComponent', () => {
       throwError(() => problem('invalid-google-credential', 400)),
     );
     pick();
-    expect(toast.error).toHaveBeenCalledWith('No pudimos validar Google');
+    expect(toast.error).toHaveBeenCalledWith(
+      'No pudimos validar tu cuenta de Google. Volvé a intentarlo; si se repite, recargá la página.',
+    );
   });
 
   it('shows a toast when Google sign-in is not available', () => {
@@ -186,7 +188,9 @@ describe('GoogleLoginComponent', () => {
     create();
     auth.loginWithGoogle.mockReturnValue(throwError(() => problem('google-email-unusable', 409)));
     pick();
-    expect(toast.error).toHaveBeenCalledWith('Google informó un correo que no se puede usar');
+    expect(toast.error).toHaveBeenCalledWith(
+      'El email que informa Google no se puede usar acá. Usá otra cuenta de Google o ingresá con tu email.',
+    );
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -211,7 +215,9 @@ describe('GoogleLoginComponent', () => {
     create();
     auth.loginWithGoogle.mockReturnValue(throwError(() => problem('something-new', 500)));
     pick();
-    expect(toast.error).toHaveBeenCalledWith('No pudimos completar la acción');
+    expect(toast.error).toHaveBeenCalledWith(
+      'No pudimos entrar con Google. Probá de nuevo o ingresá con tu email y contraseña.',
+    );
   });
 
   it('tells the person that Google is not available when the stand-in button is pressed', () => {

@@ -228,7 +228,7 @@ describe('MarketDashboardPageComponent', () => {
     error.set(new Error('offline'));
     fixture.detectChanges();
     expect(element().querySelector('app-market-resources-bar')).toBeNull();
-    element().querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
+    element().querySelector<HTMLButtonElement>('generic-callout button')!.click();
     expect(reloadAccount).toHaveBeenCalledOnce();
     expect(reloadInventory).toHaveBeenCalledOnce();
   });

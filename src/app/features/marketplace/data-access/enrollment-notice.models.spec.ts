@@ -45,9 +45,7 @@ describe('parseEnrollmentError', () => {
       expect(result?.status).toBe('not-enrolled');
       expect(result?.title).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_TITLE));
       expect(result?.message).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_DESCRIPTION));
-      expect(result?.detail).toBe(
-        "El alumno con id 'usr-42' no está matriculado en el curso 'COURSE_PROG4'.",
-      );
+      expect(result).not.toHaveProperty('detail');
       expect(result?.isRetryable).toBe(false);
     });
 
@@ -94,9 +92,7 @@ describe('parseEnrollmentError', () => {
       expect(result?.status).toBe('verification-unavailable');
       expect(result?.title).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_TITLE));
       expect(result?.message).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_DESCRIPTION));
-      expect(result?.detail).toBe(
-        'El servicio de Cursos no se encuentra disponible. Por favor, reintente más tarde.',
-      );
+      expect(result).not.toHaveProperty('detail');
       expect(result?.isRetryable).toBe(true);
     });
 
@@ -141,7 +137,7 @@ describe('parseEnrollmentError', () => {
       const result = parseEnrollmentError(i18n, apiError('student-not-enrolled', 403));
 
       expect(result?.status).toBe('not-enrolled');
-      expect(result?.detail).toBe('detalle del backend');
+      expect(JSON.stringify(result)).not.toContain('detalle del backend');
       expect(result?.isRetryable).toBe(false);
     });
 

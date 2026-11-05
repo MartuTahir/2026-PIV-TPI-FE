@@ -130,7 +130,9 @@
         />
       </div>
       <p>{{ t(mode() === 'topUp' ? 'incrementHint' : 'allocationHint') }}</p>
-      @if (!rosterComplete()) {
+      @if (rosterLoading()) {
+        <p role="status">{{ t('rosterLoading') }}</p>
+      } @else if (!rosterComplete()) {
         <p role="status">{{ t('incomplete') }}</p>
       }
       @if (error()) {

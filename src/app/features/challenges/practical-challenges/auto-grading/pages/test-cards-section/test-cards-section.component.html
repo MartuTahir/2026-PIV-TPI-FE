@@ -59,7 +59,7 @@
   @if (generalServerErrors().length > 0 || hiddenErrorCount() > 0) {
     <div data-testid="general-server-errors">
       <generic-callout tone="danger" [title]="'autoGrading.validation.generalTitle' | t">
-        <app-validation-errors [errors]="generalServerErrors()" [showField]="true" />
+        <app-validation-errors [errors]="generalServerErrors()" />
         @if (hiddenErrorCount() > 0) {
           <generic-text size="sm">{{ hiddenErrorsText() }}</generic-text>
         }

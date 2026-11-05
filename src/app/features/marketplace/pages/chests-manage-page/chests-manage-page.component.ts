@@ -175,13 +175,7 @@ export class ChestsManagePageComponent {
 
   protected readonly errorMessage = computed(() => {
     const error = this.chestsResource.error();
-    return error
-      ? marketErrorMessage(
-          this.i18n,
-          error,
-          this.i18n.t('marketplace.chests.manage.loadFailedTitle'),
-        )
-      : null;
+    return error ? marketErrorMessage(this.i18n, error) : null;
   });
 
   protected readonly allChests = computed<readonly ChestResponse[]>(() => {

@@ -6,6 +6,7 @@ import {
   ProblemDetails,
   errorCodeMessageKey,
   errorStatusMessageKey,
+  fieldErrorMessageKey,
   hasAgreedMessage,
   problemSlug,
   resolveErrorMessage,
@@ -73,6 +74,47 @@ export function errorCodeMessage(error: unknown, i18n: I18nPort): string | null 
   const code = errorCode(error);
   const key = code ? errorCodeMessageKey(code) : '';
   return key && i18n.has(key) ? i18n.t(key, paramsOf(errorBody(error))) : null;
+}
+
+/**
+ * The precise reason of a refusal, when the backend named it: the text of its `code`
+ * (`errors.byCode.*`), or the sentences of the codes in its `errors[]`
+ * (`errors.validation.byCode.*`). `null` when it named none, so the screen keeps its own text.
+ */
+export function specificErrorMessage(error: unknown, i18n: I18nPort): string | null {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
+  const entries = errorBody(error)?.['errors'];
+  const sentences = new Set<string>();
+  for (const entry of Array.isArray(entries) ? (entries as unknown[]) : []) {
+    const code =
+      typeof entry === 'object' && entry !== null
+        ? (entry as Record<string, unknown>)['code']
+        : undefined;
+    const key = typeof code === 'string' && code ? fieldErrorMessageKey(code) : '';
+    if (key && i18n.has(key)) sentences.add(i18n.t(key));
+  }
+  return sentences.size > 0 ? [...sentences].join(' ') : null;
+}
+
+/**
+ * Text of each field a validation failure rejected, keyed by the backend field name: the shared
+ * text of its code (`errors.validation.byCode.*`), or `errors.validation.fieldInvalid` when the
+ * code has none. Never the backend `message`, which is untranslated and may name DTO fields.
+ * Empty when the error carries no `errors[]`.
+ */
+export function fieldErrorTexts(error: unknown, i18n: I18nPort): Record<string, string> {
+  const entries = errorBody(error)?.['errors'];
+  const texts: Record<string, string> = {};
+  if (!Array.isArray(entries)) return texts;
+  for (const entry of entries as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const { field, code } = entry as Record<string, unknown>;
+    if (typeof field !== 'string' || !field) continue;
+    const key = typeof code === 'string' && code ? fieldErrorMessageKey(code) : '';
+    texts[field] = key && i18n.has(key) ? i18n.t(key) : i18n.t('errors.validation.fieldInvalid');
+  }
+  return texts;
 }
 
 /**

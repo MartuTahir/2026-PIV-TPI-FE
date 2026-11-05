@@ -416,7 +416,7 @@ export class CourseChestsStudentPageComponent {
 
   protected readonly loadErrorMessage = computed(() => {
     const err = this.chestsResource.error();
-    return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.chests.student.errorTitle'));
+    return marketErrorMessage(this.i18n, err);
   });
 
   selectChest(chest: ChestStudentView): void {

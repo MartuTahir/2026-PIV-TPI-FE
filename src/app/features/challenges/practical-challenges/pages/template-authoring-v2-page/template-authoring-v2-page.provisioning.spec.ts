@@ -595,7 +595,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
 
-    expect(banner()?.textContent).toContain('GITHUB_RATE_LIMIT');
+    expect(banner()?.textContent).not.toContain('GITHUB_RATE_LIMIT');
     expect(saveDisabled()).toBe(true);
     host().querySelector<HTMLButtonElement>('#provisioning-banner button')?.click();
     fixture.detectChanges();
@@ -990,7 +990,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({});
 
       expect(host().textContent).toContain('No se pudieron cargar los archivos');
-      expect(host().textContent).toContain('Ocurrió un problema temporal');
+      expect(host().textContent).toContain('Probá de nuevo en unos segundos');
       expect(toast.error).not.toHaveBeenCalled();
       host().querySelector<HTMLButtonElement>('.state button')?.click();
       expect(api.reload).toHaveBeenCalled();
@@ -1362,7 +1362,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(sent.length).toBe(1);
       expect(fixture.componentInstance.isDirty()).toBe(true);
-      expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
+      expect(fixture.componentInstance.saveError()).toBe(
+        'Tus cambios siguen en el editor. Probá de nuevo en unos segundos.',
+      );
     });
 
     it('saves against the refs of the repository read after a SNAPSHOT turns READY', () => {

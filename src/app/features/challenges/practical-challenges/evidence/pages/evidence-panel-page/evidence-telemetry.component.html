@@ -140,9 +140,13 @@
             </generic-callout>
           }
           @case ('error') {
-            <generic-empty-state
+            <!-- The range controls may be hidden and the automatic retry only runs while the attempt
+                 is open: the retry is always offered here. -->
+            <app-error-state
               [title]="'evidencePanel.charts.error' | t"
               [description]="'evidencePanel.charts.errorDetail' | t"
+              [retryLabel]="'common.actions.retry' | t"
+              (retry)="reauthorize()"
             />
           }
           @case ('empty') {

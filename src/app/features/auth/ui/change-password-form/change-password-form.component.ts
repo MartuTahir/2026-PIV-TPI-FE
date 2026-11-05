@@ -12,6 +12,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { specificErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../password-strength/password-strength';
@@ -156,7 +157,11 @@ export class ChangePasswordFormComponent {
           } else if (error.errors.some(item => item.code === SAME_AS_CURRENT_CODE)) {
             this.errorMessage.set(this.i18n.t('auth.changePassword.passwordSameAsCurrent'));
           } else if (error.slug === 'validation') {
-            this.errorMessage.set(this.i18n.t('auth.changePassword.errors.policy'));
+            // The backend names the rule that failed (too common...), more precise than the policy.
+            this.errorMessage.set(
+              specificErrorMessage(error, this.i18n) ??
+                this.i18n.t('auth.changePassword.errors.policy'),
+            );
           } else {
             this.errorMessage.set(this.i18n.t('auth.changePassword.errors.generic'));
           }

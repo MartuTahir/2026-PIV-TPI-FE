@@ -842,13 +842,13 @@ describe('ChallengeMarketplacePageComponent', () => {
       );
     });
 
-    it('shows a generic error with a retry for other failures', async () => {
+    it('explains a server failure with its agreed text and a retry', async () => {
       request().flush({}, { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
       fixture.detectChanges();
 
       expect(root.querySelector('generic-callout')?.textContent).toContain(
-        'Ocurrió un error al consultar los desafíos compartidos',
+        'El servicio no está respondiendo bien en este momento',
       );
       const retry = Array.from(root.querySelectorAll('button')).find(button =>
         button.textContent?.includes('Reintentar'),

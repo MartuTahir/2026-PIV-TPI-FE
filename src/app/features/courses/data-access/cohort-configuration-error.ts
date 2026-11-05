@@ -29,9 +29,11 @@ function configurationErrorKey(error: unknown): string {
       if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
         return errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN');
       }
-      return detail.includes('maxStudents')
-        ? 'courses.settings.configErrors.maxStudents'
-        : 'courses.settings.configErrors.archived';
+      if (detail.includes('maxStudents')) return 'courses.settings.configErrors.maxStudents';
+      // Only an archived course is reported as such: any other conflict says what to do instead.
+      return detail.toLowerCase().includes('archiv')
+        ? 'courses.settings.configErrors.archived'
+        : 'courses.settings.configErrors.conflict';
     default:
       return 'courses.settings.configErrors.generic';
   }

@@ -11,14 +11,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericTitle,
   GenericCallout,
-  GenericEmptyState,
   GenericDateTimeField,
   GenericInput,
   GenericConfirmModal,
@@ -27,6 +27,7 @@ import {
   GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
@@ -88,10 +89,12 @@ import {
     ChallengeSettingsFormComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericTitle,
     TPipe,
+    ErrorStateComponent,
+    RouterLink,
     GenericCallout,
-    GenericEmptyState,
     GenericDateTimeField,
     GenericInput,
     GenericConfirmModal,

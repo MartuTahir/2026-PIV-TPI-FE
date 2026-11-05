@@ -13,11 +13,17 @@ import {
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, catchError, of } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   BreadcrumbService,
@@ -89,9 +95,11 @@ const problemSlug = (error: unknown): string | undefined =>
     AttemptEntryComponent,
     GradeReviewNoticeComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericPageLoading,
     InlineAttemptWorkbenchComponent,
+    RouterLink,
     SqlAttemptComponent,
     TPipe,
     AttemptItemsComponent,
@@ -119,10 +127,16 @@ const problemSlug = (error: unknown): string | undefined =>
     }
     @if (attemptResource.error() && !attemptMissing()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
-        <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
-        <generic-button variant="ghost" size="sm" (click)="reload()">
-          {{ 'inlineAttempt.retry' | t }}
-        </generic-button>
+        <p>{{ loadErrorText(attemptResource.error()) }}</p>
+        @if (isFinalLoadError(attemptResource.error())) {
+          <a genericButton variant="ghost" size="sm" routerLink="/courses">
+            {{ 'inlineAttempt.backToCourses' | t }}
+          </a>
+        } @else {
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'inlineAttempt.retry' | t }}
+          </generic-button>
+        }
       </generic-callout>
     } @else if (
       launchJourney() ||
@@ -142,10 +156,16 @@ const problemSlug = (error: unknown): string | undefined =>
       </generic-callout>
     } @else if (viewResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
-        <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
-        <generic-button variant="ghost" size="sm" (click)="reload()">
-          {{ 'inlineAttempt.retry' | t }}
-        </generic-button>
+        <p>{{ loadErrorText(viewResource.error()) }}</p>
+        @if (isFinalLoadError(viewResource.error())) {
+          <a genericButton variant="ghost" size="sm" routerLink="/courses">
+            {{ 'inlineAttempt.backToCourses' | t }}
+          </a>
+        } @else {
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'inlineAttempt.retry' | t }}
+          </generic-button>
+        }
       </generic-callout>
     } @else if (isSql()) {
       <!-- An SQL attempt reads its statement, schema and script from /sql, not from /inline. -->
@@ -227,6 +247,20 @@ export class PracticalAttemptPageComponent {
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
+
+  /** Someone else's attempt (403) or a missing one (404): retrying will not bring it. */
+  protected isFinalLoadError(error: unknown): boolean {
+    const status = httpStatusOf(error);
+    return status === 403 || status === 404;
+  }
+
+  /** The agreed reason of a final failure; a passing one keeps the screen's own text. */
+  protected loadErrorText(error: unknown): string {
+    this.i18n.lang();
+    return this.isFinalLoadError(error)
+      ? userErrorMessage(error, this.i18n)
+      : this.i18n.t('inlineAttempt.loadFailedBody');
+  }
   private readonly route = inject(ActivatedRoute);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);

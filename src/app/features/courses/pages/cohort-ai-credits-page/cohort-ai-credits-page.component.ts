@@ -146,8 +146,10 @@ export class CohortAiCreditsPageComponent {
   readonly names = computed<Record<string, string>>(() =>
     Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
   );
+  /** The roster answered but left students out; while it loads nothing is known yet. */
   readonly rosterIncomplete = computed(
-    () => !this.roster.error() && this.roster.value()?.complete !== true,
+    () =>
+      !this.roster.error() && !this.roster.isLoading() && this.roster.value()?.complete !== true,
   );
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;

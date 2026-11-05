@@ -206,12 +206,14 @@ function deleteCohortErrorKey(status: number): string {
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
-          <p class="error-help">
-            {{
-              (aiEnabled() ? 'courses.settings.activateHelpAi' : 'courses.settings.activateHelp')
-                | t
-            }}
-          </p>
+          @if (activationRuleFailed()) {
+            <p class="error-help">
+              {{
+                (aiEnabled() ? 'courses.settings.activateHelpAi' : 'courses.settings.activateHelp')
+                  | t
+              }}
+            </p>
+          }
         </generic-callout>
       }
 
@@ -494,6 +496,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly isConfirmationOpen = signal(false);
   readonly isActivating = signal(false);
   readonly errorMessage = signal('');
+  /** The roster/calibration hint only helps when the activation was refused by a rule (409). */
+  readonly activationRuleFailed = signal(false);
 
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
   /** A saved request waits for calibration while effective AI remains off. */
@@ -754,6 +758,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         next: activatedCohort => this.showActivated(currentCohort, activatedCohort),
         error: (error: unknown) => {
           this.isConfirmationOpen.set(false);
+          this.activationRuleFailed.set(errorStatus(error) === 409);
           this.errorMessage.set(activationErrorMessage(error, this.i18n));
         },
       });

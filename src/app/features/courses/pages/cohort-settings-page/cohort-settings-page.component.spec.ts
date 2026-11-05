@@ -831,8 +831,11 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   it('maps each backend error to a message the user can act on', () => {
+    // A 409 that does not say the course is archived is a conflict, not an archived course.
     failWith(409);
-    expect(component.saveError()).toBe('El curso está archivado y ya no se puede modificar.');
+    expect(component.saveError()).toBe(
+      'No se guardó: el curso cambió mientras lo editabas. Recargá la página y volvé a intentar.',
+    );
 
     failWith(403);
     expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');

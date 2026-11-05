@@ -13,7 +13,7 @@
       <generic-callout tone="danger">{{ errorMessage(error) }}</generic-callout>
     } @else {
       <app-error-state
-        [title]="'aiCredits.errors.title' | t"
+        [title]="'courseAiCredits.errors.loadTitle' | t"
         [description]="errorMessage(error)"
         [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
         (retry)="summary.reload()"
@@ -44,7 +44,7 @@
   </div>
   @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
     @if (allLoaded() && rows().length) {
-      <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+      <generic-callout tone="danger" [title]="'courseAiCredits.errors.loadTitle' | t">
         <p>{{ errorMessage(error) }}</p>
         @if (canRetry(error)) {
           <generic-button action variant="ghost" (click)="cursor.retryStudents()">
@@ -54,7 +54,7 @@
       </generic-callout>
     } @else {
       <app-error-state
-        [title]="'aiCredits.errors.title' | t"
+        [title]="'courseAiCredits.errors.loadTitle' | t"
         [description]="errorMessage(error)"
         [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
         (retry)="cursor.retryStudents()"
@@ -64,7 +64,7 @@
   @if (!allLoaded()) {
     @if (!cursor.studentsPage.error()) {
       <div role="status">
-        <span class="tpi-sr-only">{{ 'aiCredits.loading' | t }}</span>
+        <span class="tpi-sr-only">{{ 'courseAiCredits.loading' | t }}</span>
         @for (item of [0, 1, 2, 3, 4]; track item) {
           <generic-skeleton variant="text" [lines]="1" />
         }

@@ -316,10 +316,27 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
                               tone="danger"
                               [title]="'attemptLaunch.commandErrorTitle' | t"
                             >
+                              <!-- Only the pairing code is the student's to fix: any other code is a
+                                   setup problem of the challenge, so its technical text stays folded
+                                   for the student to pass on to the teacher. -->
                               <p>
-                                {{ 'attemptLaunch.commandError.' + command.error.code | t }}
+                                {{
+                                  (command.error.code === 'invalid-pairing-code'
+                                    ? 'attemptLaunch.commandError.invalid-pairing-code'
+                                    : 'attemptLaunch.commandError.misconfigured'
+                                  ) | t
+                                }}
                                 {{ 'attemptLaunch.contactTeacher' | t }}
                               </p>
+                              @if (command.error.code !== 'invalid-pairing-code') {
+                                <generic-disclosure
+                                  [title]="'attemptLaunch.commandError.teacherDetail' | t"
+                                >
+                                  <p>
+                                    {{ 'attemptLaunch.commandError.' + command.error.code | t }}
+                                  </p>
+                                </generic-disclosure>
+                              }
                             </generic-callout>
                           } @else {
                             <generic-code-block

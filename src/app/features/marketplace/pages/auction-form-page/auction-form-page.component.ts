@@ -282,11 +282,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
     const error = this.templates.error() ?? (this.editing() ? this.saved.error() : undefined);
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.professor.auctions.loadFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   /** Only drafts and scheduled auctions can be edited. */
@@ -324,13 +320,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(
-          marketErrorMessage(
-            this.i18n,
-            error,
-            this.i18n.t('marketplace.professor.auctions.form.saveFallback'),
-          ),
-        );
+        this.saveError.set(marketErrorMessage(this.i18n, error));
       },
     });
   }

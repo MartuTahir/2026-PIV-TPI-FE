@@ -57,9 +57,11 @@ export class ToastService {
       ? normalizedTitle
         ? asSentence(normalizedTitle, normalizedDetail)
         : normalizedDetail
-      : normalizedTitle || (this.i18n?.t('errors.unexpected') ?? 'Error inesperado');
+      : normalizedTitle || (this.i18n?.t('errors.unexpected') ?? '');
     // Same sentence regardless of how the caller wrapped it (line breaks, double spaces).
     const message = joined.replace(/\s+/g, ' ').trim();
+    // No text and no dictionary to explain it: an empty toast would say nothing.
+    if (!message) return '';
     const tone = KIND_TO_TONE[kind];
 
     // The same message still visible: one click, one toast, however many paths announce it.

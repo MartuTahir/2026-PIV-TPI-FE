@@ -48,6 +48,7 @@ describe('SokobanPlayPageComponent', () => {
 
   const store = {
     phase: signal<SokobanPhase>('ready'),
+    levelError: signal<unknown>(undefined),
     level: signal<SokobanLevel | null>(level),
     attempt: signal<SokobanAttemptState | null>(attempt()),
     actionErrorKey: signal<string | null>(null),

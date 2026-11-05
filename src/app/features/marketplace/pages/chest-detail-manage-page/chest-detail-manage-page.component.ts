@@ -137,13 +137,7 @@ export class ChestDetailManagePageComponent {
 
   protected readonly loadErrorMessage = computed(() => {
     const error = this.chestResource.error();
-    return error
-      ? chestErrorMessage(
-          this.i18n,
-          error,
-          this.i18n.t('marketplace.chests.manage.loadFailedTitle'),
-        )
-      : null;
+    return error ? chestErrorMessage(this.i18n, error) : null;
   });
 
   /** Warnings in the professor's own words, naming the prize that causes each one. */

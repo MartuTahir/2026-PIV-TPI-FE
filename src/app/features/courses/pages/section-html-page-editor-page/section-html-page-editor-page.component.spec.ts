@@ -64,8 +64,8 @@ describe('SectionHtmlPageEditorPageComponent', () => {
     published.length = 0;
     replaced.length = 0;
     toast.mockClear();
-    publish = () => of({ id: 'k2' } as CourseContent);
-    replace = () =>
+    publish = (): Observable<CourseContent> => of({ id: 'k2' } as CourseContent);
+    replace = (): Observable<HtmlPageReplacement> =>
       of({ content: { id: 'k2' } as CourseContent, relinkedNodes: 1, previousRemoved: true });
     await TestBed.configureTestingModule({
       imports: [SectionHtmlPageEditorPageComponent],
@@ -75,22 +75,22 @@ describe('SectionHtmlPageEditorPageComponent', () => {
         {
           provide: SectionsService,
           useValue: {
-            getSectionById: () => ({
-              hasValue: () => true,
-              value: () => section,
-              isLoading: () => false,
-              error: () => undefined,
-              reload: () => true,
+            getSectionById: (): object => ({
+              hasValue: (): boolean => true,
+              value: (): typeof section => section,
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: (): boolean => true,
             }),
           },
         },
         {
           provide: CourseContentService,
           useValue: {
-            listContents: () => ({
-              hasValue: () => true,
-              value: () => [savedPage],
-              status: () => 'resolved',
+            listContents: (): object => ({
+              hasValue: (): boolean => true,
+              value: (): (typeof savedPage)[] => [savedPage],
+              status: (): string => 'resolved',
             }),
           },
         },
@@ -101,15 +101,15 @@ describe('SectionHtmlPageEditorPageComponent', () => {
         {
           provide: CourseHtmlPageService,
           useValue: {
-            publish: (...args: unknown[]) => {
+            publish: (...args: unknown[]): Observable<CourseContent> => {
               published.push(args);
               return publish();
             },
-            replace: (...args: unknown[]) => {
+            replace: (...args: unknown[]): Observable<HtmlPageReplacement> => {
               replaced.push(args);
               return replace();
             },
-            source: () => of(savedCode),
+            source: (): Observable<string> => of(savedCode),
           },
         },
         { provide: ToastService, useValue: { show: toast, toasts: signal([]) } },
@@ -343,7 +343,8 @@ describe('SectionHtmlPageEditorPageComponent', () => {
     });
 
     it('explains a rejected page and keeps what was written', () => {
-      publish = () => throwError(() => new HttpErrorResponse({ status: 403 }));
+      publish = (): Observable<CourseContent> =>
+        throwError(() => new HttpErrorResponse({ status: 403 }));
       page.title.set('Clase 1');
       page.setHtml('<p>Contenido</p>');
       page.save();
@@ -354,7 +355,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
     });
 
     it('picks the message by status, never by the English detail of the backend', () => {
-      publish = () =>
+      publish = (): Observable<CourseContent> =>
         throwError(
           () =>
             new HttpErrorResponse({
@@ -371,7 +372,8 @@ describe('SectionHtmlPageEditorPageComponent', () => {
     });
 
     it('says in plain words when Courses does not accept the page file', () => {
-      publish = () => throwError(() => new HttpErrorResponse({ status: 415 }));
+      publish = (): Observable<CourseContent> =>
+        throwError(() => new HttpErrorResponse({ status: 415 }));
       page.title.set('Clase 1');
       page.setHtml('<p>Contenido</p>');
       page.save();
@@ -431,7 +433,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
 
     it('warns when the previous version could not be deleted', () => {
       navigate();
-      replace = () =>
+      replace = (): Observable<HtmlPageReplacement> =>
         of({ content: { id: 'k2' } as CourseContent, relinkedNodes: 1, previousRemoved: false });
       page.setHtml('<h1>Otra</h1>');
       page.save();
@@ -443,7 +445,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
 
     const failReplace = (nodesRestored: boolean, newVersionRemoved: boolean): void => {
       const roadmapDown = new HttpErrorResponse({ status: 500 });
-      replace = () =>
+      replace = (): Observable<HtmlPageReplacement> =>
         throwError(() => new HtmlPageReplaceError(roadmapDown, nodesRestored, newVersionRemoved));
       page.setHtml('<h1>Otra</h1>');
       page.save();
@@ -453,7 +455,9 @@ describe('SectionHtmlPageEditorPageComponent', () => {
     it('only says the save failed when the undo left the course as it was', () => {
       failReplace(true, true);
 
-      expect(text()).toContain('Ocurrió un error al guardar. Probá de nuevo en un momento.');
+      expect(text()).toContain(
+        'No pudimos guardar la página. Tus cambios siguen en el editor; probá de nuevo en un momento.',
+      );
       expect(text()).not.toContain('Además');
     });
 

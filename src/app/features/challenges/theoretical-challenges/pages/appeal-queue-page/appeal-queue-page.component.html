@@ -19,9 +19,9 @@
       <p>{{ 'teacherAppeals.staleBody' | t }}</p>
     </generic-callout>
   }
-  @if (failed()) {
+  @if (failure(); as message) {
     <generic-callout tone="danger" [title]="'teacherAppeals.resolveFailed' | t">
-      <p>{{ 'teacherAppeals.loadErrorDescription' | t }}</p>
+      <p>{{ message }}</p>
     </generic-callout>
   }
 

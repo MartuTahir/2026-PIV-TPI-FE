@@ -12,6 +12,7 @@
     <generic-input
       [label]="'notifications.externalGroups.telegramInvite' | t"
       [placeholder]="'notifications.externalGroups.telegramInvitePlaceholder' | t"
+      [error]="telegramInviteServerError()"
       [value]="telegramInviteUrl()"
       (valueChange)="telegramInviteUrl.set($event)"
       [disabled]="disabled() || saving()"
@@ -21,7 +22,9 @@
         #telegramThreadField
         [label]="'notifications.externalGroups.telegramThreadId' | t"
         [placeholder]="'notifications.externalGroups.telegramThreadIdPlaceholder' | t"
-        [error]="telegramThreadIdError() ? (telegramThreadIdError() | t) : ''"
+        [error]="
+          telegramThreadIdError() ? (telegramThreadIdError() | t) : telegramThreadServerError()
+        "
         [value]="telegramThreadId()"
         (valueChange)="telegramThreadId.set($event)"
         [disabled]="disabled() || saving()"

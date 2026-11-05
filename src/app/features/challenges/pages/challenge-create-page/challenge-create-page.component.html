@@ -1,15 +1,16 @@
 <section class="create-page" [class.io-open]="importExportOpen()">
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
-      <generic-empty-state
-        role="status"
-        [title]="'teacherCatalog.errorTitle' | t"
-        [description]="'teacherCatalog.errorDescription' | t"
+      <app-error-state
+        [title]="'challengeForm.loadError' | t"
+        [description]="'challengeForm.loadErrorDescription' | t"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="reloadChallenge()"
       >
-        <generic-button action variant="ghost" size="sm" (click)="reloadChallenge()">
-          {{ 'teacherCatalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
+        <a stateAction genericButton variant="secondary" size="sm" routerLink="/challenges">
+          {{ 'challengeForm.backToCatalog' | t }}
+        </a>
+      </app-error-state>
     } @else {
       <div class="loading-state" role="status"><generic-skeleton variant="card" /></div>
     }

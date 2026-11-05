@@ -389,7 +389,7 @@ export class GoalDetailStudentPageComponent {
     // With a goal on screen a failed reload is not worth replacing the page for.
     if (!err || this.goal()) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(this.i18n, err, this.i18n.t(`${STUDENT}.loadFailed`));
+    return marketErrorMessage(this.i18n, err);
   });
 
   readonly statusTone = computed(() => {

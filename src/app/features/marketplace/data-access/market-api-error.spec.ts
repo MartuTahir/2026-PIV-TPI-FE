@@ -143,25 +143,14 @@ describe('isCourseClosedError', () => {
 });
 
 describe('marketErrorMessage', () => {
-  it('returns detail when there is one without technical IDs', () => {
+  it('never shows the backend detail, with or without technical ids', () => {
     expect(
       marketErrorMessage(
         i18n,
         apiError('custom-error', 400, 'El precio debe ser un número entero positivo.'),
-        'fallback',
-      ),
-    ).toBe('El precio debe ser un número entero positivo.');
-  });
-
-  it('replaces detail with fallback when it contains technical UUIDs or IDs', () => {
-    expect(
-      marketErrorMessage(
-        i18n,
-        apiError('error', 400, 'Error en entidad con id 12345'),
         'Mensaje amigable',
       ),
     ).toBe('Mensaje amigable');
-
     expect(
       marketErrorMessage(
         i18n,
@@ -171,15 +160,25 @@ describe('marketErrorMessage', () => {
     ).toBe('Mensaje amigable');
   });
 
+  it('uses the agreed text of the backend code before the screen fallback', () => {
+    const error = apiError('custom-error', 413, 'detail', undefined, 'PAYLOAD_TOO_LARGE');
+    expect(marketErrorMessage(i18n, error, 'Mensaje amigable')).toBe(
+      i18n.t('errors.byCode.PAYLOAD_TOO_LARGE'),
+    );
+  });
+
   it('returns connection error message when status is 0', () => {
     expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 0 }), 'fallback')).toBe(
       i18n.t('marketplace.errors.market.connect'),
     );
   });
 
-  it('returns status message when status is known but no detail is provided', () => {
+  it('never shows the HTTP status number', () => {
     expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 500 }), 'fallback')).toBe(
-      i18n.t('marketplace.errors.market.status', { status: 500 }),
+      'fallback',
+    );
+    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 500 }))).toBe(
+      i18n.t('errors.byStatus.5xx'),
     );
   });
 

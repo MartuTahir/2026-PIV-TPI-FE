@@ -587,7 +587,7 @@ describe('authInterceptor', () => {
       );
 
       expect(toastSpy.error).toHaveBeenCalledWith(
-        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+        'No pudimos completar la acción por un error inesperado. Probá de nuevo en unos segundos; si se repite, recargá la página.',
       );
       expect(toastSpy.error).not.toHaveBeenCalledWith('Something odd happened');
     });

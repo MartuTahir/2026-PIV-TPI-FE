@@ -24,12 +24,12 @@ export const cohortAiEnabledGuard: CanActivateFn = route => {
   return toObservable(state).pipe(
     filter(value => value.cohort?.id === id || value.error !== null),
     take(1),
-    map(value =>
-      value.error
-        ? router.parseUrl(ACCESS_DENIED_PATH)
-        : value.cohort?.aiEnabled === true
-          ? true
-          : general,
-    ),
+    map(value => {
+      // Only a refusal means "no access"; a failed read (network, 5xx) lets the page in, and the
+      // page shows that failure with a retry instead of a wrong "access denied".
+      if (value.error)
+        return facade.errorStatus() === 403 ? router.parseUrl(ACCESS_DENIED_PATH) : true;
+      return value.cohort?.aiEnabled === true ? true : general;
+    }),
   );
 };

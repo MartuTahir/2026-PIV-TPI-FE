@@ -1146,7 +1146,9 @@ export class GradingPlanTabComponent {
           this.conflictNotice.set(true);
           this.toast.warning(this.i18n.t('rubricAuthoring.gradingPlan.conflict'));
         },
-        error: () => this.toast.error(this.i18n.t('rubricAuthoring.saveError')),
+        // Not a problem of the data: someone else saved, and their version could not be read.
+        error: () =>
+          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.conflictReadFailed')),
       });
       return;
     }

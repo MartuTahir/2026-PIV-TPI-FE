@@ -10,6 +10,7 @@ import {
   MarketFieldError,
   extractMarketSlug,
   marketErrorMessage,
+  marketFieldErrorText,
   marketProblemOf,
 } from './market-api-error';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -38,7 +39,6 @@ export type GoalApiFieldErrors = Record<string, string>;
 export interface GoalApiErrorDetails {
   status?: number;
   slug?: string;
-  detail?: string;
   fieldErrors: GoalApiFieldErrors;
 }
 
@@ -170,17 +170,18 @@ const CLOSES_AT_MESSAGES: Readonly<Record<string, string>> = {
 };
 
 /**
- * The text shown for one field error: a translated one for known closing time codes.
+ * The text shown for one field error: a translated one for known closing time codes, else the
+ * shared text of its code (never the backend `message`).
  * The 2-month rejection stays as its key: its text names the max date, which only the
  * goal form knows, so the form translates it (see `GoalFormComponent.fieldError`).
  */
 function fieldErrorText(
   fieldError: MarketFieldError,
   aliases: readonly string[],
-  i18n: I18nPort | undefined,
+  i18n: I18nPort,
 ): string {
   const key = fieldError.code ? CLOSES_AT_MESSAGES[fieldError.code] : undefined;
-  if (!i18n || !key || !aliases.includes('closes_at')) return fieldError.message;
+  if (!key || !aliases.includes('closes_at')) return marketFieldErrorText(fieldError, i18n);
   return key === CLOSES_AT_DURATION_EXCEEDED_KEY ? key : i18n.t(key);
 }
 
@@ -188,10 +189,9 @@ function fieldErrorText(
  * Maps a tpi-market error with a problem+json body into a normalized error shape
  * keyed by both raw field paths and normalized form field IDs.
  *
- * @param i18n when given, the closing time rejections are explained in the active
- *   language instead of with the backend's validation message
+ * @param i18n explains each field error in the active language
  */
-export function mapGoalApiError(error: unknown, i18n?: I18nPort): GoalApiErrorDetails {
+export function mapGoalApiError(error: unknown, i18n: I18nPort): GoalApiErrorDetails {
   const problem = marketProblemOf(error);
   const fieldErrors: GoalApiFieldErrors = {};
   for (const fieldError of problem?.errors ?? []) {
@@ -206,20 +206,16 @@ export function mapGoalApiError(error: unknown, i18n?: I18nPort): GoalApiErrorDe
   return {
     status: problem?.status,
     slug: extractMarketSlug(error),
-    detail: problem?.detail,
     fieldErrors,
   };
 }
 
 /**
- * Returns a translated user-facing error message for a collective goal operation,
- * checking known goal problem type slugs first, falling back to RFC 9457 detail, status code, or fallback.
+ * Returns a translated user-facing error message for a collective goal operation: the text of a
+ * known goal slug, else the agreed text of the error, else `defaultMessage` (see
+ * {@link marketErrorMessage}).
  */
-export function goalErrorMessage(
-  i18n: I18nPort,
-  error: unknown,
-  defaultMessage = 'Ocurrió un error inesperado.',
-): string {
+export function goalErrorMessage(i18n: I18nPort, error: unknown, defaultMessage?: string): string {
   return marketErrorMessage(i18n, error, defaultMessage);
 }
 

@@ -501,18 +501,14 @@ export class GoalDetailManagePageComponent {
     const err = this.goalResource.error();
     if (!err || isMarketForbidden(err)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error'));
+    return marketErrorMessage(this.i18n, err);
   });
 
   readonly contributorsError = computed(() => {
     const err = this.contributorsResource.error();
     if (!err || isMarketForbidden(err)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      err,
-      this.i18n.t('marketplace.goals.manage.detail.contributorsErrorDesc'),
-    );
+    return marketErrorMessage(this.i18n, err);
   });
 
   /** The backend's percentage (rounded down), so the student sees the same number. */

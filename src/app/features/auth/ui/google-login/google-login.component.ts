@@ -8,6 +8,7 @@ import {
   safeAuthReturnUrl,
 } from '../../../../core/auth/auth-navigation.util';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -15,11 +16,14 @@ import { LoginFlowState } from '../../../../core/services/login-flow-state.servi
 import { ToastService } from '../../../../core/services/toast.service';
 import { AuthStageController } from '../auth-stage/auth-stage.controller';
 
+/**
+ * Short toast texts of the Google errors that need one. Any other type (`invalid-google-credential`,
+ * `google-email-unusable`, `email-not-whitelisted`...) shows its agreed text, which says why and
+ * what to do.
+ */
 const ERROR_KEYS: Record<string, string> = {
   'google-not-linked': 'auth.google.errors.notLinked',
-  'invalid-google-credential': 'auth.google.errors.invalidCredential',
   'google-unavailable': 'auth.google.errors.unavailable',
-  'google-email-unusable': 'auth.google.errors.emailUnusable',
   'too-many-attempts': 'auth.google.errors.tooManyAttempts',
   'account-suspended': 'auth.login.errors.accountSuspended',
 };
@@ -111,12 +115,15 @@ export class GoogleLoginComponent {
     // `pending-account` is not shown here: the interceptor already opens /account-pending.
     if (error instanceof ApiError && error.slug === 'pending-account') return;
     const slug = error instanceof ApiError ? error.slug : null;
-    const key = (slug ? ERROR_KEYS[slug] : undefined) ?? 'auth.google.errors.unknown';
+    const key = slug ? ERROR_KEYS[slug] : undefined;
+    const text = key
+      ? this.i18n.t(key)
+      : userErrorMessage(error, this.i18n, this.i18n.t('auth.google.errors.unknown'));
     const seconds = error instanceof ApiError ? error.problem.retryAfterSeconds : undefined;
     const wait =
       slug === 'too-many-attempts' && seconds !== undefined
         ? ` ${this.i18n.t('auth.login.errors.retryIn', { seconds })}`
         : '';
-    this.toast.error(this.i18n.t(key) + wait);
+    this.toast.error(text + wait);
   }
 }

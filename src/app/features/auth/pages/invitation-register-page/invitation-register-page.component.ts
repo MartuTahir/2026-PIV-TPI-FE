@@ -20,6 +20,7 @@ import {
   GenericInput,
 } from '@2026-p4-fe/ui';
 
+import { fieldErrorTexts, specificErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import {
@@ -114,6 +115,15 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly avatarKey = signal<string | null>(null);
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
+  /** Fields the server rejected on the last attempt, keyed by the backend field name. */
+  protected readonly serverFieldErrors = signal<Record<string, string>>({});
+
+  /** What the server said about a field, whether it named it in camel or snake case. */
+  protected serverError(field: string): string {
+    const errors = this.serverFieldErrors();
+    const snake = field.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase());
+    return errors[field] ?? errors[snake] ?? '';
+  }
 
   protected readonly form = this.fb.nonNullable.group(
     {
@@ -259,6 +269,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     }
 
     this.errorMessage.set(null);
+    this.serverFieldErrors.set({});
     this.loading.set(true);
 
     const raw = this.form.getRawValue();
@@ -285,6 +296,16 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           this.loading.set(false);
           this.startled();
+          // A validation refusal names its fields: mark them on the details screen and say why.
+          const fields = fieldErrorTexts(error, this.i18n);
+          this.serverFieldErrors.set(fields);
+          if (Object.keys(fields).length > 0) {
+            this.phase.set('data');
+            this.errorMessage.set(
+              specificErrorMessage(error, this.i18n) ?? this.i18n.t('errors.validation.retry'),
+            );
+            return;
+          }
           this.errorMessage.set(
             invitationErrorMessage(
               error,

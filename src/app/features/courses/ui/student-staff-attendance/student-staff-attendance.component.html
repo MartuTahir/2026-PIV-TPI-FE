@@ -8,6 +8,11 @@
       @case ('loading') {
         <generic-skeleton variant="text" [lines]="4" />
       }
+      @case ('forbidden') {
+        <generic-callout tone="warning" [title]="'dashboard.studentProgress.forbiddenTitle' | t">
+          <p>{{ 'dashboard.studentProgress.forbiddenHint' | t }}</p>
+        </generic-callout>
+      }
       @case ('error') {
         <generic-callout tone="danger" [title]="'dashboard.studentProgress.errorTitle' | t">
           <p>{{ 'dashboard.studentProgress.errorHint' | t }}</p>

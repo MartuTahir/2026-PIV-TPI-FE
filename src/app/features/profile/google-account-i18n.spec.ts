@@ -23,9 +23,7 @@ const KEYS = [
   'auth.google.or',
   'auth.google.continue',
   'auth.google.errors.notLinked',
-  'auth.google.errors.invalidCredential',
   'auth.google.errors.unavailable',
-  'auth.google.errors.emailUnusable',
   'auth.google.errors.unknown',
 ];
 

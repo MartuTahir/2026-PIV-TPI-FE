@@ -16,10 +16,11 @@ export interface EnrollmentNoticeInfo {
   readonly status: EnrollmentStatus;
   /** Primary headline for the user-facing alert. */
   readonly title: string;
-  /** Clear, non-technical explanation for the student. */
+  /**
+   * Clear, non-technical explanation for the student. The backend `detail` is never kept: it is
+   * untranslated and may name ids or internal services.
+   */
   readonly message: string;
-  /** Optional technical details or backend problem-details detail message. */
-  readonly detail?: string;
   /** Whether the student can trigger a retry operation (e.g. on service timeout). */
   readonly isRetryable: boolean;
 }
@@ -69,25 +70,21 @@ export function parseEnrollmentError(i18n: I18nPort, error: unknown): Enrollment
 
   let status: number | undefined;
   let type: string | undefined;
-  let detail: string | undefined;
 
   if (error instanceof ApiError) {
     // authInterceptor already parsed the problem+json: trust the slug, not the status,
     // so a role-based `access-denied` 403 is not mistaken for a missing enrollment.
     type = error.slug ?? undefined;
-    detail = error.problem.detail;
   } else if (error instanceof HttpErrorResponse) {
     status = error.status;
     const body = error.error as ProblemDetailsPayload | undefined;
     if (body && typeof body === 'object') {
       type = body.type;
-      detail = body.detail ?? body.message;
     }
   } else if (typeof error === 'object' && error !== null) {
     const errorObj = error as ProblemDetailsPayload;
     status = errorObj.status;
     type = errorObj.type;
-    detail = errorObj.detail ?? errorObj.message;
   }
 
   // Check for Scenario 2: Student is not enrolled (403 Forbidden / student-not-enrolled)
@@ -100,7 +97,6 @@ export function parseEnrollmentError(i18n: I18nPort, error: unknown): Enrollment
       status: 'not-enrolled',
       title: i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_TITLE),
       message: i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_DESCRIPTION),
-      detail: detail ?? undefined,
       isRetryable: false,
     };
   }
@@ -115,7 +111,6 @@ export function parseEnrollmentError(i18n: I18nPort, error: unknown): Enrollment
       status: 'verification-unavailable',
       title: i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_TITLE),
       message: i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_DESCRIPTION),
-      detail: detail ?? undefined,
       isRetryable: true,
     };
   }

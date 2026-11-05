@@ -160,7 +160,9 @@ describe('Verify2faPageComponent alternate mailbox', () => {
     sendAlternateCode.mockReturnValue(throwError(() => problem('secondary-not-verified')));
     button('enviar al secundario')?.click();
     fixture.detectChanges();
-    expect(toast.error).toHaveBeenCalledWith('No hay un correo secundario verificado');
+    expect(toast.error).toHaveBeenCalledWith(
+      'No hay un correo de respaldo verificado. Pedí el código a tu correo principal; podés verificar uno de respaldo desde tu perfil.',
+    );
     expect(host.textContent).toContain('a****@frc.utn.edu.ar');
     expect(host.textContent).not.toContain('b****@gmail.com');
   });

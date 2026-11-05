@@ -45,7 +45,7 @@
 
       @if (store.error()) {
         <div class="thread-notice thread-cohort-error">
-          <generic-callout tone="danger" [live]="true">
+          <generic-callout tone="danger" [live]="true" [title]="'community.errorState.title' | t">
             <p>{{ 'community.errorState.description' | t }}</p>
             <button
               genericButton

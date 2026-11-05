@@ -239,7 +239,7 @@ describe('EvidenceReviewMarksComponent', () => {
     // The callout of the section is the one message of the failure.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({}, { status: 503, statusText: 'Unavailable' });
-    expect(component.failed()).toBe(true);
+    expect(component.failed()).toBe('save');
     expect(component.submitting()).toBe(false);
     expect(component.rationale()).toContain('survive');
   });

@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { errorCodeMessageKey } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
@@ -72,7 +73,7 @@ const EVALUATOR_OPTIONS: readonly GenericSegmentedOption[] = [
 interface EvaluatorFailure {
   readonly title: string;
   readonly message: string;
-  /** Backend detail, shown verbatim when the API answered with a problem document. */
+  /** The agreed text of the refusal's code, when it has one; never the backend detail. */
   readonly reason?: string;
   /** Whether the screen offers to read the evaluator again. */
   readonly retry: boolean;
@@ -131,9 +132,7 @@ interface EvaluatorFailure {
             <generic-callout tone="warning" [title]="failure.title">
               <p>{{ failure.message }}</p>
               @if (failure.reason; as reason) {
-                <p class="backend-reason">
-                  {{ 'llmGradingRubric.evaluator.backendReason' | t }} {{ reason }}
-                </p>
+                <p class="backend-reason">{{ reason }}</p>
               }
               @if (failure.retry) {
                 <generic-button action variant="secondary" size="sm" (click)="reloadEvaluator()">
@@ -961,10 +960,9 @@ export class RubricAuthoringTabComponent {
   /** @returns the backend answer of a failed request, or a generic retry when it carried none. */
   private backendFailure(failure: unknown): EvaluatorFailure {
     const status = failure instanceof WriteHttpError ? failure.status : undefined;
-    const reason =
-      failure instanceof WriteHttpError
-        ? (failure.detail ?? failure.title ?? failure.code)
-        : undefined;
+    const code = failure instanceof WriteHttpError ? failure.code : undefined;
+    const codeKey = code ? errorCodeMessageKey(code) : '';
+    const reason = codeKey && this.i18n.has(codeKey) ? this.i18n.t(codeKey) : undefined;
     const title = this.i18n.t('llmGradingRubric.evaluator.changeError');
 
     if (status === 403) {

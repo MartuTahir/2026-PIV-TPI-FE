@@ -623,8 +623,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
-        { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
-        { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
+        { provide: GRADING_PLAN_ENABLED, useFactory: (): boolean => gradingPlanOn },
+        {
+          provide: GradingPlanService,
+          useFactory: (): { state: () => unknown } => ({ state: (): unknown => savedPlanState }),
+        },
         { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: RubricLibraryService, useValue: rubricLibraryApi },
@@ -2160,11 +2163,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    // The title says what failed and the body what to do, without repeating the title.
     expect(host.querySelector('generic-callout')?.textContent).toContain(
       'No se pudieron guardar los cambios',
     );
+    expect(host.querySelector('generic-callout')?.textContent).toContain(
+      'Tus cambios siguen en el editor. Probá de nuevo en unos segundos.',
+    );
     expect(host.querySelector('.sr-status')?.textContent).toContain(
-      'No se pudieron guardar los cambios',
+      'Tus cambios siguen en el editor. Probá de nuevo en unos segundos.',
     );
   });
 
@@ -4632,7 +4639,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.isDirty()).toBe(true);
         expect(toast.success).not.toHaveBeenCalled();
         // The danger callout next to the editor is the one message: no toast repeats it.
-        expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
+        expect(fixture.componentInstance.saveError()).toBe(
+          'Tus cambios siguen en el editor. Probá de nuevo en unos segundos.',
+        );
         expect(toast.error).not.toHaveBeenCalled();
       });
 
@@ -7235,7 +7244,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
-      expect(page.copilotGateReason()).toContain('no está habilitado');
+      // A failed read is not a rule of the course: the reason says the check failed.
+      expect(page.copilotGateReason()).toContain('No pudimos verificar si el copiloto');
       expect(page.copilotEnabled()).toBe(false);
     });
 

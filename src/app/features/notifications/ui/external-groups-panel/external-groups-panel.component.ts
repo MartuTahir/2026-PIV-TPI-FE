@@ -19,6 +19,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { fieldErrorTexts, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { extractStateFromAuthorizeUrl, parseDiscordReturn } from '../../data-access/discord-return';
@@ -74,6 +75,8 @@ export class ExternalGroupsPanelComponent {
   readonly groupsResource = this.groupsApi.watch(this.courseId);
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
+  /** Text of each field the last save rejected, keyed by the backend field name. */
+  readonly saveFieldErrors = signal<Record<string, string>>({});
   readonly bindResult = signal<TelegramBindCodeResponse | null>(null);
   readonly discordInvite = signal<DiscordBotInviteResponse | null>(null);
   readonly discordChannels = signal<readonly DiscordGuildChannelView[]>([]);
@@ -162,16 +165,21 @@ export class ExternalGroupsPanelComponent {
     }
     this.saving.set(true);
     this.saveError.set(null);
+    this.saveFieldErrors.set({});
     this.groupsApi.save(courseId, update).subscribe({
       next: () => {
         this.saving.set(false);
         this.groupsResource.reload();
         this.toast.show('success', this.i18n.t('notifications.externalGroups.savedSuccess'));
       },
-      // The callout next to the form is the only message of a failed save.
-      error: () => {
+      // The callout next to the form is the only message of a failed save; a validation failure
+      // also marks the rejected fields.
+      error: (err: unknown) => {
         this.saving.set(false);
-        this.saveError.set(this.i18n.t('notifications.externalGroups.saveError'));
+        this.saveFieldErrors.set(fieldErrorTexts(err, this.i18n));
+        this.saveError.set(
+          `${this.i18n.t('notifications.externalGroups.saveError')} ${userErrorMessage(err, this.i18n)}`,
+        );
       },
     });
   }

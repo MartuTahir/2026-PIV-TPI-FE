@@ -412,7 +412,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                   [status]="notice.status"
                   [title]="notice.title"
                   [message]="notice.message"
-                  [detail]="notice.detail"
                   (retry)="catalog.reload()"
                 />
               } @else {

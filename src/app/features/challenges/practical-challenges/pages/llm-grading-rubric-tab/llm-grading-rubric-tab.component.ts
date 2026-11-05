@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { errorCodeMessageKey } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
@@ -657,13 +658,20 @@ export class LlmGradingRubricTabComponent {
                 ? 'llmGradingRubric.errors.forbidden'
                 : 'llmGradingRubric.errors.save',
             ),
+            // The agreed text of the refusal's code, never the backend detail.
             failure instanceof WriteHttpError && failure.status === 400
-              ? failure.detail
+              ? this.codeText(failure.code)
               : undefined,
           );
           options?.onSettled?.(false);
         },
       });
+  }
+
+  /** The shared text of an error code, or nothing when the dictionary has none. */
+  private codeText(code: string | undefined): string | undefined {
+    const key = code ? errorCodeMessageKey(code) : '';
+    return key && this.i18n.has(key) ? this.i18n.t(key) : undefined;
   }
 
   private replaceCriterion(index: number, criterion: LlmRubricDraft['criteria'][number]): void {

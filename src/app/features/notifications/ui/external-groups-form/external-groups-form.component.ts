@@ -59,6 +59,16 @@ export class ExternalGroupsFormComponent {
   readonly initialTelegramUrl = input('');
   readonly initialTelegramThreadId = input<number | null>(null);
   readonly disabled = input(false);
+  /** Fields the server rejected on the last save, keyed by the backend field name. */
+  readonly serverErrors = input<Record<string, string>>({});
+  readonly telegramInviteServerError = computed(
+    () =>
+      this.serverErrors()['telegram_invite_url'] ?? this.serverErrors()['telegramInviteUrl'] ?? '',
+  );
+  readonly telegramThreadServerError = computed(
+    () =>
+      this.serverErrors()['telegram_thread_id'] ?? this.serverErrors()['telegramThreadId'] ?? '',
+  );
 
   readonly saved = output<UpdateExternalGroupRequest>();
   readonly requestBindCode = output<void>();

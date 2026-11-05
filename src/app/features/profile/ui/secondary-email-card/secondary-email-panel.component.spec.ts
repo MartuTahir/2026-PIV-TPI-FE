@@ -142,19 +142,25 @@ describe('SecondaryEmailPanelComponent', () => {
     api.request.mockReturnValue(throwError(() => problem('secondary-email-taken')));
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
-    expect(toast.error).toHaveBeenCalledWith('Ese correo ya está usado');
-    expect(text()).not.toContain('Ese correo ya está usado');
+    expect(toast.error).toHaveBeenCalledWith(
+      'Ese email de respaldo ya pertenece a otra cuenta. Usá otro.',
+    );
+    expect(text()).not.toContain('Ese email de respaldo ya pertenece a otra cuenta');
   });
 
   it('explains a backup e-mail equal to the main one', () => {
     api.request.mockReturnValue(throwError(() => problem('same-as-main-email')));
     fixture.componentInstance.request('ada@gmail.com');
-    expect(toast.error).toHaveBeenCalledWith('Tiene que ser distinto de tu correo principal');
+    expect(toast.error).toHaveBeenCalledWith(
+      'El email de respaldo tiene que ser distinto de tu email principal. Ingresá otro.',
+    );
   });
 
   it('keeps the old institutional slug for older backends', () => {
     api.request.mockReturnValue(throwError(() => problem('institutional-email')));
     fixture.componentInstance.request('ada@gmail.com');
-    expect(toast.error).toHaveBeenCalledWith('Tiene que ser un correo personal');
+    expect(toast.error).toHaveBeenCalledWith(
+      'El email de respaldo tiene que ser personal, no institucional. Ingresá otro.',
+    );
   });
 });

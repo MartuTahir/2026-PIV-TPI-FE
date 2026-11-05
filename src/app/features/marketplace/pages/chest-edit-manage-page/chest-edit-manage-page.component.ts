@@ -106,13 +106,7 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
 
   protected readonly loadErrorMessage = computed(() => {
     const error = this.chestResource.error() ?? this.offersResource.error();
-    return error
-      ? chestErrorMessage(
-          this.i18n,
-          error,
-          this.i18n.t('marketplace.chests.manage.loadFailedTitle'),
-        )
-      : null;
+    return error ? chestErrorMessage(this.i18n, error) : null;
   });
 
   reloadAll(): void {

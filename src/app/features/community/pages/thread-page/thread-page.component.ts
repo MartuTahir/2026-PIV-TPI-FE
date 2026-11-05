@@ -90,7 +90,7 @@ import {
 } from '../../data-access/thread-permissions';
 import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
-import { errorCodeMessage } from '../../../../core/http/user-error-message';
+import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
@@ -935,7 +935,10 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
                 }
               : current,
           ),
-        error: () => this.toastService.error(this.i18n.t('community.errorState.description')),
+        error: (err: unknown) =>
+          this.toastService.error(
+            userErrorMessage(err, this.i18n, this.i18n.t('community.thread.errors.refreshFailed')),
+          ),
       });
   }
 
@@ -1383,9 +1386,12 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
           this.post.update(p => (p ? { ...p, page: data.page } : null));
           this.isLoadingMore.set(false);
         },
-        error: () => {
+        error: (err: unknown) => {
           this.isLoadingMore.set(false);
-          this.showPageToast('error', this.i18n.t('community.errorState.description'));
+          this.showPageToast(
+            'error',
+            userErrorMessage(err, this.i18n, this.i18n.t('community.thread.errors.loadMoreFailed')),
+          );
         },
       });
   }

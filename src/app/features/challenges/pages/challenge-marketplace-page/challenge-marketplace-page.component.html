@@ -112,7 +112,7 @@
     } @else if (resource.error()) {
       <div class="feedback">
         <generic-callout tone="danger" [title]="'challengeMarketplace.errorTitle' | t">
-          {{ errorKey() | t }}
+          {{ errorText() }}
         </generic-callout>
         <generic-button variant="ghost" (click)="resource.reload()">
           {{ 'challengeMarketplace.retry' | t }}

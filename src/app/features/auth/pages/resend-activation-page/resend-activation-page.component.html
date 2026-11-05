@@ -17,10 +17,10 @@
         type="email"
         [required]="true"
         [value]="form.controls.email.value"
-        (valueChange)="form.controls.email.setValue($event)"
+        (valueChange)="form.controls.email.setValue($event); emailRejected.set(false)"
         (focusout)="form.controls.email.markAsTouched()"
         [error]="
-          form.controls.email.invalid && form.controls.email.touched
+          (form.controls.email.invalid && form.controls.email.touched) || emailRejected()
             ? ('auth.resendActivation.emailValid' | t)
             : ''
         "

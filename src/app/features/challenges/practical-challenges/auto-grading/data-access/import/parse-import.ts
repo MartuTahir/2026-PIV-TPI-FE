@@ -114,11 +114,9 @@ function parseRawRows(text: string): { rows: RawImportRow[]; error: ImportMessag
     let parsed: unknown;
     try {
       parsed = JSON.parse(trimmed);
-    } catch (err) {
-      return {
-        rows: [],
-        error: message('jsonInvalid', { detail: err instanceof Error ? err.message : String(err) }),
-      };
+    } catch {
+      // The engine's own message is technical and in English: the text says what to check.
+      return { rows: [], error: message('jsonInvalid') };
     }
 
     let rawItems: unknown[];

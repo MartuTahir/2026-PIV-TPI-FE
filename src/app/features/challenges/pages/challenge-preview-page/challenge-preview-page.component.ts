@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericDataList,
@@ -15,6 +16,7 @@ import {
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -40,6 +42,7 @@ import type { ChallengePreview } from '../../types/challenge-preview';
   imports: [
     ErrorStateComponent,
     GenericBadge,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericDataList,
@@ -47,6 +50,7 @@ import type { ChallengePreview } from '../../types/challenge-preview';
     GenericSubtitle,
     GenericTitle,
     PageComponent,
+    RouterLink,
     TPipe,
     TheoryQuestionViewComponent,
   ],
@@ -66,12 +70,19 @@ import type { ChallengePreview } from '../../types/challenge-preview';
         @if (preview.isLoading()) {
           <!-- The page loading above covers the first load. -->
         } @else if (preview.error()) {
+          <!-- A refusal or a missing challenge cannot be retried: it says why and offers the way back. -->
           <app-error-state
             [title]="'challengePreview.errorTitle' | t"
-            [description]="'challengePreview.errorDescription' | t"
-            [retryLabel]="'challengePreview.retry' | t"
+            [description]="previewErrorText()"
+            [retryLabel]="previewDenied() ? null : ('challengePreview.retry' | t)"
             (retry)="preview.reload()"
-          />
+          >
+            @if (previewDenied()) {
+              <a stateAction genericButton variant="secondary" size="sm" [routerLink]="backUrl()">
+                {{ backLabelKey() | t }}
+              </a>
+            }
+          </app-error-state>
         } @else if (preview.value(); as p) {
           <generic-card padding="md">
             <div class="preview-heading">
@@ -197,6 +208,20 @@ export class ChallengePreviewPageComponent {
   });
 
   readonly preview = this.challenges.getChallengePreviewResource(() => this.challengeId());
+
+  /** 403 or 404: the preview will not appear by retrying. */
+  protected readonly previewDenied = computed(() => {
+    const status = errorStatus(this.preview.error());
+    return status === 403 || status === 404;
+  });
+
+  /** The agreed text of a refusal; a transient failure keeps the screen's own text. */
+  protected readonly previewErrorText = computed(() => {
+    this.i18n.lang();
+    return this.previewDenied()
+      ? userErrorMessage(this.preview.error(), this.i18n)
+      : this.i18n.t('challengePreview.errorDescription');
+  });
 
   /** Roadmap is the way back for the map and the 3D world; the courses are the fallback. */
   protected readonly backUrl = computed(() => {

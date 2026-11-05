@@ -340,7 +340,9 @@ describe('TestCardsSectionComponent', () => {
       await validateWith422();
 
       const general = host.querySelector('[data-testid="general-server-errors"]');
-      expect(general?.textContent).toContain('schemaVersion');
+      // The internal path of the Sandbox is never shown, only what to fix.
+      expect(general?.textContent).not.toContain('schemaVersion');
+      expect(general?.textContent).toContain('Este campo es obligatorio.');
       expect(general?.textContent).toContain('Este campo es obligatorio.');
       expect(general?.textContent).toContain('Hay 2 errores más que el Sandbox no detalló.');
       expect(host.textContent).not.toContain('server detail');
@@ -400,7 +402,7 @@ describe('TestCardsSectionComponent', () => {
       expect(cards()[1].textContent).not.toContain('Se solapa');
       expect(store.cards()[1].className).toBe('ar.edu.utn.OtherTest');
       expect(host.querySelector('[data-testid="general-server-errors"]')?.textContent).toContain(
-        'schemaVersion',
+        'Este campo es obligatorio.',
       );
     });
   });

@@ -85,7 +85,7 @@
     }
   },
   "errors": {
-    "unexpected": "Something went wrong. Please try again in a moment.",
+    "unexpected": "We could not complete the action because of an unexpected error. Try again in a few seconds; if it happens again, reload the page.",
     "connection": "We couldn't reach the server. Check your internet connection and try again in a few seconds.",
     "unhandled": "Something broke inside the app and this screen may stop responding. Reload the page to keep working.",
     "notFound": {
@@ -543,7 +543,7 @@
       "400": "We couldn't process what you sent. Check the data and try again.",
       "401": "Your session expired or you aren't signed in. Sign in again to continue.",
       "403": "You don't have permission to do this. If you think this is a mistake, ask a teacher or an administrator.",
-      "404": "We couldn't find what you were looking for. It may have been deleted or moved; go back and try again.",
+      "404": "We could not find what you were looking for: it may have been deleted or moved. Refresh the page to see what is there now.",
       "409": "This action conflicts with the current state of the data, or someone else changed it. Reload the page and try again.",
       "422": "The data you sent can't be processed as it is. Review it and fix what's needed.",
       "429": "You made too many requests in a short while. Wait a moment and try again.",
@@ -663,7 +663,8 @@
         "USERS_PASSWORD_MISMATCH": "The passwords do not match.",
         "USERS_PASSWORD_SAME_AS_CURRENT": "The new password must be different from the current one.",
         "USERS_CONTAINS_HTML": "The text cannot include HTML code."
-      }
+      },
+      "fieldInvalid": "This value was not accepted. Check it and try again."
     }
   },
   "core": {
@@ -759,9 +760,11 @@
       "page": "Page"
     },
     "unknownCourse": "Course not available",
-    "authErrorTitle": "Session expired or forbidden",
-    "authErrorBody": "You do not have permission to view these attempts or your session has expired. Please sign in again.",
-    "relogin": "Sign in"
+    "authErrorTitle": "Your session expired",
+    "authErrorBody": "Sign in again to see your attempts.",
+    "relogin": "Sign in",
+    "forbiddenTitle": "You do not have access to these attempts",
+    "forbiddenBody": "Your account is not allowed to see this list. Go back to your courses to continue."
   },
   "practicalEnvironment": {
     "open": "IDE",
@@ -1216,7 +1219,7 @@
           "notFound": "We could not find the submission or the comment. Reload the page.",
           "conflictSave": "The submission is not available for comments.",
           "conflictPublish": "There are no comments to publish.",
-          "serviceDown": "The membership service is not responding. Try again in a moment.",
+          "serviceDown": "The review service is not responding. Try again in a moment.",
           "failed": "A problem occurred while processing the review. Try again.",
           "regrade": {
             "conflict": "Could not re-grade this review. Check the submission and its suggestions before trying again.",
@@ -1228,7 +1231,7 @@
             "validation": "Check the grade and the reason.",
             "conflict": "This attempt's grade cannot be adjusted: it has no final correction yet or the course is closed.",
             "manualGrading": "The teacher sets this attempt's grade in the Motor, so it cannot be adjusted from here.",
-            "serviceDown": "The membership service is not responding. Check the grade in force before trying again.",
+            "serviceDown": "The review service is not responding. Check the current grade before trying again.",
             "failed": "We do not know if the grade was saved. Check the grade in force before trying again."
           }
         },
@@ -1593,7 +1596,7 @@
     "saved": "Changes saved",
     "loading": "Loading challenge...",
     "loadError": "Could not load challenge",
-    "loadErrorDescription": "Check the identifier or try again.",
+    "loadErrorDescription": "Try again in a few seconds. If it keeps failing, go back to the catalog and open the challenge again.",
     "publishTitle": "Publish challenge",
     "publishTab": "Publish",
     "publishError": "Could not publish challenge",
@@ -1724,7 +1727,8 @@
       "resetModalCancel": "Cancel",
       "resetModalConfirm": "Reset to standard"
     },
-    "openFailed": "The challenge was created, but we could not open its editor. You can access it from the challenge catalog."
+    "openFailed": "The challenge was created, but we could not open its editor. You can access it from the challenge catalog.",
+    "backToCatalog": "Back to the catalog"
   },
   "evidencePanel": {
     "tabs": {
@@ -2319,7 +2323,7 @@
       "denied": "Charts are not available to this account",
       "deniedDetail": "Access to this attempt could not be authorized. No previous chart remains visible.",
       "error": "Charts could not be loaded",
-      "errorDetail": "Check the time range. Charts retry automatically every 30 seconds while this tab is visible; the evidence timeline remains available.",
+      "errorDetail": "We could not load the charts. Tap Retry; the evidence timeline is still available.",
       "contextTitle": "Sessions, sources and interpretation",
       "contextHint": "A summary of sessions, data sources and possible interruptions."
     },
@@ -2372,7 +2376,10 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "discard": "Discard",
-        "viewEvidence": "See the evidence"
+        "viewEvidence": "See the evidence",
+        "loadError": "We could not load the marks",
+        "moveError": "The mark status could not be changed",
+        "moveErrorDetail": "The mark stays as it was. Try again in a few seconds."
       },
       "motive": {
         "EXTERNAL_COPY": "Copy from outside the environment",
@@ -2883,7 +2890,7 @@
       },
       "paging": {
         "failedTitle": "Could not load more",
-        "failedDescription": "The connection was lost while requesting more events. You can retry without losing the events already loaded.",
+        "failedDescription": "We could not load more events. You can retry without losing what is already loaded.",
         "loading": "Loading more events",
         "loadMore": "Load more events",
         "end": "There are no more events to show."
@@ -4507,7 +4514,7 @@
         "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
         "network": "We couldn't verify the code. Try again.",
         "resendFailed": "We couldn't resend the code. Try again.",
-        "secondaryNotVerified": "There is no verified backup address"
+        "secondaryNotVerified": "There is no verified backup address. Ask for the code at your main address; you can verify a backup one from your profile."
       },
       "done": {
         "title": "Welcome back!",
@@ -4592,7 +4599,8 @@
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
         "validation": "Check the details you entered.",
         "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
-        "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."
+        "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password.",
+        "registerFailed": "We could not complete the registration. Check the details and try again."
       },
       "otp": {
         "title": "Verify your email",
@@ -4641,11 +4649,9 @@
       "continue": "Continue with Google",
       "errors": {
         "notLinked": "Sign in with your institutional email and link Google from your profile",
-        "invalidCredential": "We could not validate Google",
         "unavailable": "Signing in with Google is not available",
-        "emailUnusable": "Google reported an address that cannot be used",
         "tooManyAttempts": "Wait a few seconds and try again",
-        "unknown": "We could not complete the action"
+        "unknown": "We could not sign you in with Google. Try again or sign in with your email and password."
       }
     },
     "secondaryEmailLink": {
@@ -4841,14 +4847,7 @@
       "unlinkNoticeText": "If you save this email, your Google account is unlinked and you will not be able to sign in with it. You can link it again later.",
       "unlinkNoticeAccept": "Unlink and continue",
       "errors": {
-        "taken": "That email is already used",
-        "institutional": "It has to be a personal email",
-        "sameAsMain": "It must be different from your main email",
-        "notVerified": "There is no verified backup email",
-        "alreadyVerified": "That email is already verified",
-        "notFound": "There is no backup email",
-        "mismatch": "The email does not match the one you requested",
-        "invalidCode": "The code is not valid",
+        "invalidCode": "The code is not valid. Check it or ask for a new one.",
         "codeLength": "The code has 6 digits.",
         "emailRequired": "Enter an email.",
         "tooManyAttempts": "Wait a few seconds and try again",
@@ -6706,14 +6705,14 @@
       },
       "purchase": {
         "CONNECTION": "We could not reach the market. Try again in a few seconds.",
-        "GENERIC": "We could not process the purchase.",
+        "GENERIC": "We could not complete the purchase. Check your purchases before trying again, so you do not buy twice.",
         "ROLE_NOT_ALLOWED": "Your role cannot buy in the student storefront.",
         "OFFER_GONE": "This offer is no longer available.",
         "OFFER_INACTIVE": "This offer is no longer published.",
         "OUT_OF_STOCK": "This offer is out of stock.",
         "COURSE_CLOSED": "The course has ended: purchases are no longer possible in this course.",
         "OFFER_EXPIRED": "This offer has expired.",
-        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
+        "IDEMPOTENCY_CONFLICT": "The purchase was not recorded because it overlapped with an identical request. Try again.",
         "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
         "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
         "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
@@ -6727,8 +6726,7 @@
         "RETRY": "Retry verification"
       },
       "market": {
-        "connect": "We could not reach the Market. Try again in a few moments.",
-        "status": "The request failed (status {{ status }})."
+        "connect": "We could not reach the Market. Try again in a few moments."
       },
       "closedNotice": {
         "title": "Course closed",
@@ -6837,8 +6835,7 @@
       "noun": "offers",
       "countOne": "1 offer",
       "countMany": "{{ count }} offers",
-      "loadCatalogFallback": "We could not load the course catalog.",
-      "toggleFallback": "We could not update the offer.",
+      "toggleFallback": "We could not change the offer status. Try again in a few seconds.",
       "backInStore": "\"{{ name }}\" is back in the shop.",
       "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
       "cohortFallback": "the cohort",
@@ -6855,8 +6852,6 @@
       "loadingTemplates": "Loading templates...",
       "loadingCohort": "Loading the cohort...",
       "templatesFailedTitle": "We could not load the templates",
-      "templatesFallback": "We could not load the base templates.",
-      "publishFallback": "We could not publish the offer.",
       "inCohort": " of {{ name }}",
       "savedUnpublished": "\"{{ name }}\" was saved in the storefront{{ cohort }}, unpublished.",
       "pauseFailed": "We published \"{{ name }}\", but could not pause it. Pause it from the catalog.",
@@ -6869,7 +6864,6 @@
       "offerLoadFailedTitle": "We could not load the offer",
       "offerNotFoundTitle": "We could not find the offer",
       "offerNotFoundDescription": "The requested offer does not exist or is no longer available in the course catalog.",
-      "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
       "searchLabel": "Search offers",
       "clearSearch": "Clear search",
@@ -7027,7 +7021,9 @@
           "EQUIPPED": "Equipped",
           "RESERVED": "Reserved",
           "CONSUMED": "Consumed"
-        }
+        },
+        "livesFailedTitle": "We could not load your lives",
+        "resourcesFailedTitle": "We could not load your lives or your inventory"
       },
       "offerPage": {
         "unavailableTitle": "Offer not available",
@@ -7035,8 +7031,8 @@
         "backToShowcase": "Back to the storefront",
         "noAccessTitle": "No access",
         "noAccess": "You do not have access to this offer.",
-        "errorTitle": "Error",
-        "loadFailed": "We could not load the offer.",
+        "errorTitle": "We could not load the offer",
+        "loadFailed": "Try again in a few seconds. If it keeps failing, go back to the showcase.",
         "retry": "Retry",
         "loading": "Loading the offer…"
       },
@@ -7147,7 +7143,7 @@
       "noResults": "No auctions match these filters",
       "noResultsHint": "Try another mode or show all auctions.",
       "loadFailedTitle": "Could not load auctions",
-      "loadFailedDescription": "An error occurred while loading open course auctions.",
+      "loadFailedDescription": "Try again in a few seconds. If it keeps failing, come back later.",
       "loadBidsFailedTitle": "Could not load your bids",
       "loadBidsFailedDescription": "Check your connection and refresh the page.",
       "loadBidsPartialTitle": "Could not load some of your bids",
@@ -7206,12 +7202,12 @@
       "bidPendingHoldDetail": "Your bid is being processed. Refresh in a few seconds to verify the status.",
       "bidSuccessTitle": "Bid confirmed!",
       "bidSuccessDetail": "Your bid of {{ amount }} coins has been registered.",
-      "bidErrorTitle": "Bid error",
-      "bidErrorDetail": "Could not register your bid. Check your balance and try again.",
+      "bidErrorTitle": "Your bid was not recorded",
+      "bidErrorDetail": "The auction may have closed, another bid may have beaten yours, or your balance may not be enough. Check the auction and try again.",
       "withdrawSuccessTitle": "Bid withdrawn",
       "withdrawSuccessDetail": "Your bid was withdrawn and the hold will be released.",
-      "withdrawErrorTitle": "Withdrawal error",
-      "withdrawErrorDetail": "Could not withdraw bid. Try again."
+      "withdrawErrorTitle": "We could not withdraw your bid",
+      "withdrawErrorDetail": "Try again in a few seconds. If the auction has closed, the bid can no longer be withdrawn."
     },
     "orders": {
       "statusLabel": "Status",
@@ -7357,8 +7353,7 @@
           "discarded": "Draft discarded.",
           "savedDraft": "Draft saved.",
           "saved": "Changes saved.",
-          "error": "An error occurred while processing the goal.",
-          "createError": "Could not create collective goal."
+          "error": "We could not complete the action on the goal. Try again in a few seconds."
         },
         "errors": {
           "goalNotFound": "Collective goal was not found.",
@@ -7405,7 +7400,6 @@
           "fundedExternalDesc": "This collective goal reached its target. Remember to distribute the agreed external benefit to students: {{ title }}.",
           "retryContributors": "Retry loading contributors",
           "contributorsErrorTitle": "Could not load contributors",
-          "contributorsErrorDesc": "An error occurred while loading the contributors list.",
           "loadingContributors": "Loading contributions...",
           "table": {
             "student": "Student",
@@ -7525,7 +7519,8 @@
         "closedAt": "Closed on {{ date }}",
         "cancelledEarly": "Cancelled before the deadline",
         "endedEarly": "Ended before the deadline",
-        "statusFilterLabel": "Filter by status"
+        "statusFilterLabel": "Filter by status",
+        "loadFailedTitle": "We could not load the goals"
       },
       "validation": {
         "titleRequired": "Title is required.",
@@ -7620,7 +7615,6 @@
         "loadFailedDetailTitle": "We could not load the goal",
         "reloadFailedTitle": "We could not refresh the goal",
         "reloadFailedDescription": "What you see may be out of date.",
-        "loadFailed": "Try again in a few seconds.",
         "retry": "Retry",
         "notFoundTitle": "We could not find this goal",
         "notFoundDescription": "It may have been deleted or belong to another course.",
@@ -7862,7 +7856,6 @@
         "noun": "auctions",
         "loading": "Loading auctions...",
         "loadFailedTitle": "We could not load the auctions",
-        "loadFallback": "We could not load the course auctions.",
         "historyUnavailable": "We cannot show the ended and cancelled auctions yet.",
         "emptyTitle": "No auctions yet",
         "emptyDescription": "Auction a shield or a booster among the course students.",
@@ -7985,7 +7978,7 @@
           "closePendingBids": "Some bids are still being confirmed. Try closing again in a few seconds.",
           "draftSaved": "Auction draft saved.",
           "saved": "You saved the auction changes.",
-          "error": "We could not complete the auction action."
+          "error": "We could not complete the action on the auction. Try again in a few seconds."
         },
         "detail": {
           "titleFallback": "Auction details",
@@ -8100,7 +8093,6 @@
           "templatesLoading": "Loading templates...",
           "templatesFailed": "We could not load the base templates.",
           "saveFailedTitle": "We could not save the auction",
-          "saveFallback": "Check the details and try again.",
           "notEditable": "Only drafts and scheduled auctions can be edited.",
           "errors": {
             "template": "Choose a base template.",
@@ -10311,7 +10303,6 @@
     "loading": "Loading shared challenges…",
     "results": "{{ count }} shared challenges",
     "errorTitle": "We couldn't load the shared catalog",
-    "loadError": "Something went wrong while fetching the shared challenges. Try again.",
     "forbidden": "Only professors can see the shared catalog.",
     "retry": "Retry",
     "listLabel": "Shared challenges",
@@ -10416,7 +10407,7 @@
       },
       "errors": {
         "gone": "This challenge is no longer shared.",
-        "noContent": "Theoretical no longer has this challenge's content. Its author has to share it again.",
+        "noContent": "This challenge no longer has content to show. Its author has to share it again.",
         "unavailable": "We could not show the challenge preview. Try again in a few moments.",
         "forbidden": "Only professors can view the shared catalog.",
         "generic": "We could not show the challenge preview. Try again in a few moments."
@@ -11640,9 +11631,9 @@
       "toasts": {
         "added": "Email enabled on the allowlist",
         "alreadyEnabled": "That email is already enabled.",
-        "addFailed": "We could not enable the email",
+        "addFailed": "We could not enable the email. Try again in a few seconds.",
         "removed": "Email removed from the allowlist",
-        "removeFailed": "We could not remove the email",
+        "removeFailed": "We could not remove the email. Try again in a few seconds.",
         "listChanged": "The list changed. We went back to the first page.",
         "reasonRequired": "A rejection needs a reason",
         "approved": "Request approved",
@@ -13513,7 +13504,7 @@
         },
         "state": {
           "loading": "Loading data",
-          "error": "This data could not be loaded.",
+          "error": "We could not load this block. Tap Retry; if it keeps failing, try again in a few minutes.",
           "retry": "Try again"
         },
         "manager": {
@@ -15914,7 +15905,7 @@
       "viewTerms": "View terms",
       "termsVersion": "(version {{ version }})",
       "termsLoadFailed": "We couldn't load the terms. Reload the page.",
-      "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
+      "currentTermsLoadFailed": "We could not load the current terms and conditions. Tap Retry in the terms box.",
       "creatingAccount": "Creating account",
       "createAccount": "Create my account",
       "emailNotWhitelisted": "Your email is not from an allowed domain. You can register with an email from: {{ domains }}.",
@@ -16070,7 +16061,11 @@
       "filtersTitle": "Invitation filters",
       "filtersDone": "Done",
       "clearFilters": "Clear filters",
-      "rowActionsAria": "Actions for {{ email }}"
+      "rowActionsAria": "Actions for {{ email }}",
+      "reasons": {
+        "bounced": "The email bounced. Check the address and resend the invitation.",
+        "skipped": "The invitation was not sent. Check the student status and resend it if needed."
+      }
     },
     "settings": {
       "invitations": {
@@ -16848,7 +16843,9 @@
       },
       "standing": {
         "title": "Your coursework"
-      }
+      },
+      "forbiddenTitle": "You do not have access to this section",
+      "forbiddenHint": "Your role in the course does not allow you to see this data. If you need it, ask a teacher in charge."
     }
   },
   "courses": {
@@ -18167,7 +18164,8 @@
         "calibration": "The AI calibration must be approved to enable it in an active course.",
         "maxStudents": "Capacity can't be lower than the number of students already enrolled or awaiting approval.",
         "archived": "The course is archived and can no longer be changed.",
-        "generic": "We couldn't save the settings and the changes are still unsaved. Wait a few seconds and try again."
+        "generic": "We couldn't save the settings and the changes are still unsaved. Wait a few seconds and try again.",
+        "conflict": "It was not saved: the course changed while you were editing it. Reload the page and try again."
       },
       "deleteErrors": {
         "forbidden": "You don't have permission to remove this course.",
@@ -19458,7 +19456,7 @@
       "errors": {
         "generic": "We could not complete the action. Please try again.",
         "forbidden": "You are not allowed to make this change.",
-        "conflict": "The course is archived or the change clashes with another one."
+        "conflict": "It was not saved: the course is archived or someone changed the same thing. Reload the page to see the current state."
       },
       "start": {
         "methodTitle": "Attendance methods",
@@ -21404,7 +21402,7 @@
         },
         "errors": {
           "noDimensions": "Add at least one dimension to publish.",
-          "invalid": "The server rejected the rubric: {{ detail }}",
+          "invalid": "The rubric has values that are not accepted. Check them and try again.",
           "stale": "The rubric changed on another device or is no longer a draft. Reload it before going on.",
           "notPublishable": "The rubric is no longer a draft that can be published. Reload it.",
           "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
@@ -21585,7 +21583,7 @@
         "title": "We could not save the page",
         "forbidden": "You are not allowed to add content to this section.",
         "rejected": "The server did not accept the page. Check its content and try again.",
-        "generic": "Something went wrong while saving. Try again in a moment.",
+        "generic": "We could not save the page. Your changes are still in the editor; try again in a moment.",
         "typeNotAllowed": "The server didn't accept the page file. Your changes are still in the editor; try again later.",
         "nodesNotRestored": "Also, some reading nodes were left showing the new version and both versions are still in the unit: check the roadmap before deleting either.",
         "newVersionNotRemoved": "Also, the new version was left in the unit as a separate page: delete it from the unit."
@@ -22118,7 +22116,9 @@
       "image-not-pinned": "The app image must be pinned by digest (<repository>@sha256:<64 hex>) or be the id of a local image (sha256:<64 hex>).",
       "invalid-image-reference": "The app image reference has characters or a shape that a docker command cannot carry.",
       "invalid-volume-name": "The data volume name must start with a letter or a digit and use only letters, digits, \"_\", \".\" and \"-\" (64 at most).",
-      "extra-arg-not-allowed": "Only --add-host=<host>:<address> and --pull=always|missing|never can be added to the command."
+      "extra-arg-not-allowed": "Only --add-host=<host>:<address> and --pull=always|missing|never can be added to the command.",
+      "misconfigured": "The app of this challenge is not set up correctly.",
+      "teacherDetail": "Detail for your teacher"
     },
     "troubles": {
       "notRecognized": {
@@ -22765,7 +22765,7 @@
     "retry": "Retry",
     "loadFailedTitle": "The challenge could not be loaded",
     "statusFailedTitle": "The content status could not be checked",
-    "loadFailedBody": "A temporary problem occurred. Please try again.",
+    "loadFailedBody": "Try again in a few seconds.",
     "statement": "Statement",
     "statementFailedTitle": "The statement could not be saved",
     "statementSaved": "Statement saved.",
@@ -27415,7 +27415,8 @@
         "fixPlanFirst": "Fix the plan issues before starting the simulation.",
         "scorePrecision": "Scores may have up to 12 decimal places.",
         "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
-      }
+      },
+      "conflictReadFailed": "Someone else saved the plan and we could not read their version. Reload the page before going on; your changes were not saved."
     }
   },
   "challengeVariants": {
@@ -27643,7 +27644,6 @@
     "accessDeniedTitle": "You do not have permission to access this challenge",
     "accessDenied": "You do not have permission to access this challenge. Check that you are using the correct account or request access from an administrator.",
     "failedAnnouncement": "We could not create the repository. Your changes are still kept in this browser. Retry the creation to be able to save.",
-    "errorCode": "Error code: {{ code }}",
     "retry": "Retry",
     "retrying": "Retrying…",
     "retryFailed": "We could not retry the creation. Try again in a few seconds.",
@@ -27655,7 +27655,7 @@
     "saveRefused": "The repository is still being created. Your changes are still kept in this browser.",
     "verifyingTitle": "Verifying the repository content…",
     "verifyFailedTitle": "We could not verify the repository",
-    "verifyFailedBody": "We could not compare your template with the newly created repository. Retry to be able to save.",
+    "verifyFailedBody": "We could not compare your template with the repository. Retry the comparison to make sure the editor shows the current version.",
     "baselineUpdated": "The repository had changes compared with the initial template. We updated the base and kept your edits.",
     "baselineUpdatedTitle": "We updated the repository baseline",
     "conflictTitle": "Review these files",
@@ -27950,7 +27950,7 @@
     "save": "Save changes",
     "loading": "Loading template files…",
     "loadError": "Could not load files",
-    "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
+    "loadErrorDescription": "Try again in a few seconds.",
     "retry": "Retry",
     "workspace": "File editor",
     "explorer": "File explorer",
@@ -27994,7 +27994,7 @@
       "cancel": "Keep editing"
     },
     "saved": "Changes saved",
-    "saveError": "Could not save changes",
+    "saveError": "Your changes are still in the editor. Try again in a few seconds.",
     "rubricSaveBlocked": "Fix the rubric problems before it can be saved.",
     "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",
     "rubricNotSaved": "The rubric was not saved: it has problems marked in the Rubric tab.",
@@ -28110,7 +28110,7 @@
     },
     "loadError": {
       "title": "The game could not be loaded",
-      "description": "Check your connection and try again.",
+      "description": "Try again in a few seconds.",
       "retry": "Try again"
     },
     "board": {
@@ -28428,7 +28428,7 @@
   "inlineAttempt": {
     "loading": "Loading the challenge…",
     "loadFailedTitle": "The attempt could not be loaded",
-    "loadFailedBody": "Check your connection and try again.",
+    "loadFailedBody": "Try again in a few seconds.",
     "retry": "Retry",
     "kind": {
       "BUG_HUNTING": "Find the bug",
@@ -28504,7 +28504,8 @@
     "conflictBody": "This answer was saved from another tab. Reload to continue with the latest version.",
     "reload": "Reload",
     "timeUpTitle": "Time is up",
-    "timeUpBody": "The last saved answer will be submitted."
+    "timeUpBody": "The last saved answer will be submitted.",
+    "backToCourses": "Back to my courses"
   },
   "inlineWorkbench": {
     "lineCount": "Lines: {{ count }}",
@@ -28687,7 +28688,7 @@
   "sqlAttempt": {
     "loading": "Loading the challenge…",
     "loadFailedTitle": "The attempt could not be loaded",
-    "loadFailedBody": "Check your connection and try again.",
+    "loadFailedBody": "Try again in a few seconds.",
     "unsupportedTitle": "SQL challenges are not enabled",
     "unsupportedBody": "SQL challenges are not switched on in this environment yet. Tell your teacher.",
     "retry": "Retry",
@@ -28752,7 +28753,7 @@
         "closed": "The attempt no longer accepts runs: it was submitted or time ran out.",
         "unsupported": "SQL challenges are not enabled in this environment.",
         "stale": "There is a newer version of your attempt. Reload the screen.",
-        "other": "Something went wrong running the script. Try again in a few seconds."
+        "other": "We could not run the script because of a service problem. Try again in a few seconds."
       },
       "error": {
         "REJECTED": {
@@ -29260,7 +29261,8 @@
         "goToInvitations": "View server invitations",
         "callbackConfirming": "Confirming your Discord link…",
         "callbackCancelled": "You cancelled the Discord authorization.",
-        "callbackInvalid": "The Discord link expired or is missing the expected parameters."
+        "callbackInvalid": "The Discord link expired or is missing the expected parameters.",
+        "confirmFailed": "We could not confirm the Discord link. Tap Link Discord again and authorize once more."
       },
       "matrix": {
         "categoryHeader": "Category",
@@ -29298,8 +29300,7 @@
       "errorUnlinkingTelegram": "Could not unlink Telegram account.",
       "discordLinked": "Discord linked.",
       "discordUnlinked": "Discord unlinked.",
-      "errorUnlinkingDiscord": "Could not unlink Discord.",
-      "errorGeneratingDiscord": "Could not start Discord authorization."
+      "errorUnlinkingDiscord": "Could not unlink Discord."
     },
     "mute": {
       "mute": "Silence this category's sound",
@@ -29589,7 +29590,7 @@
     "invalidYamlAtLine": "The tests/grading.yml file has a format error on line {{ line }}. Fix that line in the YAML editor to keep setting up the grading.",
     "loading": "Loading profiles...",
     "errorTitle": "The execution profiles could not be loaded",
-    "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
+    "errorDescription": "Try again in a few seconds.",
     "retry": "Retry",
     "emptyTitle": "No profiles available",
     "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
@@ -29930,7 +29931,7 @@
       "importErrors": {
         "fileEmpty": "The file is empty.",
         "notText": "The file is not text. Use a .json or a .csv file.",
-        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "jsonInvalid": "The file is not valid JSON. Check its format and try again.",
         "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
         "noTests": "The file has no tests.",
         "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
@@ -30474,7 +30475,7 @@
     },
     "errorState": {
       "title": "Could not load community",
-      "description": "An error occurred while contacting the server. Check your connection and try again.",
+      "description": "Try again in a few seconds. If it keeps failing, come back later.",
       "retry": "Try again",
       "notFound": {
         "title": "We could not find this thread",
@@ -31209,7 +31210,9 @@
         "notAuthor": "Only the question author or a teacher can accept a solution.",
         "validateFailed": "Could not update teacher validation. Please try again later.",
         "hidden": "This content was hidden by moderation and cannot be edited.",
-        "unavailable": "This content is no longer available."
+        "unavailable": "This content is no longer available.",
+        "loadMoreFailed": "We could not load more answers. Try again in a few seconds.",
+        "refreshFailed": "We could not refresh the post. Reload the page to see its current state."
       },
       "report": "Report",
       "reportSent": "Report sent for moderation.",
@@ -31555,7 +31558,7 @@
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",
-    "loadError": "We couldn't load this information.",
+    "loadError": "Try again in a few seconds.",
     "retry": "Retry",
     "openCourse": "Open course",
     "attendance": {
@@ -31709,7 +31712,8 @@
         "today": "today",
         "tomorrow": "tomorrow",
         "date": "on {{ date }}"
-      }
+      },
+      "loadErrorTitle": "We could not load the summary of your courses"
     },
     "manager": {
       "pendingAccess": "Access requests",
@@ -31725,7 +31729,10 @@
       "pendingEmail": "Pending email",
       "pendingCourse": "Pending course",
       "coursesTitle": "Courses you manage",
-      "noCourses": "You have no active courses to manage."
+      "noCourses": "You have no active courses to manage.",
+      "accessLoadError": "We could not load the access requests",
+      "accountsLoadError": "We could not load the accounts",
+      "coursesLoadError": "We could not load the courses"
     }
   },
   "iaGovernance": {
@@ -32091,7 +32098,6 @@
       "saveError": "The evaluator could not be changed. Try again.",
       "changeError": "The evaluator could not be changed",
       "changeErrorBody": "The evaluator did not change. Try again.",
-      "backendReason": "Backend reason:",
       "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
       "preparingTitle": "Review the LLM rubric before turning it on",
       "preparingBody": "The evaluator is still the internal engine. Adjust the criteria and save the rubric: then you will review and approve the prompt, and only then is the LLM evaluator activated for new attempts.",
@@ -32106,7 +32112,7 @@
       "costPointThree": "You can switch back to the internal engine at any time; attempts already graded are not recalculated.",
       "activate": "Enable LLM",
       "cancel": "Cancel",
-      "readErrorBody": "We could not confirm the challenge evaluator. The internal engine is shown; retry to see the LLM configuration."
+      "readErrorBody": "We could not read the challenge evaluator. Retry to edit the rubric."
     },
     "criteria": {
       "title": "Public criteria",
@@ -33022,7 +33028,8 @@
       "incrementHint": "The same amount is added to each selected student. Select all includes the entire cohort, regardless of search or page.",
       "confirmIncrement": "{{ count }} recipient(s) × {{ credits }} Credits per student = {{ total }} Credits. Reason: {{ reason }}",
       "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
-      "retryOperation": "Review and retry the same top-up"
+      "retryOperation": "Review and retry the same top-up",
+      "rosterLoading": "Loading the student list…"
     },
     "refresh": "Refresh data",
     "pool": {
@@ -33030,7 +33037,11 @@
       "total": "Total budget in Credits",
       "distributable": "Credits available to distribute",
       "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
-    }
+    },
+    "errors": {
+      "loadTitle": "We could not load the AI usage"
+    },
+    "loading": "Loading the AI usage…"
   },
   "myAiCredits": {
     "title": "My AI credits",
@@ -34636,7 +34647,9 @@
       "conflicts": "Review the draft conflicts before generating.",
       "preparing": "Wait for the repository and the current revision to be ready.",
       "noRevision": "There is no saved revision to generate from yet.",
-      "forbidden": "You do not have permission to author this challenge."
+      "forbidden": "You do not have permission to author this challenge.",
+      "permissionsFailed": "We could not check whether the copilot is enabled for this class. Retry in a few seconds.",
+      "savingDecision": "Wait for the save in progress to finish before accepting or rejecting the proposal."
     },
     "outcome": {
       "accepted": "Proposal accepted. The changes are in the local draft; you can generate another without saving and use Save whenever you want to persist them.",
@@ -34685,6 +34698,10 @@
       "snapshotUnavailable": "We could not read the exact draft the proposal was generated from. Nothing was shown or accepted; reload the page and try again.",
       "snapshotMismatch": "The draft returned by the server does not match the one that generated the proposal. Nothing was shown or accepted; generate the proposal again.",
       "mergeConflict": "The file {{ path }} has local edits and proposed edits that overlap. Nothing was applied: resolve those lines by hand and try again."
+    },
+    "permissionsFailed": {
+      "title": "We could not check the copilot",
+      "body": "Reading the class or your role in it failed. Retry to know whether you can use the copilot."
     }
   },
   "sectionDrawer": {
@@ -34706,7 +34723,8 @@
       "summary": "Filter by group or commission and by date.",
       "anyGroup": "Any group",
       "hint": "If you pick a group, the section is only shown to its members. The dates limit when it is available; you can leave one or both empty.",
-      "loadError": "The current restrictions could not be read. The other changes are saved without touching them."
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
+      "saveBlocked": "Nothing was saved: you changed the group or the dates, but we could not read the current restrictions. Undo those changes to save the rest, or close and reopen the section to try again."
     },
     "rules": {
       "title": "Unit rules",
@@ -34721,7 +34739,7 @@
     "back": "Back to Courses",
     "loading": "Loading the preview…",
     "errorTitle": "We could not load the preview",
-    "errorDescription": "Check your connection and try again.",
+    "errorDescription": "Try again in a few seconds.",
     "retry": "Retry",
     "noDescription": "This challenge has no description.",
     "noAttempt": "This is a read-only view: it does not open attempts, spend lives or coins.",

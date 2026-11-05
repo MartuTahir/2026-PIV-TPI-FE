@@ -124,9 +124,15 @@
       <app-error-state
         [title]="'studentAttempts.errors.title' | t"
         [description]="error"
-        [retryLabel]="'common.actions.retry' | t"
+        [retryLabel]="errorIsFinal() ? null : ('common.actions.retry' | t)"
         (retry)="retryLoad()"
-      />
+      >
+        @if (errorIsFinal()) {
+          <a stateAction genericButton variant="secondary" size="sm" routerLink="/challenges">
+            {{ 'challengeForm.backToCatalog' | t }}
+          </a>
+        }
+      </app-error-state>
     </div>
   } @else if (isLoadingAssignedCourses()) {
     <!-- Assigned courses are loading: table stays clean without flashing attempt skeletons -->

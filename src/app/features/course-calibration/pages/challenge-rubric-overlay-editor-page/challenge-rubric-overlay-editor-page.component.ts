@@ -25,9 +25,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { specificErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
-import { redactTechnicalIds } from '../../../admin/utils/redact-technical-ids.util';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -388,21 +388,22 @@ export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmab
     return Object.keys(errors).length === 0;
   }
 
-  /** A 409 asks to reload; a 422 shows the server's reason; anything else is generic. */
+  /**
+   * A 409 asks to reload; a 422 says which rule failed when its code has a shared text (never the
+   * server's detail, which is in English and may name ids); anything else is generic.
+   */
   private showFailure(failure: unknown, conflictKey?: string): void {
     const answer = failureAnswer(failure);
     if (answer?.status === 409 && !conflictKey) {
       this.stale.set(true);
       return;
     }
-    const sent = answer?.body?.['detail'];
-    // The reason llm-service sent may name an id: it is shown without it.
-    const detail = typeof sent === 'string' ? redactTechnicalIds(sent) : '';
     this.actionError.set(
       answer?.status === 409 && conflictKey
         ? this.i18n.t(conflictKey)
-        : answer?.status === 422 && detail !== ''
-          ? this.i18n.t('courses.calibration.overlays.errors.invalid', { detail })
+        : answer?.status === 422
+          ? (specificErrorMessage(failure, this.i18n) ??
+            this.i18n.t('courses.calibration.overlays.errors.invalid'))
           : this.i18n.t('courses.calibration.errors.generic'),
     );
   }

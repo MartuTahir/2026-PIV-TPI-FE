@@ -42,40 +42,43 @@ describe('mapGoalApiError', () => {
     return new ApiError(problem, problemTypeSlug(problem));
   }
 
-  it('extracts detail and maps top-level field errors to snake and camel keys', () => {
+  const i18n = spanishI18n();
+  const INVALID = i18n.t('errors.validation.fieldInvalid');
+
+  it('maps top-level field errors to snake and camel keys, without the backend message', () => {
     const error = createApiError('Invalid parameters', [
       { field: 'target_amount', message: 'Monto objetivo debe ser entero' },
-      { field: 'closes_at', message: 'Fecha de cierre inválida' },
+      { field: 'closes_at', message: 'Fecha de cierre inválida', code: 'VALIDATION_REQUIRED' },
     ]);
-    const { detail, fieldErrors } = mapGoalApiError(error);
+    const { fieldErrors } = mapGoalApiError(error, i18n);
+    const required = i18n.t('errors.validation.byCode.VALIDATION_REQUIRED');
 
-    expect(detail).toBe('Invalid parameters');
-    expect(fieldErrors['target_amount']).toBe('Monto objetivo debe ser entero');
-    expect(fieldErrors['targetAmount']).toBe('Monto objetivo debe ser entero');
-    expect(fieldErrors['closes_at']).toBe('Fecha de cierre inválida');
-    expect(fieldErrors['closesAt']).toBe('Fecha de cierre inválida');
+    expect(fieldErrors['target_amount']).toBe(INVALID);
+    expect(fieldErrors['targetAmount']).toBe(INVALID);
+    expect(fieldErrors['closes_at']).toBe(required);
+    expect(fieldErrors['closesAt']).toBe(required);
   });
 
   it('strips prefix from nested field errors and maps camelCase', () => {
     const error = createApiError('Invalid reward item', [
       { field: 'reward_item.source_offer_id', message: 'Oferta no encontrada' },
     ]);
-    const { fieldErrors } = mapGoalApiError(error);
+    const { fieldErrors } = mapGoalApiError(error, i18n);
 
-    expect(fieldErrors['source_offer_id']).toBe('Oferta no encontrada');
-    expect(fieldErrors['sourceOfferId']).toBe('Oferta no encontrada');
+    expect(fieldErrors['source_offer_id']).toBe(INVALID);
+    expect(fieldErrors['sourceOfferId']).toBe(INVALID);
   });
 
   it('does not clobber goal title when external_benefit.title fails', () => {
     const error = createApiError('Invalid title and benefit', [
-      { field: 'title', message: 'Título de la meta inválido' },
+      { field: 'title', message: 'Título de la meta inválido', code: 'VALIDATION_TOO_LONG' },
       { field: 'external_benefit.title', message: 'Título del beneficio inválido' },
     ]);
-    const { fieldErrors } = mapGoalApiError(error);
+    const { fieldErrors } = mapGoalApiError(error, i18n);
 
-    expect(fieldErrors['title']).toBe('Título de la meta inválido');
-    expect(fieldErrors['externalBenefit.title']).toBe('Título del beneficio inválido');
-    expect(fieldErrors['external_benefit.title']).toBe('Título del beneficio inválido');
+    expect(fieldErrors['title']).toBe(i18n.t('errors.validation.byCode.VALIDATION_TOO_LONG'));
+    expect(fieldErrors['externalBenefit.title']).toBe(INVALID);
+    expect(fieldErrors['external_benefit.title']).toBe(INVALID);
   });
 
   it.each(['rewardItem.specificationValid', 'reward_item.specification_valid'])(
@@ -84,16 +87,16 @@ describe('mapGoalApiError', () => {
       const error = createApiError('Invalid reward item', [
         { field, message: 'La recompensa está incompleta' },
       ]);
-      const { fieldErrors } = mapGoalApiError(error);
+      const { fieldErrors } = mapGoalApiError(error, i18n);
 
-      expect(fieldErrors['rewardItem']).toBe('La recompensa está incompleta');
+      expect(fieldErrors['rewardItem']).toBe(INVALID);
       expect(fieldErrors['title']).toBeUndefined();
     },
   );
 
   it('extracts slug and status from problem details', () => {
     const error = createApiError('Cannot cancel', [], 'goal-cannot-cancel');
-    const mapped = mapGoalApiError(error);
+    const mapped = mapGoalApiError(error, i18n);
 
     expect(mapped.slug).toBe('goal-cannot-cancel');
     expect(mapped.status).toBe(400);
@@ -101,7 +104,7 @@ describe('mapGoalApiError', () => {
 
   it('maps goal error slug to translated Spanish message via goalErrorMessage', () => {
     const error = createApiError('Detail', [], 'goal-already-completed');
-    const i18n = {
+    const stub = {
       lang: () => 'es',
       t: (key: string) => {
         const dict: Record<string, string> = {
@@ -111,7 +114,7 @@ describe('mapGoalApiError', () => {
       },
     } as unknown as I18nPort;
 
-    const message = goalErrorMessage(i18n, error);
+    const message = goalErrorMessage(stub, error);
     expect(message).toBe('La meta ya fue completada.');
   });
 
@@ -143,36 +146,26 @@ describe('mapGoalApiError', () => {
       expect(mapGoalApiError(error, spanishI18n()).fieldErrors['closesAt']).toBe(DURATION_KEY);
     });
 
-    it('keeps the backend message for another code or no code', () => {
+    it('uses the shared text for another code or no code', () => {
       const error = createApiError('Inválido', [
         { field: 'closes_at', message: 'formato inválido', code: 'VALIDATION_INVALID_FORMAT' },
       ]);
       const noCode = createApiError('Inválido', [{ field: 'closes_at', message: 'sin código' }]);
 
       expect(mapGoalApiError(error, spanishI18n()).fieldErrors['closesAt']).toBe(
-        'formato inválido',
+        i18n.t('errors.validation.byCode.VALIDATION_INVALID_FORMAT'),
       );
-      expect(mapGoalApiError(noCode, spanishI18n()).fieldErrors['closesAt']).toBe('sin código');
+      expect(mapGoalApiError(noCode, spanishI18n()).fieldErrors['closesAt']).toBe(INVALID);
     });
 
-    it('does not translate the same code on other fields', () => {
+    it('does not use the closing time text for the same code on other fields', () => {
       const error = createApiError('Inválido', [
         { field: 'title', message: 'título inválido', code: 'VALIDATION_INVALID_VALUE' },
       ]);
 
-      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['title']).toBe('título inválido');
-    });
-
-    it('keeps the backend message when no translator is given', () => {
-      const error = createApiError('Inválido', [
-        {
-          field: 'closesAt',
-          message: 'debe ser una fecha futura',
-          code: 'VALIDATION_INVALID_VALUE',
-        },
-      ]);
-
-      expect(mapGoalApiError(error).fieldErrors['closesAt']).toBe('debe ser una fecha futura');
+      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['title']).toBe(
+        i18n.t('errors.validation.byCode.VALIDATION_INVALID_VALUE'),
+      );
     });
 
     it('uses the active language', () => {

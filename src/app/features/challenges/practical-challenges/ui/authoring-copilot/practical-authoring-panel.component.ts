@@ -84,11 +84,14 @@ export class PracticalAuthoringPanelComponent {
   readonly errorMessage = input('');
   readonly confirmed = input(false);
   readonly recoveryFailed = input(false);
+  /** The permission reads behind the copilot failed; the panel offers to read them again. */
+  readonly permissionsFailed = input(false);
   /** Proposal paths currently included in the ACCEPT subset. */
   readonly selectedPaths = input<readonly string[]>([]);
 
   readonly generate = output<string>();
   readonly retryRecovery = output<void>();
+  readonly retryPermissions = output<void>();
   readonly accept = output<readonly string[]>();
   readonly reject = output<void>();
   readonly selectAll = output<void>();

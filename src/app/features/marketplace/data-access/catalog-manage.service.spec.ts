@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/http';
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ApiError,
@@ -108,10 +109,12 @@ describe('mapOffer', () => {
 });
 
 describe('mapApiError', () => {
+  const i18n = spanishI18n();
+
   /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
   function apiError(
     detail: string,
-    errors?: { field: string; message: string }[],
+    errors?: { field: string; message: string; code?: string }[],
     slug = 'validation-error',
   ): ApiError {
     const problem = {
@@ -126,60 +129,79 @@ describe('mapApiError', () => {
     return new ApiError(problem, problemTypeSlug(problem));
   }
 
-  it('extracts the problem+json detail', () => {
-    const { detail } = mapApiError(
-      apiError('Stock cannot be reduced below units sold', undefined, 'offer-update-not-allowed'),
-    );
-
-    expect(detail).toBe('Stock cannot be reduced below units sold');
-  });
-
-  it('maps top-level field errors by name', () => {
+  it('uses the shared text of the field code, never the backend message', () => {
     const { fieldErrors } = mapApiError(
       apiError(
         'Stock cannot be reduced below units sold',
-        [{ field: 'totalStock', message: 'must not be lower than unitsSold' }],
+        [
+          {
+            field: 'totalStock',
+            message: 'must not be lower than unitsSold',
+            code: 'VALIDATION_OUT_OF_RANGE',
+          },
+        ],
         'offer-update-not-allowed',
       ),
+      i18n,
     );
 
-    expect(fieldErrors['totalStock']).toBe('must not be lower than unitsSold');
+    expect(fieldErrors['totalStock']).toBe(
+      i18n.t('errors.validation.byCode.VALIDATION_OUT_OF_RANGE'),
+    );
+  });
+
+  it('marks a field without a known code with a generic text', () => {
+    const { fieldErrors } = mapApiError(
+      apiError('Stock cannot be reduced below units sold', [
+        { field: 'totalStock', message: 'must not be lower than unitsSold' },
+      ]),
+      i18n,
+    );
+
+    expect(fieldErrors['totalStock']).toBe(i18n.t('errors.validation.fieldInvalid'));
   });
 
   it('strips the configuration. prefix from nested field errors', () => {
     const { fieldErrors } = mapApiError(
       apiError('La solicitud contiene campos inválidos.', [
-        { field: 'configuration.charges', message: 'Este campo es requerido' },
+        {
+          field: 'configuration.charges',
+          message: 'Este campo es requerido',
+          code: 'VALIDATION_REQUIRED',
+        },
       ]),
+      i18n,
     );
 
-    expect(fieldErrors['charges']).toBe('Este campo es requerido');
+    expect(fieldErrors['charges']).toBe(i18n.t('errors.validation.byCode.VALIDATION_REQUIRED'));
     expect(fieldErrors['configuration.charges']).toBeUndefined();
   });
 
   it('returns an empty fieldErrors map when the problem has no errors', () => {
-    const { fieldErrors } = mapApiError(apiError('Acceso denegado', undefined, 'access-denied'));
+    const { fieldErrors } = mapApiError(
+      apiError('Acceso denegado', undefined, 'access-denied'),
+      i18n,
+    );
 
     expect(fieldErrors).toEqual({});
   });
 
   it('still reads a problem body that did not go through the interceptor', () => {
-    const { detail, fieldErrors } = mapApiError(
+    const { fieldErrors } = mapApiError(
       new HttpErrorResponse({
         status: 400,
         error: { detail: 'Invalid', errors: [{ field: 'coinPrice', message: 'must be positive' }] },
       }),
+      i18n,
     );
 
-    expect(detail).toBe('Invalid');
-    expect(fieldErrors['coinPrice']).toBe('must be positive');
+    expect(fieldErrors['coinPrice']).toBe(i18n.t('errors.validation.fieldInvalid'));
   });
 
-  it('returns no detail and no field errors for an error without a body', () => {
-    const { fieldErrors, detail } = mapApiError(new HttpErrorResponse({ status: 504 }));
+  it('returns no field errors for an error without a body', () => {
+    const { fieldErrors } = mapApiError(new HttpErrorResponse({ status: 504 }), i18n);
 
     expect(fieldErrors).toEqual({});
-    expect(detail).toBeUndefined();
   });
 });
 

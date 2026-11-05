@@ -42,7 +42,7 @@
         [error]="
           form.controls.legajo.invalid && form.controls.legajo.touched
             ? ('invitation.register.studentNumberRequired' | t)
-            : ''
+            : serverError('legajo')
         "
       />
     </div>
@@ -58,7 +58,7 @@
         [error]="
           form.controls.firstNames.invalid && form.controls.firstNames.touched
             ? ('invitation.register.firstNamesRequired' | t)
-            : ''
+            : serverError('firstNames')
         "
       />
       <generic-input
@@ -71,7 +71,7 @@
         [error]="
           form.controls.lastNames.invalid && form.controls.lastNames.touched
             ? ('invitation.register.lastNamesRequired' | t)
-            : ''
+            : serverError('lastNames')
         "
       />
     </div>
@@ -94,7 +94,7 @@
                   ? 'auth.invitationFlow.passwordTooLong'
                   : 'invitation.register.passwordRequirements'
                 ) | t)
-              : ''
+              : serverError('password')
           "
         />
         <generic-input

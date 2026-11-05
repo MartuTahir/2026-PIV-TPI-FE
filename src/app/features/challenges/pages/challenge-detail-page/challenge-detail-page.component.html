@@ -31,14 +31,16 @@
   ) {
     <generic-skeleton variant="card" />
   } @else if (!resolvedChallenge()) {
-    <generic-empty-state
+    <app-error-state
       [title]="'challengeForm.loadError' | t"
       [description]="'challengeForm.loadErrorDescription' | t"
+      [retryLabel]="'common.actions.retry' | t"
+      (retry)="retryInitialLoad()"
     >
-      <generic-button action variant="ghost" size="sm" (click)="retryInitialLoad()">
-        {{ 'teacherCatalog.retry' | t }}
-      </generic-button>
-    </generic-empty-state>
+      <a stateAction genericButton variant="secondary" size="sm" routerLink="/challenges">
+        {{ 'challengeForm.backToCatalog' | t }}
+      </a>
+    </app-error-state>
   } @else {
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
       @if (isArchived()) {

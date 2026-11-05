@@ -27,6 +27,9 @@
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="2" />
           }
+          @case ('forbidden') {
+            <ng-container [ngTemplateOutlet]="forbidden" />
+          }
           @case ('error') {
             <ng-container [ngTemplateOutlet]="failed" />
           }
@@ -84,6 +87,9 @@
             @case ('loading') {
               <generic-skeleton variant="text" [lines]="2" />
             }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
+            }
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
             }
@@ -121,6 +127,9 @@
         @switch (view().states.roadmap) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="2" />
+          }
+          @case ('forbidden') {
+            <ng-container [ngTemplateOutlet]="forbidden" />
           }
           @case ('error') {
             <ng-container [ngTemplateOutlet]="failed" />
@@ -214,6 +223,9 @@
             @case ('loading') {
               <generic-skeleton variant="text" [lines]="1" />
             }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
+            }
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
             }
@@ -263,6 +275,9 @@
           @switch (view().states.attendance) {
             @case ('loading') {
               <generic-skeleton variant="text" [lines]="1" />
+            }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
             }
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
@@ -325,6 +340,9 @@
             @case ('loading') {
               <generic-skeleton variant="text" [lines]="1" />
             }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
+            }
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
             }
@@ -373,6 +391,16 @@
 </section>
 
 <!-- One way to fail for every block: what happened and the way to try again. -->
+<ng-template #forbidden>
+  <generic-callout
+    tone="warning"
+    density="compact"
+    [title]="'dashboard.studentProgress.forbiddenTitle' | t"
+  >
+    <p>{{ 'dashboard.studentProgress.forbiddenHint' | t }}</p>
+  </generic-callout>
+</ng-template>
+
 <ng-template #failed>
   <generic-callout
     tone="danger"

@@ -163,6 +163,12 @@ export class CalibrationRunsTabComponent {
   readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
   readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
 
+  /** Why a read failed, from the agreed texts: a 403 or a 5xx is not a connection problem. */
+  protected loadErrorText(error: unknown): string {
+    this.i18n.lang();
+    return userErrorMessage(error, this.i18n);
+  }
+
   /** 404 means "no active calibration": it is a state, not an error. */
   readonly activeMissing = computed(() => isNotFound(this.active.error()));
   readonly activeFailed = computed(() => !!this.active.error() && !this.activeMissing());

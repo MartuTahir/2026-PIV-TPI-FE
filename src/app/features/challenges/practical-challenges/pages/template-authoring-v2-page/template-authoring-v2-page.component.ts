@@ -794,9 +794,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [title]="'practicalAuthoringV2.loadError' | t"
             >
               <p>{{ filesLoadDetailKey() | t }}</p>
-              <generic-button variant="secondary" size="sm" (click)="service.reload()">
-                {{ 'practicalAuthoringV2.retry' | t }}
-              </generic-button>
+              @if (filesLoadRetryable()) {
+                <generic-button variant="ghost" size="sm" (click)="service.reload()">
+                  {{ 'practicalAuthoringV2.retry' | t }}
+                </generic-button>
+              }
             </generic-callout>
           } @else if (!filesResource.hasValue()) {
             <section class="state state-loading" aria-live="polite">
@@ -1086,8 +1088,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   [errorMessage]="copilotError()"
                   [confirmed]="copilotConfirmed()"
                   [recoveryFailed]="copilotRecoveryFailed()"
+                  [permissionsFailed]="copilotPermissionsFailed()"
                   (generate)="startCopilotGeneration($event)"
                   (retryRecovery)="retryCopilotRecovery()"
+                  (retryPermissions)="retryCopilotPermissions()"
                   (accept)="acceptCopilotProposal($event)"
                   (reject)="rejectCopilotProposal()"
                   (selectAll)="selectAllCopilotChanges()"
@@ -2105,7 +2109,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
     if (this.calibrationMembership.error() || this.calibrationCohort.error()) {
-      return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
+      // A failed read is not a rule of the course: the panel offers to read it again.
+      return this.i18n.t('practicalAuthoringCopilot.gate.permissionsFailed');
     }
     // The permission reads are lazy: while the panel has never been open they are idle and have
     // no value yet. That is preparing, not a settled denial, so it must not say "forbidden".
@@ -2134,6 +2139,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return null;
   });
   readonly copilotEnabled = computed(() => this.copilotGateReason() === null);
+  /** The course or membership read behind the copilot failed: it can be asked again. */
+  readonly copilotPermissionsFailed = computed(
+    () => !!this.calibrationMembership.error() || !!this.calibrationCohort.error(),
+  );
+
+  /** Reads again whichever of the copilot permission reads failed. */
+  retryCopilotPermissions(): void {
+    if (this.calibrationMembership.error()) this.calibrationMembership.reload();
+    if (this.calibrationCohort.error()) this.calibrationCohort.reload();
+  }
 
   /**
    * The course of the challenge whose AI permission gates the LLM evaluator. It is read only while
@@ -2246,12 +2261,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
   readonly sampleConfirmOpen = signal(false);
+  /** The read that failed: the files, or the detail of the challenge when only that one did. */
+  private readonly filesLoadFailure = computed<unknown>(
+    () => this.filesResource.error() ?? this.service.challenge.error(),
+  );
   /** Why the page could not load, told once by its error state: the reads raise no toast. */
   readonly filesLoadDetailKey = computed(() =>
-    bugFixAuthoringReadProblem(
-      this.filesResource.error(),
-      'practicalAuthoringV2.loadErrorDescription',
-    ),
+    httpStatusOf(this.filesLoadFailure()) === 404
+      ? 'errors.byStatus.404'
+      : bugFixAuthoringReadProblem(
+          this.filesLoadFailure(),
+          'practicalAuthoringV2.loadErrorDescription',
+        ),
+  );
+  /** A session, permission or missing challenge failure does not go away by retrying. */
+  readonly filesLoadRetryable = computed(
+    () => ![401, 403, 404].includes(httpStatusOf(this.filesLoadFailure()) ?? 0),
   );
   /**
    * The sample challenge is a plain Java/Maven project: it is only offered for Java, and not over a composed
@@ -5337,7 +5362,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
     if (this.calibrationMembership.error() || this.calibrationCohort.error()) {
-      return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
+      // A failed read is not a rule of the course: the panel offers to read it again.
+      return this.i18n.t('practicalAuthoringCopilot.gate.permissionsFailed');
     }
     if (!this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
@@ -5353,7 +5379,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return this.i18n.t('practicalAuthoringCopilot.gate.conflicts');
     }
     if (this.saving() || (this.rubricTab()?.saving() ?? false)) {
-      return this.i18n.t('practicalAuthoringCopilot.gate.draftDirty');
+      return this.i18n.t('practicalAuthoringCopilot.gate.savingDecision');
     }
     return null;
   }

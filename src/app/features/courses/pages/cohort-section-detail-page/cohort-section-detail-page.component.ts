@@ -101,7 +101,7 @@ import {
             <!-- The page loading above keeps its live region mounted and shows the state. -->
           } @else if (error()) {
             <generic-callout tone="danger" [title]="'courses.sectionDetail.errorTitle' | t">
-              <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
+              <p>{{ loadErrorText('courses.sectionDetail.errorBody') }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reload()">
                   {{ 'common.actions.retry' | t }}
@@ -362,6 +362,11 @@ export class CohortSectionDetailPageComponent {
   readonly error = computed(() =>
     this.facade.canWrite() ? this.resource.error() : this.sectionsResource.error(),
   );
+  /** Why the load failed, from the agreed texts (a 403 is not a connection problem). */
+  protected loadErrorText(fallbackKey: string): string {
+    this.i18n.lang();
+    return userErrorMessage(this.error(), this.i18n, this.i18n.t(fallbackKey));
+  }
   readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
   readonly subsections = computed<readonly SectionResponse[]>(() => {
     const parentId = this.section()?.id;

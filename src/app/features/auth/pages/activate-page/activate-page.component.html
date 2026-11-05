@@ -14,6 +14,11 @@
         <div class="notice-icon">⚠️</div>
         <p role="alert" class="notice-error">{{ errorKey() | t }}</p>
       </div>
+      @if (canRetry()) {
+        <generic-button variant="ghost" size="sm" (click)="activate()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      }
       <a genericButton variant="ghost" size="lg" class="submit" [routerLink]="resendActivationUrl">
         {{ 'auth.activate.requestLink' | t }}
       </a>

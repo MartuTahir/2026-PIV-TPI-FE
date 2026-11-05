@@ -127,6 +127,7 @@
       [poolReady]="poolReady()"
       [poolUnconfigured]="!pool.error() && pool.value()?.configured === false"
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
+      [rosterLoading]="roster.isLoading()"
       (saved)="refreshAfterWrite()"
     />
     <section

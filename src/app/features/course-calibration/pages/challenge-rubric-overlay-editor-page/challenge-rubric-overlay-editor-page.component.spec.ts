@@ -172,7 +172,7 @@ describe('ChallengeRubricOverlayEditorPageComponent', () => {
     expect(page.revision()).toBe(3);
   });
 
-  it('showsTheServersReasonWhenItRefusesTheRubric', () => {
+  it('explainsARefusedRubricWithoutTheServerDetail', () => {
     render();
     api['save'].mockReturnValue(throwError(() => failure(422, { detail: 'peso inválido' })));
 

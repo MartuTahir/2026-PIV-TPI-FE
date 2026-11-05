@@ -516,7 +516,8 @@ export class SectionEditorDrawerComponent implements OnInit {
       return;
     }
     if (this.visibilityDirty() && !this.restrictionsLoaded) {
-      this.saveError.set(this.i18n.t('sectionDrawer.visibility.loadError'));
+      // Nothing is saved here, so the load text ("the rest will be saved") would be false.
+      this.saveError.set(this.i18n.t('sectionDrawer.visibility.saveBlocked'));
       return;
     }
     this.saving.set(true);

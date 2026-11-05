@@ -43,16 +43,14 @@ describe('ProvisioningBannersComponent', () => {
     expect(host.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('offers a retry with the error code when the creation is retryable', () => {
+  it('offers a retry, without the internal error code, when the creation is retryable', () => {
     fixture.componentRef.setInput('errorCode', 'GITHUB_RATE_LIMIT');
     fixture.componentRef.setInput('retryFailed', true);
     render('FAILED');
 
     expect(text()).toContain(i18n.t('challengeProvisioning.failedTitle'));
     expect(text()).toContain(i18n.t('challengeProvisioning.failedBody'));
-    expect(text()).toContain(
-      i18n.t('challengeProvisioning.errorCode', { code: 'GITHUB_RATE_LIMIT' }),
-    );
+    expect(text()).not.toContain('GITHUB_RATE_LIMIT');
     expect(text()).toContain(i18n.t('challengeProvisioning.retryFailed'));
     expect(buttons().length).toBe(1);
   });

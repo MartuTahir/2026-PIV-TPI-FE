@@ -916,7 +916,9 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(error).toHaveBeenCalledWith('La oferta cambió mientras la editabas.');
+      expect(error).toHaveBeenCalledWith(
+        'No pudimos cambiar el estado de la oferta. Probá de nuevo en unos segundos.',
+      );
       expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
       http.expectNone(isCatalogRead);
     });

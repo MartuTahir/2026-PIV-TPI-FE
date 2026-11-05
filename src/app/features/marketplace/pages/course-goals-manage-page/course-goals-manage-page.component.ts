@@ -210,7 +210,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.manage.loading' | t }}</p>
             } @else if (errorMessage(); as message) {
               <app-error-state
-                [title]="'marketplace.manage.loadFailedTitle' | t"
+                [title]="'marketplace.goals.manage.loadFailedTitle' | t"
                 [description]="message"
                 [retryLabel]="'marketplace.manage.retry' | t"
                 (retry)="goalsResource.reload()"
@@ -504,11 +504,7 @@ export class CourseGoalsManagePageComponent {
     const err = this.goalsResource.error();
     if (!err || isMarketForbidden(err)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      err,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
-    );
+    return marketErrorMessage(this.i18n, err);
   });
 
   readonly statusOptions = computed<(GenericFilterChipOption & { readonly id: string })[]>(() => {

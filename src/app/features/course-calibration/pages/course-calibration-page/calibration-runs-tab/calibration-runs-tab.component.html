@@ -13,7 +13,7 @@
     <generic-skeleton variant="text" [lines]="2" />
   } @else if (activeFailed()) {
     <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
-      {{ 'courses.calibration.errors.load' | t }}
+      {{ loadErrorText(active.error()) }}
       <generic-button variant="ghost" size="sm" (click)="active.reload()">
         {{ 'courses.calibration.retry' | t }}
       </generic-button>
@@ -68,7 +68,7 @@
   <!-- Without the versions, "pending" above is not known: say so instead of guessing. -->
   @if (rubrics.error() || goldenSets.error()) {
     <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
-      {{ 'courses.calibration.errors.load' | t }}
+      {{ loadErrorText(rubrics.error() ?? goldenSets.error()) }}
       <generic-button action variant="ghost" size="sm" (click)="retryReadiness()">
         {{ 'courses.calibration.retry' | t }}
       </generic-button>
@@ -195,7 +195,7 @@
     <generic-empty-state
       role="status"
       [title]="'courses.calibration.errors.loadTitle' | t"
-      [description]="'courses.calibration.errors.load' | t"
+      [description]="loadErrorText(groups.error())"
     >
       <generic-button action variant="ghost" size="sm" (click)="retryAll()">
         {{ 'courses.calibration.retry' | t }}
@@ -209,7 +209,7 @@
   } @else {
     @if (groups.error()) {
       <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
-        <p>{{ 'courses.calibration.errors.load' | t }}</p>
+        <p>{{ loadErrorText(groups.error()) }}</p>
         <generic-button variant="ghost" size="sm" (click)="retryAll()">
           {{ 'courses.calibration.retry' | t }}
         </generic-button>

@@ -343,7 +343,8 @@ describe('TestCardComponent', () => {
     render();
 
     const cardErrors = host.querySelector('[data-testid="card-server-errors"]');
-    expect(cardErrors?.textContent).toContain('suites[0].weight');
+    expect(cardErrors?.textContent).not.toContain('suites[0].weight');
+    expect(cardErrors?.textContent).toContain('El Sandbox no reconoce esta clave.');
     expect(cardErrors?.textContent).toContain('El Sandbox no reconoce esta clave.');
   });
 

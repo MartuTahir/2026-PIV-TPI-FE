@@ -131,6 +131,9 @@ export class SokobanGameStore {
   /** Ids of the gates already solved. */
   readonly unlockedGateIds = computed(() => new Set(this.attempt()?.unlockedGateIds ?? []));
 
+  /** The failed read of the level, so the page can tell a refusal apart from a passing failure. */
+  readonly levelError = computed<unknown>(() => this.levelResource.error());
+
   private readonly levelFailure = computed<SokobanFailureKind | null>(() => {
     const error = this.levelResource.error();
     return error ? classifySokobanFailure(error) : null;

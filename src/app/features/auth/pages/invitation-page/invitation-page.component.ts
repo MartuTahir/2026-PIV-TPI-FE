@@ -13,7 +13,10 @@ import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
-import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import {
+  invitationErrorMessage,
+  isFatalInvitationError,
+} from '../../data-access/invitation-errors';
 import { isSameEmail } from '../../data-access/invitation-session';
 import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -76,6 +79,8 @@ export class InvitationPageComponent {
 
   protected readonly status = signal<Status>('idle');
   protected readonly errorMessage = signal<string | null>(null);
+  /** The read failed for a passing reason and the token is still in memory: it can be asked again. */
+  protected readonly canRetry = signal(false);
   protected readonly loggingOut = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
@@ -140,6 +145,7 @@ export class InvitationPageComponent {
     if (!token || this.status() === 'loading') return;
 
     this.errorMessage.set(null);
+    this.canRetry.set(false);
     this.status.set('loading');
     this.invitationService.peek(token).subscribe({
       next: peek => {
@@ -148,6 +154,8 @@ export class InvitationPageComponent {
       },
       error: (error: unknown) => {
         this.status.set('error');
+        // Reloading would lose the token (it left the fragment), so the retry happens here.
+        this.canRetry.set(!isFatalInvitationError(error));
         this.errorMessage.set(
           invitationErrorMessage(error, this.i18n.t('invitation.page.peekFailed'), this.i18n),
         );

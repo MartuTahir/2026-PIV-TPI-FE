@@ -1,7 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { userErrorMessage } from '../../../core/http/user-error-message';
 import { I18nPort } from '../../../core/i18n';
-import { ApiError, problemTypeSlug } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  fieldErrorMessageKey,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
 
 /** One field-level error of a tpi-market problem+json response. */
 export interface MarketFieldError {
@@ -51,6 +56,16 @@ function fromBody(body: MarketProblemBody | null | undefined, status?: number): 
     detail: body?.detail,
     errors: Array.isArray(errors) ? errors.flatMap(toFieldError) : [],
   };
+}
+
+/**
+ * Text of one field error of a tpi-market answer: the shared text of its validation `code`
+ * (`errors.validation.byCode.*`), or a generic "check this value" text. Never the backend
+ * `message`: it is untranslated and may name DTO fields.
+ */
+export function marketFieldErrorText(fieldError: MarketFieldError, i18n: I18nPort): string {
+  const key = fieldError.code ? fieldErrorMessageKey(fieldError.code) : '';
+  return key && i18n.has(key) ? i18n.t(key) : i18n.t('errors.validation.fieldInvalid');
 }
 
 /**
@@ -286,54 +301,33 @@ export function chestErrorMessage(i18n: I18nPort, error: unknown, defaultMessage
   if (slug && CHEST_ERROR_MAP[slug]) {
     return i18n.t(CHEST_ERROR_MAP[slug]);
   }
-  return marketErrorMessage(
-    i18n,
-    error,
-    defaultMessage ?? i18n.t('marketplace.errors.market.status', { status: 500 }),
-  );
+  return marketErrorMessage(i18n, error, defaultMessage);
 }
 
 /**
- * A UUID, or a number or token labelled as an id (`id 42`, `ID: abc-1`, `#42`), anywhere in a text.
- * Technical identifiers are never shown to the user.
- */
-const TECHNICAL_ID_PATTERN =
-  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\bids?\b\s*[:=#]?\s*['"]?[\w-]*\d|#\d+/i;
-
-/**
- * Whether a backend text carries a technical identifier and must not reach the screen.
- * @param text the text to check
- * @returns true when the text mentions a UUID or an id
- */
-export function hasTechnicalId(text: string): boolean {
-  return TECHNICAL_ID_PATTERN.test(text);
-}
-
-/**
- * Message to show for a tpi-market error: its slug when known;
- * its `detail` when there is one and it carries no technical id (otherwise `defaultMessage`,
- * so the context of the screen is kept without the id); otherwise the HTTP status, or a connection message
- * for status 0 (no response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
- * never shown: it is technical and in English, and the screens are translated.
+ * Message to show for a tpi-market error, always from the agreed catalog and never the backend
+ * `detail` (untranslated, and it may name internals or ids) nor the HTTP status number:
+ * 1. the text of a known goal slug;
+ * 2. a connection message for status 0 (no response);
+ * 3. the text of the backend `code` or of the agreed error type (`userErrorMessage`);
+ * 4. `defaultMessage`, the screen's own text of what failed; without one, the agreed text of the
+ *    HTTP status (`errors.byStatus.*`).
  * @param i18n translation port, read in the active language
  * @param error the caught error
- * @param defaultMessage what to show when the error says nothing
+ * @param defaultMessage what the screen says when the error has no text of its own
  * @returns the message to show
  */
-export function marketErrorMessage(i18n: I18nPort, error: unknown, defaultMessage: string): string {
+export function marketErrorMessage(
+  i18n: I18nPort,
+  error: unknown,
+  defaultMessage?: string,
+): string {
   const slug = extractMarketSlug(error);
   if (slug && GOAL_SLUG_KEYS[slug]) {
     return i18n.t(GOAL_SLUG_KEYS[slug]);
   }
-  const problem = marketProblemOf(error);
-  if (problem?.detail) {
-    return hasTechnicalId(problem.detail) ? defaultMessage : problem.detail;
-  }
-  if (problem?.status === 0) {
+  if (marketProblemOf(error)?.status === 0) {
     return i18n.t('marketplace.errors.market.connect');
   }
-  if (problem?.status !== undefined) {
-    return i18n.t('marketplace.errors.market.status', { status: problem.status });
-  }
-  return defaultMessage;
+  return userErrorMessage(error, i18n, defaultMessage);
 }

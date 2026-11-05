@@ -15,6 +15,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { specificErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthPrefs } from '../../ui/auth-prefs/auth-prefs';
@@ -118,7 +119,12 @@ export class ResetPasswordPageComponent {
             this.linkUnusable.set(true);
             this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.expiredLink'));
           } else if (error instanceof ApiError && error.slug === 'validation') {
-            this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.policy'));
+            // The form already checked length, case and digits: the backend names the rule that
+            // still failed (too common...), which says more than the policy text.
+            this.errorMessage.set(
+              specificErrorMessage(error, this.i18n) ??
+                this.i18n.t('auth.resetPassword.errors.policy'),
+            );
           } else {
             this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.generic'));
           }

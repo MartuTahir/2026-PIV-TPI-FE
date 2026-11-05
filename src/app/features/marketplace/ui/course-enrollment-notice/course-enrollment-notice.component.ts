@@ -30,10 +30,6 @@ import {
       <generic-callout [tone]="resolvedTone()" [title]="resolvedTitle()">
         <p class="notice-description">{{ resolvedMessage() }}</p>
 
-        @if (detail()) {
-          <p class="notice-detail">{{ detail() }}</p>
-        }
-
         @if (isRetryable()) {
           <div class="notice-actions">
             <generic-button variant="ghost" size="sm" (click)="onRetryClick()">
@@ -58,9 +54,6 @@ export class CourseEnrollmentNoticeComponent {
 
   /** Optional custom explanation message override. */
   readonly message = input<string>();
-
-  /** Optional detail string (e.g. backend Problem Details detail). */
-  readonly detail = input<string>();
 
   /** Optional name of the course to personalize the copy. */
   readonly courseName = input<string>();

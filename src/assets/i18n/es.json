@@ -85,7 +85,7 @@
     }
   },
   "errors": {
-    "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "unexpected": "No pudimos completar la acción por un error inesperado. Probá de nuevo en unos segundos; si se repite, recargá la página.",
     "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
     "unhandled": "Algo falló en la aplicación y esta pantalla puede quedar sin responder. Recargá la página para seguir trabajando.",
     "notFound": {
@@ -543,7 +543,7 @@
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
       "401": "Tu sesión expiró o no estás identificado. Iniciá sesión de nuevo para continuar.",
       "403": "No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.",
-      "404": "No encontramos lo que buscabas. Puede haber sido eliminado o movido; volvé atrás y probá de nuevo.",
+      "404": "No encontramos lo que buscabas: puede haber sido eliminado o movido. Actualizá la página para ver lo que hay ahora.",
       "409": "Esta acción choca con el estado actual de los datos, o alguien más los cambió. Recargá la página y volvé a intentar.",
       "422": "Los datos enviados no se pueden procesar tal como están. Revisalos y corregí lo que haga falta.",
       "429": "Hiciste demasiadas solicitudes en poco tiempo. Esperá un momento y volvé a intentar.",
@@ -663,7 +663,8 @@
         "USERS_PASSWORD_MISMATCH": "Las contraseñas no coinciden.",
         "USERS_PASSWORD_SAME_AS_CURRENT": "La nueva contraseña tiene que ser distinta de la actual.",
         "USERS_CONTAINS_HTML": "El texto no puede incluir código HTML."
-      }
+      },
+      "fieldInvalid": "Este dato no se aceptó. Revisalo y volvé a intentar."
     }
   },
   "core": {
@@ -759,9 +760,11 @@
       "page": "Página"
     },
     "unknownCourse": "Curso no disponible",
-    "authErrorTitle": "Sesión expirada o sin permisos",
-    "authErrorBody": "No tenés permisos para ver estos intentos o tu sesión ha caducado. Volvé a iniciar sesión.",
-    "relogin": "Iniciar sesión"
+    "authErrorTitle": "Tu sesión expiró",
+    "authErrorBody": "Iniciá sesión de nuevo para ver tus intentos.",
+    "relogin": "Iniciar sesión",
+    "forbiddenTitle": "No tenés acceso a estos intentos",
+    "forbiddenBody": "Tu cuenta no tiene permiso para ver esta lista. Volvé a tus cursos para seguir."
   },
   "practicalEnvironment": {
     "open": "IDE",
@@ -1216,7 +1219,7 @@
           "notFound": "No encontramos la entrega o el comentario. Recargá la página.",
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
-          "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
+          "serviceDown": "El servicio de revisión no responde. Probá de nuevo en unos instantes.",
           "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
           "regrade": {
             "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
@@ -1228,7 +1231,7 @@
             "validation": "Revisá la nota y el motivo.",
             "conflict": "No se puede ajustar la nota de este intento: todavía no tiene una corrección final o el curso está cerrado.",
             "manualGrading": "La nota de este intento la pone el docente en el Motor, así que no se ajusta desde acá.",
-            "serviceDown": "El servicio de membresías no responde. Mirá la nota vigente antes de volver a intentar.",
+            "serviceDown": "El servicio de revisión no responde. Mirá la nota vigente antes de volver a intentar.",
             "failed": "No sabemos si la nota se guardó. Mirá la nota vigente antes de volver a intentar."
           }
         },
@@ -1593,7 +1596,7 @@
     "saved": "Cambios guardados",
     "loading": "Cargando desafío...",
     "loadError": "No se pudo cargar el desafío",
-    "loadErrorDescription": "Verificá el identificador o intentá nuevamente.",
+    "loadErrorDescription": "Probá de nuevo en unos segundos. Si sigue fallando, volvé al catálogo y abrí el desafío otra vez.",
     "publishTitle": "Publicar desafío",
     "publishTab": "Publicar",
     "publishError": "No se pudo publicar el desafío",
@@ -1724,7 +1727,8 @@
       "resetModalCancel": "Cancelar",
       "resetModalConfirm": "Restablecer a estándar"
     },
-    "openFailed": "El desafío se creó correctamente, pero no pudimos abrir su editor. Puedes acceder desde el catálogo de desafíos."
+    "openFailed": "El desafío se creó correctamente, pero no pudimos abrir su editor. Podés abrirlo desde el catálogo de desafíos.",
+    "backToCatalog": "Volver al catálogo"
   },
   "evidencePanel": {
     "tabs": {
@@ -2319,7 +2323,7 @@
       "denied": "Los gráficos no están disponibles para esta cuenta",
       "deniedDetail": "No se pudo autorizar el acceso a este intento. No se conserva ningún gráfico anterior.",
       "error": "No se pudieron cargar los gráficos",
-      "errorDetail": "Revisa el rango temporal. Los gráficos se reintentan cada 30 segundos mientras esta pestaña está visible; la cronología de evidencia sigue disponible.",
+      "errorDetail": "No pudimos cargar los gráficos. Tocá Reintentar; la cronología de evidencia sigue disponible.",
       "contextTitle": "Sesiones, fuentes e interpretación",
       "contextHint": "Resumen de sesiones, origen de los datos y posibles interrupciones."
     },
@@ -2372,7 +2376,10 @@
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
         "discard": "Descartar",
-        "viewEvidence": "Ver evidencia"
+        "viewEvidence": "Ver evidencia",
+        "loadError": "No pudimos cargar las marcas",
+        "moveError": "No se pudo cambiar el estado de la marca",
+        "moveErrorDetail": "La marca sigue como estaba. Probá de nuevo en unos segundos."
       },
       "motive": {
         "EXTERNAL_COPY": "Copia desde fuera del entorno",
@@ -2883,7 +2890,7 @@
       },
       "paging": {
         "failedTitle": "No se pudo cargar más",
-        "failedDescription": "Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.",
+        "failedDescription": "No pudimos cargar más eventos. Podés reintentar sin perder lo ya cargado.",
         "loading": "Cargando más eventos",
         "loadMore": "Cargar más eventos",
         "end": "No hay más eventos para mostrar."
@@ -4507,7 +4514,7 @@
         "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
         "network": "No pudimos verificar el código. Probá de nuevo.",
         "resendFailed": "No pudimos reenviar el código. Probá de nuevo.",
-        "secondaryNotVerified": "No hay un correo secundario verificado"
+        "secondaryNotVerified": "No hay un correo de respaldo verificado. Pedí el código a tu correo principal; podés verificar uno de respaldo desde tu perfil."
       },
       "done": {
         "title": "¡Hola de nuevo!",
@@ -4592,7 +4599,8 @@
         "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página.",
         "validation": "Revisá los datos ingresados.",
         "unavailable": "No pudimos completar este paso por un problema de conexión o del servidor. Probá de nuevo en unos minutos.",
-        "verificationUncertain": "No pudimos confirmar si se completó la verificación. Probá iniciar sesión con el correo de la invitación y tu contraseña."
+        "verificationUncertain": "No pudimos confirmar si se completó la verificación. Probá iniciar sesión con el correo de la invitación y tu contraseña.",
+        "registerFailed": "No pudimos completar el registro. Revisá los datos y probá de nuevo."
       },
       "otp": {
         "title": "Verificá tu correo",
@@ -4641,11 +4649,9 @@
       "continue": "Continuar con Google",
       "errors": {
         "notLinked": "Entrá con tu correo institucional y vinculá Google desde el perfil",
-        "invalidCredential": "No pudimos validar Google",
         "unavailable": "Entrar con Google no está disponible",
-        "emailUnusable": "Google informó un correo que no se puede usar",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
-        "unknown": "No pudimos completar la acción"
+        "unknown": "No pudimos entrar con Google. Probá de nuevo o ingresá con tu email y contraseña."
       }
     },
     "secondaryEmailLink": {
@@ -4841,14 +4847,7 @@
       "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
       "unlinkNoticeAccept": "Desvincular y seguir",
       "errors": {
-        "taken": "Ese correo ya está usado",
-        "institutional": "Tiene que ser un correo personal",
-        "sameAsMain": "Tiene que ser distinto de tu correo principal",
-        "notVerified": "No hay un correo secundario verificado",
-        "alreadyVerified": "Ese correo ya está verificado",
-        "notFound": "No hay un correo secundario",
-        "mismatch": "El correo no coincide con el que pediste",
-        "invalidCode": "El código no es válido",
+        "invalidCode": "El código no es válido. Revisalo o pedí uno nuevo.",
         "codeLength": "El código tiene 6 dígitos.",
         "emailRequired": "Ingresá un correo.",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
@@ -6706,14 +6705,14 @@
       },
       "purchase": {
         "CONNECTION": "No pudimos conectar con el mercado. Probá de nuevo en unos segundos.",
-        "GENERIC": "No pudimos procesar la compra.",
+        "GENERIC": "No pudimos completar la compra. Revisá tus compras antes de volver a intentar, así no la repetís.",
         "ROLE_NOT_ALLOWED": "Tu rol no puede comprar en la vitrina de alumnos.",
         "OFFER_GONE": "Esta oferta ya no está disponible.",
         "OFFER_INACTIVE": "Esta oferta ya no está publicada.",
         "OUT_OF_STOCK": "Se agotó el stock de esta oferta.",
         "COURSE_CLOSED": "La cursada terminó: ya no se pueden hacer compras en este curso.",
         "OFFER_EXPIRED": "Esta oferta ya venció.",
-        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora.",
+        "IDEMPOTENCY_CONFLICT": "La compra no se registró porque se cruzó con otro pedido igual. Probá de nuevo.",
         "LIFE_CAP_REACHED": "Ya alcanzaste el máximo de vidas de este curso. No se te cobró nada.",
         "LIFE_CAP_REACHED_MAX": "Ya alcanzaste el máximo de vidas de este curso (máximo {{ maxLives }}). No se te cobró nada.",
         "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada."
@@ -6727,8 +6726,7 @@
         "RETRY": "Reintentar verificación"
       },
       "market": {
-        "connect": "No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.",
-        "status": "La solicitud falló (estado {{ status }})."
+        "connect": "No pudimos conectar con el Mercado. Probá de nuevo en unos momentos."
       },
       "closedNotice": {
         "title": "Curso cerrado",
@@ -6837,8 +6835,7 @@
       "noun": "ofertas",
       "countOne": "1 oferta",
       "countMany": "{{ count }} ofertas",
-      "loadCatalogFallback": "No pudimos cargar el catálogo del curso.",
-      "toggleFallback": "No pudimos actualizar la oferta.",
+      "toggleFallback": "No pudimos cambiar el estado de la oferta. Probá de nuevo en unos segundos.",
       "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
       "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
       "cohortFallback": "tu curso",
@@ -6855,8 +6852,6 @@
       "loadingTemplates": "Cargando plantillas...",
       "loadingCohort": "Cargando el curso...",
       "templatesFailedTitle": "No pudimos cargar las plantillas",
-      "templatesFallback": "No pudimos cargar las plantillas base.",
-      "publishFallback": "No pudimos publicar la oferta.",
       "inCohort": " de {{ name }}",
       "savedUnpublished": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, sin publicar.",
       "pauseFailed": "Publicamos \"{{ name }}\", pero no pudimos pausarla. Pausala desde el catálogo.",
@@ -6869,7 +6864,6 @@
       "offerLoadFailedTitle": "No pudimos cargar la oferta",
       "offerNotFoundTitle": "No encontramos la oferta",
       "offerNotFoundDescription": "La oferta solicitada no existe o ya no está disponible en el catálogo del curso.",
-      "saveFallback": "No pudimos guardar los cambios.",
       "saved": "Guardaste los cambios de \"{{ name }}\".",
       "searchLabel": "Buscar ofertas",
       "clearSearch": "Borrar búsqueda",
@@ -7027,7 +7021,9 @@
           "EQUIPPED": "Equipado",
           "RESERVED": "Reservado",
           "CONSUMED": "Consumido"
-        }
+        },
+        "livesFailedTitle": "No pudimos cargar tus vidas",
+        "resourcesFailedTitle": "No pudimos cargar tus vidas ni tu inventario"
       },
       "offerPage": {
         "unavailableTitle": "Oferta no disponible",
@@ -7035,8 +7031,8 @@
         "backToShowcase": "Volver a la vitrina",
         "noAccessTitle": "Sin acceso",
         "noAccess": "No tenés acceso a esta oferta.",
-        "errorTitle": "Error",
-        "loadFailed": "No pudimos cargar la oferta.",
+        "errorTitle": "No pudimos cargar la oferta",
+        "loadFailed": "Probá de nuevo en unos segundos. Si sigue fallando, volvé a la vitrina.",
         "retry": "Reintentar",
         "loading": "Cargando la oferta…"
       },
@@ -7147,7 +7143,7 @@
       "noResults": "No hay subastas con esos filtros",
       "noResultsHint": "Probá con otra modalidad o mostrá todas las subastas.",
       "loadFailedTitle": "No pudimos cargar las subastas",
-      "loadFailedDescription": "Ocurrió un error al consultar las subastas abiertas del curso.",
+      "loadFailedDescription": "Probá de nuevo en unos segundos. Si sigue fallando, volvé más tarde.",
       "loadBidsFailedTitle": "No pudimos cargar tus pujas",
       "loadBidsFailedDescription": "Revisá tu conexión y actualizá la página.",
       "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
@@ -7206,12 +7202,12 @@
       "bidPendingHoldDetail": "Tu oferta se está procesando. Actualizá la página en unos segundos para verificar el estado.",
       "bidSuccessTitle": "¡Oferta confirmada!",
       "bidSuccessDetail": "Tu oferta por {{ amount }} monedas quedó registrada.",
-      "bidErrorTitle": "Error al ofertar",
-      "bidErrorDetail": "No se pudo registrar tu oferta. Verificá tu saldo y volvé a intentar.",
+      "bidErrorTitle": "No se registró tu oferta",
+      "bidErrorDetail": "Puede que la subasta haya cerrado, que otra oferta te haya superado o que no te alcance el saldo. Revisá la subasta y volvé a intentar.",
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Tu oferta fue retirada y la retención será liberada.",
-      "withdrawErrorTitle": "Error al retirar oferta",
-      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente."
+      "withdrawErrorTitle": "No pudimos retirar tu oferta",
+      "withdrawErrorDetail": "Probá de nuevo en unos segundos. Si la subasta ya cerró, la oferta no se puede retirar."
     },
     "orders": {
       "statusLabel": "Estado",
@@ -7357,8 +7353,7 @@
           "discarded": "Borrador descartado.",
           "savedDraft": "Borrador guardado.",
           "saved": "Cambios guardados.",
-          "error": "Ocurrió un error al procesar la meta.",
-          "createError": "No se pudo crear la meta colectiva."
+          "error": "No pudimos completar la acción sobre la meta. Probá de nuevo en unos segundos."
         },
         "errors": {
           "goalNotFound": "La meta colectiva no fue encontrada.",
@@ -7405,7 +7400,6 @@
           "fundedExternalDesc": "Esta meta colectiva alcanzó su objetivo. Recordá otorgar el beneficio externo acordado a los alumnos: {{ title }}.",
           "retryContributors": "Reintentar cargar aportantes",
           "contributorsErrorTitle": "No se pudieron cargar los aportantes",
-          "contributorsErrorDesc": "Ocurrió un error al consultar la lista de aportes de la meta.",
           "loadingContributors": "Cargando aportes...",
           "table": {
             "student": "Alumno",
@@ -7525,7 +7519,8 @@
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
         "endedEarly": "Terminó antes del cierre",
-        "statusFilterLabel": "Filtrar por estado"
+        "statusFilterLabel": "Filtrar por estado",
+        "loadFailedTitle": "No pudimos cargar las metas"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
@@ -7620,7 +7615,6 @@
         "loadFailedDetailTitle": "No pudimos cargar la meta",
         "reloadFailedTitle": "No pudimos actualizar la meta",
         "reloadFailedDescription": "Lo que ves puede no estar al día.",
-        "loadFailed": "Probá de nuevo en unos segundos.",
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",
         "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
@@ -7862,7 +7856,6 @@
         "noun": "subastas",
         "loading": "Cargando subastas...",
         "loadFailedTitle": "No pudimos cargar las subastas",
-        "loadFallback": "No pudimos cargar las subastas del curso.",
         "historyUnavailable": "Todavía no podemos mostrar las subastas finalizadas ni las canceladas.",
         "emptyTitle": "Todavía no hay subastas",
         "emptyDescription": "Subastá un escudo o un potenciador entre los alumnos del curso.",
@@ -7985,7 +7978,7 @@
           "closePendingBids": "Hay ofertas confirmándose. Reintentá el cierre en unos segundos.",
           "draftSaved": "Borrador de subasta guardado.",
           "saved": "Guardaste los cambios de la subasta.",
-          "error": "No pudimos completar la acción sobre la subasta."
+          "error": "No pudimos completar la acción sobre la subasta. Probá de nuevo en unos segundos."
         },
         "detail": {
           "titleFallback": "Detalle de subasta",
@@ -8100,7 +8093,6 @@
           "templatesLoading": "Cargando plantillas...",
           "templatesFailed": "No pudimos cargar las plantillas base.",
           "saveFailedTitle": "No pudimos guardar la subasta",
-          "saveFallback": "Revisá los datos e intentá de nuevo.",
           "notEditable": "Solo se pueden editar los borradores y las subastas programadas.",
           "errors": {
             "template": "Elegí una plantilla base.",
@@ -10311,7 +10303,6 @@
     "loading": "Cargando desafíos compartidos…",
     "results": "{{ count }} desafíos compartidos",
     "errorTitle": "No pudimos cargar el catálogo compartido",
-    "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
     "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
     "retry": "Reintentar",
     "listLabel": "Desafíos compartidos",
@@ -10416,7 +10407,7 @@
       },
       "errors": {
         "gone": "Este desafío ya no está compartido.",
-        "noContent": "Teóricos ya no tiene el contenido de este desafío. Quien lo compartió tiene que volver a publicarlo.",
+        "noContent": "Este desafío ya no tiene contenido para mostrar. Quien lo compartió tiene que volver a publicarlo.",
         "unavailable": "No pudimos mostrar la vista previa del desafío. Vuelve a intentarlo en unos momentos.",
         "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
         "generic": "No pudimos mostrar la vista previa del desafío. Vuelve a intentarlo en unos momentos."
@@ -11640,9 +11631,9 @@
       "toasts": {
         "added": "Email habilitado en la lista blanca",
         "alreadyEnabled": "Ese email ya está habilitado.",
-        "addFailed": "No pudimos habilitar el email",
+        "addFailed": "No pudimos habilitar el email. Probá de nuevo en unos segundos.",
         "removed": "Email quitado de la lista blanca",
-        "removeFailed": "No pudimos quitar el email",
+        "removeFailed": "No pudimos quitar el email. Probá de nuevo en unos segundos.",
         "listChanged": "La lista cambió. Volvimos a la primera página.",
         "reasonRequired": "El rechazo exige un motivo",
         "approved": "Solicitud aprobada",
@@ -13513,7 +13504,7 @@
         },
         "state": {
           "loading": "Cargando datos",
-          "error": "No se pudieron cargar estos datos.",
+          "error": "No pudimos cargar este bloque. Tocá Reintentar; si sigue fallando, probá en unos minutos.",
           "retry": "Reintentar"
         },
         "manager": {
@@ -15914,7 +15905,7 @@
       "viewTerms": "Ver términos",
       "termsVersion": "(versión {{ version }})",
       "termsLoadFailed": "No pudimos cargar los términos. Recargá la página.",
-      "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página.",
+      "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Tocá Reintentar en el recuadro de los términos.",
       "creatingAccount": "Creando cuenta",
       "createAccount": "Crear mi cuenta",
       "emailNotWhitelisted": "Tu email no pertenece a un dominio habilitado. Podés registrarte con un email de: {{ domains }}.",
@@ -16070,7 +16061,11 @@
       "filtersTitle": "Filtros de invitaciones",
       "filtersDone": "Listo",
       "clearFilters": "Limpiar filtros",
-      "rowActionsAria": "Acciones de {{ email }}"
+      "rowActionsAria": "Acciones de {{ email }}",
+      "reasons": {
+        "bounced": "El correo rebotó. Revisá la dirección y reenviá la invitación.",
+        "skipped": "La invitación no se envió. Revisá el estado del alumno y reenviala si hace falta."
+      }
     },
     "settings": {
       "invitations": {
@@ -16848,7 +16843,9 @@
       },
       "standing": {
         "title": "Tu cursada"
-      }
+      },
+      "forbiddenTitle": "No tenés acceso a esta sección",
+      "forbiddenHint": "Tu rol en el curso no permite ver estos datos. Si los necesitás, pedíselos a un docente a cargo."
     }
   },
   "courses": {
@@ -17093,7 +17090,7 @@
       "nonRetroactiveTitle": "Este cambio no es retroactivo",
       "nonRetroactiveDescription": "La modificación entra en vigencia al guardarse y no afecta registros históricos.",
       "currentValueVersion": "Valor vigente actual (v{{ version }})",
-      "default": "Default global",
+      "default": "Valor predeterminado",
       "overridden": "Personalizado",
       "edit": "Editar",
       "editorHint": "El cambio se aplica solo a este curso.",
@@ -17106,8 +17103,8 @@
       "save": "Guardar cambio",
       "saveSuccessToast": "El parámetro se actualizó correctamente.",
       "saving": "Guardando...",
-      "restore": "Restaurar default",
-      "restoreSuccessToast": "Se restauró el valor default del parámetro.",
+      "restore": "Restaurar valor predeterminado",
+      "restoreSuccessToast": "Se restauró el valor predeterminado del parámetro.",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
       "dynamicValue": {
@@ -18167,7 +18164,8 @@
         "calibration": "La calibración de la IA debe estar aprobada para habilitarla en un curso activo.",
         "maxStudents": "El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.",
         "archived": "El curso está archivado y ya no se puede modificar.",
-        "generic": "No pudimos guardar la configuración y los cambios siguen sin guardar. Esperá unos segundos y volvé a intentar."
+        "generic": "No pudimos guardar la configuración y los cambios siguen sin guardar. Esperá unos segundos y volvé a intentar.",
+        "conflict": "No se guardó: el curso cambió mientras lo editabas. Recargá la página y volvé a intentar."
       },
       "deleteErrors": {
         "forbidden": "No tenés permisos para dar de baja este curso.",
@@ -19458,7 +19456,7 @@
       "errors": {
         "generic": "No pudimos completar la acción. Volvé a intentarlo.",
         "forbidden": "No tenés permiso para hacer este cambio.",
-        "conflict": "La cursada está archivada o el cambio choca con otro ya hecho."
+        "conflict": "No se guardó: la cursada está archivada o alguien cambió lo mismo. Recargá la página para ver el estado actual."
       },
       "start": {
         "methodTitle": "Métodos de asistencia",
@@ -21404,7 +21402,7 @@
         },
         "errors": {
           "noDimensions": "Agregá al menos una dimensión para publicar.",
-          "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
+          "invalid": "La rúbrica tiene datos que no se aceptan. Revisalos e intentá de nuevo.",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
           "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
@@ -21585,7 +21583,7 @@
         "title": "No pudimos guardar la página",
         "forbidden": "No tenés permiso para agregar contenido en esta sección.",
         "rejected": "El servidor no aceptó la página. Revisá el contenido y probá de nuevo.",
-        "generic": "Ocurrió un error al guardar. Probá de nuevo en un momento.",
+        "generic": "No pudimos guardar la página. Tus cambios siguen en el editor; probá de nuevo en un momento.",
         "typeNotAllowed": "El servidor no aceptó el archivo de la página. Tus cambios siguen en el editor; volvé a intentar más tarde.",
         "nodesNotRestored": "Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad: revisá el roadmap antes de borrar alguna.",
         "newVersionNotRemoved": "Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad."
@@ -22118,7 +22116,9 @@
       "image-not-pinned": "La imagen de la app tiene que estar fijada por digest (<repositorio>@sha256:<64 hex>) o ser el id de una imagen local (sha256:<64 hex>).",
       "invalid-image-reference": "La referencia de la imagen de la app tiene caracteres o una forma que un comando docker no puede llevar.",
       "invalid-volume-name": "El nombre del volumen de datos tiene que empezar con una letra o un dígito y usar solo letras, dígitos, \"_\", \".\" y \"-\" (64 como máximo).",
-      "extra-arg-not-allowed": "Solo se pueden agregar --add-host=<host>:<dirección> y --pull=always|missing|never al comando."
+      "extra-arg-not-allowed": "Solo se pueden agregar --add-host=<host>:<dirección> y --pull=always|missing|never al comando.",
+      "misconfigured": "La app de este desafío no está bien configurada.",
+      "teacherDetail": "Detalle para tu docente"
     },
     "troubles": {
       "notRecognized": {
@@ -22765,7 +22765,7 @@
     "retry": "Reintentar",
     "loadFailedTitle": "No se pudo cargar el desafío",
     "statusFailedTitle": "No se pudo comprobar el estado del contenido",
-    "loadFailedBody": "Ocurrió un problema temporal. Volvé a intentarlo.",
+    "loadFailedBody": "Probá de nuevo en unos segundos.",
     "statement": "Consigna",
     "statementFailedTitle": "No se pudo guardar la consigna",
     "statementSaved": "Consigna guardada.",
@@ -27415,7 +27415,8 @@
         "fixPlanFirst": "Corregí los problemas del plan antes de iniciar la simulación.",
         "scorePrecision": "El puntaje admite hasta 12 decimales.",
         "scoreHint": "Hasta 12 decimales; los criterios de IA requieren un entero."
-      }
+      },
+      "conflictReadFailed": "Otra persona guardó el plan y no pudimos leer su versión. Recargá la página antes de seguir; tus cambios no se guardaron."
     }
   },
   "challengeVariants": {
@@ -27643,7 +27644,6 @@
     "accessDeniedTitle": "No tenés permisos sobre este desafío",
     "accessDenied": "No tenés permisos sobre este desafío. Verificá que estés usando la cuenta correcta o pedí acceso a un administrador.",
     "failedAnnouncement": "No pudimos crear el repositorio. Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
-    "errorCode": "Código de error: {{ code }}",
     "retry": "Reintentar",
     "retrying": "Reintentando…",
     "retryFailed": "No pudimos reintentar la creación. Probá de nuevo en unos segundos.",
@@ -27655,7 +27655,7 @@
     "saveRefused": "El repositorio todavía se está creando. Tus cambios siguen guardados en este navegador.",
     "verifyingTitle": "Verificando el contenido del repositorio…",
     "verifyFailedTitle": "No pudimos verificar el repositorio",
-    "verifyFailedBody": "No pudimos comparar tu plantilla con el repositorio recién creado. Reintentá para poder guardar.",
+    "verifyFailedBody": "No pudimos comparar tu plantilla con el repositorio. Reintentá la comparación para asegurarte de que el editor muestra la versión actual.",
     "baselineUpdated": "El repositorio tenía cambios respecto de la plantilla inicial. Actualizamos la base y conservamos tus ediciones.",
     "baselineUpdatedTitle": "Actualizamos la base del repositorio",
     "conflictTitle": "Revisá estos archivos",
@@ -27950,7 +27950,7 @@
     "save": "Guardar cambios",
     "loading": "Cargando archivos de la plantilla…",
     "loadError": "No se pudieron cargar los archivos",
-    "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
+    "loadErrorDescription": "Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
     "workspace": "Editor de archivos",
     "explorer": "Explorador de archivos",
@@ -27994,7 +27994,7 @@
       "cancel": "Seguir editando"
     },
     "saved": "Cambios guardados",
-    "saveError": "No se pudieron guardar los cambios",
+    "saveError": "Tus cambios siguen en el editor. Probá de nuevo en unos segundos.",
     "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
     "rubricNotSaved": "La rúbrica no se guardó: tiene problemas marcados en la pestaña Rúbrica.",
@@ -28110,7 +28110,7 @@
     },
     "loadError": {
       "title": "No se pudo cargar el juego",
-      "description": "Revisá tu conexión y volvé a intentar.",
+      "description": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar"
     },
     "board": {
@@ -28428,7 +28428,7 @@
   "inlineAttempt": {
     "loading": "Cargando el desafío…",
     "loadFailedTitle": "No se pudo cargar el intento",
-    "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
+    "loadFailedBody": "Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
     "kind": {
       "BUG_HUNTING": "Encontrar el bug",
@@ -28504,7 +28504,8 @@
     "conflictBody": "Guardaste esta respuesta desde otra pestaña. Recargá para seguir con la última versión.",
     "reload": "Recargar",
     "timeUpTitle": "Se terminó el tiempo",
-    "timeUpBody": "Se va a entregar lo último que se guardó."
+    "timeUpBody": "Se va a entregar lo último que se guardó.",
+    "backToCourses": "Volver a mis cursos"
   },
   "inlineWorkbench": {
     "lineCount": "Líneas: {{ count }}",
@@ -28687,7 +28688,7 @@
   "sqlAttempt": {
     "loading": "Cargando el desafío…",
     "loadFailedTitle": "No se pudo cargar el intento",
-    "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
+    "loadFailedBody": "Probá de nuevo en unos segundos.",
     "unsupportedTitle": "Los desafíos SQL no están habilitados",
     "unsupportedBody": "Este entorno todavía no tiene activados los desafíos de SQL. Avisale a tu docente.",
     "retry": "Reintentar",
@@ -28752,7 +28753,7 @@
         "closed": "El intento ya no acepta ejecuciones: se entregó o se terminó el tiempo.",
         "unsupported": "Los desafíos SQL no están habilitados en este entorno.",
         "stale": "Hay una versión más nueva de tu intento. Recargá la pantalla.",
-        "other": "Algo salió mal al ejecutar el script. Probá de nuevo en unos segundos."
+        "other": "No pudimos ejecutar el script por un problema del servicio. Probá de nuevo en unos segundos."
       },
       "error": {
         "REJECTED": {
@@ -29260,7 +29261,8 @@
         "goToInvitations": "Ver invitaciones a servidores",
         "callbackConfirming": "Confirmando la vinculación con Discord…",
         "callbackCancelled": "Cancelaste la autorización de Discord.",
-        "callbackInvalid": "La vinculación de Discord venció o no contiene los parámetros esperados."
+        "callbackInvalid": "La vinculación de Discord venció o no contiene los parámetros esperados.",
+        "confirmFailed": "No pudimos confirmar la vinculación con Discord. Volvé a tocar Vincular Discord y autorizá de nuevo."
       },
       "matrix": {
         "categoryHeader": "Categoría",
@@ -29298,8 +29300,7 @@
       "errorUnlinkingTelegram": "No se pudo desvincular la cuenta de Telegram.",
       "discordLinked": "Discord vinculado.",
       "discordUnlinked": "Discord desvinculado.",
-      "errorUnlinkingDiscord": "No se pudo desvincular Discord.",
-      "errorGeneratingDiscord": "No se pudo abrir la autorización de Discord."
+      "errorUnlinkingDiscord": "No se pudo desvincular Discord."
     },
     "mute": {
       "mute": "Silenciar el sonido de esta categoría",
@@ -29589,7 +29590,7 @@
     "invalidYamlAtLine": "El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.",
     "loading": "Cargando perfiles...",
     "errorTitle": "No se pudieron cargar los perfiles de ejecución",
-    "errorDescription": "No pudimos conectar con el Sandbox. Revisá tu conexión y probá de nuevo.",
+    "errorDescription": "Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
     "emptyTitle": "No hay perfiles disponibles",
     "emptyDescription": "El Sandbox no ofrece perfiles de ejecución por ahora. Probá de nuevo más tarde.",
@@ -29930,7 +29931,7 @@
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
         "notText": "El archivo no es de texto. Usá un .json o un .csv.",
-        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "jsonInvalid": "El archivo no es un JSON válido. Revisá su formato y volvé a intentar.",
         "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
         "noTests": "El archivo no tiene pruebas.",
         "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
@@ -30474,7 +30475,7 @@
     },
     "errorState": {
       "title": "No pudimos cargar la comunidad",
-      "description": "Ocurrió un error al consultar el servidor. Verificá tu conexión y volvé a intentar.",
+      "description": "Probá de nuevo en unos segundos. Si sigue fallando, volvé más tarde.",
       "retry": "Reintentar",
       "notFound": {
         "title": "No encontramos este hilo",
@@ -31209,7 +31210,9 @@
         "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
         "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde.",
         "hidden": "Este contenido fue ocultado por moderación y no se puede editar.",
-        "unavailable": "Este contenido ya no está disponible."
+        "unavailable": "Este contenido ya no está disponible.",
+        "loadMoreFailed": "No pudimos cargar más respuestas. Probá de nuevo en unos segundos.",
+        "refreshFailed": "No pudimos actualizar la publicación. Recargá la página para ver su estado actual."
       },
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",
@@ -31555,7 +31558,7 @@
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",
-    "loadError": "No pudimos cargar estos datos.",
+    "loadError": "Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
     "openCourse": "Abrir curso",
     "attendance": {
@@ -31709,7 +31712,8 @@
         "today": "hoy",
         "tomorrow": "mañana",
         "date": "el {{ date }}"
-      }
+      },
+      "loadErrorTitle": "No pudimos cargar el resumen de tus cursos"
     },
     "manager": {
       "pendingAccess": "Solicitudes de acceso",
@@ -31725,7 +31729,10 @@
       "pendingEmail": "Pendiente de email",
       "pendingCourse": "Pendiente de curso",
       "coursesTitle": "Cursos que gestionás",
-      "noCourses": "No tenés cursos activos para gestionar."
+      "noCourses": "No tenés cursos activos para gestionar.",
+      "accessLoadError": "No pudimos cargar las solicitudes de acceso",
+      "accountsLoadError": "No pudimos cargar las cuentas",
+      "coursesLoadError": "No pudimos cargar los cursos"
     }
   },
   "iaGovernance": {
@@ -32091,7 +32098,6 @@
       "saveError": "No se pudo cambiar el evaluador. Probá de nuevo.",
       "changeError": "No se pudo cambiar el evaluador",
       "changeErrorBody": "El evaluador no cambió. Probá de nuevo.",
-      "backendReason": "Motivo del backend:",
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
       "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: después vas a revisar y aprobar el prompt, y recién ahí se activa el evaluador LLM para los intentos nuevos.",
@@ -32106,7 +32112,7 @@
       "costPointThree": "Podés volver al motor interno cuando quieras; los intentos ya corregidos no se recalculan.",
       "activate": "Activar LLM",
       "cancel": "Cancelar",
-      "readErrorBody": "No pudimos confirmar el evaluador del desafío. Se muestra el motor interno; reintentá para ver la configuración LLM."
+      "readErrorBody": "No pudimos leer el evaluador del desafío. Reintentá para editar la rúbrica."
     },
     "criteria": {
       "title": "Criterios públicos",
@@ -33022,7 +33028,8 @@
       "incrementHint": "Se agrega la misma cantidad a cada alumno seleccionado. Seleccionar todos incluye toda la cohorte, sin importar la búsqueda o la página.",
       "confirmIncrement": "{{ count }} destinatario(s) × {{ credits }} Créditos por alumno = {{ total }} Créditos. Motivo: {{ reason }}",
       "uncertain": "Hay una operación pendiente de confirmación. Puede haberse aplicado. Reintentá la misma operación para recuperar su resultado; los destinatarios, el importe y el motivo quedan protegidos.",
-      "retryOperation": "Revisar y reintentar la misma recarga"
+      "retryOperation": "Revisar y reintentar la misma recarga",
+      "rosterLoading": "Cargando la lista de alumnos…"
     },
     "refresh": "Actualizar datos",
     "pool": {
@@ -33030,7 +33037,11 @@
       "total": "Presupuesto total en Créditos",
       "distributable": "Créditos disponibles para repartir",
       "unconfigured": "El presupuesto del curso todavía no está configurado. Las recargas no están disponibles."
-    }
+    },
+    "errors": {
+      "loadTitle": "No pudimos cargar el consumo de IA"
+    },
+    "loading": "Cargando el consumo de IA…"
   },
   "myAiCredits": {
     "title": "Mis créditos de IA",
@@ -34636,7 +34647,9 @@
       "conflicts": "Revisá los conflictos del borrador antes de generar.",
       "preparing": "Esperá a que el repositorio y la revisión actual estén listos.",
       "noRevision": "Todavía no hay una revisión guardada para generar.",
-      "forbidden": "No tenés permiso para autorar este desafío."
+      "forbidden": "No tenés permiso para autorar este desafío.",
+      "permissionsFailed": "No pudimos verificar si el copiloto está habilitado para esta comisión. Reintentá en unos segundos.",
+      "savingDecision": "Esperá a que termine el guardado en curso antes de aceptar o rechazar la propuesta."
     },
     "outcome": {
       "accepted": "Propuesta aceptada. Los cambios quedaron en el borrador local; podés generar otra sin guardar y usar Guardar cuando quieras persistirlos.",
@@ -34685,6 +34698,10 @@
       "snapshotUnavailable": "No pudimos leer el borrador exacto con el que se generó la propuesta. No se mostró ni se aceptó nada; recargá la página y volvé a intentarlo.",
       "snapshotMismatch": "El borrador devuelto por el servidor no coincide con el que generó la propuesta. No se mostró ni se aceptó nada; volvé a generar la propuesta.",
       "mergeConflict": "El archivo {{ path }} tiene ediciones locales y propuestas que se superponen. No se aplicó nada: resolvé esas líneas a mano y volvé a intentar."
+    },
+    "permissionsFailed": {
+      "title": "No pudimos verificar el copiloto",
+      "body": "Falló la lectura de la comisión o de tu rol en ella. Reintentá para saber si podés usar el copiloto."
     }
   },
   "sectionDrawer": {
@@ -34706,7 +34723,8 @@
       "summary": "Filtrar por grupo o comisión y por fecha.",
       "anyGroup": "Cualquier grupo",
       "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
-      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
+      "saveBlocked": "No guardamos nada: cambiaste el grupo o las fechas, pero no pudimos leer las restricciones actuales. Deshacé esos cambios para guardar el resto, o cerrá y volvé a abrir la sección para reintentar."
     },
     "rules": {
       "title": "Reglas de la unidad",
@@ -34721,7 +34739,7 @@
     "back": "Volver a Cursos",
     "loading": "Cargando la vista previa…",
     "errorTitle": "No pudimos cargar la vista previa",
-    "errorDescription": "Revisá tu conexión o volvé a intentarlo.",
+    "errorDescription": "Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
     "noDescription": "Este desafío no tiene una descripción.",
     "noAttempt": "Esta vista es de solo lectura: no abre intentos, no descuenta vidas ni monedas.",

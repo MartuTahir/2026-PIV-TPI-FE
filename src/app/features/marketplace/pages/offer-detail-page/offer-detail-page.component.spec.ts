@@ -291,7 +291,7 @@ describe('OfferDetailPageComponent', () => {
     service.error.set(httpError(500));
     render();
 
-    expect(alertText()).toContain('No pudimos cargar la oferta.');
+    expect(alertText()).toContain('No pudimos cargar la oferta');
     expect(host.querySelector('app-offer-detail')).toBeNull();
 
     findButton('Reintentar')?.click();
@@ -303,7 +303,7 @@ describe('OfferDetailPageComponent', () => {
     service.error.set(new Error('Network down'));
     render();
 
-    expect(alertText()).toContain('No pudimos cargar la oferta.');
+    expect(alertText()).toContain('No pudimos cargar la oferta');
     expect(findButton('Reintentar')).toBeDefined();
   });
 
@@ -313,7 +313,7 @@ describe('OfferDetailPageComponent', () => {
     render();
 
     expect(host.querySelector('app-offer-detail')).toBeNull();
-    expect(alertText()).toContain('No pudimos cargar la oferta.');
+    expect(alertText()).toContain('No pudimos cargar la oferta');
   });
 
   it('does not leave a static title attribute on any element, which browsers show as a tooltip', () => {

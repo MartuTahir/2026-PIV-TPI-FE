@@ -36,9 +36,8 @@ describe('ValidationErrorsComponent', () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
-  function render(errors: ServerFieldError[], showField = false): void {
+  function render(errors: ServerFieldError[]): void {
     fixture.componentRef.setInput('errors', errors);
-    fixture.componentRef.setInput('showField', showField);
     fixture.detectChanges();
   }
 
@@ -72,13 +71,11 @@ describe('ValidationErrorsComponent', () => {
     expect(texts()).toEqual(['El Sandbox rechazó este valor.']);
   });
 
-  it('shows the reported path before the text when asked to', () => {
-    render(
-      [{ field: 'schemaVersion', rule: 'REQUIRED', params: {}, target: { kind: 'general' } }],
-      true,
-    );
+  it('never shows the internal path the Sandbox reports', () => {
+    render([{ field: 'schemaVersion', rule: 'REQUIRED', params: {}, target: { kind: 'general' } }]);
 
-    expect(host.querySelector('code')?.textContent).toBe('schemaVersion');
+    expect(host.querySelector('code')).toBeNull();
+    expect(host.textContent).not.toContain('schemaVersion');
     expect(texts()[0]).toContain('Este campo es obligatorio.');
   });
 

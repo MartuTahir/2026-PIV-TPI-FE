@@ -77,6 +77,8 @@ export class CourseCreditAdministrationComponent {
   readonly query = signal('');
   readonly canWrite = input(false);
   readonly rosterComplete = input(false);
+  /** The roster is still loading: it is not incomplete yet, just unknown. */
+  readonly rosterLoading = input(false);
   readonly poolReady = input(false);
   /** The service answered that the course has no credit budget: there is nothing to distribute. */
   readonly poolUnconfigured = input(false);

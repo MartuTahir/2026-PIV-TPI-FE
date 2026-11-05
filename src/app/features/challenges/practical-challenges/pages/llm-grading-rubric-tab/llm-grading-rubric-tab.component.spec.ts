@@ -279,7 +279,7 @@ describe('LlmGradingRubricTabComponent', () => {
     expect(fixture.componentInstance.saving()).toBe(true);
   });
 
-  it('shows the backend detail of a rejected save', () => {
+  it('never shows the backend detail of a rejected save', () => {
     rubricResource = mutableResource(stored);
     service.save.mockReturnValue(
       throwError(
@@ -298,9 +298,10 @@ describe('LlmGradingRubricTabComponent', () => {
 
     fixture.componentInstance.save();
 
+    // Without a code that has an agreed text, the toast keeps only its own sentence.
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo guardar la rúbrica LLM. Revisá los datos y volvé a intentar.',
-      'The rubric weights must total exactly 100',
+      undefined,
     );
     expect(fixture.componentInstance.saving()).toBe(false);
   });

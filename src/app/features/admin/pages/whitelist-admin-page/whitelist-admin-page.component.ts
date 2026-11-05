@@ -452,11 +452,9 @@ export class WhitelistAdminPageComponent {
         error: (error: unknown) => {
           this.adding.set(null);
           this.toast.error(
-            this.i18n.t(
-              isDuplicateEmail(error)
-                ? 'admin.whitelist.toasts.alreadyEnabled'
-                : 'admin.whitelist.toasts.addFailed',
-            ),
+            isDuplicateEmail(error)
+              ? this.i18n.t('admin.whitelist.toasts.alreadyEnabled')
+              : userErrorMessage(error, this.i18n, this.i18n.t('admin.whitelist.toasts.addFailed')),
           );
         },
       });
@@ -488,9 +486,11 @@ export class WhitelistAdminPageComponent {
           }
           this.loadEntries();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.removingId.set(null);
-          this.toast.error(this.i18n.t('admin.whitelist.toasts.removeFailed'));
+          this.toast.error(
+            userErrorMessage(error, this.i18n, this.i18n.t('admin.whitelist.toasts.removeFailed')),
+          );
         },
       });
   }

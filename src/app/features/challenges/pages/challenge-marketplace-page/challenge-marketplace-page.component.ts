@@ -38,6 +38,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -256,11 +257,15 @@ export class ChallengeMarketplacePageComponent {
       ...MARKETPLACE_DIFFICULTIES.map(value => ({ value, label: this.difficultyLabel(value) })),
     ];
   });
-  readonly errorKey = computed(() =>
-    challengeErrorStatus(this.resource.error()) === 403
-      ? 'challengeMarketplace.forbidden'
-      : 'challengeMarketplace.loadError',
-  );
+  /** Why the list failed: no access, no connection, or the agreed text of the status. */
+  readonly errorText = computed(() => {
+    const error = this.resource.error();
+    this.i18n.lang();
+    const status = challengeErrorStatus(error);
+    if (status === 403) return this.i18n.t('challengeMarketplace.forbidden');
+    if (status === 0) return this.i18n.t('errors.connection');
+    return userErrorMessage(error, this.i18n);
+  });
   readonly previewErrorKey = computed(() => {
     const status = challengeErrorStatus(this.preview.error());
     return 'challengeMarketplace.preview.errors.' + (PREVIEW_ERRORS[status] ?? 'generic');

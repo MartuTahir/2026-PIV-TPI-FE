@@ -269,15 +269,31 @@ import {
         </div>
       </generic-drawer>
 
-      @if (failed()) {
-        <generic-callout tone="danger" [title]="'evidencePanel.review.marks.error' | t">
-          <p>{{ 'evidencePanel.review.marks.errorDetail' | t }}</p>
+      @if (failed(); as kind) {
+        <!-- A failed save points to the form; a failed state change of a row does not. -->
+        <generic-callout
+          tone="danger"
+          [title]="
+            (kind === 'move'
+              ? 'evidencePanel.review.marks.moveError'
+              : 'evidencePanel.review.marks.error'
+            ) | t
+          "
+        >
+          <p>
+            {{
+              (kind === 'move'
+                ? 'evidencePanel.review.marks.moveErrorDetail'
+                : 'evidencePanel.review.marks.errorDetail'
+              ) | t
+            }}
+          </p>
         </generic-callout>
       }
       @if (loading()) {
         <generic-spinner size="sm" [label]="'evidencePanel.review.marks.loading' | t" />
       } @else if (loadFailed()) {
-        <generic-empty-state role="status" [title]="'evidencePanel.review.marks.error' | t" />
+        <generic-empty-state role="status" [title]="'evidencePanel.review.marks.loadError' | t" />
         <generic-button variant="secondary" (click)="reload()">
           {{ 'common.actions.retry' | t }}
         </generic-button>
@@ -662,7 +678,8 @@ export class EvidenceReviewMarksComponent {
     return [];
   });
   readonly submitting = signal(false);
-  readonly failed = signal(false);
+  /** What failed last: saving a new mark, or moving a mark of the list to another state. */
+  readonly failed = signal<'save' | 'move' | null>(null);
   /** Set by the first press of "Mark and affirm": from then on the fields say what is missing. */
   readonly attempted = linkedSignal(() => {
     this.attemptId();
@@ -782,7 +799,7 @@ export class EvidenceReviewMarksComponent {
       return;
     }
     this.submitting.set(true);
-    this.failed.set(false);
+    this.failed.set(null);
     // ownError: the "could not save the mark" callout is the one message of a failure.
     this.reviewMarks
       .create(
@@ -806,7 +823,7 @@ export class EvidenceReviewMarksComponent {
         },
         error: () => {
           this.submitting.set(false);
-          this.failed.set(true);
+          this.failed.set('save');
         },
       });
   }
@@ -819,7 +836,7 @@ export class EvidenceReviewMarksComponent {
   move(mark: ReviewMark, state: ReviewState): void {
     if (this.submitting()) return;
     this.submitting.set(true);
-    this.failed.set(false);
+    this.failed.set(null);
     this.reviewMarks
       .changeState(this.attemptId(), mark.markId, state)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -830,7 +847,7 @@ export class EvidenceReviewMarksComponent {
         },
         error: () => {
           this.submitting.set(false);
-          this.failed.set(true);
+          this.failed.set('move');
         },
       });
   }

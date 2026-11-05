@@ -383,11 +383,7 @@ export class AuctionDetailManagePageComponent {
     const error = this.detail.error();
     if (!error || isMarketForbidden(error) || this.notFound()) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.professor.auctions.loadFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));

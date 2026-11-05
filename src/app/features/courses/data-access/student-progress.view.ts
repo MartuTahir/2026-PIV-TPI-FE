@@ -1,3 +1,4 @@
+import { errorStatus } from '../../../core/http/user-error-message';
 import { BlockState, RequestLike, blockStateOf } from '../../../core/utils/block-state';
 
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
@@ -32,7 +33,8 @@ export type StudentProgressBlock =
   'roadmap' | 'level' | 'account' | 'grade' | 'attendance' | 'ranking';
 
 /** State of one section: the shared request states plus "the request answered nothing". */
-export type ProgressBlockState = BlockState | 'empty';
+/** `forbidden`: the read was refused (403), so there is nothing to retry. */
+export type ProgressBlockState = BlockState | 'empty' | 'forbidden';
 
 /** XP, streak and map completion of one student in one course. */
 export interface RoadmapProgress {
@@ -143,6 +145,7 @@ export function progressBlockStateOf(
   hasContent: boolean,
 ): ProgressBlockState {
   const state = blockStateOf(request);
+  if (state === 'error' && errorStatus(request?.error()) === 403) return 'forbidden';
   return state === 'ready' && !hasContent ? 'empty' : state;
 }
 

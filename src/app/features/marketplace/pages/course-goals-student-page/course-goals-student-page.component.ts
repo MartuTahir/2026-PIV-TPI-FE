@@ -414,7 +414,7 @@ export class CourseGoalsStudentPageComponent {
     const err = this.goalsResource.error();
     if (!err) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.student.loadFailed'));
+    return marketErrorMessage(this.i18n, err);
   });
 
   /**

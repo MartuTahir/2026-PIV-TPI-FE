@@ -16,6 +16,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { fieldErrorMessageKey } from '../../../../../core/models/problem-details.model';
 
 import { LanguageDescriptor } from '../../data-access/language-registry';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
@@ -541,7 +542,9 @@ export class RubricEditorComponent {
   private issueText(issue: { readonly code: string; readonly message?: string }): string {
     const key = `rubricAuthoring.issues.${issue.code.replace(/^RUBRIC_/, '')}`;
     if (this.i18n.has(key)) return this.i18n.t(key);
-    if (issue.message && issue.message.length > 0) return issue.message;
+    // A shared validation code (VALIDATION_*) keeps its common text; the server message never shows.
+    const shared = fieldErrorMessageKey(issue.code);
+    if (this.i18n.has(shared)) return this.i18n.t(shared);
     return this.i18n.t('rubricAuthoring.issues.generic');
   }
 

@@ -47,6 +47,18 @@
         </generic-callout>
       }
 
+      @if (permissionsFailed()) {
+        <generic-callout
+          tone="danger"
+          [title]="'practicalAuthoringCopilot.permissionsFailed.title' | t"
+        >
+          <p>{{ 'practicalAuthoringCopilot.permissionsFailed.body' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="retryPermissions.emit()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
       @if (recoveryFailed()) {
         <generic-callout tone="warning" [title]="'practicalAuthoringCopilot.recovery.title' | t">
           <p>{{ 'practicalAuthoringCopilot.recovery.failed' | t }}</p>

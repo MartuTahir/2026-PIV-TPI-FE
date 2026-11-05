@@ -177,7 +177,7 @@ const COHORTS_PAGE_SIZE = 8;
           </div>
         } @else if (error()) {
           <generic-callout tone="danger" [title]="'courses.list.student.errorTitle' | t">
-            <p>{{ 'courses.list.student.errorBody' | t }}</p>
+            <p>{{ loadErrorText('courses.list.student.errorBody') }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
                 {{ 'common.actions.retry' | t }}
@@ -297,7 +297,7 @@ const COHORTS_PAGE_SIZE = 8;
             </div>
           } @else if (error()) {
             <generic-callout tone="danger" [title]="'courses.list.boardErrorTitle' | t">
-              <p>{{ 'courses.list.boardErrorBody' | t }}</p>
+              <p>{{ loadErrorText('courses.list.boardErrorBody') }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
                   {{ 'common.actions.retry' | t }}
@@ -805,6 +805,11 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly totalPages = this.facade.totalPages;
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
+  /** Why the load failed, from the agreed texts (a 403 is not a connection problem). */
+  protected loadErrorText(fallbackKey: string): string {
+    this.i18n.lang();
+    return userErrorMessage(this.error(), this.i18n, this.i18n.t(fallbackKey));
+  }
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;

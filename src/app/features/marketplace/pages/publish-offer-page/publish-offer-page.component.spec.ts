@@ -31,7 +31,7 @@ function apiError(
   slug: string,
   status: number,
   detail: string,
-  errors?: { field: string; message: string }[],
+  errors?: { field: string; message: string; code?: string }[],
 ): ApiError {
   const problem = {
     type: `https://tpi.utn.frc/errors/${slug}`,
@@ -155,32 +155,38 @@ describe('PublishOfferPageComponent', () => {
     expect(host.querySelector('app-offer-form')).toBeNull();
   });
 
-  it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
+  it('marks the invalid fields of a 400 with the shared texts, never the backend ones', () => {
     service.publishResult = throwError(() =>
       apiError('validation-error', 400, 'La solicitud contiene campos inválidos.', [
         { field: 'templateId', message: 'La plantilla no existe.' },
-        { field: 'configuration.multiplier', message: 'Debe ser al menos 1.10.' },
+        {
+          field: 'configuration.multiplier',
+          message: 'Debe ser al menos 1.10.',
+          code: 'VALIDATION_OUT_OF_RANGE',
+        },
       ]),
     );
 
     submit();
 
-    expect(text()).toContain('La solicitud contiene campos inválidos.');
+    expect(text()).not.toContain('La solicitud contiene campos inválidos.');
+    expect(text()).not.toContain('La plantilla no existe.');
     // The form opens on the template step, so that field error is on screen.
-    expect(text()).toContain('La plantilla no existe.');
+    expect(text()).toContain('Este dato no se aceptó. Revisalo y volvé a intentar.');
     expect(fixture.componentInstance.fieldErrors()).toEqual({
-      templateId: 'La plantilla no existe.',
-      multiplier: 'Debe ser al menos 1.10.',
+      templateId: 'Este dato no se aceptó. Revisalo y volvé a intentar.',
+      multiplier: 'Un valor está fuera del rango permitido.',
     });
     expect(fixture.componentInstance.isSubmitting()).toBe(false);
   });
 
-  it('shows the real status when the failure is not problem+json', () => {
+  it('explains a failure that is not problem+json without its status number', () => {
     service.publishResult = throwError(() => new HttpErrorResponse({ status: 504 }));
 
     submit();
 
-    expect(text()).toContain('La solicitud falló (estado 504).');
+    expect(text()).toContain('El servicio no está respondiendo bien en este momento');
+    expect(text()).not.toContain('504');
     expect(text()).not.toContain('undefined');
     expect(fixture.componentInstance.fieldErrors()).toEqual({});
   });
@@ -212,7 +218,8 @@ describe('PublishOfferPageComponent', () => {
       fixture.detectChanges();
 
       expect(text()).toContain('No pudimos cargar las plantillas');
-      expect(text()).toContain('Mercado no está disponible en este momento.');
+      expect(text()).toContain('El servicio no está disponible en este momento');
+      expect(text()).not.toContain('Mercado no está disponible en este momento.');
       expect(host.querySelector('app-offer-form')).toBeNull();
     });
 
@@ -220,7 +227,7 @@ describe('PublishOfferPageComponent', () => {
       service.templatesError.set(new HttpErrorResponse({ status: 504 }));
       fixture.detectChanges();
 
-      expect(text()).toContain('La solicitud falló (estado 504).');
+      expect(text()).toContain('El servicio no está respondiendo bien en este momento');
 
       findButton('Reintentar')?.click();
 

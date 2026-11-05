@@ -383,11 +383,7 @@ export class CatalogManagePageComponent {
     const error = this.catalog.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   /**

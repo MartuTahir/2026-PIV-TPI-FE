@@ -36,6 +36,7 @@ import {
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
@@ -711,11 +712,16 @@ export class CourseAuctionsStudentPageComponent {
 
         this.pollTimer = setTimeout(poll, BID_INITIAL_POLL_DELAY_MS);
       },
-      error: () => {
+      error: (err: unknown) => {
         if (this.isDestroyed) return;
+        // The backend code says why (closed, below the minimum, outbid); the generic text is the fallback.
         this.toast.error(
           this.i18n.t('marketplace.studentAuctions.bidErrorTitle'),
-          this.i18n.t('marketplace.studentAuctions.bidErrorDetail'),
+          marketErrorMessage(
+            this.i18n,
+            err,
+            this.i18n.t('marketplace.studentAuctions.bidErrorDetail'),
+          ),
         );
         this.submittingId.set(null);
       },
@@ -747,10 +753,14 @@ export class CourseAuctionsStudentPageComponent {
         this.headerData.reloadAccount();
         this.auctionsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.toast.error(
           this.i18n.t('marketplace.studentAuctions.withdrawErrorTitle'),
-          this.i18n.t('marketplace.studentAuctions.withdrawErrorDetail'),
+          marketErrorMessage(
+            this.i18n,
+            err,
+            this.i18n.t('marketplace.studentAuctions.withdrawErrorDetail'),
+          ),
         );
         this.submittingId.set(null);
       },

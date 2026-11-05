@@ -69,9 +69,6 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
               }}
             </p>
           }
-          @if (errorCode(); as code) {
-            <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
-          }
           @if (retryFailed()) {
             <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
           }

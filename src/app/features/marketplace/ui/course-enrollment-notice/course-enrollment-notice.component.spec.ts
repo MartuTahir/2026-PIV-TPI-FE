@@ -93,13 +93,11 @@ describe('CourseEnrollmentNoticeComponent (US-1036 · Task #1041)', () => {
       expect(retrySpy).toHaveBeenCalledTimes(1);
     });
 
-    it('should render optional detail if supplied', () => {
+    it('never shows a backend detail', () => {
       fixture.componentRef.setInput('status', 'verification-unavailable');
-      fixture.componentRef.setInput('detail', 'Timeout after 3000ms');
       fixture.detectChanges();
 
-      const detailEl = getHost().querySelector('.notice-detail');
-      expect(detailEl?.textContent?.trim()).toBe('Timeout after 3000ms');
+      expect(getHost().querySelector('.notice-detail')).toBeNull();
     });
   });
 

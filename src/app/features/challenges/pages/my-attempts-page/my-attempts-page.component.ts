@@ -134,14 +134,21 @@ export class MyAttemptsPageComponent {
   readonly filtered = computed(
     () => !!(this.query().search || this.query().status || this.query().type),
   );
-  readonly isAuthError = computed(() => {
-    const status = httpStatusOf(this.resource.error());
-    if (status === 401 || status === 403) return true;
+  private readonly errorSlug = computed(() => {
     const err = this.resource.error() as
       { slug?: string; cause?: { slug?: string } } | null | undefined;
-    const slug = err?.slug ?? err?.cause?.slug;
-    return slug === 'access-denied' || slug === 'not-authenticated';
+    return err?.slug ?? err?.cause?.slug;
   });
+  /** The session ended: signing in again is the way out. */
+  readonly isSessionError = computed(
+    () => httpStatusOf(this.resource.error()) === 401 || this.errorSlug() === 'not-authenticated',
+  );
+  /** Signed in but not allowed: signing in again would not help, so it points to the courses. */
+  readonly isForbiddenError = computed(
+    () =>
+      !this.isSessionError() &&
+      (httpStatusOf(this.resource.error()) === 403 || this.errorSlug() === 'access-denied'),
+  );
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );

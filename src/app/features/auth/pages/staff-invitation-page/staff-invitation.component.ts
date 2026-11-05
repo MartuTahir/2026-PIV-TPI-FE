@@ -44,7 +44,11 @@ import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { NAMES_MAX_LENGTH, passwordFitsLimit } from '../../data-access/account-field-limits';
-import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import { specificErrorMessage } from '../../../../core/http/user-error-message';
+import {
+  invitationErrorMessage,
+  isFatalInvitationError,
+} from '../../data-access/invitation-errors';
 import { isSameEmail } from '../../data-access/invitation-session';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
@@ -493,7 +497,23 @@ export class StaffInvitationComponent {
             return;
           }
           if (error instanceof ApiError && error.slug === 'validation') {
-            this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
+            this.message.set(
+              specificErrorMessage(error, this.i18n) ??
+                this.i18n.t('auth.staffInvitation.errors.validation'),
+            );
+            this.startled();
+            return;
+          }
+          if (!isTransientFailure(error) && !isFatalInvitationError(error)) {
+            // A refusal of the data (email already used, account already registered, domain not
+            // allowed) is not a dead invitation: the person reads why on this same step.
+            this.message.set(
+              invitationErrorMessage(
+                error,
+                this.i18n.t('auth.staffInvitation.errors.registerFailed'),
+                this.i18n,
+              ),
+            );
             this.startled();
             return;
           }

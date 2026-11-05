@@ -63,6 +63,7 @@
   </section>
 } @else if (failed() || overview.error()) {
   <app-error-state
+    [title]="'homeSummary.professor.loadErrorTitle' | t"
     [description]="'homeSummary.loadError' | t"
     [retryLabel]="'homeSummary.professor.retry' | t"
     (retry)="overview.reload()"

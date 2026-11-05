@@ -1,5 +1,5 @@
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import {
   BreadcrumbService,
@@ -20,13 +20,16 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { SokobanGameStore } from '../../data-access/sokoban-game.store';
 import { SokobanDirection } from '../../data-access/sokoban.models';
 import { SokobanBoardComponent } from '../../ui/sokoban-board/sokoban-board.component';
@@ -67,8 +70,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
   selector: 'app-sokoban-play-page',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
+    RouterLink,
     GenericEmptyState,
     GenericPageLoading,
     SokobanBoardComponent,
@@ -90,6 +95,20 @@ export class SokobanPlayPageComponent {
 
   readonly store = inject(SokobanGameStore);
   private readonly i18n = inject(I18nPort);
+
+  /** Someone else's attempt or challenge (403) or a missing one (404): retrying will not help. */
+  protected readonly loadFailureFinal = computed(() => {
+    const status = httpStatusOf(this.store.levelError());
+    return status === 403 || status === 404;
+  });
+
+  /** The agreed reason of a final failure; a passing one keeps the screen's own text. */
+  protected readonly loadFailureText = computed(() => {
+    this.i18n.lang();
+    return this.loadFailureFinal()
+      ? userErrorMessage(this.store.levelError(), this.i18n)
+      : this.i18n.t('sokoban.loadError.description');
+  });
   private readonly route = inject(ActivatedRoute);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);

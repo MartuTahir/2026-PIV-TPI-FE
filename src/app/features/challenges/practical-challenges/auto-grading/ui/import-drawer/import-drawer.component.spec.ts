@@ -143,7 +143,7 @@ describe('ImportDrawerComponent', () => {
 
     await load('{');
 
-    expect(text()).toContain('El JSON no es válido');
+    expect(text()).toContain('El archivo no es un JSON válido');
     expect(confirm()?.disabled).toBe(true);
   });
 

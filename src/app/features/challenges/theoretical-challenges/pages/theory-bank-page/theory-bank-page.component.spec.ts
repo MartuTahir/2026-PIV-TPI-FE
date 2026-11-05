@@ -1197,7 +1197,7 @@ describe('TheoryBankPageComponent', () => {
       page.confirmDiscard();
 
       expect(toastStub.error).toHaveBeenCalledWith(
-        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+        'No pudimos completar la acción por un error inesperado. Probá de nuevo en unos segundos; si se repite, recargá la página.',
       );
       expect(toastStub.success).not.toHaveBeenCalled();
       expect(page.discardBusy()).toBe(false);

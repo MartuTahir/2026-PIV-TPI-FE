@@ -30,9 +30,13 @@ import {
   GenericPageLoading,
   GenericSpinner,
   GenericTitle,
+  GenericButtonStyle,
 } from '@2026-p4-fe/ui';
+import { RouterLink } from '@angular/router';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { InlineResult, toInlineResult } from '../../data-access/inline-attempt.models';
@@ -101,6 +105,7 @@ let nextId = 0;
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
@@ -116,6 +121,7 @@ let nextId = 0;
     SqlReferenceComponent,
     SqlResultTableComponent,
     SqlVerdictPanelComponent,
+    RouterLink,
     TPipe,
   ],
   host: {
@@ -150,6 +156,20 @@ export class SqlAttemptComponent {
   readonly view = computed<SqlAttemptView | undefined>(() => {
     const wire = this.viewResource.hasValue() ? this.viewResource.value() : undefined;
     return wire && wire.attempt_id === this.attemptId() ? this.sqlApi.toView(wire) : undefined;
+  });
+
+  /** Someone else's attempt or challenge (403) or a missing one (404): retrying will not help. */
+  protected readonly loadFailureFinal = computed(() => {
+    const status = httpStatusOf(this.viewResource.error());
+    return status === 403 || status === 404;
+  });
+
+  /** The agreed reason of a final failure; a passing one keeps the screen's own text. */
+  protected readonly loadFailureText = computed(() => {
+    this.i18n.lang();
+    return this.loadFailureFinal()
+      ? userErrorMessage(this.viewResource.error(), this.i18n)
+      : this.i18n.t('sqlAttempt.loadFailedBody');
   });
 
   /** Whether the server answered that SQL challenges are switched off. */

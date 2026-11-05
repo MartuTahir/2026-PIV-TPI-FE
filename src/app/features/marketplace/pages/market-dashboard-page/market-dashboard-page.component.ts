@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericSkeleton,
@@ -54,6 +55,7 @@ const CLOCK_TICK_MS = 5000;
     TPipe,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericSkeleton,
@@ -83,14 +85,13 @@ const CLOCK_TICK_MS = 5000;
             <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
             <p class="tpi-sr-only">{{ 'marketplace.misc.inventory.loading' | t }}</p>
           } @else if (accountError() || inventory.error()) {
-            <generic-empty-state
-              [title]="'marketplace.misc.inventory.loadFailedTitle' | t"
-              [description]="'marketplace.misc.inventory.loadFailedDescription' | t"
-            >
+            <!-- Partial failure: the rest of the showcase stays, so a callout names what failed. -->
+            <generic-callout tone="danger" density="compact" [title]="resourcesErrorTitle() | t">
+              <p>{{ 'marketplace.misc.inventory.loadFailedDescription' | t }}</p>
               <generic-button action variant="ghost" size="sm" (click)="retryResources()">
                 {{ 'marketplace.misc.inventory.retry' | t }}
               </generic-button>
-            </generic-empty-state>
+            </generic-callout>
           } @else if (account(); as state) {
             <app-market-resources-bar
               [lives]="state.currentLives"
@@ -187,6 +188,15 @@ export class MarketDashboardPageComponent {
   readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));
   readonly accountLoading = computed(() => this.headerData.accountLoadingOf(this.ownCourse()));
   readonly accountError = computed(() => this.headerData.accountErrorOf(this.ownCourse()));
+  /** Names what failed: the lives (account), the inventory, or both. */
+  readonly resourcesErrorTitle = computed(() => {
+    const account = !!this.accountError();
+    const inventory = !!this.inventory.error();
+    if (account && inventory) return 'marketplace.misc.inventory.resourcesFailedTitle';
+    return account
+      ? 'marketplace.misc.inventory.livesFailedTitle'
+      : 'marketplace.misc.inventory.loadFailedTitle';
+  });
   private readonly api = inject(AccountingApiService);
   readonly inventory = this.api.myItemsResource(this.ownCourse);
   readonly ownedItems = computed(() =>

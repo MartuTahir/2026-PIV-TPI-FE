@@ -25,6 +25,7 @@ import {
   defaultAuthenticatedPath,
 } from '../../../../core/auth/auth-navigation.util';
 import { AlternateCodeRequest } from '../../../../core/models/auth.model';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
@@ -164,7 +165,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   private explainSendFailure(error: unknown): void {
     if (!(error instanceof ApiError)) {
-      this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
+      this.errorMessage.set(this.i18n.t('auth.verify.errors.resendFailed'));
       return;
     }
     if (error.slug === 'secondary-not-verified') {
@@ -183,7 +184,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
       );
       return;
     }
-    this.errorMessage.set(this.i18n.t('auth.verify.errors.resendFailed'));
+    this.errorMessage.set(
+      userErrorMessage(error, this.i18n, this.i18n.t('auth.verify.errors.resendFailed')),
+    );
   }
 
   ngOnDestroy(): void {
@@ -331,7 +334,10 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
               // Suspended between the password and the code: the code can never work.
               this.errorMessage.set(this.i18n.t('auth.login.errors.accountSuspended'));
             } else {
-              this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
+              // Any other refusal (a 5xx included) keeps its agreed text; the generic one is the fallback.
+              this.errorMessage.set(
+                userErrorMessage(error, this.i18n, this.i18n.t('auth.verify.errors.network')),
+              );
             }
           } else {
             this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));

@@ -5,6 +5,7 @@ import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 
 @Component({
@@ -36,6 +37,8 @@ export class ResendActivationPageComponent {
   protected readonly sent = signal(false);
   /** i18n key of the error shown, so it follows the language if it changes. */
   protected readonly errorMessage = signal<string | null>(null);
+  /** The server rejected the email itself (a validation refusal): the field says so. */
+  protected readonly emailRejected = signal(false);
 
   submit(): void {
     if (this.form.invalid || this.loading()) {
@@ -52,8 +55,17 @@ export class ResendActivationPageComponent {
         this.loading.set(false);
         this.sent.set(true);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.loading.set(false);
+        // The email is the only field, so a validation refusal is about it: mark it instead of
+        // a generic message that does not say what to fix.
+        if (
+          error instanceof ApiError &&
+          (error.slug === 'validation' || (error.code?.startsWith('VALIDATION_') ?? false))
+        ) {
+          this.emailRejected.set(true);
+          return;
+        }
         this.errorMessage.set('auth.resendActivation.errors.generic');
       },
     });

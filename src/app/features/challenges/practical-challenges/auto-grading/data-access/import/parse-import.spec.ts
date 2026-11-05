@@ -41,7 +41,8 @@ describe('parseImportText', () => {
   it('rejects invalid JSON syntax', () => {
     const result = parseImportText('{ pruebas: [ }', MOCK_CLASSES, []);
     expect(result.parseError?.key).toBe('autoGrading.listTools.importErrors.jsonInvalid');
-    expect(result.parseError?.params?.['detail']).toBeTruthy();
+    // The JS engine's message is technical and in English: it never reaches the text.
+    expect(result.parseError?.params).toBeUndefined();
   });
 
   it('rejects JSON without array or pruebas key', () => {

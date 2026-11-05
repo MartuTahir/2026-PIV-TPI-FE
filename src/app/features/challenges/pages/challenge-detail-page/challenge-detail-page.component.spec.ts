@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -180,10 +181,14 @@ describe('ChallengeDetailPageComponent', () => {
       providers: [
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
-        { provide: Router, useValue: routerStub },
+        // The real router: the error state links back to the catalog with routerLink.
+        provideRouter([]),
         provideSpanishI18n(),
       ],
     }).compileComponents();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(
+      (commands: readonly unknown[]) => routerStub.navigate([...commands]),
+    );
 
     fixture = TestBed.createComponent(ChallengeDetailPageComponent);
     component = fixture.componentInstance;

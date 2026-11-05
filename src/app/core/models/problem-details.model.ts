@@ -472,7 +472,7 @@ export function resolveErrorMessage(
  * `ERROR_MESSAGES` mirrors `errors.byType`; the spec keeps both equal.
  */
 export const GENERIC_ERROR_MESSAGE =
-  'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.';
+  'No pudimos completar la acción por un error inesperado. Probá de nuevo en unos segundos; si se repite, recargá la página.';
 
 /**
  * Whether the message stands in for a backend text that was left out: an error with neither a

@@ -15,8 +15,3 @@
   gap: var(--space-1, 0.25rem);
   overflow-wrap: anywhere;
 }
-
-.validation-errors-field {
-  font-family: var(--font-mono);
-  color: var(--tpi-text);
-}

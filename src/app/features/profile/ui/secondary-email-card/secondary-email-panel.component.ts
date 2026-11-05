@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -10,14 +11,11 @@ import {
   SecondaryEmailOutcome,
 } from '../secondary-email-card/secondary-email-card.component';
 
+/**
+ * Texts of the code step. Every other refusal (email taken, institutional, same as the main one,
+ * not verified...) shows its agreed text, which says what to do.
+ */
 const ERROR_KEYS: Record<string, string> = {
-  'secondary-email-taken': 'profile.secondaryEmail.errors.taken',
-  'institutional-email': 'profile.secondaryEmail.errors.institutional',
-  'same-as-main-email': 'profile.secondaryEmail.errors.sameAsMain',
-  'secondary-not-verified': 'profile.secondaryEmail.errors.notVerified',
-  'secondary-already-verified': 'profile.secondaryEmail.errors.alreadyVerified',
-  'secondary-not-found': 'profile.secondaryEmail.errors.notFound',
-  'pending-mismatch': 'profile.secondaryEmail.errors.mismatch',
   'invalid-code': 'profile.secondaryEmail.errors.invalidCode',
   'too-many-attempts': 'profile.secondaryEmail.errors.tooManyAttempts',
 };
@@ -167,7 +165,11 @@ export class SecondaryEmailPanelComponent {
   private fail(error: unknown): void {
     this.busy.set(false);
     const slug = error instanceof ApiError ? error.slug : null;
-    const key = (slug ? ERROR_KEYS[slug] : undefined) ?? 'profile.secondaryEmail.errors.unknown';
-    this.toast.error(this.i18n.t(key));
+    const key = slug ? ERROR_KEYS[slug] : undefined;
+    this.toast.error(
+      key
+        ? this.i18n.t(key)
+        : userErrorMessage(error, this.i18n, this.i18n.t('profile.secondaryEmail.errors.unknown')),
+    );
   }
 }

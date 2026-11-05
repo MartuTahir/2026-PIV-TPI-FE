@@ -18,9 +18,11 @@ import { serverErrorKey, serverErrorParams } from '../../data-access/validation/
   styleUrl: './validation-errors.component.css',
 })
 export class ValidationErrorsComponent {
+  /**
+   * Errors to list. The path the Sandbox reports (`suites[1].select.classes`) is never shown: it is
+   * internal and counts from 0, while the screen counts tests from 1.
+   */
   readonly errors = input<readonly ServerFieldError[]>([]);
-  /** Shows the path the Sandbox reported before each text, for errors without their own control. */
-  readonly showField = input(false);
 
   protected readonly key = serverErrorKey;
   protected readonly params = serverErrorParams;

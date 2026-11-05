@@ -4,13 +4,6 @@ import es from '../../../assets/i18n/es.json';
 const KEYS = [
   'profile.secondaryEmail.add',
   'profile.secondaryEmail.resend',
-  'profile.secondaryEmail.errors.taken',
-  'profile.secondaryEmail.errors.institutional',
-  'profile.secondaryEmail.errors.sameAsMain',
-  'profile.secondaryEmail.errors.notVerified',
-  'profile.secondaryEmail.errors.alreadyVerified',
-  'profile.secondaryEmail.errors.notFound',
-  'profile.secondaryEmail.errors.mismatch',
   'profile.secondaryEmail.errors.invalidCode',
   'profile.secondaryEmail.errors.tooManyAttempts',
   'auth.verify.noPrimaryAccess',

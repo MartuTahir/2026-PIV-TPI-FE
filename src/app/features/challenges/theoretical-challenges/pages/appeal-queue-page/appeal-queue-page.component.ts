@@ -26,7 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { focusFirstInvalid } from '../../../../../core/forms';
-import { errorCode, errorStatus } from '../../../../../core/http';
+import { errorCode, errorStatus, userErrorMessage } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -129,8 +129,11 @@ export class AppealQueuePageComponent {
   protected readonly resolving = signal<string | null>(null);
   /** The confirmation of the last resolved appeal, as the i18n key. */
   protected readonly notice = signal<string | null>(null);
-  /** The last resolution failed in a way that is not the professor's to fix. */
-  protected readonly failed = signal(false);
+  /**
+   * Why the last resolution failed, when it is not the professor's to fix: the agreed text of its
+   * code (a passed deadline cannot be retried) or a generic one.
+   */
+  protected readonly failure = signal<string | null>(null);
   /** Another professor resolved it meanwhile. */
   protected readonly stale = signal(false);
 
@@ -208,7 +211,7 @@ export class AppealQueuePageComponent {
     };
     this.resolving.set(id);
     this.notice.set(null);
-    this.failed.set(false);
+    this.failure.set(null);
     this.stale.set(false);
     this.service
       .resolve(id, request)
@@ -234,7 +237,9 @@ export class AppealQueuePageComponent {
             this.pending.reload();
             return;
           }
-          this.failed.set(true);
+          this.failure.set(
+            userErrorMessage(error, this.i18n, this.i18n.t('teacherAppeals.loadErrorDescription')),
+          );
         },
       });
   }

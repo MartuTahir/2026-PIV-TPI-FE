@@ -51,10 +51,16 @@
           }
           @default {
             <generic-callout tone="danger" [title]="'sokoban.loadError.title' | t">
-              <p class="error-description">{{ 'sokoban.loadError.description' | t }}</p>
-              <generic-button action variant="secondary" size="sm" (click)="store.retry()">
-                {{ 'sokoban.loadError.retry' | t }}
-              </generic-button>
+              <p class="error-description">{{ loadFailureText() }}</p>
+              @if (loadFailureFinal()) {
+                <a action genericButton variant="ghost" size="sm" routerLink="/courses">
+                  {{ 'inlineAttempt.backToCourses' | t }}
+                </a>
+              } @else {
+                <generic-button action variant="ghost" size="sm" (click)="store.retry()">
+                  {{ 'sokoban.loadError.retry' | t }}
+                </generic-button>
+              }
             </generic-callout>
           }
         }

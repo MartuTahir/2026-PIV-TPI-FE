@@ -34,6 +34,7 @@ import { SystemSettingsService } from '../../../../../../core/config/system-sett
 import { RegionalFormatService } from '../../../../../../core/format';
 import { HttpGenericService, skipErrorToast } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
 import {
@@ -75,6 +76,7 @@ import { EvidenceTelemetryChartsComponent } from '../../ui/evidence-telemetry-ch
     GenericText,
     GenericTimeField,
     TPipe,
+    ErrorStateComponent,
     EvidenceTelemetryChartsComponent,
     EvidenceLinkedEventsComponent,
   ],

@@ -51,7 +51,7 @@
         }
       </div>
     } @else if (resource.error()) {
-      @if (isAuthError()) {
+      @if (isSessionError()) {
         <generic-empty-state
           role="status"
           [title]="'myAttempts.authErrorTitle' | t"
@@ -59,6 +59,16 @@
         >
           <a action genericButton variant="secondary" routerLink="/login">
             {{ 'myAttempts.relogin' | t }}
+          </a>
+        </generic-empty-state>
+      } @else if (isForbiddenError()) {
+        <generic-empty-state
+          role="status"
+          [title]="'myAttempts.forbiddenTitle' | t"
+          [description]="'myAttempts.forbiddenBody' | t"
+        >
+          <a action genericButton variant="secondary" routerLink="/courses">
+            {{ 'myAttempts.goToCourses' | t }}
           </a>
         </generic-empty-state>
       } @else {

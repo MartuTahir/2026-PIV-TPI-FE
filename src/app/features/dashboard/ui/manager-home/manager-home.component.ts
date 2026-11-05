@@ -7,6 +7,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericDashboard,
   GenericEmptyState,
@@ -34,6 +35,7 @@ const PENDING_REQUESTS_PREVIEW = 3;
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericCard,
     GenericDashboard,
     GenericEmptyState,
@@ -82,10 +84,16 @@ const PENDING_REQUESTS_PREVIEW = 3;
           @if (requests.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (requests.error()) {
-            <generic-empty-state [description]="'homeSummary.loadError' | t" />
-            <generic-button variant="ghost" size="sm" (click)="requests.reload()">
-              {{ 'homeSummary.retry' | t }}
-            </generic-button>
+            <generic-callout
+              tone="danger"
+              density="compact"
+              [title]="'homeSummary.manager.accessLoadError' | t"
+            >
+              <p>{{ 'homeSummary.loadError' | t }}</p>
+              <generic-button action variant="ghost" size="sm" (click)="requests.reload()">
+                {{ 'homeSummary.retry' | t }}
+              </generic-button>
+            </generic-callout>
           } @else if (pendingRequests().length === 0) {
             <generic-empty-state [description]="'homeSummary.manager.noRequests' | t" />
           } @else {
@@ -121,10 +129,16 @@ const PENDING_REQUESTS_PREVIEW = 3;
             @if (accountsLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
             } @else if (accountsFailed()) {
-              <generic-empty-state [description]="'homeSummary.loadError' | t" />
-              <generic-button variant="ghost" size="sm" (click)="reloadAccounts()">
-                {{ 'homeSummary.retry' | t }}
-              </generic-button>
+              <generic-callout
+                tone="danger"
+                density="compact"
+                [title]="'homeSummary.manager.accountsLoadError' | t"
+              >
+                <p>{{ 'homeSummary.loadError' | t }}</p>
+                <generic-button action variant="ghost" size="sm" (click)="reloadAccounts()">
+                  {{ 'homeSummary.retry' | t }}
+                </generic-button>
+              </generic-callout>
             } @else {
               <ul class="rows">
                 <li>
@@ -164,10 +178,16 @@ const PENDING_REQUESTS_PREVIEW = 3;
             @if (cohorts.isLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
             } @else if (cohorts.error()) {
-              <generic-empty-state [description]="'homeSummary.loadError' | t" />
-              <generic-button variant="ghost" size="sm" (click)="cohorts.reload()">
-                {{ 'homeSummary.retry' | t }}
-              </generic-button>
+              <generic-callout
+                tone="danger"
+                density="compact"
+                [title]="'homeSummary.manager.coursesLoadError' | t"
+              >
+                <p>{{ 'homeSummary.loadError' | t }}</p>
+                <generic-button action variant="ghost" size="sm" (click)="cohorts.reload()">
+                  {{ 'homeSummary.retry' | t }}
+                </generic-button>
+              </generic-callout>
             } @else if (activeCourses().length === 0) {
               <generic-empty-state [description]="'homeSummary.manager.noCourses' | t" />
             } @else {

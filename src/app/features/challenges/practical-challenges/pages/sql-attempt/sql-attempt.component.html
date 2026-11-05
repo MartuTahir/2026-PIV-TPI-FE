@@ -8,10 +8,16 @@
   </generic-callout>
 } @else if (viewResource.error()) {
   <generic-callout tone="danger" [title]="'sqlAttempt.loadFailedTitle' | t">
-    <p>{{ 'sqlAttempt.loadFailedBody' | t }}</p>
-    <generic-button variant="ghost" size="sm" (click)="reload()">
-      {{ 'sqlAttempt.retry' | t }}
-    </generic-button>
+    <p>{{ loadFailureText() }}</p>
+    @if (loadFailureFinal()) {
+      <a genericButton variant="ghost" size="sm" routerLink="/courses">
+        {{ 'inlineAttempt.backToCourses' | t }}
+      </a>
+    } @else {
+      <generic-button variant="ghost" size="sm" (click)="reload()">
+        {{ 'sqlAttempt.retry' | t }}
+      </generic-button>
+    }
   </generic-callout>
 } @else if (view(); as attempt) {
   <section class="sql" aria-labelledby="sql-title">

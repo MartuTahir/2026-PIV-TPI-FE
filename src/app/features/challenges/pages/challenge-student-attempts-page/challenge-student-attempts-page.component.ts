@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -28,6 +28,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericButtonStyle,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -65,8 +66,10 @@ export const ATTEMPTS_PAGE_SIZE = 5;
   imports: [
     AnnouncePaginationDirective,
     ErrorStateComponent,
+    GenericButtonStyle,
     GenericTitle,
     GenericBadge,
+    RouterLink,
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
@@ -176,12 +179,22 @@ export class ChallengeStudentAttemptsPageComponent {
     inlineErrors(),
   );
 
-  readonly errorMessage = computed<string | null>(() => {
-    const err =
+  private readonly loadError = computed<unknown>(
+    () =>
       this.attemptsResource.error() ??
       this.versionsResource.error() ??
       this.assignmentError() ??
-      this.courseError();
+      this.courseError(),
+  );
+
+  /** Session, permission or a missing challenge: retrying will not change it. */
+  readonly errorIsFinal = computed(() => {
+    const status = challengeErrorStatus(this.loadError());
+    return status === 401 || status === 403 || status === 404;
+  });
+
+  readonly errorMessage = computed<string | null>(() => {
+    const err = this.loadError();
     if (!err) return null;
 
     const status = challengeErrorStatus(err);

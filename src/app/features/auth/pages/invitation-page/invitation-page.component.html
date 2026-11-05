@@ -54,7 +54,12 @@
     }
     @case ('error') {
       <!-- The h1 of the card already names the error, so the state only adds the reason. -->
-      <app-error-state appearance="plain" [description]="errorMessage() ?? ''">
+      <app-error-state
+        appearance="plain"
+        [description]="errorMessage() ?? ''"
+        [retryLabel]="canRetry() ? ('common.actions.retry' | t) : null"
+        (retry)="accept()"
+      >
         <a stateAction genericButton variant="primary" size="lg" [routerLink]="loginUrl">
           {{ 'invitation.page.goToLogin' | t }}
         </a>

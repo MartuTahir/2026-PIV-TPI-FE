@@ -244,11 +244,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
     const error = this.catalog.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   /** Why the base templates could not be loaded; the form is only rendered without it. */
@@ -256,11 +252,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
     const error = this.templates.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.manage.templatesFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   private readonly closedByServer = signal(false);
@@ -280,7 +272,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
     const err = this.goalResource.error();
     if (!err || isMarketForbidden(err)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error'));
+    return marketErrorMessage(this.i18n, err);
   });
 
   readonly subtitle = computed(() => {
@@ -363,9 +355,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
     } else if (isMarketForbidden(err)) {
       this.submitForbidden.set(true);
     } else {
-      this.errorDetail.set(
-        marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
-      );
+      this.errorDetail.set(marketErrorMessage(this.i18n, err));
       this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
     }
   }

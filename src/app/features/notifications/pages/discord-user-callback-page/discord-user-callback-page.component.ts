@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericSpinner } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
@@ -78,8 +79,15 @@ export class DiscordUserCallbackPageComponent implements OnInit {
         this.toast.success(this.i18n.t('notifications.personalPreferences.discordLinked'));
         void this.navigateBack();
       },
-      error: () => {
-        this.toast.error(this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'));
+      error: (err: unknown) => {
+        // What failed is the confirmation, not opening Discord: an expired link says so by its code.
+        this.toast.error(
+          userErrorMessage(
+            err,
+            this.i18n,
+            this.i18n.t('notifications.personalPreferences.discord.confirmFailed'),
+          ),
+        );
         void this.navigateBack();
       },
     });

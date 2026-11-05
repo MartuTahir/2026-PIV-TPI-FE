@@ -56,7 +56,7 @@ describe('CohortParametersEditorComponent', () => {
     expect(rows.some(row => row['key'] === 'PAR-03' && row['overridden'] === true)).toBe(true);
 
     const rendered = fixture.nativeElement as HTMLElement;
-    expect(rendered.textContent).toContain('Default global');
+    expect(rendered.textContent).toContain('Valor predeterminado');
     expect(rendered.textContent).toContain('Personalizado');
     expect(rendered.textContent).toContain('PAR-03');
   });

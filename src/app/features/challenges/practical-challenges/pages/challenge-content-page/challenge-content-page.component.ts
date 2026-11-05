@@ -44,7 +44,12 @@ import {
   ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  errorCodeMessageKey,
+  httpStatusOf,
+} from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   BreadcrumbService,
@@ -484,9 +489,6 @@ const writeEditorHeight = (key: string, height: number): void => {
                 ) | t
               }}
             </p>
-            @if (provisioning.errorCode(); as code) {
-              <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
-            }
             @if (provisioning.retryFailed()) {
               <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
             }
@@ -513,10 +515,13 @@ const writeEditorHeight = (key: string, height: number): void => {
         }
       } @else if (loadFailed()) {
         <generic-callout tone="danger" [title]="'contentPage.loadFailedTitle' | t">
-          <p>{{ 'contentPage.loadFailedBody' | t }}</p>
-          <generic-button variant="ghost" size="sm" (click)="service.reload()">
-            {{ 'contentPage.retry' | t }}
-          </generic-button>
+          <p>{{ loadFailedText() }}</p>
+          <!-- A refusal (not the author) or a missing challenge does not go away by retrying. -->
+          @if (!loadFailureFinal()) {
+            <generic-button variant="ghost" size="sm" (click)="service.reload()">
+              {{ 'contentPage.retry' | t }}
+            </generic-button>
+          }
         </generic-callout>
       } @else if (sqlWizard()) {
         <app-sql-setup-wizard
@@ -1580,6 +1585,22 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     return (
       !!this.challenge.error() || (!!filesError && !isChallengeProvisioningConflict(filesError))
     );
+  });
+
+  /** The read that failed: the challenge first, then its template. */
+  private readonly loadFailure = computed<unknown>(
+    () => this.challenge.error() ?? this.filesResource.error(),
+  );
+  /** 401, 403 or 404: the professor cannot fix it by retrying. */
+  readonly loadFailureFinal = computed(() =>
+    [401, 403, 404].includes(httpStatusOf(this.loadFailure()) ?? 0),
+  );
+  /** The agreed text of a final failure; a passing one keeps the screen's own text. */
+  readonly loadFailedText = computed(() => {
+    this.i18n.lang();
+    return this.loadFailureFinal()
+      ? userErrorMessage(this.loadFailure(), this.i18n)
+      : this.i18n.t('contentPage.loadFailedBody');
   });
 
   /**
@@ -3020,13 +3041,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @returns the message shown to the professor
    */
   private describeIncompleteContent(error: ChallengeAuthoringWriteError, action: string): string {
-    const detail = typeof error.detail === 'string' ? error.detail : '';
-    const raw = detail.includes('it is missing:') ? (detail.split('it is missing:')[1] ?? '') : '';
-    const pieces = raw
-      .split(',')
-      .map(piece => piece.trim())
-      .filter(Boolean);
-    const joined = friendlyMissing(this.i18n, pieces);
+    // The backend `detail` is free text and is never parsed: only its contract code refines the
+    // message, and the missing pieces come from the structured content status.
+    const codeKey = error.code ? errorCodeMessageKey(error.code) : '';
+    if (codeKey && this.i18n.has(codeKey)) return this.i18n.t(codeKey);
+    const joined = friendlyMissing(this.i18n, this.status()?.missing ?? []);
     return joined
       ? this.i18n.t('contentPage.error.incomplete', { action, missing: joined })
       : this.i18n.t('contentPage.error.incompleteGeneric', { action });

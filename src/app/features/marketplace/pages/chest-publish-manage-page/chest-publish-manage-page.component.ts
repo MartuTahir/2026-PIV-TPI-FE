@@ -97,11 +97,7 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
   protected readonly offersErrorMessage = computed(() => {
     const error = this.offersResource.error();
     if (!error || isMarketForbidden(error)) return null;
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   goBack(): void {

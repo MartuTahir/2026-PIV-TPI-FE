@@ -71,6 +71,7 @@
           [saving]="saving()"
           [disabled]="isCampaignClosed()"
           [bind]="bindResult()"
+          [serverErrors]="saveFieldErrors()"
           [initialTelegramUrl]="groupsResource.value()?.telegram_join_url ?? ''"
           [initialTelegramThreadId]="groupsResource.value()?.telegram_thread_id ?? null"
           (saved)="save($event)"

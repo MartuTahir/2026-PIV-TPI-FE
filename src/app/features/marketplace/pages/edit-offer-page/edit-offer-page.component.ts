@@ -234,11 +234,7 @@ export class EditOfferPageComponent implements LeaveConfirmable {
     const error = this.catalog.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.manage.loadCatalogFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   private readonly form = viewChild(OfferFormComponent);
@@ -304,10 +300,8 @@ export class EditOfferPageComponent implements LeaveConfirmable {
         } else if (isMarketForbidden(error)) {
           this.submitForbidden.set(true);
         } else {
-          this.errorDetail.set(
-            marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.saveFallback')),
-          );
-          this.fieldErrors.set(mapApiError(error).fieldErrors);
+          this.errorDetail.set(marketErrorMessage(this.i18n, error));
+          this.fieldErrors.set(mapApiError(error, this.i18n).fieldErrors);
         }
         this.isSubmitting.set(false);
       },

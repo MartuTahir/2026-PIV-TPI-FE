@@ -243,7 +243,12 @@ export class CohortInvitationsPageComponent {
       statusTone: entry.invitationStatus
         ? INVITATION_STATUS_TONES[entry.invitationStatus]
         : INVITATION_STATUS_TONES.NOT_INVITED,
-      reason: entry.bounceReason ?? entry.skipReason ?? '—',
+      // The provider's own reason is untranslated and technical: the column says what to do.
+      reason: entry.bounceReason
+        ? this.i18n.t('cohort.invitations.reasons.bounced')
+        : entry.skipReason
+          ? this.i18n.t('cohort.invitations.reasons.skipped')
+          : '—',
       attempts:
         entry.sendAttempts === null || entry.sendAttempts === undefined
           ? '—'

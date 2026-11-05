@@ -156,7 +156,7 @@ describe('RosterUploadService', () => {
     );
 
     expect(await messageOf(service.importCsv('c', new File(['x'], 'p.csv')))).toBe(
-      'No encontramos lo que buscabas. Puede haber sido eliminado o movido; volvé atrás y probá de nuevo.',
+      'No encontramos lo que buscabas: puede haber sido eliminado o movido. Actualizá la página para ver lo que hay ahora.',
     );
   });
 

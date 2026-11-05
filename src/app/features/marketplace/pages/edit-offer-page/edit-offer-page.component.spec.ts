@@ -31,7 +31,7 @@ function apiError(
   slug: string,
   status: number,
   detail: string,
-  errors?: { field: string; message: string }[],
+  errors?: { field: string; message: string; code?: string }[],
 ): ApiError {
   const problem = {
     type: `https://tpi.utn.frc/errors/${slug}`,
@@ -153,36 +153,42 @@ describe('EditOfferPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
   });
 
-  it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
+  it('marks the invalid fields of a 400 with the shared texts, never the backend ones', () => {
     service.updateResult = throwError(() =>
       apiError('validation-error', 400, 'La solicitud contiene campos inválidos.', [
-        { field: 'customName', message: 'El nombre es demasiado corto.' },
+        {
+          field: 'customName',
+          message: 'El nombre es demasiado corto.',
+          code: 'VALIDATION_TOO_SHORT',
+        },
         { field: 'totalStock', message: 'No puede ser menor que las unidades vendidas.' },
       ]),
     );
 
     submit();
 
-    expect(text()).toContain('La solicitud contiene campos inválidos.');
+    expect(text()).not.toContain('La solicitud contiene campos inválidos.');
+    expect(text()).not.toContain('El nombre es demasiado corto.');
     // The edit form opens on the general step, so the name error is on screen.
-    expect(text()).toContain('El nombre es demasiado corto.');
+    expect(text()).toContain('Un dato es más corto de lo permitido.');
     expect(fixture.componentInstance.fieldErrors()).toEqual({
-      customName: 'El nombre es demasiado corto.',
-      totalStock: 'No puede ser menor que las unidades vendidas.',
+      customName: 'Un dato es más corto de lo permitido.',
+      totalStock: 'Este dato no se aceptó. Revisalo y volvé a intentar.',
     });
     expect(fixture.componentInstance.isSubmitting()).toBe(false);
   });
 
-  it('shows the real status when the failure is not problem+json', () => {
+  it('explains a failure that is not problem+json without its status number', () => {
     service.updateResult = throwError(() => new HttpErrorResponse({ status: 502 }));
 
     submit();
 
-    expect(text()).toContain('La solicitud falló (estado 502).');
+    expect(text()).toContain('El servicio no está respondiendo bien en este momento');
+    expect(text()).not.toContain('502');
     expect(text()).not.toContain('undefined');
   });
 
-  it('shows the problem detail when the catalog cannot be loaded', () => {
+  it('explains why the catalog cannot be loaded with the agreed text', () => {
     // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
     // so this exercises the generic callout with a different status.
     service.catalogError.set(
@@ -191,7 +197,8 @@ describe('EditOfferPageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar la oferta');
-    expect(text()).toContain('Mercado no está disponible en este momento.');
+    expect(text()).toContain('El servicio no está disponible en este momento');
+    expect(text()).not.toContain('Mercado no está disponible en este momento.');
   });
 
   describe('browser prompt and history while leaving (US-11556)', () => {

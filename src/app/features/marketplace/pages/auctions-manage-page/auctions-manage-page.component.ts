@@ -461,11 +461,7 @@ export class AuctionsManagePageComponent {
     const error = this.open.error() ?? this.drafts.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(
-      this.i18n,
-      error,
-      this.i18n.t('marketplace.professor.auctions.loadFallback'),
-    );
+    return marketErrorMessage(this.i18n, error);
   });
 
   /** The history is optional: while the backend lacks it, the list shows the rest. */

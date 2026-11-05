@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -93,7 +93,8 @@ describe('MyAttemptsPageComponent', () => {
           provide: CoursesService,
           useValue: {
             getMyCohortsResource: (): typeof cohorts => cohorts,
-            getCohortById: () => of({ courseBaseName: 'Programación IV' }),
+            getCohortById: (): Observable<{ courseBaseName: string }> =>
+              of({ courseBaseName: 'Programación IV' }),
           },
         },
         {
@@ -312,7 +313,7 @@ describe('MyAttemptsPageComponent', () => {
   });
 
   describe('error handling states', () => {
-    it('shows auth error state with relogin button on 403 or access-denied ApiError', () => {
+    it('explains a 403 and points to the courses instead of the login', () => {
       const apiErr = new ApiError(
         {
           status: 403,
@@ -327,9 +328,11 @@ describe('MyAttemptsPageComponent', () => {
       error.set(new Error('Http failure', { cause: apiErr }));
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.isAuthError()).toBe(true);
-      expect(root().textContent).toContain('myAttempts.authErrorTitle');
-      expect(root().textContent).toContain('myAttempts.relogin');
+      expect(fixture.componentInstance.isForbiddenError()).toBe(true);
+      expect(fixture.componentInstance.isSessionError()).toBe(false);
+      expect(root().textContent).toContain('myAttempts.forbiddenTitle');
+      expect(root().textContent).toContain('myAttempts.goToCourses');
+      expect(root().textContent).not.toContain('myAttempts.relogin');
       expect(root().textContent).not.toContain('myAttempts.retry');
     });
 
@@ -348,7 +351,8 @@ describe('MyAttemptsPageComponent', () => {
       error.set(new Error('Http failure', { cause: apiErr }));
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.isAuthError()).toBe(false);
+      expect(fixture.componentInstance.isSessionError()).toBe(false);
+      expect(fixture.componentInstance.isForbiddenError()).toBe(false);
       expect(root().textContent).toContain('myAttempts.errorTitle');
       expect(root().textContent).toContain('myAttempts.retry');
       expect(root().textContent).not.toContain('myAttempts.authErrorTitle');

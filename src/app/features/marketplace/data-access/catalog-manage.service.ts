@@ -19,7 +19,8 @@ import {
   ItemType,
 } from './catalog-manage.models';
 import { itemIconOf } from './item-icon';
-import { marketProblemOf } from './market-api-error';
+import { I18nPort } from '../../../core/i18n';
+import { marketFieldErrorText, marketProblemOf } from './market-api-error';
 
 /**
  * Raw shape returned by tpi-market (`/api/market`), after the case-converter
@@ -144,8 +145,6 @@ export type ApiFieldErrors = Record<string, string>;
 
 /** Parsed shape of a tpi-market problem+json error response. */
 export interface ApiErrorDetails {
-  /** Human-readable explanation of the problem (RFC 9457 `detail`). */
-  detail?: string;
   /** Field errors keyed by field name, with the `configuration.` prefix stripped. */
   fieldErrors: ApiFieldErrors;
 }
@@ -153,17 +152,18 @@ export interface ApiErrorDetails {
 /**
  * Maps a tpi-market error (usually the `ApiError` thrown by `authInterceptor`,
  * see {@link marketProblemOf}) with a problem+json body
- * (`{ detail, errors: [{ field, message }] }`) into a shape the offer form
- * can apply directly to its fields. Exported for focused unit testing.
+ * (`{ detail, errors: [{ field, code, message }] }`) into a shape the offer form
+ * can apply directly to its fields. Each field gets the shared text of its `code`, never the
+ * backend `message` or `detail`. Exported for focused unit testing.
  */
-export function mapApiError(error: unknown): ApiErrorDetails {
+export function mapApiError(error: unknown, i18n: I18nPort): ApiErrorDetails {
   const problem = marketProblemOf(error);
   const fieldErrors: ApiFieldErrors = {};
   for (const fieldError of problem?.errors ?? []) {
     const field = fieldError.field.replace(/^configuration\./, '');
-    fieldErrors[field] = fieldError.message;
+    fieldErrors[field] = marketFieldErrorText(fieldError, i18n);
   }
-  return { detail: problem?.detail, fieldErrors };
+  return { fieldErrors };
 }
 
 /**

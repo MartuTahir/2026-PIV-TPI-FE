@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { EMPTY } from 'rxjs';
 
@@ -29,6 +29,7 @@ import {
   GenericConfirmModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -103,6 +104,8 @@ import { readChallengeFromState } from '../../utils/challenge-navigation.util';
   standalone: true,
   imports: [
     GenericButtonStyle,
+    ErrorStateComponent,
+    RouterLink,
     ChallengeDefinitionCardComponent,
     ChallengeRulesCardComponent,
     CdkScrollable,

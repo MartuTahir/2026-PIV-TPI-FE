@@ -1615,7 +1615,7 @@ describe('ChallengeContentPageComponent', () => {
     });
   });
 
-  it('shows a friendly message naming the missing pieces when the content is incomplete', () => {
+  it('explains an incomplete content without parsing the free text of the backend', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
@@ -1638,7 +1638,8 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
 
     expect(fixture.componentInstance.contentError()).toContain('aún no está completo');
-    expect(fixture.componentInstance.contentError()).toContain('tests privados obligatorios');
+    // The pieces come from the structured status, never from the English `detail`.
+    expect(fixture.componentInstance.contentError()).not.toContain('hidden/');
   });
 
   it('shows a generic incomplete message when the 400 carries no type', () => {
@@ -1933,7 +1934,7 @@ describe('ChallengeContentPageComponent', () => {
       fixture.detectChanges();
 
       expect(nativeText()).toContain('No pudimos crear el repositorio');
-      expect(nativeText()).toContain('GIT_UNAVAILABLE');
+      expect(nativeText()).not.toContain('GIT_UNAVAILABLE');
       const retry = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
       ).find(button => button.textContent?.trim() === 'Reintentar');

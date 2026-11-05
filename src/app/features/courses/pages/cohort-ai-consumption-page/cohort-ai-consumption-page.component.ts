@@ -22,7 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import { errorStatus } from '../../data-access/http-error.utils';
+import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { domainLabel } from '../../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
@@ -191,7 +191,9 @@ export class CohortAiConsumptionPageComponent {
   isDenied(error: unknown): boolean {
     return errorStatus(error) === 403;
   }
+  /** A refusal reads as such; any other failure keeps its agreed text (a 404 is not an outage). */
   describeError(error: unknown): string {
-    return this.t(this.isDenied(error) ? 'denied' : 'unavailable');
+    if (this.isDenied(error)) return this.t('denied');
+    return userErrorMessage(error, this.i18n, this.t('unavailable'));
   }
 }

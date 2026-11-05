@@ -346,6 +346,9 @@ export class StaffStudentProgressPageComponent {
     if (history === 'error' || settings === 'error') {
       return 'error';
     }
+    if (history === 'forbidden' || settings === 'forbidden') {
+      return 'forbidden';
+    }
     if (history === 'loading' || settings === 'loading') {
       return 'loading';
     }

@@ -47,6 +47,8 @@ export class CohortContextFacade {
 
   /** Error message if cohort retrieval fails. */
   readonly error = signal<string | null>(null);
+  /** HTTP status of the failed cohort read (0 without a response), so guards tell a refusal apart. */
+  readonly errorStatus = signal<number | null>(null);
 
   /** Whether a code regeneration request is in flight. */
   readonly isRegeneratingCode = signal<boolean>(false);
@@ -182,6 +184,7 @@ export class CohortContextFacade {
     this.inFlightCohortId = cohortId;
     this.isLoading.set(true);
     this.error.set(null);
+    this.errorStatus.set(null);
 
     this.loadSubscription = this.coursesService
       .getCohortByIdProgressively(cohortId, { quiet: true })
@@ -191,6 +194,7 @@ export class CohortContextFacade {
           this.isLoading.set(false);
         }),
         catchError((err: unknown) => {
+          this.errorStatus.set(errorStatus(err));
           this.error.set(this.loadErrorMessage(err));
           return of(null);
         }),

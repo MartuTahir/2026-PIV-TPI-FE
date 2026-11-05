@@ -17,17 +17,19 @@ import { ACCESS_DENIED_PATH } from './cohort-membership.guard';
 describe('cohortAiEnabledGuard', () => {
   const cohort = signal<{ id: string; aiEnabled?: boolean } | null>(null);
   const error = signal<string | null>(null);
+  const errorStatus = signal<number | null>(null);
   const loadCohort = vi.fn();
   let router: Router;
 
   beforeEach(() => {
     cohort.set(null);
     error.set(null);
+    errorStatus.set(null);
     loadCohort.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: CohortContextFacade, useValue: { cohort, error, loadCohort } },
+        { provide: CohortContextFacade, useValue: { cohort, error, errorStatus, loadCohort } },
       ],
     });
     router = TestBed.inject(Router);
@@ -82,13 +84,25 @@ describe('cohortAiEnabledGuard', () => {
     },
   );
 
-  it('returns an access-denied route when loading fails rather than leaving an empty view', async () => {
+  it('returns an access-denied route when the cohort read is refused', async () => {
     const result = run();
     if (!isObservable(result)) throw new Error('Guard must await the cohort request');
     const promise = firstValueFrom(result);
-    error.set('unavailable');
+    errorStatus.set(403);
+    error.set('forbidden');
     TestBed.tick();
     const resolved: GuardResult = await promise;
     expect(resolved).toEqual(router.parseUrl(ACCESS_DENIED_PATH));
+  });
+
+  it('lets the page in when the read failed for another reason, so it shows that failure', async () => {
+    const result = run();
+    if (!isObservable(result)) throw new Error('Guard must await the cohort request');
+    const promise = firstValueFrom(result);
+    errorStatus.set(503);
+    error.set('unavailable');
+    TestBed.tick();
+    const resolved: GuardResult = await promise;
+    expect(resolved).toBe(true);
   });
 });

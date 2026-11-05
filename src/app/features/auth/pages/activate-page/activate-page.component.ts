@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
@@ -29,6 +29,11 @@ export class ActivatePageComponent {
   /** i18n key of the error shown, so it follows the language if it changes. */
   protected readonly errorKey = signal<string>(
     this.token ? 'auth.activate.errors.failed' : 'auth.activate.errors.noToken',
+  );
+
+  /** A failure that is not about the link (network, server) can be retried with the same token. */
+  protected readonly canRetry = computed(
+    () => !!this.token && this.errorKey() === 'auth.activate.errors.failed',
   );
 
   // Deliberately NOT triggered from ngOnInit: mail scanners (Safe Links,

@@ -45,9 +45,9 @@ describe('contributionErrorMessage', () => {
     );
   });
 
-  it('falls back to the backend detail for other errors', () => {
+  it('falls back to the generic text, never the backend detail, for other errors', () => {
     expect(contributionErrorMessage(i18n, problem(403, 'student-not-enrolled'))).toBe(
-      'Detalle técnico',
+      'marketplace.goals.student.contribute.errors.generic',
     );
   });
 });
