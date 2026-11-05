@@ -48,8 +48,7 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
-import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
-import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
+import { VirtualPeerReviewAttemptComponent } from '../../../virtual-peer-review/pages/virtual-peer-review-attempt/virtual-peer-review-attempt.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -93,6 +92,7 @@ const problemSlug = (error: unknown): string | undefined =>
     GenericPageLoading,
     InlineAttemptWorkbenchComponent,
     SqlAttemptComponent,
+    VirtualPeerReviewAttemptComponent,
     TPipe,
     AttemptItemsComponent,
   ],
@@ -124,18 +124,10 @@ const problemSlug = (error: unknown): string | undefined =>
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (
-      launchJourney() ||
-      attemptMissing() ||
-      notInline() ||
-      (attemptDetail() && !inlineMode() && !modeUnknown())
-    ) {
-      <app-attempt-entry
-        [attemptId]="realAttemptId()"
-        [attemptResource]="attemptResource"
-        [starting]="starting()"
-        [keepLaunch]="launchJourney()"
-      />
+    } @else if (isVirtualPeerReview()) {
+      <app-virtual-peer-review-attempt [attemptId]="attemptId()!" />
+    } @else if (notInline() || (attemptDetail() && !inlineMode())) {
+      <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
@@ -280,22 +272,20 @@ export class PracticalAttemptPageComponent {
     return value?.id === this.attemptId() ? value : undefined;
   });
 
+  readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.attemptDetail()?.practicalChallengeId,
+  );
+
   /** Whether the attempt is solved in the browser. */
   readonly inlineMode = computed(
     () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
   );
 
-  /**
-   * Whether the attempt detail does not say how it is solved: practical does not send
-   * `resolution_mode` yet. Then the inline endpoint decides, as before the field existed: it
-   * answers the inline attempt, or `409 not-inline-attempt` for one solved in the desktop app.
-   */
-  readonly modeUnknown = computed(() => {
-    const detail = this.attemptDetail();
-    return !!detail && detail.resolutionMode == null;
-  });
+  readonly isVirtualPeerReview = computed(
+    () => this.challengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
 
-  /** The inline attempt, read when the attempt says it is solved here or does not say how. */
+  /** The inline attempt, read only once the attempt says it is solved here. */
   readonly viewResource = this.api.viewResource(() =>
     this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
   );
