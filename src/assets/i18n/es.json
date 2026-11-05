@@ -36015,6 +36015,7 @@
       "label": "Nombre de la rúbrica",
       "placeholder": "Por ejemplo: Entrega TP3 · Pilas y colas",
       "hint": "Escribilo y confirmalo con el tilde o con Enter.",
+      "countLabel": "Caracteres usados:",
       "confirm": "Confirmar el nombre",
       "edit": "Editar el nombre",
       "nextVersion": "pasa a v{{ version }}",

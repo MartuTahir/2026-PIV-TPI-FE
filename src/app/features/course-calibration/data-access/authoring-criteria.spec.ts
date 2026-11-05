@@ -141,7 +141,8 @@ describe('rubric name', () => {
   it('needs a name not used by another rubric of the course', () => {
     expect(rubricNameProblem('  ', [])).toBe('empty');
     expect(rubricNameProblem('Entrega TP1', ['entrega tp1'])).toBe('taken');
-    expect(rubricNameProblem('x'.repeat(161), [])).toBe('tooLong');
+    expect(rubricNameProblem('x'.repeat(31), [])).toBe('tooLong');
+    expect(rubricNameProblem('x'.repeat(30), [])).toBeNull();
     expect(rubricNameProblem('Entrega TP2', ['Entrega TP1'])).toBeNull();
   });
 });

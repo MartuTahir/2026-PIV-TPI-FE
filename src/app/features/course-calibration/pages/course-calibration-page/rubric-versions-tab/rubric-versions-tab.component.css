@@ -45,3 +45,23 @@
   align-items: center;
   gap: var(--space-2, 0.5rem);
 }
+
+.count {
+  justify-self: end;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.count.full {
+  font-weight: 600;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
