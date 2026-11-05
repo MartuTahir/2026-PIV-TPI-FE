@@ -6,6 +6,7 @@
   [destructive]="!usages().length"
   [closeOnConfirm]="false"
   [confirmDisabled]="!usages().length && busy()"
+  [cancelDisabled]="!usages().length && busy()"
   [title]="'admin.llm.providers.remove.title' | t: { name: name() }"
   [confirmLabel]="confirmLabelKey() | t"
   [cancelLabel]="'admin.llm.common.cancel' | t"

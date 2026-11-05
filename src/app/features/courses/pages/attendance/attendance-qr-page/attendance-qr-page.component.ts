@@ -378,6 +378,7 @@ interface PollKey {
       [open]="leaving()"
       [closeOnConfirm]="false"
       [confirmDisabled]="isChangingStatus()"
+      [cancelDisabled]="isChangingStatus()"
       [title]="'courses.attendance.qr.leave.title' | t"
       [message]="'courses.attendance.qr.leave.body' | t"
       [confirmLabel]="'courses.attendance.qr.leave.confirm' | t"
