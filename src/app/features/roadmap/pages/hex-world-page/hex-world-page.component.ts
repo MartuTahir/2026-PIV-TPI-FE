@@ -1451,8 +1451,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // The route's node query parameter is also restored on F5. Wait until its current unlock
       // state is known before asking the 3D world to walk there; otherwise the initial, incomplete
       // progress snapshot can report a false fog block for content the student already read.
-      const nodeIsOpen = node ? this.isOpenNode(node) : false;
-      if (this.loading() || (node && !nodeIsOpen)) return;
+      const progressIsReady =
+        this.store.roadmapStatus() === 'ready' && this.store.progress() !== null;
+      if (this.loading() || (node && !progressIsReady)) return;
       untracked(() => {
         this.world3d.setSelectedNode(node ?? null);
         if (node) this.goToNode(node);
