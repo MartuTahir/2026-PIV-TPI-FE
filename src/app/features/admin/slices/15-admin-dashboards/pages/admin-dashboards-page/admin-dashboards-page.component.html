@@ -289,7 +289,8 @@
           @if (userSignupChartPoints().length > 0) {
             <generic-card class="chart-card" fill stack>
               <app-dashboard-accessible-chart
-                chartType="donut"
+                chartType="line"
+                [showValues]="true"
                 [heading]="'admin.dashboards.users.signupsChart' | t"
                 [caption]="'admin.dashboards.users.caption' | t"
                 [chartData]="userSignupChartPoints()"

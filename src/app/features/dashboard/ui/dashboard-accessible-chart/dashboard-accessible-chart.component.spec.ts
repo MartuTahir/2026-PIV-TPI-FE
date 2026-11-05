@@ -233,6 +233,64 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(root().querySelector('.dashboard-horizontal-chart')).toBeNull();
       expect(root().querySelector('generic-table')).not.toBeNull();
     });
+
+    it.each(['donut', 'bar', 'bar-horizontal'])(
+      'does not offer the line view when the chart starts as %s and allowLine is off',
+      chartType => {
+        // GIVEN data that is not a time series, in a chart that does not start as a line
+        // WHEN the component is rendered without allowLine
+        render({ chartType });
+
+        // THEN the selector has no line option: a line would join unordered categories
+        expect(segmentedButtons().map(b => b.textContent?.trim())).toEqual([
+          'Torta',
+          'Barras',
+          'Horizontal',
+          'Tabla accesible',
+        ]);
+      },
+    );
+
+    it.each(['donut', 'bar', 'bar-horizontal'])(
+      'offers the line view first and draws it when allowLine is on and the chart starts as %s',
+      chartType => {
+        // GIVEN a time series that starts in a non-line view
+        render({ chartType, allowLine: true });
+
+        // THEN the line option is offered ahead of the other views, and is not the active one
+        expect(segmentedButtons()[0].textContent?.trim()).toBe('Línea');
+        expect(segmentedButtons()[0].getAttribute('aria-pressed')).toBe('false');
+
+        // WHEN the line view is picked
+        findButton(l => l === 'Línea').click();
+        fixture.detectChanges();
+
+        // THEN the kit draws a line chart with the same data
+        const chart = fixture.debugElement.query(By.directive(GenericChart))
+          .componentInstance as GenericChart;
+        expect(chart.type()).toBe('line');
+        expect(chart.data()).toEqual(POINTS);
+      },
+    );
+  });
+
+  describe('value labels', () => {
+    const kitChart = (): GenericChart =>
+      fixture.debugElement.query(By.directive(GenericChart)).componentInstance as GenericChart;
+
+    it('keeps the kit defaults, so charts that do not ask for them do not change', () => {
+      render();
+
+      expect(kitChart().showValues()).toBe('auto');
+      expect(kitChart().valueAxis()).toBe(false);
+    });
+
+    it('passes showValues and valueAxis to the kit chart', () => {
+      render({ showValues: true, valueAxis: true });
+
+      expect(kitChart().showValues()).toBe(true);
+      expect(kitChart().valueAxis()).toBe(true);
+    });
   });
 
   describe('accessible table view', () => {

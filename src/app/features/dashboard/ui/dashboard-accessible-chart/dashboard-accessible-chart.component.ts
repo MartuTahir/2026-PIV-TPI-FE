@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -58,6 +59,13 @@ export class DashboardAccessibleChartComponent {
   /** Chart type drawn by the kit as initial default. */
   readonly chartType = input.required<'bar' | 'line' | 'donut' | 'bar-horizontal'>();
 
+  /**
+   * Offers the Line view in the selector. Turn it on only when the points are a time series: a line
+   * joins its points, so it misleads on unordered categories such as statuses or roles. A chart
+   * that starts as `line` always has it.
+   */
+  readonly allowLine = input(false, { transform: booleanAttribute });
+
   /** Accessible name of the chart and of its table: what the data is and for which period. */
   readonly caption = input.required<string>();
 
@@ -69,6 +77,15 @@ export class DashboardAccessibleChartComponent {
 
   /** Level of the heading, so it fits the outline of the page. */
   readonly headingLevel = input<1 | 2 | 3>(3);
+
+  /**
+   * Draws the value above each point, so the chart can keep short category labels. Same default as
+   * the kit chart: shown only when they do not overlap.
+   */
+  readonly showValues = input<boolean | 'auto'>('auto');
+
+  /** Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart. */
+  readonly valueAxis = input(false, { transform: booleanAttribute });
 
   /** Formats the values of the chart and of the default table. */
   readonly valueFormat = input<((value: number) => string) | null>(null);
@@ -105,22 +122,16 @@ export class DashboardAccessibleChartComponent {
 
   protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    const isLine = this.chartType() === 'line';
-    const chartOptions: GenericSegmentedOption[] = isLine
-      ? [
-          { value: 'line', label: this.i18n.t('dashboards.common.views.line') },
-          { value: 'donut', label: this.i18n.t('dashboards.common.views.donut') },
-          { value: 'bar', label: this.i18n.t('dashboards.common.views.barVertical') },
-          { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
-        ]
-      : [
-          { value: 'donut', label: this.i18n.t('dashboards.common.views.donut') },
-          { value: 'bar', label: this.i18n.t('dashboards.common.views.barVertical') },
-          { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
-        ];
+    const lineOption: GenericSegmentedOption[] =
+      this.allowLine() || this.chartType() === 'line'
+        ? [{ value: 'line', label: this.i18n.t('dashboards.common.views.line') }]
+        : [];
 
     return [
-      ...chartOptions,
+      ...lineOption,
+      { value: 'donut', label: this.i18n.t('dashboards.common.views.donut') },
+      { value: 'bar', label: this.i18n.t('dashboards.common.views.barVertical') },
+      { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
       { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
     ];
   });

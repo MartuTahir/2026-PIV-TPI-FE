@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
-  GenericChart,
   GenericSectionCard,
   GenericStat,
   GenericCallout,
@@ -12,6 +11,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CreditTokenUsageComponent } from '../../../../shared/ai-credits/ui/credit-token-usage/credit-token-usage.component';
+import { DashboardAccessibleChartComponent } from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { courseCreditDomain, courseCreditCost } from '../../data-access/course-ai-credit-context';
 import type {
   CourseCreditGroup,
@@ -22,7 +22,7 @@ import type {
   selector: 'app-course-credit-physical',
   imports: [
     TPipe,
-    GenericChart,
+    DashboardAccessibleChartComponent,
     GenericSectionCard,
     GenericStat,
     GenericCallout,

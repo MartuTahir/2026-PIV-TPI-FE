@@ -15181,8 +15181,7 @@
         "activityWindowChart": "User Activity Window (24h / 7d / 30d)",
         "active24hLabel": "Last 24 hours",
         "active7dLabel": "Last 7 days",
-        "active30dLabel": "Last 30 days",
-        "registeredUsersUnit": "registered users"
+        "active30dLabel": "Last 30 days"
       },
       "accounting": {
         "title": "Economy Metrics",
