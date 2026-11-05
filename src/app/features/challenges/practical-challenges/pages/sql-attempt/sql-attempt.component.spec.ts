@@ -417,6 +417,48 @@ describe('SqlAttemptComponent', () => {
     expect(textOf(fixture)).toContain('Consulta guardada.');
   });
 
+  it('saves the pending script before letting the student leave', async () => {
+    await load();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const leave = vi.fn();
+
+    editor().value.set('SELECT 2');
+    fixture.detectChanges();
+    fixture.componentInstance.saveThen(leave);
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.body).toEqual({ revision: 1, sql: 'SELECT 2' });
+    expect(leave).not.toHaveBeenCalled();
+    save.flush({ revision: 2, saved_at: '2026-10-22T10:01:00Z' });
+
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the student on the attempt when the pending script cannot be saved', async () => {
+    await load();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const leave = vi.fn();
+
+    editor().value.set('SELECT 2');
+    fixture.detectChanges();
+    fixture.componentInstance.saveThen(leave);
+    http
+      .expectOne(`${BASE}/answer`)
+      .flush(problem('server-error', 500), { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('leaves at once when there is nothing left to save', async () => {
+    await load();
+    const leave = vi.fn();
+
+    fixture.componentInstance.saveThen(leave);
+
+    expect(leave).toHaveBeenCalledOnce();
+    http.expectNone(`${BASE}/answer`);
+  });
+
   it('reports a save made from another tab and locks the editor', async () => {
     await load();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

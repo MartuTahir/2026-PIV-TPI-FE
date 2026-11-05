@@ -32858,7 +32858,9 @@
     "close": "Esc ✕"
   },
   "practicalAttempt": {
-    "routeTitle": "Desafio prático"
+    "routeTitle": "Desafio prático",
+    "backToRoadmap": "Voltar ao roteiro",
+    "backToCourse": "Voltar ao curso"
   },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",

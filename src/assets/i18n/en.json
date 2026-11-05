@@ -32721,7 +32721,9 @@
     "close": "Esc ✕"
   },
   "practicalAttempt": {
-    "routeTitle": "Practical challenge"
+    "routeTitle": "Practical challenge",
+    "backToRoadmap": "Back to roadmap",
+    "backToCourse": "Back to course"
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",

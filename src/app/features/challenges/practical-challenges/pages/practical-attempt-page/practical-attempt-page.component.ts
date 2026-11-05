@@ -44,7 +44,11 @@ import {
   ChallengeType,
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
-import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
+import {
+  AttemptReturnLink,
+  attemptReturnLink,
+  goToReturnLink,
+} from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
@@ -146,6 +150,15 @@ const activationRetryMs = (error: unknown): number => {
       "
     />
     <tpi-grade-review-notice [attemptId]="realAttemptId()" />
+    <!-- While the attempt is being solved, the way back to the roadmap it was opened from. A graded
+       inline attempt offers it in its own actions instead. -->
+    @if (showBackToRoadmap()) {
+      <div class="back-bar">
+        <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+          {{ backToOriginKey() | t }}
+        </generic-button>
+      </div>
+    }
     <!-- With which equipped items the student entered, and once graded which were spent. -->
     @if (realAttemptId(); as id) {
       <app-attempt-items
@@ -510,7 +523,7 @@ export class PracticalAttemptPageComponent {
   });
 
   /** The SQL attempt, which reads its own result: the page leaves it to it. */
-  private readonly sqlAttempt = viewChild<Pick<SqlAttemptComponent, 'result'>>('sql');
+  private readonly sqlAttempt = viewChild<Pick<SqlAttemptComponent, 'result' | 'saveThen'>>('sql');
 
   /** Whether the attempt has its grade, read by the page or, for an SQL attempt, by its screen. */
   readonly settled = computed(
@@ -549,6 +562,8 @@ export class PracticalAttemptPageComponent {
   private saveInFlight = false;
   private dirtyDuringSave = false;
   private afterSave: (() => void) | undefined;
+  /** Leaving for the roadmap, once the pending autosave lands; a failed save keeps the student here. */
+  private leaveAfterSave: (() => void) | undefined;
 
   private attemptRequests = new Subscription();
 
@@ -632,6 +647,40 @@ export class PracticalAttemptPageComponent {
    */
   get backLink(): UrlTree | readonly string[] {
     return this.returnLink?.target ?? ['/courses'];
+  }
+
+  /**
+   * Whether the page offers the way back to its origin: while an inline attempt is solved (once
+   * graded, its workbench offers it) and on an SQL attempt, whose screen has no way out of its own.
+   */
+  protected showBackToRoadmap(): boolean {
+    if (!this.returnLink) return false;
+    if (this.isSql()) return true;
+    return !!this.view() && !this.frozen();
+  }
+
+  /** Label of the way back: the world of the roadmap, or the course page that listed the attempt. */
+  protected backToOriginKey(): string {
+    return this.returnLink?.kind === 'course'
+      ? 'practicalAttempt.backToCourse'
+      : 'practicalAttempt.backToRoadmap';
+  }
+
+  /** Goes back to where the attempt was opened from, after saving what is still pending. */
+  backToRoadmap(): void {
+    const target = this.returnLink?.target;
+    if (!target) return;
+    const go = (): void => goToReturnLink(this.router, target);
+    const sql = this.sqlAttempt();
+    if (this.isSql() && sql) {
+      sql.saveThen(go);
+    } else if (this.saveTimer !== undefined || this.saveInFlight) {
+      // Leaving drops the debounced autosave, so the last edits are saved first.
+      this.leaveAfterSave = go;
+      this.flushSave();
+    } else {
+      go();
+    }
   }
 
   /** Course the attempt was opened from, when the entry point provided it. */
@@ -746,6 +795,9 @@ export class PracticalAttemptPageComponent {
           const next = this.afterSave;
           this.afterSave = undefined;
           next?.();
+          const leave = this.leaveAfterSave;
+          this.leaveAfterSave = undefined;
+          leave?.();
         },
         error: (error: unknown) => {
           if (id !== this.attemptId()) return;
@@ -759,6 +811,10 @@ export class PracticalAttemptPageComponent {
                 ? 'closed'
                 : 'error',
           );
+          const leave = this.leaveAfterSave;
+          this.leaveAfterSave = undefined;
+          // A closed attempt has nothing left to save; any other failure keeps the student here.
+          if (leave && this.saveState() === 'closed') leave();
           const next = this.afterSave;
           this.afterSave = undefined;
           if (next && this.saveState() === 'closed') {

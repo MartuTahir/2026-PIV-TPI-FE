@@ -376,6 +376,8 @@ export class SqlAttemptComponent {
   private saveInFlight = false;
   private dirtyDuringSave = false;
   private afterSave: (() => void) | undefined;
+  /** Leaving the attempt, once the pending autosave lands; a failed save keeps the student here. */
+  private leaveAfterSave: (() => void) | undefined;
   private cooldownTimer: ReturnType<typeof setInterval> | undefined;
   private requests = new Subscription();
 
@@ -573,6 +575,20 @@ export class SqlAttemptComponent {
     }
   }
 
+  /**
+   * Runs `leave` once the script is saved: leaving drops the debounced autosave, so the page asks
+   * this first. A failed save keeps the student here, where the save status says so.
+   * @param leave what leaving the attempt does
+   */
+  saveThen(leave: () => void): void {
+    if (!this.needsSave()) {
+      leave();
+      return;
+    }
+    this.leaveAfterSave = leave;
+    this.flushSave();
+  }
+
   onTimeUp(): void {
     // Let the server deadline decide whether the last debounced edit is accepted.
     if (this.saveTimer !== undefined) this.flushSave();
@@ -658,6 +674,9 @@ export class SqlAttemptComponent {
             const next = this.afterSave;
             this.afterSave = undefined;
             next?.();
+            const leave = this.leaveAfterSave;
+            this.leaveAfterSave = undefined;
+            leave?.();
           },
           error: (error: unknown) => this.onSaveFailure(id, toSqlFailure(error)),
         }),
@@ -671,6 +690,10 @@ export class SqlAttemptComponent {
     this.saveState.set(
       failure.kind === 'stale' ? 'conflict' : failure.kind === 'closed' ? 'closed' : 'error',
     );
+    const leave = this.leaveAfterSave;
+    this.leaveAfterSave = undefined;
+    // A closed attempt has nothing left to save; any other failure keeps the student here.
+    if (leave && this.saveState() === 'closed') leave();
     const next = this.afterSave;
     this.afterSave = undefined;
     if (next && this.saveState() === 'closed') {
