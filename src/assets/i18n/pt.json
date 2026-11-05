@@ -31297,7 +31297,8 @@
         "drawerClose": "Fechar o painel de ordenação"
       },
       "list": {
-        "showAll": "Ver todos ({{ count }})",
+        "showMore": "Ver mais {{ count }} fóruns",
+        "showOneMore": "Ver mais 1 fórum",
         "showLess": "Ver menos"
       },
       "drawer": {

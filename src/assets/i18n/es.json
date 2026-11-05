@@ -31165,7 +31165,8 @@
         "drawerClose": "Cerrar el panel para ordenar foros"
       },
       "list": {
-        "showAll": "Ver todos ({{ count }})",
+        "showMore": "Ver {{ count }} foros más",
+        "showOneMore": "Ver 1 foro más",
         "showLess": "Ver menos"
       },
       "drawer": {

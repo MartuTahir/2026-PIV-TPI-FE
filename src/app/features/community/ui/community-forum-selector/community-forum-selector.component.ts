@@ -116,6 +116,11 @@ export class CommunityForumSelectorComponent {
     return selected ? [...head, selected] : head;
   });
 
+  /** Forums the collapsed list leaves out, for the «Ver N foros más» label. */
+  protected readonly hiddenCount = computed(
+    () => this.forums().length - this.visibleForums().length,
+  );
+
   /** Menu entries and accessible name of each row, by forum id. */
   protected readonly rowMenus = computed(() => {
     this.i18n.lang();
@@ -156,6 +161,26 @@ export class CommunityForumSelectorComponent {
           if (row.classList.contains('is-selected')) button?.setAttribute('aria-current', 'page');
           else button?.removeAttribute('aria-current');
         });
+      },
+    });
+
+    // In the expanded list (which scrolls inside the card) the selected forum is brought into view
+    // when the selection changes or the list opens. Only the list scrolls, never the page.
+    afterRenderEffect({
+      write: () => {
+        this.resolvedActiveId();
+        if (!this.expanded()) return;
+        const list = this.host.nativeElement.querySelector<HTMLElement>(
+          '.forum-list.is-scrollable',
+        );
+        const row = list?.querySelector<HTMLElement>('generic-list-item.is-selected');
+        if (!list || !row) return;
+        const top = row.offsetTop;
+        const bottom = top + row.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) {
+          list.scrollTop = bottom - list.clientHeight;
+        }
       },
     });
   }

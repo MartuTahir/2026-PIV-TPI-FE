@@ -31165,7 +31165,8 @@
         "drawerClose": "Close the reorder panel"
       },
       "list": {
-        "showAll": "Show all ({{ count }})",
+        "showMore": "Show {{ count }} more forums",
+        "showOneMore": "Show 1 more forum",
         "showLess": "Show less"
       },
       "drawer": {

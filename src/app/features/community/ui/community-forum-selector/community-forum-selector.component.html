@@ -32,7 +32,13 @@
     </div>
   </div>
   @if (forums().length > 0) {
-    <div class="forum-list" role="list" [id]="listId" [class.has-menus]="manageable()">
+    <div
+      class="forum-list"
+      role="list"
+      [id]="listId"
+      [class.has-menus]="manageable()"
+      [class.is-scrollable]="expanded()"
+    >
       @for (forum of visibleForums(); track forum.id) {
         <!-- ui-kit#221: GenericListItem has no current state; own style + aria-current (see TS). -->
         <generic-list-item
@@ -63,17 +69,22 @@
       <button
         genericButton
         class="show-all"
+        [class.is-expanded]="expanded()"
         type="button"
-        variant="link"
+        variant="ghost"
         size="sm"
         [attr.aria-expanded]="expanded()"
         [attr.aria-controls]="listId"
         (click)="toggleExpanded()"
       >
-        {{
-          (expanded() ? 'community.forums.list.showLess' : 'community.forums.list.showAll')
-            | t: { count: forums().length }
-        }}
+        @if (expanded()) {
+          {{ 'community.forums.list.showLess' | t }}
+        } @else if (hiddenCount() === 1) {
+          {{ 'community.forums.list.showOneMore' | t }}
+        } @else {
+          {{ 'community.forums.list.showMore' | t: { count: hiddenCount() } }}
+        }
+        <generic-icon name="chevron" [size]="14" aria-hidden="true" />
       </button>
     }
   }

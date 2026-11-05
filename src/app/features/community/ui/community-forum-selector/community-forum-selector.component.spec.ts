@@ -63,7 +63,8 @@ describe('CommunityForumSelectorComponent', () => {
     'community.forums.actions.archive': 'Archivar',
     'community.forums.actions.restore': 'Restaurar',
     'community.forums.actions.delete': 'Eliminar',
-    'community.forums.list.showAll': 'Ver todos ({{ count }})',
+    'community.forums.list.showMore': 'Ver {{ count }} foros más',
+    'community.forums.list.showOneMore': 'Ver 1 foro más',
     'community.forums.list.showLess': 'Ver menos',
     'community.forums.reorder.start': 'Ordenar foros',
   };
@@ -414,11 +415,11 @@ describe('CommunityForumSelectorComponent', () => {
       expect(showAll()).toBeNull();
     });
 
-    it('shows the first 8 and «Ver todos (N)» with more than 8', () => {
+    it('shows the first 8 and «Ver N foros más» with more than 8', () => {
       setForums(forumList(11));
 
       expect(titles()).toEqual(forumList(8).map(forum => forum.title));
-      expect(showAll()?.textContent?.trim()).toBe('Ver todos (11)');
+      expect(showAll()?.textContent?.trim()).toBe('Ver 3 foros más');
       expect(showAll()?.getAttribute('aria-expanded')).toBe('false');
       expect(showAll()?.getAttribute('aria-controls')).toBe(
         root().querySelector('[role="list"]')?.id,
@@ -437,7 +438,7 @@ describe('CommunityForumSelectorComponent', () => {
       showAll()?.click();
       fixture.detectChanges();
       expect(items()).toHaveLength(8);
-      expect(showAll()?.textContent?.trim()).toBe('Ver todos (11)');
+      expect(showAll()?.textContent?.trim()).toBe('Ver 3 foros más');
     });
 
     it('lists the selected forum after the first 8 when it is further down', () => {
@@ -448,6 +449,33 @@ describe('CommunityForumSelectorComponent', () => {
       expect(titles()).toEqual([...forumList(8).map(forum => forum.title), 'Foro 10']);
       expect(items()[8].classList).toContain('is-selected');
       expect(itemButton(8)?.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('makes only the expanded list scroll inside the card', () => {
+      setForums(forumList(11));
+      const list = (): Element | null => root().querySelector('[role="list"]');
+
+      expect(list()?.classList).not.toContain('is-scrollable');
+      showAll()?.click();
+      fixture.detectChanges();
+      expect(list()?.classList).toContain('is-scrollable');
+      showAll()?.click();
+      fixture.detectChanges();
+      expect(list()?.classList).not.toContain('is-scrollable');
+    });
+
+    it('uses the singular when one forum is left out', () => {
+      setForums(forumList(9));
+
+      expect(showAll()?.textContent?.trim()).toBe('Ver 1 foro más');
+    });
+
+    it('does not count the selected forum shown after the first 8 as hidden', () => {
+      setForums(forumList(11));
+      fixture.componentRef.setInput('selectedForumId', 'g-10');
+      fixture.detectChanges();
+
+      expect(showAll()?.textContent?.trim()).toBe('Ver 2 foros más');
     });
 
     it('adds nothing extra when the selected forum is already among the first 8', () => {
