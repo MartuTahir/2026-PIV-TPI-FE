@@ -6,6 +6,7 @@
         <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
         <app-help-hint [topic]="help.satisfactionKpis" />
       </div>
+      <generic-subtitle>{{ 'admin.kpiDashboard.subtitle' | t }}</generic-subtitle>
     </div>
   </header>
 
@@ -211,6 +212,10 @@
                 [height]="chartHeight"
               />
             </div>
+          }
+
+          @if (commentsCohortId(); as cohortId) {
+            <app-survey-comments-block [cohortId]="cohortId" />
           }
         }
       } @else {

@@ -149,46 +149,7 @@ const PAGE_SIZE = 20;
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .quizzes-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
-        min-width: 0;
-      }
-
-      .quizzes-table-container {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
-        align-content: start;
-        min-width: 0;
-      }
-
-      .quizzes-header {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-4);
-        align-items: center;
-        justify-content: space-between;
-        min-width: 0;
-      }
-
-      generic-card,
-      generic-table,
-      .pager {
-        display: block;
-        min-width: 0;
-        max-width: 100%;
-      }
-    `,
-  ],
+  styleUrls: ['./my-quizzes-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyQuizzesPageComponent {

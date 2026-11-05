@@ -66,7 +66,8 @@ describe('AttentionQueueComponent', () => {
 
     const more = host.querySelector<HTMLAnchorElement>('a.more');
     expect(more?.textContent?.trim()).toBe('Ver 3 más');
-    expect(more?.getAttribute('href')).toBe('/admin/alerts');
+    // The list of alerts, not the thresholds tab the alerts screen opens on.
+    expect(more?.getAttribute('href')).toBe('/admin/alerts?tab=alerts');
   });
 
   it('does not offer more when everything fit', () => {

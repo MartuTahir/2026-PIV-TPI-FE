@@ -23,6 +23,7 @@ import {
   GenericSelectOption,
   GenericSpinner,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -190,6 +191,7 @@ function incompleteReason(
   selector: 'app-ai-consumption-timeseries-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     ConsumptionPageHeadComponent,
     AnnouncePaginationDirective,
     ConsumptionStateComponent,

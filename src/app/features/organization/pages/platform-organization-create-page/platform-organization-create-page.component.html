@@ -57,6 +57,18 @@
               [steps]="['organization.platform.initialAdminEmailHint' | t]"
             />
           </div>
+          <div class="switch-row">
+            <generic-switch
+              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [checked]="gitLinkRequired()"
+              [disabled]="loading()"
+              (checkedChange)="updateGitLinkRequired($event)"
+            />
+            <app-help-hint
+              [title]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [steps]="['admin.settings.fields.gitLinkRequired.hint' | t]"
+            />
+          </div>
         </section>
       </generic-card>
 
@@ -92,6 +104,23 @@
             (fileSelected)="selectLogo($event)"
             (removed)="removeLogo()"
           />
+        </section>
+      </generic-card>
+
+      <generic-card class="wide" [fill]="true">
+        <section class="card-body" aria-labelledby="color-title">
+          <h2 id="color-title">{{ 'organization.platform.brand.colorTitle' | t }}</h2>
+          <app-accent-picker
+            [value]="primaryColor()"
+            [showSave]="false"
+            (keydown.enter)="keepEnterInPicker($event)"
+            (previewColor)="pickPrimaryColor($event)"
+            (saveColor)="pickPrimaryColor($event)"
+            (resetColor)="removePrimaryColor()"
+          />
+          @if (primaryColorErrorText(); as error) {
+            <p class="color-error" role="alert">{{ error | t }}</p>
+          }
         </section>
       </generic-card>
 

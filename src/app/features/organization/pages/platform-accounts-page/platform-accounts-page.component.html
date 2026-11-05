@@ -158,10 +158,19 @@
     <generic-drawer
       [open]="true"
       (openChange)="closeInvite($event)"
-      [title]="'organization.platformAccounts.inviteTitle' | t"
-      [subtitle]="'organization.platformAccounts.inviteDescription' | t"
+      [ariaLabel]="'organization.platformAccounts.inviteTitle' | t"
       [closeLabel]="'common.actions.close' | t"
     >
+      <div class="invite-head">
+        <h2 class="invite-title">{{ 'organization.platformAccounts.inviteTitle' | t }}</h2>
+        <app-help-hint
+          class="hint"
+          appHelpHintBesideTitle="h2"
+          placement="bottom"
+          [title]="'organization.platformAccounts.inviteTitle' | t"
+          [steps]="['organization.platformAccounts.inviteDescription' | t]"
+        />
+      </div>
       <form id="invite-account-form" class="form" (submit)="invite($event)">
         <generic-input
           name="email"
@@ -192,6 +201,19 @@
               (valueChange)="selectedPackId.set($event ?? null)"
               [required]="true"
             />
+            @for (pack of invitePacks(); track pack.id; let i = $index) {
+              @if (packDescription(pack)) {
+                <app-help-hint
+                  class="hint"
+                  placement="bottom"
+                  [appHelpHintBesideTitle]="
+                    'label.tpi-radio:nth-of-type(' + (i + 1) + ') .tpi-check-text > span'
+                  "
+                  [title]="packName(pack)"
+                  [steps]="[packDescription(pack)]"
+                />
+              }
+            }
             <p class="packs-hint">{{ 'organization.platformAccounts.packsHint' | t }}</p>
             @if (selectedPack(); as pack) {
               @if (pack.permissions.length > 0) {
@@ -222,7 +244,7 @@
           {{
             (inviting()
               ? 'organization.platformAccounts.inviting'
-              : 'organization.platformAccounts.inviteAction'
+              : 'organization.platformAccounts.inviteSubmit'
             ) | t
           }}
         </generic-button>

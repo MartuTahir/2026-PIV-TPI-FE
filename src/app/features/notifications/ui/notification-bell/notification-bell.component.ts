@@ -31,7 +31,7 @@ import { scopeOrganizationPath } from '../../../../core/organization/organizatio
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
-import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { bellNotices } from '../../data-access/bell-notices';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
@@ -146,13 +146,12 @@ export class NotificationBellComponent {
   protected readonly invitationCount = computed(() => 0);
 
   /**
-   * Chat notices stay in the list only for a role that has the panel. Anyone else
-   * would have nowhere to open them.
+   * Chat messages and mentions are on the chat button, never here. Requests and invitations stay
+   * for a role that has the chat panel; anyone else would have nowhere to open them.
    */
-  protected readonly visibleNotifications = computed(() => {
-    const items = this.service.notifications();
-    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
-  });
+  protected readonly visibleNotifications = computed(() =>
+    bellNotices(this.service.notifications(), this.chatPanel.available()),
+  );
 
   /**
    * Full card of a clamped item, shown over the list while the pointer is on the item or the
@@ -269,7 +268,7 @@ export class NotificationBellComponent {
     return presentedCategory(item);
   }
 
-  /** Category name of an item, one of the six short labels. */
+  /** Category name of an item, one of the seven short labels (Mensajes included). */
   itemCategory(item: UserNotification): string | null {
     const code = presentedCategory(item);
     return code ? filterTabLabel(this.i18n, code) : null;

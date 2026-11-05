@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
@@ -27,7 +28,7 @@ describe('AdminAuditFiltersComponent query building', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditFiltersComponent);
     component = fixture.componentInstance;
@@ -128,7 +129,7 @@ describe('AdminAuditFiltersComponent query building', () => {
   it('periodSelect_changingToAPreset_clearsTheCustomDates', () => {
     // GIVEN a custom range already typed
     component.period.set('custom');
-    component.customFrom.set('2026-03-15');
+    component.customFrom.set('2026-03-10');
     component.customTo.set('2026-03-20');
 
     // WHEN the ADMIN switches to a preset
@@ -235,7 +236,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     // GIVEN a custom range that was applied
     vi.useFakeTimers();
     component.setPeriod('custom');
-    component.customFrom.set('2026-03-15');
+    component.customFrom.set('2026-03-10');
     component.customTo.set('2026-03-20');
     fixture.detectChanges();
 

@@ -12,13 +12,10 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   type GenericMenuItem,
-  GenericModal,
-  GenericSpinner,
   GenericStatusIcon,
   GenericStatusTone,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
@@ -156,7 +153,6 @@ function deleteCohortErrorKey(status: number): string {
     CohortArchiveCardComponent,
     CohortGitIntegrationComponent,
     CourseCohortFormModalComponent,
-    OverlayFocusDirective,
     RouterLink,
     CohortSettingsFormComponent,
     GenericBadge,
@@ -166,8 +162,6 @@ function deleteCohortErrorKey(status: number): string {
     GenericConfirmModal,
     GenericDropdown,
     CourseTabHeaderComponent,
-    GenericModal,
-    GenericSpinner,
     GenericStatusIcon,
     TPipe,
   ],
@@ -208,12 +202,6 @@ function deleteCohortErrorKey(status: number): string {
           <p class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</p>
         }
       </app-course-tab-header>
-
-      @if (readOnlyReason()) {
-        <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
-          <p>{{ readOnlyReason() }}</p>
-        </generic-callout>
-      }
 
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
@@ -303,13 +291,23 @@ function deleteCohortErrorKey(status: number): string {
         </app-cohort-settings-form>
       }
 
-      <generic-modal
+      <!-- Waits for the server: it stays open, and cannot be cancelled, until the activation
+           answers; the page closes it then. -->
+      <generic-confirm-modal
+        class="activation-confirmation"
         [(open)]="isConfirmationOpen"
         [title]="'courses.settings.activateModalTitle' | t"
-        [subtitle]="'courses.settings.activateModalSubtitle' | t"
-        size="md"
-        [dismissable]="!isActivating()"
-        [closeLabel]="'courses.archive.closeConfirmation' | t"
+        [message]="'courses.settings.activateModalSubtitle' | t"
+        [confirmLabel]="
+          (isActivating() ? 'courses.settings.activating' : 'courses.settings.confirmActivation')
+            | t
+        "
+        [cancelLabel]="'courses.common.cancel' | t"
+        [closeOnConfirm]="false"
+        [confirmDisabled]="confirmActivationDisabled()"
+        [cancelDisabled]="isActivating()"
+        (confirmed)="activateCohort()"
+        (cancelled)="closeConfirmation()"
       >
         <p class="activation-copy">
           {{
@@ -372,27 +370,7 @@ function deleteCohortErrorKey(status: number): string {
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
-
-        <div footer class="modal-actions">
-          <generic-button variant="ghost" [disabled]="isActivating()" (click)="closeConfirmation()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="success"
-            [disabled]="confirmActivationDisabled()"
-            (click)="activateCohort()"
-          >
-            @if (isActivating()) {
-              <span class="loading-label">
-                <generic-spinner size="sm" [label]="'courses.settings.activatingAria' | t" />
-                {{ 'courses.settings.activating' | t }}
-              </span>
-            } @else {
-              {{ 'courses.settings.confirmActivation' | t }}
-            }
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
 
       <!-- Modal de Confirmación para Dar de Baja Curso -->
       <generic-confirm-modal
@@ -625,9 +603,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (status === 'ARCHIVED') return 'courses.settings.status.ARCHIVED';
     return 'courses.settings.status.DRAFT';
   });
-  readonly statusTone = computed<'gold' | 'green' | 'neutral'>(() => {
+  readonly statusTone = computed<'gold' | 'success' | 'neutral'>(() => {
     const status = this.cohort()?.status;
-    if (status === 'ACTIVE') return 'green';
+    if (status === 'ACTIVE') return 'success';
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });

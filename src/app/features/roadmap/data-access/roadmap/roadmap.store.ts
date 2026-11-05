@@ -45,6 +45,7 @@ import {
   zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
+import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
 import {
   combinedRuleOf,
   needsRuleTree,
@@ -52,7 +53,7 @@ import {
   ruleLeaves,
   withoutElement,
 } from '../../domain/rule-tree';
-import { prerequisitesOf } from '../../domain/unlock-rules';
+import { connectionsWithoutBoundary, prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -2082,6 +2083,52 @@ export class RoadmapStore {
         }
         onError(err);
       },
+    });
+  }
+
+  /** Nodes whose saved rule requires this node, including requirements inside a group. */
+  requirersOf(nodeId: string): Activity[] {
+    return findRequirers(this.sections(), this.connections(), nodeId);
+  }
+
+  /** Removes a node from every dependent rule before making it unavailable. */
+  turnOff(
+    nodeId: string,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions & { silent?: boolean } = {},
+  ): void {
+    const requirers = this.requirersOf(nodeId);
+    const fail = (err: unknown): void => {
+      this.reload();
+      this.reportFailure(err, 'roadmapStore.turnOffFailed', options);
+      onError(err);
+    };
+    const availabilityFailed = (err: unknown): void => {
+      this.reload();
+      onError(err);
+    };
+    if (requirers.length === 0) {
+      this.updateAvailability(nodeId, false, onOk, availabilityFailed, options);
+      return;
+    }
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      fail(undefined);
+      return;
+    }
+    const connections = connectionsWithoutBoundary(this.sections(), this.connections());
+    const requests = requirers.flatMap(requirer => {
+      const rule = ruleWithoutRequirement(requirer, connections, nodeId);
+      return rule ? [this.port.updateRuleTree(courseCohortId, requirer.id, rule)] : [];
+    });
+    if (requests.length !== requirers.length) {
+      fail(undefined);
+      return;
+    }
+    forkJoin(requests).subscribe({
+      next: () => this.updateAvailability(nodeId, false, onOk, availabilityFailed, options),
+      error: fail,
     });
   }
 

@@ -1,6 +1,6 @@
 <form class="forum-form" novalidate (submit)="onSubmit($event)">
   @if (formError(); as formErrorKey) {
-    <generic-callout tone="danger">{{ formErrorKey | t }}</generic-callout>
+    <generic-callout tone="danger">{{ formErrorKey | t: formErrorParams() }}</generic-callout>
   }
 
   @if (summaryItems().length > 0) {
@@ -34,7 +34,6 @@
   <!-- ui-review: @let declaration, not visible text -->
   @let titleIssue = visibleIssues().title;
   @let descriptionIssue = visibleIssues().description;
-  @let orderIssue = visibleIssues().displayOrder;
 
   <generic-input
     #titleField
@@ -61,94 +60,6 @@
     [error]="descriptionIssue ? (descriptionIssue.key | t: descriptionIssue.params) : ''"
     (valueChange)="onDescriptionChange($event)"
   />
-
-  <div class="order-section">
-    <div class="order-row">
-      <generic-input
-        #orderField
-        name="displayOrder"
-        type="number"
-        inputmode="numeric"
-        autocomplete="off"
-        [label]="'community.forums.form.fields.displayOrder.label' | t"
-        [hint]="'community.forums.form.fields.displayOrder.hint' | t"
-        [min]="0"
-        [step]="1"
-        [disabled]="isSubmitting()"
-        [value]="orderText()"
-        [error]="orderIssue ? (orderIssue.key | t: orderIssue.params) : ''"
-        (valueChange)="onOrderChange($event)"
-      />
-      <!-- No minus icon in the kit: arrows up/down match the preview (lower number = earlier = up). -->
-      <!-- ui-review: number spinner for one field, not a multi-step wizard (generic-stepper) -->
-      <div class="stepper">
-        <button
-          genericButton
-          variant="secondary"
-          iconOnly
-          type="button"
-          [disabled]="isSubmitting()"
-          [attr.aria-label]="'community.forums.form.order.decrease' | t"
-          (click)="stepOrder(-1)"
-        >
-          <generic-icon name="arrow-up" [size]="16" />
-        </button>
-        <button
-          genericButton
-          variant="secondary"
-          iconOnly
-          type="button"
-          [disabled]="isSubmitting()"
-          [attr.aria-label]="'community.forums.form.order.increase' | t"
-          (click)="stepOrder(1)"
-        >
-          <generic-icon name="arrow-down" [size]="16" />
-        </button>
-      </div>
-    </div>
-
-    <div class="preview" role="group" [attr.aria-labelledby]="previewHeadingId">
-      <generic-title [level]="3" [attr.id]="previewHeadingId">
-        {{ 'community.forums.form.preview.title' | t }}
-      </generic-title>
-      <p class="preview-summary" role="status" aria-live="polite">
-        {{
-          'community.forums.form.preview.position'
-            | t: { position: draftPosition(), total: preview().length }
-        }}
-      </p>
-      <ol class="preview-list">
-        @if (previewWindow().before > 0) {
-          <li class="preview-gap">
-            {{ 'community.forums.form.preview.moreBefore' | t: { count: previewWindow().before } }}
-          </li>
-        }
-        @for (entry of previewWindow().entries; track entry.id ?? 'draft') {
-          <li class="preview-item" [class.draft]="entry.isDraft">
-            <span class="position">{{ entry.position }}</span>
-            <span class="name">
-              {{ entry.title || ('community.forums.form.preview.untitled' | t) }}
-            </span>
-            @if (entry.isDraft) {
-              <generic-badge tone="primary" size="sm">
-                {{ 'community.forums.form.preview.thisForum' | t }}
-              </generic-badge>
-            }
-            @if (entry.isArchived) {
-              <generic-badge tone="neutral" size="sm">
-                {{ 'community.forums.form.preview.archived' | t }}
-              </generic-badge>
-            }
-          </li>
-        }
-        @if (previewWindow().after > 0) {
-          <li class="preview-gap">
-            {{ 'community.forums.form.preview.moreAfter' | t: { count: previewWindow().after } }}
-          </li>
-        }
-      </ol>
-    </div>
-  </div>
 
   <div class="actions">
     <generic-button

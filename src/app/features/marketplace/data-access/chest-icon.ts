@@ -12,7 +12,7 @@ import { StoredItemIcon } from './item-icon';
  * Chest drawings the professor picks from. The kit draws each one as its own kind, not as a `tier`
  * of one kind, so the stored `iconShape` is the 1-based position in this list.
  */
-export const CHEST_ICON_KINDS: readonly ItemKind[] = ITEM_ICON_CHEST_KINDS;
+export const CHEST_ICON_KINDS = ITEM_ICON_CHEST_KINDS satisfies readonly ItemKind[];
 
 /** Dictionary keys of the names of the drawings, in the order of `CHEST_ICON_KINDS`. */
 export const CHEST_ICON_NAME_KEYS: readonly string[] = [

@@ -1,4 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  EnvironmentInjector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButtonStyle,
@@ -20,6 +34,10 @@ import { PostAttachment, getAttachmentDisplayName } from '../../data-access/comm
 import { AttachmentTextPreviewComponent } from '../attachment-text-preview/attachment-text-preview.component';
 import { ImageLightboxComponent, LightboxImage } from '../image-lightbox/image-lightbox.component';
 import { PdfViewerModalComponent } from '../pdf-viewer-modal/pdf-viewer-modal.component';
+
+/** Controls a keyboard user can land on after a deletion removed the control they were on. */
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Presentational component displaying the attachments of a post, from the preview URL each one
@@ -45,6 +63,17 @@ import { PdfViewerModalComponent } from '../pdf-viewer-modal/pdf-viewer-modal.co
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostAttachmentsComponent {
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly environmentInjector = inject(EnvironmentInjector);
+
+  /** Focus plan of a confirmed deletion, applied once the host drops the attachment. */
+  private pendingFocus: {
+    removedId: string;
+    neighborId: string | null;
+    fallback: HTMLElement[];
+  } | null = null;
+
   /** Attachments linked to the post. */
   readonly attachments = input<PostAttachment[]>([]);
 
@@ -196,10 +225,16 @@ export class PostAttachmentsComponent {
     this.confirmingDelete.set(true);
   }
 
+  constructor() {
+    effect(() => this.restoreFocusAfterDeletion(this.attachments()));
+    inject(DestroyRef).onDestroy(() => this.scheduleFocus());
+  }
+
   /** Confirms deletion and emits deleteRequested with the target attachment. */
   onConfirmDelete(): void {
     const attachment = this.selectedAttachmentForDelete();
     if (attachment) {
+      this.pendingFocus = this.planFocusAfterDeletion(attachment.id);
       this.deleteRequested.emit(attachment);
     }
     this.confirmingDelete.set(false);
@@ -210,5 +245,70 @@ export class PostAttachmentsComponent {
   onCancelDelete(): void {
     this.confirmingDelete.set(false);
     this.selectedAttachmentForDelete.set(null);
+  }
+
+  /**
+   * Plans where the focus goes after a deletion: the next delete button, else the previous one;
+   * when none is left the section disappears, so the next control after it (for the post, the
+   * file picker) or, failing that, the nearest focusable ancestor takes it.
+   */
+  private planFocusAfterDeletion(removedId: string): NonNullable<typeof this.pendingFocus> {
+    const element = this.host.nativeElement;
+    const ids = Array.from(
+      element.querySelectorAll<HTMLElement>('[data-attachment-delete]'),
+      button => button.dataset['attachmentDelete'] ?? '',
+    );
+    const position = ids.indexOf(removedId);
+    const fallback = [element.nextElementSibling, element.closest('[tabindex]')].filter(
+      (candidate): candidate is HTMLElement => candidate instanceof HTMLElement,
+    );
+    return {
+      removedId,
+      neighborId: ids[position + 1] ?? (position > 0 ? ids[position - 1] : null) ?? null,
+      fallback,
+    };
+  }
+
+  private restoreFocusAfterDeletion(attachments: readonly PostAttachment[]): void {
+    const pending = this.pendingFocus;
+    if (pending && !attachments.some(item => item.id === pending.removedId)) {
+      this.scheduleFocus();
+    }
+  }
+
+  /** Moves the focus once the view reflects the deletion. When the host drops the last attachment it destroys this component without
+   * updating the input, so a plan still pending on destroy means the deletion went through. */
+  private scheduleFocus(): void {
+    const pending = this.pendingFocus;
+    if (!pending) {
+      return;
+    }
+    this.pendingFocus = null;
+    const element = this.host.nativeElement;
+    afterNextRender(
+      () => {
+        const active = this.document.activeElement;
+        if (active && active !== this.document.body && !element.contains(active)) {
+          return;
+        }
+        const neighbor = pending.neighborId
+          ? element.querySelector<HTMLElement>(`[data-attachment-delete="${pending.neighborId}"]`)
+          : null;
+        if (neighbor) {
+          neighbor.focus();
+          return;
+        }
+        for (const candidate of pending.fallback) {
+          const target = candidate.matches(FOCUSABLE)
+            ? candidate
+            : candidate.querySelector<HTMLElement>(FOCUSABLE);
+          if (target) {
+            target.focus();
+            return;
+          }
+        }
+      },
+      { injector: this.environmentInjector },
+    );
   }
 }

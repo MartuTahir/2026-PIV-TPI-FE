@@ -3,6 +3,7 @@ import { computed, effect, inject, signal, untracked } from '@angular/core';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
+import { isInlineType } from '../practical-challenges/data-access/inline-attempt.models';
 import { LanguageCatalogService } from '../practical-challenges/data-access/language-catalog.service';
 import {
   ChallengeType as PracticalChallengeType,
@@ -83,15 +84,18 @@ export function createChallengeDraftForm() {
   );
   /**
    * Types the form has a flow for that the technology catalog publishes for the resolved language
-   * (`challenge_types`); which language accepts which type is never decided here. A challenge
-   * written in SQL is a query and nothing else, so the query modality is the only one it offers.
+   * (`challenge_types`); which language accepts which type is never decided here. SQL has no
+   * project to build: besides the query it only offers the inline modalities (bug hunting and code
+   * completion), where SQL is the language of the one file the student reads.
    */
   const creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
     const language = programmingLanguage();
     const published = publishedChallengeTypes(selection.options(), language);
     const publishedForForm = FORM_PRACTICAL_TYPES.filter(value => published.has(value));
     return language === String(ProgrammingLanguage.Sql)
-      ? publishedForForm.filter(value => value === PracticalChallengeType.SqlQuery)
+      ? publishedForForm.filter(
+          value => value === PracticalChallengeType.SqlQuery || isInlineType(value),
+        )
       : publishedForForm;
   });
   /** Whether the catalog publishes the type for the resolved language and the form has its flow. */
@@ -133,7 +137,7 @@ export function createChallengeDraftForm() {
     if (!selection.resolved() || !answer) return undefined;
     return toChallengeComposition(answer, selection.chosenStackId());
   });
-  /** The pick resolves to SQL: a challenge written in SQL is a query and nothing else. */
+  /** The pick resolves to SQL: a query, unless an inline modality reads it as one file. */
   const sqlResolved = computed(
     () => selection.result()?.language === String(ProgrammingLanguage.Sql),
   );
@@ -339,21 +343,20 @@ export function createChallengeDraftForm() {
 
   /**
    * Language and frontend that travel with the practical hand-off. Java without a frontend keeps
-   * the legacy request shape; a Java frontend keeps the optional language position empty.
+   * the legacy request shape; a Java frontend keeps the optional language position empty. Any other
+   * language sends its own language, and the frontend it resolved when the deployment publishes one
+   * for it (C# next to Angular), so the hand-off never drops a choice the author made.
    */
   const creationArguments = (
     modality: PracticalChallengeType,
   ): [language: string | undefined, frontendKind: string | undefined] => {
     const language = fixedLanguageOf(modality) ?? programmingLanguage();
     // Refactoring is a single-project challenge: it never carries a frontend.
-    if (
-      modality === PracticalChallengeType.Refactoring ||
-      language !== String(ProgrammingLanguage.Java)
-    ) {
-      return [language, undefined];
-    }
+    if (modality === PracticalChallengeType.Refactoring) return [language, undefined];
     const frontend = frontendKind();
-    return [undefined, frontend === 'none' ? undefined : frontend];
+    const selected = frontend === 'none' ? undefined : frontend;
+    if (language !== String(ProgrammingLanguage.Java)) return [language, selected];
+    return [undefined, selected];
   };
 
   // The resolved technologies are the source of the language and the frontend; the backend judges
@@ -393,16 +396,19 @@ export function createChallengeDraftForm() {
       );
     });
   });
-  // A challenge written in SQL is a query and nothing else: the pick never keeps the code-inline
-  // modality it started from, and a pick that is no longer SQL never leaves the query modality
-  // behind (it would narrow every language the form offers).
+  // A challenge written in SQL is a query unless the modality is an inline one (bug hunting, code
+  // completion), where SQL is the language of the file: the inline modality stays. A pick that is no
+  // longer SQL never leaves the query modality behind (it would narrow every language offered).
+  // Only an answer judges it: while a modality change is asked again, the pick has no language yet,
+  // and reading that as "not SQL" would drop the query modality the author just chose.
   effect(() => {
+    if (selection.state() !== 'answered') return;
     const isQuery = sqlResolved();
     const picked = selection.selection();
     const chosen = practicalType();
     const query = String(PracticalChallengeType.SqlQuery);
     untracked(() => {
-      if (isQuery && chosen !== query) {
+      if (isQuery && chosen !== query && !isInlineType(chosen)) {
         practicalType.set(PracticalChallengeType.SqlQuery);
       } else if (!isQuery && picked.length > 0 && chosen === query) {
         practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);

@@ -32,6 +32,7 @@ describe('CommunityTagInputComponent (F-19)', () => {
           'community.postEditor.maxTagsReached': 'Límite de 5 etiquetas alcanzado',
           'community.postEditor.tagUsage': '{{ count }} preguntas',
           'community.postEditor.tagsCount': '{{ current }}/{{ max }} etiquetas',
+          'community.postEditor.tagTooLong': 'Cada etiqueta debe tener entre 1 y 50 caracteres.',
           'community.questionEditor.suggestions': 'Sugerencias',
           'community.questionEditor.tagsLoading': 'Cargando...',
           'community.questionEditor.tagsFailure': 'Error al cargar sugerencias',
@@ -234,6 +235,126 @@ describe('CommunityTagInputComponent (F-19)', () => {
     fixture.detectChanges();
 
     expect(component.isDropdownOpen()).toBe(false);
+  });
+
+  describe('tag longer than 50 characters', () => {
+    const longText = 'x'.repeat(52);
+
+    const typeText = (text: string): HTMLInputElement => {
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '.tag-text-input',
+      )!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      return input;
+    };
+
+    const press = (input: HTMLInputElement, key: string): void => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    const alertEl = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.field-error');
+
+    const expectRejectedWithAlert = (input: HTMLInputElement): void => {
+      const el = alertEl();
+      expect(el?.getAttribute('role')).toBe('alert');
+      expect(el?.textContent).toContain('entre 1 y 50 caracteres');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(el?.id).toBeTruthy();
+      expect(input.getAttribute('aria-describedby')).toBe(el?.id);
+      expect(component.tags()).toEqual([]);
+      expect(input.value).toBe(longText);
+      expect(component.pendingText()).toBe(longText);
+    };
+
+    it('shows an alert and marks the field when the comma key rejects the tag', () => {
+      const input = typeText(longText);
+      press(input, ',');
+      expectRejectedWithAlert(input);
+    });
+
+    it('shows the same alert when Enter rejects the tag', () => {
+      const input = typeText(longText);
+      press(input, 'Enter');
+      expectRejectedWithAlert(input);
+    });
+
+    it('shows the same alert and keeps the text when a comma is typed or pasted', () => {
+      const input = typeText(longText + ',');
+      expectRejectedWithAlert(input);
+    });
+
+    it('shows the alert when a long suggestion is selected', () => {
+      fixture.componentRef.setInput('suggestions', [
+        { id: '9', name: longText, normalizedName: longText, usageCount: 1 },
+      ]);
+      const input = typeText('xx');
+      fixture.detectChanges();
+      const option = (fixture.nativeElement as HTMLElement).querySelector('[role="option"]')!;
+      option.dispatchEvent(new MouseEvent('mousedown', { cancelable: true }));
+      fixture.detectChanges();
+      expect(component.tags()).toEqual([]);
+      expect(alertEl()?.getAttribute('role')).toBe('alert');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('clears the message when the text changes or is emptied', () => {
+      const input = typeText(longText);
+      press(input, ',');
+      expect(alertEl()).not.toBeNull();
+
+      typeText(longText + 'y');
+      expect(alertEl()).toBeNull();
+      expect(input.getAttribute('aria-invalid')).toBe('false');
+      expect(input.getAttribute('aria-describedby')).toBeNull();
+
+      press(input, ',');
+      expect(alertEl()).not.toBeNull();
+      typeText('');
+      expect(alertEl()).toBeNull();
+    });
+
+    it('clears the message when a valid tag is added', () => {
+      const input = typeText(longText);
+      press(input, ',');
+      expect(alertEl()).not.toBeNull();
+
+      component.addTag('java');
+      fixture.detectChanges();
+      expect(component.tags()).toEqual(['java']);
+      expect(alertEl()).toBeNull();
+    });
+
+    it('shows no alert for a valid tag', () => {
+      const input = typeText('java');
+      press(input, ',');
+      expect(component.tags()).toEqual(['java']);
+      expect(alertEl()).toBeNull();
+      expect(input.getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('accepts a 50-character tag and rejects a 51-character one', () => {
+      const input = typeText('a'.repeat(50));
+      press(input, ',');
+      expect(component.tags()).toEqual(['a'.repeat(50)]);
+      expect(alertEl()).toBeNull();
+
+      typeText('b'.repeat(51));
+      press(input, ',');
+      expect(component.tags()).toEqual(['a'.repeat(50)]);
+      expect(alertEl()).not.toBeNull();
+    });
+
+    it('lets the parent error take priority over its own message', () => {
+      const input = typeText(longText);
+      press(input, ',');
+      fixture.componentRef.setInput('error', 'Ingresá al menos una etiqueta');
+      fixture.detectChanges();
+      expect(alertEl()?.textContent).toContain('Ingresá al menos una etiqueta');
+    });
   });
 
   it('displays label, hint and error messages with proper accessibility', () => {

@@ -17,8 +17,10 @@ registerLocaleData(localePt, 'pt-BR');
 /** In-memory `I18nPort` for specs: returns dictionary values or the key. */
 export class FakeI18nPort extends I18nPort {
   private readonly current = signal<LangCode>('es');
+  private readonly currentDefault = signal<LangCode>('es');
 
   readonly lang = this.current.asReadonly();
+  readonly defaultLang = this.currentDefault.asReadonly();
   readonly availableLangs: readonly LangCode[] = SUPPORTED_LANGS;
 
   private readonly dictionary: Record<string, string>;
@@ -30,6 +32,11 @@ export class FakeI18nPort extends I18nPort {
 
   setLang(lang: LangCode): Promise<void> {
     this.current.set(lang);
+    return Promise.resolve();
+  }
+
+  setDefaultLang(lang: LangCode): Promise<void> {
+    this.currentDefault.set(lang);
     return Promise.resolve();
   }
 
