@@ -122,7 +122,6 @@ import {
 } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
-import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -257,7 +256,6 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
-    CountedAttemptCardComponent,
     ResultBreakdownComponent,
     ResultSummaryComponent,
     FindingsListComponent,

@@ -2914,13 +2914,13 @@ describe('PracticalReviewPageComponent', () => {
       await answerList();
       await tick();
       expect(fixture.componentInstance.counted()?.isThisAttempt).toBe(true);
-      const card = (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card');
-      expect(card?.textContent).toContain('practicalReview.countedAttempt.thisOne');
-      expect(card?.textContent).toContain('practicalReview.countedAttempt.rules.BEST');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card'),
+      ).toBeNull();
       await drain();
     });
 
-    it('links to the attempt that counts when it is another one', async () => {
+    it('does not show the counted attempt notice when another attempt counts', async () => {
       await open();
       http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
       await tick();
@@ -2934,10 +2934,7 @@ describe('PracticalReviewPageComponent', () => {
       await answerList();
       await tick();
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('practicalReview.countedAttempt.another');
-      expect(host.querySelector('[data-testid="counted-attempt-link"]')?.getAttribute('href')).toBe(
-        '/attempts/a3/review',
-      );
+      expect(host.querySelector('app-counted-attempt-card')).toBeNull();
       await drain();
     });
 

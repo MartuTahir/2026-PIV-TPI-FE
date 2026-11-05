@@ -188,6 +188,19 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.detectChanges();
   };
 
+  it('shows the newest student attempt first even when an older attempt counts', () => {
+    const history = structuredClone(breakdown);
+    history.challenges[1].countedAttemptId = 'a1';
+    history.challenges[1].attempts = history.challenges[1].attempts.slice(0, 2);
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', history);
+    fixture.detectChanges();
+
+    const titles = attemptRows().map(row => text(row.querySelector('.attempt-title')));
+    expect(titles[0]).toContain('Intento 2');
+  });
+
   it('shows the outcome, the policy and one card per challenge in gradebook order', () => {
     setReady();
 
