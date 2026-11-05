@@ -1,23 +1,14 @@
 /*
  * Pager row under a table, outside of it: the summary with the rows per page on the left and the
- * page buttons in the middle, as in the parameters catalog. Use it as `styleUrls` of the component
- * and wrap the `generic-pagination` in `.pager-row`.
+ * page buttons in the middle, as in the parameters catalog. The layout is the one of the kit pager
+ * and of the global `.tpi-pager` rule; this only gives it a plain block to measure and the space
+ * above it.
+ * Use it as `styleUrls` of the component and wrap the `generic-pagination` in `.pager-row`.
+ *
+ * TODO(ui-kit#384): between 641px and about 830px of width the rows per page drop under the
+ * summary. Ask for an input in GenericPagination to keep them on the same line.
  */
 .pager-row {
   display: block;
   margin-top: var(--space-1);
-}
-
-/*
- * The kit pager gives the summary a third of the row and lets it wrap, so on a medium row the
- * rows per page drop under "Showing x of y". Here the left column is never narrower than the whole
- * summary: the page buttons stay centred while there is room and move next to the summary when
- * there is not. Below the width where the kit stacks the pager (its own container query) the kit
- * layout applies: the buttons first, then the summary and the rows per page on one line.
- */
-@container (min-width: 641px) {
-  /* ui-review: the kit pager has no input to keep the rows per page on the summary line. */
-  .pager-row ::ng-deep .tpi-pager {
-    grid-template-columns: minmax(max-content, 1fr) auto 1fr;
-  }
 }
