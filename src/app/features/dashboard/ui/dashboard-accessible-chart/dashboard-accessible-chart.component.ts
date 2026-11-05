@@ -79,12 +79,10 @@ export class DashboardAccessibleChartComponent {
   readonly headingLevel = input<1 | 2 | 3>(3);
 
   /**
-   * Draws the value above each point, so the chart can keep short category labels. Same default as
-   * the kit chart: shown only when they do not overlap.
+   * Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart.
+   * Use it on a line: the kit draws the value labels only on bars, so the axis is what shows the
+   * values of a line.
    */
-  readonly showValues = input<boolean | 'auto'>('auto');
-
-  /** Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart. */
   readonly valueAxis = input(false, { transform: booleanAttribute });
 
   /** Formats the values of the chart and of the default table. */

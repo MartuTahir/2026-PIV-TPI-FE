@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericChart } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
@@ -77,6 +80,11 @@ describe('CourseCreditPhysicalComponent', () => {
       'Horizontal',
       'Tabla accesible',
     ]);
+    // The chart keeps the value axis it had before moving to the shared chart
+    const kitChart = fixture.debugElement.query(By.directive(GenericChart))
+      .componentInstance as GenericChart;
+    expect(kitChart.type()).toBe('bar');
+    expect(kitChart.valueAxis()).toBe(true);
     // The evolution keeps starting as bars: the line is an option, not a change of default
     expect(
       buttons.find(b => b.textContent?.trim() === 'Barras')?.getAttribute('aria-pressed'),

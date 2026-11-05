@@ -274,21 +274,20 @@ describe('DashboardAccessibleChartComponent', () => {
     );
   });
 
-  describe('value labels', () => {
+  describe('value axis', () => {
     const kitChart = (): GenericChart =>
       fixture.debugElement.query(By.directive(GenericChart)).componentInstance as GenericChart;
 
-    it('keeps the kit defaults, so charts that do not ask for them do not change', () => {
+    it('keeps the kit default, so charts that do not ask for the axis do not change', () => {
       render();
 
-      expect(kitChart().showValues()).toBe('auto');
       expect(kitChart().valueAxis()).toBe(false);
     });
 
-    it('passes showValues and valueAxis to the kit chart', () => {
-      render({ showValues: true, valueAxis: true });
+    it('passes valueAxis to the kit chart, also when it is a line', () => {
+      render({ chartType: 'line', valueAxis: true });
 
-      expect(kitChart().showValues()).toBe(true);
+      expect(kitChart().type()).toBe('line');
       expect(kitChart().valueAxis()).toBe(true);
     });
   });
