@@ -178,6 +178,7 @@
           [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
           [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
           [class.space-checkpoint]="art().key === 'SPACE'"
+          [pirate]="art().key === 'PIRATE_ISLAND'"
           [space]="art().key === 'SPACE'"
           [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
           [zombie]="art().key === 'ZOMBIE'"
@@ -208,6 +209,7 @@
             [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
             [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
             [class.space-checkpoint]="art().key === 'SPACE'"
+            [pirate]="art().key === 'PIRATE_ISLAND'"
             [space]="art().key === 'SPACE'"
             [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
             [zombie]="art().key === 'ZOMBIE'"
@@ -273,7 +275,7 @@
             ></div>
           }
         } @else if (spot.kind === 'altar') {
-          @if (hasScenicCheckpoint()) {
+          @if (hasScenicCheckpoint() && art().key !== 'PIRATE_ISLAND') {
             <div
               arcadeChoiceDoor
               class="door choice-door skinned"
@@ -281,6 +283,7 @@
               [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
               [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
               [class.space-checkpoint]="art().key === 'SPACE'"
+              [pirate]="art().key === 'PIRATE_ISLAND'"
               [space]="art().key === 'SPACE'"
               [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
               [zombie]="art().key === 'ZOMBIE'"

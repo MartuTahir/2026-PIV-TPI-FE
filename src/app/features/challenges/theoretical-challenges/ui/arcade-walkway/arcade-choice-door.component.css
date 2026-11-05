@@ -534,3 +534,54 @@
     display: none;
   }
 }
+
+/* A short spray of pixel sparks signals the chest opening without suggesting a reward. */
+.pirate-sparks {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pirate-spark {
+  position: absolute;
+  width: calc(var(--px) * 5);
+  height: calc(var(--px) * 5);
+  background: var(--walk-gold);
+  clip-path: polygon(
+    40% 0,
+    60% 0,
+    60% 40%,
+    100% 40%,
+    100% 60%,
+    60% 60%,
+    60% 100%,
+    40% 100%,
+    40% 60%,
+    0 60%,
+    0 40%,
+    40% 40%
+  );
+  opacity: 0;
+  animation: pirate-spark-rise 650ms steps(6) forwards;
+  animation-delay: var(--delay);
+}
+
+@keyframes pirate-spark-rise {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--rise) * -0.65));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pirate-sparks {
+    display: none;
+  }
+}

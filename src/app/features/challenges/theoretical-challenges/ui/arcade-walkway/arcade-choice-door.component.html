@@ -12,6 +12,17 @@
     <i class="dust-particle"></i>
     <i class="dust-particle"></i>
   </span>
+} @else if (gold() && pirate()) {
+  <span class="pirate-sparks" aria-hidden="true">
+    @for (spark of coins; track $index) {
+      <i
+        class="pirate-spark"
+        [style.--dx.cqh]="spark.dx"
+        [style.--rise.cqh]="spark.rise"
+        [style.--delay.s]="spark.delay"
+      ></i>
+    }
+  </span>
 } @else if (gold() && cemetery()) {
   <span class="ghosts" aria-hidden="true">
     <i class="ghost"></i>

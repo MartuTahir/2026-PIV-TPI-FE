@@ -1548,6 +1548,30 @@ describe('AttemptPageComponent', () => {
     ]);
   }, 15_000);
 
+  it('removes the open arcade question when time expires and the result is submitted', async () => {
+    const id = 'dev-arcade-pirate-island';
+    sessionStorage.setItem(`tc.attempt-mode.${id}`, 'ARCADE');
+    const fixture = TestBed.createComponent(AttemptPageComponent);
+    fixture.componentRef.setInput('attemptId', id);
+    fixture.detectChanges();
+    TestBed.tick();
+    await settleDevAttempts();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+      .componentInstance as ArcadeWalkwayComponent;
+    walkway.openIndex.set(0);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.question-dialog')).not.toBeNull();
+
+    page.timeUp();
+    fixture.detectChanges();
+    expect(page.submitted()).toBe(true);
+    expect(host.querySelector('.question-dialog')).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+  }, 15_000);
+
   it('keeps the stress attempt editable and submits selections made through the rendered controls', async () => {
     const id = 'dev-arcade-pirate-stress';
     sessionStorage.setItem(`tc.attempt-mode.${id}`, 'ARCADE');

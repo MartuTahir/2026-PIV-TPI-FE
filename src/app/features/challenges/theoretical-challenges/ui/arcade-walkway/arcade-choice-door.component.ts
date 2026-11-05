@@ -17,6 +17,7 @@ export class ArcadeChoiceDoorComponent {
   readonly cemetery = input(false);
   readonly zombie = input(false);
   readonly space = input(false);
+  readonly pirate = input(false);
   /**
    * The coins of the burst: each one flies to its own side (`dx`), up to its own height
    * (`rise`) and leaves a little after the previous one (`delay`), so it reads as a spray.

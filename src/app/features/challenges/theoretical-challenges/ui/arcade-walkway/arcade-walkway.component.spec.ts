@@ -137,6 +137,25 @@ describe('ArcadeWalkwayComponent', () => {
     });
   }
 
+  it('closes an unanswered question when the attempt is submitted and still allows review', () => {
+    const host = render('FREE', {}, 'PIRATE_ISLAND');
+    const answer = vi.fn();
+    walkway.answer.subscribe(answer);
+    walkway.openIndex.set(0);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog')).not.toBeNull();
+
+    fixture.componentRef.setInput('submitted', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog')).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+
+    walkway.reviewIndex.set(0);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog.review')).not.toBeNull();
+  });
+
   it('compacts short Japan questions and keeps long questions in the complete reading panel', () => {
     const host = render('FREE', {}, 'JAPAN');
     fixture.componentRef.setInput('interactive', false);
@@ -1692,19 +1711,19 @@ describe('ArcadeWalkwayComponent', () => {
 
     it('stops at the wall of a higher platform', () => {
       renderPirates();
-      walkway.playerX.set(700);
+      walkway.playerX.set(700 + walkway.npcX(1) - 1000);
 
       walkway.onKeyDown(key('ArrowRight'));
       walkway.advance(1);
       walkway.onKeyUp(key('ArrowRight', 'keyup'));
 
-      expect(walkway.playerX()).toBeCloseTo(790 - 0.5);
+      expect(walkway.playerX()).toBeCloseTo(790 - 0.5 + walkway.npcX(1) - 1000);
       expect(walkway.playerLevel()).toBe(0);
     });
 
     it('climbs the step with ↑ and then reaches the next character', () => {
       renderPirates();
-      walkway.playerX.set(780);
+      walkway.playerX.set(780 + walkway.npcX(1) - 1000);
 
       walkway.onKeyDown(key('ArrowUp'));
       walkway.advance(0.1);
@@ -1715,7 +1734,7 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(walkway.playerMode()).toBe('walk');
       expect(walkway.playerLevel()).toBe(1);
-      expect(walkway.playerX()).toBeCloseTo(790 + 14);
+      expect(walkway.playerX()).toBeCloseTo(790 + 14 + walkway.npcX(1) - 1000);
 
       walkway.onKeyDown(key('ArrowRight'));
       walkway.advance(0.3);
@@ -1728,7 +1747,7 @@ describe('ArcadeWalkwayComponent', () => {
     it('stands at the foot of the wall, too far from the character above to talk to it', () => {
       renderPirates();
       // The wall is 210 px from the character on the platform: no ground spot reaches it at 640 × 360.
-      walkway.playerX.set(790 - 0.5);
+      walkway.playerX.set(790 - 0.5 + walkway.npcX(1) - 1000);
 
       expect(walkway.playerLevel()).toBe(0);
       expect(walkway.grounded()).toBe(true);
@@ -1740,7 +1759,7 @@ describe('ArcadeWalkwayComponent', () => {
 
     it('falls off an edge and lands below, without a penalty', () => {
       renderPirates();
-      walkway.playerX.set(900);
+      walkway.playerX.set(900 + walkway.npcX(1) - 1000);
       walkway.playerLevel.set(1);
 
       walkway.onKeyDown(key('ArrowLeft'));
@@ -1751,7 +1770,7 @@ describe('ArcadeWalkwayComponent', () => {
       walkway.advance(0.5);
       expect(walkway.playerMode()).toBe('walk');
       expect(walkway.playerLevel()).toBe(0);
-      expect(walkway.playerX()).toBeCloseTo(774);
+      expect(walkway.playerX()).toBeCloseTo(774 + walkway.npcX(1) - 1000);
     });
 
     it('interacts with the chest only while grounded on the shore', () => {
@@ -1801,7 +1820,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderPirates();
       // At 200 px wide the view, with its look-ahead, is 300 px: it fits on the level-2 floor (1210 to 1630).
       walkway.measure(200, 360);
-      standAt(1410);
+      standAt(1410 + walkway.npcX(2) - 1420);
 
       expect(walkway.cameraY()).toBeCloseTo(2 * walkway.levelStep());
     });
@@ -1810,7 +1829,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderPirates();
       walkway.measure(200, 360);
       // The view runs from 983 to 1283: level 1 on the left (up to 1210), level 2 on the right.
-      standAt(1250);
+      standAt(1250 + walkway.npcX(2) - 1420);
 
       expect(walkway.cameraY()).toBeCloseTo(keeping(1));
       expect(walkway.cameraY()).toBeGreaterThan(walkway.levelStep());
@@ -1821,7 +1840,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderPirates();
       walkway.measure(200, 360);
       // The screen shows only level 2 (from 1230), but its 50 px look-ahead reaches the level-1 floor.
-      standAt(1230 + 200 / 3);
+      standAt(1230 + 200 / 3 + walkway.npcX(2) - 1420);
 
       expect(walkway.cameraY()).toBeCloseTo(keeping(1));
     });
@@ -1846,7 +1865,7 @@ describe('ArcadeWalkwayComponent', () => {
     it('moves the world and its layers with the camera, through the style translate', () => {
       const host = render('FREE', {}, 'PIRATE_ISLAND');
       walkway.measure(200, 360);
-      standAt(1410);
+      standAt(1410 + walkway.npcX(2) - 1420);
       fixture.detectChanges();
 
       const world = host.querySelector<HTMLElement>('.world');
@@ -2008,6 +2027,52 @@ describe('ArcadeWalkwayComponent', () => {
       expect(answered.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
         'obelisk-answered.png',
       );
+    });
+
+    it('adds a pirate chest after bridge and matching mechanics without duplicating choice chests', () => {
+      const bridge: StudentQuestion = {
+        itemVersionId: 4,
+        statement: 'Complete',
+        type: 'MISSING_WORD',
+        points: 0,
+        payload: { text: 'Complete ___.', gaps: [{ options: ['A', 'B'] }] },
+      };
+      const matching: StudentQuestion = {
+        itemVersionId: 6,
+        statement: 'Match',
+        type: 'MATCHING',
+        points: 0,
+        payload: { left: ['A', 'B'], right: ['1', '2'] },
+      };
+      for (const question of [bridge, matching]) {
+        const host = renderIn(question, 'PIRATE_ISLAND');
+        expect(host.querySelectorAll('.choice-door').length).toBe(1);
+        expect(host.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
+          'chest-closed.png',
+        );
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+      expect(
+        renderIn(multipleChoice, 'PIRATE_ISLAND').querySelectorAll('.choice-door').length,
+      ).toBe(1);
+    });
+
+    it('opens the pirate chest after replaying a bridge answer', () => {
+      const bridge: StudentQuestion = {
+        itemVersionId: 4,
+        statement: 'Complete',
+        type: 'MISSING_WORD',
+        points: 0,
+        payload: { text: 'Complete ___.', gaps: [{ options: ['A', 'B'] }] },
+      };
+      renderIn(bridge, 'PIRATE_ISLAND', { 4: { selectedIndexes: [0] } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
     });
 
     it('reserves a landing for the desert checkpoint after the whole bridge', () => {

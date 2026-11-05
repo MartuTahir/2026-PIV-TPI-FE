@@ -53,6 +53,20 @@ describe('ArcadeChoiceDoorComponent', () => {
     expect(host.querySelector('.coin')).toBeNull();
   });
 
+  it('shows sparks instead of coins only when a pirate checkpoint activates', () => {
+    fixture.componentRef.setInput('pirate', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.pirate-sparks')).toBeNull();
+    fixture.componentRef.setInput('gold', true);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.pirate-spark').length).toBeGreaterThan(0);
+    expect(host.querySelector('.coin')).toBeNull();
+    fixture.componentRef.setInput('gold', false);
+    fixture.detectChanges();
+    expect(host.querySelector('.pirate-sparks')).toBeNull();
+  });
+
   it('keeps the existing coin effect in other scenes', () => {
     fixture.componentRef.setInput('gold', true);
     fixture.detectChanges();

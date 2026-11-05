@@ -528,13 +528,13 @@ export class ArcadeWalkwayComponent {
   });
 
   protected hasScenicCheckpoint(): boolean {
-    return ['DESERT', 'CEMETERY', 'ZOMBIE', 'SPACE'].includes(this.art().key);
+    return ['DESERT', 'CEMETERY', 'ZOMBIE', 'SPACE', 'PIRATE_ISLAND'].includes(this.art().key);
   }
 
-  /** A desert question with no door or ordering altar needs its own visible checkpoint. */
+  /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
   protected needsDesertCheckpoint(index: number): boolean {
     return !(this.stations()[index]?.spots ?? []).some(
-      spot => spot.kind === 'door' || spot.kind === 'altar',
+      spot => spot.kind === 'door' || (spot.kind === 'altar' && this.art().key !== 'PIRATE_ISLAND'),
     );
   }
 
@@ -1475,7 +1475,7 @@ export class ArcadeWalkwayComponent {
   /** The question of the open dialog. */
   readonly openQuestion = computed(() => {
     const reviewing = this.reviewIndex();
-    const index = reviewing ?? this.openIndex();
+    const index = reviewing ?? (this.submitted() ? null : this.openIndex());
     if (index === null) {
       return null;
     }
@@ -1586,6 +1586,16 @@ export class ArcadeWalkwayComponent {
       if (open !== null && open !== this.stationInReach()) {
         untracked(() => this.signIndex.set(null));
       }
+    });
+    // An automatic submission can arrive while a question is open. Discard the panel without
+    // replaying an answer; the review panel remains available after the result is shown.
+    effect(() => {
+      if (!this.submitted() || this.openIndex() === null) return;
+      untracked(() => {
+        this.openIndex.set(null);
+        this.skipWarning.set(null);
+        this.dialogScene.set(null);
+      });
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
