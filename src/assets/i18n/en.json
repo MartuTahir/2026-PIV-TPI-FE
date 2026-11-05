@@ -16528,6 +16528,7 @@
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
       "col": {

@@ -100,14 +100,14 @@ describe('StaffEconomyService', () => {
     expect(found?.get('order-1')?.orderKind).toBe('CHEST');
   });
 
-  it('answers no sales when Mercado fails', () => {
-    let found: ReadonlyMap<string, unknown> | undefined;
-    service
-      .sales('c1', { from: '2026-10-09', to: '2026-10-13' })
-      .subscribe(value => (found = value));
+  it('fails when Mercado fails, so the screen can say the chests may read as purchases', () => {
+    let failed = false;
+    service.sales('c1', { from: '2026-10-09', to: '2026-10-13' }).subscribe({
+      error: () => (failed = true),
+    });
     http
       .expectOne(r => r.url.endsWith('/sales/history'))
       .flush({}, { status: 503, statusText: 'Unavailable' });
-    expect(found?.size).toBe(0);
+    expect(failed).toBe(true);
   });
 });

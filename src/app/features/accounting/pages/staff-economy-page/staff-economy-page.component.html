@@ -82,6 +82,18 @@
           />
         }
 
+        @if (salesFailed()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.salesFailed' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="reloadSales()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
         @if (searchCut()) {
           <generic-callout
             tone="warning"

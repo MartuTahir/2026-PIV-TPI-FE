@@ -330,6 +330,14 @@ export class StaffEconomyPageComponent {
     stream: ({ params }) => this.economy.sales(params.courseId, params.window),
   });
 
+  /**
+   * The sales could not be read, and the filter depends on them: a chest that gave an item reads
+   * as a purchase, so "Compras" may show it and "Cofres" may leave it out.
+   */
+  protected readonly salesFailed = computed(
+    () => !!this.sales.error() && (this.filter() === 'purchase' || this.filter() === 'chest'),
+  );
+
   /** Chest orders of the period: Accounting pays a chest as a purchase. */
   private readonly chestOrders = computed(() =>
     chestOrdersOf(valueOr(this.sales, undefined) ?? new Map()),
@@ -460,6 +468,10 @@ export class StaffEconomyPageComponent {
   protected onOpened(movement: StaffMovementRow | null): void {
     const needed = movement?.attemptId && !this.readStudents.has(movement.studentId);
     this.breakdownStudent.set(needed ? movement.studentId : null);
+  }
+
+  protected reloadSales(): void {
+    this.sales.reload();
   }
 
   protected reload(): void {

@@ -16538,6 +16538,8 @@
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "revertedMark": "revertido",
+      "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
+      "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
       "tableCaption": "Movimentos do curso",
       "col": {
         "date": "Data",

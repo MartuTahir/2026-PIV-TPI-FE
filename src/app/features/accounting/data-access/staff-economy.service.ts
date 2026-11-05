@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
@@ -158,8 +158,8 @@ export class StaffEconomyService {
 
   /**
    * The sales of the course in a window, by order reference in lower case: what each direct
-   * purchase bought and whether it was a chest. A failure answers none: the rows keep the plain
-   * title and a chest reads as a purchase, with no error to act on.
+   * purchase bought and whether it was a chest. A failure is an error of the read: the rows keep
+   * the plain title, and the screen says the purchases and chests may be mixed up.
    */
   sales(courseId: string, window: SalesWindow): Observable<ReadonlyMap<string, BackendSale>> {
     const url = `/market/courses/${encodeURIComponent(courseId)}/sales/history`;
@@ -190,7 +190,6 @@ export class StaffEconomyService {
             ),
           ),
       ),
-      catchError(() => of<ReadonlyMap<string, BackendSale>>(new Map())),
     );
   }
 }
