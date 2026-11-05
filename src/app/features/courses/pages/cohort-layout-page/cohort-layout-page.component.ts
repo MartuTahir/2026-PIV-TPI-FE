@@ -129,6 +129,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
+          [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -301,6 +302,8 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
+  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;

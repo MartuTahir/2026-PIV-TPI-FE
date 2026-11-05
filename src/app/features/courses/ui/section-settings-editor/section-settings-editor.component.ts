@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import {
   DEFAULT_SECTION_SETTINGS,
   SectionContentFormat,
@@ -140,6 +141,8 @@ export interface TinyMceEditorConfig {
             <generic-input
               [label]="'courses.sectionForm.title' | t"
               [value]="title()"
+              [maxlength]="titleMaxLength"
+              [hint]="titleHint()"
               [error]="titleError()"
               [disabled]="saving()"
               (valueChange)="title.set($event)"
@@ -462,6 +465,8 @@ export class SectionSettingsEditorComponent {
     }
   }
   readonly isVisible = linkedSignal(() => this.section().isVisible);
+  readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
   readonly titleError = signal('');
   readonly descriptionError = signal('');
   readonly descriptionMaxLength = SECTION_DESCRIPTION_MAX_LENGTH;
@@ -639,6 +644,32 @@ export class SectionSettingsEditorComponent {
     if (!value) this.collapsedByDefault.set(false);
   }
 
+  /**
+   * Whether the form differs from the saved section, so leaving would lose work. The rich body is
+   * compared without the whitespace between tags, which the editor may reformat on load.
+   */
+  readonly hasChanges = computed(() => {
+    const saved = this.section();
+    const presentation = saved.settings.presentation;
+    const savedHtml = saved.settings.content.html || '';
+    const savedBody =
+      savedHtml || (/<[a-z!/]/i.test(saved.description ?? '') ? (saved.description ?? '') : '');
+    return (
+      this.title() !== saved.title ||
+      this.description() !== toPlainSummary(saved.description ?? '') ||
+      comparableHtml(this.contentHtml()) !== comparableHtml(savedBody) ||
+      this.contentFormat() !== (saved.settings.content.format ?? 'HTML') ||
+      this.isVisible() !== saved.isVisible ||
+      this.displayStyle() !== presentation.displayStyle ||
+      this.accentColor() !== presentation.accentColor ||
+      this.icon() !== presentation.icon ||
+      this.collapsedByDefault() !== presentation.collapsedByDefault ||
+      this.collapsible() !== presentation.collapsible ||
+      this.showDescription() !== presentation.showDescription ||
+      this.showActivityCount() !== presentation.showActivityCount
+    );
+  });
+
   submit(event: SubmitEvent): void {
     event.preventDefault();
     const value = this.collect();
@@ -653,6 +684,12 @@ export class SectionSettingsEditorComponent {
     const title = this.title().trim();
     if (!title) {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+      return null;
+    }
+    if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength }),
+      );
       return null;
     }
     this.titleError.set('');
@@ -695,4 +732,9 @@ export class SectionSettingsEditorComponent {
       studentExperience: this.section().settings.studentExperience,
     };
   }
+}
+
+/** HTML without the whitespace around and between tags, to compare two bodies by their content. */
+function comparableHtml(html: string): string {
+  return html.replace(/>\s+</g, '><').trim();
 }

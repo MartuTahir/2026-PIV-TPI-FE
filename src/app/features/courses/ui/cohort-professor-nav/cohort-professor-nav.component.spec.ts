@@ -280,6 +280,39 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs()).not.toContain('/courses/test-cohort-123/dashboard');
   });
 
+  it('offers the teacher panel tab only with the panel code, right after the Summary', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const hrefs = (): (string | null)[] =>
+      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
+
+    // GIVEN: off by default
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/teacher-panel');
+
+    // WHEN: the person holds the code of the panel
+    fixture.componentRef.setInput('canViewDashboard', true);
+    fixture.componentRef.setInput('canViewTeacherPanel', true);
+    fixture.detectChanges();
+
+    // THEN
+    expect(hrefs().slice(0, 3)).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/dashboard',
+      '/courses/test-cohort-123/teacher-panel',
+    ]);
+    expect(el.textContent).toContain('Panel docente');
+  });
+
+  it('never offers the teacher panel tab to a student', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('canViewTeacherPanel', true);
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    // THEN
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/courses/test-cohort-123/teacher-panel"]')).toBeNull();
+  });
+
   it('keeps General first and leaves the Summary tab out of the student navigation', () => {
     fixture.componentRef.setInput('canViewDashboard', true);
     fixture.componentRef.setInput('isStudent', true);

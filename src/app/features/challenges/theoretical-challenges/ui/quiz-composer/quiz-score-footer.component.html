@@ -18,6 +18,12 @@
     </div>
   }
   <div class="footer-row">
+    <!-- Same slot as Cancel on creation: leaving is always the leftmost action of the bar. -->
+    @if (!exitHidden()) {
+      <generic-button class="exit-button" variant="ghost" (click)="exit.emit()">
+        {{ 'myQuiz.composer.exit' | t }}
+      </generic-button>
+    }
     <div class="footer-control-with-help">
       <generic-segmented
         class="navigation-field"

@@ -147,6 +147,11 @@ describe('technologyPickRows', () => {
     });
   });
 
+  it('never locks the other languages behind SQL under a type that shows one file', () => {
+    expect(row(['sql-query'], 'java', { single: true })).toMatchObject({ state: 'available' });
+    expect(row(['sql-query'], 'csharp', { single: true })).toMatchObject({ state: 'available' });
+  });
+
   it('reports an unavailable application technology with its reason', () => {
     const options = OPTIONS.map(entry =>
       entry.id === 'angular' ? { ...entry, available: false, reason: 'No frontend stack' } : entry,

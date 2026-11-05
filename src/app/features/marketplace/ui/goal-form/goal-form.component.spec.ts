@@ -120,6 +120,38 @@ describe('GoalFormComponent', () => {
     expect(component.hasContributions()).toBe(false);
   });
 
+  it('starts a new goal closing at the end of today, accepted by the validation', () => {
+    expect(component.closesAt()).toBe('2026-10-18T23:59');
+
+    component.submitCreate(true);
+
+    expect(component.fieldError('closesAt')).toBe('');
+  });
+
+  it('keeps the closing time of the loaded goal instead of the new-goal default', () => {
+    fixture.componentRef.setInput('initialGoal', {
+      goalId: 11,
+      title: 'Meta guardada',
+      status: 'DRAFT',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    } satisfies GoalProfessorView);
+    fixture.detectChanges();
+
+    expect(component.closesAt()).toBe(toLocalDateTimeInput('2026-12-01T23:59:59'));
+    expect(component.isDirty()).toBe(false);
+  });
+
   it('is clean when created and dirty once a field changes', () => {
     expect(component.isDirty()).toBe(false);
 

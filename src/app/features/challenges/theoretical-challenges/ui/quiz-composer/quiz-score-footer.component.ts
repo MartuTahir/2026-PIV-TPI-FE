@@ -102,6 +102,10 @@ export class QuizScoreFooterComponent {
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */
   readonly jump = output<number>();
+  /** Leaves the composer; the leave guard confirms first when the composition has unsaved work. */
+  readonly exit = output<void>();
+  /** Leaves out «Salir»: the page that embeds the composer owns the way out. */
+  readonly exitHidden = input(false);
 
   /** The switch, to name its native input by the random order hint once it is rendered (HU100). */
   private readonly randomOrderSwitch = viewChild('randomOrderSwitch', {

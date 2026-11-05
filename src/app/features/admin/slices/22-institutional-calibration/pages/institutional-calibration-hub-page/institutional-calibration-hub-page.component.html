@@ -108,17 +108,4 @@
     [nextVersionAvailable]="true"
     (started)="start($event)"
   />
-
-  <nav class="page-links" [attr.aria-label]="'admin.institutionalCalibration.relatedLinks' | t">
-    @if (canManageTemplates()) {
-      <a genericButton variant="secondary" [routerLink]="templatesPath">
-        {{ 'admin.rubricTemplates.link' | t }}
-      </a>
-    }
-    @if (canReadGoldenSet()) {
-      <a genericButton variant="secondary" [routerLink]="casesPath">
-        {{ 'admin.goldenSetCases.title' | t }}
-      </a>
-    }
-  </nav>
 </section>

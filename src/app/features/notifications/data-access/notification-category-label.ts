@@ -16,7 +16,10 @@ export function categoryLabel(i18n: I18nPort, code: string, defaultLabel: string
   return i18n.has(key) ? i18n.t(key) : defaultLabel;
 }
 
-/** One of the seven short names: Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad, Sistema. */
+/**
+ * One of the seven short names: Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad,
+ * Sistema. Mensajes is not a filter tab, but a message request or group invitation still wears it.
+ */
 export function filterTabLabel(i18n: I18nPort, code: string | null | undefined): string {
   i18n.lang();
   return i18n.t(`notifications.filters.tabs.${tabForCategory(code)}`);

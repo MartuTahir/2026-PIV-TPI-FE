@@ -38,6 +38,10 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../../core/organization/organization-route.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -182,6 +186,19 @@ export class TeacherPanelPageComponent {
   readonly courseId = input<string | undefined>(undefined);
 
   /**
+   * Whether the panel is a tab of the course of a professor (`courses/:cohortId/teacher-panel`):
+   * the course is the one of the tab, so there is no picker, no panel of the whole platform and
+   * the links come back to that tab. The course layout owns the h1, so the heading is an h2.
+   */
+  readonly inCourse = input(false);
+
+  /**
+   * Whether picking a course opens it in its own tab (`courses/:id/teacher-panel`): the picker of a
+   * professor, whose panel lives in the course. The Backoffice staff stays on `reports/teacher`.
+   */
+  readonly pickerOpensCourseTab = input(false);
+
+  /**
    * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
    * failed. With the catalog in, the list stays the catalog's: an alert or KPI of a course it does
    * not list would only add an unnamed option.
@@ -216,7 +233,7 @@ export class TeacherPanelPageComponent {
    * the course picker, and a course in the URL is not read for it (#1716).
    */
   readonly aggregateOnly = computed(
-    () => this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
+    () => !this.inCourse() && this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
   );
 
   /**
@@ -235,7 +252,7 @@ export class TeacherPanelPageComponent {
    * The panel of the whole platform: `reports/teacher` without a course, for a role that may read
    * it. Any other role still has to pick a course.
    */
-  readonly isPlatform = computed(() => this.canSeePlatform() && !this.course());
+  readonly isPlatform = computed(() => !this.inCourse() && this.canSeePlatform() && !this.course());
 
   /**
    * What is on screen, the course or the whole platform: the filters, the search, the open detail
@@ -765,14 +782,21 @@ export class TeacherPanelPageComponent {
       return studentProgressLink(student.courseId, student.studentId, '/admin/reports/teacher');
     }
     const course = this.courseId()?.trim();
-    return course
-      ? studentProgressLink(
-          course,
-          student.studentId,
-          `/admin/reports/teacher/${encodeURIComponent(course)}`,
-        )
-      : null;
+    return course ? studentProgressLink(course, student.studentId, this.panelPath(course)) : null;
   });
+
+  /** Where the panel of a course lives: the tab of the course, or the Backoffice report. */
+  private panelPath(course: string): string {
+    const id = encodeURIComponent(course);
+    return this.inCourse()
+      ? `${this.coursesPath()}/${id}/teacher-panel`
+      : `/admin/reports/teacher/${id}`;
+  }
+
+  /** `/courses`, inside the organization of the URL (`/o/:slug`) when there is one. */
+  private coursesPath(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
+  }
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
   private readonly panelFreshness = computed(() =>
@@ -840,8 +864,15 @@ export class TeacherPanelPageComponent {
     return note ? `${shown} ${note}` : shown;
   });
 
-  /** Opens the panel of the course picked, or of the whole platform for an empty value. */
+  /**
+   * Opens the panel of the course picked, or of the whole platform for an empty value. A professor
+   * goes to the tab of that course, where their panel lives.
+   */
   onCourseSelected(courseId: string): void {
+    if (courseId && this.pickerOpensCourseTab()) {
+      void this.router.navigate([this.coursesPath(), courseId, 'teacher-panel']);
+      return;
+    }
     void this.router.navigate(
       courseId ? ['/admin/reports/teacher', courseId] : ['/admin/reports/teacher'],
     );
