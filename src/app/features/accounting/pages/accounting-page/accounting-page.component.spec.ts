@@ -1018,6 +1018,18 @@ describe('AccountingPageComponent', () => {
       expect(host.textContent).not.toContain('Volver al desafío');
     });
 
+    it('does not carry the way back to the course the page fell back to', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
+
+      // A tab writes the course it shows: carrying the way back would offer it there.
+      expect(navLink(host, 'Inventario')?.getAttribute('href')).not.toContain('returnTo');
+      expect(navLink(host, 'Equipamiento')?.getAttribute('href')).not.toContain('returnTo');
+      expect(
+        host.querySelector('app-item-ledger .see-more')?.getAttribute('href') ?? '',
+      ).not.toContain('returnTo');
+    });
+
     it('follows no address outside the app on the way back', async () => {
       const { host } = await open(
         `/accounting/inventory?returnTo=${encodeURIComponent('https://evil.example')}`,

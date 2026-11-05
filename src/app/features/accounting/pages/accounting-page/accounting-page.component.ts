@@ -391,23 +391,23 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
   /**
-   * The way back to the challenge the student left to equip items, in the inventory only. The
-   * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
+   * The way back to the challenge the student left to equip items (`?returnTo=`), as it travels
+   * between the views of the page (wallet, movements, inventory), so a detour through the
+   * movements, the tabs or the item ledger does not lose it. The address travels in the URL, so
+   * only an internal path goes on (`safeReturnUrl`), and only for the course it was opened for:
+   * the course the page fell back to is not the challenge's.
    */
-  protected readonly returnTo = computed(() => {
-    // Only for the course it was opened for: another course is not the challenge's.
+  protected readonly returnUrl = computed(() => {
     const asked = this.embeddedCourseId() ?? this.courseParam();
     const sameCourse = !!asked && this.activeCourseId() === asked;
-    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
-    return url ? this.router.parseUrl(url) : null;
+    return sameCourse ? safeReturnUrl(this.returnParam()) : null;
   });
 
-  /**
-   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
-   * detour through the movements, the tabs or the item ledger does not lose the way back; only an
-   * internal path goes on.
-   */
-  protected readonly returnUrl = computed(() => safeReturnUrl(this.returnParam()));
+  /** Link of "Volver al desafío", shown in the inventory only. */
+  protected readonly challengeLink = computed(() => {
+    const url = this.isInventory() ? this.returnUrl() : null;
+    return url ? this.router.parseUrl(url) : null;
+  });
 
   private returnQuery(): { returnTo?: string } {
     const url = this.returnUrl();
