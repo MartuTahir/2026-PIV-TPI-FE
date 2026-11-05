@@ -64,66 +64,6 @@
       />
     </div>
 
-    <div class="field field-coins">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.coinsLabel' | t }}
-        <app-field-help placement="right" field="coins" />
-      </div>
-      <generic-input
-        type="number"
-        name="coins"
-        [value]="coinsValue()"
-        [min]="0"
-        [max]="100000"
-        [unit]="'challengeCreate.rules.coinsSuffix' | t"
-        [label]="'challengeCreate.rules.coinsLabel' | t"
-        [labelHidden]="true"
-        [disabled]="disabled()"
-        [error]="errors()['coins'] || ''"
-        (valueChange)="updateCoins($event)"
-      />
-    </div>
-
-    <div class="field field-xp">
-      <div class="lbl">
-        {{ xpLabel() }}
-        <app-field-help placement="right" field="xp" />
-      </div>
-      <generic-input
-        type="number"
-        name="xp"
-        [value]="xpPoints()"
-        [placeholder]="xpPlaceholder()"
-        [min]="xpRange().min"
-        [max]="xpRange().max"
-        [unit]="'challengeCreate.rules.xpSuffix' | t"
-        [label]="xpLabel()"
-        [labelHidden]="true"
-        [ariaDescribedBy]="xpHint() ? 'xpStdLabel' : ''"
-        [disabled]="disabled() || context().baseXp === null"
-        [error]="errors()['xp'] || ''"
-        (valueChange)="updateXp($event)"
-      />
-      @if (xpUnavailable()) {
-        <div class="hint hint-notice xp-unavailable" role="status">
-          <span>{{ 'challengeCreate.rules.xpUnavailable' | t }}</span>
-          <button
-            genericButton
-            variant="link"
-            type="button"
-            class="xp-retry"
-            (click)="xpRetry.emit()"
-          >
-            {{ 'challengeCreate.rules.xpRetry' | t }}
-          </button>
-        </div>
-      }
-      @if (xpHint(); as hint) {
-        <!-- Read with the field; the visible help of the field is its "i". -->
-        <span class="tpi-sr-only" id="xpStdLabel">{{ hint }}</span>
-      }
-    </div>
-
     <div class="field field-retries">
       @if (retryChoices()) {
         <div class="lbl">
@@ -141,17 +81,18 @@
         />
       } @else {
         <div class="lbl">
-          {{ 'challengeCreate.rules.attemptsLabel' | t }}
+          {{ 'challengeCreate.rules.retriesLabel' | t }}
           <span class="req">*</span>
           <app-field-help placement="right" field="retries" />
         </div>
         <app-number-stepper
-          [label]="'challengeCreate.rules.attemptsLabel' | t"
-          [min]="1"
+          kind="attempts"
+          [label]="'challengeCreate.rules.retriesLabel' | t"
+          [min]="0"
           [max]="99"
-          [value]="attempts()"
+          [value]="retriesNumber()"
           [disabled]="disabled()"
-          (valueChange)="updateAttempts($event)"
+          (valueChange)="updateRetries($event)"
         />
         @if (validationErrors()['retries']) {
           <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>

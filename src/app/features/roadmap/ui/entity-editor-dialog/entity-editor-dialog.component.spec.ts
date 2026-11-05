@@ -1,16 +1,24 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { RepositorySelectionPageComponent } from '../../../courses/pages/repository-selection-page/repository-selection-page.component';
 import type {
   ChallengePoolCatalog,
   MotorChallengeDefaults,
@@ -76,6 +84,19 @@ const CHALLENGE_POOL: ChallengePoolCatalog = {
 const PUBLISHED_CONTENT = { id: 'content-1', title: 'Lectura propia' } as CourseContent;
 const publishContent = vi.fn(() => of(PUBLISHED_CONTENT));
 const publishHtml = vi.fn(() => of(PUBLISHED_CONTENT));
+const replaceHtml = vi.fn(() =>
+  of({ content: PUBLISHED_CONTENT, relinkedNodes: 1, previousRemoved: true }),
+);
+const replaceFile = vi.fn(() => of(PUBLISHED_CONTENT));
+const PUBLISHED_EXTERNAL_CONTENT = {
+  id: 'replacement-link-1',
+  title: 'Enlace actualizado',
+  type: 'LINK',
+  externalUrl: 'https://example.com/guide-v2',
+} as CourseContent;
+const replaceExternal = vi.fn(() => of(PUBLISHED_EXTERNAL_CONTENT));
+const sourceHtml = vi.fn(() => of('<p>Contenido existente</p>'));
+const deleteContent = vi.fn(() => of(undefined));
 
 describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
@@ -90,6 +111,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.componentRef.setInput('initialNodeType', 'theory');
     fixture.componentRef.setInput('materials', materials);
     fixture.componentRef.setInput('initialContentId', initialContentId);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -109,13 +131,23 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   beforeEach(() => {
     publishContent.mockClear();
     publishHtml.mockClear();
+    replaceHtml.mockClear();
+    replaceFile.mockClear();
+    sourceHtml.mockClear();
+    deleteContent.mockClear();
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
       providers: [
         provideSpanishI18n(),
         RUBRIC_PROVIDER,
-        { provide: CourseContentService, useValue: { publish: publishContent } },
-        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishContent, replaceFile, deleteContent },
+        },
+        {
+          provide: CourseHtmlPageService,
+          useValue: { publish: publishHtml, replace: replaceHtml, source: sourceHtml },
+        },
       ],
     });
   });
@@ -178,6 +210,67 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Lectura propia',
       '<p>Contenido propio</p>',
     );
+  });
+
+  it('replaces an existing material with a new HTML page without attempting to load the old material as rich content', async () => {
+    await open(READY, 'mat-1');
+    fixture.componentRef.setInput('canAddResource', true);
+
+    component.setMaterialSource('html');
+    fixture.detectChanges();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(sourceHtml).not.toHaveBeenCalled();
+    expect(component.htmlSaveError()).toBe('');
+
+    component.setRichContentSource('<p>Nueva página</p>');
+    fixture.detectChanges();
+
+    component.saveHtmlEditor();
+
+    expect(publishHtml).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'Lectura 1',
+      '<p>Nueva página</p>',
+    );
+    expect(replaceHtml).not.toHaveBeenCalled();
+    expect(deleteContent).toHaveBeenCalledWith('mat-1');
+    expect(component.htmlEditorOpen()).toBe(false);
+    expect(component.contentId()).toBe('content-1');
+  });
+
+  it('edits an existing rich content page in place without deleting anything', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura rica');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('initialContentId', 'rich-1');
+    fixture.componentRef.setInput('openRichContentFormat', 'html');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(sourceHtml).toHaveBeenCalledWith('rich-1');
+
+    component.setRichContentSource('<p>Contenido modificado</p>');
+    fixture.detectChanges();
+
+    component.saveHtmlEditor();
+
+    expect(replaceHtml).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'rich-1',
+      'Lectura rica',
+      '<p>Contenido modificado</p>',
+    );
+    expect(publishHtml).not.toHaveBeenCalled();
+    expect(deleteContent).not.toHaveBeenCalled();
+    expect(component.htmlEditorOpen()).toBe(false);
   });
 
   it('keeps reading names editable with node-name help', async () => {
@@ -553,24 +646,21 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-modal')).not.toBeNull();
   });
 
-  it('rejects a second resource upload after one is associated', async () => {
+  it('allows choosing a material type when editing an existing node with content', async () => {
     await open(READY);
     fixture.componentRef.setInput('canAddResource', true);
     fixture.componentRef.setInput('initialNodeType', 'theory');
     component.contentId.set('uploaded-content');
 
     component.title.set('Lectura de prueba');
-    expect(component.materialSourceOptions().every(option => option.disabled)).toBe(true);
-    expect(component.materialSourceOptions()[0]?.disabledReason).toBe(
-      es.entityEditor.singleResourceLimit,
-    );
+    expect(component.offerResourceChoice()).toBe(true);
+    expect(component.materialSourceOptions().every(option => !option.disabled)).toBe(true);
+
     component.setMaterialSource('new');
     fixture.detectChanges();
 
-    expect(component.uploadModalOpen()).toBe(false);
-    expect(component.materialSource()).toBeUndefined();
-    expect(component.resourceLimitError()).toBe(es.entityEditor.singleResourceLimit);
-    expect(text()).toContain(es.entityEditor.singleResourceLimit);
+    expect(component.uploadModalOpen()).toBe(true);
+    expect(component.materialSource()).toBe('new');
   });
 
   it('clears the upload-card selection when its modal closes so it can be opened again', async () => {
@@ -2632,7 +2722,9 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
     await openChallenge({ retriesFromMotor: 2 });
 
-    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
+    expect(component.retriesHint()).toBe(
+      'Vacío = usa los del desafío (2 intentos que no consumen vidas).',
+    );
 
     component.challengeId.set('');
 
@@ -3101,6 +3193,26 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
+
+  it('hides the retry budget on a profile that does not number attempts', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'STANDARD', initialAllowedRetries: 3 });
+    const component = fixture.componentInstance;
+
+    expect(component.retriesEditable()).toBe(true);
+    expect(component.retriesOrigin()).toBe('own');
+
+    component.setChallengeProfile('free');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    // The hidden field cannot leave an override behind: the request sends none for this profile.
+    expect(component.retriesOrigin()).toBe('inherit');
+    expect(component.allowedRetriesField()).toBe('');
+
+    component.setChallengeProfile('recovery');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    expect(component.retriesOrigin()).toBe('inherit');
+  });
 });
 
 describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
@@ -3314,7 +3426,14 @@ describe('EntityEditorDialogComponent — resources already published for a read
   async function open(initialContentId: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+      providers: [
+        provideSpanishI18n(),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: { replaceExternal, deleteContent },
+        },
+      ],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3378,18 +3497,38 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.externalModalOpen()).toBe(false);
   });
 
-  it('offers to replace an uploaded file, which has no in-place edit', async () => {
+  it('offers the edit pencil to replace an uploaded file', async () => {
     await open('mat-1');
 
     const file = component.visibleResources()[0];
-    expect(component.canEditResource(file)).toBe(false);
+    expect(component.canEditResource(file)).toBe(true);
     expect(component.canReplaceResource(file)).toBe(true);
 
-    component.replaceResource(file);
+    component.editResource(file);
     expect(component.uploadModalOpen()).toBe(true);
 
     component.closeUploadModal();
     expect(component.uploadModalOpen()).toBe(false);
+  });
+
+  it('keeps the published title when replacing an external link with an empty node title', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
+    fixture.detectChanges();
+    component.title.set('');
+
+    component.editResource(component.visibleResources()[0]);
+    component.externalUrl.set('https://example.com/guide-v2');
+    replaceExternal.mockClear();
+    component.submitExternalResource();
+
+    expect(replaceExternal).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'mat-1',
+      expect.objectContaining({ title: 'Guía de lectura' }),
+    );
   });
 
   it('warns about a legacy link to the YouTube home and does not save it', async () => {
@@ -3509,6 +3648,101 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     const fixture = await open(true);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+  });
+});
+
+describe('EntityEditorDialogComponent — another professor changes the challenge', () => {
+  const AUTHOR = '91acce51-c42a-421f-af24-681d7534c705';
+
+  const version = (versionNumber: number, retries: number) => ({
+    id: `v-${versionNumber}`,
+    versionNumber,
+    title: 'Recursión',
+    description: null,
+    difficulty: 'MEDIUM',
+    mandatory: true,
+    retries,
+    approvalThreshold: 60,
+    changedFields: ['RETRIES'],
+    createdBy: AUTHOR,
+    createdAt: '2026-11-05T10:00:00Z',
+  });
+
+  let versions: ReturnType<typeof vi.fn>;
+  let show: ReturnType<typeof vi.fn>;
+  let professors: { id: string; name: string }[] = [];
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Runs one watch tick, as the interval and the tab becoming visible do. */
+  const poll = (): Promise<void> =>
+    (
+      component as unknown as {
+        pollChanges(): Promise<void>;
+      }
+    ).pollChanges();
+
+  beforeEach(async () => {
+    versions = vi.fn(() => of([version(3, 1)]));
+    show = vi.fn();
+    professors = [{ id: AUTHOR, name: 'Ana' }];
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ToastService, useValue: { show } },
+        { provide: ChallengesService, useValue: { getChallengeVersions: versions } },
+        { provide: CoursesService, useValue: { getProfessors: () => of(professors) } },
+        { provide: RoadmapDataPort, useValue: { getNodeEditLog: () => of([]) } },
+      ],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('nodeId', 'node-1');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('names the professor, the field and its new value', async () => {
+    // The first read only primes the watch: the dialog already shows that version.
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Ana cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
+  });
+
+  it('says nothing while the challenge does not change', async () => {
+    versions.mockReturnValue(of([version(3, 1)]));
+    await poll();
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('falls back to «Otro profesor» when the author cannot be named', async () => {
+    professors = [];
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Otro profesor cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
   });
 });
 
@@ -3780,5 +4014,185 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
 
     expect(component.htmlSizeKb()).toBe(3);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('3 KB de 512 KB');
+  });
+});
+
+describe('EntityEditorDialogComponent — GitHub repository node editing', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+  let updateSelection: ReturnType<typeof vi.fn>;
+  const repository: CourseContent = {
+    id: 'repo-1',
+    courseCohortId: 'cohort-1',
+    courseSectionId: 'section-1',
+    type: 'GITHUB_REPO',
+    title: 'Repository',
+    externalUrl: 'https://github.com/utn/tp/tree/0123456789abcdef0123456789abcdef01234567',
+    repository: {
+      owner: 'utn',
+      name: 'tp',
+      ref: 'main',
+      commitSha: '0123456789abcdef0123456789abcdef01234567',
+      description: null,
+      treeTruncated: false,
+      visibility: 'PUBLIC',
+    },
+    fileName: null,
+    contentType: null,
+    size: null,
+    status: 'READY',
+    createdDatetime: '2026-10-10T12:00:00Z',
+  };
+  const repositoryPreview = {
+    repository: repository.repository!,
+    entries: [
+      { name: 'README.md', path: 'README.md', type: 'FILE' as const, size: 20 },
+      { name: 'src', path: 'src', type: 'DIRECTORY' as const, size: null },
+      { name: 'main.ts', path: 'src/main.ts', type: 'FILE' as const, size: 30 },
+    ],
+  };
+
+  beforeEach(() => {
+    updateSelection = vi.fn(() => of(repository));
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: {
+            publish: publishContent,
+            listContents: (): unknown => ({
+              hasValue: (): boolean => true,
+              value: (): CourseContent[] => [repository],
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: vi.fn(),
+            }),
+            previewRepository: vi.fn(() => of(repositoryPreview)),
+            repositorySelection: vi.fn(() => of({ includePaths: ['README.md'], excludePaths: [] })),
+            updateRepositorySelection: updateSelection,
+          },
+        },
+        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+        {
+          provide: SectionsService,
+          useValue: {
+            getSectionById: (): unknown => ({
+              hasValue: (): boolean => true,
+              value: (): { id: string; courseCohortId: string } => ({
+                id: 'section-1',
+                courseCohortId: 'cohort-1',
+              }),
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: vi.fn(),
+            }),
+          },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
+      ],
+    });
+  });
+
+  async function open(): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura del repositorio');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialContentId', repository.id);
+    fixture.componentRef.setInput('repositoryContentId', repository.id);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('courseSectionId', 'section-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function selectDifferentFiles(): void {
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectAll();
+  }
+
+  it('saves the changed file selection before moving to another tab', async () => {
+    await open();
+    selectDifferentFiles();
+
+    component.onTabChange('availability');
+
+    expect(updateSelection).toHaveBeenCalledWith(
+      repository.id,
+      { includePaths: [], excludePaths: [] },
+      undefined,
+    );
+    expect(component.activeTab()).toBe('availability');
+  });
+
+  it('includes repository changes in the discard confirmation', async () => {
+    await open();
+    selectDifferentFiles();
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+  });
+
+  it('saves the repository selection before emitting the node result', async () => {
+    await open();
+    selectDifferentFiles();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    await fixture.whenStable();
+
+    expect(updateSelection).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(1);
+    expect(results[0]?.contentId).toBe(repository.id);
+  });
+
+  it('does not leave a node save pending when the repository selection cannot be saved', async () => {
+    await open();
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectNone();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    expect(editor.canSave()).toBe(false);
+    editor.selected.set(new Set(['README.md']));
+    editor.saved.emit();
+    await fixture.whenStable();
+
+    expect(results).toHaveLength(0);
+  });
+
+  it('clears the deferred node save when repository persistence fails', async () => {
+    updateSelection
+      .mockImplementationOnce(() => throwError(() => new Error('repository save failed')))
+      .mockImplementation(() => of(repository));
+    await open();
+    const editor = fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+      .componentInstance as RepositorySelectionPageComponent;
+    editor.selectAll();
+    const results: EditorResult[] = [];
+    component.saveResult.subscribe(result => results.push(result));
+
+    component.save();
+    await fixture.whenStable();
+    editor.selected.set(new Set(['README.md']));
+    editor.saved.emit();
+    await fixture.whenStable();
+
+    expect(updateSelection).toHaveBeenCalledTimes(1);
+    expect(results).toHaveLength(0);
   });
 });

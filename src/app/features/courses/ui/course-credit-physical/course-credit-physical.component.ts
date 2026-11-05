@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CreditTokenUsageComponent } from '../../../../shared/ai-credits/ui/credit-token-usage/credit-token-usage.component';
 import { courseCreditDomain, courseCreditCost } from '../../data-access/course-ai-credit-context';
 import type {
@@ -35,6 +36,7 @@ import type {
 export class CourseCreditPhysicalComponent {
   readonly report = input.required<CourseCreditPhysicalReport>();
   readonly i18n = inject(I18nPort);
+  readonly regionalFormat = inject(RegionalFormatService);
   readonly breakdown = input<'domains' | 'periods'>('domains');
   /**
    * Only the breakdown (chart and table), for a page that already shows the period cost and
@@ -79,7 +81,7 @@ export class CourseCreditPhysicalComponent {
     );
   });
   private rows(groups: CourseCreditGroup[], domain: boolean): GenericTableRow[] {
-    const format = new Intl.NumberFormat(this.i18n.locale());
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
     const token = (value: number | null, known: number): string =>
       value === null
         ? this.i18n.t('courseAiCredits.physical.incomplete', { value: format.format(known) })

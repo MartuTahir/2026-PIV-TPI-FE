@@ -3,6 +3,7 @@ import type {
   VersionedRoadmapLayout,
 } from '../../domain/roadmap-layout.models';
 import { Observable } from 'rxjs';
+
 import {
   Activity,
   CatalogRelationType,

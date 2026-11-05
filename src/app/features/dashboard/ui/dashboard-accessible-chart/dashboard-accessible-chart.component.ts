@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -21,6 +22,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService, formatPlatformNumber } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
@@ -75,10 +77,18 @@ export class DashboardAccessibleChartComponent {
   /** Fixed chart height in pixels; the kit keeps its aspect ratio when omitted. */
   readonly height = input<number | undefined>(undefined);
 
+  /**
+   * Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart.
+   * Use it on a line: the kit draws the value labels only on bars, so the axis is what shows the
+   * values of a line.
+   */
+  readonly valueAxis = input(false, { transform: booleanAttribute });
+
   /** Optional table alternative with matching columns and rows. */
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService, { optional: true });
 
   /** Active view mode: donut, bar, bar-horizontal, line, or table. */
   protected readonly activeView = linkedSignal<DashboardChartView>(() => this.chartType());
@@ -133,7 +143,12 @@ export class DashboardAccessibleChartComponent {
 
   protected readonly formattedValue = computed<(value: number) => string>(() => {
     const format = this.valueFormat();
-    return (value: number): string => (format ? format(value) : String(value));
+    return (value: number): string =>
+      format
+        ? format(value)
+        : this.regionalFormat
+          ? this.regionalFormat.number(value)
+          : formatPlatformNumber(value);
   });
 
   protected readonly scaleMax = computed<number>(() => {
@@ -172,10 +187,10 @@ export class DashboardAccessibleChartComponent {
     if (custom) {
       return custom;
     }
-    const format = this.valueFormat();
+    const format = this.formattedValue();
     return this.chartData().map(point => ({
       label: point.label,
-      value: format ? format(point.value) : point.value,
+      value: format(point.value),
     }));
   });
 

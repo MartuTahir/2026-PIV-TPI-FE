@@ -26,6 +26,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { effectivePercentage } from '../../data-access/totals/grading-totals';
 import {
   METHODS_CARD_TYPE_ID,
   SCORING_MODES,
@@ -217,16 +218,32 @@ export class TestCardComponent {
       : this.typeLabel();
   });
 
+  /** Sum of the weights of all the tests, to say what share of it this test is worth. */
+  readonly totalWeight = input(0);
+
+  /** What the test will be worth once the Sandbox normalizes the weights, e.g. `≈ 33,33 %`. */
+  readonly percentageText = computed(() => {
+    const lang = this.i18n.lang();
+    const percentage = effectivePercentage(this.card().points, this.totalWeight());
+    if (percentage === null) {
+      return '';
+    }
+    const p = new Intl.NumberFormat(lang, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(percentage);
+    return this.i18n.t('autoGrading.cardUi.percentage', { p });
+  });
+
   readonly pointsText = computed(() => {
     this.i18n.lang();
     const rawPoints = this.card().points;
     if (rawPoints === null) {
       return this.i18n.t('autoGrading.cards.pointsUnset');
     }
-    const points = Number(rawPoints.toFixed(2));
-    return points === 1
-      ? this.i18n.t('autoGrading.cardUi.pt')
-      : this.i18n.t('autoGrading.cardUi.pts', { n: points });
+    const weight = this.i18n.t('autoGrading.cardUi.weight', { n: Number(rawPoints.toFixed(2)) });
+    const percentage = this.percentageText();
+    return percentage ? `${weight} · ${percentage}` : weight;
   });
 
   readonly scoringText = computed(() => {

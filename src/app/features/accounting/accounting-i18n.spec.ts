@@ -85,7 +85,7 @@ describe('accounting translations', () => {
     expect(missing).toEqual([]);
   });
 
-  it('shows the copy and the numbers in English once the user picks it', async () => {
+  it('shows the copy in English and the numbers in the platform format (SYS-04)', async () => {
     const i18n = new FakeI18nPort(EN);
     TestBed.configureTestingModule({
       providers: [{ provide: I18nPort, useValue: i18n }, provideRouter([])],
@@ -98,7 +98,8 @@ describe('accounting translations', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Lives');
     expect(text).toContain('See movements');
-    expect(text).toContain('1,234');
+    // The number format no longer follows the language: SYS-04 decides it (es-AR by default).
+    expect(text).toContain('1.234');
     expect(text).not.toContain('Vidas');
   });
 });

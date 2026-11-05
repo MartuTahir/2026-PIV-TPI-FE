@@ -70,15 +70,6 @@
                   <generic-icon [name]="challengeIconName(node)" [size]="20" />
                 </span>
                 <span class="node-copy">
-                  @if (node.type === 'boss') {
-                    <span
-                      class="exam-cloud"
-                      role="img"
-                      [attr.aria-label]="'roadmapLabels.nodeType.boss' | t"
-                    >
-                      <app-exam-cloud aria-hidden="true" />
-                    </span>
-                  }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-title">{{ node.name }}</span>
                   } @else if (studentNodeState(node) === 'available') {
@@ -120,6 +111,7 @@
                     <generic-status-label
                       tone="warning"
                       [label]="'roadmapNodes.studentStatus.blocked' | t"
+                      [detail]="blockedDetail(node)"
                     />
                   } @else if (studentNodeState(node) === 'loading') {
                     <generic-status-label
@@ -135,17 +127,23 @@
                   }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-actions">
-                      <generic-button variant="ghost" size="sm" (click)="viewAttempts()">
+                      <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
                         {{ 'hexWorld.viewAttempts' | t }}
                       </generic-button>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [disabled]="isChallengeLocked(node.id)"
-                        (click)="openChallenge(node)"
-                      >
-                        {{ 'hexWorld.repeat' | t }}
-                      </generic-button>
+                      @if (isRecovery(node)) {
+                        @if (repeatRefusalOf(node); as refusal) {
+                          <span class="node-repeat-reason">{{ blockReasonLabel(refusal) }}</span>
+                        } @else {
+                          <generic-button
+                            variant="gold"
+                            size="sm"
+                            [disabled]="isChallengeLocked(node.id)"
+                            (click)="openChallenge(node)"
+                          >
+                            {{ 'hexWorld.recoverLife' | t }}
+                          </generic-button>
+                        }
+                      }
                     </span>
                   }
                 </span>
@@ -218,6 +216,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
+  [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

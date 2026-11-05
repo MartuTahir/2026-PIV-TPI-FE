@@ -143,8 +143,14 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly returnUrl = input<string>();
   /** Shown inside a drawer of the course page: it closes itself instead of navigating away. */
   readonly embedded = input(false);
+  /** Shown inside a node editor tab: its host owns navigation and the save action. */
+  readonly inline = input(false);
   /** The panel is done (published, saved or discarded): the host closes the drawer. */
   readonly finished = output<void>();
+  /** The inline host can continue to the next tab after the repository selection is saved. */
+  readonly saved = output<void>();
+  /** The inline host can discard its pending follow-up when this save cannot complete. */
+  readonly saveFailed = output<void>();
 
   /** Help button beside the page title: what the page does and that nothing changes until confirmed. */
   protected readonly helpTopic: HelpTopic = {
@@ -159,6 +165,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
     stepKeys: ['courses.repositorySelection.urlHint'],
   };
   protected readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
@@ -280,11 +287,15 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveError = signal('');
   private readonly triedToSave = signal(false);
-  readonly titleError = computed(() =>
-    !this.editing() && this.triedToSave() && !this.title().trim()
-      ? this.i18n.t('courses.repositorySelection.titleRequired')
-      : '',
-  );
+  readonly titleError = computed(() => {
+    if (this.editing() || !this.triedToSave()) return '';
+    const trimmed = this.title().trim();
+    if (!trimmed) return this.i18n.t('courses.repositorySelection.titleRequired');
+    if (trimmed.length > this.titleMaxLength) {
+      return this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength });
+    }
+    return '';
+  });
   readonly canSave = computed(
     () =>
       !!this.preview() &&
@@ -396,7 +407,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   save(): void {
     this.triedToSave.set(true);
     const cohortId = this.courseCohortId();
-    if (!cohortId || !this.canSave() || this.titleError()) return;
+    if (!cohortId || !this.canSave() || this.titleError()) {
+      this.saveFailed.emit();
+      return;
+    }
     this.saving.set(true);
     this.saveError.set('');
     // Only a repository that asked for it gets the token, as in the preview: a public one never.
@@ -426,6 +440,12 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
               : 'courses.repositorySelection.published',
           ),
         );
+        if (this.inline()) {
+          this.savedRules.set(rules);
+          this.initialSelected.set(new Set(this.selected()));
+          this.saved.emit();
+          return;
+        }
         const finish = (): void => {
           this.leaveAllowed = true;
           this.exit();
@@ -433,8 +453,10 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
         if (contentId) finish();
         else this.createReadingNode(published, finish);
       },
-      error: (error: unknown) =>
-        this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError')),
+      error: (error: unknown) => {
+        this.saveError.set(this.errorMessage(error, 'courses.repositorySelection.saveError'));
+        this.saveFailed.emit();
+      },
     });
   }
 

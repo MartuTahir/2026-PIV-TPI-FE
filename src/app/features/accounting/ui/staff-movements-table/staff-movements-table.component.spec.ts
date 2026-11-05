@@ -73,6 +73,48 @@ describe('StaffMovementsTableComponent', () => {
     expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {
+    const [debit] = toStaffMovements([
+      coins('c1', { amount: -50, movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),
+    ]);
+    const itemRow: BackendStaffMovement = {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'o-1',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    };
+    // The item heads this row and the coins are its leg: the coins still go on top.
+    const [joined, single] = rows([itemRow, coins('c2', {})]);
+    const host = await render([
+      { ...joined, id: 'row-1', legs: [debit] },
+      { ...single, id: 'row-2' },
+    ]);
+    const lines = (id: string): string[] =>
+      Array.from(host.querySelectorAll(`tr:has([id="more-${id}"]) .amount-line`)).map(
+        line => line.textContent?.replace(/s+/g, ' ').trim() ?? '',
+      );
+    const joinedLines = lines('row-1');
+    expect(joinedLines.length).toBe(2);
+    expect(joinedLines[0]).toContain('−50');
+    expect(joinedLines[1]).toContain('+1');
+    const singleLines = lines('row-2');
+    expect(singleLines.length).toBe(1);
+    expect(singleLines[0]).toContain('+150');
+  });
+
   it('shows the time of Argentina on a 24-hour clock, whatever the zone of the browser', async () => {
     const host = await render(rows([coins('c1', {})]));
     expect(host.querySelector('.date')?.textContent?.trim()).toBe('08/10/2026 18:47');

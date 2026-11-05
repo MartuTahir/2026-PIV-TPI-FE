@@ -71,6 +71,8 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /** Cancelling an open attempt is a compensating action of the professor or an administrator. */
+  annulAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
    * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
@@ -317,6 +319,12 @@ const RULES = {
    */
   readCohortSurveyKpis: ['PROFESSOR', 'ADMIN'],
   /**
+   * Free-text comments of the cohort survey in the summary tab (Courses
+   * `GET /course-cohorts/{id}/survey/analytics/comments`, `course.surveys.read`, legacy roles ADMIN,
+   * GESTOR and PROFESSOR). Courses also asks a staff membership of the cohort, except to an ADMIN.
+   */
+  readCohortSurveyComments: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
    * AI tutor usage of the cohort summary tab (LLM `GET /courses/{cohort}/ai-consumption`,
    * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
    */
@@ -470,6 +478,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The annulment endpoint also asks for the PROFESSOR/ADMIN legacy role in code.
+  'annulAttempts',
   // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
   'generateQuestions',
 ];
@@ -545,6 +555,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
+  readCohortSurveyComments: ['course.surveys.read'],
   readCohortAiConsumption: ['llm.budget.read'],
   readCohortGradesSummary: ['engine-challenge.grade-roster.read'],
   readCohortPracticalSummary: ['practical-challenge.course-attempt-summary.read'],
@@ -564,6 +575,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
     'theoretical-challenge.content.read',
     'theoretical-challenge.correction.read',

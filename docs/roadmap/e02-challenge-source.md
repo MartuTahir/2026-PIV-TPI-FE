@@ -15,7 +15,8 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
 2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
    item picker. Skipped for an existing challenge: its rules are already set.
 3. **Curso**: availability window, lives, mandatory, visible once published and
-   the prerequisites (none means «after the previous node of the unit»). The window is
+   the prerequisites (none means the node is available from the start, never chained to the
+   previous node of the unit). The window is
    a switch: off (the default) sends no dates, so the node is open from its creation;
    the dates stay on screen, dimmed, while it is off.
 4. **Contenido**: «Armar ahora» or «Más tarde». A theoretical challenge writes its quiz
@@ -34,6 +35,11 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
    back «Volver a «Contenido»» and returns to this page with `resume=content`. The page
    keeps itself in the browser session meanwhile and reopens «Contenido» as it was left,
    reading whether the repository is ready (generated, still being created, or failed).
+   When the editor comes back from saving the content (its hand-back state carries
+   `contentSaved`, which the way back without saving leaves out), the page does not stop
+   on «Contenido»: once the map, the course's AI and the repository are read, it goes on
+   to «Revisión» and saves there, landing on the unit as «Guardar» does. A repository not
+   ready, or a step that lacks a value, leaves it open for the teacher.
    From then on the definition and rules are the Motor's: those steps stay, out of
    reach. A practical challenge written now has to be generated to go on; «Más tarde»
    leaves it for later. Skipped for an existing challenge.

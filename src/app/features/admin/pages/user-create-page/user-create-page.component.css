@@ -11,11 +11,11 @@
 .lead {
   font-size: 0.875rem;
   margin-bottom: 1.5rem;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
 }
 
 .lead a {
-  color: var(--tpi-primary, #0056b3);
+  color: var(--tpi-primary);
 }
 
 .lead a:hover {

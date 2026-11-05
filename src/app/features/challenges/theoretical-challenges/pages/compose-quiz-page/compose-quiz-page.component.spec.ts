@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -6,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -33,6 +34,7 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
   EditImpactPreview,
@@ -59,6 +61,8 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 const challengeId = '11111111-1111-4111-8111-111111111111';
 /** HU111: the course the challenge is opened from, where new questions of the bank land. */
 const courseCohortId = '22222222-2222-4222-8222-222222222222';
+/** The categories of the course the stub of the category service answers with. */
+const courseCategories = signal<ItemCategory[]>([]);
 const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
@@ -248,7 +252,15 @@ describe('ComposeQuizPageComponent', () => {
         { provide: ActivatedRoute, useValue: route },
         {
           provide: ItemCategoryService,
-          useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
+          useValue: {
+            categories: {
+              value: () => courseCategories(),
+              hasValue: (): boolean => true,
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+            },
+            useCourse: vi.fn(),
+          },
         },
       ],
     }).compileComponents();
@@ -302,6 +314,75 @@ describe('ComposeQuizPageComponent', () => {
     fixture.detectChanges();
     return requests;
   }
+
+  it('names the page with the challenge title handed over, or the screen name without one', async () => {
+    fixture.componentRef.setInput('challengeId', 'handover-1');
+    // The page reads its course when it opens (HU123): unanswered, the app never settles.
+    await answerCourse();
+
+    // No hand-over (direct visit or refresh): the screen keeps its own name.
+    expect(page.headingTitle()).toBe('Mi cuestionario');
+
+    const location = TestBed.inject(Location);
+    const getState = vi.spyOn(location, 'getState').mockReturnValue({
+      challenge: {
+        id: 'handover-2',
+        title: 'Paradigmas de programación',
+        type: 'THEORETICAL',
+        difficulty: 'MEDIUM',
+        retries: 3,
+        approvalThreshold: 70,
+        currentVersion: 1,
+      },
+    });
+    try {
+      fixture.componentRef.setInput('challengeId', 'handover-2');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(page.headingTitle()).toBe('Paradigmas de programación');
+      expect(element.textContent).toContain('Paradigmas de programación');
+      expect(TestBed.inject(Title).getTitle()).toBe('Paradigmas de programación');
+    } finally {
+      getState.mockRestore();
+    }
+  });
+
+  it('reads the hand-over again when a new one reaches the same challenge id', async () => {
+    fixture.componentRef.setInput('challengeId', 'handover-1');
+    await answerCourse();
+    expect(page.headingTitle()).toBe('Mi cuestionario');
+
+    // The same challenge, handed over again with a different title: the navigation replaces the
+    // router state, and the heading must follow it instead of keeping the previous reading.
+    await router.navigate(['/challenges/theoretical/quizzes'], {
+      state: {
+        challenge: {
+          id: 'handover-1',
+          title: 'Paradigmas de programación',
+          type: 'THEORETICAL',
+          difficulty: 'MEDIUM',
+          retries: 3,
+          approvalThreshold: 70,
+          currentVersion: 1,
+        },
+      },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.headingTitle()).toBe('Paradigmas de programación');
+  });
+
+  it('leaves the composer through the bar when the professor asks to exit', () => {
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    element.querySelector<HTMLButtonElement>('.exit-button button')!.click();
+
+    // Without a challenge to go back to, the way out is the course that opened the composer.
+    expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${courseCohortId}/general`);
+  });
 
   /** The page reads the course it composes for once, to offer the AI quiz only where the course allows AI. */
   function answerPageCourse(): void {
@@ -359,6 +440,165 @@ describe('ComposeQuizPageComponent', () => {
   }
 
   const points = (): string[] => page.selected().map(selection => selection.pointsInput);
+
+  describe('creating from the bank drawer', () => {
+    it('keeps the question that the bank refused and puts it back in the editor', async () => {
+      createItem.mockReturnValueOnce(throwError(() => new Error('400')));
+      await start();
+      page.bankOpen.set(true);
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      const form = editorForm();
+      form.statement.set('Se pierde si falla.');
+      form.openInstructions.set('Justificá tu respuesta.');
+      page.confirmEditor();
+      fixture.detectChanges();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.bankCreateError()).toContain('Se pierde si falla.');
+      expect(page.bankFailed()?.request.statement).toBe('Se pierde si falla.');
+
+      page.recoverFailedQuestion();
+      await answerCourse();
+
+      expect(page.bankCreateError()).toBe('');
+      expect(page.bankFailed()).toBeNull();
+      expect(page.editor()).toMatchObject({ key: null, intoBank: true, type: 'OPEN_ANSWER' });
+      expect(editorForm().statement()).toBe('Se pierde si falla.');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    it('HU110 - drops the filter of a deleted category, or of one of its subcategories, and reloads the bank', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onCategoryChange('8');
+      TestBed.tick();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+
+      page.onCategoryDeleted([7, 8]);
+      TestBed.tick();
+
+      expect(page.bankCategory()).toBeUndefined();
+      expect(page.bankPage()).toBe(0);
+      const reads = http.match(candidate => candidate.url === bankEndpoint);
+      expect(reads.length).toBeGreaterThan(0);
+      expect(reads.every(read => !read.request.params.has('categoryId'))).toBe(true);
+      reads.forEach(read =>
+        read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+      );
+    });
+
+    it('HU110 - keeps the filter when the category deleted is another one', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onCategoryChange('9');
+      TestBed.tick();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+
+      page.onCategoryDeleted([7, 8]);
+      TestBed.tick();
+
+      expect(page.bankCategory()).toBe('9');
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    it('opens the panel of the categories from the bank drawer', () => {
+      page.bankOpen.set(true);
+      fixture.detectChanges();
+
+      expect(page.categoriesOpen()).toBe(false);
+      page.categoriesOpen.set(true);
+      fixture.detectChanges();
+
+      expect(page.categoriesOpen()).toBe(true);
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+
+    /** Writes one question into the bank from the drawer with the categories given, and returns its request. */
+    async function createInBankWith(categoryIds: number[]): Promise<{ categoryIds?: number[] }> {
+      await start();
+      page.bankOpen.set(true);
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categorías.');
+      editorForm().openInstructions.set('Justificá.');
+      page.bankCategoryIds.set(categoryIds);
+      page.confirmEditor();
+      fixture.detectChanges();
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+      return createItem.mock.calls[0][0] as { categoryIds?: number[] };
+    }
+
+    it('HU110 - creates the question in the categories chosen and empties the choice for the next', async () => {
+      const request = await createInBankWith([7, 8]);
+
+      expect(request.categoryIds).toEqual([7, 8]);
+      expect(page.bankCategoryIds()).toEqual([]);
+    });
+
+    it('HU110 - creates the question without a category when none is chosen', async () => {
+      const request = await createInBankWith([]);
+
+      expect(request.categoryIds).toBeUndefined();
+    });
+
+    it('creates the question in the bank at once and adds it to the quiz, drawer still open', async () => {
+      await start();
+      page.bankOpen.set(true);
+
+      page.createFromBank();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      const form = editorForm();
+      form.statement.set('Pregunta del banco.');
+      form.openInstructions.set('Justificá tu respuesta.');
+      page.confirmEditor();
+      fixture.detectChanges();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      const [request, cohort] = createItem.mock.calls[0] as [{ inBank?: boolean }, string];
+      expect(cohort).toBe(courseCohortId);
+      expect(request.inBank).toBeUndefined();
+      // The editor stays open and blank for the next question; the bank is not shown again.
+      expect(page.editor()).toMatchObject({ key: null, type: 'OPEN_ANSWER', intoBank: true });
+      expect(page.bankOpen()).toBe(true);
+      expect(page.bankCreating()).toBe(0);
+      expect(page.bankAdded()).toBe('Pregunta del banco.');
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank']);
+      // The drawer reads the bank while it is open, and again once the question is saved.
+      http
+        .match(candidate => candidate.url === bankEndpoint)
+        .forEach(read =>
+          read.flush({ content: [], page: 0, size: 5, total_elements: 0, total_pages: 0 }),
+        );
+    });
+  });
 
   describe('workspace', () => {
     it('starts on the questions, with no game mode step before them', async () => {
@@ -840,7 +1080,8 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
       expect(page.questionRows()[0].statement).toBe('HTTP no guarda estado.');
-      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
+      // A unique question never says it goes to the bank: it does not.
+      expect(page.questionRows()[0].pendingBankWrite).toBe(false);
       expect(createItem).not.toHaveBeenCalled();
     });
 
@@ -1861,7 +2102,11 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
 
       expect(createItem).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
+        expect.objectContaining({
+          type: 'OPEN_ANSWER',
+          statement: 'HTTP no guarda estado.',
+          inBank: false,
+        }),
         courseCohortId,
       );
       expect(compose).toHaveBeenCalledWith(
@@ -2053,6 +2298,40 @@ describe('ComposeQuizPageComponent', () => {
       expect(leaveTo('/dashboard')).toBe(true);
     });
 
+    it('keeps the question being written when the professor stays instead of leaving', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+      fixture.detectChanges();
+      expect(page.editorOpen()).toBe(false);
+      expect(page.editor()).not.toBeNull();
+
+      page.cancelNavigation();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(true);
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+    });
+
+    it('asks before leaving with only a question being written, and closes it when leaving', async () => {
+      await start();
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+
+      page.confirmNavigation();
+
+      expect(page.editor()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    });
+
     it('goes back to the questions with the back button, which the first step has not', async () => {
       await start();
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -2067,6 +2346,72 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.step()).toBe('compose');
       expect(element.querySelector('.page-title .back-button')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HU110 - category filter of the bank', () => {
+    const java: ItemCategory = { id: 7, name: 'Java', itemCount: 3, parentId: null };
+    const theory: ItemCategory = { id: 8, name: 'Teoría', itemCount: 2, parentId: 7 };
+    const sql: ItemCategory = { id: 9, name: 'SQL', itemCount: 0, parentId: null };
+
+    beforeEach(() => courseCategories.set([sql, theory, java]));
+    afterEach(() => courseCategories.set([]));
+
+    it("asks the bank for the course with the category: the categories are the course's", async () => {
+      await start();
+
+      page.onCategoryChange('7');
+      TestBed.tick();
+
+      const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(request.request.params.get('categoryId')).toBe('7');
+      expect(request.request.params.get('cohortId')).toBe(courseCohortId);
+      request.flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
+    });
+
+    it('lists the first-level categories only and, once one is chosen, its subcategories', async () => {
+      await start();
+
+      expect(page.categoryOptions().map(option => option.label)).toEqual([
+        'Todas',
+        'Sin categoría',
+        'Java',
+        'SQL',
+      ]);
+      expect(page.subcategoryOptions()).toEqual([]);
+
+      page.onCategoryChange('7');
+
+      expect(page.selectedCategoryValue()).toBe('7');
+      expect(page.subcategoryOptions().map(option => option.label)).toEqual([
+        'Todas las subcategorías',
+        'Teoría',
+      ]);
+      expect(page.selectedSubcategoryValue()).toBe('ALL');
+    });
+
+    it('filters by a subcategory and goes back to the whole category with «Todas»', async () => {
+      await start();
+      page.onCategoryChange('7');
+
+      page.onSubcategoryChange('8');
+
+      expect(page.bankCategory()).toBe('8');
+      expect(page.selectedCategoryValue()).toBe('7');
+      expect(page.selectedSubcategoryValue()).toBe('8');
+
+      page.onSubcategoryChange('ALL');
+
+      expect(page.bankCategory()).toBe('7');
+      expect(page.selectedSubcategoryValue()).toBe('ALL');
+    });
+
+    it('offers no subcategory filter for a category without subcategories', async () => {
+      await start();
+
+      page.onCategoryChange('9');
+
+      expect(page.subcategoryOptions()).toEqual([]);
     });
   });
 
@@ -2549,6 +2894,16 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editLoad()).toBe('ready');
       expect(page.selected()).toEqual([]);
+    });
+
+    it('refuses to edit a quiz the teacher may not touch instead of offering a retry', async () => {
+      loadForEdit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+      await startEditing();
+
+      expect(page.editLoad()).toBe('forbidden');
+      expect(element.textContent).toContain('No podés editar este desafío');
+      expect(element.querySelector('.workspace')).toBeNull();
     });
 
     it('saves by replacing the quiz, sending back what the composer cannot change', async () => {

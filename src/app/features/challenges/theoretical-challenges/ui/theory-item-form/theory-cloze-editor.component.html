@@ -96,6 +96,7 @@
                   }
                 </button>
                 <generic-input
+                  [ariaLabel]="'theoryForm.optionText' | t: { n: j + 1 }"
                   [placeholder]="'theoryForm.optionText' | t: { n: j + 1 }"
                   [value]="opt"
                   (valueChange)="
@@ -148,6 +149,7 @@
               @let answer = blank.answers[j];
               <div class="row">
                 <generic-input
+                  [ariaLabel]="'theoryForm.acceptedN' | t: { n: j + 1 }"
                   [placeholder]="'theoryForm.acceptedN' | t: { n: j + 1 }"
                   [value]="answer"
                   (valueChange)="

@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   viewChild,
@@ -19,6 +20,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../../../core/http';
@@ -48,10 +50,6 @@ import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/ale
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
-import {
-  NewAlertItemDrawerComponent,
-  NewAlertItemKind,
-} from '../../ui/new-item-drawer/new-item-drawer.component';
 import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /** How often the alerts page silently reads the visible window and counters (5 minutes). */
@@ -65,6 +63,7 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -78,7 +77,6 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
     AlertThresholdTableComponent,
     ManualAlertDrawerComponent,
     ManualAlertsListComponent,
-    NewAlertItemDrawerComponent,
     TPipe,
   ],
   templateUrl: './alerts-page.component.html',
@@ -108,10 +106,25 @@ export class AlertsPageComponent {
 
   protected readonly help = ALERTS_HELP_TOPICS;
 
-  /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>(
-    this.canManageThresholds ? 'thresholds' : 'alerts',
-  );
+  /**
+   * Tab asked by the link (`?tab=alerts`), so the overview's "Alertas abiertas" and its attention
+   * queue open the list of alerts instead of the thresholds the page opens on for an ADMIN.
+   */
+  readonly tab = input<string | undefined>(undefined);
+
+  /**
+   * Active tab: thresholds, threshold alerts or manual alerts. It starts on the tab of the link
+   * when it is one this account may open, otherwise on thresholds (or alerts without them).
+   */
+  readonly activeTab = linkedSignal<string | undefined, 'thresholds' | 'alerts' | 'manual'>({
+    source: this.tab,
+    computation: asked => {
+      if (asked === 'alerts' || asked === 'manual') {
+        return asked;
+      }
+      return this.canManageThresholds ? 'thresholds' : 'alerts';
+    },
+  });
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
@@ -238,9 +251,6 @@ export class AlertsPageComponent {
   /** Mutation in progress */
   readonly isMutating = signal<boolean>(false);
 
-  /** "New" chooser drawer control */
-  readonly isNewItemOpen = signal<boolean>(false);
-
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
   readonly selectedThreshold = signal<AlertThreshold | null>(null);
@@ -341,25 +351,6 @@ export class AlertsPageComponent {
       this.feedbackSuccess.set(null);
       this.activeTab.set(id);
       if (id === 'thresholds') this.thresholdsResource.reload();
-    }
-  }
-
-  /** Opens the drawer that asks what to create (the single "New" button). */
-  openNewItem(): void {
-    this.isNewItemOpen.set(true);
-  }
-
-  closeNewItem(): void {
-    this.isNewItemOpen.set(false);
-  }
-
-  /** Swaps the chooser for the form of the picked kind, which keeps its own behaviour. */
-  startNewItem(kind: NewAlertItemKind): void {
-    this.closeNewItem();
-    if (kind === 'alert') {
-      this.openManualAlert();
-    } else if (kind === 'threshold') {
-      this.openCreateModal();
     }
   }
 

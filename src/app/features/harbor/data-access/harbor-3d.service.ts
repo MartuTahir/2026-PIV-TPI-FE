@@ -1,6 +1,9 @@
 import { inject, Injectable, NgZone, signal } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+import { releaseRenderer } from '../../../core/three/release-renderer';
+
 import { AvatarAnimationsService } from './avatar-animations.service';
 import { AvatarModularService, type AvatarBuild } from './avatar-modular.service';
 import { sanitizeModularConfig, type AvatarModularConfig } from './avatar-config';
@@ -1681,6 +1684,6 @@ export class Harbor3dService {
       }
     });
 
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
   }
 }

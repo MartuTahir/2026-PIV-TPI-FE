@@ -701,6 +701,114 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(updated.blockedAt).toBe('2026-10-19T14:30:00Z');
     });
 
+    describe('Reported messages (report flow)', () => {
+      const line = (id: string, extra: Record<string, unknown> = {}) => ({
+        id,
+        authorId: 'user-offender',
+        authorRole: 'STUDENT',
+        content: 'texto original',
+        createdAt: '2026-10-19T14:00:00Z',
+        ...extra,
+      });
+
+      beforeEach(() => service.initializeChannel('channel-101'));
+
+      it('keeps a reported line in review after a reload, marked as reported and not reportable again', () => {
+        service.seedDelivered(
+          [line('m1', { moderation: 'PENDING', reported: true, content: 'Mensaje en revisión' })],
+          'viewer-1',
+        );
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('DELIVERED');
+        expect(message.moderationStatus).toBe('PENDING_REVIEW');
+        expect(message.text).toBe('Mensaje en revisión');
+        expect(service.reportedMessageIds().has('m1')).toBe(true);
+        expect(service.clearedReportIds().has('m1')).toBe(false);
+      });
+
+      it('shows a line the verdict took down as removed for conduct after a reload', () => {
+        service.seedDelivered(
+          [line('m2', { moderation: 'BLOCKED', reported: true, content: 'Mensaje eliminado' })],
+          'viewer-1',
+        );
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('BLOCKED');
+        expect(message.moderationStatus).toBe('BLOCKED');
+        expect(message.conductBlock).toBe(true);
+        expect(service.reportedMessageIds().has('m2')).toBe(true);
+      });
+
+      it('gives a reported line the moderation let stand its reviewed mark after a reload', () => {
+        service.seedDelivered([line('m3', { reported: true })], 'viewer-1');
+
+        expect(service.messages()[0].status).toBe('DELIVERED');
+        expect(service.reportedMessageIds().has('m3')).toBe(true);
+        expect(service.clearedReportIds().has('m3')).toBe(true);
+      });
+
+      it('shows the review of a line someone else reported without marking it as the viewer report', () => {
+        service.seedDelivered(
+          [line('m4', { moderation: 'PENDING', content: 'Mensaje en revisión' })],
+          'viewer-1',
+        );
+
+        expect(service.messages()[0].moderationStatus).toBe('PENDING_REVIEW');
+        expect(service.reportedMessageIds().has('m4')).toBe(false);
+      });
+
+      it('puts a line in review, not removed, when the in-review event arrives', () => {
+        service.seedDelivered([line('m5')], 'viewer-1');
+
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm5',
+          channelId: 'channel-101',
+          deliveryStatus: 'PENDING',
+          moderationStatus: 'PENDING',
+          displayMessage: 'Mensaje en revisión',
+          timestamp: '2026-10-19T14:30:00Z',
+        });
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('DELIVERED');
+        expect(message.moderationStatus).toBe('PENDING_REVIEW');
+        expect(message.conductBlock).toBeUndefined();
+        expect(message.text).toBe('Mensaje en revisión');
+      });
+
+      it('gives the original text back and the reviewed mark when the verdict clears the line', () => {
+        service.seedDelivered([line('m6')], 'viewer-1');
+        service.markReported('m6');
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm6',
+          channelId: 'channel-101',
+          deliveryStatus: 'PENDING',
+          moderationStatus: 'PENDING',
+          displayMessage: 'Mensaje en revisión',
+          timestamp: '2026-10-19T14:30:00Z',
+        });
+
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm6',
+          channelId: 'channel-101',
+          deliveryStatus: 'DELIVERED',
+          moderationStatus: 'ALLOWED',
+          displayMessage: 'texto original',
+          timestamp: '2026-10-19T14:31:00Z',
+        });
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('DELIVERED');
+        expect(message.moderationStatus).toBe('ALLOWED');
+        expect(message.text).toBe('texto original');
+        expect(service.clearedReportIds().has('m6')).toBe(true);
+      });
+    });
+
     it('returns false without mutating messages when handleMessageModeratedEvent receives null or non-existent messageId', () => {
       service.initializeChannel('channel-101');
       service.seedDelivered(

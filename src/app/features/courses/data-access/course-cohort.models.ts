@@ -85,6 +85,7 @@ export interface CreateCourseCohortRequest {
   endDate: string;
   professorId?: string;
   professorIds?: string[];
+  professors?: { professorId: string; role?: CohortProfessorRole }[];
   organization?: string;
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;

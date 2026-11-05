@@ -6,6 +6,7 @@ import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -22,11 +23,16 @@ import {
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
 import {
+  BroadcastDetail,
+  BroadcastMessageSummary,
+  BroadcastPageOf,
+  BroadcastSummary,
   Conversation,
   CreateMessageRequest,
   GroupInvitation,
   MessageRequest,
 } from '../../data-access/chat.models';
+import { ChatDifusionHistoryService } from '../../data-access/chat-difusion-history.service';
 import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
@@ -111,6 +117,7 @@ class ChatMessageRequestsServiceStub {
   });
   readonly pending = signal<ReadonlySet<string>>(new Set());
   readonly sent = signal<readonly never[]>([]);
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly loadSent = vi.fn();
   readonly accept = vi.fn((): Observable<string> => of('room-r-1'));
@@ -121,6 +128,7 @@ class ChatMessageRequestsServiceStub {
 class ChatGroupInvitationsServiceStub {
   readonly invitations = signal<readonly GroupInvitation[]>([]);
   readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly failed = signal(false);
   readonly load = vi.fn();
   readonly accept = vi.fn((): Observable<void> => of(undefined));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
@@ -179,6 +187,7 @@ class ChatPanelDataServiceStub {
   readonly refreshUnread = vi.fn((): void => undefined);
   readonly status = signal<ChatPanelDataStatus>('idle');
   readonly conversationsFailed = signal(false);
+  readonly coursesIncomplete = signal(false);
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
   readonly conversations = signal<readonly Conversation[]>([]);
@@ -506,6 +515,23 @@ describe('ChatPanelPageComponent', () => {
 
     expect(element.querySelector('app-chat-panel-list')).toBeNull();
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
+  });
+
+  it('says the requests could not be read and reads both lists again on retry', async () => {
+    data.status.set('ready');
+    state.open();
+    state.selectTab('requests');
+    requests.failed.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const failed = element.querySelector('.requests-failed');
+
+    expect(failed?.textContent).toContain('No pudimos leer tus solicitudes');
+    const loadsBefore = [invitations.load.mock.calls.length, requests.load.mock.calls.length];
+    failed?.querySelector('button')?.click();
+    expect(invitations.load.mock.calls.length).toBe(loadsBefore[0] + 1);
+    expect(requests.load.mock.calls.length).toBe(loadsBefore[1] + 1);
   });
 
   it('keeps the requests tab on screen for someone without courses', async () => {
@@ -874,6 +900,34 @@ describe('ChatPanelPageComponent', () => {
     expect(fixture.componentInstance.firstMessageError()).not.toBeNull();
   });
 
+  it('opens the folder of a request the person sent instead of the first-message form', () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    state.setQuery('ana');
+
+    const asker: PanelSearchResult = { ...ANA, incomingRequestFolder: 'SPAM' };
+
+    fixture.componentInstance.openResult(asker);
+
+    expect(state.tab()).toBe('requests');
+    expect(fixture.componentInstance.expandedTab()).toBe('requests');
+    expect(fixture.componentInstance.requestsFolder()).toBe('SPAM');
+    expect(state.query()).toBe('');
+    expect(requests.load).toHaveBeenCalled();
+    expect(fixture.componentInstance.firstMessageTo()).toBeNull();
+  });
+
+  it('reads the received requests again after a first message, since it may have accepted one', () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.componentInstance.openResult(ANA);
+    requests.load.mockClear();
+
+    fixture.componentInstance.sendFirstMessage('Hola');
+
+    expect(requests.load).toHaveBeenCalled();
+  });
+
   it('falls back to its own text on the form when a refusal carries no code', () => {
     data.courses.set(COURSES);
     data.status.set('ready');
@@ -970,6 +1024,18 @@ describe('ChatPanelPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Creaste Estudio e invitamos a 1 personas');
     });
 
+    it('closes the new group directory when the panel is closed, so it does not come back open', async () => {
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+      expect(fixture.componentInstance.newGroupOpen()).toBe(true);
+
+      state.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.newGroupOpen()).toBe(false);
+    });
+
     it('names a group left without a name "Grupo"', async () => {
       await openGroupTab();
 
@@ -1016,6 +1082,104 @@ describe('ChatPanelPageComponent', () => {
       expect(professor.componentInstance.expanded()).toBe(true);
       professor.componentInstance.expanded.set(false);
       professor.detectChanges();
+    });
+  });
+
+  describe('broadcast history in the full screen', () => {
+    const CAMPAIGN: BroadcastSummary = {
+      broadcastId: 'b1',
+      name: 'Aviso de parcial',
+      createdAt: '2026-10-25T09:00:00Z',
+      recipientCount: 2,
+      courseNames: ['Matemática'],
+      messageCount: 6,
+      lastMessage: null,
+    };
+    const DETAIL: BroadcastDetail = {
+      broadcastId: 'b1',
+      name: 'Aviso de parcial',
+      createdAt: '2026-10-25T09:00:00Z',
+      recipientCount: 2,
+      courseNames: ['Matemática'],
+      messageCount: 6,
+      recipients: [{ userId: 'u1', courseId: 'c1' }],
+    };
+    const messagesPage = (page: number): BroadcastPageOf<BroadcastMessageSummary> => ({
+      content: [
+        {
+          messageId: `m-${page}`,
+          body: `Mensaje de la página ${page + 1}`,
+          sentAt: '2026-10-25T10:00:00Z',
+          recipientCount: 2,
+          sentCount: 2,
+          failedCount: 0,
+        },
+      ],
+      page,
+      size: 5,
+      totalElements: 6,
+      totalPages: 2,
+    });
+    let broadcasts: Subject<BroadcastPageOf<BroadcastSummary>>;
+    let broadcastMessages: ReturnType<typeof vi.fn>;
+    let professor: ComponentFixture<ChatPanelPageComponent>;
+    let host: HTMLElement;
+    /** The full screen is a dialog, so it is found through the component tree, not the host. */
+    const section = (selector: string): HTMLElement =>
+      professor.debugElement.query(By.css(selector)).nativeElement as HTMLElement;
+
+    beforeEach(() => {
+      broadcasts = new Subject();
+      broadcastMessages = vi.fn((_id: string, page: number) => of(messagesPage(page)));
+      Object.assign(chat, {
+        broadcasts: vi.fn(() => broadcasts),
+        broadcastDetail: vi.fn(() => of(DETAIL)),
+        broadcastMessages,
+      });
+      data.actorRole.mockReturnValue('PROFESSOR' as never);
+      professor = TestBed.createComponent(ChatPanelPageComponent);
+      host = professor.nativeElement as HTMLElement;
+      state.open();
+      professor.detectChanges();
+      host.querySelector<HTMLButtonElement>('button.panel-difusion')!.click();
+      professor.detectChanges();
+      professor.detectChanges();
+    });
+
+    it('shows a skeleton and announces the read, then the empty state', () => {
+      const rail = section('.difusion-rail');
+      expect(rail.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+      expect(rail.querySelector('p[role="status"]')!.textContent).toContain('Cargando difusiones…');
+
+      broadcasts.next({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+      professor.detectChanges();
+
+      expect(rail.querySelector('generic-skeleton')).toBeNull();
+      expect(rail.querySelector('p[role="status"]')!.textContent.trim()).toBe('');
+      expect(rail.querySelector('generic-empty-state')!.textContent).toContain(
+        'Elegí una difusión o enviá el primer mensaje.',
+      );
+    });
+
+    it('pages the messages of an open campaign with the kit pager', () => {
+      broadcasts.next({ content: [CAMPAIGN], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+      TestBed.inject(ChatDifusionHistoryService).open('b1');
+      professor.detectChanges();
+
+      const history = section('.difusion-message-history');
+      expect(history.querySelector('.difusion-message-body')!.textContent).toContain(
+        'Mensaje de la página 1',
+      );
+      const pager = professor.debugElement.query(By.directive(GenericPagination));
+      expect(pager).not.toBeNull();
+
+      (pager.componentInstance as GenericPagination).go(1);
+      professor.detectChanges();
+
+      expect(broadcastMessages).toHaveBeenLastCalledWith('b1', 1);
+      expect(history.querySelector('.difusion-message-body')!.textContent).toContain(
+        'Mensaje de la página 2',
+      );
     });
   });
 

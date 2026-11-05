@@ -38,11 +38,11 @@
 }
 
 .propose-text b {
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
 }
 
 .propose-text span {
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
 }
 
 .propose-actions,
@@ -58,21 +58,21 @@
 .note {
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
 }
 
 .note b {
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
 }
 
 .dialog-text {
   margin: 0;
   font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
 }
 
 .dialog-text b {
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
 }
 
 /* Role filter under the field, only in the enabled view. */
@@ -92,7 +92,7 @@
 }
 
 .date {
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 

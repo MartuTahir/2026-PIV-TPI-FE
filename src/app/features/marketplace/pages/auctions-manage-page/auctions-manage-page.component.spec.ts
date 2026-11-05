@@ -92,6 +92,8 @@ describe('AuctionsManagePageComponent', () => {
   let fixture: ComponentFixture<AuctionsManagePageComponent>;
   let http: HttpTestingController;
   const readOnly = signal(false);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   function element(): HTMLElement {
     return elementOf(fixture);
@@ -114,7 +116,11 @@ describe('AuctionsManagePageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        courseMarketContextDouble(signal(false), { readOnly }),
+        courseMarketContextDouble(signal(false), {
+          readOnly,
+          failed: contextFailed,
+          retry: retryCourse,
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -148,6 +154,8 @@ describe('AuctionsManagePageComponent', () => {
     } finally {
       TestBed.resetTestingModule();
       readOnly.set(false);
+      contextFailed.set(false);
+      retryCourse.mockClear();
       localStorage.removeItem(VIEW_KEY);
     }
   });
@@ -496,6 +504,31 @@ describe('AuctionsManagePageComponent', () => {
     }
   });
 
+  it('suggests an opening today, ten minutes ahead on the next time option, on every open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 9, 22, 14, 31, 15));
+      await render();
+      await answer();
+      const page = fixture.componentInstance;
+
+      buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+      expect(page.scheduleAt()).toBe('2026-10-22T14:45');
+      expect(page.scheduleError()).toBe('');
+
+      // A changed opening does not carry over: the next open suggests again from its own now.
+      page.scheduleAt.set('2026-10-28T09:00');
+      page.scheduleOpen.set(false);
+      vi.setSystemTime(new Date(2026, 9, 22, 15, 0, 0));
+      buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+      expect(page.scheduleAt()).toBe('2026-10-22T15:10');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('schedules a draft with the chosen opening', async () => {
     await render();
     await answer();
@@ -505,6 +538,8 @@ describe('AuctionsManagePageComponent', () => {
     const page = fixture.componentInstance;
     expect(page.scheduleOpen()).toBe(true);
 
+    // Emptied by the professor, the opening is asked for instead of sent.
+    page.scheduleAt.set('');
     page.confirmSchedule();
     fixture.detectChanges();
     expect(text()).toContain('Elegí la fecha y la hora de apertura.');
@@ -576,6 +611,25 @@ describe('AuctionsManagePageComponent', () => {
       ).toBe(false);
     },
   );
+
+  it('says why the actions are missing when the course lookup failed, and retries it', async () => {
+    readOnly.set(true);
+    contextFailed.set(true);
+    await render();
+    await answer();
+
+    expect(text()).toContain('No pudimos cargar el curso');
+    expect(text()).toContain('Sin eso no sabemos si podés crear o editar subastas acá.');
+    buttonNamed('Reintentar', element().querySelector('.course-failed') ?? element())?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no lookup failure while the course answers', async () => {
+    await render();
+    await answer();
+
+    expect(text()).not.toContain('No pudimos cargar el curso');
+  });
 
   describe('view', () => {
     beforeEach(() => localStorage.removeItem(VIEW_KEY));

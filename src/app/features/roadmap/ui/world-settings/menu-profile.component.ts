@@ -14,6 +14,7 @@ import {
 import { GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AvatarModularService } from '../../../harbor/data-access/avatar-modular.service';
 import {
@@ -83,7 +84,9 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
           </strong>
         </span>
         @if (account.hasValue() && account.value().reservedLives > 0) {
-          <!-- La vida es suya pero está retenida: el candado lo dice, no el color. -->
+          <!-- The life is still the student's but an open attempt holds it: the lock and the text
+               say it, never the colour alone. It is a row of its own; the stats are top-aligned,
+               so it does not move the others. -->
           <span class="world-menu-profile-stat">
             <span>
               <generic-icon name="lock" [size]="16" />
@@ -172,6 +175,7 @@ export class MenuProfileComponent {
   readonly avatarChanged = output<void>();
   protected readonly avatars = inject(AvatarModularService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingApiService);
   private readonly destroyRef = inject(DestroyRef);
@@ -183,21 +187,23 @@ export class MenuProfileComponent {
     return user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '';
   });
   protected readonly levelView = computed(() => {
-    const numberLocale =
-      this.i18n.lang() === 'en' ? 'en-US' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'es-AR';
-    const formatXp = new Intl.NumberFormat(numberLocale);
     const level = this.level();
     if (!level) return null;
     if (level.maxLevel || level.nextLevelXp === null || level.xpToNextLevel === null) {
       const total = Math.max(0, level.totalXp);
-      return { level: level.level, earned: formatXp.format(total), required: null, percent: 100 };
+      return {
+        level: level.level,
+        earned: this.regionalFormat.number(total),
+        required: null,
+        percent: 100,
+      };
     }
     const required = Math.max(1, level.nextLevelXp - level.currentLevelXp);
     const earned = Math.min(required, Math.max(0, level.totalXp - level.currentLevelXp));
     return {
       level: level.level,
-      earned: formatXp.format(earned),
-      required: formatXp.format(required),
+      earned: this.regionalFormat.number(earned),
+      required: this.regionalFormat.number(required),
       percent: Math.round((earned / required) * 100),
     };
   });

@@ -16,6 +16,7 @@ import {
   GenericSearchField,
 } from '@2026-p4-fe/ui';
 
+import { todayDateValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
 import {
@@ -76,9 +77,16 @@ export class NotificationFiltersComponent {
   /** The tab whose codes are exactly the ones applied. A second press clears it at once. */
   protected readonly activeTab = linkedSignal(() => activeFilterTab(this.filters().categories));
 
+  /** The day "Hasta" shows while no end is applied, fixed for the life of the filters. */
+  private readonly today = todayDateValue();
+
   /** Local drafts for the date pickers so typing or selecting does not lose state when invalid. */
   protected readonly fromDraft = linkedSignal(() => this.filters().from ?? '');
-  protected readonly toDraft = linkedSignal(() => this.filters().to ?? '');
+  /**
+   * Without an applied end, "Hasta" shows today: the history up to now, which is all of it. Left
+   * on today it is sent as no end, so the URL, the filter count and live arrivals stay the same.
+   */
+  protected readonly toDraft = linkedSignal(() => this.filters().to ?? this.today);
 
   protected tabAccent(id: NotificationFilterTabId): string {
     return filterTabAccent(id);
@@ -146,7 +154,7 @@ export class NotificationFiltersComponent {
       return;
     }
     const from = this.fromDraft() || null;
-    const to = this.toDraft() || null;
+    const to = this.toDraft() && this.toDraft() !== this.today ? this.toDraft() : null;
     this.emit({ from, to });
   }
 
@@ -154,7 +162,7 @@ export class NotificationFiltersComponent {
     this.cancelSearch();
     this.query.set('');
     this.fromDraft.set('');
-    this.toDraft.set('');
+    this.toDraft.set(this.today);
     this.filtersChange.emit(EMPTY_NOTIFICATION_FILTERS);
   }
 

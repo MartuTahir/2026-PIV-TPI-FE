@@ -19,7 +19,18 @@ import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
  * read again when the language changes (see `LocalizedTitleStrategy`).
  */
 const sectionTitle =
-  (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
+  (
+    item:
+      | 'dashboard'
+      | 'courses'
+      | 'ranking'
+      | 'wallet'
+      | 'marketplace'
+      | 'challenges'
+      | 'chat'
+      | 'notifications'
+      | 'admin',
+  ): ResolveFn<string> =>
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
 
@@ -109,11 +120,17 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'challenges',
+          // The tab names the section on the pages without a title of their own; the crumb stays
+          // the sidebar entry (`breadcrumbHidden`). The same for attempts, chat, notifications, admin.
+          title: sectionTitle('challenges'),
+          data: { breadcrumbHidden: true },
           loadChildren: () =>
             import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
         },
         {
           path: 'attempts',
+          title: sectionTitle('challenges'),
+          data: { breadcrumbHidden: true },
           loadChildren: () =>
             import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
         },
@@ -143,10 +160,14 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'chat',
+          title: sectionTitle('chat'),
+          data: { breadcrumbHidden: true },
           loadChildren: () => import('../../features/chat/chat.routes').then(m => m.CHAT_ROUTES),
         },
         {
           path: 'notifications',
+          title: sectionTitle('notifications'),
+          data: { breadcrumbHidden: true },
           loadChildren: () =>
             import('../../features/notifications/notifications.routes').then(
               m => m.NOTIFICATIONS_ROUTES,
@@ -180,6 +201,8 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin',
+          title: sectionTitle('admin'),
+          data: { breadcrumbHidden: true },
           canMatch: [backofficeEntryGuard],
           loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
         },

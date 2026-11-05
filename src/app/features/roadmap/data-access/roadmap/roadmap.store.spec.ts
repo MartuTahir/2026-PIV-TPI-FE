@@ -21,6 +21,7 @@ import {
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
+  NodeRules,
   Roadmap,
   RuleGroup,
   Section,
@@ -402,7 +403,7 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
-  describe('addActivityAfterPrevious() (nodes unlock in the order of their unit)', () => {
+  describe('addActivityAfterPrevious() (a new node starts without prerequisites)', () => {
     const reading: NewActivity = {
       name: 'Lectura nueva',
       type: 'theory',
@@ -410,22 +411,15 @@ describe('RoadmapStore', () => {
       allowedRetries: 1,
     };
 
-    it('makes the new node require the one that was last in its unit', () => {
+    it('does not make the new node require the one that was last in its unit', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const previous = section.activities.at(-1);
-      if (!previous) throw new Error('The seed unit has no nodes');
 
       store.addActivityAfterPrevious(section.id, reading);
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([previous.id]);
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
     it('leaves the first node of a unit open from the start', () => {
@@ -447,12 +441,18 @@ describe('RoadmapStore', () => {
       const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
       let closed = false;
       let failed = false;
+      const rule = {
+        op: 'AND' as const,
+        operands: [{ elementId: section.activities[0].id }],
+      };
 
-      store.addActivityAfterPrevious(
+      store.addActivityAt(
         section.id,
         reading,
+        '__end',
         () => (closed = true),
         () => (failed = true),
+        rule,
       );
 
       expect(store.sectionById(section.id)?.activities.length).toBe(before);
@@ -506,7 +506,7 @@ describe('RoadmapStore', () => {
       expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
     });
 
-    it('inserts after a chosen node in the middle and chains both sides', () => {
+    it('inserts after a chosen node in the middle and chains only the following one', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const target = section.activities[0];
@@ -517,12 +517,8 @@ describe('RoadmapStore', () => {
       const after = store.sectionById(section.id)?.activities ?? [];
       const created = after[1];
       expect(created.name).toBe('Lectura nueva');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([target.id]);
+      // The new node starts without prerequisites; the node after it still follows it.
+      expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
       expect(
         store
           .connections()
@@ -559,22 +555,15 @@ describe('RoadmapStore', () => {
       ).toEqual([created.id, extraPrereq.id]);
     });
 
-    it('appends at the end with the previous node as prerequisite', () => {
+    it('appends at the end without prerequisites', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const last = section.activities.at(-1);
-      if (!last) throw new Error('The seed unit has no nodes');
 
       store.addActivityAt(section.id, reading, '__end');
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([last.id]);
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
     it('creates a recovery node in the middle without chaining any rule to it', () => {
@@ -621,13 +610,9 @@ describe('RoadmapStore', () => {
       store.addActivityAt(section.id, reading, first.id);
 
       const created = store.sectionById(section.id)?.activities[1];
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([first.id]);
-      // The recovery node takes no prerequisites; the node that follows it keeps the order.
+      // The new node starts without prerequisites; the recovery node cannot own one, and the node
+      // that follows both of them still keeps the order.
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
       expect(store.connections().some(c => c.nodeDestinationId === recovery?.id)).toBe(false);
       expect(
         store
@@ -637,11 +622,9 @@ describe('RoadmapStore', () => {
       ).toEqual([created?.id]);
     });
 
-    it('appends after a recovery node using the last node that can block', () => {
+    it('appends after a recovery node without chaining either of them', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const blocker = section.activities.at(-1);
-      if (!blocker) throw new Error('The seed unit has no nodes');
       store.addActivityAt(
         section.id,
         {
@@ -659,12 +642,7 @@ describe('RoadmapStore', () => {
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(recovery?.livesPolicy).toBe('RECOVERY');
-      expect(
-        store
-          .connections()
-          .filter(c => c.nodeDestinationId === created?.id)
-          .map(c => c.nodeOriginId),
-      ).toEqual([blocker.id]);
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
 
     it('saves the wizard rule as a tree with the create, never flattened', () => {
@@ -689,7 +667,7 @@ describe('RoadmapStore', () => {
       const created = store.sectionById(first.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
       expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, rule);
-      // The default «requires the node before it» is replaced, not added on top.
+      // The wizard rule travels in the create, never as a second request.
       expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', expect.anything());
       expect(closed).toBe(true);
     });
@@ -1400,6 +1378,74 @@ describe('RoadmapStore', () => {
     expect(node?.available).toBe(false);
   });
 
+  describe('turnOff', () => {
+    it('rewrites flat and grouped requirers as tree bodies before turning the node off', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second, third, fourth] = store.sections()[0].activities;
+      const grouped: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] },
+        ],
+      };
+      store.saveRules(fourth.id, {
+        mode: 'AND',
+        prerequisiteIds: [first.id, second.id, third.id],
+        rule: grouped,
+      });
+      expect(store.requirersOf(first.id).map(node => node.id)).toEqual([second.id, fourth.id]);
+      const order: string[] = [];
+      const saveTree = port.updateRuleTree.bind(port);
+      const tree = vi.spyOn(port, 'updateRuleTree').mockImplementation((...args) => {
+        order.push(args[1]);
+        return saveTree(...args);
+      });
+      const flat = vi.spyOn(port, 'updateRules');
+      const saveAvailability = port.updateAvailability.bind(port);
+      const availability = vi.spyOn(port, 'updateAvailability').mockImplementation((...args) => {
+        order.push('availability');
+        return saveAvailability(...args);
+      });
+      const onOk = vi.fn();
+
+      store.turnOff(first.id, onOk);
+
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, {
+        op: 'AND',
+        operands: [],
+      });
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, {
+        op: 'AND',
+        operands: [{ op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] }],
+      });
+      expect(flat).not.toHaveBeenCalled();
+      expect(order).toEqual([second.id, fourth.id, 'availability']);
+      expect(availability).toHaveBeenCalledWith(COURSE_SEED_ID, first.id, false);
+      expect(onOk).toHaveBeenCalledOnce();
+    });
+
+    it('waits for the rule write and keeps the node on when a write fails', () => {
+      store.open(COURSE_SEED_ID);
+      const [first] = store.sections()[0].activities;
+      const ruleWrite = new Subject<NodeRules>();
+      vi.spyOn(port, 'updateRuleTree').mockReturnValue(ruleWrite);
+      const availability = vi.spyOn(port, 'updateAvailability');
+      const reload = vi.spyOn(store, 'reload');
+      const failed = vi.fn();
+
+      store.turnOff(first.id, vi.fn(), failed);
+      expect(availability).not.toHaveBeenCalled();
+
+      ruleWrite.error(new Error('rules down'));
+
+      expect(availability).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+      expect(failed).toHaveBeenCalledOnce();
+      expect(store.sections()[0].activities[0].available ?? true).toBe(true);
+    });
+  });
+
   it('updateAiUsage saves the AI flag of the node, reloads and calls onOk', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
@@ -1473,6 +1519,22 @@ describe('RoadmapStore', () => {
     expect(getProgress).not.toHaveBeenCalled();
     expect(store.level()).toBeUndefined();
     expect(store.progress()).toBeUndefined();
+  });
+
+  it('reads every roadmap quietly, a teacher included: each screen explains its own failure', () => {
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'prof-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'teacher',
+    });
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, undefined, { quiet: true });
   });
 
   it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
@@ -2113,6 +2175,74 @@ describe('RoadmapStore', () => {
       expect(store.sectionById(sectionId)?.activities.length).toBe(before);
       expect(read).not.toHaveBeenCalled();
       expect(closed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a node turned into recovery', () => {
+    it('clears its own prerequisites and removes it from the rules of other nodes', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const [, second, third] = section.activities.filter(isEditableActivity);
+      // The seed chains its nodes: second requires the first, third requires second.
+      expect(store.connections().filter(c => c.nodeDestinationId === second.id)).toHaveLength(1);
+      expect(store.connections().filter(c => c.nodeDestinationId === third.id)).toHaveLength(1);
+
+      const onOk = vi.fn();
+      const order: string[] = [];
+      const rules = port.updateRuleTree.bind(port);
+      vi.spyOn(port, 'updateRuleTree').mockImplementation((...args) => {
+        order.push('rules');
+        return rules(...args);
+      });
+      const update = port.updateActivity.bind(port);
+      vi.spyOn(port, 'updateActivity').mockImplementation((...args) => {
+        order.push('node');
+        return update(...args);
+      });
+      store.editActivity(section.id, second.id, { ...second, livesPolicy: 'RECOVERY' }, onOk);
+
+      const saved = store.sectionById(section.id)?.activities.find(a => a.id === second.id);
+      expect(saved?.livesPolicy).toBe('RECOVERY');
+      expect(store.connections().some(c => c.nodeDestinationId === second.id)).toBe(false);
+      expect(store.connections().some(c => c.nodeDestinationId === third.id)).toBe(false);
+      // The backend refuses the profile change while the node is still a prerequisite: the rules
+      // are cleared first, and then the node is updated.
+      expect(order.filter(step => step === 'rules').length).toBeGreaterThan(0);
+      expect(order.at(-1)).toBe('node');
+      expect(onOk).toHaveBeenCalledOnce();
+    });
+
+    it('writes no rules when the node has none and nothing requires it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      let addedId = '';
+      store.addActivity(
+        section.id,
+        {
+          name: 'Nodo suelto',
+          type: 'theoretical-challenge',
+          isMandatory: true,
+          challengeId: 'challenge-1',
+        },
+        () => undefined,
+        { onCreated: id => (addedId = id) },
+      );
+      const added = store.sectionById(section.id)?.activities.find(node => node.id === addedId);
+      if (!added) throw new Error('the node was not created');
+      const rules = vi.spyOn(port, 'updateRuleTree');
+
+      store.editActivity(section.id, addedId, {
+        name: added.name,
+        type: 'theoretical-challenge',
+        isMandatory: added.isMandatory,
+        challengeId: 'challenge-1',
+        livesPolicy: 'RECOVERY',
+      });
+
+      expect(rules).not.toHaveBeenCalled();
+      expect(
+        store.sectionById(section.id)?.activities.find(node => node.id === addedId)?.livesPolicy,
+      ).toBe('RECOVERY');
     });
   });
 
