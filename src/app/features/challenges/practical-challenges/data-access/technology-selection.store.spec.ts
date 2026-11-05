@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { fakeLanguageCatalog, provideFakeLanguageCatalog } from './language-catalog-testing';
 import { JAVA_LANGUAGE } from './language-registry';
-import { TechnologyOption } from './technology-selection.models';
+import { TechnologyOption, toChallengeComposition } from './technology-selection.models';
 import { TechnologySelectionStore } from './technology-selection.store';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
@@ -961,6 +961,66 @@ describe('TechnologySelectionStore', () => {
 
       expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
       expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+    });
+
+    describe('the database a stack carries', () => {
+      const ANSWER = { language: 'JAVA', frontend_kind: 'ANGULAR' };
+
+      const sentTechnologies = (body: unknown): unknown =>
+        (body as { technologies: unknown }).technologies;
+
+      async function pickWithStack(stackId: string | null): Promise<void> {
+        await readStacks();
+        store.toggle('java', true);
+        store.toggle('angular', true);
+        if (stackId) store.chooseStack(stackId);
+        await settle();
+      }
+
+      it('leaves the database out of the request of a stack that carries it, and resolves', async () => {
+        await pickWithStack('spring-boot-jpa-h2');
+
+        const request = http.expectOne(URL);
+        expect(sentTechnologies(request.request.body)).toEqual(['java', 'angular']);
+        request.flush(resolved(['java', 'angular'], ANSWER));
+        await settle();
+
+        expect(store.resolved()).toBe(true);
+      });
+
+      it('still shows the database as part of the stack and sends the stack at creation', async () => {
+        await pickWithStack('spring-boot-jpa-h2');
+        http.expectOne(URL).flush(resolved(['java', 'angular'], ANSWER));
+        await settle();
+
+        expect(store.selection()).toEqual(['java', 'h2', 'angular']);
+        expect(store.resolved()).toBe(true);
+        expect(store.technologyBlocks()['h2']).toBeNull();
+        const composition = toChallengeComposition(store.result()!, store.chosenStackId());
+        expect(composition.technologies).toEqual(['java', 'angular']);
+        expect(composition.stackId).toBe('spring-boot-jpa-h2');
+      });
+
+      it('keeps blocking the database row of a stack that carries none', async () => {
+        await pickWithStack('spring-boot');
+        http.match(URL);
+
+        expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+      });
+
+      it('keeps sending the database when no stack carries it', async () => {
+        await pickWithStack(null);
+        http.match(URL);
+        store.toggle('h2', true);
+        await settle();
+
+        const request = http.expectOne(URL);
+        expect(sentTechnologies(request.request.body)).toEqual(['java', 'h2', 'angular']);
+        request.flush({ ...resolved(['java', 'h2', 'angular'], ANSWER), status: 'UNSUPPORTED' });
+        await settle();
+
+        expect(store.resolved()).toBe(false);
+      });
     });
   });
 

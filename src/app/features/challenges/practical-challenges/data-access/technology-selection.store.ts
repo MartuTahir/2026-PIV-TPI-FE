@@ -22,6 +22,7 @@ import {
   blockedFunctions,
   stackBlockCode,
   stackImpliedIds,
+  stackPersistenceId,
   technologyBlockCode,
 } from './selection-compatibility';
 import {
@@ -264,9 +265,19 @@ export class TechnologySelectionStore {
     });
   }
 
+  /**
+   * What the resolver is asked about: the pick without the database a chosen stack carries. The
+   * stack names that database, so the resolver judges the stack's technologies and the screen
+   * still shows the database as part of the pick. A database picked with no such stack stays.
+   */
+  private readonly requested = computed<readonly string[]>(() => {
+    const carried = stackPersistenceId(this.chosenStack(), this.options());
+    return this.selection().filter(id => id !== carried);
+  });
+
   private readonly request = computed<SelectionRequest | undefined>(
     () => {
-      const technologies = this.selection();
+      const technologies = this.requested();
       if (technologies.length === 0) return undefined;
       const answer = this.asksExecutionFunction() ? this.answer() : null;
       const challengeType = this.challengeType();
@@ -313,12 +324,12 @@ export class TechnologySelectionStore {
       result.compositionVersion != null &&
       result.questions.length === 0 &&
       this.catalog.ready() &&
-      this.selection().length > 0 &&
-      this.selection().every(id => {
+      this.requested().length > 0 &&
+      this.requested().every(id => {
         const option = this.options().find(entry => entry.id === id);
         return option != null && this.disabledReason(option) === null;
       }) &&
-      result.selection.join() === this.selection().join()
+      result.selection.join() === this.requested().join()
     );
   });
 

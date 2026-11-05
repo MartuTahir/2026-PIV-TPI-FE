@@ -945,17 +945,6 @@
       "used": "Attempts used: {{ count }}.",
       "left": "Attempts left: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "This is the attempt that counts",
-      "another": "Another attempt counts for this node",
-      "score": "Counted score: {{ score }}.",
-      "open": "Open the attempt that counts",
-      "rules": {
-        "BEST": "Your best attempt counts.",
-        "LAST": "Your latest closed attempt counts.",
-        "FIRST_PASSED": "Your first passed attempt counts."
-      }
-    },
     "technical": {
       "title": "Technical feedback",
       "scope": "What the automatic grader measured on your code. It is independent from the academic score.",
@@ -10660,6 +10649,7 @@
     },
     "alerts": {
       "title": "Monitoring alerts and thresholds",
+      "subtitle": "Thresholds that watch the indicators of the courses and the alerts they triggered.",
       "loading": "Loading alerts data…",
       "help": {
         "alertsAndThresholds": {
@@ -10909,7 +10899,9 @@
       "resultsCaption": "Report results",
       "page": {
         "titleBuilder": "Dynamic reports",
+        "subtitleBuilder": "Pick metrics, period and grouping to build a report and save it.",
         "titleExport": "Export reports",
+        "subtitleExport": "Download the reports of a course or of the whole organization as a file.",
         "loadingMetrics": "Loading the metrics catalog…",
         "metricsError": "The metrics catalog could not be loaded.",
         "noMetricsTitle": "No metrics available",
@@ -11183,6 +11175,7 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
+      "subtitle": "Satisfaction and recommendation of the students, from the surveys of each course.",
       "period": {
         "from": "From",
         "to": "To",
@@ -12947,6 +12940,7 @@
             "processed": "Stored correctly",
             "fieldSource": "Source",
             "fieldEventType": "Event",
+            "fieldChallenge": "Challenge",
             "fieldOccurredAt": "Happened",
             "fieldReceivedAt": "Reached the Backoffice",
             "trace": "History of this event",
@@ -13060,6 +13054,7 @@
           "emptyBody": "No additional changes are recorded for {{ key }}.",
           "loadError": "The history of the parameter could not be loaded. Press Retry; if it keeps happening, reload the page.",
           "pageTitle": "History",
+          "subtitle": "Every version of the parameter: the value, who changed it, when and why.",
           "inForce": "Current",
           "loadedBy": "Loaded by",
           "authorLoading": "Loading author…",
@@ -13323,7 +13318,9 @@
         "tabs": {
           "course": "Course global parameters",
           "system": "System parameters"
-        }
+        },
+        "subtitleCourse": "Game rules of the courses (lives, XP, attempts), with the shared value and the one of your organization.",
+        "subtitleSystem": "Internal settings of the platform and of the other services."
       },
       "home": {
         "help": {
@@ -13594,6 +13591,7 @@
         },
         "page": {
           "title": "Audit",
+          "subtitle": "The changes to the settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
@@ -14884,6 +14882,7 @@
     },
     "settings": {
       "title": "System settings",
+      "subtitle": "General settings of the platform: language, regional format, limits and integrations.",
       "load": {
         "loading": "Loading the settings…",
         "errorTitle": "The settings could not be loaded",
@@ -20543,7 +20542,7 @@
         "mandatory": "Mandatory",
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
-        "previousAttempts": "Previous attempts ({{ count }})",
+        "previousAttempts": "Other attempts ({{ count }})",
         "delivery": "View submission",
         "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
@@ -27877,7 +27876,8 @@
         "legacy": "This challenge has no component composition yet (it uses the original single-project layout). Adding components to it is not available, and nothing in your draft is converted.",
         "invalid": "The composition file of this challenge is invalid. Fix it in the editor and save before adding components.",
         "limit": "This challenge already has the maximum number of components.",
-        "provisioning": "The repository is still being created. Components can be added once it is ready."
+        "provisioning": "The repository is still being created. Components can be added once it is ready.",
+        "verificationFailed": "The repository content could not be verified, so components cannot be added yet. Verify the template again and try once more."
       },
       "notice": {
         "title": "Add component",
@@ -31170,8 +31170,7 @@
         "validation": "Check the forum data and try again.",
         "field": {
           "title": "Check the title: it must be 1 to 150 characters long with some content.",
-          "description": "Check the description: it contains characters that cannot be saved.",
-          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+          "description": "Check the description: it contains characters that cannot be saved."
         },
         "readOnly": "This community is archived and read-only: forums cannot be created, edited or deleted.",
         "forbidden": "You do not have permission to create, edit or delete forums in this cohort.",
@@ -31179,7 +31178,9 @@
         "deleteUnknown": "We could not delete the forum. Try again.",
         "notFound": "We could not find the forum or the community. Reload the page and try again.",
         "unavailable": "The community service is not available right now. Try again in a few minutes.",
-        "unknown": "We could not save the forum. Try again."
+        "unknown": "We could not save the forum. Try again.",
+        "limitReached": "This cohort already has the maximum of {{ max }} forums. Archive or delete one to create another.",
+        "reorderFailed": "We could not save the new order of the forums, so the previous order was restored. If the problem continues, reload the page: the list may have changed."
       },
       "form": {
         "fields": {
@@ -31189,24 +31190,7 @@
           },
           "description": {
             "label": "Description (optional)"
-          },
-          "displayOrder": {
-            "label": "Order",
-            "hint": "Shown from lowest to highest. Forums with the same number are sorted alphabetically."
           }
-        },
-        "order": {
-          "decrease": "Lower the order number: the forum moves earlier",
-          "increase": "Raise the order number: the forum moves later"
-        },
-        "preview": {
-          "title": "How the forum list will look",
-          "position": "Position {{ position }} of {{ total }}",
-          "thisForum": "This forum",
-          "archived": "Archived",
-          "untitled": "Untitled",
-          "moreBefore": "… {{ count }} more before",
-          "moreAfter": "… {{ count }} more after"
         },
         "summary": {
           "title": "Review these fields to be able to save"
@@ -31227,9 +31211,6 @@
           "description": {
             "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
             "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
-          },
-          "displayOrder": {
-            "invalid": "Enter a whole number, 0 or higher. If you leave it empty, 0 is used."
           }
         }
       },
@@ -31241,6 +31222,7 @@
         "restore": "Restore",
         "delete": "Delete",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "limitHint": "You reached the maximum of {{ max }} forums.",
         "createShort": "+ New forum",
         "editShort": "Edit forum",
         "archiveShort": "Archive"
@@ -31257,6 +31239,25 @@
         "archived": "Forum \"{{ title }}\" archived.",
         "restored": "Forum \"{{ title }}\" restored.",
         "deleted": "Forum \"{{ title }}\" deleted."
+      },
+      "reorder": {
+        "start": "Reorder forums",
+        "upAria": "Move {{ title }} up",
+        "downAria": "Move {{ title }} down",
+        "moved": "{{ title }} moved to position {{ position }} of {{ total }}",
+        "listAria": "Order of the forums",
+        "handleAria": "Reorder {{ title }}, position {{ position }} of {{ total }}",
+        "grabbed": "Picked up {{ title }}, position {{ position }} of {{ total }}. Use the up or down arrow to move it, Space or Enter to drop it, or Escape to cancel.",
+        "dropped": "{{ title }} dropped at position {{ position }} of {{ total }}.",
+        "cancelled": "Reordering cancelled. {{ title }} went back to its original position.",
+        "drawerTitle": "Reorder forums",
+        "drawerSubtitle": "Drag the forums or use the arrows. Every change is saved right away.",
+        "drawerClose": "Close the reorder panel"
+      },
+      "list": {
+        "showMore": "Show {{ count }} more forums",
+        "showOneMore": "Show 1 more forum",
+        "showLess": "Show less"
       },
       "drawer": {
         "createTitle": "New forum",

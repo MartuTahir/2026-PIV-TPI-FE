@@ -10660,6 +10660,7 @@
     },
     "alerts": {
       "title": "Alertas e limites de monitoramento",
+      "subtitle": "Limites que monitoram os indicadores dos cursos e os alertas que dispararam.",
       "loading": "Carregando dados de alerta…",
       "help": {
         "alertsAndThresholds": {
@@ -10909,7 +10910,9 @@
       "resultsCaption": "Resultados do relatório",
       "page": {
         "titleBuilder": "Relatórios dinâmicos",
+        "subtitleBuilder": "Escolha métricas, período e agrupamento para montar um relatório e salvá-lo.",
         "titleExport": "Exportar relatórios",
+        "subtitleExport": "Baixe os relatórios de um curso ou de toda a organização em um arquivo.",
         "loadingMetrics": "Carregando o catálogo de métricas…",
         "metricsError": "Não foi possível carregar o catálogo de métricas.",
         "noMetricsTitle": "Nenhuma métrica disponível",
@@ -11183,6 +11186,7 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfação",
+      "subtitle": "Satisfação e recomendação dos alunos, segundo as pesquisas de cada curso.",
       "period": {
         "from": "Desde",
         "to": "Até",
@@ -12947,6 +12951,7 @@
             "processed": "Guardado corretamente",
             "fieldSource": "Fonte",
             "fieldEventType": "Evento",
+            "fieldChallenge": "Desafio",
             "fieldOccurredAt": "Aconteceu",
             "fieldReceivedAt": "Chegou ao Backoffice",
             "trace": "Histórico deste evento",
@@ -13060,6 +13065,7 @@
           "emptyBody": "Não são registradas mudanças históricas adicionais para {{ key }}.",
           "loadError": "Não foi possível carregar o histórico de parâmetros. Toque em Tentar novamente; Se isso continuar acontecendo, recarregue a página.",
           "pageTitle": "Histórico",
+          "subtitle": "Cada versão do parâmetro: o valor, quem o alterou, quando e por quê.",
           "inForce": "Atual",
           "loadedBy": "Carregado",
           "authorLoading": "Carregando autor…",
@@ -13323,7 +13329,9 @@
         "tabs": {
           "course": "Parâmetros globais de cursos",
           "system": "Parâmetros do sistema"
-        }
+        },
+        "subtitleCourse": "Regras de jogo dos cursos (vidas, XP, tentativas), com o valor compartilhado e o da sua organização.",
+        "subtitleSystem": "Ajustes internos da plataforma e dos outros serviços."
       },
       "home": {
         "help": {
@@ -13594,6 +13602,7 @@
         },
         "page": {
           "title": "Auditoria",
+          "subtitle": "As mudanças na configuração da sua organização: o que mudou, quem e quando.",
           "loadErrorTitle": "Não foi possível carregar a auditoria",
           "exportPartialTitle": "Exportação parcial",
           "exportErrorTitle": "Não foi possível exportar a auditoria",
@@ -14884,6 +14893,7 @@
     },
     "settings": {
       "title": "Configuração do sistema",
+      "subtitle": "Ajustes gerais da plataforma: idioma, formato regional, limites e integrações.",
       "load": {
         "loading": "Carregando configuração…",
         "errorTitle": "Não foi possível carregar a configuração",
@@ -28009,7 +28019,8 @@
         "legacy": "Este desafio ainda não tem composição de componentes (usa o projeto único original). Não é possível adicionar componentes e nada do seu rascunho é convertido.",
         "invalid": "O arquivo de composição deste desafio é inválido. Corrija-o no editor e salve antes de adicionar componentes.",
         "limit": "Este desafio já tem o número máximo de componentes.",
-        "provisioning": "O repositório ainda está sendo criado. Você poderá adicionar componentes quando estiver pronto."
+        "provisioning": "O repositório ainda está sendo criado. Você poderá adicionar componentes quando estiver pronto.",
+        "verificationFailed": "Não conseguimos verificar o conteúdo do repositório, então ainda não é possível adicionar componentes. Verifique o modelo novamente e tente outra vez."
       },
       "notice": {
         "title": "Adicionar componente",
@@ -31302,8 +31313,7 @@
         "validation": "Verifique os dados do fórum e tente novamente.",
         "field": {
           "title": "Verifique o título: deve ter entre 1 e 150 caracteres e algum conteúdo.",
-          "description": "Verifique a descrição: contém caracteres que não podem ser salvos.",
-          "displayOrder": "Verifique a ordem: deve ser um número inteiro igual ou maior que 0."
+          "description": "Verifique a descrição: contém caracteres que não podem ser salvos."
         },
         "readOnly": "Esta comunidade está arquivada e em modo somente leitura: não é possível criar, editar nem excluir fóruns.",
         "forbidden": "Você não tem permissão para criar, editar ou excluir fóruns neste coorte.",
@@ -31311,7 +31321,9 @@
         "deleteUnknown": "Não foi possível excluir o fórum. Tente novamente.",
         "notFound": "Não encontramos o fórum ou a comunidade. Recarregue a página e tente de novo.",
         "unavailable": "O serviço da comunidade não está disponível no momento. Tente de novo em alguns minutos.",
-        "unknown": "Não foi possível salvar o fórum. Tente novamente."
+        "unknown": "Não foi possível salvar o fórum. Tente novamente.",
+        "limitReached": "Este coorte já tem o máximo de {{ max }} fóruns. Arquive ou exclua um para criar outro.",
+        "reorderFailed": "Não foi possível salvar a nova ordem dos fóruns e a ordem anterior foi restaurada. Se o problema continuar, recarregue a página: a lista pode ter mudado."
       },
       "form": {
         "fields": {
@@ -31321,24 +31333,7 @@
           },
           "description": {
             "label": "Descrição (opcional)"
-          },
-          "displayOrder": {
-            "label": "Ordem",
-            "hint": "Mostram-se do menor para o maior. Se dois fóruns têm o mesmo número, vão em ordem alfabética."
           }
-        },
-        "order": {
-          "decrease": "Diminuir o número de ordem: o fórum passa antes",
-          "increase": "Subir o número de ordem: o fórum passa depois"
-        },
-        "preview": {
-          "title": "Assim ficará a lista de fóruns",
-          "position": "Posição {{ position }} de {{ total }}",
-          "thisForum": "Este fórum",
-          "archived": "Arquivado",
-          "untitled": "Sem título",
-          "moreBefore": "… mais {{ count }} antes",
-          "moreAfter": "… mais {{ count }} depois"
         },
         "summary": {
           "title": "Revise estes campos para poder salvar"
@@ -31359,9 +31354,6 @@
           "description": {
             "tooLong": "A descrição pode ter até {{ max }} caracteres. Encurte-a para continuar.",
             "invalidCharacter": "A descrição possui um caractere que não pode ser salvo. Exclua-o e tente novamente."
-          },
-          "displayOrder": {
-            "invalid": "Insira um número inteiro, 0 ou maior. Se deixar vazio, é usado 0."
           }
         }
       },
@@ -31373,6 +31365,7 @@
         "restore": "Restaurar",
         "delete": "Excluir",
         "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns.",
+        "limitHint": "Você chegou ao máximo de {{ max }} fóruns.",
         "createShort": "+ Novo fórum",
         "editShort": "Editar fórum",
         "archiveShort": "Arquivar"
@@ -31389,6 +31382,25 @@
         "archived": "Fórum «{{ title }}» arquivado.",
         "restored": "Fórum «{{ title }}» restaurado.",
         "deleted": "Fórum «{{ title }}» excluído."
+      },
+      "reorder": {
+        "start": "Ordenar fóruns",
+        "upAria": "Subir «{{ title }}»",
+        "downAria": "Descer «{{ title }}»",
+        "moved": "«{{ title }}» movido para a posição {{ position }} de {{ total }}",
+        "listAria": "Ordem dos fóruns",
+        "handleAria": "Reordenar «{{ title }}», posição {{ position }} de {{ total }}",
+        "grabbed": "Selecionado «{{ title }}», posição {{ position }} de {{ total }}. Use a seta para cima ou para baixo para mover, Espaço ou Enter para soltar, ou Escape para cancelar.",
+        "dropped": "«{{ title }}» solto na posição {{ position }} de {{ total }}.",
+        "cancelled": "Reordenação cancelada. «{{ title }}» voltou à posição inicial.",
+        "drawerTitle": "Ordenar fóruns",
+        "drawerSubtitle": "Arraste os fóruns ou use as setas. Cada alteração é salva na hora.",
+        "drawerClose": "Fechar o painel de ordenação"
+      },
+      "list": {
+        "showMore": "Ver mais {{ count }} fóruns",
+        "showOneMore": "Ver mais 1 fórum",
+        "showLess": "Ver menos"
       },
       "drawer": {
         "createTitle": "Novo fórum",

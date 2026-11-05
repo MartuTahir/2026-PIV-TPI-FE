@@ -72,6 +72,17 @@ describe('IngestionHistoryPanelComponent', () => {
     return fakes.historyQuery[0]() as PagedQuery<IngestionHistoryFilters>;
   }
 
+  /** The label and value pairs of the drawer of the open event, wherever the drawer renders. */
+  function drawerFields(): { label: string; value: string }[] {
+    const host = fixture.nativeElement as HTMLElement;
+    const list = host.querySelector('dl.fields') ?? document.querySelector('dl.fields');
+    const labels = Array.from(list?.querySelectorAll('dt') ?? []);
+    return labels.map(dt => ({
+      label: dt.textContent?.trim() ?? '',
+      value: dt.nextElementSibling?.textContent?.trim() ?? '',
+    }));
+  }
+
   /** A refresh of the page; the real resource reads its request on every change. */
   function moveWindow(from: string, to: string): void {
     fixture.componentRef.setInput('from', from);
@@ -296,6 +307,39 @@ describe('IngestionHistoryPanelComponent', () => {
     expect(detail?.failures.length).toBe(1);
     expect(detail?.failures[0].status).toBe('Resuelto');
     expect(detail?.failures[0].reason).toBe('Falló: Datos con formato incorrecto');
+  });
+
+  it('detail_withChallenge_showsItsIdentifier', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selectedId.set('5b0e7c1a-uuid');
+
+    // WHEN
+    fakes.detail.set({
+      value: { event: acceptedEvent({ challengeId: ' ch-9 ' }), failures: [] },
+    });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.detail()?.challengeId).toBe('ch-9');
+    const challenge = drawerFields().find(field => field.label === 'Desafío');
+    expect(challenge?.value).toBe('ch-9');
+  });
+
+  it('detail_withoutChallenge_hidesTheField', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selectedId.set('5b0e7c1a-uuid');
+
+    // WHEN: a newer backend sends null; an older one does not send it at all
+    fakes.detail.set({ value: { event: acceptedEvent({ challengeId: null }), failures: [] } });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.detail()?.challengeId).toBe('');
+    const labels = drawerFields().map(field => field.label);
+    expect(labels).toContain('Evento');
+    expect(labels).not.toContain('Desafío');
   });
 
   it('detailOfAnotherEvent_isNotShownForTheSelectedOne', async () => {
