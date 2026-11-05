@@ -21,7 +21,10 @@ export interface SearchableSelectOption {
   label: string;
   /** Second line of the option in the list, to tell apart entries with the same label. */
   description?: string;
-  /** More text the search matches besides the label (a code, an id), never shown. */
+  /**
+   * More words the search matches besides the label (a code, an id), never shown. A word matches
+   * from its start: a short search does not hit the middle of a long code.
+   */
   keywords?: string;
 }
 
@@ -392,8 +395,13 @@ export class SearchableSelectComponent {
     () => this.options().find(option => option.value === this.value())?.label ?? '',
   );
 
-  /** While open the box holds the search; closed, it shows the picked option. */
-  readonly text = computed(() => (this.isOpen() ? this.query() : this.selectedLabel()));
+  /**
+   * The box holds the search once the user types; until then (closed, or just opened) it shows the
+   * picked option, selected, so typing replaces it and Backspace erases it.
+   */
+  readonly text = computed(() =>
+    this.isOpen() && this.typed() ? this.query() : this.selectedLabel(),
+  );
 
   readonly filtered = computed(() => {
     const query = normalize(this.query().trim());
@@ -402,7 +410,9 @@ export class SearchableSelectComponent {
       : this.options().filter(
           option =>
             normalize(option.label).includes(query) ||
-            normalize(option.keywords ?? '').includes(query),
+            normalize(option.keywords ?? '')
+              .split(/\s+/)
+              .some(word => word.startsWith(query)),
         );
   });
 
@@ -437,6 +447,8 @@ export class SearchableSelectComponent {
     const selected = this.options().findIndex(option => option.value === this.value());
     this.activeIndex.set(Math.max(0, selected));
     this.isOpen.set(true);
+    // A click puts the caret in the name: select it again, so a mouse user can erase it too.
+    this.selectText();
   }
 
   /**
@@ -468,6 +480,8 @@ export class SearchableSelectComponent {
     const searched = this.query() !== '';
     this.isOpen.set(false);
     this.query.set('');
+    // What was typed belongs to this search: a later Tab, with the list closed, erases nothing.
+    this.typed.set(false);
     if (searched) {
       this.queryChange.emit('');
     }
