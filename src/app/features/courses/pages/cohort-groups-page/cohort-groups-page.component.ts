@@ -21,11 +21,9 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
-  GenericModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -106,10 +104,8 @@ const DELETE_GROUP_ACTION = 'delete';
     GenericDropdown,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
     GenericSkeleton,
     ErrorStateComponent,
-    OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
     CohortGroupsNavigatorComponent,
@@ -252,46 +248,28 @@ const DELETE_GROUP_ACTION = 'delete';
       />
     }
 
+    <!-- Deleting a group cannot be undone, so it is destructive: the focus starts on cancel. It waits
+         for the server, so it stays open and cannot be cancelled until the delete answers. -->
     @if (deletingGroup(); as groupToDelete) {
-      <generic-modal
-        [closeLabel]="'common.actions.close' | t"
+      <generic-confirm-modal
+        destructive
         [open]="true"
+        [closeOnConfirm]="false"
+        [confirmDisabled]="isDeletingGroup() || deletingGroupHasMembers()"
+        [cancelDisabled]="isDeletingGroup()"
         [title]="'courses.groups.deleteConfirmTitle' | t"
-        size="sm"
-        [dismissable]="!isDeletingGroup()"
-        (closed)="closeDeleteModal()"
+        [message]="'courses.groups.deleteConfirmBody' | t: { name: groupToDelete.name }"
+        [confirmLabel]="'courses.groups.deleteConfirmAction' | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        (confirmed)="confirmDeleteGroup()"
+        (cancelled)="closeDeleteModal()"
       >
-        <p class="delete-confirm-text">
-          {{ 'courses.groups.deleteConfirmBody' | t: { name: groupToDelete.name } }}
-        </p>
-
         @if (deleteError()) {
           <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
             <p>{{ deleteError() }}</p>
           </generic-callout>
         }
-
-        <div footer class="modal-actions">
-          <generic-button
-            type="button"
-            variant="ghost"
-            size="sm"
-            [disabled]="isDeletingGroup()"
-            (click)="closeDeleteModal()"
-          >
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            type="button"
-            variant="danger"
-            size="sm"
-            [disabled]="isDeletingGroup() || deletingGroupHasMembers()"
-            (click)="confirmDeleteGroup()"
-          >
-            {{ 'courses.groups.deleteConfirmAction' | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
     }
 
     @if (roadmapAssignmentGroup(); as groupToAssign) {
@@ -364,19 +342,6 @@ const DELETE_GROUP_ACTION = 'delete';
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2);
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-3);
-      width: 100%;
-    }
-
-    .delete-confirm-text {
-      margin: 0 0 var(--space-4);
-      color: var(--tpi-text);
-      font-size: var(--fs-body);
     }
 
     @media (max-width: 64rem) {

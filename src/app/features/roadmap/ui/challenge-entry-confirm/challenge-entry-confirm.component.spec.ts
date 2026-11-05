@@ -35,8 +35,10 @@ describe('ChallengeEntryConfirmComponent', () => {
     items: readonly EntryItem[] | null,
     blocked: readonly EntryItem[] = [],
     acceptsItems = true,
+    exact = false,
   ): void {
     fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('exact', exact);
     fixture.componentRef.setInput('acceptsItems', acceptsItems);
     fixture.componentRef.setInput('courseId', 'c-1');
     fixture.componentRef.setInput('items', items);
@@ -130,6 +132,35 @@ describe('ChallengeEntryConfirmComponent', () => {
 
   it('warns that the challenge may still take fewer items than listed', () => {
     render([shield]);
+
+    expect(text()).toContain('El desafío puede aceptar menos ítems');
+  });
+
+  it('drops the note that the challenge may take fewer items when the list is exact', () => {
+    render([shield], [], true, true);
+
+    expect(text()).not.toContain('El desafío puede aceptar menos ítems');
+    expect(text()).toContain('Escudo');
+  });
+
+  it('keeps the hint to unequip items when the list is exact', () => {
+    render([shield], [], true, true);
+
+    expect(dialog()?.querySelectorAll('.notes p').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the blocked note when the list is exact', () => {
+    render([shield], [booster], true, true);
+
+    expect(text()).toContain('El desafío no permite estos ítems');
+    expect(text()).not.toContain('El desafío puede aceptar menos ítems');
+  });
+
+  it('shows the note by default, when nobody says the list is exact', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('items', [shield]);
+    fixture.detectChanges();
 
     expect(text()).toContain('El desafío puede aceptar menos ítems');
   });

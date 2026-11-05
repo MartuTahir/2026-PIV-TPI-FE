@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
@@ -18,7 +25,11 @@ import {
   SectionResourcesEditorComponent,
 } from '../../ui/section-resources-editor/section-resources-editor.component';
 
-/** Publishes a cohort-level material while a teacher creates a reading in an OWN roadmap. */
+/**
+ * Publishes a material: in a section when the URL names one (`?sectionId=`, the «Añadir contenido →
+ * Actividad o recurso» of a section), otherwise at cohort level while a teacher creates a reading in
+ * an OWN roadmap.
+ */
 @Component({
   selector: 'app-cohort-material-create-page',
   standalone: true,
@@ -34,6 +45,10 @@ export class CohortMaterialCreatePageComponent {
 
   readonly cohortId = input<string>();
   readonly returnUrl = input<string>();
+  /** The Courses section the material is published in; absent for a cohort-level material. */
+  readonly sectionId = input<string>();
+  /** A roadmap node draft of the section waits for this material (`?nodeDraft=true`). */
+  readonly nodeDraft = input(false, { transform: booleanAttribute });
   readonly uploading = signal(false);
   readonly requestError = signal('');
 
@@ -68,12 +83,27 @@ export class CohortMaterialCreatePageComponent {
     );
   }
 
+  /** «Código HTML» of a section: its own editor writes the page and comes back where it was asked. */
+  openHtmlPageEditor(): void {
+    const cohortId = this.cohortId();
+    const sectionId = this.sectionId();
+    if (!cohortId || !sectionId) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', sectionId, 'html-page'],
+      { queryParams: { returnUrl: safeReturnUrl(this.returnUrl() ?? null) ?? undefined } },
+    );
+  }
+
   private publish(draft: CourseContentDraft): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.uploading()) return;
     this.uploading.set(true);
     this.requestError.set('');
-    this.contentService.publish(cohortId, draft).subscribe({
+    const sectionId = this.sectionId();
+    const publication = sectionId
+      ? this.contentService.publish(cohortId, draft, sectionId)
+      : this.contentService.publish(cohortId, draft);
+    publication.subscribe({
       next: () => this.goBack(),
       error: (error: unknown) => {
         this.uploading.set(false);

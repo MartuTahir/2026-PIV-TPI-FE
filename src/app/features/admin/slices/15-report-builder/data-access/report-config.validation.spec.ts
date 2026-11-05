@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ReportConfig } from '../../../data-access/reports.models';
-import { REPORT_CONFIG_ERROR_MESSAGES, validateReportConfig } from './report-config.validation';
+import {
+  REPORT_CONFIG_ERROR_KEYS,
+  REPORT_CONFIG_ERROR_MESSAGES,
+  validateReportConfig,
+  validateReportPeriod,
+} from './report-config.validation';
 
 const validConfig = (overrides: Partial<ReportConfig> = {}): ReportConfig => ({
   courseId: 'CURS-2W2',
@@ -256,6 +261,79 @@ describe('validateReportConfig', () => {
     expect(errors).toEqual([]);
   });
 
+  it('validateReportConfig_surveyMetricWithoutGrouping_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(validConfig({ metrics: ['CSAT_SATISFIED_PCT'] }));
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_surveyMetricGroupedByCourse_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE', 'SURVEY_RESPONSES'], groupBy: ['COURSE'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_surveyMetricGroupedByAnotherDimension_returnsGroupingNotAllowed', () => {
+    // GIVEN the other metrics of the report do not lift the rule
+    for (const dimension of ['WEEK', 'CHALLENGE', 'RISK_LEVEL'] as const) {
+      // WHEN
+      const errors = validateReportConfig(
+        validConfig({ metrics: ['APPROVAL_RATE', 'SURVEY_ABSTENTIONS'], groupBy: [dimension] }),
+      );
+
+      // THEN
+      expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
+    }
+  });
+
+  it('validateReportConfig_surveyMetricGroupedByCourseAndWeek_returnsGroupingNotAllowed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['CSAT_DETRACTOR_PCT'], groupBy: ['COURSE', 'WEEK'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
+  });
+
+  it('validateReportConfig_surveyMetricFilteredByRisk_returnsRiskFilterNotAllowed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['CSAT_SATISFIED_PCT'], riskLevels: ['RED'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['SURVEY_RISK_FILTER_NOT_ALLOWED']);
+  });
+
+  it('validateReportConfig_activityMetricFilteredByRisk_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE'], groupBy: ['WEEK'], riskLevels: ['RED'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_surveyMetricWithRiskDistribution_returnsTheConflictNotRiskLevelRequired', () => {
+    // GIVEN the risk level grouping the distribution asks for is the one a survey cannot have
+    const config = validConfig({ metrics: ['SURVEY_RESPONSES', 'RISK_DISTRIBUTION'] });
+
+    // WHEN / THEN
+    expect(validateReportConfig(config)).toEqual(['SURVEY_RISK_DISTRIBUTION_CONFLICT']);
+    expect(validateReportConfig({ ...config, groupBy: ['RISK_LEVEL'] })).toEqual([
+      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
+      'SURVEY_GROUPING_NOT_ALLOWED',
+    ]);
+  });
+
   it('REPORT_CONFIG_ERROR_MESSAGES_everyError_hasAMessage', () => {
     // GIVEN / WHEN
     const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
@@ -264,6 +342,25 @@ describe('validateReportConfig', () => {
     expect(messages.length).toBe(7);
     for (const message of messages) {
       expect(message.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('REPORT_CONFIG_ERROR_KEYS_everyError_hasAKeyAndOnlyTheSurveyOnesLackAMessage', () => {
+    // GIVEN
+    const surveyErrors = [
+      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
+      'SURVEY_GROUPING_NOT_ALLOWED',
+      'SURVEY_RISK_FILTER_NOT_ALLOWED',
+    ];
+
+    // WHEN
+    const withKey = Object.keys(REPORT_CONFIG_ERROR_KEYS).sort();
+    const withMessage = Object.keys(REPORT_CONFIG_ERROR_MESSAGES);
+
+    // THEN
+    expect(withKey).toEqual([...withMessage, ...surveyErrors].sort());
+    for (const key of Object.values(REPORT_CONFIG_ERROR_KEYS)) {
+      expect(key).toMatch(/^admin\.reportBuilder\.validation\.[a-zA-Z]+$/);
     }
   });
 
@@ -276,5 +373,60 @@ describe('validateReportConfig', () => {
     expect(messages).toContain(
       'El período debe cubrir al menos 7 días, contando el de inicio y el de fin.',
     );
+  });
+});
+
+describe('validateReportPeriod', () => {
+  it('validateReportPeriod_validPeriod_returnsNoErrors', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-01', '2026-09-30', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportPeriod_missingEnd_returnsOnlyPeriodMissing', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-01', '', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_MISSING']);
+  });
+
+  it('validateReportPeriod_endBeforeStart_returnsPeriodReversed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-30', '2026-09-01', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_REVERSED']);
+  });
+
+  it('validateReportPeriod_futureEnd_returnsPeriodFuture', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-10-01', '2026-11-30', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_FUTURE']);
+  });
+
+  it('validateReportPeriod_singleDay_returnsPeriodTooShort', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-01', '2026-09-01', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_TOO_SHORT']);
+  });
+
+  it('validateReportPeriod_samePeriodAsTheConfig_givesTheErrorsOfTheConfigInTheSameOrder', () => {
+    // GIVEN a future, too long period: the config adds the period errors after its own
+    const config = validConfig({ metrics: [], from: '2026-01-01', to: '2026-12-31' });
+
+    // WHEN
+    const ofConfig = validateReportConfig(config, '2026-11-04');
+    const ofPeriod = validateReportPeriod(config.from, config.to, '2026-11-04');
+
+    // THEN
+    expect(ofConfig).toEqual(['NO_METRICS', ...ofPeriod]);
+    expect(ofPeriod).toEqual(['PERIOD_TOO_LONG', 'PERIOD_FUTURE']);
   });
 });

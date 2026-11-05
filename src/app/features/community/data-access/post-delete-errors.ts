@@ -1,3 +1,4 @@
+import { errorStatus } from '../../../core/http/user-error-message';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /**
@@ -8,10 +9,10 @@ export function postDeleteErrorKey(error: unknown): string {
   if (error instanceof ApiError) {
     const slug = (error.problem.type ?? '').split('/').pop() ?? '';
     if (slug === 'community-read-only') return 'community.thread.errors.readOnly';
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return 'community.thread.errors.locked';
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return 'community.thread.errors.accessDenied';
     }
   }

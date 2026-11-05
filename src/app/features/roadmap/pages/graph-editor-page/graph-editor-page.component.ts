@@ -147,6 +147,7 @@ import {
   EntityEditorDialogComponent,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
 import { prerequisiteOptionsOf } from '../../domain/prerequisite-options';
 import { nodeRuleCandidates } from '../../domain/unlock-rules';
 import { ITEM_EFFECTS } from '../../data-access/roadmap/roadmap.models';
@@ -154,7 +155,7 @@ import {
   CatalogManageService,
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
-import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { BIOME_LABEL, NODE_TYPE_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
 import { isLandmarkType, nodeGlyphOf, regionThemeOf } from '../../domain/region-theme';
 import {
   LearningMapCanvasComponent,
@@ -275,6 +276,7 @@ interface PendingConnection {
     OverlayFocusDirective,
     ErrorStateComponent,
     EntityEditorDialogComponent,
+    TurnOffConfirmComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
     GenericBadge,
@@ -1085,6 +1087,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   });
   readonly editingNodeSaving = signal(false);
   readonly editingNodeError = signal('');
+  readonly pendingTurnOff = signal<{
+    nodeId: string;
+    name: string;
+    requirerNames: string[];
+    result: EditorResult;
+  } | null>(null);
   readonly deletingNodeId = signal<string | null>(null);
   readonly nodeDeleteError = signal('');
   readonly showNodeDeleteDialog = signal(false);
@@ -1227,16 +1235,31 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   cancelNodeEdit(): void {
     if (this.editingNodeSaving()) return;
+    this.pendingTurnOff.set(null);
     const id = this.editingNodeId();
     this.editingNodeId.set(null);
     if (id)
       this.focusAfterRender(`[data-node="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"]`);
   }
 
-  saveNodeEdit(result: EditorResult): void {
+  saveNodeEdit(result: EditorResult, turnOffConfirmed = false): void {
     const current = this.editingNode();
     const owner = this.nodesById().get(current?.id ?? '');
-    if (!current || !owner || this.editingNodeSaving()) return;
+    if (!current || !owner || this.editingNodeSaving() || this.pendingTurnOff()) return;
+    const availabilityChanged =
+      result.available !== undefined && result.available !== (current.available ?? true);
+    if (availabilityChanged && result.available === false && !turnOffConfirmed) {
+      const requirers = this.store.requirersOf(current.id);
+      if (requirers.length > 0) {
+        this.pendingTurnOff.set({
+          nodeId: current.id,
+          name: current.name,
+          requirerNames: requirers.map(requirer => requirer.name),
+          result,
+        });
+        return;
+      }
+    }
     const dto = editedNodeFromEditor(result, current);
     this.editingNodeSaving.set(true);
     this.editingNodeError.set('');
@@ -1252,6 +1275,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         err,
         this.i18n.t('graphEditor.nodeActions.saveFailed'),
       );
+      this.editingNodeError.set(message);
+      this.liveAlert.set(message);
+    };
+    const failTurnOff = (err: unknown): void => {
+      this.editingNodeSaving.set(false);
+      const message = this.store.failureMessage(err, this.i18n.t('roadmapStore.turnOffFailed'));
       this.editingNodeError.set(message);
       this.liveAlert.set(message);
     };
@@ -1301,13 +1330,28 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       );
     };
     const saveAvailability = (): void => {
-      if (result.available === undefined || result.available === (current.available ?? true))
-        saveRules();
-      else this.store.updateAvailability(current.id, result.available, saveRules, fail);
+      if (!availabilityChanged) saveRules();
+      else if (result.available === false)
+        this.store.turnOff(current.id, saveRules, failTurnOff, {
+          silent: true,
+          inlineError: true,
+        });
+      else this.store.updateAvailability(current.id, true, saveRules, fail);
     };
     this.store.editActivity(owner.unitId, current.id, dto, saveAvailability, failInline, {
       inlineError: true,
     });
+  }
+
+  cancelTurnOff(): void {
+    this.pendingTurnOff.set(null);
+  }
+
+  confirmTurnOff(): void {
+    const pending = this.pendingTurnOff();
+    this.pendingTurnOff.set(null);
+    if (pending && this.editingNode()?.id === pending.nodeId)
+      this.saveNodeEdit(pending.result, true);
   }
 
   cancelNodeDelete(): void {
@@ -1518,7 +1562,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly sectionBiomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(value => ({
+    return SELECTABLE_BIOMES.map(value => ({
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));
@@ -2107,11 +2151,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
     this.location.replaceState(this.location.path(true), '', rest);
     // The editor says a failed lookup in its alert region (createdChallengeMissing).
-    this.challenges.getOwnChallenges({ size: 100 }, { context: skipErrorToast() }).subscribe({
-      next: page => {
-        const challenge = page.content.find(
-          item => item.id === created.challengeId && item.status !== 'ARCHIVED',
-        );
+    this.challenges.findChallenge(created.challengeId, { context: skipErrorToast() }).subscribe({
+      next: found => {
+        const challenge = found?.status === 'ARCHIVED' ? undefined : found;
         const draft = this.wizardDraft();
         if (!challenge || !draft) {
           this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing'));
@@ -2128,7 +2170,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         });
         this.challengePoolStore.reload();
       },
-      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing')),
+      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeLookupFailed')),
     });
   }
 

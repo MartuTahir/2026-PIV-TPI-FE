@@ -22,7 +22,12 @@ export interface AttentionItem {
   /** Verb phrase of the link. */
   action: string;
   route: string;
+  /** Query of the link: an alert opens the alerts tab, not the thresholds the page opens on. */
+  queryParams?: Record<string, string>;
 }
+
+/** Query that opens the alerts screen on its list of alerts (`AlertsPageComponent.tab`). */
+export const ALERTS_TAB_QUERY: Readonly<Record<string, string>> = { tab: 'alerts' };
 
 export interface AttentionInput {
   alerts: readonly Alert[];
@@ -33,6 +38,11 @@ export interface AttentionInput {
   riskCourseId: string | null;
   /** Readable name of a course id; "unnamed course" when omitted, never the id itself. */
   courseName?: (courseId: string) => string;
+  /**
+   * Keeps a route inside the organization URL namespace (`/o/:org/...`) the overview is in; as is
+   * when omitted. Without it, a link from an organization would land outside of it.
+   */
+  scope?: (path: string) => string;
 }
 
 export interface AttentionQueue {
@@ -96,6 +106,7 @@ export function buildAttentionItems(
 ): AttentionQueue {
   const ranked: Ranked[] = [];
   const courseName = input.courseName ?? ((): string => t('admin.courseCatalog.unnamed'));
+  const scope = input.scope ?? ((path: string): string => path);
 
   for (const alert of input.alerts) {
     const elapsed = Math.max(0, (now - Date.parse(alert.triggeredAt)) / 60_000);
@@ -114,7 +125,8 @@ export function buildAttentionItems(
           ? t(`${KEYS}.alert.detailCourse`, { course: courseName(alert.courseId), value, when })
           : t(`${KEYS}.alert.detailPlatform`, { value, when }),
         action: t(`${KEYS}.alert.action`),
-        route: '/admin/alerts',
+        route: scope('/admin/alerts'),
+        queryParams: { ...ALERTS_TAB_QUERY },
       },
     });
   }
@@ -136,9 +148,11 @@ export function buildAttentionItems(
           ? t(`${KEYS}.risk.detail`, { course: courseName(input.riskCourseId) })
           : t(`${KEYS}.risk.detailPlatform`),
         action: t(`${KEYS}.risk.action`),
-        route: input.riskCourseId
-          ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
-          : '/admin/reports/teacher',
+        route: scope(
+          input.riskCourseId
+            ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
+            : '/admin/reports/teacher',
+        ),
       },
     });
   }
@@ -160,7 +174,7 @@ export function buildAttentionItems(
                 threshold: source.thresholdMinutes,
               }),
         action: t(`${KEYS}.stale.action`),
-        route: '/admin/ingestion',
+        route: scope('/admin/ingestion'),
       },
     });
   }

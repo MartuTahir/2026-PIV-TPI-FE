@@ -2,10 +2,10 @@ import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
 import { foldText } from '../../../core/utils/fold-text';
 
 /** Maximum character length allowed for a course base short name / sigla. */
-export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
+export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 10;
 
 /** Maximum character length allowed for a course base full name. */
-export const COURSE_BASE_NAME_MAX_LENGTH = 100;
+export const COURSE_BASE_NAME_MAX_LENGTH = 45;
 
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {

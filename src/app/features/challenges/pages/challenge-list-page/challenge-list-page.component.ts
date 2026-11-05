@@ -155,12 +155,6 @@ export class ChallengeListPageComponent {
   private readonly permissionsService = inject(PermissionsService);
   private readonly authoringParameters = inject(AuthoringParametersService);
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
-
-  protected retryXpParameters(): void {
-    this.authoringParameters.reload();
-  }
   private readonly poolCounts = inject(ChallengePoolCountService);
   /** Pool rows per challenge across the teacher's cohorts, for the variant badge of the catalog. */
   readonly variantCounts = this.poolCounts.variantCounts;

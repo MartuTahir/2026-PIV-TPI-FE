@@ -279,13 +279,18 @@ describe('ChallengeAuthoringService', () => {
       );
     });
 
-    it('is read only for a bug-fixing challenge, without the error toast of a 404', () => {
+    it('is not read for a challenge that is not a bug-fixing one', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
       challengePresent = true;
 
       expect(resourceCallbacks[3]()).toBeUndefined();
+    });
 
+    it('is read for a bug-fixing challenge, without the error toast of a 404', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      challengePresent = true;
       challengeType = ChallengeType.BugFixing;
       const request = resourceCallbacks[3]();
       if (!request || typeof request === 'string') {

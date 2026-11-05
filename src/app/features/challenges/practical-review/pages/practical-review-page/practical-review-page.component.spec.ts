@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { MeResponse } from '../../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import {
   problemBody,
@@ -246,7 +248,13 @@ describe('PracticalReviewPageComponent', () => {
       );
     await tick();
     http
-      .match(req => req.url.includes('/courses/') && !req.url.endsWith(LIVES))
+      .match(
+        req =>
+          req.url.includes('/courses/') &&
+          !req.url.endsWith(LIVES) &&
+          !req.url.endsWith('/accounts/me/items') &&
+          !req.url.endsWith('/accounts/me/items-movements'),
+      )
       .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
     // The review-mark warning reads the attempt's mark; most attempts have none.
     http
@@ -274,10 +282,14 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url.endsWith(LIVES))
       .forEach(req => req.cancelled || req.flush({ content: [] }));
-    http.verify({ ignoreCancelled: true });
-    challengeBody = { id: 'c1', language: 'JAVA' };
-    challengeFailure = undefined;
-    deferChallenge = false;
+    try {
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      TestBed.resetTestingModule();
+      challengeBody = { id: 'c1', language: 'JAVA' };
+      challengeFailure = undefined;
+      deferChallenge = false;
+    }
   });
 
   const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
@@ -663,21 +675,112 @@ describe('PracticalReviewPageComponent', () => {
     expect(root.querySelector('app-evidence-panel-page')).toBeNull();
   });
 
-  it('opens Delivery review when the compact result card is activated', async () => {
-    await openReady();
-
-    const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
-    await tick();
+  it('renders every consumed item using Motor effects and inventory icon choices', async () => {
+    await openReady(
+      [],
+      review({
+        reserved_items: [
+          { item_instance_id: 'xp-1', item_effect: 'BOOST_XP' },
+          { item_instance_id: 'coin-1', item_effect: 'BOOST_COINS' },
+        ],
+        consumed_item_ids: ['xp-1', 'coin-1', 'unknown-1'],
+      }),
+    );
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
-    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({});
-    http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
     await tick();
+    expect(fixture.componentInstance.current()?.consumedItemIds).toEqual([
+      'xp-1',
+      'coin-1',
+      'unknown-1',
+    ]);
+    fixture.componentInstance.consumedItems();
+    await tick();
+    http
+      .expectOne(req => req.url === '/api/accounting/courses/course/accounts/me/items-movements')
+      .flush({
+        content: ['xp-1', 'coin-1', 'unknown-1'].map((id, index) => ({
+          id: 'move-' + index,
+          item_instance_id: id,
+          item_name: id === 'coin-1' ? 'Golden boost' : id,
+          item_type: id === 'xp-1' ? 'BOOST_XP' : id === 'coin-1' ? 'BOOST_COINS' : 'UNKNOWN',
+          movement_type: 'RESOLVED',
+          charge_spent: true,
+          remaining_uses_after: 0,
+          max_charges: 1,
+          challenge_id: 'a1',
+          order_id: 'order',
+          created_datetime: '2026-01-01',
+        })),
+        page: 0,
+        size: 100,
+        total_elements: 3,
+        total_pages: 1,
+      });
+    http.expectOne('/api/accounting/courses/course/accounts/me/items').flush({
+      items: [
+        {
+          item_instance_id: 'coin-1',
+          item_name: 'Golden boost',
+          item_type: 'BOOST_COINS',
+          icon_shape: 2,
+          icon_variant: 'azure',
+          status: 'CONSUMED',
+          created_datetime: '2026-01-01',
+        },
+      ],
+    });
+    await tick();
+    const items = fixture.componentInstance.consumedItems();
+    expect(items?.map(item => item.id)).toEqual(['xp-1', 'coin-1', 'unknown-1']);
+    expect(items?.[0].art.kind).toBe('xp-boost');
+    expect(items?.[1].name).toBe('Golden boost');
+    expect(items?.[1].art).toMatchObject({ kind: 'coins-boost', tier: 2, variant: 'azure' });
+    expect(items?.[2].art.kind).toBe('chest');
+  });
 
-    expect(fixture.componentInstance.activeTab()).toBe('review');
-    expect(root.querySelector<HTMLElement>('#student-review-panel-review')?.hidden).toBe(false);
+  it('shows the result and verdict together without a card overlay', async () => {
+    await openReady();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const root = fixture.nativeElement as HTMLElement;
+    const card = root.querySelector('.summary-card');
+    expect(card?.querySelector('.summary-heading h3')).not.toBeNull();
+    expect(card?.querySelector('.summary-heading generic-badge')).not.toBeNull();
+    expect(card?.querySelector('.summary-review-action')).toBeNull();
+    expect(card?.querySelector('.summary-action-hint')).toBeNull();
+  });
+
+  it('routes the summary review and delivery buttons to their matching tabs', async () => {
+    await openReady();
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const select = vi.spyOn(fixture.componentInstance, 'selectTab').mockReturnValue(undefined);
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.tab-actions button',
+      ),
+    );
+    expect(buttons).toHaveLength(2);
+    buttons[0].click();
+    buttons[1].click();
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['review', 'technical']);
+  });
+
+  it('shows the theoretical no-XP message when no XP was awarded', async () => {
+    await openReady([], review({ experience: 0 }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.summary-card');
+    expect(card?.textContent).toContain('attemptResult.reward.xp.none');
+    expect(card?.querySelector('app-result-summary')).toBeNull();
   });
 
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
@@ -831,7 +934,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(fixture.componentInstance.aiEvaluationData()).toBeNull();
   });
 
-  it('places the approved review and grade help beside, not inside, their headings', async () => {
+  it('places the review help beside, not inside, its heading', async () => {
     await openReady();
 
     http
@@ -839,7 +942,7 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    for (const label of ['Ayuda: Qué muestra esta revisión', 'Ayuda: Cómo interpretar tu nota']) {
+    for (const label of ['Ayuda: Qué muestra esta revisión']) {
       const button = host.querySelector<HTMLButtonElement>(
         `app-help-hint button[aria-label="${label}"]`,
       );
@@ -847,9 +950,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
     expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
-    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(3);
+    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(2);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -880,7 +983,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -1089,7 +1192,7 @@ describe('PracticalReviewPageComponent', () => {
       elapsed_to_submission_ms: 60000,
     });
     await tick();
-    expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+    expect(text()).toContain('attemptResult.verdict.passed');
     expect(text()).toContain('practicalReview.technical.failed');
     expect(text()).toContain('practicalReview.delivery.elapsed');
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
@@ -1898,7 +2001,7 @@ describe('PracticalReviewPageComponent', () => {
       expectNoProjectReads();
     });
 
-    it('resolves a hidden-tab link to summary, keeps SQL feedback and course context', async () => {
+    it('resolves a hidden-tab link to summary and keeps course context', async () => {
       await openSql('review');
       expect(fixture.componentInstance.activeTab()).toBe('summary');
       expect(fixture.componentInstance.backUrl()).toBe('/courses/course/progress/attempts');
@@ -1906,16 +2009,18 @@ describe('PracticalReviewPageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector(
           '#student-review-panel-summary app-inline-result',
         ),
-      ).not.toBeNull();
+      ).toBeNull();
       http.expectNone(PRACTICAL('a1', 'inline'));
       expectNoProjectReads();
     });
 
-    it('keeps inline SQL feedback in summary when there is no engine correction', async () => {
-      await openSql('summary', true);
+    it('shows SQL feedback under the submission when there is no engine correction', async () => {
+      await openSql('technical', true);
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
       expect(
         (fixture.nativeElement as HTMLElement).querySelector(
-          '#student-review-panel-summary app-inline-result',
+          '#student-review-panel-technical app-inline-result',
         ),
       ).not.toBeNull();
       expectNoProjectReads();
@@ -2387,7 +2492,7 @@ describe('PracticalReviewPageComponent', () => {
 
         expect(text()).toContain('practicalReview.delivery.metadataFailedBody');
         expect(text()).not.toContain('practicalReview.sql.failed');
-        expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+        expect(text()).toContain('attemptResult.verdict.passed');
         expect(
           (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
         ).not.toBeNull();
@@ -2508,7 +2613,7 @@ describe('PracticalReviewPageComponent', () => {
         http.expectOne(PRACTICAL('a1', 'submission/diff')).flush({}, { status, statusText: 'Err' });
         await tick();
         expect(text()).toContain(key);
-        expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+        expect(text()).toContain('attemptResult.verdict.passed');
         expect(text()).toContain('practicalReview.resultBreakdown.found');
       });
     }
@@ -2564,12 +2669,10 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    const summary = host.querySelector('app-review-metrics');
-    expect(
-      Array.from(summary?.querySelectorAll('[data-metric]') ?? []).map(node =>
-        node.getAttribute('data-metric'),
-      ),
-    ).toEqual(['attempt', 'verdict']);
+    const summary = host.querySelector('.summary-attempt');
+    expect(summary?.textContent).toContain('practicalReview.metrics.attempt.label');
+    expect(summary?.textContent).toContain('75');
+    expect(host.textContent).toContain('attemptResult.verdict.passed');
     const disclosures = Array.from(
       host.querySelectorAll<HTMLDetailsElement>('generic-disclosure details'),
     );
@@ -2666,7 +2769,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       expect(text()).toContain('practicalReview.technical.unavailable');
       expect(text()).not.toContain('practicalReview.technical.failed');
-      expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+      expect(text()).toContain('attemptResult.verdict.passed');
     });
 
     it('keeps the hidden state while Motor withholds the grade and its feedback', async () => {
@@ -2753,6 +2856,38 @@ describe('PracticalReviewPageComponent', () => {
       await drain();
     });
 
+    it("reads the reviewed student's counted attempt when a non-owner opens the student route", async () => {
+      await open();
+      TestBed.inject(TokenStoreService).setFromMe({ id: 'professor-1' } as MeResponse);
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      http.expectNone(COUNTED('n1'));
+      await answerList();
+      await tick();
+      await drain();
+    });
+
+    it('leaves the card empty when the counted attempt answers 403 and asks only once', async () => {
+      await openTeacher({ ...DELIVERED, node_id: 'n1' });
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({}, { status: 403, statusText: 'Forbidden' });
+      await tick();
+      expect(fixture.componentInstance.counted()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="counted-attempt"]'),
+      ).toBeNull();
+      http.expectNone(req => req.url.includes('/counted-attempt'));
+      await drain();
+    });
+
     it('asks Practical for the AI evaluation in teacher mode too, once the details are open', async () => {
       await openTeacher();
       http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
@@ -2781,13 +2916,13 @@ describe('PracticalReviewPageComponent', () => {
       await answerList();
       await tick();
       expect(fixture.componentInstance.counted()?.isThisAttempt).toBe(true);
-      const card = (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card');
-      expect(card?.textContent).toContain('practicalReview.countedAttempt.thisOne');
-      expect(card?.textContent).toContain('practicalReview.countedAttempt.rules.BEST');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card'),
+      ).toBeNull();
       await drain();
     });
 
-    it('links to the attempt that counts when it is another one', async () => {
+    it('does not show the counted attempt notice when another attempt counts', async () => {
       await open();
       http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
       await tick();
@@ -2801,10 +2936,7 @@ describe('PracticalReviewPageComponent', () => {
       await answerList();
       await tick();
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('practicalReview.countedAttempt.another');
-      expect(host.querySelector('[data-testid="counted-attempt-link"]')?.getAttribute('href')).toBe(
-        '/attempts/a3/review',
-      );
+      expect(host.querySelector('app-counted-attempt-card')).toBeNull();
       await drain();
     });
 
@@ -3210,7 +3342,10 @@ describe('PracticalReviewPageComponent', () => {
       http
         .match(PRACTICAL('a1', 'ai-evaluation'))
         .forEach(request => request.flush({}, { status: 404, statusText: 'Not found' }));
-      expect(text()).toContain('practicalReview.breakdown.loading');
+      const spinner = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-spinner [role="status"]',
+      );
+      expect(spinner?.getAttribute('aria-label')).toBe('practicalReview.breakdown.loading');
       http.expectOne(CRITERIA).flush({}, { status: 503, statusText: 'Unavailable' });
       await tick();
       expect(text()).toContain('practicalReview.breakdown.labelsFailed');

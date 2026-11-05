@@ -1,7 +1,7 @@
 import { CohortModality } from './course-cohort.models';
 
 /** Maximum length accepted by the backend for the cohort display name. */
-export const DISPLAY_NAME_MAX_LENGTH = 100;
+export const DISPLAY_NAME_MAX_LENGTH = 50;
 
 /** Maximum length of the short description, shared by Course Bases and cohorts. */
 export const SHORT_DESCRIPTION_MAX_LENGTH = 150;
@@ -11,6 +11,33 @@ export const LONG_DESCRIPTION_MAX_LENGTH = 1500;
 
 /** Maximum length accepted by the backend for the classroom. */
 export const CLASSROOM_MAX_LENGTH = 200;
+
+/** Maximum length accepted for the tags string of a cohort. */
+export const COHORT_TAGS_MAX_LENGTH = 100;
+
+/** Maximum length allowed for a single individual tag in a cohort. */
+export const SINGLE_TAG_MAX_LENGTH = 50;
+
+/**
+ * Validates a comma-separated list of cohort tags.
+ * Returns an error message if invalid, or an empty string if valid.
+ */
+export function validateCohortTags(
+  rawTags: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const raw = rawTags.trim();
+  if (raw.length > COHORT_TAGS_MAX_LENGTH) {
+    return t('courses.settingsForm.errors.maxLength', { max: COHORT_TAGS_MAX_LENGTH });
+  }
+  const items = raw
+    .split(',')
+    .map(tag => tag.trim())
+    .filter(Boolean);
+  return items.some(tag => tag.length > SINGLE_TAG_MAX_LENGTH)
+    ? t('courses.settingsForm.errors.maxLength', { max: SINGLE_TAG_MAX_LENGTH })
+    : '';
+}
 
 /** Highest student limit accepted by the backend for a cohort. */
 export const MAX_STUDENTS_LIMIT = 350;
