@@ -160,9 +160,10 @@
                       <p class="recent-name">{{ movement.title }}</p>
                       <p class="recent-meta">{{ movementMeta(movement) }}</p>
                     </div>
-                    <generic-coin-delta
+                    <app-resource-amount
                       class="recent-amount"
                       [amount]="movement.amount"
+                      [resource]="movement.resource"
                       [unit]="movementUnit(movement)"
                     />
                   </li>
