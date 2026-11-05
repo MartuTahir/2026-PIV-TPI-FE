@@ -277,8 +277,6 @@ const ME_TITLE: Record<Standing, string> = {
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
 /** Dictionary key of the state of each zone, as the table and the export write it. */
-const rowKeyOf = (line: Line): string => `line-${line.coursePlace}`;
-
 const STATE_LABEL: Record<Standing, string> = {
   promo: 'ranking.page.state.promo',
   regular: 'ranking.page.state.regular',
@@ -1602,7 +1600,7 @@ export class RankingPageComponent {
   protected readonly tableRows = computed<GenericTableRow[]>(() =>
     this.pageRows().flatMap(({ line, cut }) => {
       const row: GenericTableRow = {
-        key: rowKeyOf(line),
+        key: this.keyOf(line),
         cut: null,
         pos: line.position,
         name: line.label,
@@ -1686,7 +1684,7 @@ export class RankingPageComponent {
    */
   protected readonly studentRows = computed<GenericTableRow[]>(() =>
     this.pageRows().flatMap(({ line, cut, gapBefore }) => {
-      const key = rowKeyOf(line);
+      const key = this.keyOf(line);
       const row: GenericTableRow = {
         key,
         pos: line.position,
@@ -1728,9 +1726,21 @@ export class RankingPageComponent {
     };
   });
 
-  private readonly linesByKey = computed(
-    () => new Map(this.lines().map(line => [rowKeyOf(line), line])),
+  /**
+   * One key per line: its index in `lines()`. The course place is not unique: a student's partial
+   * list can give two tied lines the same place, and a shared key would render one of them twice.
+   */
+  private readonly keysByLine = computed(
+    () => new Map<Line, string>(this.lines().map((line, index) => [line, `line-${index}`])),
   );
+
+  private readonly linesByKey = computed(
+    () => new Map<string, Line>(this.lines().map((line, index) => [`line-${index}`, line])),
+  );
+
+  private keyOf(line: Line): string {
+    return this.keysByLine().get(line) ?? `line-${line.position}-${line.label}`;
+  }
 
   protected lineOf(row: GenericTableRow): Line {
     return this.linesByKey().get(String(row['key']))!;
@@ -1743,7 +1753,7 @@ export class RankingPageComponent {
   protected readonly selectedRowKey = computed(() => {
     const selected = this.selected();
     const line = selected && this.lines().find(candidate => candidate.row === selected);
-    return line ? rowKeyOf(line) : null;
+    return line ? this.keyOf(line) : null;
   });
 
   protected stateKey(standing: Standing): string {

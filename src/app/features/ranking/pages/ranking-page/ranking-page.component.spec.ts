@@ -507,6 +507,23 @@ describe('RankingPageComponent', () => {
       others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
     });
 
+    it('renders each of two tied rows past the first places as itself in a partial list', () => {
+      const me = row(2);
+      // A partial list: two rows tied on place 28, which the course order gives the same place.
+      const tied = (): RankingAnonRow => anon(28, { xpTotal: 0, tiebreak: 'shared' });
+      const el = student({
+        me,
+        totalEnrolled: 30,
+        list: [anon(1), me, anon(3), tied(), tied(), anon(30)],
+      });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+      const texts = rows.map(tr => tr.textContent?.replace(/\s+/g, ' ').trim());
+
+      expect(rows).toHaveLength(6);
+      // Each row shows its own line, not the last one sharing its place twice.
+      expect(new Set(texts).size).toBe(6);
+    });
+
     it('draws the list in the kit table, named by a caption, with no pager of its own', () => {
       const me = row(2);
       const el = student({ me, list: [anon(1), me, anon(3)] });
