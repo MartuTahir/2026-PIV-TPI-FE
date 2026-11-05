@@ -19330,6 +19330,10 @@
       "emptyTitle": "Todavía no hay grupos",
       "emptyBody": "Creá el primer grupo para comenzar a organizar a los estudiantes.",
       "createFirst": "Crear primer grupo",
+      "draft": {
+        "title": "El curso está en borrador",
+        "body": "Vas a poder crear grupos cuando actives el curso desde Configuración."
+      },
       "listAria": "Grupos del curso",
       "active": "Grupo activo",
       "selected": "Seleccionado",
@@ -21963,7 +21967,7 @@
       },
       "feedback": {
         "createdTitle": "Materia creada",
-        "created": "La materia «{{ name }}» ya se puede usar para crear cursos.",
+        "created": "La materia {{ name }} ya se puede usar para crear cursos.",
         "updatedTitle": "Materia actualizada",
         "updated": "Los cambios de «{{ name }}» quedaron guardados.",
         "deactivatedTitle": "Materia dada de baja",

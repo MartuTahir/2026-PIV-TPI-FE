@@ -207,6 +207,40 @@ describe('CohortGroupsPageComponent', () => {
     expect(component.deletingGroup()).toEqual(group);
   });
 
+  describe('when the course is a draft', () => {
+    beforeEach(() => {
+      facadeMock.cohort.mockReturnValue({ id: 'cohort-1', status: 'DRAFT' });
+      fixture = TestBed.createComponent(CohortGroupsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('disables creating a group and says it waits for the activation', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const create = [
+        ...compiled.querySelectorAll<HTMLButtonElement>('generic-button button'),
+      ].find(button => button.textContent?.includes('Crear grupo'));
+
+      expect(create?.disabled).toBe(true);
+      expect(compiled.querySelector('generic-callout')?.textContent).toContain(
+        'Vas a poder crear grupos cuando actives el curso desde Configuración.',
+      );
+    });
+
+    it('does not open the create modal', () => {
+      component.openCreateModal();
+
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+  });
+
+  it('lets an active course create groups without the draft notice', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(component.isDraft()).toBe(false);
+    expect(compiled.textContent).not.toContain('El curso está en borrador');
+  });
+
   it('opens and closes create group modal', () => {
     expect(component.isCreateModalOpen()).toBe(false);
     component.openCreateModal();

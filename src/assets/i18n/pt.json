@@ -19330,6 +19330,10 @@
       "emptyTitle": "Ainda não há grupos",
       "emptyBody": "Crie o primeiro grupo para começar a organizar os alunos.",
       "createFirst": "Crie o primeiro grupo",
+      "draft": {
+        "title": "O curso está em rascunho",
+        "body": "Você vai poder criar grupos quando ativar o curso em Configurações."
+      },
       "listAria": "Grupos do curso",
       "active": "Grupo ativo",
       "selected": "Selecionado",
@@ -21963,7 +21967,7 @@
       },
       "feedback": {
         "createdTitle": "Disciplina criada",
-        "created": "“{{ name }}” já pode ser usada para criar cursos.",
+        "created": "{{ name }} já pode ser usada para criar cursos.",
         "updatedTitle": "Disciplina atualizada",
         "updated": "As alterações de “{{ name }}” foram salvas.",
         "deactivatedTitle": "Disciplina desativada",

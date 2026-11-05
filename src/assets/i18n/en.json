@@ -19330,6 +19330,10 @@
       "emptyTitle": "No groups yet",
       "emptyBody": "Create the first group to start organizing students.",
       "createFirst": "Create first group",
+      "draft": {
+        "title": "The course is a draft",
+        "body": "You can create groups once you activate the course from Settings."
+      },
       "listAria": "Course groups",
       "active": "Active group",
       "selected": "Selected",
@@ -21963,7 +21967,7 @@
       },
       "feedback": {
         "createdTitle": "Subject created",
-        "created": "“{{ name }}” can now be used to create courses.",
+        "created": "{{ name }} can now be used to create courses.",
         "updatedTitle": "Subject updated",
         "updated": "The changes to “{{ name }}” were saved.",
         "deactivatedTitle": "Subject deactivated",
