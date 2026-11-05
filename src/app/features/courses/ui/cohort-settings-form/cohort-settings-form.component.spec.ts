@@ -215,6 +215,27 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.hasChanges()).toBe(false);
   });
 
+  it('asks before «Descartar cambios» drops the changes, and keeps them when cancelled', () => {
+    render();
+    component.displayName.set('Otra');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const discardButton = Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'Descartar cambios',
+    );
+
+    discardButton?.click();
+    fixture.detectChanges();
+
+    expect(component.confirmingDiscard()).toBe(true);
+    expect(component.displayName()).toBe('Otra');
+
+    component.confirmingDiscard.set(false);
+    fixture.detectChanges();
+    expect(component.displayName()).toBe('Otra');
+    expect(component.hasChanges()).toBe(true);
+  });
+
   it('starts with the saved modality and enrollment rules', () => {
     render();
 

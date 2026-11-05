@@ -2,6 +2,14 @@
   display: block;
 }
 
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .parameter-catalog {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

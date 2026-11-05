@@ -243,6 +243,55 @@ describe('CommunityPostCardComponent', () => {
       expect(requests).toHaveLength(1);
     });
 
+    /** The kit tooltip that wraps the icon-only button with the given accessible name. */
+    const tooltipOf = (label: string): GenericTooltip | undefined =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .filter(
+          tooltip =>
+            (tooltip.nativeElement as HTMLElement)
+              .querySelector(':scope > button')
+              ?.getAttribute('aria-label') === label,
+        )
+        .map(tooltip => tooltip.componentInstance as GenericTooltip)[0];
+
+    it('shows a tooltip on the star with the same text as its accessible name', () => {
+      fixture.componentRef.setInput('canFeature', true);
+
+      render(card({ isFeatured: false }));
+      expect(tooltipOf('community.feed.card.feature')?.text()).toBe('community.feed.card.feature');
+      expect(tooltipOf('community.feed.card.feature')?.position()).toBe('top');
+
+      render(card({ isFeatured: true }));
+      expect(tooltipOf('community.feed.card.unfeature')?.text()).toBe(
+        'community.feed.card.unfeature',
+      );
+    });
+
+    it('shows a tooltip on the link button with the same text as its accessible name', () => {
+      render(card());
+
+      expect(tooltipOf('community.feed.card.share')?.text()).toBe('community.feed.card.share');
+      expect(tooltipOf('community.feed.card.share')?.position()).toBe('top');
+    });
+
+    it('keeps the star pressed state and hides it when featuring is not allowed', () => {
+      const host = render(card());
+      expect(host.querySelector('.icon-actions button[aria-pressed]')).toBeNull();
+
+      fixture.componentRef.setInput('canFeature', true);
+      expect(
+        action(render(card({ isFeatured: false })), 'community.feed.card.feature')?.getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('false');
+      expect(
+        action(render(card({ isFeatured: true })), 'community.feed.card.unfeature')?.getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('true');
+    });
+
     it('copies the absolute link of the thread and says so', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

@@ -481,25 +481,12 @@
                         <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
                       </span>
                       <span class="row-actions">
-                        @if (canReplaceResource(resource)) {
-                          <generic-button
-                            variant="quiet"
-                            size="sm"
-                            [iconOnly]="true"
-                            [disabled]="uploadingResource()"
-                            [ariaLabel]="
-                              'entityEditor.replaceResourceAria' | t: { name: resource.title }
-                            "
-                            (click)="replaceResource(resource)"
-                          >
-                            <generic-icon name="upload" [size]="16" />
-                          </generic-button>
-                        }
                         @if (canEditResource(resource)) {
                           <generic-button
                             variant="quiet"
                             size="sm"
                             [iconOnly]="true"
+                            [disabled]="uploadingResource()"
                             [ariaLabel]="
                               'entityEditor.editResourceAria' | t: { name: resource.title }
                             "
@@ -941,6 +928,7 @@
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
+                  [hint]="timeLimitHint()"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
                   (valueChange)="markOwn('timeLimit')"
@@ -1016,6 +1004,7 @@
                     type="number"
                     inputmode="numeric"
                     [label]="'entityEditor.allowedRetries' | t"
+                    [hint]="retriesHint()"
                     [error]="retriesError()"
                     [(value)]="allowedRetriesField"
                     (valueChange)="markOwn('retries')"
@@ -1077,6 +1066,7 @@
                 <generic-select
                   [label]="'entityEditor.difficulty' | t"
                   [options]="difficultyOptions()"
+                  [hint]="difficultyHint()"
                   [(value)]="difficultyValue"
                   (valueChange)="markOwn('difficulty')"
                 />

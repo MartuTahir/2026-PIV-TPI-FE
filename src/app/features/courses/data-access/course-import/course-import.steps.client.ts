@@ -1,0 +1,179 @@
+import { Injectable, inject } from '@angular/core';
+import type { Observable } from 'rxjs';
+
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import type { Challenge } from '../../../challenges/types/challenge-response';
+import { challengeListEndpoint } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
+import type {
+  ComposedContent,
+  ComposeContentRequest,
+} from '../../../challenges/theoretical-challenges/data-access/content-catalog.models';
+import { COHORT_PARAM } from '../../../challenges/theoretical-challenges/data-access/course-bank';
+import type {
+  TheoryItem,
+  TheoryItemRequest,
+} from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
+import { ITEMS_PATH } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import type {
+  BackendNodeResponse,
+  BackendRoadmapResponse,
+} from '../../../roadmap/data-access/roadmap-http/backend-roadmap.dto';
+import type { CourseContentCreated, CreateCourseContentRequest } from '../course-content.models';
+
+import type {
+  CourseImportMotorBody,
+  PracticalChallengeCreateBody,
+  RoadmapNodeCreateBody,
+} from './course-import.mapper';
+
+/** Header of the Idempotency-Key the backend reads on the create endpoints. */
+const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
+
+/** Headers that make a GitHub material create idempotent per (import, material ref). */
+const COURSE_IMPORT_ID_HEADER = 'X-Course-Import-Id';
+const COURSE_IMPORT_MATERIAL_REF_HEADER = 'X-Course-Import-Material-Ref';
+
+/** Roadmap endpoints are served under this prefix; the same one the Roadmap adapter uses. */
+const ROADMAP_PATH = '/roadmap';
+
+/** Envelope of the Roadmap responses: the payload sits under `data`. */
+export interface CourseImportRoadmapEnvelope {
+  readonly data: BackendRoadmapResponse;
+}
+
+/** Envelope of a created roadmap node: the payload sits under `data`. */
+export interface CourseImportNodeEnvelope {
+  readonly data: BackendNodeResponse;
+}
+
+/**
+ * One method per remote step of a course import. Each call takes the Idempotency-Key of its step (see
+ * `idempotencyKey`), so a retry of a call that already succeeded is a replay, not a duplicate. The
+ * practical provisioning has no key: it is idempotent by its challenge id.
+ *
+ * The global error toast is skipped: the orchestrator reports each failure on its element.
+ */
+@Injectable({ providedIn: 'root' })
+export class CourseImportStepsClient {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Step `github:{ref}`: publishes a GITHUB_REPO material in its section. Courses resolves the step
+   * itself, so the front does not record it. The call is idempotent per (import, material ref): the
+   * import id and the material ref travel in headers, not in an Idempotency-Key.
+   * @param cohortId the course cohort
+   * @param body the content (type GITHUB_REPO, its section and its URL)
+   * @param importId the import the material belongs to
+   * @param materialRef the material ref inside the document
+   */
+  createGithubContent(
+    cohortId: string,
+    body: CreateCourseContentRequest,
+    importId: string,
+    materialRef: string,
+  ): Observable<CourseContentCreated> {
+    return this.httpService.post<CourseContentCreated, CreateCourseContentRequest>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/contents`,
+      body,
+      {
+        headers: {
+          [COURSE_IMPORT_ID_HEADER]: importId,
+          [COURSE_IMPORT_MATERIAL_REF_HEADER]: materialRef,
+        },
+        context: skipErrorToast(),
+      },
+    );
+  }
+
+  /**
+   * Calls the roadmap sync of the course, which reconciles the roadmap units with the course
+   * sections. It is not a Courses step, so the front never records it.
+   * @param cohortId the course cohort
+   * @param key the Idempotency-Key of the call
+   */
+  syncRoadmap(cohortId: string, key: string): Observable<CourseImportRoadmapEnvelope> {
+    return this.httpService.post<CourseImportRoadmapEnvelope, Record<string, never>>(
+      `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync`,
+      {},
+      this.keyed(key),
+    );
+  }
+
+  /**
+   * Step `challenge:{ref}`: creates the challenge in the Motor, as a draft.
+   * @param body the Motor body, with `autoPublish: false`
+   * @param key the Idempotency-Key of the step
+   */
+  createChallenge(body: CourseImportMotorBody, key: string): Observable<Challenge> {
+    return this.httpService.post<Challenge, CourseImportMotorBody>(
+      '/engine-challenge/challenges',
+      body,
+      this.keyed(key),
+    );
+  }
+
+  /**
+   * Step `theory-item:{questionRef}`: creates one question in the bank of the course.
+   * @param cohortId the course cohort the question belongs to
+   * @param body the question
+   * @param key the Idempotency-Key of the step
+   */
+  createTheoryItem(cohortId: string, body: TheoryItemRequest, key: string): Observable<TheoryItem> {
+    return this.httpService.post<TheoryItem, TheoryItemRequest>(ITEMS_PATH, body, {
+      ...this.keyed(key),
+      params: { [COHORT_PARAM]: cohortId },
+    });
+  }
+
+  /**
+   * Step `theory-content:{ref}`: composes the quiz of a Motor challenge from its items.
+   * @param body the composition: the challenge, the items in order and the course
+   * @param key the Idempotency-Key of the step
+   */
+  composeTheoryContent(body: ComposeContentRequest, key: string): Observable<ComposedContent> {
+    return this.httpService.post<ComposedContent, ComposeContentRequest>(
+      CONTENTS_PATH,
+      body,
+      this.keyed(key),
+    );
+  }
+
+  /**
+   * Step `practical:{ref}`: provisions the practical challenge for the Motor challenge. Idempotent by
+   * the challenge id, so it has no Idempotency-Key.
+   * @param body the body of the practical creation
+   */
+  createPracticalChallenge(body: PracticalChallengeCreateBody): Observable<unknown> {
+    return this.httpService.post<unknown, PracticalChallengeCreateBody>(
+      challengeListEndpoint(),
+      body,
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Step `roadmap-node:{ref}`: places the challenge as a node of its unit's roadmap section.
+   * @param roadmapSectionId the roadmap section (not the course section) of the unit
+   * @param body the node
+   * @param key the Idempotency-Key of the step
+   */
+  createRoadmapNode(
+    roadmapSectionId: string,
+    body: RoadmapNodeCreateBody,
+    key: string,
+  ): Observable<CourseImportNodeEnvelope> {
+    return this.httpService.post<CourseImportNodeEnvelope, RoadmapNodeCreateBody>(
+      `${ROADMAP_PATH}/sections/${encodeURIComponent(roadmapSectionId)}/nodes`,
+      body,
+      this.keyed(key),
+    );
+  }
+
+  private keyed(key: string): {
+    headers: Record<string, string>;
+    context: ReturnType<typeof skipErrorToast>;
+  } {
+    return { headers: { [IDEMPOTENCY_KEY_HEADER]: key }, context: skipErrorToast() };
+  }
+}

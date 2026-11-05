@@ -146,6 +146,11 @@ export class CommunityPostCardComponent {
     () => this.canFeature() && this.card().postType === 'QUESTION',
   );
 
+  /** Key of the star's accessible name; the tooltip reads the same one (WCAG 2.5.3). */
+  protected readonly featureKey = computed(() =>
+    this.card().isFeatured ? 'community.feed.card.unfeature' : 'community.feed.card.feature',
+  );
+
   protected readonly menuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const viewer = this.viewer();

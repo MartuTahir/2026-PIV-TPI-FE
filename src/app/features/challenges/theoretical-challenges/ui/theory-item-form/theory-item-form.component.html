@@ -200,6 +200,7 @@
             <li class="row">
               <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
               <generic-input
+                [ariaLabel]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
                 [placeholder]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
                 [value]="answer"
                 (valueChange)="updateSaAnswer($index, $event)"
@@ -357,6 +358,7 @@
                     }
                   </button>
                   <generic-input
+                    [ariaLabel]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
                     [placeholder]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
                     [value]="opt"
                     (valueChange)="updateMwGapOption(gapIdx, optIdx, $event)"
