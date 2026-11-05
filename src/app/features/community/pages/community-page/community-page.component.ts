@@ -55,6 +55,7 @@ import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/fe
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
+import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import { moderationErrorKey } from '../../data-access/post-moderation';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import {
@@ -450,7 +451,12 @@ export class CommunityPageComponent {
         },
         error: (err: unknown) => {
           this.finishDelete();
-          this.notify(postDeleteErrorKey(err), {}, 'danger');
+          this.toast.show(
+            errorCodeMessage(err, this.i18n) ?? this.i18n.t(postDeleteErrorKey(err)),
+            {
+              tone: 'danger',
+            },
+          );
         },
       });
   }

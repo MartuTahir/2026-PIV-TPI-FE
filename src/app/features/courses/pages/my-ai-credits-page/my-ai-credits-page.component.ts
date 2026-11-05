@@ -267,6 +267,7 @@ export class MyAiCreditsPageComponent {
   /**
    * Takes one day of the range. The range applies once both days are there, or clears once both
    * are empty; half a range waits without an error, so typing the first day is not a mistake.
+   * Until opens on today, so typing Since is enough; without Since, Until on today is no range.
    *
    * Focus never moves here, unlike the professor's explicit "Apply": the range applies as the
    * student types, and each digit of a year already makes a date ("0002-10-25"). Moving focus to
@@ -278,7 +279,7 @@ export class MyAiCreditsPageComponent {
     (field === 'from' ? this.context.from : this.context.to).set(value);
     this.context.rangeError.set(false);
     clearTimeout(this.rangeTimer);
-    if (!this.context.from() === !this.context.to())
+    if (!this.context.halfRange())
       this.rangeTimer = setTimeout(() => this.context.applyRange(), RANGE_APPLY_DELAY_MS);
   }
 

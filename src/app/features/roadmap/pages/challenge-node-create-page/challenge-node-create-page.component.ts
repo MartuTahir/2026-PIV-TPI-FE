@@ -1870,7 +1870,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * base, while this page offers the course's amount for the difficulty. A default stays flat.
    */
   private requestWithXp(llmAllowed: boolean): CreateChallengeRequest {
-    const request = this.form.createRequest(llmAllowed);
+    const request = this.withTheoreticalCohort(this.form.createRequest(llmAllowed));
     const settings = this.form.settingsToSend(llmAllowed);
     if (settings.xp !== null) return request;
     return {
@@ -1882,6 +1882,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         xpSemantics: 'FLAT',
       },
     };
+  }
+
+  /** A theoretical challenge belongs to this node's course in Motor; practical ones keep their own flow. */
+  private withTheoreticalCohort(request: CreateChallengeRequest): CreateChallengeRequest {
+    return request.type === 'THEORETICAL'
+      ? { ...request, courseCohortId: this.cohortId() }
+      : request;
   }
 
   private preparePractical(): void {
@@ -2141,23 +2148,47 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     void this.router.navigateByUrl(this.exitUrl()).finally(() => this.saving.set(false));
   }
 
-  /** Publishes the challenge just created; its node is enabled by the course once this succeeds. */
+  /**
+   * Publishes the challenge just created; its node is enabled by the course once this succeeds.
+   * The engine may have published it already when its content was confirmed, so the state is read
+   * first and the request is only sent when it is still needed.
+   */
   private publishAndLeave(challengeId: string): void {
     this.leaveConfirmed = false;
     this.saving.set(true);
     this.errorMessage.set('');
+    this.challenges
+      .getChallenge(challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .subscribe({
+        next: current => {
+          if (current.status === 'PUBLISHED') {
+            this.markPublishedAndLeave(challengeId);
+            return;
+          }
+          this.requestPublication(challengeId);
+        },
+        // The read only avoids a redundant request: without it the publication is attempted anyway.
+        error: () => this.requestPublication(challengeId),
+      });
+  }
+
+  private requestPublication(challengeId: string): void {
     this.challenges.updateChallengeStatus(challengeId, 'PUBLISHED').subscribe({
       next: published => {
         this.progress.update(progress => ({
           ...progress,
           challenge: progress.challenge ?? published,
-          published: true,
         }));
-        this.writeDraft();
-        this.enableNodeAndLeave(challengeId);
+        this.markPublishedAndLeave(challengeId);
       },
       error: (err: unknown) => this.publishFailure(challengeId, err),
     });
+  }
+
+  private markPublishedAndLeave(challengeId: string): void {
+    this.progress.update(progress => ({ ...progress, published: true }));
+    this.writeDraft();
+    this.enableNodeAndLeave(challengeId);
   }
 
   /**
@@ -2172,9 +2203,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .subscribe({
         next: current => {
           if (current.status === 'PUBLISHED') {
-            this.progress.update(progress => ({ ...progress, published: true }));
-            this.writeDraft();
-            this.enableNodeAndLeave(challengeId);
+            this.markPublishedAndLeave(challengeId);
             return;
           }
           this.fail(this.i18n.t(challengePublicationErrorKey(error)));

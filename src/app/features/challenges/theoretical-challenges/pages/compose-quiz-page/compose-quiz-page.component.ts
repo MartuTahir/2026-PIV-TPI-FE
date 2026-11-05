@@ -5,6 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -24,7 +25,13 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  NavigationEnd,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -36,6 +43,7 @@ import {
   catchError,
   concatMap,
   EMPTY,
+  filter,
   forkJoin,
   from,
   map,
@@ -84,6 +92,7 @@ import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detai
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
+import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
   ComposeContentRequest,
   ComposeQuestionRequest,
@@ -134,8 +143,15 @@ import {
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
-import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
+import {
+  ALL_CATEGORIES,
+  UNCATEGORIZED,
+  hasParent,
+  categoryRows,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { ItemCategoriesDrawerComponent } from '../item-categories-drawer/item-categories-drawer.component';
+import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
@@ -278,7 +294,7 @@ const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
  * A quiz opened to be edited: loading its questions, ready to edit, or failed to load. `idle` is the
  * composer creating a quiz. Attempts do not close it: saving creates a new version.
  */
-type EditLoad = 'idle' | 'loading' | 'ready' | 'failed';
+type EditLoad = 'idle' | 'loading' | 'ready' | 'forbidden' | 'failed';
 
 /** The attempts of the quiz being edited, which keep their version when it is saved. */
 interface EditAttempts {
@@ -344,6 +360,8 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericIconButton,
     GenericConfirmModal,
     GenericInput,
+    ItemCategoriesDrawerComponent,
+    ItemCategoryPickerComponent,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
@@ -377,6 +395,7 @@ export class ComposeQuizPageComponent {
   private readonly bankService = inject(TheoryBankService);
   private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -398,6 +417,11 @@ export class ComposeQuizPageComponent {
   });
 
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
+
+  /** HU110: the categories are those of the course of the context; none outside a course. */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.courseCohortId() ?? undefined),
+  );
 
   private readonly crumbCourse = rxResource({
     params: () => this.courseCohortId() ?? undefined,
@@ -461,6 +485,25 @@ export class ComposeQuizPageComponent {
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
   readonly saveFailed = output<void>();
   readonly isEditing = computed(() => this.edit() === '1');
+  /**
+   * Bumped on every finished navigation: a hand-over that reuses the same challenge id carries a
+   * fresh state, and the title below must read it again instead of keeping the previous one.
+   */
+  private readonly handOverTick = signal(0);
+  /** Challenge handed over by the screen that navigated here; none on a direct visit or refresh. */
+  private readonly authoredTitle = computed(() => {
+    this.handOverTick();
+    return (
+      readChallengeFromState(this.location?.getState() ?? null, this.challengeId())?.title ?? ''
+    );
+  });
+  /** Heading and tab name: the title the professor wrote when known, the screen name otherwise. */
+  readonly headingTitle = computed(() => {
+    this.i18n.lang();
+    return (
+      this.authoredTitle() || this.i18n.t(this.isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title')
+    );
+  });
   /** The query of the link to the preview of this version: it comes back to this editor. */
   readonly previewQuery = computed(() => ({
     from: 'editor',
@@ -546,7 +589,7 @@ export class ComposeQuizPageComponent {
       : null;
   });
   private pendingPoints: ComposeQuestionRequest[] | null = null;
-  /** Where the quiz being edited is: asked for, ready, or failed to load. */
+  /** Where the quiz being edited is: asked for, ready, refused by the Motor, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
   /**
    * The attempts of the quiz being edited, shown above the composer: they keep the version they
@@ -609,11 +652,14 @@ export class ComposeQuizPageComponent {
   readonly bankFailed = signal<{ request: TheoryItemRequest; fieldErrors: FieldErrors } | null>(
     null,
   );
-  /** The form of a new category in the drawer. */
-  readonly categoryFormOpen = signal(false);
-  readonly categoryName = signal('');
-  readonly categoryBusy = signal(false);
-  readonly categoryError = signal('');
+  /** The side panel of the categories of the course is open. */
+  readonly categoriesOpen = signal(false);
+  /** The categories of the course, for the question being written into the bank. */
+  readonly courseCategories = computed(() =>
+    this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
+  );
+  /** The categories chosen for the question being written into the bank; none is fine. */
+  readonly bankCategoryIds = signal<number[]>([]);
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
@@ -653,7 +699,10 @@ export class ComposeQuizPageComponent {
   /** Whether the editor gave way to the question asking to drop its unsaved edits. */
   readonly editorDiscardPending = signal(false);
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
-  readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
+  readonly editorOpen = computed(
+    () =>
+      this.editor() !== null && !this.editorDiscardPending() && this.pendingNavigation() === null,
+  );
   /**
    * HU123: the course the editor writes for, read again each time it opens (the page is outside the
    * course layout, and its AI may change meanwhile). One plain GET, like the challenge creation: a
@@ -907,6 +956,8 @@ export class ComposeQuizPageComponent {
             size: this.bankPageSize(),
             q: this.bankSearch(),
             category: this.bankCategory(),
+            // The categories are the course's: the backend answers 404 to one of them without it.
+            cohortId: this.courseCohortId() ?? undefined,
           }),
         )
       : undefined,
@@ -984,10 +1035,48 @@ export class ComposeQuizPageComponent {
     return [
       { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
       { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
-      ...categories.map(category => ({ value: String(category.id), label: category.name })),
+      // First level only: the subcategories of the one chosen have their own filter, as in the bank.
+      ...categoryRows(categories)
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({ value: String(category.id), label: category.name })),
     ];
   });
-  readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
+
+  /** The first-level category of the filter: the parent when a subcategory is chosen. */
+  private readonly filteredParentId = computed((): string | undefined => {
+    const selected = this.bankCategory();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    const category = categories.find(candidate => String(candidate.id) === selected);
+    return category && hasParent(category) ? String(category.parentId) : selected;
+  });
+
+  readonly selectedCategoryValue = computed(() => this.filteredParentId() ?? ALL_CATEGORIES);
+
+  /** Options of the subcategory filter: «Todas» and each subcategory of the category chosen; none if it has none. */
+  readonly subcategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const parent = this.filteredParentId();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    const children = categories
+      .filter(category => hasParent(category) && String(category.parentId) === parent)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (children.length === 0) return [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.allSubs') },
+      ...children.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+
+  /** The subcategory chosen, or «Todas». */
+  readonly selectedSubcategoryValue = computed(() =>
+    this.bankCategory() !== this.filteredParentId()
+      ? (this.bankCategory() ?? ALL_CATEGORIES)
+      : ALL_CATEGORIES,
+  );
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore(), this.i18n.locale()));
@@ -1196,6 +1285,14 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
+    // A new hand-over to the same challenge replaces the router state: notice it so the real title
+    // is read again rather than the one of the previous visit.
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.handOverTick.update(tick => tick + 1));
     // The course may come from the URL or, embedded, from the page that holds the composer once its
     // input is set: its context decides whether the quiz can be written.
     effect(() => {
@@ -1203,14 +1300,11 @@ export class ComposeQuizPageComponent {
       if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
     });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
-    // A category error belongs to the form that showed it: closing the form or the drawer drops it.
-    effect(() => {
-      if (!this.categoryFormOpen() || !this.bankOpen()) this.categoryError.set('');
-    });
     effect(() => {
       this.i18n.lang();
-      // Embedded, the page that holds it names the tab.
-      if (!this.embedded()) this.title.setTitle(this.i18n.t('myQuiz.title'));
+      // Embedded, the page that holds it names the tab; otherwise the real title when the
+      // hand-over carried one, the screen name otherwise.
+      if (!this.embedded()) this.title.setTitle(this.headingTitle());
     });
     effect(() => {
       const id = this.challengeId();
@@ -1275,8 +1369,13 @@ export class ComposeQuizPageComponent {
         this.drawBlocked.set(this.drawBlockOf(seed));
         this.editLoad.set('ready');
       },
-      error: (error: unknown) =>
-        this.editLoad.set(challengeErrorStatus(error) === 404 ? 'ready' : 'failed'),
+      error: (error: unknown) => {
+        const status = challengeErrorStatus(error);
+        // 404 is a challenge without a quiz yet: the composer opens empty and ready to compose.
+        // 403 refuses the read (the quiz belongs to someone else): the generic load error sent the
+        // teacher to retry a call that can never succeed, so it earns its own state and copy.
+        this.editLoad.set(status === 404 ? 'ready' : status === 403 ? 'forbidden' : 'failed');
+      },
     });
   }
 
@@ -1304,6 +1403,12 @@ export class ComposeQuizPageComponent {
     );
   }
 
+  /** Opens the read-only page of the challenge whose quiz the composer was refused. */
+  viewChallenge(): void {
+    const challengeId = this.challengeId()?.trim();
+    if (challengeId) void this.router.navigate(['/challenges', challengeId, 'view']);
+  }
+
   // ── Bank ────────────────────────────────────────────────────────────
 
   /** A new question from the bank drawer: the editor opens over it, and the drawer stays. */
@@ -1311,25 +1416,18 @@ export class ComposeQuizPageComponent {
     this.openEditor({ key: null, type: null, visited: [], fieldErrors: {}, intoBank: true });
   }
 
-  /** Creates a category of the professor from the bank drawer, keeping the drawer open. */
-  createCategory(name: string): void {
-    this.categoryError.set('');
-    this.categoryBusy.set(true);
-    this.categoryService.create(name).subscribe({
-      next: () => {
-        this.categoryBusy.set(false);
-        this.categoryName.set('');
-        this.categoryFormOpen.set(false);
-      },
-      error: (error: unknown) => {
-        this.categoryBusy.set(false);
-        this.categoryError.set(
-          parseBackendError(this.i18n, error).fieldErrors['name'] ??
-            errorCodeMessage(error, this.i18n) ??
-            this.i18n.t('theoryBankUi.categories.saveFailed'),
-        );
-      },
-    });
+  /**
+   * HU110: a category was deleted from the panel, with its subcategories. A filter by any of them
+   * would ask the backend for a category that is gone: go back to every question, on the first page.
+   * @param removedIds the category deleted and its subcategories
+   */
+  onCategoryDeleted(removedIds: readonly number[]): void {
+    const filter = this.bankCategory();
+    if (filter !== undefined && removedIds.includes(Number(filter))) {
+      this.bankCategory.set(undefined);
+      this.bankPage.set(0);
+    }
+    this.bank.reload();
   }
 
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */
@@ -1365,6 +1463,15 @@ export class ComposeQuizPageComponent {
   }
 
   /**
+   * HU110: filters the bank of the composer by one subcategory of the category chosen.
+   * @param value a subcategory id, or `ALL` to go back to the whole category
+   */
+  onSubcategoryChange(value: string): void {
+    this.bankCategory.set(value === ALL_CATEGORIES ? this.filteredParentId() : value);
+    this.bankPage.set(0);
+  }
+
+  /**
    * HU110 (extra): adds every question of the active filter that is not in the quiz yet, across
    * all its pages, not only the five on screen.
    */
@@ -1375,7 +1482,12 @@ export class ComposeQuizPageComponent {
     this.addAllFailed.set(false);
     this.cancelAddAll();
     this.addAllSubscription = this.bankService
-      .fetchAll({ type: this.bankType(), q: this.bankSearch(), category: this.bankCategory() })
+      .fetchAll({
+        type: this.bankType(),
+        q: this.bankSearch(),
+        category: this.bankCategory(),
+        cohortId: this.courseCohortId() ?? undefined,
+      })
       .subscribe({
         next: items => {
           this.addingAll.set(false);
@@ -1669,7 +1781,9 @@ export class ComposeQuizPageComponent {
         this.editorProblems.set([this.i18n.t('myQuiz.save.needsCourse')]);
         return;
       }
-      this.createInBank(request, cohortId);
+      const categoryIds = this.bankCategoryIds();
+      this.createInBank(categoryIds.length > 0 ? { ...request, categoryIds } : request, cohortId);
+      this.bankCategoryIds.set([]);
       // The editor stays on screen, blank, for the next question: the bank is not shown again.
       this.openEditor({
         key: null,
@@ -1711,6 +1825,7 @@ export class ComposeQuizPageComponent {
     if (!failed) return;
     this.bankFailed.set(null);
     this.bankCreateError.set('');
+    this.bankCategoryIds.set(failed.request.categoryIds ?? []);
     this.openEditor({
       key: null,
       type: failed.request.type,
@@ -1759,6 +1874,7 @@ export class ComposeQuizPageComponent {
   }
 
   closeEditor(): void {
+    this.bankCategoryIds.set([]);
     this.editor.set(null);
     this.editorProblems.set([]);
     this.editorDiscardPending.set(false);
@@ -1770,11 +1886,16 @@ export class ComposeQuizPageComponent {
    * asks before dropping them, otherwise it closes at once.
    */
   requestCloseEditor(): void {
-    if (this.editor() !== null && this.editorForms().some(form => form.dirty())) {
+    if (this.editorHasEdits()) {
       this.editorDiscardPending.set(true);
       return;
     }
     this.closeEditor();
+  }
+
+  /** Whether the open editor holds edits of the question that were not added to the quiz yet. */
+  private editorHasEdits(): boolean {
+    return this.editor() !== null && this.editorForms().some(form => form.dirty());
   }
 
   /** Drops the edits of the question and closes the editor. */
@@ -1793,6 +1914,7 @@ export class ComposeQuizPageComponent {
     const pending = this.pendingNavigation();
     this.pendingNavigation.set(null);
     if (!pending) return;
+    this.closeEditor();
     this.leaveWith(this.router.navigateByUrl(pending.url));
   }
 
@@ -1803,20 +1925,25 @@ export class ComposeQuizPageComponent {
    * @returns true when the page can be left right away
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || this.selected().length === 0) return true;
-    // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a new
-    // list, and the navigation and the random order are compared with what was loaded.
-    const seed = this.editSeed;
-    if (
-      this.selected() === seed?.selections &&
-      this.navigation() === seed.navigation &&
-      this.randomOrder() === seed.randomOrder &&
-      this.randomDraw() === (seed.drawCount !== null) &&
-      (!this.randomDraw() || this.drawAmount() === seed.drawCount)
-    ) {
-      return true;
+    if (this.leaveConfirmed) return true;
+    // A question being written counts as unsaved work too, even before it is added to the quiz.
+    if (!this.editorHasEdits()) {
+      if (this.selected().length === 0) return true;
+      // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a
+      // new list, and the navigation and the random order are compared with what was loaded.
+      const seed = this.editSeed;
+      if (
+        this.selected() === seed?.selections &&
+        this.navigation() === seed.navigation &&
+        this.randomOrder() === seed.randomOrder &&
+        this.randomDraw() === (seed.drawCount !== null) &&
+        (!this.randomDraw() || this.drawAmount() === seed.drawCount)
+      ) {
+        return true;
+      }
     }
-    this.closeEditor();
+    // HU51: only one dialog at a time. The editor is hidden, not closed, while the leave dialog is open
+    // (`editorOpen`), so "Seguir editando" gives the question back as it was; leaving closes it.
     this.abandonImpactConfirmation();
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });
     return false;

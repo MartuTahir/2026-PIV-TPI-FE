@@ -65,7 +65,7 @@ import {
   countTrends,
 } from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
-import { agoOf, buildAttentionItems } from './data-access/attention';
+import { ALERTS_TAB_QUERY, agoOf, buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { platformRiskCounts } from './data-access/platform-overview.models';
 import { PlatformOverviewService } from './data-access/platform-overview.service';
@@ -680,10 +680,14 @@ export class AdminDashboardHomeComponent {
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
         courseName: id => this.courses.label(id),
+        scope: path => this.scopePath(path),
       },
       (key, params) => this.i18n.t(key, params),
     );
   });
+
+  /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */
+  protected readonly alertsTab = ALERTS_TAB_QUERY;
 
   /** Welcome with the user's name, as on the generic home; the section title when it is unknown. */
   readonly greeting = computed(() => {

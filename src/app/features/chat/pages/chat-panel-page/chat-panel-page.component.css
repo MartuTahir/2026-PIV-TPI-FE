@@ -457,7 +457,6 @@ dialog.chat-expanded-overlay.chat-expanded-overlay-difusion .expanded-header {
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control);
-  outline: none;
   cursor: pointer;
   transition: border-color 120ms ease;
 }

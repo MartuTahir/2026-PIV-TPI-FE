@@ -123,10 +123,28 @@ describe('AttemptStepperComponent (HU74)', () => {
   it('shows a failed save or delivery in the middle of the bar, as an alert', () => {
     const host = render({ notice: 'No se pudo guardar el borrador.' });
 
-    const notice = host.querySelector('.bar .notice');
+    const notice = host.querySelector('.bar .notice-text');
     expect(notice?.getAttribute('role')).toBe('alert');
     expect(notice?.textContent).toContain('No se pudo guardar el borrador.');
+    expect(host.querySelector('.bar .notice generic-button')).toBeNull();
     expect(render().querySelector('.bar .notice')).toBeNull();
+  });
+
+  it('offers "Reintentar" next to a save that can be sent again, and waits while it is', () => {
+    const host = render({ notice: 'No pudimos guardar las respuestas.' });
+    fixture.componentRef.setInput('noticeRetryable', true);
+    fixture.detectChanges();
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => retries++);
+
+    const retry = host.querySelector<HTMLElement>('.bar .notice generic-button');
+    expect(retry?.textContent?.trim()).toBe('common.actions.retry');
+    retry?.querySelector('button')?.click();
+    expect(retries).toBe(1);
+
+    fixture.componentRef.setInput('noticeRetrying', true);
+    fixture.detectChanges();
+    expect(retry?.querySelector('button')?.disabled).toBe(true);
   });
 
   it('starts the next question at the top of the answers and puts the focus on its position', () => {

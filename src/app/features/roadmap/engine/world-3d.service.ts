@@ -75,6 +75,19 @@ import {
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import {
+  TOWER_MARK_MODELS,
+  TOWER_MARK_MODELS_BY_STATE,
+  HALO_SHARE,
+  MARK_UNIT,
+  changedStates,
+  createTowerMark,
+  footprintOutline,
+  tintTower,
+  type TowerMark,
+  type TowerMarkModels,
+  type TowerMarkState,
+} from './tower-state-marks';
 import { fogNodeOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
@@ -118,6 +131,7 @@ import {
   advanceUnlockRing,
   createUnlockRing,
   createSelectionRing,
+  SELECTION_RING_SECONDS,
   disposeUnlockRing,
   projectToCanvas,
   type UnlockRing,
@@ -734,6 +748,32 @@ export class World3dService {
   // marker, not decoration: it stays when effects are off, and only stops moving with reduced
   // motion.
   private recoveryRings: { ring: THREE.Mesh; phase: number }[] = [];
+  // Result of each node: ring, flag and a floating symbol over a challenge tower (attempt) or a
+  // content chest (read). The states come from the page; the spots are where the nodes stood when
+  // the layout was built.
+  private nodeSpots = new Map<
+    string,
+    {
+      x: number;
+      z: number;
+      rotY: number;
+      half: number;
+      /** Height of the floating symbol, clear of the node's own icon. */
+      signY: number;
+      /** Size of one mark unit: the same for a tower and for a content node. */
+      unit: number;
+      /** A content node: its halo follows its base only, a tower's follows its roofs too. */
+      content: boolean;
+      model: THREE.Object3D;
+    }
+  >();
+  private nodeMarks = new Map<string, TowerMark>();
+  private nodeMarkStates = new Map<string, TowerMarkState>();
+  private nodeMarkGeneration = 0;
+  /** Nodes whose result changed after the island settled: their mark plays the entrance. */
+  private nodeMarksToAnimate = new Set<string>();
+  /** Results that arrive before this instant belong to the load, so they appear without playing. */
+  private nodeMarksSettleAt = 0;
   private clouds: THREE.Object3D[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
@@ -905,6 +945,9 @@ export class World3dService {
   private layout: WorldLayout | null = null;
   private selectedNodeId: string | null = null;
   private selectionRing: UnlockRing | null = null;
+  private selectionRingTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The walk to a node, held while the camera shows the node; dropped if it never starts. */
+  private pendingWalk: { walk: () => void; until: number } | null = null;
   private callbacks: WorldCallbacks | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
@@ -2691,6 +2734,8 @@ export class World3dService {
       tick();
     }
 
+    this.clearNodeMarks();
+    this.nodeSpots.clear();
     let chestMarket: ModulePlaced | null = null;
     for (const m of layout.modules) {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
@@ -2720,6 +2765,20 @@ export class World3dService {
           nodeId: m.moduleId,
           model: g,
           adornments: [],
+        });
+      }
+      if (!m.moduleId.startsWith('__')) {
+        const box = new THREE.Box3().setFromObject(g);
+        const size = box.getSize(new THREE.Vector3());
+        this.nodeSpots.set(m.moduleId, {
+          x,
+          z,
+          rotY: m.rotY,
+          half: Math.max(size.x, size.z) / 2,
+          signY: box.max.y + 1.5,
+          unit: MARK_UNIT * this.sx,
+          content: false,
+          model: g,
         });
       }
       if (snow) snowStructures.push(g);
@@ -2757,6 +2816,9 @@ export class World3dService {
       }
       tick();
     }
+
+    this.nodeMarksSettleAt = performance.now() + 4000;
+    void this.syncNodeMarks();
 
     // One chest per world, loaded off the placement path so the GLB does not delay the modules.
     if (chestMarket) void this.addRewardChest(chestMarket);
@@ -2820,6 +2882,19 @@ export class World3dService {
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
       this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
+      const annexBox = new THREE.Box3().setFromObject(g);
+      const annexSize = annexBox.getSize(new THREE.Vector3());
+      this.nodeSpots.set(x.attachmentId, {
+        x: px,
+        z: pz,
+        rotY: g.rotation.y,
+        half: Math.max(annexSize.x, annexSize.z) / 2,
+        signY: Math.max(annexBox.max.y + 1.5, iconY + 1),
+        unit: MARK_UNIT * this.sx,
+        content: true,
+        model: g,
+      });
       this.barrierTargets.set(`attachment:${x.attachmentId}`, {
         id: `attachment:${x.attachmentId}`,
         nodeId: fogNodeOf(x, x.moduleId),
@@ -3254,25 +3329,57 @@ export class World3dService {
     return true;
   }
 
-  /** Locate any map node, including locked ones, without changing access or progress. */
+  /**
+   * Locate any map node, including locked ones, without changing access or progress. A walk that
+   * was asked for meanwhile (see {@link goToNode}) starts when the camera is back on the character.
+   */
   focusNode(nodeId: string): boolean {
     const point = this.nodeRingPoint(nodeId);
     if (!point || this.isDestroyed || !this.camController) return false;
+    this.pendingWalk = null;
     this.camController.focusOn(point, { duration: this.reducedMotion ? 0 : 0.45, hold: 2 });
     return true;
   }
 
-  /** A steady marker independent of the temporary unlock ring and hover guide. */
+  /**
+   * While the camera shows something (and while it comes back) the character is held and its route
+   * is cleared on every frame, so a walk has to start once the camera is back on the character.
+   */
+  private startPendingWalk(): void {
+    if (this.pendingWalk && this.camController?.mode === 'follow') this.runPendingWalk();
+  }
+
+  private runPendingWalk(): void {
+    const pending = this.pendingWalk;
+    this.pendingWalk = null;
+    if (pending && performance.now() < pending.until) pending.walk();
+  }
+
+  /**
+   * Marks the node picked from the list or by a link, independent of the temporary unlock ring and
+   * hover guide. The ring goes away by itself after {@link SELECTION_RING_SECONDS}; picking the same
+   * node again brings it back.
+   */
   setSelectedNode(nodeId: string | null): void {
     if (nodeId === this.selectedNodeId && this.selectionRing) return;
-    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
-    this.selectionRing = null;
+    this.clearSelectionRing();
     this.selectedNodeId = nodeId;
     const point = nodeId ? this.nodeRingPoint(nodeId) : null;
     if (!point || this.isDestroyed) return;
     // Outside the unlock pulse, so both states remain visible without coplanar overlap.
     this.selectionRing = createSelectionRing(point, 1.8);
     this.scene.add(this.selectionRing.mesh);
+    this.selectionRingTimer = setTimeout(
+      () => this.clearSelectionRing(),
+      SELECTION_RING_SECONDS * 1000,
+    );
+  }
+
+  private clearSelectionRing(): void {
+    if (this.selectionRingTimer) clearTimeout(this.selectionRingTimer);
+    this.selectionRingTimer = null;
+    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
+    this.selectionRing = null;
   }
 
   /**
@@ -3280,17 +3387,27 @@ export class World3dService {
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
    * on the moon, to the character that is the theoretical challenge). A character it goes to waves
    * under the arrow. On arrival the proximity check opens the same panel as walking there by hand.
-   * Says why when it cannot go: the node's stretch is under the fog, or it has no place in this
-   * world (e.g. a milestone).
+   * A node under the fog is walked to as well, to show where it is, and the result says it is
+   * locked so the page can tell why. It says there is no place for a node the map does not have
+   * (e.g. a milestone). If the camera is showing a node, the character sets off when it is done.
    */
   goToNode(nodeId: string): NodeTrip {
     if (!this.layout || !this.charController?.char) return 'notReady';
     const spot = this.nodeSpot(nodeId);
     if (!spot) return 'nowhere';
-    if (!this.callbacks?.isOpenNode(spot.fogNode)) return 'fogged';
-    this.walkTo(spot.x, spot.z);
-    if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
-    return 'walking';
+    const open = Boolean(this.callbacks?.isOpenNode(spot.fogNode));
+    // A node under the fog is walked to as well, to show where it is: its road stays open and only
+    // the node itself is sealed. The camera shows the node first and the character sets off after.
+    const walk = (): void => {
+      this.walkTo(spot.x, spot.z);
+      if (open && spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
+    };
+    if (this.camController && this.camController.mode !== 'follow') {
+      this.pendingWalk = { walk, until: performance.now() + 8000 };
+    } else {
+      walk();
+    }
+    return open ? 'walking' : 'fogged';
   }
 
   /**
@@ -4209,6 +4326,7 @@ export class World3dService {
       const layout = this.layout;
       if (!char || !cam || !layout || !this.camController || !this.charController) return;
 
+      this.startPendingWalk();
       const isLocked = this.camController.mode !== 'follow';
       this.charController.update(
         dt,
@@ -4374,6 +4492,8 @@ export class World3dService {
         fl.obj.position.y = fl.baseY + Math.sin(t * 2 + fl.phase) * 0.15;
         fl.obj.rotation.y += dt * 0.7;
       }
+
+      for (const mark of this.nodeMarks.values()) mark.update(t);
 
       for (const r of this.recoveryRings) {
         const wave = Math.sin(t * 2.4 + r.phase);
@@ -5021,6 +5141,109 @@ export class World3dService {
       this.disposeGroup(portal.group);
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
     }
+  }
+
+  /**
+   * Marks the nodes with their result: a challenge tower with its attempt (passed or failed) and
+   * a content node (chest) once read (passed). A node that is not in the map has no mark. Marks
+   * are built once the layout is up and follow the map.
+   * @param states result of each node, by node id
+   */
+  setNodeStates(states: ReadonlyMap<string, TowerMarkState>): void {
+    // A mark is new when its result changed once the island had settled, which is decided here and
+    // not when its model arrives: a slow load must not make the old results play the entrance.
+    if (performance.now() > this.nodeMarksSettleAt) {
+      for (const id of changedStates(this.nodeMarkStates, states)) this.nodeMarksToAnimate.add(id);
+    }
+    this.nodeMarkStates = new Map(states);
+    void this.syncNodeMarks();
+  }
+
+  private async syncNodeMarks(): Promise<void> {
+    const generation = this.nodeMarkGeneration;
+    for (const [id, mark] of [...this.nodeMarks]) {
+      if (this.nodeMarkStates.get(id) === mark.state && this.nodeSpots.has(id)) continue;
+      this.removeNodeMark(id, mark);
+    }
+    // The models of every state in use are read together, not node by node
+    const pending = new Set<TowerMarkState>();
+    for (const [id, state] of this.nodeMarkStates) {
+      if (this.nodeSpots.has(id) && !this.nodeMarks.has(id)) pending.add(state);
+    }
+    const loaded = new Map<TowerMarkState, Promise<TowerMarkModels | null>>();
+    for (const state of pending) loaded.set(state, this.loadNodeMarkModels(state));
+    for (const [id, state] of this.nodeMarkStates) {
+      const spot = this.nodeSpots.get(id);
+      if (!spot || this.nodeMarks.has(id)) continue;
+      const models = await loaded.get(state);
+      const stale =
+        this.isDestroyed ||
+        generation !== this.nodeMarkGeneration ||
+        this.nodeMarkStates.get(id) !== state ||
+        this.nodeMarks.has(id);
+      if (!models || stale) continue;
+      const unit = spot.unit;
+      // The halo follows the silhouette of the node, always outside of it. Sizes come from the tile
+      // width, so every node gets the same line.
+      const perUnit = this.sx / unit;
+      const outline = footprintOutline(
+        spot.model,
+        { x: spot.x, z: spot.z },
+        spot.rotY,
+        unit,
+        HALO_SHARE.margin * perUnit,
+        spot.content ? 0.5 : 1,
+      );
+      const mark = createTowerMark(state, models, {
+        unit,
+        signHeight: spot.signY / unit,
+        animate: this.nodeMarksToAnimate.delete(id),
+        reducedMotion: this.reducedMotion,
+        halo: outline && {
+          points: outline.points,
+          width: HALO_SHARE.width * perUnit,
+          dash: HALO_SHARE.dash * perUnit,
+          gap: HALO_SHARE.gap * perUnit,
+        },
+        // The props stand clear of the building, whatever its size
+        clearance: (outline?.radius ?? spot.half / unit) + 0.5,
+      });
+      mark.group.position.set(spot.x, 0.05, spot.z);
+      mark.group.rotation.y = spot.rotY;
+      this.scene.add(mark.group);
+      this.nodeMarks.set(id, mark);
+      // The cyberpunk skyline animates the materials of its towers: those keep their own look
+      if (state === 'failed' && this.biome !== 'cyberpunk') tintTower(spot.model, true);
+    }
+  }
+
+  private async loadNodeMarkModels(state: TowerMarkState): Promise<TowerMarkModels | null> {
+    const models: TowerMarkModels = {};
+    try {
+      await Promise.all(
+        TOWER_MARK_MODELS_BY_STATE[state].map(async key => {
+          models[key] = await this.assets.load(TOWER_MARK_MODELS[key]);
+        }),
+      );
+    } catch (error: unknown) {
+      if (!isAssetLoadCancelled(error)) this.logger.warn('Could not load the tower marks', error);
+      return null;
+    }
+    return models;
+  }
+
+  private removeNodeMark(id: string, mark: TowerMark): void {
+    this.scene.remove(mark.group);
+    mark.dispose();
+    this.nodeMarks.delete(id);
+    const spot = this.nodeSpots.get(id);
+    if (spot && mark.state === 'failed') tintTower(spot.model, false);
+  }
+
+  private clearNodeMarks(): void {
+    this.nodeMarkGeneration++;
+    this.nodeMarksToAnimate.clear();
+    for (const [id, mark] of [...this.nodeMarks]) this.removeNodeMark(id, mark);
   }
 
   /** The portals of the layout, after dropping the ones of a previous island. */
@@ -7011,6 +7234,10 @@ export class World3dService {
       (r.ring.material as THREE.Material).dispose();
     }
     this.recoveryRings = [];
+    this.pendingWalk = null;
+    this.clearSelectionRing();
+    this.clearNodeMarks();
+    this.nodeSpots.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

@@ -15,7 +15,8 @@ it carries a `language` and no `framework`; the client never derives the languag
 `availability_reason` and is listed as unavailable; it has no authoring metadata, so it cannot be
 chosen and a published challenge of that language still shows its name.
 
-The selector reads `available_frontend_kinds` of the Java entry. Catalog values are lowercase
+The selector reads `available_frontend_kinds` of the resolved language's entry: Java, and C# when the
+deployment publishes frontends for it. Catalog values are lowercase
 (`none`, `angular`, `typescript`, `javascript`, `static`). A missing or malformed frontend list
 falls back to `none` without discarding the catalog. A malformed envelope, a version other than 1, an
 entry without its metadata or a duplicated language rejects the whole catalog. The UI does not enable
@@ -37,8 +38,11 @@ dimension is reported as not applicable. The frontend never recomputes a grade o
 weights with defaults.
 
 The current backend creation/detail DTOs use enum values in uppercase. The authoring service maps
-the selected catalog value to `ANGULAR`, `TYPESCRIPT`, `JAVASCRIPT` or `STATIC` when creating a Java
-challenge. The shared HTTP interceptor converts the key to `frontend_kind`. `none`/`NONE` is omitted
+the selected catalog value to `ANGULAR`, `TYPESCRIPT`, `JAVASCRIPT` or `STATIC` when creating a
+challenge of a language that runs a frontend: Java, and C# when the deployment publishes frontends for
+it. The shared HTTP interceptor converts the key to `frontend_kind`. The hand-off sends the language
+the resolver answered plus that `frontend_kind`; a Java challenge keeps the historical shape and
+leaves the optional language position empty when a frontend travels. `none`/`NONE` is omitted
 to preserve the existing Java-only request shape. A primary JavaScript request still sends
 `language: JAVASCRIPT` and does not acquire a frontend merely because of its language.
 

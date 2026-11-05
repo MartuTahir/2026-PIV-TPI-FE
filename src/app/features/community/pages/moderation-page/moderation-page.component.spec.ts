@@ -1,13 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { provideRouter, Router, TitleStrategy } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable } from 'rxjs';
 
 import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LocalizedTitleStrategy } from '../../../../core/i18n/localized-title.strategy';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -1118,5 +1121,53 @@ describe('ModerationPageComponent', () => {
       expect(auditQuery()?.search).toBeUndefined();
       expect(pageQuery()?.search).toBe('spam');
     });
+  });
+});
+
+describe('ModerationPageComponent tab title', () => {
+  const TITLE = 'Moderación · Comunidad';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
+        // Like the real tree: the parent route has a title and the moderation route has none.
+        provideRouter([
+          {
+            path: 'courses',
+            title: 'Mis cursos',
+            children: [{ path: 'moderation', component: ModerationPageComponent }],
+          },
+        ]),
+        {
+          provide: CommunityService,
+          useValue: {
+            reportPage: (): PageResource => fakeResource<ReportPage>(),
+            moderationAuditPage: (): FakeResource<ReportPage> => fakeResource<ReportPage>(),
+          },
+        },
+        { provide: CommunityCohortLoader, useValue: { retry: vi.fn() } },
+        { provide: MiniProfileService, useValue: { get: (): Observable<never> => NEVER } },
+      ],
+    })
+      .overrideComponent(ModerationPageComponent, {
+        remove: { imports: [ModeratorsPanelComponent] },
+        add: { imports: [ModeratorsPanelStubComponent] },
+      })
+      .compileComponents();
+    TestBed.inject(CommunityStore).setCohortId('cohort-1');
+  });
+
+  it('keeps the page title when a query param changes without leaving the page', async () => {
+    const harness = await RouterTestingHarness.create('/courses/moderation');
+    const title = TestBed.inject(Title);
+    expect(title.getTitle()).toBe(TITLE);
+
+    await TestBed.inject(Router).navigate([], { queryParams: { status: 'DISMISSED' } });
+    harness.detectChanges();
+
+    expect(title.getTitle()).toBe(TITLE);
   });
 });
