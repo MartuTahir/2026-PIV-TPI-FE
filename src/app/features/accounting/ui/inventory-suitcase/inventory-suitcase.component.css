@@ -146,15 +146,11 @@
 }
 
 /* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. A longer
-   message is cut at two lines: its full text is in its tooltip and is what the status announces. */
+   message (why an item was not equipped) is shown whole: a tooltip would hide it from touch and
+   keyboard users, and the page scrolls anyway inside the course layout. */
 .target {
-  display: -webkit-box;
   min-height: 2lh;
   margin: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
