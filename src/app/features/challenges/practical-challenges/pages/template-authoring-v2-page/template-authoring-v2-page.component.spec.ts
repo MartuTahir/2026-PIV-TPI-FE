@@ -1830,13 +1830,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('save asked by the execution tab', () => {
-    it('saves the whole draft, as the header does, and answers that it was saved', () => {
+    it('saves the whole draft, as the header does in every tab', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
-      const answers: boolean[] = [];
 
-      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.saveHeader();
       fixture.componentInstance.commitMessage.set('fix: execution');
       fixture.componentInstance.confirmSave();
       fixture.detectChanges();
@@ -1846,33 +1845,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
         [],
         'fix: execution',
       );
-      expect(answers).toEqual([true]);
     });
 
-    it('answers that it was not saved when the sync fails', () => {
+    it('announces the failure when the sync fails', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
       api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
-      const answers: boolean[] = [];
 
-      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.saveHeader();
       fixture.componentInstance.commitMessage.set('fix: execution');
       fixture.componentInstance.confirmSave();
       fixture.detectChanges();
 
-      expect(answers).toEqual([false]);
+      expect(fixture.componentInstance.saveError()).toBeTruthy();
     });
 
-    it('answers at once, and sends nothing, when there is nothing it can save', () => {
+    it('sends nothing when there is nothing it can save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
-      const answers: boolean[] = [];
 
-      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.saveHeader();
 
       expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(answers).toEqual([false]);
     });
   });
 
@@ -2021,26 +2016,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
-      const answers: boolean[] = [];
 
-      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.saveHeader();
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
 
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(popoverPanel()).not.toBeNull();
-      expect(answers).toEqual([]);
 
       typeMessage('fix: execution');
       pressPopoverButton('Enviar');
 
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate.mock.calls[0][2]).toBe('fix: execution');
-      expect(answers).toEqual([true]);
     });
 
-    it('asks for the commit message from the execution tab and settles its callback', async () => {
+    it('asks for the commit message from the execution tab', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([
         { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
@@ -2050,14 +2042,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.selectTab('execution');
       fixture.detectChanges();
 
-      const autoGrading = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
-        .componentInstance as AutoGradingPageComponent;
-      const saveBar = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        'app-save-bar .save-bar generic-button button',
-      )!;
-      const answers: boolean[] = [];
-      saveBar.focus();
-      autoGrading.saveRequested.emit(saved => answers.push(saved));
+      fixture.componentInstance.saveHeader();
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -2070,21 +2055,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       pressPopoverButton('Enviar');
 
       expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(answers).toEqual([]);
       expect(commitField()?.getAttribute('aria-invalid')).toBe('true');
       expect(document.activeElement).toBe(commitField());
 
       pressPopoverButton('Cancelar');
 
-      expect(answers).toEqual([false]);
       expect(fixture.componentInstance.activeTab()).toBe('execution');
       expect(
         fixture.componentInstance.draftFiles().find(file => file.path === 'Main.java')?.content,
       ).toBe('class Main { int answer = 42; }');
-      expect(document.activeElement).toBe(saveBar);
 
-      const sentAnswers: boolean[] = [];
-      autoGrading.saveRequested.emit(saved => sentAnswers.push(saved));
+      fixture.componentInstance.saveHeader();
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -2100,7 +2081,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
         [],
         'fix: execution tab',
       );
-      expect(sentAnswers).toEqual([true]);
     });
 
     it('asks again for each secondary save instead of reusing a previous message', async () => {
@@ -4242,14 +4222,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('leaves the saving to the bar of the execution tab, so there is one save button there', () => {
+    it('keeps the header save in every tab, without a second save button in execution', () => {
       const host = openRubric();
 
       fixture.componentInstance.selectTab('execution');
       fixture.detectChanges();
 
       expect(statusText(host)).toContain('Sin cambios');
-      expect(host.querySelector('[data-testid="action-group-save"]')).toBeNull();
+      expect(host.querySelector('[data-testid="action-group-save"]')).not.toBeNull();
+      // The execution tab brings no save bar of its own: the header owns the save.
+      expect(host.querySelector('app-save-bar')).toBeNull();
 
       fixture.componentInstance.selectTab('rubric');
       fixture.detectChanges();
@@ -6327,6 +6309,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentRef.setInput('challengeId', 'challenge-1');
       fixture.detectChanges();
     };
+
+    it('reads the challenge course once for every consumer of the page (sheet row43)', () => {
+      // The copilot AI flag, the rubric evaluator gate, the calibration rule and the top-bar
+      // crumb used to each open their own resource: four reads of the same cohort became one.
+      // The page renders its own failure states, so the shared read is quiet (develop's cache).
+      renderWithChallenge({ courseCohortId: COHORT_ID }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(coursesApi.getCohortById).toHaveBeenCalledTimes(1);
+      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
+    });
 
     it('shows the badge with "Frontend: Angular" when challenge has frontendKind angular', () => {
       renderWithChallenge({ frontendKind: 'angular' }, [

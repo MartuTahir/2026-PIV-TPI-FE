@@ -660,6 +660,10 @@
           }
         </p>
         <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        @if (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY') {
+          <p class="hud-text">{{ 'roadmapLabels.livesPolicy.RECOVERY' | t }}</p>
+          <p class="hud-hint">{{ 'hexWorld.recoveryAvailability' | t }}</p>
+        }
         @if (towerDisplayState(nearTower()!.moduleId) !== 'passed') {
           @if (!isStudentSession()) {
             @if (previewableChallengeOf(nearTower()!.moduleId); as preview) {
@@ -721,7 +725,9 @@
               size="sm"
               class="hud-btn"
               [disabled]="
-                isChallengeLocked(nearTower()!.moduleId) || !canOpenWithLives(nearTower()!.moduleId)
+                isChallengeLocked(nearTower()!.moduleId) ||
+                recoveryChallengeWaitsForNoLives(nearTower()!.moduleId) ||
+                !canOpenWithLives(nearTower()!.moduleId)
               "
               (click)="openChallenge(nearTower()!)"
             >
@@ -739,11 +745,18 @@
               size="sm"
               class="hud-btn"
               [disabled]="
-                isChallengeLocked(nearTower()!.moduleId) || !canOpenWithLives(nearTower()!.moduleId)
+                isChallengeLocked(nearTower()!.moduleId) ||
+                recoveryChallengeWaitsForNoLives(nearTower()!.moduleId) ||
+                !canOpenWithLives(nearTower()!.moduleId)
               "
               (click)="openChallenge(nearTower()!)"
             >
-              {{ 'hexWorld.challengeBtn' | t }}
+              {{
+                (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY'
+                  ? 'hexWorld.recoverLife'
+                  : 'hexWorld.challengeBtn'
+                ) | t
+              }}
             </generic-button>
             @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
               <p class="hud-hint">{{ refusal }}</p>
