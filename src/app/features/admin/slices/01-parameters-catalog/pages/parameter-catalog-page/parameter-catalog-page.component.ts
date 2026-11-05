@@ -28,12 +28,13 @@ import {
   GenericSegmentedOption,
   GenericTabs,
   GenericTabItem,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../../../core/http';
@@ -98,6 +99,7 @@ const PAGE_SIZE = 10;
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -105,7 +107,7 @@ const PAGE_SIZE = 10;
     GenericDropdown,
     GenericSearchField,
     GenericSegmented,
-    GenericSpinner,
+    GenericSkeleton,
     GenericPagination,
     GenericTabs,
     GenericTable,

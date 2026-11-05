@@ -5,6 +5,16 @@ import {
   type BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import type { ItemLedgerEntry } from './item-ledger';
+import {
+  isOrderRef,
+  joinTransactions,
+  mergeParts,
+  orderOrigin,
+  partRank,
+  phaseOf,
+  transactionRef,
+  type OrderOrigin,
+} from './movement-transactions';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 
 /**
@@ -47,9 +57,27 @@ export interface WalletMovement {
    * finds the item bought with it. Never shown.
    */
   orderId: string | null;
+  /**
+   * Transaction the movement belongs to, whatever its ledger (see `transactionRef`): the Mercado
+   * order of a purchase, the Motor attempt of a challenge, its rectification or its reversal. It
+   * joins them into one row (see {@link joinWalletTransactions}); null when it shares none.
+   */
+  transactionRef?: string | null;
+  /**
+   * Movements of other ledgers that the same transaction wrote, e.g. the item a purchase credited.
+   * The row shows them beside its own amount; empty or missing when it moved one resource only.
+   */
+  legs?: readonly WalletMovement[];
+  /** Ledger type, e.g. `DIRECT_PURCHASE_DEBIT`, or `XP`. Never shown. */
+  kind?: string;
   /** The item that moved; only in a movement of the `items` resource. */
   item?: ItemLedgerEntry;
   occurredAt: Date;
+}
+
+/** The movement and the movements its transaction wrote in other ledgers, in that order. */
+export function movementParts(movement: WalletMovement): readonly WalletMovement[] {
+  return movement.legs?.length ? [movement, ...movement.legs] : [movement];
 }
 
 /** Movements of one calendar day, newest first. */
@@ -407,6 +435,8 @@ export function toWalletMovements(
       correction: correctsGrade(entry),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
+      transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+      kind: entry.movementType,
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
@@ -423,6 +453,8 @@ export function toWalletMovements(
       correction: GRADE_CORRECTION_TYPES.has(entry.movementType),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: null,
+      transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+      kind: entry.movementType,
       occurredAt: new Date(entry.createdDatetime),
     })),
     // The XP of a roadmap with its own scope does not add to the course total, so listing it
@@ -453,6 +485,12 @@ export function toWalletMovements(
           // Roadmap does not say which row a correction corrected, so no row is marked undone.
           reversed: false,
           orderId: null,
+          // The XP of an attempt is part of its closure, or of the rectification that changed it.
+          transactionRef: transactionRef(
+            kind === 'RECTIFICATION' ? 'fix' : 'attempt',
+            entry.idAttempt,
+          ),
+          kind: 'XP',
           occurredAt: new Date(entry.recordedAt),
         };
       }),
@@ -478,10 +516,128 @@ export function itemsToWalletMovements(
     correction: false,
     reversed: false,
     orderId: null,
+    transactionRef: entry.transactionRef ?? null,
+    kind: entry.type ?? entry.kindKey,
     item: entry,
     occurredAt: entry.occurredAt,
   }));
 }
+
+/** Which movement heads a transaction (see `partRank`). */
+const headRank = (movement: WalletMovement): number => partRank(movement.resource, movement.kind);
+
+/**
+ * Origin of each Mercado order the coins name (lower case): an auction, a goal or a chest; a
+ * direct purchase that `chestOrders` names is a chest. The item ledger names its items with it.
+ */
+export function orderOrigins(
+  coins: readonly BackendCoinsMovement[],
+  chestOrders: ReadonlySet<string> = new Set(),
+): Map<string, OrderOrigin> {
+  const origins = new Map<string, OrderOrigin>();
+  for (const order of chestOrders) origins.set(order, 'chest');
+  for (const entry of coins) {
+    const ref = transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId);
+    const origin = orderOrigin(ref, [entry.movementType], chestOrders);
+    if (ref && origin && origin !== 'purchase') origins.set(ref.slice('order:'.length), origin);
+  }
+  return origins;
+}
+
+/**
+ * The movements of one transaction as one row: a Mercado purchase is the coins it cost and the
+ * item (or the life) it gave; a challenge its XP, coins, life and the charges it spent; a
+ * reversal everything it undid. The title of a purchase names what was bought, and several units
+ * of the same item read as one "Escudo ×3". A movement whose partners are not in the list
+ * (outside the period, or cut) stays a row of its own. Takes the list sorted, newest first, and
+ * keeps that order.
+ */
+export function joinWalletTransactions(
+  movements: readonly WalletMovement[],
+  translate: Translate,
+  chestOrders: ReadonlySet<string> = new Set(),
+): WalletMovement[] {
+  return joinTransactions(movements, {
+    ref: movement => movement.transactionRef ?? null,
+    rank: headRank,
+    time: movement => movement.occurredAt.getTime(),
+  }).map(({ head: original, legs }) => {
+    // A chest is paid as a purchase: its debit is named after the chest.
+    const chest =
+      original.resource === 'coins' &&
+      orderOrigin(
+        original.transactionRef,
+        [original, ...legs].map(movement => movement.kind ?? ''),
+        chestOrders,
+      ) === 'chest';
+    const head = chest ? { ...original, title: translate(CHEST_KIND_KEY) } : original;
+    if (legs.length === 0) {
+      return head;
+    }
+    // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
+    const [first, ...joined] = joinLegs([head, ...legs]);
+    return {
+      ...first,
+      title: isOrderRef(head.transactionRef)
+        ? transactionTitle(head, joined, translate, chest)
+        : head.title,
+      // Undone if any part was: the XP of a reversed challenge carries no mark of its own.
+      reversed: head.reversed || legs.some(leg => leg.reversed),
+      legs: joined,
+    };
+  });
+}
+
+/** True when two legs move the same thing: the same item, or the same resource without one. */
+function sameThing(a: WalletMovement, b: WalletMovement): boolean {
+  if (a.item && b.item) {
+    return (
+      a.item.kindKey === b.item.kindKey &&
+      a.item.itemName === b.item.itemName &&
+      a.item.art.kind === b.item.art.kind &&
+      a.item.unit === b.item.unit
+    );
+  }
+  // A chest debit and the coins it gave are not added up: one costs, the other is a prize.
+  return !a.item && !b.item && a.resource === b.resource && a.kind === b.kind;
+}
+
+/** Units of the same thing as one leg, with their amounts added: one purchase of three shields. */
+function joinLegs(legs: readonly WalletMovement[]): WalletMovement[] {
+  return mergeParts(legs, sameThing, (a, b) => ({ ...a, amount: a.amount + b.amount }));
+}
+
+/**
+ * Title of a joined transaction: the kind of the debit and what it bought, "Compra en Mercado -
+ * Escudo ×2". A life purchase already says it in its own title, "Vida comprada en Mercado".
+ */
+function transactionTitle(
+  head: WalletMovement,
+  legs: readonly WalletMovement[],
+  translate: Translate,
+  chest: boolean,
+): string {
+  const items = legs.flatMap(leg => {
+    if (!leg.item) return [];
+    return leg.amount > 1
+      ? [
+          translate('accounting.movements.itemUnits', {
+            item: leg.item.itemName,
+            units: `${leg.amount}`,
+          }),
+        ]
+      : [leg.item.itemName];
+  });
+  if (items.length > 0) {
+    return translate('accounting.movements.withItem', { kind: head.title, item: items.join(', ') });
+  }
+  // A chest keeps its name whatever it gave; a store purchase of a life takes the life's.
+  const life = chest ? undefined : legs.find(leg => leg.resource === 'lives');
+  return life?.title ?? head.title;
+}
+
+/** Name of a chest bought in Mercado: it is paid as a purchase, and it is not one. */
+const CHEST_KIND_KEY = 'accounting.movements.kinds.chest';
 
 /** Several lists of movements as one, newest first. */
 export function mergeMovements(...lists: (readonly WalletMovement[])[]): WalletMovement[] {
@@ -502,7 +658,7 @@ export function filterMovements(
   const needle = normalize(query);
   return movements.filter(
     movement =>
-      (resource === 'all' || movement.resource === resource) &&
+      (resource === 'all' || movementParts(movement).some(part => part.resource === resource)) &&
       (needle === '' || normalize(movement.title).includes(needle)),
   );
 }
@@ -521,7 +677,7 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
   let clawedBack = 0;
   let livesNet = 0;
   let xpNet = 0;
-  for (const movement of movements) {
+  for (const movement of movements.flatMap(movementParts)) {
     if (movement.resource === 'items') {
       continue;
     }

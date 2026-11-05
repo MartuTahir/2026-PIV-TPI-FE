@@ -44,7 +44,6 @@ import {
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericTabItem,
   GenericTabs,
   GenericTextarea,
@@ -293,7 +292,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericBadge,
     GenericDisclosure,
     GenericPageLoading,
-    GenericSpinner,
     GenericTitle,
     GenericTooltip,
     GenericStatusIcon,
@@ -783,10 +781,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           <generic-page-loading
             [title]="'practicalAuthoringV2.loading' | t"
             [level]="2"
-            [loading]="filesResource.isLoading()"
+            [loading]="filesPending()"
           />
           @if (filesResource.isLoading()) {
-            <!-- The page loading above covers the first load. -->
+            <!-- The page loading above covers the load, and the wait for the files below. -->
           } @else if (service.challenge.error() || filesResource.error()) {
             <generic-callout
               class="state"
@@ -798,11 +796,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 {{ 'practicalAuthoringV2.retry' | t }}
               </generic-button>
             </generic-callout>
-          } @else if (!filesResource.hasValue()) {
-            <section class="state state-loading" aria-live="polite">
-              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-            </section>
           } @else if (filesResource.hasValue()) {
             <section
               class="editor-layout"
@@ -1585,6 +1578,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly provisioning = inject(ChallengeProvisioningPoller);
   private readonly destroyRef = inject(DestroyRef);
   readonly filesResource = this.service.templateFiles;
+  /** The files are on their way, or not asked for yet while nothing failed. */
+  readonly filesPending = computed(
+    () =>
+      this.filesResource.isLoading() ||
+      (!this.service.challenge.error() &&
+        !this.filesResource.error() &&
+        !this.filesResource.hasValue()),
+  );
   readonly activeTab = signal<AuthoringTab>('content');
   /**
    * The tab the tab bar shows. It follows the clicks and the active tab.
@@ -2310,11 +2311,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private componentAddRequest: Subscription | null = null;
   private componentAddGeneration = 0;
   readonly componentAddDiagnostics = signal<readonly ComponentAddDiagnostic[]>([]);
-  /** Why no component can be added now, in the author's language; null when one can. */
+  /**
+   * Why no component can be added now, in the author's language; null when one can. It reads the live
+   * readiness of the repository, not the template headers of the first load: a repository that becomes
+   * ready while the dialog is open unblocks it once its baseline was verified, without reloading the page.
+   */
   readonly componentAddUnavailable = computed<string | null>(() => {
     this.i18n.lang();
     const prefix = 'practicalAuthoringV2.componentAdd.unavailable.';
-    if (this.service.templateSource() === 'SNAPSHOT') return this.i18n.t(`${prefix}provisioning`);
+    if (this.verifyFailed()) return this.i18n.t(`${prefix}verificationFailed`);
+    // The poller status is the only source that leaves PROVISIONING on its own: nothing reloads the
+    // challenge detail when the repository becomes ready, so `isRepositoryPending` would stay true
+    // there forever. It is the same signal the copilot gate reads.
+    if (
+      this.provisioning.status() !== 'READY' ||
+      this.seededSource() !== 'REPOSITORY' ||
+      this.verifyingBaseline()
+    ) {
+      return this.i18n.t(`${prefix}provisioning`);
+    }
     const block = this.componentAdd.block();
     return block ? this.i18n.t(`${prefix}${block}`) : null;
   });

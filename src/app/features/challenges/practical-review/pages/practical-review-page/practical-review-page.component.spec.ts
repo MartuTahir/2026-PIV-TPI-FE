@@ -282,10 +282,14 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url.endsWith(LIVES))
       .forEach(req => req.cancelled || req.flush({ content: [] }));
-    http.verify({ ignoreCancelled: true });
-    challengeBody = { id: 'c1', language: 'JAVA' };
-    challengeFailure = undefined;
-    deferChallenge = false;
+    try {
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      TestBed.resetTestingModule();
+      challengeBody = { id: 'c1', language: 'JAVA' };
+      challengeFailure = undefined;
+      deferChallenge = false;
+    }
   });
 
   const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
@@ -930,7 +934,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(fixture.componentInstance.aiEvaluationData()).toBeNull();
   });
 
-  it('places the approved review and grade help beside, not inside, their headings', async () => {
+  it('places the review help beside, not inside, its heading', async () => {
     await openReady();
 
     http
@@ -938,7 +942,7 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    for (const label of ['Ayuda: Qué muestra esta revisión', 'Ayuda: Cómo interpretar tu nota']) {
+    for (const label of ['Ayuda: Qué muestra esta revisión']) {
       const button = host.querySelector<HTMLButtonElement>(
         `app-help-hint button[aria-label="${label}"]`,
       );
@@ -946,9 +950,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
     expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
-    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(3);
+    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(2);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -979,7 +983,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(6);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -1188,7 +1192,7 @@ describe('PracticalReviewPageComponent', () => {
       elapsed_to_submission_ms: 60000,
     });
     await tick();
-    expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+    expect(text()).toContain('attemptResult.verdict.passed');
     expect(text()).toContain('practicalReview.technical.failed');
     expect(text()).toContain('practicalReview.delivery.elapsed');
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
@@ -2488,7 +2492,7 @@ describe('PracticalReviewPageComponent', () => {
 
         expect(text()).toContain('practicalReview.delivery.metadataFailedBody');
         expect(text()).not.toContain('practicalReview.sql.failed');
-        expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+        expect(text()).toContain('attemptResult.verdict.passed');
         expect(
           (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
         ).not.toBeNull();
@@ -2609,7 +2613,7 @@ describe('PracticalReviewPageComponent', () => {
         http.expectOne(PRACTICAL('a1', 'submission/diff')).flush({}, { status, statusText: 'Err' });
         await tick();
         expect(text()).toContain(key);
-        expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+        expect(text()).toContain('attemptResult.verdict.passed');
         expect(text()).toContain('practicalReview.resultBreakdown.found');
       });
     }
@@ -2665,12 +2669,10 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    const summary = host.querySelector('app-review-metrics');
-    expect(
-      Array.from(summary?.querySelectorAll('[data-metric]') ?? []).map(node =>
-        node.getAttribute('data-metric'),
-      ),
-    ).toEqual(['attempt', 'verdict']);
+    const summary = host.querySelector('.summary-attempt');
+    expect(summary?.textContent).toContain('practicalReview.metrics.attempt.label');
+    expect(summary?.textContent).toContain('75');
+    expect(host.textContent).toContain('attemptResult.verdict.passed');
     const disclosures = Array.from(
       host.querySelectorAll<HTMLDetailsElement>('generic-disclosure details'),
     );
@@ -2767,7 +2769,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       expect(text()).toContain('practicalReview.technical.unavailable');
       expect(text()).not.toContain('practicalReview.technical.failed');
-      expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+      expect(text()).toContain('attemptResult.verdict.passed');
     });
 
     it('keeps the hidden state while Motor withholds the grade and its feedback', async () => {
@@ -2914,13 +2916,13 @@ describe('PracticalReviewPageComponent', () => {
       await answerList();
       await tick();
       expect(fixture.componentInstance.counted()?.isThisAttempt).toBe(true);
-      const card = (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card');
-      expect(card?.textContent).toContain('practicalReview.countedAttempt.thisOne');
-      expect(card?.textContent).toContain('practicalReview.countedAttempt.rules.BEST');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card'),
+      ).toBeNull();
       await drain();
     });
 
-    it('links to the attempt that counts when it is another one', async () => {
+    it('does not show the counted attempt notice when another attempt counts', async () => {
       await open();
       http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
       await tick();
@@ -2934,10 +2936,7 @@ describe('PracticalReviewPageComponent', () => {
       await answerList();
       await tick();
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('practicalReview.countedAttempt.another');
-      expect(host.querySelector('[data-testid="counted-attempt-link"]')?.getAttribute('href')).toBe(
-        '/attempts/a3/review',
-      );
+      expect(host.querySelector('app-counted-attempt-card')).toBeNull();
       await drain();
     });
 
@@ -3343,7 +3342,10 @@ describe('PracticalReviewPageComponent', () => {
       http
         .match(PRACTICAL('a1', 'ai-evaluation'))
         .forEach(request => request.flush({}, { status: 404, statusText: 'Not found' }));
-      expect(text()).toContain('practicalReview.breakdown.loading');
+      const spinner = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-spinner [role="status"]',
+      );
+      expect(spinner?.getAttribute('aria-label')).toBe('practicalReview.breakdown.loading');
       http.expectOne(CRITERIA).flush({}, { status: 503, statusText: 'Unavailable' });
       await tick();
       expect(text()).toContain('practicalReview.breakdown.labelsFailed');

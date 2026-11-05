@@ -358,6 +358,21 @@ describe('ParameterCatalogPageComponent', () => {
     expect(titleHelp?.getAttribute('aria-label')).toBe('Ayuda: Parámetros de sistema');
   });
 
+  it('parameterCatalog_header_saysWhatEachTabIsForInOneLineUnderTheTitle', async () => {
+    // GIVEN: the courses tab
+    await createFixture();
+    const subtitle = (): string =>
+      element().querySelector('header.page-title generic-subtitle')?.textContent?.trim() ?? '';
+    expect(subtitle()).toContain('Reglas de juego de los cursos');
+
+    // WHEN
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+
+    // THEN
+    expect(subtitle()).toBe('Ajustes internos de la plataforma y de los otros servicios.');
+  });
+
   it('loads capabilities from the page container only while the create drawer is open', async () => {
     await createFixture();
     fixture.componentInstance.activeTab.set('system');
@@ -726,16 +741,16 @@ describe('ParameterCatalogPageComponent', () => {
     expect(table?.page()).toBe(1);
   });
 
-  it('should show a spinner while the registry loads', async () => {
+  it('should show skeleton rows while the registry loads', async () => {
     await createFixture({ isLoading: true });
 
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('.loading-state generic-skeleton')).not.toBeNull();
   });
 
   it('should keep the table on screen while a reload runs in the background', async () => {
     await createFixture({ value: apiParameters, isLoading: true });
 
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('.loading-state')).toBeNull();
     expect(rowKeys()).toContain('PAR-01');
   });
 
