@@ -1560,6 +1560,9 @@ function cohortYear(startDate: string): number {
     }
     .clone-content-picker {
       padding-top: var(--space-2);
+      /* Section and material names can be one long word: break it instead of overflowing the
+         drawer. The rule is inherited, so it also reaches the section titles of the kit. */
+      overflow-wrap: anywhere;
     }
     .clone-section-choice {
       display: block;
