@@ -170,6 +170,9 @@ export function messageProblems(item: CaseDraft): I18nText[] {
   if (item.messages.some(message => !message.text.trim())) {
     problems.push({ key: `${P}.emptyMessage` });
   }
+  if (item.messages.some(message => message.text.length > AUTHORING_LIMITS.messageMax)) {
+    problems.push({ key: `${P}.messageTooLong`, params: { max: AUTHORING_LIMITS.messageMax } });
+  }
   return problems;
 }
 

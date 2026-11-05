@@ -165,6 +165,22 @@ describe('draft problems', () => {
     expect(caseProblemCount(value.cases[1])).toBe(1);
   });
 
+  it('blocks a message longer than 300 characters and accepts one of exactly 300', () => {
+    const value = draft();
+    value.cases[0] = caseOf({
+      messages: [
+        { role: 'STUDENT', text: 'x'.repeat(300) },
+        { role: 'TUTOR', text: 'x'.repeat(301) },
+      ],
+    });
+    const problems = draftProblems(criteria, value);
+    expect(problems.map(item => [item.step, item.index, item.what.key])).toEqual([
+      ['cases', 0, 'calibrationFlow.problems.messageTooLong'],
+    ]);
+    expect(problems[0].what.params).toEqual({ max: 300 });
+    expect(caseProblemCount(value.cases[0])).toBe(1);
+  });
+
   it('asks for both roles in the conversation', () => {
     const item = caseOf({
       messages: [

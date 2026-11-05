@@ -36289,6 +36289,7 @@
       "fewMessages": "a conversa precisa de pelo menos {{ min }} mensagens",
       "rolesMissing": "tem que haver uma mensagem do aluno e uma do tutor",
       "emptyMessage": "há uma mensagem vazia",
+      "messageTooLong": "uma mensagem passa de {{ max }} caracteres",
       "missingScore": "falta a pontuação",
       "missingLevel": "falta escolher o nível do caso",
       "required": {

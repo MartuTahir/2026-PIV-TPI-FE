@@ -29,7 +29,7 @@ export const AUTHORING_LIMITS = {
   levelTextMax: 1000,
   minMessages: 2,
   maxMessages: 12,
-  messageMax: 2000,
+  messageMax: 300,
   justificationMax: 2000,
   pastedMax: 100_000,
   lockAttempts: 3,
