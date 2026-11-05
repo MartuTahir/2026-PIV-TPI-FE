@@ -3795,8 +3795,6 @@
     "scoreRounding": "Define como a nota final é calculada: Arredondamento padrão (a partir de 0,5 sobe para o próximo inteiro), Para baixo (descarta os decimais) ou Sem arredondamento (mantém os decimais exatos).\nPor exemplo, se a nota mínima para aprovar é 70: para 70,5, o arredondamento padrão sobe para 71 e aprova ao superar o mínimo, enquanto 'Para baixo' deixa a nota em 70 e, com a regra padrão, não é suficiente para aprovar.",
     "countedAttempt": "O que faz: qual tentativa define o resultado quando há várias: Melhor (a de maior pontuação), Última (a mais recente) ou Primeira aprovada. Quando: Última para avaliar o estado final. Atenção: com Última, uma tentativa pior reduz a nota. Não se aplica com uma só tentativa.",
     "retryPenaltyPercent": "O que faz: desconto (0 a 100%) aplicado à pontuação a cada nova tentativa. Quando: para desestimular a tentativa e erro. Atenção: não tem efeito com uma só tentativa.",
-    "coins": "Quantidade de moedas que o aluno receberá como recompensa ao ser aprovado no desafio. Se você inserir 0, nenhuma moeda será concedida.\nSe deixar em branco, será concedido o valor padrão, que é maior se o desafio for obrigatório.",
-    "xp": "Regra de recompensa: Fixa concede esta quantidade ao aprovar, independentemente da pontuação. Máxima proporcional concede até esta quantidade com pontuação completa e a parte proporcional com uma pontuação de aprovação menor.\nSe deixar vazio, o desafio concede o XP padrão da dificuldade escolhida. O intervalo permitido depende da dificuldade.",
     "qualityVariationEnabled": "O que faz: aplica a variação por qualidade e tempo de resolução sobre a recompensa. Quando: ativo para premiar o trabalho bom e rápido. Atenção: desativar dá a todos a recompensa base, sem diferenciar qualidade nem tempo.",
     "aiAdjustmentEnabled": "O que faz: aplica o bônus ou a penalização pelo uso de IA sobre a recompensa. Quando: ative se quiser que o uso de IA tenha consequências. Atenção: desativar ignora como a IA foi usada na resolução.",
     "itemsAllowed": "Permite que os alunos usem itens do inventário (como escudos contra falhas ou potenciadores de pontos) durante a resolução do desafio.\nSe desativar, os alunos não poderão reservar nenhum item de ajuda para este desafio.",
@@ -3825,9 +3823,7 @@
       "retryPenaltyPercent": "0 (sem penalidade)",
       "coinsMandatory": "Padrão de desafio obrigatório",
       "coinsOptional": "Padrão de desafio opcional",
-      "xp": "Escolha a dificuldade",
-      "maxItemsPerAttempt": "Sem limite",
-      "coinsStandard": "Padrão do motor"
+      "maxItemsPerAttempt": "Sem limite"
     },
     "summary": {
       "standard": "Padrão",
@@ -3855,7 +3851,6 @@
     },
     "validation": {
       "range": "Insira um valor entre {{ min }} e {{ max }}.",
-      "xpPoints": "Insira um número inteiro entre {{ min }} e {{ maximum }}.",
       "effectsInvalid": "O efeito \"{{ value }}\" é inválido.",
       "effectsTooMany": "São permitidos até {{ maximum }} efeitos.",
       "effectsRequired": "Os itens precisam de pelo menos um efeito permitido. Desative e ative novamente o uso de itens para permitir todos os efeitos.",
@@ -3873,12 +3868,8 @@
     },
     "rewards": {
       "title": "Prêmios",
-      "coins": "Moedas ao aprovar",
-      "xp": "XP máximo a conceder",
       "qualityVariationEnabled": "Aplicar variação por qualidade (PAR-04)",
-      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)",
-      "xpFlat": "XP a conceder",
-      "xpHelpName": "Regra de recompensa de XP"
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
     },
     "items": {
       "title": "Itens",
@@ -20253,7 +20244,7 @@
         "actionNamed": "Cancelar {{ attempt }} de {{ challenge }}",
         "title": "Cancelar tentativa",
         "subtitle": "{{ challenge }} · {{ attempt }}",
-        "warning": "A tentativa fecha como cancelada. Não pode ser reaberta; as moedas, a experiência e os itens já concedidos são mantidos.",
+        "warning": "A tentativa fecha como cancelada e não pode ser reaberta. O aluno recupera essa tentativa e pode fazer o desafio de novo; as moedas, a experiência e os itens já concedidos são mantidos.",
         "reason": "Motivo",
         "reasonPlaceholder": "Explique por que você está cancelando esta tentativa.",
         "reasonRequired": "Escreva o motivo.",
@@ -24672,7 +24663,33 @@
     },
     "challengeValueOverride": "Substitui o valor do desafio ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)"
+    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} mudou «{{ field }}» para {{ value }}",
+      "fieldOnly": "{{ teacher }} mudou «{{ field }}»",
+      "more": "{{ teacher }} mudou mais {{ count }} campos",
+      "challengeSettings": "{{ teacher }} mudou a configuração do desafio",
+      "nodeSettings": "{{ teacher }} mudou a configuração deste nó",
+      "unknownTeacher": "Outro professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "sem limite",
+      "noDate": "sem data",
+      "fields": {
+        "title": "Título",
+        "description": "Enunciado",
+        "difficulty": "Dificuldade",
+        "retries": "Tentativas sem consumir vidas",
+        "threshold": "Nota para aprovar",
+        "dueDate": "Data limite",
+        "timeLimit": "Tempo limite",
+        "lives": "Política de vidas",
+        "ai": "Uso de IA",
+        "window": "Disponibilidade",
+        "challenge": "Desafio",
+        "mandatory": "Obrigatoriedade",
+        "available": "Disponibilidade para o aluno"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",
@@ -33561,12 +33578,6 @@
       },
       "approvalThresholdLabel": "Nota para aprovar",
       "scoreOutOf": "de {{ max }}",
-      "coinsLabel": "Moedas ao aprovar",
-      "coinsSuffix": "moedas",
-      "xpLabel": "XP máximo a conceder",
-      "xpFlatLabel": "XP a conceder",
-      "xpHelpName": "Regra de recompensa de XP",
-      "xpSuffix": "XP",
       "attemptsLabel": "Tentativas que não consomem vidas",
       "attemptsSuffix": "tentativas",
       "timeLimitLabel": "Tempo por tentativa",
@@ -33584,8 +33595,6 @@
       "aiDenied": "Este curso não possui o uso de IA habilitado.",
       "aiUnknown": "Não foi possível verificar se o curso permite IA.",
       "aiRetry": "Tentar novamente",
-      "xpRetry": "Tentar novamente",
-      "xpUnavailable": "Não foi possível carregar os valores de experiência, por isso este campo está bloqueado.",
       "aiNoCourse": "O uso de IA é habilitado ao criar o desafio a partir de um curso.",
       "aiEditLocked": "O uso de IA não pode ser alterado durante a edição.",
       "aiTutor": "Tutor",
@@ -33603,9 +33612,6 @@
         "NONE": "Não arredondado"
       },
       "timeLimitPlaceholder": "Sem limite",
-      "xpStandardHint": "Vazio usa o XP padrão desta dificuldade: {{baseXp}}. Você pode informar entre {{min}} e {{max}}.",
-      "xpChangedHint": "Com pontuação completa concede até o XP indicado; com uma pontuação de aprovação menor, concede a parte proporcional. O padrão é {{baseXp}}. Informe entre {{min}} e {{max}}.",
-      "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. Informe entre {{ min }} e {{ max }}.",
       "itemsAllowed": "Permitido",
       "itemsNotAllowed": "Não permitido",
       "aiGroupLabel": "Onde a IA é usada",
@@ -34033,7 +34039,8 @@
       "PUBLISHED": "Publicado",
       "ARCHIVED": "Arquivado"
     },
-    "backToRoadmap": "Voltar ao roadmap"
+    "backToRoadmap": "Voltar ao roadmap",
+    "backToCourse": "Volver ao curso"
   },
   "sqlSetup": {
     "eyebrow": "Desafio prático · SQL Server",

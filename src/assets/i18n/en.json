@@ -3784,8 +3784,6 @@
     "scoreRounding": "Defines how the final grade is calculated: Standard rounding (from .5 up to the next integer), Round down (discards decimals), or No rounding (keeps exact decimals).\nFor example, if the minimum passing score is 70: with a 70.5, standard rounding rounds to 71 and passes by exceeding the minimum, while 'Round down' keeps the score at 70 and, under the default rule, does not reach the requirement to pass.",
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
-    "coins": "Amount of coins the student receives as a reward upon passing the challenge. If you enter 0, it grants no reward.\nIf left empty, it awards the default standard amount, which is higher if the challenge is set as mandatory.",
-    "xp": "Award rule: Flat gives this fixed amount when the student passes, regardless of score. Maximum proportional gives up to this amount for a full score and the proportional share for a lower passing score.\nIf left empty, the challenge awards the standard experience of the chosen difficulty. The allowed range depends on difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
@@ -3814,9 +3812,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xp": "Choose the difficulty",
-      "maxItemsPerAttempt": "No limit",
-      "coinsStandard": "Engine standard"
+      "maxItemsPerAttempt": "No limit"
     },
     "summary": {
       "standard": "Standard",
@@ -3844,7 +3840,6 @@
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed.",
       "effectsRequired": "Items need at least one allowed effect. Turn item use off and on again to allow every effect.",
@@ -3862,12 +3857,8 @@
     },
     "rewards": {
       "title": "Rewards",
-      "coins": "Coins on approval",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
-      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
-      "xp": "Maximum XP to award",
-      "xpFlat": "XP to award",
-      "xpHelpName": "XP award rule"
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
     "items": {
       "title": "Items",
@@ -20242,7 +20233,7 @@
         "actionNamed": "Cancel {{ attempt }} of {{ challenge }}",
         "title": "Cancel attempt",
         "subtitle": "{{ challenge }} · {{ attempt }}",
-        "warning": "The attempt closes as cancelled. It cannot be reopened; coins, experience and items already granted are kept.",
+        "warning": "The attempt closes as cancelled and cannot be reopened. The student gets the attempt back and can take the challenge again; coins, experience and items already granted are kept.",
         "reason": "Reason",
         "reasonPlaceholder": "Explain why you are cancelling this attempt.",
         "reasonRequired": "Write the reason.",
@@ -24661,7 +24652,33 @@
     },
     "challengeValueOverride": "Overrides the challenge value ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)"
+    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} changed «{{ field }}» to {{ value }}",
+      "fieldOnly": "{{ teacher }} changed «{{ field }}»",
+      "more": "{{ teacher }} changed {{ count }} more fields",
+      "challengeSettings": "{{ teacher }} changed the challenge's configuration",
+      "nodeSettings": "{{ teacher }} changed this node's configuration",
+      "unknownTeacher": "Another professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "no limit",
+      "noDate": "no date",
+      "fields": {
+        "title": "Title",
+        "description": "Statement",
+        "difficulty": "Difficulty",
+        "retries": "Attempts that spend no lives",
+        "threshold": "Passing grade",
+        "dueDate": "Deadline",
+        "timeLimit": "Time limit",
+        "lives": "Lives policy",
+        "ai": "AI use",
+        "window": "Availability",
+        "challenge": "Challenge",
+        "mandatory": "Obligatoriness",
+        "available": "Availability to the student"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",
@@ -33418,12 +33435,6 @@
       },
       "approvalThresholdLabel": "Passing score",
       "scoreOutOf": "out of {{max}}",
-      "coinsLabel": "Coins for passing",
-      "coinsSuffix": "coins",
-      "xpLabel": "Maximum XP to award",
-      "xpFlatLabel": "XP to award",
-      "xpHelpName": "XP award rule",
-      "xpSuffix": "XP",
       "attemptsLabel": "Attempts that do not consume lives",
       "attemptsSuffix": "attempts",
       "timeLimitLabel": "Time per attempt",
@@ -33441,8 +33452,6 @@
       "aiDenied": "This course does not have AI use enabled.",
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
-      "xpRetry": "Retry",
-      "xpUnavailable": "We could not load the experience values, so this field is blocked.",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
@@ -33460,9 +33469,6 @@
         "NONE": "No rounding"
       },
       "timeLimitPlaceholder": "No limit",
-      "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
-      "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
-      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
@@ -34756,7 +34762,8 @@
       "PUBLISHED": "Published",
       "ARCHIVED": "Archived"
     },
-    "backToRoadmap": "Back to the roadmap"
+    "backToRoadmap": "Back to the roadmap",
+    "backToCourse": "Back to the course"
   },
   "sqlSetup": {
     "eyebrow": "Practical challenge · SQL Server",

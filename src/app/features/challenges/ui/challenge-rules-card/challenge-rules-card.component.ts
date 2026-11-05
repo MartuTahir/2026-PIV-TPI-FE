@@ -4,7 +4,6 @@ import {
   computed,
   effect,
   inject,
-  signal,
   input,
   model,
   output,
@@ -23,7 +22,6 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
-import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
@@ -33,21 +31,13 @@ import {
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
-  EMPTY_SETTINGS_CONTEXT,
-  SettingsContext,
-  XpRange,
-  parseXpInput,
-  trackLoadedXpRange,
-  xpValidationBounds,
-  withXp,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
-type IntegerField = 'timeLimitMinutes' | 'coins';
+type IntegerField = 'timeLimitMinutes';
 
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
-  coins: { min: 0, max: 100000 },
 };
 const isOneOf = <Value extends string>(value: string, options: readonly Value[]): value is Value =>
   options.some(option => option === value);
@@ -76,10 +66,6 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
 export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
-  private readonly xpEdited = signal(false);
-  private readonly loadedXpRange = signal<XpRange | null>(null);
-  private readonly xpDraft = signal<string | null>(null);
-
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
   /**
@@ -87,7 +73,6 @@ export class ChallengeRulesCardComponent {
    * life. The stepper and the select both show that number, never the paid attempts.
    */
   readonly retries = model('0');
-  readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
   readonly type = input<ChallengeType>('PRACTICAL');
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
@@ -120,13 +105,7 @@ export class ChallengeRulesCardComponent {
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
 
-  /** The base XP could not be loaded: the field stays blocked, so the card says so. */
-  readonly xpUnavailable = input(false);
-  /** Asks the page to read the XP values again. */
-  readonly xpRetry = output<void>();
-
   constructor() {
-    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -147,35 +126,11 @@ export class ChallengeRulesCardComponent {
 
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
-  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
-  readonly xpLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
-        ? 'challengeCreate.rules.xpLabel'
-        : 'challengeCreate.rules.xpFlatLabel',
-    );
-  });
   readonly retriesNumber = computed(() => {
     const retries = Number(this.retries());
     return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  readonly xpHint = computed(() => {
-    this.i18n.lang();
-    const baseXp = this.context().baseXp;
-    if (baseXp === null) return '';
-    const settings = this.settings();
-    const xp = settings.xp;
-    const { min, max } = this.xpRange();
-    if (xp !== null && settings.xpSemantics !== 'MAX_PROPORTIONAL')
-      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, min, max });
-    return this.i18n.t(
-      xp === null ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
-      { baseXp, min, max },
-    );
-  });
   readonly options = computed(() => {
     this.i18n.lang();
     return {
@@ -193,22 +148,6 @@ export class ChallengeRulesCardComponent {
       ),
     };
   });
-  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
-  readonly xpPoints = computed(() => {
-    const draft = this.xpDraft();
-    if (draft !== null) return draft;
-    const xp = this.settings().xp;
-    return xp === null ? '' : String(xp);
-  });
-  /** The base of the difficulty, shown while the field is empty because that is what it gives. */
-  readonly xpPlaceholder = computed(() => {
-    const baseXp = this.context().baseXp;
-    return baseXp === null ? '' : String(baseXp);
-  });
-  readonly coinsValue = computed(() => {
-    const coins = this.settings().coins;
-    return coins === null ? '' : String(coins);
-  });
   /** Mirrors the engine settings validation formerly owned by ChallengeSettingsFormComponent. */
   readonly errors = computed<Record<string, string>>(() => {
     this.i18n.lang();
@@ -224,23 +163,6 @@ export class ChallengeRulesCardComponent {
         errors[field] = t('challengeSettings.validation.range', { min, max });
       }
     }
-
-    const draft = this.xpDraft();
-    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
-    const xpBounds = invalidDraft
-      ? this.xpRange()
-      : xpValidationBounds(
-          settings.xp,
-          this.context().xpRange,
-          this.loadedXpRange(),
-          this.xpEdited(),
-          xpRangeOrProductDefault(null),
-        );
-    if (invalidDraft || xpBounds !== null)
-      errors['xp'] = t('challengeSettings.validation.xpPoints', {
-        min: xpBounds?.min ?? this.xpRange().min,
-        maximum: xpBounds?.max ?? this.xpRange().max,
-      });
 
     // The engine refuses items without any allowed effect.
     if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
@@ -264,27 +186,6 @@ export class ChallengeRulesCardComponent {
 
   updateThreshold(value: string): void {
     this.approvalThreshold.set(value);
-  }
-
-  updateCoins(value: string): void {
-    const parsed = value.trim() === '' ? null : Number(value);
-    if (parsed === null || Number.isFinite(parsed)) this.updateSettings({ coins: parsed });
-  }
-
-  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
-  updateXp(value: unknown): void {
-    const text =
-      value === null
-        ? ''
-        : typeof value === 'string' || typeof value === 'number'
-          ? String(value)
-          : null;
-    if (text === null) return;
-    this.xpDraft.set(text);
-    const xp = parseXpInput(value);
-    this.xpEdited.set(true);
-    if (xp === undefined) return;
-    this.settings.update(current => withXp(current, xp));
   }
 
   updateRetries(value: number | null): void {

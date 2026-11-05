@@ -100,7 +100,6 @@ import type {
 import {
   CHALLENGE_ITEM_EFFECTS,
   type ChallengeSettings,
-  type SettingsContext,
 } from '../../../challenges/types/challenge-settings';
 import {
   EXECUTION_FUNCTION_QUESTION,
@@ -411,12 +410,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly regional = inject(RegionalFormatService);
   private readonly authoring = inject(AuthoringParametersService);
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoring.failed());
-
-  protected retryXpParameters(): void {
-    this.authoring.reload();
-  }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -649,11 +642,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       baseXpFor(this.courseXp(), this.form.difficulty()) ??
       FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(this.form.difficulty())],
   );
-  /** The rules card reads this page's XP default; the range is the editor's, per difficulty. */
-  readonly rulesContext = computed<SettingsContext>(() => ({
-    ...this.form.settingsContext(),
-    baseXp: this.defaultXp(),
-  }));
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
   readonly rulesStepValid = computed(
@@ -1222,8 +1210,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       },
     ];
   });
-  /** The coins it pays, apart from the figures: the kit draws them with their own sprite. */
-  readonly reviewCoins = computed(() => this.form.settings().coins ?? 0);
+  /**
+   * The coins it pays, apart from the figures: the kit draws them with their own sprite. Null
+   * while the challenge keeps the platform amount, which this page cannot know.
+   */
+  readonly reviewCoins = computed(() => this.form.settings().coins);
   /** The rest of the challenge's rules; items and AI show as icons and badges. */
   readonly reviewChallenge = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -1863,7 +1854,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const llmAllowed =
       Boolean(this.form.settings().llmAllowed) && this.aiPermission() === 'allowed';
     this.challenges
-      .createChallenge(this.requestWithXp(llmAllowed), {
+      .createChallenge(this.withTheoreticalCohort(this.form.createRequest(llmAllowed)), {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1886,25 +1877,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           );
         },
       });
-  }
-
-  /**
-   * The engine request with the XP always written: left empty, the engine would use its own PAR-01
-   * base, while this page offers the course's amount for the difficulty. A default stays flat.
-   */
-  private requestWithXp(llmAllowed: boolean): CreateChallengeRequest {
-    const request = this.withTheoreticalCohort(this.form.createRequest(llmAllowed));
-    const settings = this.form.settingsToSend(llmAllowed);
-    if (settings.xp !== null) return request;
-    return {
-      ...request,
-      settings: {
-        ...settings,
-        // The course's PAR-01 for the difficulty: the course's parameters stay untouched.
-        xp: this.defaultXp(),
-        xpSemantics: 'FLAT',
-      },
-    };
   }
 
   /** A theoretical challenge belongs to this node's course in Motor; practical ones keep their own flow. */

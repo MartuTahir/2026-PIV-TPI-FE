@@ -928,6 +928,7 @@
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
+                  [placeholder]="timeLimitPlaceholder()"
                   [hint]="timeLimitHint()"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
@@ -997,13 +998,14 @@
                 [(value)]="availableUntilField"
               />
             </div>
-            @if (supportsChallengeConfig()) {
+            @if (retriesEditable()) {
               <div class="group-body">
                 <div class="group-field">
                   <generic-input
                     type="number"
                     inputmode="numeric"
                     [label]="'entityEditor.allowedRetries' | t"
+                    [placeholder]="retriesPlaceholder()"
                     [hint]="retriesHint()"
                     [error]="retriesError()"
                     [(value)]="allowedRetriesField"

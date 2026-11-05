@@ -13,11 +13,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AuthoringParametersService } from '../../../challenges/data-access/authoring-parameters.service';
-import {
-  FakeAuthoringParametersService,
-  provideFakeAuthoringParameters,
-} from '../../../challenges/data-access/authoring-parameters.testing';
+import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
@@ -39,7 +35,7 @@ import {
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
-import { CHALLENGE_ITEM_EFFECTS, isXpInRange } from '../../../challenges/types/challenge-settings';
+import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
@@ -392,30 +388,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('review');
   }
 
-  it('keeps a Medium challenge to the editor XP range, so 100 XP is out of range', () => {
-    page.form.difficulty.set('MEDIUM');
-
-    const range = page.rulesContext().xpRange;
-
-    expect(range).toEqual({ min: 250, max: 500 });
-    expect(isXpInRange(100, range)).toBe(false);
-    expect(isXpInRange(300, range)).toBe(true);
-  });
-
-  it('tells the rules card the XP values could not be read and reads them again on retry', () => {
-    const parameters = TestBed.inject(
-      AuthoringParametersService,
-    ) as unknown as FakeAuthoringParametersService;
-    const card = page as unknown as { xpUnavailable(): boolean; retryXpParameters(): void };
-    expect(card.xpUnavailable()).toBe(false);
-
-    parameters.failed.set(true);
-
-    expect(card.xpUnavailable()).toBe(true);
-    card.retryXpParameters();
-    expect(parameters.reloads).toBe(1);
-  });
-
   it('goes back to the unit it was opened from, keeping the roadmap the course page showed', () => {
     fixture.componentRef.setInput('returnUrl', `${RETURN_URL}?roadmap=roadmap-2`);
 
@@ -585,9 +557,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge.mock.calls[0][0]).toMatchObject({
       title: 'Recursión',
       type: 'THEORETICAL',
-      // One attempt unless the teacher picks retries; the XP of the difficulty, written flat.
+      // One attempt unless the teacher picks retries; the engine resolves the XP of the difficulty.
       retries: 0,
-      settings: { xp: 250, xpSemantics: 'FLAT' },
+      settings: { xp: null, xpSemantics: 'FLAT' },
       // Motor keeps the course, so the theoretical service binds the quiz to it and not to the request.
       courseCohortId: COHORT_ID,
     });
@@ -868,14 +840,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 
-  it('offers none to three retries and the XP of each difficulty within its editor range', () => {
+  it('offers none to three retries and the time limit range', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
     expect(page.timeLimitMax).toBe(1440);
-
-    page.form.difficulty.set('BASIC');
-    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 250 } });
-    page.form.difficulty.set('ADVANCED');
-    expect(page.rulesContext().baseXp).toBe(500);
   });
 
   it('turns store items off and on again, giving back the ones that were chosen', () => {
@@ -913,18 +880,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.modeOptions().some(option => option.disabled)).toBe(false);
   });
 
-  it('keeps the XP the teacher typed instead of the default of the difficulty', async () => {
-    fillTheoretical();
-    page.form.settings.update(settings => ({ ...settings, xp: 800, xpSemantics: 'FLAT' }));
-    reachReview();
-
-    page.submit();
-    await settle();
-
-    expect(createChallenge.mock.calls[0][0].settings).toMatchObject({ xp: 800 });
-  });
-
-  it('gives by default the XP the course configured for the difficulty (PAR-01), read only', async () => {
+  it('gives by default the XP the course configured for the difficulty (PAR-01) without writing it', async () => {
     const http = TestBed.inject(HttpTestingController);
     TestBed.tick();
     http
@@ -946,8 +902,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.submit();
     await settle();
 
+    // The reward is not authorable: the engine resolves it from the difficulty.
     expect(createChallenge.mock.calls[0][0].settings).toMatchObject({
-      xp: 300,
+      xp: null,
       xpSemantics: 'FLAT',
     });
     // Only read: nothing is written to the course's parameters.
