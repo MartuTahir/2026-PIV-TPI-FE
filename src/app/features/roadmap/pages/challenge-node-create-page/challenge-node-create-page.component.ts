@@ -1021,9 +1021,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
     const result = this.form.selection.resolved() ? this.form.selection.result() : undefined;
+    // A single-language challenge is never run: its file is solved in the browser, whatever role
+    // the resolver names for the language.
+    const inline = this.form.selection.singleTechnology();
     const runs = (result?.components ?? [])
       .map(component => {
-        const role = `technologySelector.role.${component.role}`;
+        const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
         return `${this.technologyName(component.technology)} · ${
           this.i18n.has(role) ? t(role) : component.role
         }`;
