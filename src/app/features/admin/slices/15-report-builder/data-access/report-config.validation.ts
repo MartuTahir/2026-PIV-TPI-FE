@@ -17,16 +17,13 @@ export type SurveyConfigError =
   | 'SURVEY_GROUPING_NOT_ALLOWED'
   | 'SURVEY_RISK_FILTER_NOT_ALLOWED';
 
+/** Errors of the period of a report, which does not depend on its metrics. */
+export type PeriodConfigError =
+  'PERIOD_MISSING' | 'PERIOD_REVERSED' | 'PERIOD_FUTURE' | 'PERIOD_TOO_SHORT' | 'PERIOD_TOO_LONG';
+
 /** Reasons a report definition cannot be run, checked before calling the backend. */
 export type ReportConfigError =
-  | 'NO_METRICS'
-  | 'RISK_LEVEL_REQUIRED'
-  | SurveyConfigError
-  | 'PERIOD_MISSING'
-  | 'PERIOD_REVERSED'
-  | 'PERIOD_FUTURE'
-  | 'PERIOD_TOO_SHORT'
-  | 'PERIOD_TOO_LONG';
+  'NO_METRICS' | 'RISK_LEVEL_REQUIRED' | SurveyConfigError | PeriodConfigError;
 
 /**
  * Message shown to the user for each validation error that existed before the survey rules.
@@ -100,21 +97,42 @@ export function validateReportConfig(
   if (surveyMetrics && config.riskLevels.length > 0) {
     errors.push('SURVEY_RISK_FILTER_NOT_ALLOWED');
   }
-  if (!config.from || !config.to) {
-    errors.push('PERIOD_MISSING');
+  errors.push(...validateReportPeriod(config.from, config.to, today, limits));
+  return errors;
+}
+
+/**
+ * Validates only the period of a report: both ends present, not reversed, inside the SYS-05
+ * limits and not in the future. It is the period part of `validateReportConfig`, for the screens
+ * that have a fixed set of metrics and only let the user choose the dates.
+ *
+ * @param from first day, `yyyy-MM-dd`; empty when missing
+ * @param to last day, `yyyy-MM-dd`; empty when missing
+ * @param today current date, `yyyy-MM-dd`; defaults to the browser's local today
+ * @param limits active SYS-05 limits, or the seed while settings are unavailable
+ * @returns every rule the period breaks; empty when it is valid
+ */
+export function validateReportPeriod(
+  from: string,
+  to: string,
+  today: string = todayIsoDate(),
+  limits: ReportLimits = DEFAULT_SYSTEM_SETTINGS.reportLimits,
+): PeriodConfigError[] {
+  if (!from || !to) {
+    return ['PERIOD_MISSING'];
+  }
+  const errors: PeriodConfigError[] = [];
+  if (to < from) {
+    // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
+    errors.push('PERIOD_REVERSED');
   } else {
-    if (config.to < config.from) {
-      // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
-      errors.push('PERIOD_REVERSED');
-    } else {
-      const boundsViolation = validatePeriodBounds(config.from, config.to, limits);
-      if (boundsViolation) {
-        errors.push(boundsViolation);
-      }
+    const boundsViolation = validatePeriodBounds(from, to, limits);
+    if (boundsViolation) {
+      errors.push(boundsViolation);
     }
-    if (config.from > today || config.to > today) {
-      errors.push('PERIOD_FUTURE');
-    }
+  }
+  if (from > today || to > today) {
+    errors.push('PERIOD_FUTURE');
   }
   return errors;
 }
