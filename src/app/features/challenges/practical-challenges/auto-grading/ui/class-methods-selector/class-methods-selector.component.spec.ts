@@ -166,6 +166,14 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(host.textContent).toContain('La clase ya no está en los tests del desafío. Elegí otra.');
   });
 
+  it('drops the manual notice when the host says it once for every card, and keeps the hint', () => {
+    fixture.componentRef.setInput('showManualNotice', false);
+    render({ status: 'manual', mode: 'class-only' });
+
+    expect(host.querySelector('generic-callout')).toBeNull();
+    expect(host.querySelectorAll('generic-input input').length).toBe(1);
+  });
+
   it('switches to typed names with a notice in manual mode', () => {
     render({ status: 'manual', className: 'ar.edu.9utn.Foo', methods: ['ok', 'class'] });
 

@@ -15,9 +15,12 @@ import {
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericCallout,
+  GenericDateField,
   GenericIconName,
   GenericInput,
+  GenericTimeField,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -33,6 +36,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   CLASSROOM_MAX_LENGTH,
   COHORT_MODALITY_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
   CourseGeneralLink,
@@ -46,6 +50,7 @@ import {
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
@@ -115,8 +120,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericCallout,
+    GenericDateField,
     GenericInput,
+    GenericTimeField,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -230,6 +238,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.tags' | t"
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -275,6 +286,8 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.classroom' | t"
                 [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
                 [error]="classroomError()"
                 [disabled]="locked()"
                 [(value)]="classroom"
@@ -282,28 +295,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="four-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.startDate' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="startDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.endDate' | t"
-                type="date"
                 [error]="datesError()"
+                [min]="startDate()"
                 [disabled]="locked()"
                 [(value)]="endDate"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.startTime' | t"
-                type="time"
                 [disabled]="locked()"
                 [(value)]="startTime"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.endTime' | t"
-                type="time"
                 [error]="timesError()"
                 [disabled]="locked()"
                 [(value)]="endTime"
@@ -335,16 +345,15 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="two-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentStart' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="enrollmentStartDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentDeadline' | t"
-                type="date"
                 [error]="enrollmentDatesError()"
+                [min]="enrollmentStartDate()"
                 [disabled]="locked()"
                 [(value)]="enrollmentDeadline"
               />
@@ -474,8 +483,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <div class="actions">
               <generic-button
                 variant="ghost"
+                destructive
                 [disabled]="locked() || !hasChanges()"
-                (click)="discard()"
+                (click)="confirmingDiscard.set(true)"
               >
                 {{ 'courses.settingsForm.discard' | t }}
               </generic-button>
@@ -493,6 +503,17 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </div>
       }
     </div>
+
+    <!-- Discarding drops every change of the form at once and cannot be undone. -->
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingDiscard"
+      [title]="'courses.settingsForm.discardConfirm.title' | t"
+      [message]="'courses.settingsForm.discardConfirm.message' | t"
+      [confirmLabel]="'courses.settingsForm.discardConfirm.confirm' | t"
+      [cancelLabel]="'courses.settingsForm.discardConfirm.cancel' | t"
+      (confirmed)="discard()"
+    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -540,6 +561,8 @@ export class CohortSettingsFormComponent {
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
 
   /** Help of the enrollment and invitation fields, beside their legends. */
@@ -625,6 +648,8 @@ export class CohortSettingsFormComponent {
   );
 
   readonly submitHint = signal('');
+  /** Whether «Descartar cambios» is asking before it drops every change of the form. */
+  readonly confirmingDiscard = signal(false);
 
   /**
    * GenericSelect binds the native value before rendering its options, so the
@@ -684,6 +709,15 @@ export class CohortSettingsFormComponent {
     return this.classroom().trim().length > CLASSROOM_MAX_LENGTH
       ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: CLASSROOM_MAX_LENGTH })
       : '';
+  });
+
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
   });
 
   readonly enrollmentDatesError = computed(() => {
@@ -756,7 +790,7 @@ export class CohortSettingsFormComponent {
   /** Sections that hold at least one field with an error. */
   readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
     const invalid = new Set<CohortSettingsSection>();
-    if (this.displayNameError()) invalid.add('general');
+    if (this.displayNameError() || this.tagsError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (
       this.enrollmentDatesError() ||

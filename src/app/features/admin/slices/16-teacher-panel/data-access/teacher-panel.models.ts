@@ -1,3 +1,4 @@
+import { formatPlatformNumber } from '../../../../../core/format';
 import type { I18nPort } from '../../../../../core/i18n';
 import { translatedOr } from '../../../data-access/risk-labels';
 import { UserLookup } from '../../../data-access/user-lookup.service';
@@ -39,6 +40,8 @@ export interface StudentIdentity {
   /** Null when users-service does not show the email of that account to the caller. */
   email: string | null;
   legajo: string | null;
+  /** Photo of the account, when users-service has one. */
+  avatarUrl?: string;
 }
 
 /**
@@ -56,6 +59,7 @@ export function toIdentityMap(
       name: `${user.firstNames} ${user.lastNames}`.trim(),
       email: user.email,
       legajo: user.legajo ?? null,
+      ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
     });
   }
   return identities;
@@ -269,9 +273,7 @@ export function approvalRateLabel(rate: number | null, i18n?: I18nPort): string 
   if (rate === null) {
     return translatedOr(i18n, 'admin.teacherPanel.noData', NO_DATA_LABEL);
   }
-  return `${new Intl.NumberFormat(i18n?.locale() ?? 'es-AR', {
-    maximumFractionDigits: 2,
-  }).format(rate)} %`;
+  return `${formatPlatformNumber(rate, '1.0-2', i18n?.locale())} %`;
 }
 
 /**

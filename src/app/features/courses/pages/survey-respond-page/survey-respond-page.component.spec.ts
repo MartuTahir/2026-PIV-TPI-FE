@@ -247,6 +247,36 @@ describe('SurveyRespondPageComponent', () => {
     });
     expect(mockToast.success).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    expect(component.canLeave()).toBe(true);
+  });
+
+  describe('leaving with answers not sent', () => {
+    it('lets the student leave a survey without answers at once', () => {
+      expect(component.canLeave()).toBe(true);
+      expect(component.leaving()).toBe(false);
+    });
+
+    it('asks first, and staying keeps the answers', async () => {
+      component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+
+      const answer = component.canLeave();
+      expect(component.leaving()).toBe(true);
+
+      component.answerLeave(false);
+
+      await expect(answer).resolves.toBe(false);
+      expect(component.leaving()).toBe(false);
+      expect(component.answers()['q-1']?.selectedOption).toBe('EXCELENTE');
+    });
+
+    it('leaves once the student confirms', async () => {
+      component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+
+      const answer = component.canLeave();
+      component.answerLeave(true);
+
+      await expect(answer).resolves.toBe(true);
+    });
   });
 
   it('displays error callout when form fails to load', () => {

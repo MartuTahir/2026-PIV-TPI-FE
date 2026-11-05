@@ -24,7 +24,7 @@ import {
   SearchableSelectOption,
 } from '../../../../shared/ui/searchable-select/searchable-select.component';
 
-/** Value of the "whole platform" option: no course at all. */
+/** Value of the "all courses" option: no course at all. */
 export const ALL_COURSES = '';
 
 /** A course the picker offers, with what it needs to be named and told apart from another. */
@@ -44,7 +44,7 @@ interface PickerCourse {
  * The courses come from the course catalog. `restrictTo` narrows them to the ones a screen has data
  * for, and `extraIds` adds courses the screen knows that the catalog does not list (they are named
  * by the page's `CourseLookupService` when it has one, and offered as "unnamed course" otherwise).
- * With `allowAll` a first option stands for the whole platform and has an empty value.
+ * With `allowAll` a first option stands for all courses and has an empty value.
  *
  * Two courses with the same name are told apart by their status and dates; a course without dates
  * (one the catalog does not list) by its place among them, "(2)", never by an id.
@@ -56,6 +56,7 @@ interface PickerCourse {
   template: `
     <app-searchable-select
       [label]="label()"
+      [labelHidden]="labelHidden()"
       [placeholder]="texts().placeholder"
       [noResultsLabel]="texts().noResults"
       [options]="options()"
@@ -81,16 +82,18 @@ export class CoursePickerComponent {
 
   /** Visible name of the field. */
   readonly label = input.required<string>();
+  /** Hides the name visually (the screen head already says what the picker is); it still names the control. */
+  readonly labelHidden = input(false);
   /** Id of the course picked; empty for none (or for the whole platform with `allowAll`). */
   readonly value = input('');
-  /** Offers "whole platform" first, for a field where no course is a valid answer. */
+  /** Offers "all courses" first, for a field where no course is a valid answer. */
   readonly allowAll = input(false);
   /**
    * Keeps the field searchable while the course catalog is still loading, instead of reading as
    * "no courses yet"; once the catalog answers with no course, the field says so.
    */
   readonly allowEmptyOptions = input(false);
-  /** Text of that option; the whole platform when empty. */
+  /** Text of that option; all courses when empty. */
   readonly allLabel = input('');
   /** Ids to offer instead of every course of the catalog. */
   readonly restrictTo = input<readonly string[] | null>(null);
@@ -107,7 +110,7 @@ export class CoursePickerComponent {
   readonly disabled = input(false);
   readonly disabledHint = input('');
 
-  /** Emits the id of the course the user picks, or an empty value for the whole platform. */
+  /** Emits the id of the course the user picks, or an empty value for all courses. */
   readonly valueChange = output<string>();
 
   /** Moves focus to the input of the picker, e.g. to point at a missing required choice. */
@@ -194,7 +197,7 @@ export class CoursePickerComponent {
       ? [
           {
             value: ALL_COURSES,
-            label: this.allLabel() || this.i18n.t('admin.courseCatalog.allPlatform'),
+            label: this.allLabel() || this.i18n.t('admin.courseCatalog.allCourses'),
           },
           ...special,
           ...options,

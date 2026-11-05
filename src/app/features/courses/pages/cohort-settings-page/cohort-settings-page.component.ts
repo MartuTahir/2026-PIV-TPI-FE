@@ -12,13 +12,10 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   type GenericMenuItem,
-  GenericModal,
-  GenericSpinner,
   GenericStatusIcon,
   GenericStatusTone,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
@@ -49,6 +46,7 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { cloneSelectedCourseQuestions } from '../../data-access/course-question-clone.orchestrator';
 import { SectionsService } from '../../data-access/sections.service';
 import {
   cloneCourseRoadmap,
@@ -73,6 +71,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -154,7 +153,6 @@ function deleteCohortErrorKey(status: number): string {
     CohortArchiveCardComponent,
     CohortGitIntegrationComponent,
     CourseCohortFormModalComponent,
-    OverlayFocusDirective,
     RouterLink,
     CohortSettingsFormComponent,
     GenericBadge,
@@ -164,8 +162,6 @@ function deleteCohortErrorKey(status: number): string {
     GenericConfirmModal,
     GenericDropdown,
     CourseTabHeaderComponent,
-    GenericModal,
-    GenericSpinner,
     GenericStatusIcon,
     TPipe,
   ],
@@ -206,12 +202,6 @@ function deleteCohortErrorKey(status: number): string {
           <p class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</p>
         }
       </app-course-tab-header>
-
-      @if (readOnlyReason()) {
-        <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
-          <p>{{ readOnlyReason() }}</p>
-        </generic-callout>
-      }
 
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
@@ -301,13 +291,23 @@ function deleteCohortErrorKey(status: number): string {
         </app-cohort-settings-form>
       }
 
-      <generic-modal
+      <!-- Waits for the server: it stays open, and cannot be cancelled, until the activation
+           answers; the page closes it then. -->
+      <generic-confirm-modal
+        class="activation-confirmation"
         [(open)]="isConfirmationOpen"
         [title]="'courses.settings.activateModalTitle' | t"
-        [subtitle]="'courses.settings.activateModalSubtitle' | t"
-        size="md"
-        [dismissable]="!isActivating()"
-        [closeLabel]="'courses.archive.closeConfirmation' | t"
+        [message]="'courses.settings.activateModalSubtitle' | t"
+        [confirmLabel]="
+          (isActivating() ? 'courses.settings.activating' : 'courses.settings.confirmActivation')
+            | t
+        "
+        [cancelLabel]="'courses.common.cancel' | t"
+        [closeOnConfirm]="false"
+        [confirmDisabled]="confirmActivationDisabled()"
+        [cancelDisabled]="isActivating()"
+        (confirmed)="activateCohort()"
+        (cancelled)="closeConfirmation()"
       >
         <p class="activation-copy">
           {{
@@ -370,27 +370,7 @@ function deleteCohortErrorKey(status: number): string {
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
-
-        <div footer class="modal-actions">
-          <generic-button variant="ghost" [disabled]="isActivating()" (click)="closeConfirmation()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="success"
-            [disabled]="confirmActivationDisabled()"
-            (click)="activateCohort()"
-          >
-            @if (isActivating()) {
-              <span class="loading-label">
-                <generic-spinner size="sm" [label]="'courses.settings.activatingAria' | t" />
-                {{ 'courses.settings.activating' | t }}
-              </span>
-            } @else {
-              {{ 'courses.settings.confirmActivation' | t }}
-            }
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
 
       <!-- Modal de Confirmación para Dar de Baja Curso -->
       <generic-confirm-modal
@@ -430,6 +410,9 @@ function deleteCohortErrorKey(status: number): string {
           [cloneOriginCohort]="cohortAsItem()"
           [originRoadmap]="cloneOriginRoadmap()"
           [originMaterials]="cloneOriginContents.value() ?? []"
+          [originQuestions]="cloneOriginQuestions.value() ?? []"
+          [originQuestionsLoading]="cloneOriginQuestions.isLoading()"
+          [originQuestionsError]="cloneOriginQuestionError()"
           [originRoadmapLoading]="cloneOriginRoadmapLoading() || cloneOriginContents.isLoading()"
           [originRoadmapError]="cloneOriginRoadmapError() || cloneOriginContentError()"
           [submitting]="isCloning()"
@@ -455,6 +438,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
+  private readonly questionBank = inject(TheoryBankService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -550,6 +534,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly cloneOriginContentError = computed(() =>
     this.cloneOriginContents.error() ? this.i18n.t('courses.cohortForm.cloneContentError') : '',
   );
+  readonly cloneOriginQuestions = rxResource({
+    params: () => (this.isCloneModalOpen() ? this.cohort()?.id : undefined),
+    stream: ({ params: cohortId }) => this.questionBank.fetchAll({ cohortId }),
+  });
+  readonly cloneOriginQuestionError = computed(() =>
+    this.cloneOriginQuestions.error() ? this.i18n.t('courses.cohortForm.cloneQuestionsError') : '',
+  );
   readonly isCloning = signal(false);
   readonly cloneError = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
@@ -612,9 +603,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (status === 'ARCHIVED') return 'courses.settings.status.ARCHIVED';
     return 'courses.settings.status.DRAFT';
   });
-  readonly statusTone = computed<'gold' | 'green' | 'neutral'>(() => {
+  readonly statusTone = computed<'gold' | 'success' | 'neutral'>(() => {
     const status = this.cohort()?.status;
-    if (status === 'ACTIVE') return 'green';
+    if (status === 'ACTIVE') return 'success';
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });
@@ -857,6 +848,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }
 
   retryCloneOriginLoad(): void {
+    this.cloneOriginQuestions.reload();
     this.reloadCloneOptions();
     this.cloneOriginContents.reload();
     const originId = this.cohort()?.id;
@@ -911,6 +903,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }): void {
     this.isCloning.set(true);
     this.cloneError.set('');
+    let questionCloneFailed = false;
     const payload = event.selection
       ? {
           ...event.payload,
@@ -971,6 +964,30 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
                     ),
                   );
                 }),
+                switchMap(clonedCohort =>
+                  !event.selection?.questionIds.length
+                    ? of(clonedCohort)
+                    : this.questionBank.fetchAll({ cohortId: event.originCohortId }).pipe(
+                        switchMap(questions =>
+                          cloneSelectedCourseQuestions(
+                            this.questionBank,
+                            questions,
+                            new Set(event.selection?.questionIds ?? []),
+                            clonedCohort.id,
+                          ),
+                        ),
+                        map(copied => {
+                          if (copied !== new Set(event.selection?.questionIds ?? []).size) {
+                            questionCloneFailed = true;
+                          }
+                          return clonedCohort;
+                        }),
+                        catchError(() => {
+                          questionCloneFailed = true;
+                          return of(clonedCohort);
+                        }),
+                      ),
+                ),
               );
             }),
           ),
@@ -981,10 +998,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         next: cloned => {
           this.isCloneModalOpen.set(false);
           // A toast, because the page is left right away: a callout here would never be seen.
-          this.toast.success(
-            this.i18n.t('courses.settings.clonedTitle'),
-            this.i18n.t('courses.settings.clonedBody'),
-          );
+          if (questionCloneFailed) {
+            this.toast.warning(this.i18n.t('courses.cohortForm.cloneQuestionsFailed'));
+          } else {
+            this.toast.success(
+              this.i18n.t('courses.settings.clonedTitle'),
+              this.i18n.t('courses.settings.clonedBody'),
+            );
+          }
           this.cohortList.reload();
           this.leaveAllowed = true;
           void this.router.navigate(['/courses', cloned.id, 'general']);

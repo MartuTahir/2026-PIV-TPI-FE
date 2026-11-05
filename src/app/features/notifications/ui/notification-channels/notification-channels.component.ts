@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -55,7 +55,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     GenericSwitch,
     NotificationGuideDrawerComponent,
     NotificationMuteComponent,
@@ -85,7 +85,10 @@ export class NotificationChannelsComponent {
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
 
-  /** The six personal categories, always in the same order. */
+  /**
+   * The seven personal categories, always in the same order. On the web, Mensajes goes to the chat
+   * button instead of the bell, so its row has no bell mute switch.
+   */
   readonly categories = computed<readonly NotificationCategory[]>(
     () => ALL_NOTIFICATION_CATEGORIES,
   );
@@ -118,10 +121,11 @@ export class NotificationChannelsComponent {
     this.i18n.t('notifications.personalPreferences.telegram.unlinkConfirmMessage'),
   );
 
+  /** The sound preferences could not be read: the switch would show defaults as if they were saved. */
+  readonly webPreferencesFailed = signal(false);
+
   constructor() {
-    this.webPreferencesService.loadPreferences().subscribe({
-      error: () => undefined,
-    });
+    this.loadWebPreferences();
     effect(() => {
       const data = this.preferences();
       if (!data) return;
@@ -137,6 +141,14 @@ export class NotificationChannelsComponent {
       };
       window.addEventListener('beforeunload', handler);
       onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+  }
+
+  /** Reads the sound preferences; a failure is told on the card instead of showing the defaults. */
+  loadWebPreferences(): void {
+    this.webPreferencesFailed.set(false);
+    this.webPreferencesService.loadPreferences().subscribe({
+      error: () => this.webPreferencesFailed.set(true),
     });
   }
 

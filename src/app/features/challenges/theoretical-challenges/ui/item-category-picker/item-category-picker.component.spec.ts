@@ -1,23 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ItemCategory } from '../../data-access/item-category.models';
+import { CategoryChecklistComponent } from '../category-checklist/category-checklist.component';
 import { ItemCategoryPickerComponent } from './item-category-picker.component';
 
-/** A professor with many categories: the four first ones are the most used. */
-const many = (): ItemCategory[] => [
-  { id: 1, name: 'Angular – signals', itemCount: 9 },
-  { id: 2, name: 'POO', itemCount: 7 },
-  { id: 3, name: 'HTTP y REST', itemCount: 5 },
-  { id: 4, name: 'Testing', itemCount: 3 },
-  ...Array.from({ length: 16 }, (_, index) => ({
-    id: 10 + index,
-    name: `${index % 2 === 0 ? 'Java' : 'Lógica'} – tema ${index}`,
-    itemCount: 0,
-  })),
-];
+const java: ItemCategory = { id: 1, name: 'Java', itemCount: 3, parentId: null };
+const sql: ItemCategory = { id: 2, name: 'SQL', itemCount: 1, parentId: null };
+const javaTheory: ItemCategory = { id: 3, name: 'Teoría', itemCount: 2, parentId: 1 };
+const sqlTheory: ItemCategory = { id: 4, name: 'Teoría', itemCount: 1, parentId: 2 };
 
 describe('ItemCategoryPickerComponent', () => {
   let fixture: ComponentFixture<ItemCategoryPickerComponent>;
@@ -36,101 +30,103 @@ describe('ItemCategoryPickerComponent', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
-  const chips = (host: HTMLElement): string[] =>
-    Array.from(host.querySelectorAll('generic-filter-chips button'), chip =>
-      (chip.textContent ?? '').trim(),
-    );
+  const dropdowns = (): CategoryChecklistComponent[] =>
+    fixture.debugElement
+      .queryAll(By.directive(CategoryChecklistComponent))
+      .map(node => node.componentInstance as CategoryChecklistComponent);
 
-  const hint = (host: HTMLElement): string =>
-    (host.querySelector('.picker-hint')?.textContent ?? '').trim();
+  const labelsOf = (dropdown: CategoryChecklistComponent): string[] =>
+    dropdown.options().map(option => option.label);
 
-  const search = (host: HTMLElement, text: string): void => {
-    const input = host.querySelector<HTMLInputElement>('generic-search-field input')!;
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
+  const toggle = (dropdown: CategoryChecklistComponent, id: number, checked: boolean): void => {
+    dropdown.toggled.emit({ id, checked });
     fixture.detectChanges();
   };
 
-  it('shows every category, with no search, when they are few', () => {
-    const host = render(many().slice(0, 4));
+  it('offers the first-level categories in one dropdown and no subcategory dropdown yet', () => {
+    render([sql, javaTheory, java]);
 
-    expect(host.querySelector('generic-search-field')).toBeNull();
-    expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
+    expect(dropdowns()).toHaveLength(1);
+    expect(labelsOf(dropdowns()[0])).toEqual(['Java', 'SQL']);
   });
 
-  it('pages the categories with arrows when they do not fit in one row, with no search', () => {
-    const host = render(many().slice(0, 10));
-    const arrow = (label: string): HTMLButtonElement =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button')).find(
-        button => button.getAttribute('aria-label') === label,
-      )!;
+  it('can leave the question without a category', () => {
+    render([java, sql]);
 
-    expect(host.querySelector('generic-search-field')).toBeNull();
-    expect(chips(host)).toHaveLength(4);
-    expect(host.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('1');
-    expect(arrow('Categorías anteriores').disabled).toBe(true);
-
-    arrow('Más categorías').click();
-    fixture.detectChanges();
-
-    expect(host.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('2');
-    expect(chips(host)).not.toContain('Angular – signals');
+    expect(fixture.componentInstance.selected()).toEqual([]);
+    expect(dropdowns()[0].placeholder()).toBe('Sin categoría');
   });
 
-  it('shows no arrows when every category fits in one page', () => {
-    const host = render(many().slice(0, 4));
+  it('checks several categories, as many as the question holds', () => {
+    render([java, sql]);
 
-    expect(host.querySelector('generic-pagination')).toBeNull();
+    toggle(dropdowns()[0], 1, true);
+    toggle(dropdowns()[0], 2, true);
+
+    expect(fixture.componentInstance.selected()).toEqual([1, 2]);
   });
 
-  it('offers the most used ones while the search is empty, with nothing else to read', () => {
-    const host = render([...many()].reverse());
+  it('shows the subcategories of the category chosen in a second dropdown', () => {
+    render([java, sql, javaTheory, sqlTheory]);
 
-    expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
-    expect(hint(host)).toBe('');
+    toggle(dropdowns()[0], 1, true);
+
+    expect(dropdowns()).toHaveLength(2);
+    expect(labelsOf(dropdowns()[1])).toEqual(['Teoría']);
+    toggle(dropdowns()[1], 3, true);
+    expect(fixture.componentInstance.selected()).toEqual([1, 3]);
   });
 
-  it('explains the categories in the help beside the heading, not inside it', () => {
-    const host = render(many());
-    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+  it('names the parent of each subcategory when several categories are chosen', () => {
+    render([java, sql, javaTheory, sqlTheory], [1, 2]);
 
-    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Categorías');
-    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+    expect(labelsOf(dropdowns()[1])).toEqual(['Java › Teoría', 'SQL › Teoría']);
   });
 
-  it('keeps the chosen ones first and offers the other matches in a panel', () => {
-    const host = render(many(), [2]);
+  it('offers no subcategory dropdown for a category without subcategories', () => {
+    render([java, sql, javaTheory], [2]);
 
-    search(host, 'logica');
-
-    expect(chips(host)).toEqual([
-      'POO',
-      'Lógica – tema 1',
-      'Lógica – tema 3',
-      'Lógica – tema 5',
-      'Lógica – tema 7',
-    ]);
-    // The matches past the four in sight are one tap away, in the «+4 para elegir» panel.
-    expect(host.querySelector('.more-chip')?.textContent?.trim()).toBe('+4 para elegir');
-    expect(hint(host)).toBe('');
+    expect(dropdowns()).toHaveLength(1);
   });
 
-  it('says nothing when every match is in sight, and says when nothing matches', () => {
-    const host = render(many());
+  it('takes the subcategories out with their category', () => {
+    render([java, sql, javaTheory], [1, 3, 2]);
 
-    search(host, 'tema 15');
-    expect(hint(host)).toBe('');
+    toggle(dropdowns()[0], 1, false);
 
-    search(host, 'redes');
-    expect(hint(host)).toBe('Sin resultados para «redes»');
+    expect(fixture.componentInstance.selected()).toEqual([2]);
+    expect(dropdowns()).toHaveLength(1);
   });
 
-  it('does not say nothing matches when the match is already chosen', () => {
-    const host = render(many(), [4]);
+  it('keeps in sight a subcategory chosen whose category is not, so it can be taken out', () => {
+    render([java, javaTheory], [3]);
 
-    search(host, 'testing');
+    expect(dropdowns()).toHaveLength(2);
+    expect(labelsOf(dropdowns()[1])).toEqual(['Teoría']);
+    toggle(dropdowns()[1], 3, false);
+    expect(fixture.componentInstance.selected()).toEqual([]);
+  });
 
-    expect(chips(host)).toEqual(['Testing']);
-    expect(hint(host)).toBe('');
+  it('says how many are chosen and disables the rest at the most a question can hold', () => {
+    const many: ItemCategory[] = Array.from({ length: 22 }, (_, index) => ({
+      id: 100 + index,
+      name: `Tema ${index}`,
+      itemCount: 0,
+      parentId: null,
+    }));
+    const host = render(
+      many,
+      many.slice(0, 20).map(category => category.id),
+    );
+
+    expect(host.querySelector('.picker-count')?.textContent).toContain('20 de 20');
+    expect(dropdowns()[0].full()).toBe(true);
+  });
+
+  it('says there are no categories to choose from', () => {
+    const host = render([]);
+
+    expect(dropdowns()).toHaveLength(0);
+    expect(host.querySelector('.picker-empty')).not.toBeNull();
   });
 });

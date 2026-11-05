@@ -929,13 +929,13 @@ export class TheoryItemFormComponent {
   /**
    * Whether the question already carries what the student reads or the corrector's texts, as one
    * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
-   * a question made by hand does not, its statement is the whole prompt.
+   * a question made by hand does not, its statement is the whole prompt. The model answer is not
+   * one of them: it has its own field, always visible.
    */
   readonly hasCorrectorData = computed(() => {
     const seed = this.seed();
     return (
       seed.openInstructions.trim() !== '' ||
-      seed.openRubric.trim() !== '' ||
       seed.openGradingInstructions.trim() !== '' ||
       seed.openCriteria.length > 0
     );
@@ -1203,7 +1203,7 @@ export class TheoryItemFormComponent {
       case 'NUMERIC': {
         const rawExpected = this.numExpectedValue().trim();
         const rawTolerance = this.numTolerance().trim();
-        if (rawExpected === '' || isNaN(Number(rawExpected))) {
+        if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
           found.push(i18n.t('theoryForm.problem.numExpected'));
         }
         if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
@@ -1833,9 +1833,31 @@ export class TheoryItemFormComponent {
       case 'CALCULATED_SIMPLE':
       case 'CALCULATED_MULTIPLE_CHOICE':
         return this.calculatedProblems().join(' ') || null;
+      case 'NUMERIC':
+        return this.numericProblems().join(' ') || null;
       default:
         return null;
     }
+  }
+
+  /**
+   * What a numeric question needs before it is sent: without it `buildRequest` would send an empty
+   * expected value as 0. An empty tolerance is allowed and goes as 0.
+   * @returns the messages to show, empty when the question can be sent
+   */
+  private numericProblems(): string[] {
+    const found: string[] = [];
+    const rawExpected = this.numExpectedValue().trim();
+    const rawTolerance = this.numTolerance().trim();
+    if (rawExpected === '' || !Number.isFinite(Number(rawExpected))) {
+      found.push(this.i18n.t('theoryForm.problem.numExpected'));
+    }
+    if (rawTolerance !== '' && !Number.isFinite(Number(rawTolerance))) {
+      found.push(this.i18n.t('theoryForm.problem.numToleranceInvalid'));
+    } else if (Number(rawTolerance) < 0) {
+      found.push(this.i18n.t('theoryForm.problem.numToleranceNegative'));
+    }
+    return found;
   }
 
   /**

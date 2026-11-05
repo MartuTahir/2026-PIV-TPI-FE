@@ -1,15 +1,17 @@
 /**
- * Official 5 categories for the notification preferences center (HU2/29).
+ * Official 6 categories for the notification preferences center (HU2/29). Community notices
+ * (`COMMUNITY`) follow `COMUNIDAD`, not `SISTEMA` (issue #379).
  */
 export type NotificationPreferenceCategoryCode =
-  'MENSAJES' | 'DESAFIOS' | 'NOTAS' | 'SUBASTAS' | 'SISTEMA';
+  'MENSAJES' | 'DESAFIOS' | 'NOTAS' | 'SUBASTAS' | 'COMUNIDAD' | 'SISTEMA';
 
-/** Ordered list of the 5 official categories. */
+/** Ordered list of the 6 official categories. */
 export const OFFICIAL_PREFERENCE_CATEGORIES: readonly NotificationPreferenceCategoryCode[] = [
   'MENSAJES',
   'DESAFIOS',
   'NOTAS',
   'SUBASTAS',
+  'COMUNIDAD',
   'SISTEMA',
 ] as const;
 

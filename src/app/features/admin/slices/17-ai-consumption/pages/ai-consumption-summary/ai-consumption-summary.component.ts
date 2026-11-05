@@ -16,12 +16,15 @@ import { toConsumptionProblem } from '../../data-access/consumption-error';
 import {
   MonthKey,
   filtersForMonth,
-  formatMonth,
+  formatMonthName,
+  monthForYear,
   monthKeyOf,
   monthKeysOffered,
+  yearsOf,
 } from '../../data-access/summary-month';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CeilingUsageComponent } from '../../ui/ceiling-usage/ceiling-usage.component';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { FundsBalanceComponent } from '../../ui/funds-balance/funds-balance.component';
 import { DomainCostRankingComponent } from '../../ui/domain-cost-ranking/domain-cost-ranking.component';
@@ -49,6 +52,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   standalone: true,
   imports: [
     CeilingUsageComponent,
+    ConsumptionPageHeadComponent,
     ConsumptionStateComponent,
     DomainCostRankingComponent,
     FundsBalanceComponent,
@@ -62,28 +66,30 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   ],
   template: `
     <section class="summary" [attr.aria-busy]="summary.isLoading()">
-      <header>
-        <div class="head-row">
-          <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-          <div class="title-row">
-            <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
-            <app-help-hint [topic]="help.monthSummary" />
-          </div>
-          <fieldset class="filters">
-            <legend class="tpi-sr-only">
-              {{ 'admin.aiConsumption.summary.filters.label' | t }}
-            </legend>
-            <span class="filter-label" aria-hidden="true">
-              {{ 'admin.aiConsumption.summary.filters.month' | t }}
-            </span>
-            <generic-select
-              [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
-              [options]="monthOptions()"
-              [(value)]="selectedMonth"
-            />
-          </fieldset>
-        </div>
-      </header>
+      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+      <app-consumption-page-head>
+        <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.monthSummary" />
+        <fieldset filters class="filters">
+          <legend class="tpi-sr-only">
+            {{ 'admin.aiConsumption.summary.filters.label' | t }}
+          </legend>
+          <generic-select
+            class="year"
+            [ariaLabel]="'admin.aiConsumption.summary.filters.year' | t"
+            [options]="yearOptions"
+            [value]="selectedYear()"
+            (valueChange)="selectYear($event)"
+          />
+          <generic-select
+            class="month"
+            [ariaLabel]="'admin.aiConsumption.summary.filters.month' | t"
+            [options]="monthOptions()"
+            [value]="selectedMonthNumber()"
+            (valueChange)="selectMonthNumber($event)"
+          />
+        </fieldset>
+      </app-consumption-page-head>
 
       <app-consumption-state
         [loading]="summary.isLoading()"
@@ -164,13 +170,37 @@ export class AiConsumptionSummaryComponent {
     this.domains.reload();
   }
 
-  /** The months the admin can pick, in the language of the user. */
+  /** Every month the screen can show, newest first; the two selects slice it by year and month. */
+  private readonly offered = monthKeysOffered(this.now);
+
+  /** The year of the month on display, and its month number (`01`..`12`). */
+  protected readonly selectedYear = computed(() => this.selectedMonth().slice(0, 4));
+  protected readonly selectedMonthNumber = computed(() => this.selectedMonth().slice(5));
+
+  /** The years the screen can show; the current one is the default. */
+  protected readonly yearOptions = yearsOf(this.offered).map<GenericSelectOption>(year => ({
+    value: year,
+    label: year,
+  }));
+
+  /** The months of the picked year, by name only: the year already says which one. */
   protected readonly monthOptions = computed<GenericSelectOption[]>(() =>
-    monthKeysOffered(this.now).map(month => ({
-      value: month,
-      label: formatMonth(month, this.i18n.locale()),
-    })),
+    this.offered
+      .filter(month => month.startsWith(`${this.selectedYear()}-`))
+      .map(month => ({
+        value: month.slice(5),
+        label: formatMonthName(month, this.i18n.locale()),
+      })),
   );
+
+  /** A new year keeps the month number when that year offers it, otherwise lands on its newest month. */
+  protected selectYear(year: string): void {
+    this.selectedMonth.set(monthForYear(year, this.selectedMonth(), this.offered));
+  }
+
+  protected selectMonthNumber(number: string): void {
+    this.selectedMonth.set(`${this.selectedYear()}-${number}`);
+  }
 
   /** The failure of the last request, or null. `error()` is safe to read in any state. */
   protected readonly problem = computed(() => {

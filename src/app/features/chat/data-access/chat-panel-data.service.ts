@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { skipErrorToast } from '../../../core/http';
+import { errorStatus, skipErrorToast } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -113,6 +113,7 @@ export class ChatPanelDataService {
   private readonly i18n = inject(I18nPort);
 
   private readonly statusState = signal<ChatPanelDataStatus>('idle');
+  private readonly failedCoursesState = signal<ReadonlySet<string>>(new Set());
   private readonly coursesBase = signal<readonly CourseIdentity[]>([]);
   private readonly groupChannelsState = signal<ReadonlyMap<string, CourseChannel>>(new Map());
   private readonly unreadState = signal<ReadonlyMap<string, number>>(new Map());
@@ -156,6 +157,9 @@ export class ChatPanelDataService {
 
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
+  /** Courses whose people or group room could not be read, so the lists may lack them. */
+  readonly failedCourses = this.failedCoursesState.asReadonly();
+  readonly coursesIncomplete = computed(() => this.failedCoursesState().size > 0);
   /** Every conversation the caller belongs to. */
   readonly conversations = computed<readonly Conversation[]>(() =>
     this.chat.conversations.hasValue() ? (this.chat.conversations.value() ?? []) : [],
@@ -279,6 +283,7 @@ export class ChatPanelDataService {
     this.unreadState.set(new Map());
     this.coursePhasesState.set(new Map());
     this.courseRostersState.set(new Map());
+    this.failedCoursesState.set(new Set());
     this.offersState.set(new Map());
     this.offersPendingState.set(new Set());
     this.staffState.set([]);
@@ -578,7 +583,8 @@ export class ChatPanelDataService {
    * `GET /api/notifications/chat/directory?scope=all` (tpi-notifications, paginates up
    * to 50 per request, cached server-side with Redis).
    *
-   * Only PROFESSOR needs to load this on init: professors see admins to contact them.
+   * Only PROFESSOR loads this on init, to name and offer other professors. Admins have no chat,
+   * so they are left out of the staff a professor may contact.
    * ADMINs do not use this method — their directory search is driven by
    * AdminSupportService reactively when they type a query.
    * A forbidden or failed call stays empty silently, without the global toast.
@@ -597,7 +603,7 @@ export class ChatPanelDataService {
       .subscribe(page => {
         const people = (page.content ?? []).flatMap(person => {
           const staffRole = chatRole(person.role);
-          if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
+          if (staffRole !== 'PROFESSOR') return [];
           const name =
             person.fullName?.trim() ??
             `${person.firstNames ?? ''} ${person.lastNames ?? ''}`.trim();
@@ -664,7 +670,10 @@ export class ChatPanelDataService {
         { context: skipErrorToast() },
       )
       .pipe(
-        catchError(() => of<CohortParticipantPageResponse>({ content: [] })),
+        catchError((error: unknown) => {
+          this.noteFailure(cohortId, error);
+          return of<CohortParticipantPageResponse>({ content: [] });
+        }),
         tap(page => this.rememberRoster(cohortId, page.content ?? [])),
       );
   }
@@ -696,10 +705,22 @@ export class ChatPanelDataService {
     });
   }
 
+  /**
+   * Remembers a course whose read failed for a reason that may pass. A refusal or a missing room is
+   * expected (a role may not list a roster, a course may have no room), so it is not a failure.
+   */
+  private noteFailure(cohortId: string, error: unknown): void {
+    if ([401, 403, 404].includes(errorStatus(error))) return;
+    this.failedCoursesState.update(current => new Set(current).add(cohortId));
+  }
+
   /** The group channel of one course, tolerating a failing request. */
   private channel$(cohortId: string): Observable<CourseChannel | null> {
     return this.chat.fetchCourseChannel(cohortId).pipe(
-      catchError(() => of<CourseChannel | null>(null)),
+      catchError((error: unknown) => {
+        this.noteFailure(cohortId, error);
+        return of<CourseChannel | null>(null);
+      }),
       tap(channel => {
         if (channel?.id) {
           this.groupChannelsState.update(current => new Map(current).set(cohortId, channel));

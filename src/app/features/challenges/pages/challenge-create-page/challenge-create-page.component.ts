@@ -64,7 +64,6 @@ import {
   CHALLENGE_ITEM_EFFECTS,
   changedSettings,
   resolveChallengeSettings,
-  withXp,
 } from '../../types/challenge-settings';
 import {
   Challenge,
@@ -95,6 +94,7 @@ import {
   type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../utils/challenge-authoring-destination.util';
+import { readChallengeFromState } from '../../utils/challenge-navigation.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -206,6 +206,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     () => this.activeChallengeId(),
     inlineErrors(),
   );
+  /**
+   * The practical-challenge service only knows workspace challenges. A theoretical challenge lives
+   * in the Engine alone, so asking Practical for its detail or its grading plan answers 404.
+   */
+  private readonly isPracticalEdit = computed(
+    () => this.isEditing() && this.catalogResource.value()?.type === 'PRACTICAL',
+  );
   readonly versionsResource = this.challengesService.getChallengeVersionsResource(
     () => this.activeChallengeId(),
     inlineErrors(),
@@ -298,15 +305,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly fromNode = computed(() => returnsToNode(this.authoringContext()));
   readonly courseCohortId = computed(() => this.authoringContext().courseCohortId ?? null);
   /**
-   * Course of a challenge being edited when the URL carries none: the practical-challenge service
-   * knows it. Without it an edit could not tell whether the course allows AI, and a challenge
-   * created without AI could never get it later.
+   * Course of a practical challenge being edited when the URL carries none: the practical-challenge
+   * service knows it. Without it an edit could not tell whether the course allows AI, and a
+   * challenge created without AI could never get it later. A theoretical challenge is never asked
+   * for here: Practical does not own it.
    */
   private readonly editedPracticalChallenge = inject(HttpGenericService).resource<
     Record<string, unknown>
   >(() => {
     const id = this.activeChallengeId();
-    if (!id) return undefined;
+    if (!id || !this.isPracticalEdit()) return undefined;
     return {
       url: challengeEndpoint(id),
       context: skipErrorToast(),
@@ -352,26 +360,34 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
 
   readonly aiEvaluator = this.form.aiEvaluator;
-  readonly evaluatorAvailable = this.form.evaluatorAvailable;
-  readonly evaluatorReason = this.form.evaluatorReason;
 
   private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
-  /** The saved plan of a challenge being edited: its AI criteria say whether the Evaluator is in use. */
+  /** The saved plan of a practical challenge being edited: its AI criteria say whether the Evaluator is in use. */
   private readonly savedPlan = inject(GradingPlanService).state(() =>
-    this.gradingPlanEnabled && this.isEditing() ? this.activeChallengeId() : undefined,
+    this.gradingPlanEnabled && this.isPracticalEdit() ? this.activeChallengeId() : undefined,
   );
-  private evaluatorSeeded = false;
+  private readonly evaluatorSeededFor = signal<string | undefined>(undefined);
+  private readonly evaluatorPlanUnknown = computed(
+    () =>
+      this.gradingPlanEnabled &&
+      this.isPracticalEdit() &&
+      this.evaluatorSeededFor() !== this.activeChallengeId(),
+  );
+  readonly evaluatorAvailable = computed(
+    () => this.form.evaluatorAvailable() && !this.evaluatorPlanUnknown(),
+  );
+  readonly evaluatorReason = computed(() => {
+    const reason = this.form.evaluatorReason();
+    if (reason || !this.evaluatorPlanUnknown()) return reason;
+    return this.savedPlan.error()
+      ? 'challengeCreate.rules.aiEvaluatorReason.planUnavailable'
+      : 'challengeCreate.rules.aiEvaluatorReason.planLoading';
+  });
 
   retryAiPermission(): void {
     this.aiCohortResource.reload();
   }
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
-
-  protected retryXpParameters(): void {
-    this.authoringParameters.reload();
-  }
   /** Modality the entry URL fixes, only when it carries a platform value. */
   private readonly requestedType = computed<ChallengeType | null>(() => {
     const raw = this.queryParamMap()?.get('type')?.trim();
@@ -465,7 +481,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     evaluatorEnabled: false,
   }));
 
-  readonly settingsContext = this.form.settingsContext;
   readonly pageTitleKey = computed(() =>
     this.isReadOnly()
       ? 'challengeForm.viewTitle'
@@ -685,8 +700,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.selection.replace(this.form.technologiesFor(values.language, values.frontendKind));
     }
     this.settings.update(current => ({
-      ...withXp(current, values.xp),
-      xpSemantics: values.xpSemantics,
+      ...current,
       timeLimitMinutes: values.timeLimitMinutes,
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
@@ -698,7 +712,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           : { allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias) }
         : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
-      coins: values.coins,
     }));
   }
 
@@ -849,12 +862,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
     // Editing starts the Evaluator from the saved plan, once: AI criteria already there mean it is on.
     effect(() => {
-      if (this.evaluatorSeeded || !this.savedPlan.hasValue()) return;
-      this.evaluatorSeeded = true;
+      const id = this.activeChallengeId();
+      if (!id || this.evaluatorSeededFor() === id || !this.savedPlan.hasValue()) return;
       const plan = this.savedPlan.value();
       const version = plan?.candidate ?? plan?.active;
       const usesAi = version?.document.items.some(item => item.source === 'NON_DETERMINISTIC');
-      if (usesAi) untracked(() => this.aiEvaluator.set(true));
+      untracked(() => this.aiEvaluator.set(!!usesAi));
+      this.evaluatorSeededFor.set(id);
     });
 
     // An edit takes the kind of the challenge from the service that owns it: the Evaluator only
@@ -933,14 +947,20 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
 
-    const payload = this.form.createRequest(this.llmAllowedToSend());
-
     const sent = this.form.sentValues();
     const challengeId = this.activeChallengeId();
     if (challengeId) {
       this.saveExistingChallenge(challengeId, sent);
       return;
     }
+
+    const request = this.form.createRequest(this.llmAllowedToSend());
+    // A theoretical challenge belongs to the URL's course in Motor; practical ones keep their own flow.
+    const cohortId = this.courseCohortId();
+    const payload =
+      request.type === 'THEORETICAL' && cohortId
+        ? { ...request, courseCohortId: cohortId }
+        : request;
 
     this.submitting.set(true);
     const destination = this.practicalDestination();
@@ -1125,15 +1145,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const context = this.authoringContext();
     const practical = this.type() === 'PRACTICAL';
     const aiOffered = practical && this.aiPermission() === 'allowed' && !this.aiHidden();
+    const evaluatorKnown = !this.evaluatorPlanUnknown();
     const toContent = this.continueToContent();
     this.continueToContent.set(false);
-    if (practical && (toContent || (aiOffered && this.aiEvaluator()))) {
+    if (practical && (toContent || (aiOffered && evaluatorKnown && this.aiEvaluator()))) {
       const cohortId = this.aiCohortId();
       return this.router.navigate(['/challenges', 'practical', 'edit', id], {
         queryParams: {
           ...context,
           ...(cohortId && !context.courseCohortId ? { courseCohortId: cohortId } : {}),
-          ...(aiOffered ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' } : {}),
+          ...(aiOffered && evaluatorKnown
+            ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' }
+            : {}),
         },
       });
     }
@@ -1317,28 +1340,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.settings.set({ ...CREATE_SETTINGS });
     this.aiEvaluator.set(false);
   }
-}
-
-function readChallengeFromState(
-  state: unknown,
-  challengeId: string | undefined,
-): Challenge | undefined {
-  if (typeof state !== 'object' || state === null || !challengeId) return undefined;
-  const candidate = (state as Record<string, unknown>)['challenge'];
-  if (typeof candidate !== 'object' || candidate === null) return undefined;
-  const challenge = candidate as Record<string, unknown>;
-  if (
-    challenge['id'] !== challengeId ||
-    typeof challenge['title'] !== 'string' ||
-    (challenge['type'] !== 'PRACTICAL' && challenge['type'] !== 'THEORETICAL') ||
-    !['BASIC', 'MEDIUM', 'ADVANCED'].includes(String(challenge['difficulty'])) ||
-    typeof challenge['retries'] !== 'number' ||
-    typeof challenge['approvalThreshold'] !== 'number' ||
-    typeof challenge['currentVersion'] !== 'number'
-  ) {
-    return undefined;
-  }
-  return candidate as Challenge;
 }
 
 function hasOpeningDate(challenge: Challenge | undefined): boolean {

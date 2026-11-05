@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BackendItemMovement } from './accounting-http/backend-accounting.dto';
-import { toItemLedgerEntries } from './item-ledger';
+import { toItemLedgerEntries, withItemOrigins } from './item-ledger';
 
 function movement(overrides: Partial<BackendItemMovement>): BackendItemMovement {
   return {
@@ -24,15 +24,36 @@ describe('toItemLedgerEntries', () => {
     expect(toItemLedgerEntries([movement({})])[0]).toEqual({
       id: 'm-1',
       kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+      type: 'ACQUIRED',
       purchase: true,
       itemName: 'Escudo',
       art: { kind: 'shield', tier: 2 },
       amount: 1,
       unit: 'unit',
+      orderId: 'o-1',
+      transactionRef: 'order:o-1',
       usesLeft: 2,
       maxUses: 2,
       occurredAt: new Date('2026-10-27T10:15:00Z'),
     });
+  });
+
+  it('names an item after the auction, the goal or the chest it came from', () => {
+    const [chest, plain] = withItemOrigins(
+      toItemLedgerEntries([movement({ orderId: 'O-1' }), movement({ id: 'm-2', orderId: 'o-2' })]),
+      new Map([['o-1', 'chest' as const]]),
+    );
+    expect(chest.kindKey).toBe('accounting.itemLedger.kinds.CHEST');
+    expect(plain.kindKey).toBe('accounting.itemLedger.kinds.ACQUIRED');
+  });
+
+  it('joins a charge to the attempt that moved it, and a revocation to its order', () => {
+    const [used, revoked] = toItemLedgerEntries([
+      movement({ movementType: 'RESOLVED', challengeId: 'A-1' }),
+      movement({ movementType: 'REVOKED' }),
+    ]);
+    expect(used.transactionRef).toBe('attempt:a-1');
+    expect(revoked.transactionRef).toBe('undo:o-1');
   });
 
   it.each([

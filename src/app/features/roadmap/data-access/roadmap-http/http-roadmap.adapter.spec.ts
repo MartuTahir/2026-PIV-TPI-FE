@@ -518,13 +518,13 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
-  it('saves rules through PATCH /rules with mode and ids', () => {
+  it('saves rules through PATCH /rules as a one-level tree', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
+    expect(httpService.lastBody).toEqual({ rule: { op: 'OR', operands: [{ elementId: 'n-1' }] } });
   });
 
   it('saves a rule with groups through PATCH /rules with { rule } and reads the tree back', () => {
@@ -1246,7 +1246,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: [] });
+    expect(httpService.lastBody).toEqual({ rule: { op: 'OR', operands: [] } });
     expect(completed).toBe(true);
   });
 

@@ -31,7 +31,7 @@ export function canEditPost(
   if (post.isDeleted || viewer.isReadOnly) return false;
   const isPostAuthor = Boolean(viewer.userId && post.authorUserId === viewer.userId);
   if (isPostAuthor) {
-    return post.status !== 'LOCKED';
+    return post.status !== 'LOCKED' && post.status !== 'HIDDEN';
   }
   if (viewer.isStaff) {
     return true;
@@ -61,7 +61,7 @@ export function canEditAnswer(
   if (answer.isDeleted || viewer.isReadOnly) return false;
   const isAnswerAuthor = Boolean(viewer.userId && answer.authorUserId === viewer.userId);
   if (isAnswerAuthor) {
-    return post?.status !== 'LOCKED';
+    return post?.status !== 'LOCKED' && !answer.isHidden;
   }
   if (viewer.isStaff) {
     return true;

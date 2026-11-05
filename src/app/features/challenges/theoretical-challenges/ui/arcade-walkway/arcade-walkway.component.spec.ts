@@ -3,7 +3,10 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import {
+  AttemptSettlementDetails,
+  AttemptSettlementStep,
+} from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
@@ -3004,6 +3007,14 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
     payload: { multipleAnswers: true, options: ['a', 'b'] },
   }));
 
+  /** What the settlement also tells for the summary card; the walkway does not read it. */
+  const details: AttemptSettlementDetails = {
+    facts: { attemptNumber: 1, submittedAt: null, durationSeconds: null, courseId: null },
+    lifeOutcome: 'unchanged',
+    livesNow: 3,
+    maxLives: 3,
+  };
+
   /** Renders the walkway with the reward and the tour already done, so the rain may show. */
   const renderWithReward = (reward: AttemptSettlementStep): HTMLElement => {
     const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
@@ -3026,6 +3037,7 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       adjusted: false,
       passed: true,
       verdict: 'passed',
+      ...details,
     });
 
     expect(host.querySelector('app-arcade-coin-rain')).not.toBeNull();
@@ -3039,6 +3051,7 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       adjusted: false,
       passed: false,
       verdict: 'failed',
+      ...details,
     });
 
     expect(host.querySelector('app-arcade-coin-rain')).toBeNull();

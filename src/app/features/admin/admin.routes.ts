@@ -104,33 +104,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
-      // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. The test cases of the "Calibración" tab.
-      {
-        path: 'llm/golden-set/cases',
-        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
-        loadComponent: () =>
-          import('./slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component').then(
-            m => m.GoldenSetCasesPageComponent,
-          ),
-      },
-      {
-        path: 'llm/golden-set/cases/:versionId',
-        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
-        loadComponent: () =>
-          import('./slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component').then(
-            m => m.GoldenSetVersionPageComponent,
-          ),
-      },
-      {
-        path: 'llm/golden-set/cases/:versionId/cases/:caseId',
-        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
-            m => m.GoldenSetCasePageComponent,
-          ),
-      },
       // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
       // for the platform. "Lanzar calibración" saves the profile (template and golden set) and the
       // model to calibrate, then starts the run; it replaced the profile and runs screens.
@@ -181,25 +154,6 @@ export const ADMIN_ROUTES: Routes = [
       },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
-      // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
-      // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
-      {
-        path: 'llm/golden-set/rubric-templates',
-        canMatch: [permissionGuard('viewAiRubricTemplates')],
-        loadComponent: () =>
-          import('./slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component').then(
-            m => m.RubricTemplatesPageComponent,
-          ),
-      },
-      {
-        path: 'llm/golden-set/rubric-templates/:id',
-        canMatch: [permissionGuard('viewAiRubricTemplates')],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
-            m => m.RubricTemplateEditorPageComponent,
-          ),
-      },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {

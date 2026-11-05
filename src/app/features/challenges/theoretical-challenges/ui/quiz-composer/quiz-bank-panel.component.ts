@@ -80,6 +80,9 @@ export class QuizBankPanelComponent {
   /** HU110: every question, the ones without a category, and each category of the professor. */
   readonly categoryOptions = input.required<GenericSelectOption[]>();
   readonly categoryValue = input.required<string>();
+  /** HU110: the subcategories of the category chosen, «Todas» first; empty when it has none. */
+  readonly subcategoryOptions = input<GenericSelectOption[]>([]);
+  readonly subcategoryValue = input('');
   /** HU110: a category filter is applied, so its questions can be added all at once. */
   readonly canAddAll = input(false);
   /** True while every question of the filter is being fetched. */
@@ -98,10 +101,15 @@ export class QuizBankPanelComponent {
   readonly total = input(0);
   readonly checkedCount = input(0);
   readonly gradeScale = input.required<GradeScale>();
+  /** Questions being created in the background from the drawer. */
+  readonly creating = input(0);
+  /** The last question that could not be created, in words; empty when none. */
+  readonly createError = input('');
 
   readonly searchChange = output<string>();
   readonly typeChange = output<string>();
   readonly categoryChange = output<string>();
+  readonly subcategoryChange = output<string>();
   /** HU110: adds the questions of the active filter that are not in the quiz yet. */
   readonly addAll = output<void>();
   readonly add = output<TheoryItemSummary>();
@@ -114,6 +122,8 @@ export class QuizBankPanelComponent {
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
   readonly create = output<void>();
+  /** The professor asked to create or manage the categories: the page opens their panel. */
+  readonly manageCategories = output<void>();
   /** Closes the bank and goes back to the quiz. */
   readonly back = output<void>();
 

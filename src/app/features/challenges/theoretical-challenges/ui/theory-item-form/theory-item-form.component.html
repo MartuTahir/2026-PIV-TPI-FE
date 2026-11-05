@@ -200,6 +200,7 @@
             <li class="row">
               <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
               <generic-input
+                [ariaLabel]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
                 [placeholder]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
                 [value]="answer"
                 (valueChange)="updateSaAnswer($index, $event)"
@@ -357,6 +358,7 @@
                     }
                   </button>
                   <generic-input
+                    [ariaLabel]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
                     [placeholder]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
                     [value]="opt"
                     (valueChange)="updateMwGapOption(gapIdx, optIdx, $event)"
@@ -413,7 +415,7 @@
           <generic-disclosure
             class="corrector-section"
             flush
-            [open]="!!(getFieldError('payload.instructions') || getFieldError('criterion.rubric'))"
+            [open]="!!getFieldError('payload.instructions')"
             [title]="'theoryForm.correctorTitle' | t"
             [summary]="'theoryForm.correctorSummary' | t"
           >
@@ -426,19 +428,23 @@
               (valueChange)="openInstructions.set($event)"
               [error]="getFieldError('payload.instructions') || getFieldError('payload')"
             />
-            <generic-textarea
-              class="open-field"
-              [label]="'theoryForm.rubricLabel' | t"
-              [placeholder]="'theoryForm.rubricPlaceholder' | t"
-              [rows]="3"
-              [value]="openRubric()"
-              (valueChange)="openRubric.set($event)"
-              [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
-            />
           </generic-disclosure>
         } @else {
           <p class="open-hint">{{ 'theoryForm.openManualHint' | t }}</p>
         }
+        <!--
+          The model answer is always asked, with the AI on or off: the corrector without AI takes its key
+          terms from it. The student never sees it.
+        -->
+        <generic-textarea
+          class="open-field"
+          [label]="'theoryForm.rubricLabel' | t"
+          [placeholder]="'theoryForm.rubricPlaceholder' | t"
+          [rows]="3"
+          [value]="openRubric()"
+          (valueChange)="openRubric.set($event)"
+          [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
+        />
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
         @if (courseHasAi()) {
           <generic-switch

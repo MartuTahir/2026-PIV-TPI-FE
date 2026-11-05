@@ -1,320 +1,259 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+﻿import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import {
+  AttemptFacts,
+  AttemptSettlementStep,
+  AttemptVerdict,
+  motorDateTime,
+} from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView, durationParts } from '../../data-access/attempt-summary';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
-import { AttemptResult, StudentQuestion } from '../../data-access/student-attempt.models';
-import { toResultRows } from '../attempt-result/attempt-result.component';
-
-/** Where "Volver" takes the student: the unit it was opened from, or the course. */
-export type AttemptSummaryBack = 'roadmap' | 'course';
-
-const MS_PER_SECOND = 1000;
-const SECONDS_PER_MINUTE = 60;
-const MINUTES_PER_HOUR = 60;
-const PAD_WIDTH = 2;
-const PERCENT = 100;
+import { AttemptResult } from '../../data-access/student-attempt.models';
+import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.component';
+import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 
 /**
- * Formats a duration as `m:ss`, or `h:mm:ss` from one hour on.
- * @param ms the duration in milliseconds
- * @returns the text, e.g. `4:07`
- */
-export const formatDuration = (ms: number): string => {
-  const total = Math.max(0, Math.round(ms / MS_PER_SECOND));
-  const seconds = total % SECONDS_PER_MINUTE;
-  const minutes = Math.floor(total / SECONDS_PER_MINUTE) % MINUTES_PER_HOUR;
-  const hours = Math.floor(total / (SECONDS_PER_MINUTE * MINUTES_PER_HOUR));
-  const pad = (value: number): string => String(value).padStart(PAD_WIDTH, '0');
-  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
-};
-
-/**
- * How the delivered attempt went, at the top of the classic view: the score (or "En corrección"),
- * the questions answered, the time it took and what it changed in the account, with the ways to
- * see the answers and to leave. Presentational: the page gives it everything already loaded.
+ * How the delivered attempt went (HU62): once it is graded, one card with three areas. On the left
+ * is the attempt (verdict, grade, right answers, when it was delivered, how long it took and its
+ * number); in the middle what it earned or cost (lives, coins, XP), and on the right the items it
+ * consumed, both drawn by `app-attempt-reward`. On a narrow screen they stack in that order. Under
+ * the card, "Ver mis respuestas" and whatever the page projects. The detail per question is not
+ * here: the student asks for it with "Ver mis respuestas". Presentational: the page gives it the
+ * result, the settlement step and the items already loaded.
  */
 @Component({
   selector: 'app-attempt-summary',
-  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, TPipe],
+  imports: [
+    AppDateTimePipe,
+    AttemptRewardComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    ResultSummaryComponent,
+    TPipe,
+  ],
   template: `
-    <generic-card padding="md">
-      <section class="summary" [attr.aria-label]="'attemptResult.summary.title' | t">
-        <h2 class="title">{{ 'attemptResult.summary.title' | t }}</h2>
-        @if (verdict(); as current) {
-          <div class="verdict" [class.is-passed]="current.passed" role="status">
-            <strong>{{ current.title }}</strong>
-            <span>{{ current.message }}</span>
+    @if (result().status === 'GRADED') {
+      <generic-card class="summary" padding="md" [fill]="true">
+        <div class="summary-content">
+          <div class="head">
+            <h2 class="title">{{ 'attemptResult.result' | t }}</h2>
+            @if (verdict(); as current) {
+              <generic-badge
+                [tone]="current === 'passed' ? 'success' : 'danger'"
+                appearance="soft"
+                size="md"
+              >
+                <generic-icon [name]="current === 'passed' ? 'check' : 'close'" [size]="16" />
+                {{ 'attemptResult.verdict.' + current | t }}
+              </generic-badge>
+            }
           </div>
-        }
-        <dl class="stats">
-          <div class="stat stat-score" [class.is-pending]="score().pending">
-            <dt>{{ 'attemptResult.summary.score' | t }}</dt>
-            <dd>
-              <strong>{{ score().label }}</strong>
-              @if (score().scale; as scale) {
-                <span class="of">/ {{ scale }}</span>
+          <div class="columns">
+            <section class="column attempt" [attr.aria-label]="'attemptResult.attempt.title' | t">
+              <p class="grade">
+                <!-- One text node after the label keeps its space: between two elements it would be dropped. -->
+                <strong>
+                  <span class="label">{{ 'practicalReview.metrics.original.label' | t }}:</span>
+                  {{ gradeLabel().obtained }}
+                </strong>
+                {{ 'attemptResult.gradeOutOf' | t: { scale: gradeLabel().scale } }}
+              </p>
+              @if (total() > 0) {
+                <p class="line">
+                  {{
+                    (total() === 1 ? 'attemptResult.correctOne' : 'attemptResult.correctMany')
+                      | t: { correct: correctCount(), total: total(), percent: correctPercent() }
+                  }}
+                </p>
+              }
+              @if (durationLabel(); as duration) {
+                <p class="line time">
+                  <strong class="label">{{ 'attemptResult.attempt.duration' | t }}</strong>
+                  {{ duration }}
+                  @if (limitLabel(); as limit) {
+                    {{ 'attemptResult.summary.ofLimit' | t: { limit: limit } }}
+                  }
+                </p>
               }
               @if (result().manuallyAdjusted) {
-                <generic-badge tone="gold" appearance="soft" size="sm">
-                  {{ 'attemptResult.manuallyAdjusted' | t }}
-                </generic-badge>
+                <p>
+                  <generic-badge tone="gold" appearance="soft" size="sm">
+                    {{ 'attemptResult.manuallyAdjusted' | t }}
+                  </generic-badge>
+                </p>
               }
-            </dd>
-          </div>
-          <div class="stat">
-            <dt>{{ 'attemptResult.summary.answered' | t }}</dt>
-            <dd>
-              <strong>{{ 'attemptResult.summary.answeredValue' | t: answeredParams() }}</strong>
-            </dd>
-          </div>
-          @if (correct(); as value) {
-            <div class="stat">
-              <dt>{{ 'attemptResult.summary.correct' | t }}</dt>
-              <dd>
-                <strong>{{ 'attemptResult.summary.answeredValue' | t: value }}</strong>
-                <span class="of">({{ value.percent }} %)</span>
-              </dd>
-            </div>
-          }
-          @if (elapsedMs() !== null) {
-            <!-- One time card: what it took and, with a limit, how much of it that was. -->
-            <div class="stat">
-              <dt>{{ 'attemptResult.summary.time' | t }}</dt>
-              <dd>
-                <strong>{{ time() }}</strong>
-                @if (limitText(); as limit) {
-                  <span class="of">
-                    {{ 'attemptResult.summary.ofLimit' | t: { limit: limit } }}
-                  </span>
+              <!-- Apart from the grade: which attempt it was and when it was delivered, the date last. -->
+              <ul class="facts">
+                @if (attemptNumber(); as position) {
+                  <li>{{ 'attemptResult.attempt.number' | t: { number: position } }}</li>
                 }
-              </dd>
-              @if (usedPercent(); as used) {
-                <div
-                  class="meter"
-                  role="progressbar"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  [attr.aria-valuenow]="used"
-                  [attr.aria-label]="'attemptResult.summary.time' | t"
-                >
-                  <span [style.width.%]="used"></span>
-                </div>
-              }
-            </div>
-          }
-          <div class="stat stat-coins">
-            <dt>{{ 'attemptResult.summary.coins' | t }}</dt>
-            <dd>
-              <generic-icon name="coin" [size]="20" />
-              <strong>{{ coins() }}</strong>
-            </dd>
+                @if (deliveredAt(); as at) {
+                  <li>
+                    {{ 'attemptResult.attempt.deliveredAt' | t: { date: (at | appDateTime) } }}
+                  </li>
+                }
+              </ul>
+            </section>
+            @if (reward()) {
+              <app-attempt-reward
+                class="column earned"
+                [step]="reward()"
+                [items]="items()"
+                [itemsLoading]="itemsLoading()"
+                [showSharedBar]="false"
+              />
+            }
           </div>
-          @if (xp() !== null) {
-            <div class="stat">
-              <dt>{{ 'attemptResult.summary.xp' | t }}</dt>
-              <dd>
-                <strong>{{ xp() }}</strong>
-              </dd>
-            </div>
+          @if (reward(); as current) {
+            @if (
+              animationActive() &&
+              current.kind === 'settled' &&
+              current.experienceBreakdown &&
+              canUseSharedBar(current.experienceBreakdown)
+            ) {
+              <app-result-summary
+                [barOnly]="true"
+                [experience]="current.xp ?? null"
+                [experienceBreakdown]="current.experienceBreakdown"
+                [textAnimationActive]="animationActive()"
+                [textAnimationKey]="'theoretical-result'"
+              />
+            }
           }
-          @if (lives() !== null) {
-            <div class="stat">
-              <dt>{{ 'attemptResult.summary.lives' | t }}</dt>
-              <dd>
-                <generic-icon name="heart" [size]="20" />
-                <strong>{{ lives() }}</strong>
-              </dd>
-            </div>
-          }
-        </dl>
-        @if (map().length > 0) {
-          <div class="map">
-            <h3 class="map-title">{{ 'attemptResult.summary.map' | t }}</h3>
-            <ol class="map-list">
-              @for (row of map(); track row.position) {
-                <li
-                  class="map-cell"
-                  [class]="'outcome-' + row.outcome"
-                  [attr.title]="row.position + '. ' + row.outcomeLabel"
-                >
-                  <span class="map-number">{{ row.position }}</span>
-                  <span class="map-icon" aria-hidden="true">{{ row.icon }}</span>
-                  <span class="visually-hidden">{{ row.outcomeLabel }}</span>
-                </li>
-              }
-            </ol>
-          </div>
-        }
-        <div class="actions">
-          @if (result().items.length > 0) {
-            <generic-button variant="primary" (click)="viewAnswers.emit()">
-              {{ 'theoretical.attempt.result.viewAnswers' | t }}
-            </generic-button>
-          }
-          <generic-button variant="secondary" (click)="back.emit()">
-            {{
-              (backTo() === 'roadmap'
-                ? 'attemptResult.summary.backToRoadmap'
-                : 'attemptResult.summary.backToCourse'
-              ) | t
-            }}
-          </generic-button>
-          <ng-content />
         </div>
-      </section>
-    </generic-card>
+      </generic-card>
+    }
+    <div class="actions">
+      @if (result().items.length > 0) {
+        <generic-button variant="primary" (click)="viewAnswers.emit()">
+          {{ 'theoretical.attempt.result.viewAnswers' | t }}
+        </generic-button>
+      }
+      <ng-content />
+    </div>
   `,
   styles: [
     `
+      /* The card is the main content: it takes the height the page leaves it. */
+      :host {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        min-width: 0;
+      }
+
       .summary {
+        flex: 1 1 auto;
+      }
+
+      .summary-content {
         display: grid;
-        gap: 1rem;
+        gap: var(--space-5);
+        padding: var(--space-5) var(--space-6);
+        min-width: 0;
+      }
+
+      /* "Resultado" and the verdict badge, on one line. */
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+        /* 1.75rem: no token between space-5 and space-6, so they are added. */
+        margin: 0;
       }
 
       .title {
         margin: 0;
+        font-size: var(--fs-h2);
       }
 
-      .stats {
+      /*
+       * The attempt on the left; on the right the rewards, which take twice the room because they
+       * hold two columns of their own (resources and consumed items). On a narrow screen the
+       * attempt comes first and the rewards below it.
+       */
+      .columns {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-        gap: 0.75rem;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        /* 5rem: the scale ends at space-7, so two tokens are added. */
+        gap: var(--space-7);
+      }
+
+      @media (width <= 40rem) {
+        .summary-content {
+          padding: var(--space-4);
+        }
+      }
+
+      @media (width >= 60rem) {
+        .columns {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        }
+      }
+
+      .column {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      /* The grade stands out; the right answers, the time and the facts share the body size. */
+      .grade {
+        margin: 0 0 var(--space-3);
+        font-size: var(--fs-body);
+      }
+
+      .line {
         margin: 0;
+        font-size: var(--fs-body);
       }
 
-      .stat {
+      /*
+       * "Tu nota:" and "Tiempo:" a little apart from their value: the arcade's display font draws
+       * a narrow space, and the label and the value read as one word without it.
+       */
+      .label {
+        margin-inline-end: var(--space-1);
+      }
+
+      /* The time a little apart from the right answers, bigger than them and smaller than the grade. */
+      .time {
+        margin-block-start: var(--space-3);
+        font-size: var(--fs-body);
+      }
+
+      /* A part of its own: the attempt number and the delivery date, apart from the grade. */
+      .facts {
         display: grid;
-        align-content: start;
-        gap: 0.25rem;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
-      }
-
-      .verdict {
-        display: grid;
-        gap: 0.125rem;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--tpi-danger);
-        border-radius: 0.5rem;
-      }
-
-      .verdict.is-passed {
-        border-color: var(--tpi-success);
-      }
-
-      .meter {
-        height: 0.5rem;
-        overflow: hidden;
-        border-radius: 999px;
-        background: var(--tpi-border);
-      }
-
-      .meter span {
-        display: block;
-        height: 100%;
-        background: var(--tpi-primary);
-      }
-
-      .map {
-        display: grid;
-        gap: 0.5rem;
-      }
-
-      .map-title {
-        margin: 0;
-        font-size: var(--fs-ui);
-      }
-
-      .map-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin: 0;
+        gap: var(--space-1);
+        /* 3.5rem: the scale ends at space-7, so two tokens are added. */
+        margin: var(--space-2) 0 0;
+        font-size: var(--fs-body);
         padding: 0;
         list-style: none;
       }
 
-      .map-cell {
-        display: grid;
-        place-items: center;
-        gap: 0.125rem;
-        min-width: 2.75rem;
-        padding: 0.375rem 0.5rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .map-icon {
-        font-weight: 700;
-      }
-
-      .outcome-correct {
-        border-color: var(--tpi-success);
-      }
-
-      .outcome-correct .map-icon {
-        color: var(--tpi-success);
-      }
-
-      .outcome-partial {
-        border-color: var(--tpi-warning);
-      }
-
-      .outcome-partial .map-icon {
-        color: var(--tpi-warning);
-      }
-
-      .outcome-incorrect,
-      .outcome-penalized {
-        border-color: var(--tpi-danger);
-      }
-
-      .outcome-incorrect .map-icon,
-      .outcome-penalized .map-icon {
-        color: var(--tpi-danger);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .stat dt {
-        font-size: var(--fs-small);
-        color: var(--tpi-text-muted, inherit);
-      }
-
-      .stat dd {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.375rem;
-        margin: 0;
-        font-size: 1.25rem;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .of {
-        font-size: var(--fs-ui);
-      }
-
-      .stat-score.is-pending {
-        border-color: var(--tpi-primary);
-      }
-
+      /*
+       * "Ver mis respuestas" under the card, and what the page adds beside it, on the bottom edge
+       * when the page leaves the summary more room than it needs.
+       */
       .actions {
+        margin-block-start: auto;
         display: flex;
         flex-wrap: wrap;
-        gap: 0.75rem;
+        justify-content: flex-end;
+        gap: var(--space-3);
+      }
+
+      .actions:empty {
+        display: none;
       }
     `,
   ],
@@ -323,144 +262,136 @@ export const formatDuration = (ms: number): string => {
 export class AttemptSummaryComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected canUseSharedBar(
+    breakdown: NonNullable<
+      Extract<AttemptSettlementStep, { kind: 'settled' }>['experienceBreakdown']
+    >,
+  ): boolean {
+    return (
+      breakdown.rows.some(row => row.xpAwarded > 0) &&
+      breakdown.modifiers.every(
+        modifier =>
+          modifier.bonusXp === 0 ||
+          ['ITEM_XP_BOOST', 'DAILY_STREAK_BOOST', 'CHALLENGE_STREAK_BOOST'].includes(modifier.type),
+      )
+    );
+  }
+
   /** The result of the attempt, as the backend resolved it. */
   readonly result = input.required<AttemptResult>();
 
-  /** How many questions the attempt has. */
-  readonly total = input.required<number>();
-
-  /** How many of them have a whole answer. */
-  readonly answered = input.required<number>();
-
-  /** How long the student took, when this page saw the attempt from its opening; null when unknown. */
-  readonly elapsedMs = input<number | null>(null);
-
-  /** The questions of the attempt, to number the map in the order the student saw them. */
-  readonly questions = input<readonly StudentQuestion[]>([]);
-
-  /** How long the attempt allowed when this page opened it; null when it has no limit. */
-  readonly limitMs = input<number | null>(null);
-
-  /** What the delivery changed in the account; null shows nothing yet. */
+  /** What the delivery changed in the account and what Motor said; null shows no rewards area. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
-  /** Where "Volver" goes: the unit it was opened from, or the course. */
-  readonly backTo = input<AttemptSummaryBack>('course');
+  /** The items the attempt consumed; null when their summary could not be read. */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
+  readonly animationActive = input(true);
 
   /** "Ver mis respuestas". */
   readonly viewAnswers = output<void>();
 
-  /** "Volver al roadmap" / "Volver al curso". */
-  readonly back = output<void>();
+  /** The scale of the content: the grade arrives on 100 (HU71). */
+  private readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
 
-  /** The score, or the reason there is none yet ("En corrección", "Sin respuestas"). */
-  protected readonly score = computed(() => {
-    this.i18n.lang();
-    const result = this.result();
-    if (result.status === 'GRADED') {
-      const scale = gradeScaleOf(result.gradeScale);
-      return {
-        label: formatInScale(result.grade ?? 0, scale, this.i18n.locale()),
-        scale,
-        pending: false,
-      };
-    }
-    const key =
-      result.status === 'NO_ANSWERS'
-        ? 'noAnswers'
-        : result.status === 'UNDER_REVIEW'
-          ? 'inReview'
-          : 'noGrade';
-    return { label: this.i18n.t(`attemptResult.summary.${key}`), scale: null, pending: true };
-  });
+  /** How many questions were graded. */
+  readonly total = computed(() => this.result().items.length);
 
-  protected readonly answeredParams = computed(() => ({
-    answered: this.answered(),
-    total: this.total(),
+  /**
+   * The grade in the scale of the content, with two decimals, and the top of that scale: "7,50" of
+   * "10". It is a grade, not points: the points of each question are in "Ver mis respuestas".
+   */
+  readonly gradeLabel = computed(() => ({
+    obtained: formatInScale(this.result().grade ?? 0, this.scale(), this.i18n.locale()),
+    scale: this.scale(),
   }));
 
-  protected readonly time = computed(() => formatDuration(this.elapsedMs() ?? 0));
+  /** How many questions got every point. */
+  readonly correctCount = computed(
+    () =>
+      this.result().items.filter(
+        item =>
+          item.pointsObtained !== null &&
+          item.pointsPossible > 0 &&
+          item.pointsObtained >= item.pointsPossible,
+      ).length,
+  );
 
-  /** The coins of the attempt: the signed amount once settled, or why there is none yet. */
-  protected readonly coins = computed(() => {
-    this.i18n.lang();
-    const step = this.reward();
-    if (step?.kind === 'settled') {
-      return step.coins > 0 ? `+${step.coins}` : String(step.coins);
-    }
-    if (step === null || step.kind === 'correcting' || step.kind === 'settling') {
-      return this.i18n.t('attemptResult.summary.calculating');
-    }
-    if (step.kind === 'pending-manual') return this.i18n.t('attemptResult.summary.pending');
-    // A timeout is an unknown amount, not zero: only a definitive "nothing" shows 0.
-    return step.kind === 'timeout' ? this.i18n.t('attemptResult.summary.noData') : '0';
-  });
+  /** The share of questions with every point, as a whole percent. */
+  readonly correctPercent = computed(() =>
+    this.total() > 0 ? Math.round((this.correctCount() / this.total()) * 100) : 0,
+  );
 
-  /** The lives lost or won, shown only when the delivery changed them. */
-  protected readonly lives = computed(() => {
+  /** What Motor said about the attempt, when the settlement already knows it. */
+  private readonly facts = computed<AttemptFacts | null>(() => {
     const step = this.reward();
-    if (step?.kind !== 'settled' || step.lives === 0) return null;
-    return step.lives > 0 ? `+${step.lives}` : String(step.lives);
+    return step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+      ? (step.facts ?? null)
+      : null;
   });
 
   /**
-   * Passed or failed, from Motor's verdict once graded: it does not wait for the ledger. Null
-   * while Motor has not answered or its verdict is not one of the two.
+   * How it ended, from Motor's verdict; null draws no badge. An unknown verdict is told to nobody:
+   * it must not read as failed, so the grade speaks alone.
    */
-  protected readonly verdict = computed(() => {
-    this.i18n.lang();
+  readonly verdict = computed<Exclude<AttemptVerdict, 'unknown'> | null>(() => {
     const step = this.reward();
-    if (this.result().status !== 'GRADED') return null;
-    const key =
+    const verdict =
       step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
-        ? (step.verdict ?? null)
-        : null;
-    // Unknown is told to nobody: a missing verdict must not read as failed, so the grade speaks alone.
-    if (key === null || key === 'unknown') return null;
-    return {
-      passed: key === 'passed',
-      title: this.i18n.t(`attemptResult.summary.verdict.${key}.title`),
-      message: this.i18n.t(`attemptResult.summary.verdict.${key}.message`),
-    };
+        ? step.verdict
+        : undefined;
+    return verdict === 'passed' || verdict === 'failed' ? verdict : null;
   });
 
-  /** One cell per question with how it went, for the map. */
-  protected readonly map = computed(() => {
+  /** Position among the student's attempts; null for recovery and LLM attempts. */
+  readonly attemptNumber = computed(() => this.facts()?.attemptNumber ?? null);
+
+  /**
+   * When the student delivered: the result's time, which carries its zone, or else Motor's, which
+   * carries none and is read as Buenos Aires time.
+   */
+  readonly deliveredAt = computed(
+    () => this.result().submittedAt ?? motorDateTime(this.facts()?.submittedAt),
+  );
+
+  /** How long it took, written out in the active language; null when Motor did not say. */
+  readonly durationLabel = computed(() => this.format(this.facts()?.durationSeconds));
+
+  /**
+   * How long the attempt allowed, written the same way, after the time: "de 20 min". Null
+   * without a time limit or without a time to put it after, so the time speaks alone.
+   */
+  readonly limitLabel = computed(() =>
+    this.durationLabel() ? this.formatLimit(this.facts()?.limitSeconds) : null,
+  );
+
+  /**
+   * A stretch of time written out in the active language.
+   * @param seconds the stretch, in seconds
+   * @returns the text, or null when there is no stretch to write
+   */
+  private formatLimit(seconds: number | null | undefined): string | null {
     this.i18n.lang();
-    const result = this.result();
-    return toResultRows(this.i18n, result.items, this.questions(), gradeScaleOf(result.gradeScale));
-  });
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return null;
+    const totalMinutes = Math.ceil(seconds / 60);
+    return this.i18n.t(
+      totalMinutes >= 60
+        ? 'attemptResult.attempt.durationFormat.hm'
+        : 'attemptResult.attempt.durationFormat.m',
+      {
+        hours: Math.floor(totalMinutes / 60),
+        minutes: totalMinutes % 60,
+      },
+    );
+  }
 
-  /** How many questions got every point, with their share; null until there is a grade. */
-  protected readonly correct = computed(() => {
-    const rows = this.map();
-    if (this.result().status !== 'GRADED' || rows.length === 0) return null;
-    const correct = rows.filter(row => row.outcome === 'correct').length;
-    return {
-      answered: correct,
-      total: rows.length,
-      percent: Math.round((correct / rows.length) * PERCENT),
-    };
-  });
-
-  /** The limit as text, e.g. `15:00`. */
-  protected readonly limitText = computed(() => {
-    const limit = this.limitMs();
-    return limit === null ? null : formatDuration(limit);
-  });
-
-  /** How much of the limit the student used, from 0 to 100; null without a limit. */
-  protected readonly usedPercent = computed(() => {
-    const limit = this.limitMs();
-    const elapsed = this.elapsedMs();
-    if (limit === null || limit <= 0 || elapsed === null) return null;
-    return Math.min(PERCENT, Math.round((elapsed / limit) * PERCENT));
-  });
-
-  /** The experience Motor awarded, with its sign; null when there is none to show. */
-  protected readonly xp = computed(() => {
-    const step = this.reward();
-    if (step?.kind !== 'settled' || !step.xp) return null;
-    return step.xp > 0 ? `+${step.xp}` : String(step.xp);
-  });
+  private format(seconds: number | null | undefined): string | null {
+    this.i18n.lang();
+    const parts = durationParts(seconds);
+    if (!parts) return null;
+    const kind = parts.hours > 0 ? 'hms' : parts.minutes > 0 ? 'ms' : 's';
+    return this.i18n.t(`attemptResult.attempt.durationFormat.${kind}`, { ...parts });
+  }
 }

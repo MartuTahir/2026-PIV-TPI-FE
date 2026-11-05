@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
@@ -26,27 +25,11 @@ describe('ChallengeRulesCardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('says why the experience field is blocked when its values failed to load, and retries', () => {
-    const host = fixture.nativeElement as HTMLElement;
-    const retried = vi.fn();
-    component.xpRetry.subscribe(retried);
-
-    expect(host.querySelector('.xp-unavailable')).toBeNull();
-
-    fixture.componentRef.setInput('xpUnavailable', true);
-    fixture.detectChanges();
-    const notice = host.querySelector('.xp-unavailable');
-
-    expect(notice?.textContent).toContain('No pudimos cargar los valores de experiencia');
-    notice?.querySelector('button')?.click();
-    expect(retried).toHaveBeenCalledTimes(1);
-  });
-
-  it('translates retries to attempts and back', () => {
+  it('shows the attempts that do not consume lives and writes them back', () => {
     fixture.componentRef.setInput('retries', '2');
-    expect(component.attempts()).toBe(3);
-    component.updateAttempts(5);
-    expect(component.retries()).toBe('4');
+    expect(component.retriesNumber()).toBe(2);
+    component.updateRetries(5);
+    expect(component.retries()).toBe('5');
   });
 
   describe('choices instead of steppers (course challenge page)', () => {
@@ -62,7 +45,7 @@ describe('ChallengeRulesCardComponent', () => {
       fixture.componentRef.setInput('retries', '5');
       fixture.detectChanges();
 
-      expect(labels().some(label => label.startsWith('Reintentos'))).toBe(true);
+      expect(labels().some(label => label.startsWith('Intentos que no consumen vidas'))).toBe(true);
       expect(component.retryOptions().map(option => option.value)).toEqual([
         '0',
         '1',
@@ -223,28 +206,6 @@ describe('ChallengeRulesCardComponent', () => {
     });
   });
 
-  it('keeps the attempts, time and experience summaries read with their fields', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('retries', '2');
-    fixture.componentRef.setInput('context', {
-      retries: null,
-      approvalThreshold: null,
-      baseXp: 202,
-      xpRange: { min: 202, max: 500 },
-    });
-    fixture.detectChanges();
-    const described = (id: string): string | null | undefined =>
-      root.querySelector(`[aria-describedby~="${id}"]`)?.tagName.toLowerCase();
-
-    // The testing dictionary leaves `{{count}}` as it is; the app fills it in.
-    expect(root.querySelector('#attemptsHint')?.textContent).toContain('Puede entregar');
-    expect(described('attemptsHint')).toBe('input');
-    expect(root.querySelector('#timeHint')?.textContent?.trim()).toBe('Sin límite de tiempo.');
-    expect(described('timeHint')).toBe('input');
-    expect(root.querySelector('#xpStdLabel')?.textContent?.trim()).toBe(component.xpHint());
-    expect(described('xpStdLabel')).toBe('input');
-  });
-
   it('locks theoretical grading at automatic', () => {
     fixture.componentRef.setInput('type', 'THEORETICAL');
     component.updateGradingMode('MANUAL');
@@ -252,123 +213,8 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().gradingMode).toBe('AUTOMATIC');
   });
 
-  const mediumContext = {
-    retries: null,
-    approvalThreshold: null,
-    baseXp: 202,
-    xpRange: { min: 202, max: 500 },
-  };
-
-  it('keeps every digit typed as the maximum XP, without rounding it through a multiplier', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    for (const typed of ['3', '35', '350']) {
-      component.updateXp(typed);
-      expect(component.xpPoints()).toBe(typed);
-    }
-    expect(component.settings().xp).toBe(350);
-    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
-  });
-
-  it('rejects invalid text without rewriting it into a different XP value', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    component.updateXp('350');
-
-    for (const value of ['350.5', '-350', '350xp', 350.5]) {
-      component.updateXp(value);
-      expect(component.settings().xp).toBe(350);
-      expect(component.xpPoints()).toBe(String(value));
-      expect(component.errors()['xp']).not.toBe('');
-    }
-  });
-
-  it('keeps the product ceiling when the difficulty range is unknown', () => {
-    fixture.componentRef.setInput('context', { ...mediumContext, xpRange: null });
-    component.updateXp('50001');
-
-    expect(component.errors()['xp']).toContain('50000');
-  });
-
-  it('goes back to the flat base of the difficulty when the field is emptied', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    component.updateXp('300');
-    component.updateXp('');
-
-    expect(component.settings().xp).toBeNull();
-    expect(component.settings().xpSemantics).toBe('FLAT');
-    expect(component.xpPoints()).toBe('');
-    expect(component.xpPlaceholder()).toBe('202');
-  });
-
-  it('keeps and explains a loaded flat award when its value changes', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    fixture.componentRef.setInput('settings', settings({ xp: 300, xpSemantics: 'FLAT' }));
-    fixture.detectChanges();
-
-    expect(component.xpLabel()).toBe('XP a otorgar');
-    expect(component.xpHint()).toContain('Entrega 300 XP fijas al aprobar');
-    component.updateXp('350');
-
-    expect(component.settings().xp).toBe(350);
-    expect(component.settings().xpSemantics).toBe('FLAT');
-    expect(component.xpHint()).toContain('Entrega 350 XP fijas al aprobar');
-  });
-
-  it('does not reject loaded XP until the professor edits it', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ coins: 100001, timeLimitMinutes: 0, xp: 150 }),
-    );
-    fixture.detectChanges();
-
-    expect(Object.keys(component.errors()).sort()).toEqual(['coins', 'timeLimitMinutes']);
-    expect(component.hasErrors()).toBe(true);
-
-    component.updateXp('150');
-    expect(component.errors()['xp']).toContain('202');
-    expect(component.errors()['xp']).toContain('500');
-    expect(component.hasErrors()).toBe(true);
-  });
-
-  it('rejects loaded XP when the difficulty window changes but accepts it when unchanged', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    fixture.componentRef.setInput('settings', settings({ xp: 500 }));
-    fixture.detectChanges();
-
-    fixture.componentRef.setInput('context', {
-      ...mediumContext,
-      baseXp: 80,
-      xpRange: { min: 0, max: 202 },
-    });
-    fixture.detectChanges();
-    expect(component.errors()['xp']).toContain('202');
-    expect(component.hasErrors()).toBe(true);
-
-    // Editing another setting keeps the window of the new difficulty in force.
-    component.updateCoins('70');
-    fixture.detectChanges();
-    expect(component.errors()['xp']).toContain('202');
-
-    fixture.componentRef.setInput('context', mediumContext);
-    fixture.componentRef.setInput('settings', settings({ xp: 150 }));
-    fixture.detectChanges();
-    expect(component.errors()['xp']).toBeUndefined();
-    expect(component.hasErrors()).toBe(false);
-  });
-
-  it('accepts both ends of the difficulty range', () => {
-    fixture.componentRef.setInput('context', mediumContext);
-    for (const xp of [202, 500]) {
-      fixture.componentRef.setInput('settings', settings({ xp }));
-      expect(component.errors()).toEqual({});
-    }
-  });
-
-  it('allows empty settings and a null XP', () => {
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ coins: null, timeLimitMinutes: null, xp: null }),
-    );
+  it('allows empty settings without reporting an error', () => {
+    fixture.componentRef.setInput('settings', settings({ timeLimitMinutes: null }));
 
     expect(component.errors()).toEqual({});
     expect(component.hasErrors()).toBe(false);
