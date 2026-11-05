@@ -1639,7 +1639,7 @@ describe('CommunityPageComponent', () => {
     const archived: Forum = { ...mockForums[0], isArchived: true };
 
     it('asks with a destructive confirmation, since it blocks new questions for the whole cohort', () => {
-      component.requestArchive();
+      component.requestArchive(mockForums[0]);
       fixture.detectChanges();
 
       const modal = fixture.debugElement
