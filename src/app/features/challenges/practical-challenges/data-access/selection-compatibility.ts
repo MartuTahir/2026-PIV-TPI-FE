@@ -74,9 +74,25 @@ export function stackImpliedIds(
   options: readonly TechnologyOption[],
 ): readonly string[] {
   const implied = [stack.technologyId];
-  const persistence = persistenceOption(options);
-  if (persistence && stack.persistence === H2_STACK_PERSISTENCE) implied.push(persistence.id);
+  const carried = stackPersistenceId(stack, options);
+  if (carried) implied.push(carried);
   return implied;
+}
+
+/**
+ * Id of the persistence a stack carries inside itself, when it carries the in-process H2. The stack
+ * is what the platform builds that database from, so the technology resolver is never asked about
+ * it as a technology of its own.
+ * @param stack the stack the author chose
+ * @param options the catalog entries
+ * @returns the catalog id of the persistence, null when the stack carries none
+ */
+export function stackPersistenceId(
+  stack: WebStackOption | null,
+  options: readonly TechnologyOption[],
+): string | null {
+  if (stack?.persistence !== H2_STACK_PERSISTENCE) return null;
+  return persistenceOption(options)?.id ?? null;
 }
 
 /**
@@ -126,12 +142,14 @@ export function technologyBlockCode(
   if (!standalone) return null;
   /**
    * Whether a technology can share the pick with the one that stands alone: only a frontend whose
-   * kind this deployment publishes for that language. Another backend, a query and an unpublished
-   * frontend still contradict it.
+   * kind this deployment publishes for that language. A dual language (JavaScript, TypeScript) is
+   * a frontend there too, since beside the standalone backend it can only run as the frontend.
+   * Another backend, a query and an unpublished frontend still contradict it.
    */
   const splitsThePick = (id: string): boolean => {
     const other = input.options.find(entry => entry.id === id);
-    return !(other?.kind === 'frontend' && input.standaloneFrontends.has(frontendKindOf(other)));
+    const canBeFrontend = other?.kind === 'frontend' || other?.kind === 'dual';
+    return !(canBeFrontend && input.standaloneFrontends.has(frontendKindOf(other)));
   };
   if (
     input.selection.includes(standalone.id) &&

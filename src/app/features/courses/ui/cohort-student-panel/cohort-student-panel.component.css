@@ -5,7 +5,10 @@
 .student-hud-panel {
   display: flex;
   flex-wrap: nowrap;
-  align-items: center;
+
+  /* Top-aligned: the lives note is a row of its own, and a reservation must not move the other
+     stats up or down. */
+  align-items: flex-start;
   gap: 0.5rem;
   padding: 0.6rem 0.75rem;
   background: color-mix(in srgb, var(--tpi-text) 4%, var(--tpi-surface));

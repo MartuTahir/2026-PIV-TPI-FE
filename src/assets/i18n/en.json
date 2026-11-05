@@ -945,17 +945,6 @@
       "used": "Attempts used: {{ count }}.",
       "left": "Attempts left: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "This is the attempt that counts",
-      "another": "Another attempt counts for this node",
-      "score": "Counted score: {{ score }}.",
-      "open": "Open the attempt that counts",
-      "rules": {
-        "BEST": "Your best attempt counts.",
-        "LAST": "Your latest closed attempt counts.",
-        "FIRST_PASSED": "Your first passed attempt counts."
-      }
-    },
     "technical": {
       "title": "Technical feedback",
       "scope": "What the automatic grader measured on your code. It is independent from the academic score.",
@@ -3795,8 +3784,6 @@
     "scoreRounding": "Defines how the final grade is calculated: Standard rounding (from .5 up to the next integer), Round down (discards decimals), or No rounding (keeps exact decimals).\nFor example, if the minimum passing score is 70: with a 70.5, standard rounding rounds to 71 and passes by exceeding the minimum, while 'Round down' keeps the score at 70 and, under the default rule, does not reach the requirement to pass.",
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
-    "coins": "Amount of coins the student receives as a reward upon passing the challenge. If you enter 0, it grants no reward.\nIf left empty, it awards the default standard amount, which is higher if the challenge is set as mandatory.",
-    "xp": "Award rule: Flat gives this fixed amount when the student passes, regardless of score. Maximum proportional gives up to this amount for a full score and the proportional share for a lower passing score.\nIf left empty, the challenge awards the standard experience of the chosen difficulty. The allowed range depends on difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
@@ -3825,9 +3812,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xp": "Choose the difficulty",
-      "maxItemsPerAttempt": "No limit",
-      "coinsStandard": "Engine standard"
+      "maxItemsPerAttempt": "No limit"
     },
     "summary": {
       "standard": "Standard",
@@ -3855,7 +3840,6 @@
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed.",
       "effectsRequired": "Items need at least one allowed effect. Turn item use off and on again to allow every effect.",
@@ -3873,12 +3857,8 @@
     },
     "rewards": {
       "title": "Rewards",
-      "coins": "Coins on approval",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
-      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
-      "xp": "Maximum XP to award",
-      "xpFlat": "XP to award",
-      "xpHelpName": "XP award rule"
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
     "items": {
       "title": "Items",
@@ -10164,6 +10144,7 @@
     "sqlExclusive": "A SQL-only exercise does not use other technologies. Untick SQL to choose others.",
     "sqlNeedsJava": "The H2 database is for Java apps: select Java first. For a SQL-only exercise, untick the other technologies.",
     "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
+    "sqlInlineDescription": "It is the language of the file the student reads: SQL, without moving to «SQL query».",
     "h2Name": "H2 database in the app",
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
@@ -10660,6 +10641,7 @@
     },
     "alerts": {
       "title": "Monitoring alerts and thresholds",
+      "subtitle": "Thresholds that watch the indicators of the courses and the alerts they triggered.",
       "loading": "Loading alerts data…",
       "help": {
         "alertsAndThresholds": {
@@ -10909,7 +10891,9 @@
       "resultsCaption": "Report results",
       "page": {
         "titleBuilder": "Dynamic reports",
+        "subtitleBuilder": "Pick metrics, period and grouping to build a report and save it.",
         "titleExport": "Export reports",
+        "subtitleExport": "Download the reports of a course or of the whole organization as a file.",
         "loadingMetrics": "Loading the metrics catalog…",
         "metricsError": "The metrics catalog could not be loaded.",
         "noMetricsTitle": "No metrics available",
@@ -11183,6 +11167,7 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
+      "subtitle": "Satisfaction and recommendation of the students, from the surveys of each course.",
       "period": {
         "from": "From",
         "to": "To",
@@ -12947,6 +12932,7 @@
             "processed": "Stored correctly",
             "fieldSource": "Source",
             "fieldEventType": "Event",
+            "fieldChallenge": "Challenge",
             "fieldOccurredAt": "Happened",
             "fieldReceivedAt": "Reached the Backoffice",
             "trace": "History of this event",
@@ -13004,7 +12990,6 @@
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
-        "goldenSetCases": "Test cases",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -13060,6 +13045,7 @@
           "emptyBody": "No additional changes are recorded for {{ key }}.",
           "loadError": "The history of the parameter could not be loaded. Press Retry; if it keeps happening, reload the page.",
           "pageTitle": "History",
+          "subtitle": "Every version of the parameter: the value, who changed it, when and why.",
           "inForce": "Current",
           "loadedBy": "Loaded by",
           "authorLoading": "Loading author…",
@@ -13323,7 +13309,9 @@
         "tabs": {
           "course": "Course global parameters",
           "system": "System parameters"
-        }
+        },
+        "subtitleCourse": "Game rules of the courses (lives, XP, attempts), with the shared value and the one of your organization.",
+        "subtitleSystem": "Internal settings of the platform and of the other services."
       },
       "home": {
         "help": {
@@ -13594,6 +13582,7 @@
         },
         "page": {
           "title": "Audit",
+          "subtitle": "The changes to the settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
@@ -14803,87 +14792,9 @@
         "genericMessage": "There was a problem reading the course panel. You can try again."
       }
     },
-    "rubricTemplates": {
-      "title": "Rubric templates",
-      "subtitle": "The institutional rubrics every course starts from. A course only sees published templates.",
-      "link": "Rubric templates",
-      "version": "Version {{ version }}",
-      "nextVersion": "New version",
-      "edit": "Edit",
-      "noun": "templates",
-      "noDelete": "Published versions are kept for audit: to change one, create a new version.",
-      "loading": "Loading the templates…",
-      "loadError": "We could not load the templates",
-      "loadErrorBody": "Check your connection and try again.",
-      "retry": "Retry",
-      "empty": "There are no templates yet",
-      "emptyBody": "Create the first one: courses can start from it once you publish it.",
-      "actionsLabel": "Actions for {{ name }}",
-      "states": {
-        "DRAFT": "Draft",
-        "PUBLISHED": "Published",
-        "SUPERSEDED": "Superseded"
-      },
-      "view": {
-        "label": "Show the templates as",
-        "cards": "Cards",
-        "list": "List"
-      },
-      "create": {
-        "title": "New template",
-        "summary": "It starts as a draft with the five dimensions at 20% each, ready to complete.",
-        "name": "Template name",
-        "hint": "Teachers see it when they create the course rubric.",
-        "submit": "Create draft",
-        "creating": "Creating…",
-        "required": "Enter a name for the template.",
-        "duplicate": "A template with that name already exists. Choose another one.",
-        "invalid": "The server rejected the template. Check the name and the data, and try again."
-      },
-      "errors": {
-        "generic": "It could not be completed. Try again in a moment.",
-        "forbidden": "Only an administrator can manage the templates.",
-        "nextConflict": "Only a published template can start a new version. Reload the page.",
-        "network": "Could not connect to the server. Check your internet connection and try again."
-      },
-      "editor": {
-        "back": "Back to the templates",
-        "title": "Rubric template",
-        "intro": "There are five fixed criteria: choose each one to write what it looks at and its weight, and fill in its three levels. Weights are whole numbers and add up to exactly 100. Publishing does not change the rubrics courses already created.",
-        "levelsTitle": "Levels of the criterion",
-        "levelsIntro": "What the student does at each level and with what score. The score goes up from low to high; the example is optional.",
-        "loadError": "We could not load the template",
-        "readOnlyTitle": "This version is not editable",
-        "readOnly": "It is published or was superseded. To change it, create a new version.",
-        "staleTitle": "Someone saved before you",
-        "staleBody": "The draft changed on another device. Reload it so you do not overwrite those changes.",
-        "reload": "Reload",
-        "notDraftTitle": "It is no longer a draft",
-        "notDraft": "The template was published elsewhere. Reload to see the current version.",
-        "publishErrorTitle": "Could not publish",
-        "publishError": "The draft was saved, but publishing failed. Check the fields and try again.",
-        "saveErrorTitle": "Could not save",
-        "save": "Save draft",
-        "saving": "Saving…",
-        "publish": "Publish",
-        "publishing": "Publishing…",
-        "creatingNext": "Creating the new version…",
-        "saved": "Draft saved.",
-        "published": "Template published.",
-        "publishConfirm": {
-          "title": "Publish this template?",
-          "body": "A published version cannot be edited nor deleted. The rubrics courses create from now on use it; the ones they already created keep their copy."
-        },
-        "leave": {
-          "title": "Leave without saving the template?",
-          "message": "The changes you did not save in the draft will be lost.",
-          "stay": "Keep editing",
-          "confirm": "Leave without saving"
-        }
-      }
-    },
     "settings": {
       "title": "System settings",
+      "subtitle": "General settings of the platform: language, regional format, limits and integrations.",
       "load": {
         "loading": "Loading the settings…",
         "errorTitle": "The settings could not be loaded",
@@ -15192,86 +15103,6 @@
         }
       },
       "createConfigButton": "Create configuration"
-    },
-    "goldenSetCases": {
-      "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
-      "title": "Test cases",
-      "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
-      "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
-      "noun": "golden sets",
-      "loading": "Loading the institutional golden set…",
-      "loadError": "We could not load the institutional golden set",
-      "loadErrorBody": "Check your connection and try again.",
-      "retry": "Retry",
-      "empty": "There is no institutional golden set yet",
-      "emptyBody": "Create the first one and load 3 to 5 cases: the institutional calibration needs it published.",
-      "actionsLabel": "Actions of {{ name }}",
-      "subtitleOf": "Version {{ version }} · {{ count }} cases",
-      "nextVersion": "New version",
-      "edit": "Edit",
-      "deleteDraft": "Delete",
-      "view": {
-        "label": "Show the golden set as",
-        "cards": "Cards",
-        "list": "List"
-      },
-      "create": {
-        "title": "New golden set",
-        "summary": "It starts as an empty draft; you load its cases afterwards.",
-        "name": "Golden set name",
-        "hint": "Teachers see it when picking a base for their course.",
-        "submit": "Create draft",
-        "creating": "Creating…",
-        "required": "Give the golden set a name.",
-        "duplicate": "There is already an institutional golden set with that name. Pick another one."
-      },
-      "delete": {
-        "title": "Delete the draft “{{ name }}”?",
-        "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
-        "confirm": "Delete",
-        "cancel": "Cancel"
-      },
-      "errors": {
-        "generic": "It could not be completed. Try again in a while.",
-        "forbidden": "Only an administrator can manage the institutional golden set.",
-        "nextConflict": "The next version could not be created: this family already has an open draft or the version changed. Reload and continue from the draft.",
-        "deleteConflict": "It cannot be deleted: it was published or a calibration used it.",
-        "stale": "The version changed elsewhere. Reload to see its state."
-      },
-      "version": {
-        "back": "Back to the institutional golden set",
-        "title": "Institutional golden set version",
-        "intro": "Sample conversations with the score of each institutional dimension. The institutional calibration compares the candidate model against these scores.",
-        "loadError": "We could not load this version",
-        "notFound": "This version no longer exists",
-        "notFoundBody": "It may have been deleted, or the link is old. Go back to the institutional golden set list.",
-        "readOnlySuperseded": "This version was superseded by a newer one and is kept for reference only.",
-        "published": "Golden set published. The institutional calibrations that used it expired: calibrate again."
-      },
-      "publish": {
-        "title": "Publish this version?",
-        "body": "A published version is not edited. The institutional calibrations that used the previous version expire and must be run again."
-      },
-      "case": {
-        "back": "Back to the version",
-        "title": "Institutional golden set case",
-        "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
-        "readOnlyBody": "This version is already published. To change a case, create the next version.",
-        "leave": {
-          "title": "Leave without saving the case?",
-          "message": "The conversation, the scores and their justifications you did not save will be lost.",
-          "stay": "Keep editing",
-          "confirm": "Leave without saving"
-        }
-      },
-      "help": {
-        "institutionalGoldenSet": {
-          "title": "Institutional golden set",
-          "step1": "They are 3 to 5 sample conversations with the score a teacher would give in the five institutional dimensions.",
-          "step2": "The institutional calibration has the candidate model score those cases and compares its scores with yours; every course can copy a published version as its base.",
-          "step3": "When a new version is published, the institutional calibrations that used the previous one expire and must be run again."
-        }
-      }
     },
     "riskLevels": {
       "GREEN": "Low risk",
@@ -20404,7 +20235,7 @@
         "actionNamed": "Cancel {{ attempt }} of {{ challenge }}",
         "title": "Cancel attempt",
         "subtitle": "{{ challenge }} · {{ attempt }}",
-        "warning": "The attempt closes as cancelled. It cannot be reopened; coins, experience and items already granted are kept.",
+        "warning": "The attempt closes as cancelled and cannot be reopened. The student gets the attempt back and can take the challenge again; coins, experience and items already granted are kept.",
         "reason": "Reason",
         "reasonPlaceholder": "Explain why you are cancelling this attempt.",
         "reasonRequired": "Write the reason.",
@@ -20545,7 +20376,7 @@
         "mandatory": "Mandatory",
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
-        "previousAttempts": "Previous attempts ({{ count }})",
+        "previousAttempts": "Other attempts ({{ count }})",
         "delivery": "View submission",
         "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
@@ -24823,7 +24654,33 @@
     },
     "challengeValueOverride": "Overrides the challenge value ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)"
+    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} changed «{{ field }}» to {{ value }}",
+      "fieldOnly": "{{ teacher }} changed «{{ field }}»",
+      "more": "{{ teacher }} changed {{ count }} more fields",
+      "challengeSettings": "{{ teacher }} changed the challenge's configuration",
+      "nodeSettings": "{{ teacher }} changed this node's configuration",
+      "unknownTeacher": "Another professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "no limit",
+      "noDate": "no date",
+      "fields": {
+        "title": "Title",
+        "description": "Statement",
+        "difficulty": "Difficulty",
+        "retries": "Attempts that spend no lives",
+        "threshold": "Passing grade",
+        "dueDate": "Deadline",
+        "timeLimit": "Time limit",
+        "lives": "Lives policy",
+        "ai": "AI use",
+        "window": "Availability",
+        "challenge": "Challenge",
+        "mandatory": "Obligatoriness",
+        "available": "Availability to the student"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",
@@ -27879,7 +27736,8 @@
         "legacy": "This challenge has no component composition yet (it uses the original single-project layout). Adding components to it is not available, and nothing in your draft is converted.",
         "invalid": "The composition file of this challenge is invalid. Fix it in the editor and save before adding components.",
         "limit": "This challenge already has the maximum number of components.",
-        "provisioning": "The repository is still being created. Components can be added once it is ready."
+        "provisioning": "The repository is still being created. Components can be added once it is ready.",
+        "verificationFailed": "The repository content could not be verified, so components cannot be added yet. Verify the template again and try once more."
       },
       "notice": {
         "title": "Add component",
@@ -31172,8 +31030,7 @@
         "validation": "Check the forum data and try again.",
         "field": {
           "title": "Check the title: it must be 1 to 150 characters long with some content.",
-          "description": "Check the description: it contains characters that cannot be saved.",
-          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+          "description": "Check the description: it contains characters that cannot be saved."
         },
         "readOnly": "This community is archived and read-only: forums cannot be created, edited or deleted.",
         "forbidden": "You do not have permission to create, edit or delete forums in this cohort.",
@@ -31181,7 +31038,9 @@
         "deleteUnknown": "We could not delete the forum. Try again.",
         "notFound": "We could not find the forum or the community. Reload the page and try again.",
         "unavailable": "The community service is not available right now. Try again in a few minutes.",
-        "unknown": "We could not save the forum. Try again."
+        "unknown": "We could not save the forum. Try again.",
+        "limitReached": "This cohort already has the maximum of {{ max }} forums. Archive or delete one to create another.",
+        "reorderFailed": "We could not save the new order of the forums, so the previous order was restored. If the problem continues, reload the page: the list may have changed."
       },
       "form": {
         "fields": {
@@ -31191,24 +31050,7 @@
           },
           "description": {
             "label": "Description (optional)"
-          },
-          "displayOrder": {
-            "label": "Order",
-            "hint": "Shown from lowest to highest. Forums with the same number are sorted alphabetically."
           }
-        },
-        "order": {
-          "decrease": "Lower the order number: the forum moves earlier",
-          "increase": "Raise the order number: the forum moves later"
-        },
-        "preview": {
-          "title": "How the forum list will look",
-          "position": "Position {{ position }} of {{ total }}",
-          "thisForum": "This forum",
-          "archived": "Archived",
-          "untitled": "Untitled",
-          "moreBefore": "… {{ count }} more before",
-          "moreAfter": "… {{ count }} more after"
         },
         "summary": {
           "title": "Review these fields to be able to save"
@@ -31229,9 +31071,6 @@
           "description": {
             "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
             "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
-          },
-          "displayOrder": {
-            "invalid": "Enter a whole number, 0 or higher. If you leave it empty, 0 is used."
           }
         }
       },
@@ -31243,6 +31082,7 @@
         "restore": "Restore",
         "delete": "Delete",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "limitHint": "You reached the maximum of {{ max }} forums.",
         "createShort": "+ New forum",
         "editShort": "Edit forum",
         "archiveShort": "Archive"
@@ -31259,6 +31099,25 @@
         "archived": "Forum \"{{ title }}\" archived.",
         "restored": "Forum \"{{ title }}\" restored.",
         "deleted": "Forum \"{{ title }}\" deleted."
+      },
+      "reorder": {
+        "start": "Reorder forums",
+        "upAria": "Move {{ title }} up",
+        "downAria": "Move {{ title }} down",
+        "moved": "{{ title }} moved to position {{ position }} of {{ total }}",
+        "listAria": "Order of the forums",
+        "handleAria": "Reorder {{ title }}, position {{ position }} of {{ total }}",
+        "grabbed": "Picked up {{ title }}, position {{ position }} of {{ total }}. Use the up or down arrow to move it, Space or Enter to drop it, or Escape to cancel.",
+        "dropped": "{{ title }} dropped at position {{ position }} of {{ total }}.",
+        "cancelled": "Reordering cancelled. {{ title }} went back to its original position.",
+        "drawerTitle": "Reorder forums",
+        "drawerSubtitle": "Drag the forums or use the arrows. Every change is saved right away.",
+        "drawerClose": "Close the reorder panel"
+      },
+      "list": {
+        "showMore": "Show {{ count }} more forums",
+        "showOneMore": "Show 1 more forum",
+        "showLess": "Show less"
       },
       "drawer": {
         "createTitle": "New forum",
@@ -33578,12 +33437,6 @@
       },
       "approvalThresholdLabel": "Passing score",
       "scoreOutOf": "out of {{max}}",
-      "coinsLabel": "Coins for passing",
-      "coinsSuffix": "coins",
-      "xpLabel": "Maximum XP to award",
-      "xpFlatLabel": "XP to award",
-      "xpHelpName": "XP award rule",
-      "xpSuffix": "XP",
       "attemptsLabel": "Attempts that do not consume lives",
       "attemptsSuffix": "attempts",
       "timeLimitLabel": "Time per attempt",
@@ -33601,8 +33454,6 @@
       "aiDenied": "This course does not have AI use enabled.",
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
-      "xpRetry": "Retry",
-      "xpUnavailable": "We could not load the experience values, so this field is blocked.",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
@@ -33620,9 +33471,6 @@
         "NONE": "No rounding"
       },
       "timeLimitPlaceholder": "No limit",
-      "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
-      "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
-      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
@@ -34916,7 +34764,8 @@
       "PUBLISHED": "Published",
       "ARCHIVED": "Archived"
     },
-    "backToRoadmap": "Back to the roadmap"
+    "backToRoadmap": "Back to the roadmap",
+    "backToCourse": "Back to the course"
   },
   "sqlSetup": {
     "eyebrow": "Practical challenge · SQL Server",
@@ -36073,7 +35922,6 @@
       "loading": "Loading…",
       "close": "Close",
       "cancel": "Cancel",
-      "back": "Back",
       "previous": "Back",
       "retry": "Retry",
       "backToHub": "Back to Calibration",
@@ -36851,6 +36699,7 @@
       "unitMissingTitle": "Section not found",
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
+      "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
     },
@@ -36918,6 +36767,10 @@
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
           "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
+        },
+        "inlineTechnologies": {
+          "default": "Language of the file the student reads; it is not run.",
+          "sql-query": "Language of the file the student reads: SQL, without moving to «SQL query»."
         }
       }
     },

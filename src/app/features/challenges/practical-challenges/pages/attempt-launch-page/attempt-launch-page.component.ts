@@ -32,6 +32,11 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { readAttemptItems } from '../../../../accounting/data-access/attempt-items';
 
+import {
+  AttemptReturnLink,
+  attemptReturnLink,
+  goToReturnLink,
+} from '../../../data-access/attempt-roadmap-link';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -131,7 +136,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
         [titleLoading]="titleLoading()"
         [chips]="chips()"
         [chipsLoading]="chipsLoading()"
-        [hasRoadmap]="roadmapLink !== null"
+        [hasRoadmap]="returnLink !== null"
         (trailClick)="goTo($event)"
       />
 
@@ -368,10 +373,12 @@ export class AttemptLaunchPageComponent {
    * Unit the attempt was opened from, when the entry point provided it: the page then offers a
    * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  /**
+   * Where the attempt came from: the course page that opened it, or the unit of the world. Null
+   * when the entry point named neither.
+   */
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
   /**
@@ -379,8 +386,12 @@ export class AttemptLaunchPageComponent {
    * @param step the place the student picked
    */
   goTo(step: LaunchTrailStep): void {
-    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
-    if (link) void this.router.navigate(link);
+    if (step !== 'roadmap') {
+      void this.router.navigate(['/courses']);
+      return;
+    }
+    const target = this.returnLink?.target;
+    if (target) goToReturnLink(this.router, target);
   }
 
   /**
@@ -388,7 +399,9 @@ export class AttemptLaunchPageComponent {
    * challenge itself: this leads to the unit it was opened from, or to the courses when unknown.
    */
   startAgain(): void {
-    void this.router.navigate(this.roadmapLink ?? ['/courses']);
+    const target = this.returnLink?.target;
+    if (target) goToReturnLink(this.router, target);
+    else void this.router.navigate(['/courses']);
   }
 
   readonly shells = computed((): readonly LaunchShellOption[] => {

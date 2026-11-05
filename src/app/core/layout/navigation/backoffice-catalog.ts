@@ -267,31 +267,6 @@ export const SUB_SCREENS: readonly {
     labelKey: 'calibrationFlow.launch.title',
   },
   {
-    segments: ['admin', 'llm', 'golden-set', 'cases'],
-    sectionId: 'calibration',
-    labelKey: 'admin.backoffice.screens.goldenSetCases',
-  },
-  {
-    segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId'],
-    sectionId: 'calibration',
-    labelKey: 'admin.goldenSetCases.version.title',
-  },
-  {
-    segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId', 'cases', ':caseId'],
-    sectionId: 'calibration',
-    labelKey: 'admin.goldenSetCases.case.title',
-  },
-  {
-    segments: ['admin', 'llm', 'golden-set', 'rubric-templates'],
-    sectionId: 'calibration',
-    labelKey: 'admin.rubricTemplates.title',
-  },
-  {
-    segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
-    sectionId: 'calibration',
-    labelKey: 'admin.rubricTemplates.editor.title',
-  },
-  {
     segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],
     sectionId: 'ai-users',
     labelKey: 'admin.backoffice.screens.course',
