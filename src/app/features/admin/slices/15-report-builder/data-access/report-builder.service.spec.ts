@@ -250,6 +250,35 @@ describe('ReportBuilderService', () => {
       expect(resource.value()?.totalElements).toBe(250);
     });
 
+    it('asksOnePageAtATime_becauseTheBackendRecomputesTheWholeReportOnEachOne', async () => {
+      // GIVEN a report of 350 rows, that is pages 1, 2 and 3 after the first
+      const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
+      const resource = TestBed.runInInjectionContext(() => service.runResource(request));
+      TestBed.tick();
+      httpTesting.expectOne(API_RUN).flush(answer(0, 350));
+      TestBed.tick();
+
+      // WHEN each page answers before the next one is asked
+      const inFlight: number[] = [];
+      for (
+        let pending = httpTesting.match(API_RUN);
+        pending.length > 0;
+        pending = httpTesting.match(API_RUN)
+      ) {
+        inFlight.push(pending.length);
+        for (const req of pending) {
+          req.flush(answer((req.request.body as { page: number }).page, 350));
+        }
+        TestBed.tick();
+      }
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.tick();
+
+      // THEN there was never more than one page in flight, and the report is whole
+      expect(inFlight).toEqual([1, 1, 1]);
+      expect(resource.value()?.rows).toHaveLength(350);
+    });
+
     it('stopsAtTheCapAndKeepsTheTotalOfTheBackend', async () => {
       // GIVEN a report with far more rows than the builder loads
       const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
