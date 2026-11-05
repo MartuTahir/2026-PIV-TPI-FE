@@ -23712,6 +23712,7 @@
     "challengeUnavailable": "This challenge is not available yet: your teacher has not assigned one.",
     "towerPassed": "Tower passed ✅",
     "recoverLife": "Recover a life",
+    "recoveryAvailability": "It becomes available when you run out of lives. Pass it to recover one.",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
