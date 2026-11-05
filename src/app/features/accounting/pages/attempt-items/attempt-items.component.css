@@ -18,16 +18,12 @@
 
 /* The line also sits over the arcade scene, a picture: each control takes the page background
    (as the "?" and the view switch of the attempt do there) so its text and icon read on any sky.
-   The toggle is a kit button, so the surface goes on its host, with the same radius. */
-.hide-button,
+   The toggle is a kit button, so the surface goes on its host, with the same radius. The icon
+   button gets it only while not hovered, so the kit hover is left as the kit draws it. */
+.hide-button:not(:hover),
 .toggle {
   border-radius: var(--radius-control);
   background: var(--tpi-bg);
-}
-
-/* The kit hover of the icon button, which the surface above would hide. */
-.hide-button:hover {
-  background: var(--bg-surface-alt);
 }
 
 .toggle-content {
@@ -59,9 +55,9 @@
   display: none;
 }
 
-/* The detail floats under the button. The header of the attempt sits on the page background and
-   the questions on the plain surface, so the panel takes the alternate surface with an accent edge
-   and the card shadow: it reads as a layer over both, and over the scene, in every theme. */
+/* The detail floats under the button, on the plain surface: the neutral badges and the loading
+   placeholders inside are drawn on the alternate one, so they keep their fill. The accent edge
+   and the card shadow lift it over the header, the questions and the scene, in every theme. */
 .panel {
   position: absolute;
   inset-block-start: calc(100% + var(--space-2));
@@ -71,7 +67,7 @@
   padding: var(--space-3);
   border: 2px solid var(--border-highlight);
   border-radius: var(--tpi-radius-md);
-  background: var(--bg-surface-alt);
+  background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
   color: var(--tpi-text);
 }
