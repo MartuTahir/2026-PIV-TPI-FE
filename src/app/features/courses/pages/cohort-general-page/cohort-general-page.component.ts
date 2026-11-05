@@ -10,6 +10,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injector,
@@ -139,6 +140,13 @@ function errorCode(error: unknown): string | undefined {
     ? error.code
     : undefined;
 }
+
+/**
+ * How long the student view keeps its progress before re-reading it when the tab comes back.
+ * Long enough to skip a burst of visibility changes, short enough that a professor's edit lands
+ * without the student reloading the page.
+ */
+const STUDENT_REVALIDATION_MS = 45_000;
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
 @Component({
@@ -413,6 +421,7 @@ function errorCode(error: unknown): string | undefined {
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
         [section]="section"
+        [subsections]="descendantsOf(section.id)"
         (saved)="sectionsResource.reload()"
         (closed)="drawerSection.set(null)"
       />
@@ -497,12 +506,17 @@ function errorCode(error: unknown): string | undefined {
     }
     app-general-section-card {
       scroll-margin-top: var(--shell-header-height);
+      display: block;
+      min-width: 0;
+      max-width: 100%;
     }
 
     /* One flat sheet, as in Moodle: each section brings its divider instead of a card. */
     .section-list {
       display: flex;
       flex-direction: column;
+      min-width: 0;
+      max-width: 100%;
     }
     /* The cards load out of sight while the first loading screen is up. */
     .section-list.waiting {
@@ -511,6 +525,8 @@ function errorCode(error: unknown): string | undefined {
     .section-item {
       border-radius: 9px;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
     }
     .section-drag-placeholder {
       opacity: 0.25;
@@ -577,6 +593,7 @@ function errorCode(error: unknown): string | undefined {
 })
 export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly logger = inject(LoggerService);
@@ -593,6 +610,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
+
+  /** Last time the student view revalidated its copy; throttles the visibility handler. */
+  private lastRevalidationAt = 0;
 
   /** Non-primary roadmap opened in the cohort (`?roadmap=<id>`); `null` is the primary one. */
   readonly roadmapId = toSignal(
@@ -940,6 +960,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     return grouped;
   });
   readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
+
+  /** Subsections inside a section at any depth, parents before their children. */
+  descendantsOf(sectionId: string): SectionResponse[] {
+    const children = this.subsectionsByParent().get(sectionId) ?? [];
+    return children.flatMap(child => [child, ...this.descendantsOf(child.id)]);
+  }
   readonly groupsResource = this.cohortGroupsService.listGroups(
     () => (this.canListGroups() ? this.cohortId() : undefined),
     { quiet: true },
@@ -1015,7 +1041,31 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The element the address points at (`#section-…`), once the page has been scrolled to it. */
   private landedOnFragment = false;
 
+  /**
+   * Re-reads the student's progress and roadmap when the tab becomes visible again. A professor can
+   * change a node's lives policy or its retries while the student keeps the page open; without
+   * this, the list and the world would keep the old rules and let the student into a node the
+   * Motor now refuses. Throttled: `visibilitychange` fires in bursts and two reads are enough.
+   */
+  private bindStudentRevalidation(): void {
+    if (typeof document === 'undefined') return;
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      if (!this.isStudent() || !this.cohortId()) return;
+      const now = Date.now();
+      if (now - this.lastRevalidationAt < STUDENT_REVALIDATION_MS) return;
+      this.lastRevalidationAt = now;
+      this.roadmapStore.refreshProgress();
+      this.roadmapStore.reload();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.destroyRef.onDestroy(() =>
+      document.removeEventListener('visibilitychange', onVisibilityChange),
+    );
+  }
+
   constructor() {
+    this.bindStudentRevalidation();
     // Coming back from a creation page the address names the section the teacher was working in:
     // the page scrolls to it once its card is there (the sections arrive after the page).
     effect(() => {
@@ -1078,7 +1128,13 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     effect(() => {
       const cohortId = this.cohortId();
       if (this.canWrite() || !cohortId || this.roadmapId()) return;
-      untracked(() => this.roadmapStore.ensureOpen(cohortId));
+      untracked(() => {
+        this.roadmapStore.ensureOpen(cohortId);
+        // The store is shared with the world and the attempt, and `ensureOpen` keeps the progress
+        // it read earlier. A life spent or recovered elsewhere would otherwise still read as the
+        // old one here, and the list would offer a recovery the student no longer needs.
+        this.roadmapStore.refreshProgress();
+      });
     });
     effect(() => {
       const cohortId = this.cohortId();

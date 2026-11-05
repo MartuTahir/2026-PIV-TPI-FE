@@ -22,6 +22,7 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -193,6 +194,7 @@ function isPendingInstallationConflict(error: unknown): boolean {
   selector: 'app-system-settings-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericConfirmModal,
     GenericEmptyState,

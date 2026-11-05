@@ -21,7 +21,8 @@
         (toChange)="setTo($event)"
       />
     </app-consumption-page-head>
-    <p class="tpi-sr-only">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
+    <!-- One visible line of what the screen is for, as the other pages of the Backoffice. -->
+    <generic-subtitle>{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</generic-subtitle>
     <p class="tpi-sr-only scope-item">
       {{ 'admin.aiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
     </p>

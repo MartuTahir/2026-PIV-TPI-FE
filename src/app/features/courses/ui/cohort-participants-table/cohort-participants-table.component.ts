@@ -1,4 +1,3 @@
-import { NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,8 +8,20 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSelect,
+  type GenericSelectOption,
+  GenericTable,
+  GenericTableCell,
+  type GenericTableColumn,
+  type GenericTableRow,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 
@@ -31,27 +42,24 @@ import {
 } from '../../data-access/cohort-participant.models';
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
-import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-
-/** Supported columns for sorting in the participants table. */
-export type ParticipantSortKey = 'name' | 'email' | 'role' | 'group' | 'status' | 'lastConnection';
-
-/** Sort direction. */
-export type ParticipantSortDir = 'asc' | 'desc';
 
 /**
- * Presentational table displaying cohort participants (students, professors and gestors).
- * Adheres to OnPush change detection, semantic HTML accessibility, and responsive layouts.
+ * Presentational table displaying cohort participants (students, professors and gestors), built
+ * on `GenericTable`. The page filters, sorts (its "Ordenar por" select is the only sort control)
+ * and slices the whole roster; this table shows one page of it, in the order it comes, and
+ * `GenericPagination` moves between pages. The headers do not sort: they would only see one page.
  */
 @Component({
   selector: 'app-cohort-participants-table',
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    NgStyle,
     GenericBadge,
     GenericEmptyState,
     GenericPagination,
+    GenericSelect,
+    GenericTable,
+    GenericTableCell,
     GenericTooltip,
     ParticipantGroupsMenuComponent,
     ParticipantRowActionsComponent,
@@ -61,9 +69,6 @@ export type ParticipantSortDir = 'asc' | 'desc';
   templateUrl: './cohort-participants-table.component.html',
   styleUrl: './cohort-participants-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(keydown.escape)': 'closeDropdown()',
-  },
 })
 export class CohortParticipantsTableComponent {
   private readonly i18n = inject(I18nPort);
@@ -71,7 +76,7 @@ export class CohortParticipantsTableComponent {
   /** List of participants for the active page. */
   readonly participants = input.required<CohortParticipant[]>();
 
-  /** Available groups for selection in the group dropdown. */
+  /** Available groups for selection in the group menu. */
   readonly availableGroups = input<CohortGroup[]>([]);
 
   /** Whether the user has permissions to modify roles or groups. */
@@ -110,28 +115,19 @@ export class CohortParticipantsTableComponent {
   /** i18n key of the empty state description when no participants match. */
   readonly emptyDescription = input<string>('courses.participants.emptyDescription');
 
-  /** Active column sort key. */
-  readonly sortKey = input<ParticipantSortKey | null>(null);
-
-  /** Active column sort direction ('asc' | 'desc'). */
-  readonly sortDir = input<ParticipantSortDir>('asc');
-
-  /** Emitted when a sortable column header is clicked. */
-  readonly sortChange = output<{ key: ParticipantSortKey; dir: ParticipantSortDir }>();
-
   /** Emitted when the user asks to open the progress of a student. */
   readonly viewProgress = output<CohortParticipant>();
 
   /** Emitted when edit mode is toggled for a participant. */
   readonly editRow = output<CohortParticipant>();
 
-  /** Emitted when a role is selected from the dropdown. */
+  /** Emitted when a role is selected in the role select of an edited row. */
   readonly changeRole = output<{
     participant: CohortParticipant;
     newRole: CohortParticipantRole;
   }>();
 
-  /** Emitted when a group is toggled (added or removed) from the multi-group dropdown. */
+  /** Emitted when a group is toggled (added or removed) in the groups menu. */
   readonly toggleGroup = output<{
     participant: CohortParticipant;
     group: CohortGroup;
@@ -147,19 +143,17 @@ export class CohortParticipantsTableComponent {
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
 
-  /** Custom inline style for fixed positioning of the active dropdown. */
-  readonly dropdownStyle = signal<Record<string, string>>({});
-
   /** ID of the participant whose row is currently in edit mode. */
   readonly activeEditId = signal<string | null>(null);
 
-  /** Currently open dropdown type ('role' | 'group' | null). */
-  readonly openDropdownType = signal<'role' | 'group' | null>(null);
+  /** The row the table marks as edited: only while it can still be edited (not inactive or own). */
+  readonly editingRowKey = computed<string | null>(() => {
+    const id = this.activeEditId();
+    const participant = id ? this.participantsById().get(id) : undefined;
+    return participant && this.isRowEditing(participant) ? participant.id : null;
+  });
 
-  /** ID of the participant whose dropdown is open. */
-  readonly openDropdownParticipantId = signal<string | null>(null);
-
-  /** Roles the dropdown offers: those up to the rank of the current user; labels are i18n keys. */
+  /** Roles the role select offers: those up to the rank of the current user; labels are i18n keys. */
   readonly assignableRoles = computed<{ value: CohortParticipantRole; label: string }[]>(() => {
     const actorLevel = ROLE_HIERARCHY_LEVEL[this.currentUserRole()?.toUpperCase() ?? ''] ?? -1;
     const allRoles: CohortParticipantRole[] = [
@@ -173,15 +167,86 @@ export class CohortParticipantsTableComponent {
       .map(value => ({ value, label: `courses.participantsTable.roles.${value}` }));
   });
 
-  ariaSort(key: ParticipantSortKey): 'ascending' | 'descending' | null {
-    if (this.sortKey() !== key) return null;
-    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
+  /** Assignable roles as translated options of the role select. */
+  private readonly assignableRoleOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.assignableRoles().map(option => ({
+      value: option.value,
+      label: this.i18n.t(option.label),
+    }));
+  });
+
+  /** Columns of the table; the actions column only when the row menu has something to offer. */
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`courses.participantsTable.${key}`);
+    const columns: GenericTableColumn[] = [
+      { key: 'name', header: header('name'), width: '32%', minWidth: '16rem' },
+      // Fixed width: the longest role ("Profesor de solo lectura") fits whole in its select.
+      {
+        key: 'role',
+        header: header('role'),
+        width: '15rem',
+        minWidth: '15rem',
+        priority: 'secondary',
+      },
+      {
+        key: 'group',
+        header: header('group'),
+        width: '18%',
+        minWidth: '10rem',
+        priority: 'secondary',
+      },
+      { key: 'status', header: header('status'), width: '15%', minWidth: '8rem' },
+      {
+        key: 'lastConnection',
+        header: header('lastConnection'),
+        width: '20%',
+        minWidth: '9rem',
+        priority: 'secondary',
+      },
+    ];
+    if (this.showActions()) {
+      columns.push({ key: 'actions', header: header('actions'), align: 'right', width: '6rem' });
+    }
+    return columns;
+  });
+
+  /** Participants of the page by id, so each cell template finds the participant of its row. */
+  private readonly participantsById = computed(
+    () => new Map(this.participants().map(participant => [participant.id, participant])),
+  );
+
+  /**
+   * Rows of the table, in the order the page sorted them. Each one only carries the participant id:
+   * every column renders from its cell template, which finds the participant by that id.
+   */
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.participants().map(participant => ({ id: participant.id })),
+  );
+
+  /**
+   * The page size handed to the table: the length of the page it gets, so its own pager never
+   * shows. The page paginates the whole roster with `GenericPagination`; the table must never get
+   * more rows than one page.
+   */
+  readonly tablePageSize = computed<number>(() => Math.max(1, this.participants().length));
+
+  /** Participant of a table row. */
+  participantOf(row: GenericTableRow): CohortParticipant | undefined {
+    return this.participantsById().get(String(row['id']));
   }
 
-  toggleSort(key: ParticipantSortKey): void {
-    const dir: ParticipantSortDir =
-      this.sortKey() === key ? (this.sortDir() === 'asc' ? 'desc' : 'asc') : 'asc';
-    this.sortChange.emit({ key, dir });
+  /** Role options for a participant; a role above the current user stays shown, but disabled. */
+  roleOptionsFor(participant: CohortParticipant): GenericSelectOption[] {
+    const options = this.assignableRoleOptions();
+    if (options.some(option => option.value === participant.role)) {
+      return options;
+    }
+    return [
+      { value: participant.role, label: this.getRoleLabel(participant.role), disabled: true },
+      ...options,
+    ];
   }
 
   getDisplayName(participant: CohortParticipant): string {
@@ -278,7 +343,6 @@ export class CohortParticipantsTableComponent {
     if (!this.canManage(participant) || this.isInactive(participant)) {
       return;
     }
-    this.closeDropdown();
     this.deactivate.emit(participant);
   }
 
@@ -286,7 +350,6 @@ export class CohortParticipantsTableComponent {
     if (!this.canManage(participant) || !this.isInactive(participant)) {
       return;
     }
-    this.closeDropdown();
     this.reactivate.emit(participant);
   }
 
@@ -296,69 +359,18 @@ export class CohortParticipantsTableComponent {
     }
     if (this.activeEditId() === participant.id) {
       this.activeEditId.set(null);
-      this.closeDropdown();
     } else {
       this.activeEditId.set(participant.id);
-      this.closeDropdown();
       this.editRow.emit(participant);
     }
   }
 
-  isDropdownOpen(type: 'role' | 'group', participantId: string): boolean {
-    return this.openDropdownType() === type && this.openDropdownParticipantId() === participantId;
-  }
-
-  toggleDropdown(type: 'role' | 'group', participantId: string, event?: MouseEvent): void {
-    if (this.isDropdownOpen(type, participantId)) {
-      this.closeDropdown();
-    } else {
-      this.updateDropdownPosition(event);
-      this.openDropdownType.set(type);
-      this.openDropdownParticipantId.set(participantId);
-    }
-  }
-
-  private updateDropdownPosition(event?: MouseEvent): void {
-    if (!event) {
-      this.dropdownStyle.set({});
+  /** The role select of an edited row changed; picking the current role again does nothing. */
+  onSelectRole(participant: CohortParticipant, newRole: string): void {
+    if (!newRole || newRole === participant.role) {
       return;
     }
-    const target = (event.currentTarget as HTMLElement) ?? (event.target as HTMLElement);
-    const trigger = target.closest<HTMLElement>('button') ?? target;
-    const rect = trigger?.getBoundingClientRect();
-    if (!rect) {
-      this.dropdownStyle.set({});
-      return;
-    }
-
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const openUpwards = spaceBelow < 260;
-
-    const style: Record<string, string> = {
-      position: 'fixed',
-      left: `${Math.max(8, Math.min(window.innerWidth - 240, rect.left))}px`,
-      'z-index': '9999',
-    };
-
-    if (openUpwards) {
-      style['bottom'] = `${Math.max(8, window.innerHeight - rect.top + 4)}px`;
-      style['top'] = 'auto';
-    } else {
-      style['top'] = `${rect.bottom + 4}px`;
-      style['bottom'] = 'auto';
-    }
-    this.dropdownStyle.set(style);
-  }
-
-  closeDropdown(): void {
-    this.openDropdownType.set(null);
-    this.openDropdownParticipantId.set(null);
-    this.dropdownStyle.set({});
-  }
-
-  onSelectRole(participant: CohortParticipant, newRole: CohortParticipantRole): void {
-    this.closeDropdown();
-    this.changeRole.emit({ participant, newRole });
+    this.changeRole.emit({ participant, newRole: newRole as CohortParticipantRole });
   }
 
   onPageChange(nextPage: number): void {

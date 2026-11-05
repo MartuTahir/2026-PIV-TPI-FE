@@ -23,6 +23,8 @@ export interface UserLookup {
   lastNames: string;
   email: string | null;
   legajo?: string | null;
+  /** Photo of the account, when it has one. Absent otherwise, so a lookup never carries a null photo. */
+  avatarUrl?: string;
 }
 
 /** Lookups in flight at once: a page of ten students takes three rounds, never a burst. */
@@ -42,6 +44,7 @@ function toUserLookup(requestedId: string, profile: PublicProfile): UserLookup {
     lastNames: profile.lastNames,
     email: profile.email,
     legajo: profile.legajo,
+    ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
   };
 }
 

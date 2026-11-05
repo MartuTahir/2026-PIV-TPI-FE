@@ -36,6 +36,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   CLASSROOM_MAX_LENGTH,
   COHORT_MODALITY_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
   CourseGeneralLink,
@@ -49,6 +50,7 @@ import {
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
@@ -64,7 +66,14 @@ import {
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
-  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'danger';
+  | 'general'
+  | 'appearance'
+  | 'schedule'
+  | 'enrollment'
+  | 'links'
+  | 'streaks'
+  | 'integrations'
+  | 'danger';
 
 /** Icon shown next to the title of each section. */
 const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
@@ -73,6 +82,7 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   schedule: 'calendar',
   enrollment: 'users',
   links: 'chat',
+  streaks: 'trending-up',
   integrations: 'link',
   danger: 'alert',
 };
@@ -108,7 +118,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
  * Presentational form to edit the configurable data of a Course Cohort, split in
  * collapsible sections of which only one stays open. It only emits the fields
  * that changed, so untouched settings are never overwritten. The page projects
- * the integrations panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`).
+ * the goals and streaks panel (`[settingsStreaks]`, shown with `showStreaks`), the integrations
+ * panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`). The streaks
+ * panel saves on its own, so it never marks this form as modified.
  *
  * The container is not a `<form>`: the projected integrations panel has its own
  * form, and nesting them would submit this one too.
@@ -236,6 +248,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.tags' | t"
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -281,6 +296,8 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.classroom' | t"
                 [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
                 [error]="classroomError()"
                 [disabled]="locked()"
                 [(value)]="classroom"
@@ -421,6 +438,21 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           </div>
         </app-cohort-settings-section>
 
+        @if (showStreaks()) {
+          <app-cohort-settings-section
+            data-section="streaks"
+            [icon]="icons.streaks"
+            [title]="'courses.streaks.settings.title' | t"
+            [summary]="'courses.streaks.settings.disclosureSummary' | t"
+            [open]="openSection() === 'streaks'"
+            (openChange)="toggleSection('streaks', $event)"
+          >
+            <div class="group">
+              <ng-content select="[settingsStreaks]" />
+            </div>
+          </app-cohort-settings-section>
+        }
+
         <app-cohort-settings-section
           data-section="integrations"
           [state]="sectionState('integrations')"
@@ -476,6 +508,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <div class="actions">
               <generic-button
                 variant="ghost"
+                destructive
                 [disabled]="locked() || !hasChanges()"
                 (click)="confirmingDiscard.set(true)"
               >
@@ -534,6 +567,8 @@ export class CohortSettingsFormComponent {
   readonly connectedGroups = input(0);
   /** Whether the cohort has a GitHub organization linked (canonical GET state). */
   readonly gitConnected = input(false);
+  /** Shows the goals and streaks section, for who may configure the streaks of the cohort. */
+  readonly showStreaks = input(false);
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -553,6 +588,8 @@ export class CohortSettingsFormComponent {
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
 
   /** Help of the enrollment and invitation fields, beside their legends. */
@@ -701,6 +738,15 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
+  });
+
   readonly enrollmentDatesError = computed(() => {
     this.i18n.lang();
     const start = this.enrollmentStartDate();
@@ -771,7 +817,7 @@ export class CohortSettingsFormComponent {
   /** Sections that hold at least one field with an error. */
   readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
     const invalid = new Set<CohortSettingsSection>();
-    if (this.displayNameError()) invalid.add('general');
+    if (this.displayNameError() || this.tagsError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (
       this.enrollmentDatesError() ||
@@ -908,7 +954,9 @@ export class CohortSettingsFormComponent {
   }
 
   /** One-line description of each section, shown while it is closed. */
-  readonly summaries = computed<Record<Exclude<CohortSettingsSection, 'danger'>, string>>(() => {
+  readonly summaries = computed<
+    Record<Exclude<CohortSettingsSection, 'danger' | 'streaks'>, string>
+  >(() => {
     this.i18n.lang();
     const withPending = (section: CohortSettingsSection, parts: string[]): string => {
       const state = this.sectionState(section);

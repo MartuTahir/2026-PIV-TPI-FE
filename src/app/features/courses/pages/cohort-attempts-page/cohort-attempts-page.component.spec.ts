@@ -187,6 +187,7 @@ describe('CohortAttemptsPageComponent', () => {
       page.open('3');
       fixture.detectChanges();
       expect(page.selected()?.challengeId).toBe('3');
+      expect(root().querySelector('.drawer-counter')?.textContent?.trim()).toBe('Challenge 3');
       expect(page.selectedBreakdown()?.challenges.map(item => item.challengeId)).toEqual(['3']);
     });
 
@@ -239,10 +240,12 @@ describe('CohortAttemptsPageComponent', () => {
       expect(page.page()).toBe(0);
     });
 
-    it('counts the challenge position in the drawer', () => {
+    it('shows the selected challenge name in the drawer navigation', () => {
       fixture.componentInstance.open('2');
       fixture.detectChanges();
-      expect(document.body.textContent).toContain('Desafío 3 de 10');
+      expect(document.body.querySelector('.drawer-counter')?.textContent?.trim()).toBe(
+        'Challenge 2',
+      );
     });
 
     it('opens the drawer of the challenge named by the route', () => {

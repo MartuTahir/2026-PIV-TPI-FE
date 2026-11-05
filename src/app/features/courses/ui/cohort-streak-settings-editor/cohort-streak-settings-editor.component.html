@@ -1,23 +1,40 @@
 <div class="streak-editor">
-  <generic-callout tone="info" [title]="'courses.streaks.settings.noticeTitle' | t">
-    <p>{{ 'courses.streaks.settings.futureOnly' | t }}</p>
-    <p>{{ 'courses.streaks.settings.lastWrite' | t }}</p>
-    <p>{{ 'courses.streaks.settings.boostWarning' | t }}</p>
-  </generic-callout>
+  <!-- How saving works goes in a help, so the fields come first. -->
+  <p class="help-row">
+    {{ 'courses.help.streakChanges.title' | t }}
+    <app-help-hint [topic]="help.streakChanges" />
+  </p>
 
-  <generic-input
-    [label]="'courses.streaks.fields.timezone' | t"
-    [hint]="'courses.streaks.settings.timezoneHint' | t"
-    [value]="draft().timezone"
-    [disabled]="locked()"
-    [required]="true"
-    [error]="fieldError('timezone') ? (fieldError('timezone') | t) : ''"
-    (valueChange)="updateTimezone($event)"
-  />
+  <!-- About 400 zones: a searchable list instead of typing an IANA id. The kit field frame gives
+       it the label above and the hint or error below, like the inputs. -->
+  <div class="tpi-field">
+    <span class="tpi-req">{{ 'courses.streaks.fields.timezone' | t }}</span>
+    <generic-combobox
+      searchable
+      label=""
+      [ariaLabel]="'courses.streaks.fields.timezone' | t"
+      [searchPlaceholder]="'courses.streaks.settings.timezoneSearch' | t"
+      [emptyLabel]="'courses.streaks.settings.timezoneEmpty' | t"
+      [options]="timezoneOptions()"
+      [value]="draft().timezone"
+      [disabled]="locked()"
+      (valueChange)="updateTimezone($event)"
+    />
+    <div class="tpi-messages" aria-live="polite">
+      @if (fieldError('timezone'); as error) {
+        <span class="tpi-err">{{ error | t }}</span>
+      } @else {
+        <span class="tpi-hint">{{ 'courses.streaks.settings.timezoneHint' | t }}</span>
+      }
+    </div>
+  </div>
 
   @for (group of groups; track group) {
     <section class="group-fields" [attr.aria-label]="'courses.streaks.groups.' + group | t">
-      <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
+      <div class="group-heading">
+        <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
+        <app-help-hint [topic]="groupHelp[group]" />
+      </div>
       <generic-switch
         [label]="
           'courses.streaks.settings.enable' | t: { name: ('courses.streaks.groups.' + group | t) }
@@ -66,7 +83,12 @@
   }
   @if (!readOnly()) {
     <div class="actions">
-      <generic-button variant="ghost" [disabled]="saving() || !dirty()" (click)="discard()">
+      <generic-button
+        variant="ghost"
+        destructive
+        [disabled]="saving() || !dirty()"
+        (click)="discard()"
+      >
         {{ 'courses.streaks.settings.discard' | t }}
       </generic-button>
       <generic-button [disabled]="saving() || !dirty()" (click)="submit()">

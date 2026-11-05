@@ -1,11 +1,16 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { By } from '@angular/platform-browser';
+import { describe, expect, it, vi } from 'vitest';
+
+import { GenericPagination, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { HELP_MASCOT_SOURCE } from '../../../../../../core/ui/help-hint/help-hint.models';
 
-import { ReportRunResponse } from '../../../../data-access/reports.models';
+import { ReportRow, ReportRunResponse } from '../../../../data-access/reports.models';
 import { MISSING_VALUE, ReportResultsComponent } from './report-results.component';
 
 const response = (overrides: Partial<ReportRunResponse> = {}): ReportRunResponse => ({
@@ -23,27 +28,70 @@ const response = (overrides: Partial<ReportRunResponse> = {}): ReportRunResponse
   ...overrides,
 });
 
+/** A report of `count` weeks, `2026-W01` first, whose approval rate is the position of the row. */
+const weeks = (count: number): ReportRunResponse => {
+  const rows: ReportRow[] = Array.from({ length: count }, (_, index) => ({
+    dimensions: { WEEK: `2026-W${String(index + 1).padStart(2, '0')}` },
+    values: { APPROVAL_RATE: index + 1 },
+  }));
+  return response({ metrics: ['APPROVAL_RATE'], rows, totalElements: count });
+};
+
 describe('ReportResultsComponent', () => {
   let fixture: ComponentFixture<ReportResultsComponent>;
   let component: ReportResultsComponent;
-  let requestedPages: number[];
 
   async function render(value: ReportRunResponse): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ReportResultsComponent],
-      providers: [provideSwitchableI18n(), provideSystemSettingsTesting()],
+      providers: [
+        provideSwitchableI18n(),
+        provideSystemSettingsTesting(),
+        {
+          provide: HELP_MASCOT_SOURCE,
+          useValue: { mascot: signal(null), load: (): undefined => undefined },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(ReportResultsComponent);
     const i18n = TestBed.inject(I18nPort);
-    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
+    vi.spyOn(i18n, 'has').mockImplementation((key: string): boolean => i18n.t(key) !== key);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('response', value);
-    requestedPages = [];
-    component.pageRequested.subscribe(page => requestedPages.push(page));
     fixture.detectChanges();
   }
 
-  const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent ?? '';
+
+  /** Types in the search field of the filter bar. */
+  const search = (value: string): void => {
+    fixture.debugElement
+      .query(By.directive(GenericSearchField))
+      .triggerEventHandler('valueChange', value);
+    fixture.detectChanges();
+  };
+
+  /** The select of the filter bar that carries that label (the pager has one of its own). */
+  const filterSelect = (label: string): GenericSelect =>
+    fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(debug => debug.componentInstance as GenericSelect)
+      .find(select => select.label() === label)!;
+
+  const choose = (label: string, value: string): void => {
+    const debug = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .find(candidate => (candidate.componentInstance as GenericSelect).label() === label);
+    debug?.triggerEventHandler('valueChange', value);
+    fixture.detectChanges();
+  };
+
+  const pager = (): GenericPagination =>
+    fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+
+  const firstColumn = (): unknown[] => component.rows().map(row => Object.values(row)[0]);
 
   it('language_changed_translatesHeadersRiskAndCoursePlaceholders', async () => {
     // GIVEN
@@ -114,190 +162,462 @@ describe('ReportResultsComponent', () => {
     expect(text()).not.toContain('null');
   });
 
-  it('render_freshData_showsNoFreshnessWarning', async () => {
-    // GIVEN / WHEN
-    await render(response());
+  describe('heading', () => {
+    it('render_showsTheTitleAndTheMetricsAndGroupingUnderIt', async () => {
+      // GIVEN / WHEN
+      await render(response());
 
-    // THEN
-    expect(text()).not.toContain('desactualizados');
-    expect(text()).not.toContain('sin novedades');
+      // THEN
+      expect(host().querySelector('#report-results-title')?.textContent).toContain(
+        'Resultado del reporte',
+      );
+      expect(host().querySelector('.subtitle')?.textContent).toBe(
+        'Métricas: Tasa de aprobación, Alumnos activos. Agrupado por: Semana.',
+      );
+    });
+
+    it('render_ungroupedReport_saysSo', async () => {
+      // GIVEN / WHEN
+      await render(response({ groupBy: [] }));
+
+      // THEN
+      expect(host().querySelector('.subtitle')?.textContent).toContain('Sin agrupar.');
+    });
   });
 
-  it('render_staleData_warnsWithTheCutOff', async () => {
-    // GIVEN / WHEN
-    await render(
+  describe('freshness', () => {
+    it('render_freshData_showsNoFreshnessWarning', async () => {
+      // GIVEN / WHEN
+      await render(response());
+
+      // THEN
+      expect(text()).not.toContain('desactualizados');
+      expect(text()).not.toContain('sin novedades');
+    });
+
+    it('render_staleData_warnsWithTheCutOff', async () => {
+      // GIVEN / WHEN
+      await render(
+        response({
+          freshness: {
+            asOf: '2026-10-01T12:00:00Z',
+            stale: true,
+            thresholdMinutes: 15,
+            sources: [
+              { sourceTeam: 'T03', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 90 },
+            ],
+          },
+        }),
+      );
+
+      // THEN: one callout with the unicode cut-off and the human duration of the late source
+      expect(text()).toContain('Datos posiblemente desactualizados');
+      expect(text()).toContain('01/10/2026 09:00');
+      expect(text()).toContain('15 minutos');
+      expect(text()).toContain('Desafíos (hace 2 h)');
+      expect(text()).not.toContain('T03');
+    });
+
+    it('render_noSourcePublishedYet_saysSo', async () => {
+      // GIVEN / WHEN
+      await render(
+        response({ freshness: { asOf: null, stale: true, thresholdMinutes: 15, sources: [] } }),
+      );
+
+      // THEN
+      expect(text()).toContain('Ninguna de las fuentes publicó eventos todavía');
+    });
+
+    it('render_unavailableMetrics_listsThemByLabel', async () => {
+      // GIVEN / WHEN
+      await render(response({ unavailableMetrics: ['DROPOUT_RATE', 'LATE_SUBMISSIONS'] }));
+
+      // THEN
+      expect(text()).toContain('Métricas sin datos todavía');
+      expect(text()).toContain(
+        'Las siguientes métricas aún no se encuentran disponibles para este período o integración: Tasa de abandono, Entregas tardías.',
+      );
+      expect(text()).not.toMatch(/\bT\d{2}\b/);
+    });
+
+    it('render_staleAndUnavailable_showsOneConsolidatedCallout', async () => {
+      // GIVEN / WHEN: stale data and unavailable metrics overlap
+      await render(
+        response({
+          unavailableMetrics: ['DROPOUT_RATE'],
+          freshness: {
+            asOf: '2026-10-01T12:00:00Z',
+            stale: true,
+            thresholdMinutes: 30,
+            sources: [
+              { sourceTeam: 'T03', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 180 },
+            ],
+          },
+        }),
+      );
+
+      // THEN: a single callout says both stories instead of two warnings
+      expect(host().querySelectorAll('generic-callout').length).toBe(1);
+      expect(text()).toContain('Datos posiblemente desactualizados');
+      expect(text()).toContain('Tasa de abandono');
+    });
+
+    it('render_freshnessNotReported_showsNoFreshnessNoticeWithoutBreaking', async () => {
+      // GIVEN / WHEN: ReportRunResponseDto.freshness has no default in the backend
+      await render(response({ freshness: null }));
+
+      // THEN
+      expect(text()).not.toContain('Frescura no informada');
+      expect(text()).not.toContain('desactualizados');
+    });
+  });
+
+  describe('survey metrics', () => {
+    const surveyRun = (overrides: Partial<ReportRunResponse> = {}): ReportRunResponse =>
       response({
-        freshness: {
-          asOf: '2026-10-01T12:00:00Z',
-          stale: true,
-          thresholdMinutes: 15,
-          sources: [
-            { sourceTeam: 'T03', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 90 },
-          ],
-        },
-      }),
-    );
+        metrics: ['CSAT_SATISFIED_PCT', 'SURVEY_RESPONSES'],
+        groupBy: [],
+        rows: [{ dimensions: {}, values: { CSAT_SATISFIED_PCT: null, SURVEY_RESPONSES: null } }],
+        totalElements: 1,
+        ...overrides,
+      });
 
-    // THEN: one callout with the unicode cut-off and the human duration of the late source
-    expect(text()).toContain('Datos posiblemente desactualizados');
-    expect(text()).toContain('01/10/2026 09:00');
-    expect(text()).toContain('15 minutos');
-    expect(text()).toContain('Desafíos (hace 2 h)');
-    expect(text()).not.toContain('T03');
+    const helpButton = (): HTMLButtonElement | null =>
+      host().querySelector('button[aria-label="Ayuda: Métricas de encuesta"]');
+
+    it('render_surveyRun_offersTheHelpBesideTheHeading_notInsideIt', async () => {
+      // GIVEN / WHEN
+      await render(surveyRun());
+
+      // THEN: the "i" is there, next to the heading and not part of its name
+      expect(helpButton()).not.toBeNull();
+      expect(host().querySelector('#report-results-title')?.contains(helpButton())).toBe(false);
+      expect(host().querySelector('.title-row')?.contains(helpButton())).toBe(true);
+    });
+
+    it('render_surveyRun_noLongerShowsABigNoticeInThePage', async () => {
+      // GIVEN / WHEN
+      await render(surveyRun());
+
+      // THEN: the explanation lives behind the help, not in a callout over the table
+      expect(text()).not.toContain('Sobre las métricas de encuesta');
+      expect(host().querySelector('generic-callout')).toBeNull();
+      expect(component.rows()).toEqual([
+        { CSAT_SATISFIED_PCT: MISSING_VALUE, SURVEY_RESPONSES: MISSING_VALUE },
+      ]);
+    });
+
+    it('render_runWithoutSurveyMetrics_hasNoSurveyHelp', async () => {
+      // GIVEN / WHEN
+      await render(response());
+
+      // THEN
+      expect(helpButton()).toBeNull();
+    });
+
+    it('render_surveyRunWithoutRows_stillSaysThereAreNoResults', async () => {
+      // GIVEN / WHEN
+      await render(surveyRun({ rows: [], totalElements: 0 }));
+
+      // THEN
+      expect(text()).toContain('Sin resultados');
+      expect(helpButton()).not.toBeNull();
+    });
+
+    it('language_changed_translatesTheHelpButton', async () => {
+      // GIVEN
+      await render(surveyRun());
+
+      // WHEN
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.detectChanges();
+
+      // THEN
+      expect(host().querySelector('button[aria-label="Help: Survey metrics"]')).not.toBeNull();
+    });
   });
 
-  it('render_noSourcePublishedYet_saysSo', async () => {
-    // GIVEN / WHEN
-    await render(
-      response({ freshness: { asOf: null, stale: true, thresholdMinutes: 15, sources: [] } }),
-    );
-
-    // THEN
-    expect(text()).toContain('Ninguna de las fuentes publicó eventos todavía');
-  });
-
-  it('render_unavailableMetrics_listsThemByLabel', async () => {
-    // GIVEN / WHEN
-    await render(response({ unavailableMetrics: ['DROPOUT_RATE', 'LATE_SUBMISSIONS'] }));
-
-    // THEN
-    expect(text()).toContain('Métricas sin datos todavía');
-    expect(text()).toContain(
-      'Las siguientes métricas aún no se encuentran disponibles para este período o integración: Tasa de abandono, Entregas tardías.',
-    );
-    expect(text()).not.toMatch(/\bT\d{2}\b/);
-  });
-
-  it('render_staleAndUnavailable_showsOneConsolidatedCallout', async () => {
-    // GIVEN / WHEN: stale data and unavailable metrics overlap
-    await render(
-      response({
-        unavailableMetrics: ['DROPOUT_RATE'],
-        freshness: {
-          asOf: '2026-10-01T12:00:00Z',
-          stale: true,
-          thresholdMinutes: 30,
-          sources: [
-            { sourceTeam: 'T03', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 180 },
-          ],
-        },
-      }),
-    );
-
-    // THEN: a single callout says both stories instead of two warnings
-    const callouts = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout');
-    expect(callouts.length).toBe(1);
-    expect(text()).toContain('Datos posiblemente desactualizados');
-    expect(text()).toContain('Tasa de abandono');
-  });
-
-  it('render_noRows_showsTheEmptyState', async () => {
+  it('render_noRows_showsTheEmptyStateWithoutFilters', async () => {
     // GIVEN / WHEN
     await render(response({ rows: [], totalElements: 0 }));
 
     // THEN
     expect(text()).toContain('Sin resultados');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+    expect(host().querySelector('generic-table')).toBeNull();
+    expect(host().querySelector('app-list-filter-bar')).toBeNull();
   });
 
-  it('requestPage_onTheFirstPage_askingForThePreviousOne_requestsNothing', async () => {
-    // GIVEN
-    await render(response());
+  describe('paging', () => {
+    it('rows_moreThanAPage_showsTheFirstTenAndTheOthersOnTheNextPages', async () => {
+      // GIVEN / WHEN
+      await render(weeks(45));
 
-    // WHEN
-    component.requestPage(-1);
+      // THEN
+      expect(component.rows()).toHaveLength(10);
+      expect(firstColumn()[0]).toBe('2026-W01');
 
-    // THEN
-    expect(requestedPages).toEqual([]);
+      // AND the pager moves on to the next rows
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageChange', 1);
+      fixture.detectChanges();
+      expect(firstColumn()[0]).toBe('2026-W11');
+      expect(firstColumn()).toHaveLength(10);
+    });
+
+    it('pager_sitsUnderTheTableAndOutsideOfIt', async () => {
+      // GIVEN / WHEN
+      await render(weeks(45));
+
+      // THEN
+      const table = host().querySelector('generic-table')!;
+      const pagination = host().querySelector('generic-pagination')!;
+      expect(table.contains(pagination)).toBe(false);
+      expect(table.compareDocumentPosition(pagination)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(pagination.parentElement?.classList.contains('pager-row')).toBe(true);
+    });
+
+    it('pager_offersTheLimitsOfTheRowsPerPage', async () => {
+      // GIVEN / WHEN
+      await render(weeks(45));
+
+      // THEN: ten by default; the backend's cap of 100 is never reached
+      expect(pager().pageSizeOptions()).toEqual([10, 20, 50]);
+      expect(pager().pageSize()).toBe(10);
+      expect(pager().total()).toBe(45);
+    });
+
+    it('pageSize_changed_showsThatManyRowsFromTheFirstPage', async () => {
+      // GIVEN: on the third page
+      await render(weeks(45));
+      const pagination = fixture.debugElement.query(By.directive(GenericPagination));
+      pagination.triggerEventHandler('pageChange', 2);
+      fixture.detectChanges();
+
+      // WHEN
+      pagination.triggerEventHandler('pageSizeChange', 20);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.rows()).toHaveLength(20);
+      expect(firstColumn()[0]).toBe('2026-W01');
+    });
+
+    it('pageSize_notOffered_isIgnored', async () => {
+      // GIVEN / WHEN
+      await render(weeks(45));
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageSizeChange', 500);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.rows()).toHaveLength(10);
+    });
+
+    it('pager_everythingFitsInTheSmallestPage_isHidden', async () => {
+      // GIVEN / WHEN
+      await render(weeks(10));
+
+      // THEN
+      expect(host().querySelector('generic-pagination')).toBeNull();
+    });
   });
 
-  it('requestPage_withMorePages_requestsThatPage', async () => {
-    // GIVEN: 120 rows of 50 per page -> 3 pages
-    await render(response({ totalElements: 120 }));
+  describe('search', () => {
+    const courses = (): ReportRunResponse =>
+      response({
+        metrics: ['ACTIVE_STUDENTS'],
+        groupBy: ['COURSE'],
+        rows: [
+          { dimensions: { COURSE: 'c-1' }, values: { ACTIVE_STUDENTS: 30 } },
+          { dimensions: { COURSE: 'c-2' }, values: { ACTIVE_STUDENTS: 12 } },
+          { dimensions: { COURSE: 'c-3' }, values: { ACTIVE_STUDENTS: 8 } },
+        ],
+        totalElements: 3,
+      });
 
-    // WHEN
-    component.requestPage(1);
+    const withNames = (): void => {
+      fixture.componentRef.setInput(
+        'courseNames',
+        new Map([
+          ['c-1', 'Programación I'],
+          ['c-2', 'Bases de Datos'],
+          ['c-3', 'Programación II'],
+        ]),
+      );
+      fixture.detectChanges();
+    };
 
-    // THEN
-    expect(component.totalPages()).toBe(3);
-    expect(requestedPages).toEqual([1]);
+    it('search_byTheNameOfACourse_ignoresCaseAndAccents', async () => {
+      // GIVEN
+      await render(courses());
+      withNames();
+
+      // WHEN
+      search('PROGRAMACION');
+
+      // THEN
+      expect(firstColumn()).toEqual(['Programación I', 'Programación II']);
+      expect(text()).toContain('2 resultados');
+    });
+
+    it('search_overTheWholeReport_notOnlyTheRowsOfThePageOnScreen', async () => {
+      // GIVEN: the last of 45 weeks is on page 5
+      await render(weeks(45));
+
+      // WHEN
+      search('w45');
+
+      // THEN
+      expect(firstColumn()).toEqual(['2026-W45']);
+      expect(host().querySelector('generic-pagination')).toBeNull();
+    });
+
+    it('search_afterMovingToAnotherPage_startsAgainFromTheFirst', async () => {
+      // GIVEN
+      await render(weeks(45));
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageChange', 3);
+      fixture.detectChanges();
+
+      // WHEN
+      search('2026-W1');
+
+      // THEN: W10 to W19, from the first of them
+      expect(component.rows()).toHaveLength(10);
+      expect(firstColumn()[0]).toBe('2026-W10');
+    });
+
+    it('search_withoutMatches_showsTheFilteredEmptyStateWithAWayToClear', async () => {
+      // GIVEN
+      await render(courses());
+      withNames();
+
+      // WHEN
+      search('zzz');
+
+      // THEN
+      expect(text()).toContain('No hay resultados con estos filtros');
+      expect(host().querySelector('generic-table')).toBeNull();
+      expect(text()).toContain('Limpiar filtros');
+
+      // AND clearing brings every row back
+      const clear = Array.from(host().querySelectorAll('generic-empty-state generic-button')).find(
+        button => button.textContent?.includes('Limpiar filtros'),
+      );
+      clear?.querySelector('button')?.click();
+      fixture.detectChanges();
+      expect(component.rows()).toHaveLength(3);
+    });
   });
 
-  it('requestPage_pastTheLastPage_requestsNothing', async () => {
-    // GIVEN: page 2 of 3
-    await render(response({ page: 2, totalElements: 120 }));
+  describe('column filters', () => {
+    const twoCourses = (): ReportRunResponse =>
+      response({
+        metrics: ['APPROVAL_RATE'],
+        groupBy: ['WEEK', 'COURSE'],
+        rows: [
+          { dimensions: { WEEK: 'W1', COURSE: 'c-1' }, values: { APPROVAL_RATE: 60 } },
+          { dimensions: { WEEK: 'W1', COURSE: 'c-2' }, values: { APPROVAL_RATE: 90 } },
+          { dimensions: { WEEK: 'W2', COURSE: 'c-1' }, values: { APPROVAL_RATE: null } },
+        ],
+        totalElements: 3,
+      });
 
-    // WHEN
-    component.requestPage(3);
+    it('render_oneSelectPerDimensionWithTheValuesOfTheRows', async () => {
+      // GIVEN / WHEN
+      await render(twoCourses());
 
-    // THEN
-    expect(requestedPages).toEqual([]);
+      // THEN
+      expect(
+        filterSelect('Semana')
+          .options()
+          .map(option => option.label),
+      ).toEqual(['Todos', 'W1', 'W2']);
+      expect(filterSelect('Curso')).toBeDefined();
+    });
+
+    it('dimension_chosen_keepsOnlyTheRowsWithThatValue', async () => {
+      // GIVEN
+      await render(twoCourses());
+
+      // WHEN
+      choose('Semana', 'W2');
+
+      // THEN
+      expect(component.rows()).toHaveLength(1);
+      expect(text()).toContain('1 resultado');
+
+      // AND choosing "all" again lifts it
+      choose('Semana', '');
+      expect(component.rows()).toHaveLength(3);
+    });
+
+    it('metricRange_minimum_keepsTheRowsAtOrAboveAndDropsThoseWithoutValue', async () => {
+      // GIVEN
+      await render(twoCourses());
+
+      // WHEN
+      component.onBoundChange('APPROVAL_RATE', 'min', '70');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.rows().map(row => row['APPROVAL_RATE'])).toEqual([90]);
+
+      // AND a maximum narrows the other side
+      component.onBoundChange('APPROVAL_RATE', 'min', '');
+      component.onBoundChange('APPROVAL_RATE', 'max', '60');
+      fixture.detectChanges();
+      expect(component.rows().map(row => row['APPROVAL_RATE'])).toEqual([60]);
+    });
+
+    it('render_metricBoundsLiveInTheDisclosureOfTheBar', async () => {
+      // GIVEN / WHEN
+      await render(twoCourses());
+
+      // THEN
+      const bar = host().querySelector('app-list-filter-bar')!;
+      expect(bar.querySelector('generic-disclosure')).not.toBeNull();
+      expect(bar.textContent).toContain('Filtrar por valores de las métricas');
+    });
+
+    it('clearFilters_afterSearchAndSelect_countsThemAndBringsEveryRowBack', async () => {
+      // GIVEN
+      await render(twoCourses());
+      search('w1');
+      choose('Curso', 'Curso sin nombre');
+      expect(host().textContent).toContain('Limpiar filtros (2)');
+
+      // WHEN
+      const clear = host().querySelector<HTMLButtonElement>('app-list-filter-bar .clear button')!;
+      clear.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.rows()).toHaveLength(3);
+      expect(host().textContent).not.toContain('Limpiar filtros (');
+    });
   });
 
-  it('requestPage_theCurrentPage_requestsNothing', async () => {
-    // GIVEN
-    await render(response({ page: 2, totalElements: 120 }));
+  describe('a report cut at the cap of the builder', () => {
+    it('render_moreRowsInTheBackendThanLoaded_warnsHowManyAreShown', async () => {
+      // GIVEN / WHEN
+      await render(response({ totalElements: 5000 }));
 
-    // WHEN
-    component.requestPage(2);
+      // THEN
+      expect(text()).toContain('Se muestran las primeras 2 filas de 5000');
+      expect(text()).toContain('El archivo exportado sí trae todas las filas');
+    });
 
-    // THEN
-    expect(requestedPages).toEqual([]);
-  });
+    it('render_everyRowLoaded_showsNoWarning', async () => {
+      // GIVEN / WHEN
+      await render(response());
 
-  it('requestPage_whileLoading_stillRequestsThatPage', async () => {
-    // GIVEN: the pager moves on click, so ignoring it would leave the pager and the rows apart
-    await render(response({ totalElements: 120 }));
-    fixture.componentRef.setInput('loading', true);
-
-    // WHEN
-    component.requestPage(2);
-
-    // THEN
-    expect(requestedPages).toEqual([2]);
-  });
-
-  it('render_severalPages_showsTheKitPagerCentered', async () => {
-    // GIVEN / WHEN
-    await render(response({ totalElements: 120 }));
-
-    // THEN
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-pagination.pager')).not.toBeNull();
-    expect(host.querySelector('nav.pager generic-button')).toBeNull();
-  });
-
-  it('render_singlePage_hidesThePager', async () => {
-    // GIVEN / WHEN
-    await render(response({ totalElements: 10 }));
-
-    // THEN
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
-  });
-
-  it('totalPages_withNoRows_isOne', async () => {
-    // GIVEN / WHEN
-    await render(response({ rows: [], totalElements: 0 }));
-
-    // THEN
-    expect(component.totalPages()).toBe(1);
-  });
-
-  it('render_freshnessNotReported_showsNoFreshnessNoticeWithoutBreaking', async () => {
-    // GIVEN / WHEN: ReportRunResponseDto.freshness has no default in the backend
-    await render(response({ freshness: null }));
-
-    // THEN
-    expect(text()).not.toContain('Frescura no informada');
-    expect(text()).not.toContain('desactualizados');
-  });
-
-  it('render_rows_offersNoClientSideSearch', async () => {
-    // GIVEN / WHEN
-    await render(response());
-
-    // THEN: the table only holds one backend page, so a search box would mislead
-    expect((fixture.nativeElement as HTMLElement).querySelector('input[type="search"]')).toBeNull();
+      // THEN
+      expect(text()).not.toContain('Se muestran las primeras');
+    });
   });
 
   it('rows_groupedByRiskLevel_showTheRiskLabels', async () => {

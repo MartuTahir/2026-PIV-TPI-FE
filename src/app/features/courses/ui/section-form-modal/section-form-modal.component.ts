@@ -123,6 +123,8 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             cdkFocusInitial
             [label]="'courses.sectionForm.title' | t"
             [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
+            [maxlength]="titleMaxLength"
+            [hint]="titleHint()"
             [error]="titleError()"
             [disabled]="submitting()"
             [(value)]="title"
@@ -255,6 +257,8 @@ export class SectionFormModalComponent {
   readonly isVisible = linkedSignal(() => this.section()?.isVisible ?? this.defaultVisible());
   readonly hasSubmitted = signal(false);
 
+  readonly titleMaxLength = TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
 
   readonly modalTitle = computed(() => {
