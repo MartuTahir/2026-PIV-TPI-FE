@@ -28825,6 +28825,8 @@
     },
     "tools": {
       "editCode": "Editar código",
+      "markBugs": "Marcar bugs",
+      "markBlanks": "Marcar lacunas",
       "clearMarks": "Limpar marcas",
       "focus": "Expandir",
       "exitFocus": "Sair do modo foco"

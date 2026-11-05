@@ -28682,6 +28682,8 @@
     },
     "tools": {
       "editCode": "Edit code",
+      "markBugs": "Mark bugs",
+      "markBlanks": "Mark blanks",
       "clearMarks": "Clear marks",
       "focus": "Expand",
       "exitFocus": "Leave focus mode"
