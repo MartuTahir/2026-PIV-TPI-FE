@@ -726,14 +726,13 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('generic-empty-state')).toBeNull();
     });
 
-    it('waits for the XP before drawing the full list, so its landing does not send the student back to the first page', async () => {
+    it('draws the full list without waiting for the XP of Roadmap', async () => {
       const { host } = await open('/accounting/movements', {
         coins: movementsPage([coin('a')], 1),
         xpState: { loading: true },
       });
 
-      expect(rows(host)).toEqual([]);
-      expect(host.querySelector('app-wallet-movements [role="status"]')).not.toBeNull();
+      expect(rows(host).length).toBe(1);
     });
 
     it('does not wait for the XP in the latest movements of the wallet', async () => {

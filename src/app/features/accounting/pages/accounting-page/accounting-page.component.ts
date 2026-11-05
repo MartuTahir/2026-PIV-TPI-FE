@@ -665,13 +665,14 @@ export class AccountingPageComponent {
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
   );
   /**
-   * Waits for the items and the XP too, so the full list does not move when they arrive: the list
-   * goes back to its first page whenever other movements land, and an XP that came in after the
-   * ledgers took the student off the page they were reading. A failed XP read ends the wait.
+   * Waits for the items too, Accounting's own. The XP of Roadmap is not waited for: the list keeps
+   * its page and open detail when it lands, and a Roadmap that never answers does not hold it.
    */
   protected readonly listLoading = computed(
-    () => this.movementsLoading() || this.itemMovements.isLoading() || this.xpResource.isLoading(),
+    () => this.movementsLoading() || this.itemMovements.isLoading(),
   );
+  /** Which list the full list is (course and scope): another one starts on its first page. */
+  protected readonly listId = computed(() => `${this.activeCourseId() ?? ''}:${this.scope()}`);
   /**
    * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
    * Roadmap owns the XP and the wallet keeps working without it.

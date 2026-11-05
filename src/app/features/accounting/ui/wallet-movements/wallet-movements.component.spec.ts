@@ -242,11 +242,42 @@ describe('WalletMovementsComponent', () => {
       expect(rows()).toBe(5);
     });
 
-    it('goes back to the first page when other movements arrive', () => {
+    it('keeps the page when more movements arrive, as when the XP of Roadmap lands later', () => {
       show(many(45));
       goTo(2);
 
       show([...many(45), coin('new', 5, 'Bonus')]);
+
+      expect(pager()?.page()).toBe(2);
+      expect(rows()).toBe(6);
+    });
+
+    it('goes to the last page when the list gets shorter', () => {
+      show(many(45));
+      goTo(2);
+
+      show(many(30));
+
+      expect(pager()?.page()).toBe(1);
+      expect(rows()).toBe(10);
+    });
+
+    it('goes back to the first page when the period changes', () => {
+      show(many(45));
+      goTo(2);
+
+      emit(GenericSelect, 1, '12');
+
+      expect(pager()?.page()).toBe(0);
+    });
+
+    it('starts another list (another course or scope) on its first page', () => {
+      fixture.componentRef.setInput('listId', 'course-a:all');
+      show(many(45));
+      goTo(2);
+
+      fixture.componentRef.setInput('listId', 'course-b:all');
+      show(many(45));
 
       expect(pager()?.page()).toBe(0);
     });
@@ -396,6 +427,25 @@ describe('WalletMovementsComponent', () => {
       expect(field('Estado')).toBeUndefined();
 
       open();
+
+      expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('keeps the detail open when more movements arrive', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      open();
+
+      show([coin('mov-2', 20, 'Bonus'), coin('mov-1', -150, 'Quiz')]);
+
+      expect(host.querySelector('.detail')).not.toBeNull();
+      expect(field('Monto')).toContain('−150');
+    });
+
+    it('closes the detail when its movement is no longer listed', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      open();
+
+      show([coin('mov-2', 20, 'Bonus')]);
 
       expect(host.querySelector('.detail')).toBeNull();
     });

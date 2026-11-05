@@ -86,6 +86,7 @@
       } @else if (isMovements()) {
         <app-wallet-movements
           [movements]="listedMovements()"
+          [listId]="listId()"
           [loading]="listLoading()"
           [error]="movementsError()"
           [itemsError]="!!itemMovements.error()"
