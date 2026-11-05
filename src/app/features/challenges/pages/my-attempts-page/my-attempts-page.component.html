@@ -111,7 +111,13 @@
           [searchable]="false"
         >
           <ng-template genericTableCell="status" let-row>
-            <generic-badge tone="neutral">{{ row.status }}</generic-badge>
+            <generic-badge
+              size="sm"
+              [tone]="stateView(row.state).tone"
+              [appearance]="stateView(row.state).appearance"
+            >
+              {{ row.status }}
+            </generic-badge>
             @if (row.late) {
               <span class="secondary">{{ 'myAttempts.late' | t }}</span>
             }
@@ -145,7 +151,13 @@
             <generic-card>
               <div class="attempt-card">
                 <generic-title [level]="2">{{ row['title'] }}</generic-title>
-                <generic-badge tone="neutral">{{ row['status'] }}</generic-badge>
+                <generic-badge
+                  size="sm"
+                  [tone]="stateView(row['state']).tone"
+                  [appearance]="stateView(row['state']).appearance"
+                >
+                  {{ row['status'] }}
+                </generic-badge>
                 @if (row['late']) {
                   <span>{{ 'myAttempts.late' | t }}</span>
                 }

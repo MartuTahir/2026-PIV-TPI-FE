@@ -78,6 +78,7 @@ type TextField = 'name' | 'letter';
       <ng-template genericTableCell="name" let-row>
         <generic-input
           [label]="'courses.attendance.settings.statuses.name' | t"
+          [labelHidden]="true"
           [disabled]="readOnly() || isSystem(row['id'])"
           [value]="fieldValue(row['id'], 'name')"
           [error]="errorOf(row['id'], 'name')"
@@ -88,6 +89,7 @@ type TextField = 'name' | 'letter';
       <ng-template genericTableCell="letter" let-row>
         <generic-input
           [label]="'courses.attendance.settings.statuses.letter' | t"
+          [labelHidden]="true"
           [disabled]="readOnly()"
           [value]="fieldValue(row['id'], 'letter')"
           [error]="errorOf(row['id'], 'letter')"
@@ -123,17 +125,8 @@ type TextField = 'name' | 'letter';
       display: block;
     }
 
-    /* Every cell of a row sits on the same line: the labels stay for screen readers only. */
-    /* TODO(ui-kit): GenericInput cannot hide its label, so it is hidden from here. */
-    :host ::ng-deep .tpi-field label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
+    /* Every cell of a row sits on the same line: the labels stay for screen readers only
+       (labelHidden). */
     :host ::ng-deep table.tpi-data td {
       vertical-align: middle;
     }

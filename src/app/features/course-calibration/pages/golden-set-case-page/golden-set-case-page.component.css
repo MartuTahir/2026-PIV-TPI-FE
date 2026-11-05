@@ -26,11 +26,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.field-error {
-  margin: 0;
-  color: var(--tpi-danger);
-}
-
 .messages {
   display: grid;
   gap: var(--space-3);

@@ -54,7 +54,6 @@ export interface ChatMessageReportSubmitPayload {
       [open]="true"
       [title]="'chat.report.title' | t"
       [subtitle]="'chat.report.subtitle' | t"
-      tone="primary"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"

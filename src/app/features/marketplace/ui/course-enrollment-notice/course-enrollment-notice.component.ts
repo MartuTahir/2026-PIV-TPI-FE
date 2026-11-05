@@ -74,9 +74,9 @@ export class CourseEnrollmentNoticeComponent {
   /** Emitted when the student clicks the retry button. */
   readonly retry = output<void>();
 
-  /** Determines the alert tone: red for not-enrolled, gold for service unavailable. */
+  /** Determines the alert tone: danger for not-enrolled, warning for service unavailable. */
   protected readonly resolvedTone = computed<GenericCalloutTone>(() => {
-    return this.status() === 'not-enrolled' ? 'red' : 'gold';
+    return this.status() === 'not-enrolled' ? 'danger' : 'warning';
   });
 
   /** Resolves the headline displayed in the callout. */

@@ -69,7 +69,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
 
       <div class="main">
         <div class="meta">
-          <generic-badge size="sm" appearance="solid" [tone]="statusTone()">
+          <generic-badge size="sm" appearance="soft" [tone]="statusTone()">
             {{ 'marketplace.goals.manage.status.' + goal().status | t }}
           </generic-badge>
           @switch (deadlineState()) {

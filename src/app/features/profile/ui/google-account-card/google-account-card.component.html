@@ -21,15 +21,19 @@
         </generic-button>
       </div>
     } @else if (codeStep()) {
-      <generic-input
-        type="text"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        [label]="'profile.googleAccount.codeLabel' | t"
-        [value]="code()"
-        [disabled]="busy()"
-        (valueChange)="code.set($event)"
-      />
+      <div class="code-field">
+        <!-- The kit names the code boxes for screen readers only: this is their visible label. -->
+        <generic-text size="sm" aria-hidden="true">
+          {{ 'profile.googleAccount.codeLabel' | t }}
+        </generic-text>
+        <generic-otp-input
+          [length]="codeLength"
+          [label]="'profile.googleAccount.codeLabel' | t"
+          [value]="code()"
+          [disabled]="busy()"
+          (valueChange)="code.set($event)"
+        />
+      </div>
       <div class="actions">
         <generic-button
           [block]="true"

@@ -84,11 +84,11 @@ describe('AuctionRowComponent', () => {
     });
   }
 
-  it('shows the state as the only solid chip, the bidding mode and the final phase, all compact', async () => {
+  it('shows the state, the bidding mode and the final phase as compact chips, none solid', async () => {
     await render({ inFinalPhase: true });
 
     expect(badges()).toEqual([
-      { text: 'En curso', appearance: 'solid', size: 'sm' },
+      { text: 'En curso', appearance: 'soft', size: 'sm' },
       { text: 'Puja visible', appearance: 'outline', size: 'sm' },
       { text: 'Fase final ciega', appearance: 'soft', size: 'sm' },
     ]);

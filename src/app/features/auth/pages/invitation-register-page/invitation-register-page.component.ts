@@ -16,6 +16,7 @@ import {
   GenericAvatar,
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericImportButton,
   GenericInput,
 } from '@2026-p4-fe/ui';
@@ -78,6 +79,7 @@ function passwordsMatch(group: {
     GenericAvatar,
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericImportButton,
     GenericInput,
     TPipe,

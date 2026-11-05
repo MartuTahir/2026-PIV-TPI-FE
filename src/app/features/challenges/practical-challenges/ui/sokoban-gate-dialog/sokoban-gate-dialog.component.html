@@ -42,12 +42,7 @@
   </div>
 
   <div footer class="actions">
-    <generic-button
-      variant="secondary"
-      size="md"
-      [disabled]="submitting()"
-      (click)="cancelled.emit()"
-    >
+    <generic-button variant="ghost" size="md" [disabled]="submitting()" (click)="cancelled.emit()">
       {{ 'sokoban.gate.cancel' | t }}
     </generic-button>
     <generic-button variant="primary" size="md" [disabled]="!canSubmit()" (click)="submit()">

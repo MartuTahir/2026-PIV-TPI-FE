@@ -884,7 +884,7 @@ function cohortYear(startDate: string): number {
                   } @else {
                     @for (prof of assignedProfessors(); track prof.id) {
                       <span class="prof-chip">
-                        <generic-badge tone="primary" appearance="solid" size="sm">
+                        <generic-badge tone="primary" appearance="soft" size="sm">
                           {{ prof.name }}
                         </generic-badge>
                         <generic-button

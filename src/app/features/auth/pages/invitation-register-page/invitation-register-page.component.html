@@ -135,7 +135,7 @@
     />
 
     @if (errorMessage()) {
-      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+      <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
     }
 
     <generic-button type="submit" variant="primary" size="lg" [block]="true">
@@ -175,10 +175,10 @@
     </div>
 
     @if (photoError()) {
-      <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
+      <generic-callout tone="danger">{{ photoError() }}</generic-callout>
     }
     @if (errorMessage()) {
-      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+      <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
     }
 
     <div class="actions">

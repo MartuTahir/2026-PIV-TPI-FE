@@ -65,13 +65,13 @@ describe('GoalRowComponent', () => {
     expect(badges(root)).toEqual(['Abierta', 'Beneficio externo', 'Cuota fija']);
   });
 
-  it('makes the status stand out as the only solid chip, all of them compact', async () => {
+  it('shows the status first and every chip compact, none solid', async () => {
     await render({ closesAt: '2026-11-01T14:00:00' });
 
     const chips = fixture.debugElement
       .queryAll(By.directive(GenericBadge))
       .map(badge => badge.componentInstance as GenericBadge);
-    expect(chips.map(chip => chip.appearance())).toEqual(['solid', 'soft', 'outline', 'outline']);
+    expect(chips.map(chip => chip.appearance())).toEqual(['soft', 'soft', 'outline', 'outline']);
     expect(chips.every(chip => chip.size() === 'sm')).toBe(true);
   });
 

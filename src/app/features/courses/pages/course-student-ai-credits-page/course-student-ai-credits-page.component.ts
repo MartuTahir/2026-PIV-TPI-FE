@@ -125,11 +125,14 @@ export class CourseStudentAiCreditsPageComponent {
     return q && studentId ? { ...q, studentId } : undefined;
   });
   readonly detail = this.service.studentResource(this.studentQuery);
-  readonly name = computed(
-    () =>
+  /** The student's name; nothing while the roster loads, so "unknown" is never a guess. */
+  readonly name = computed(() => {
+    if (this.roster.isLoading() && !this.roster.hasValue()) return '';
+    return (
       this.names()[this.context.studentId() ?? ''] ??
-      this.i18n.t('courseAiCredits.students.unknownName'),
-  );
+      this.i18n.t('courseAiCredits.students.unknownName')
+    );
+  });
   private readonly retained = signal<
     { query: CourseCreditStudentQuery; data: ProfessorCreditStudent } | undefined
   >(undefined);

@@ -44,8 +44,10 @@ import {
   AttemptStatus,
   MyAttemptsQuery,
   myAttemptAction,
+  myAttemptFamily,
   myAttemptState,
 } from '../../data-access/my-attempts.models';
+import { StatusView, statusView } from '../../../../core/ui/status/status-tone';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -171,6 +173,11 @@ export class MyAttemptsPageComponent {
       header: this.i18n.t(`myAttempts.columns.${key}`),
     }));
   });
+  /** Tone and appearance of a state, from the shared status families. */
+  protected stateView(state: unknown): StatusView {
+    return statusView(myAttemptFamily(String(state)));
+  }
+
   readonly rows = computed<GenericTableRow[]>(() => {
     const courses = new Map(
       (this.cohorts.hasValue() ? this.cohorts.value().content : []).map(cohort => [
@@ -193,6 +200,7 @@ export class MyAttemptsPageComponent {
           date && !Number.isNaN(date.getTime())
             ? this.regionalFormat.dateTime(date)
             : this.i18n.t('myAttempts.notAvailable'),
+        state: myAttemptState(attempt),
         status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
         score:
           detail.effectiveScore === null

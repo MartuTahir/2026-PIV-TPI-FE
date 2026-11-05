@@ -68,7 +68,7 @@ let nextPollCardId = 0;
               <span class="poll__label">
                 {{ option.text }}
                 @if (poll().myOptionIds.includes(option.optionId)) {
-                  <generic-badge tone="primary" appearance="solid" size="sm">
+                  <generic-badge tone="primary" appearance="soft" size="sm">
                     {{ 'chat.poll.yourVote' | t }}
                   </generic-badge>
                 }

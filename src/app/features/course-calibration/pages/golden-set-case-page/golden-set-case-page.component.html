@@ -35,7 +35,11 @@
     <generic-empty-state
       [title]="'courses.calibration.caseEditor.notFound' | t"
       [description]="'courses.calibration.caseEditor.notFoundBody' | t"
-    />
+    >
+      <a action genericButton variant="ghost" size="sm" [routerLink]="goldenSetHref()">
+        {{ 'courses.calibration.caseEditor.backToSet' | t }}
+      </a>
+    </generic-empty-state>
   } @else {
     @if (!editable()) {
       <generic-callout tone="info" [title]="'courses.calibration.caseEditor.readOnlyTitle' | t">
@@ -54,8 +58,11 @@
     >
       <div class="section">
         <p class="hint">{{ 'courses.calibration.caseEditor.conversationHint' | t }}</p>
+        <!-- The error is about the whole list, not one field: a compact callout says it. -->
         @if (errorOf('messages')) {
-          <p class="field-error" role="alert">{{ errorOf('messages') }}</p>
+          <generic-callout tone="danger" density="compact">
+            {{ errorOf('messages') }}
+          </generic-callout>
         }
         <ol class="messages">
           @for (item of messages(); track item.key; let index = $index; let last = $last) {

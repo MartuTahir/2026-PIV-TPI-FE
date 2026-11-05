@@ -162,6 +162,7 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
                 type="number"
                 inputmode="numeric"
                 [label]="'courses.attendance.settings.qr.seconds' | t"
+                [labelHidden]="true"
                 [disabled]="!canWrite()"
                 [error]="qrError()"
                 [value]="qrText()"
@@ -353,17 +354,6 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     /* Its text sits on the line of the button, not above it. */
     .row .help {
       margin: 0;
-    }
-
-    /* The title and the help above already say what the number is: the label stays for screen readers. */
-    /* TODO(ui-kit): GenericInput cannot hide its label, so it is hidden from here. */
-    :host ::ng-deep .qr-seconds .tpi-field label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
 
     .reset-row {

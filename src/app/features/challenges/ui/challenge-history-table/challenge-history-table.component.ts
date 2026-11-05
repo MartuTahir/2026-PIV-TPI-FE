@@ -36,7 +36,7 @@ export interface ChallengeHistoryRow {
         <ng-template genericTableCell="version" let-row>
           <generic-badge
             [tone]="row.current ? 'primary' : 'neutral'"
-            [appearance]="row.current ? 'solid' : 'outline'"
+            [appearance]="row.current ? 'soft' : 'outline'"
           >
             {{ row.version }}
             @if (row.current) {

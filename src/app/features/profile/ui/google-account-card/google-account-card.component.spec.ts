@@ -126,6 +126,10 @@ describe('GoogleAccountCardComponent', () => {
     // The explanation lives in the (i) help, not in the card, so the card keeps its size.
     expect(host.textContent).not.toContain('código al correo institucional');
     expect(host.textContent).toContain('Código');
+    // The six boxes are one group that screen readers name like the visible label.
+    expect(host.querySelector('generic-otp-input [role="group"]')?.getAttribute('aria-label')).toBe(
+      'Código',
+    );
     expect(buttons('Vincular Google')).toHaveLength(0);
     expect(buttons('Confirmar')).toHaveLength(1);
     expect(buttons('Cancelar')).toHaveLength(1);

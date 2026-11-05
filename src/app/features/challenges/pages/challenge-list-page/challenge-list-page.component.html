@@ -85,7 +85,7 @@
       [value]="activeFilters().difficulty"
       (valueChange)="setDifficulty($event)"
     />
-    <generic-switch
+    <generic-checkbox
       class="filter-check"
       [label]="'teacherCatalog.mandatoryOnly' | t"
       [checked]="activeFilters().mandatoryOnly"

@@ -1,4 +1,5 @@
 import { PaginatedResponse } from '../../../core/models/api-response.model';
+import { StatusFamily } from '../../../core/ui/status/status-tone';
 import { TrackingAttempt, trackingState } from './submission-tracking.models';
 
 export const ATTEMPT_STATUSES = [
@@ -49,6 +50,27 @@ export function myAttemptState(attempt: MyAttempt): string {
     courseId: attempt.courseId,
     studentId: '',
   });
+}
+
+/** Family of each tracking state, so the badge reads like every other status of the app. */
+const STATE_FAMILY: Readonly<Record<string, StatusFamily>> = {
+  notStarted: 'idle',
+  provisioning: 'running',
+  solving: 'running',
+  awaitingCorrection: 'attention',
+  passed: 'done',
+  completed: 'done',
+  notPassed: 'failed',
+  failed: 'failed',
+  expired: 'failed',
+  cancelled: 'idle',
+  abandoned: 'idle',
+  unknown: 'idle',
+};
+
+/** Status family of a state of {@link myAttemptState}; an unknown state is `idle`. */
+export function myAttemptFamily(state: string): StatusFamily {
+  return STATE_FAMILY[state] ?? 'idle';
 }
 
 export interface MyAttemptAction {

@@ -47,7 +47,7 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
 
       <div class="main">
         <div class="meta">
-          <generic-badge size="sm" appearance="solid" [tone]="status().tone">
+          <generic-badge size="sm" appearance="soft" [tone]="status().tone">
             @if (status().icon; as icon) {
               <generic-icon [name]="icon" [size]="14" />
             }

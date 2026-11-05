@@ -46,7 +46,7 @@ interface VisibilityAction {
 
         <generic-badge
           [tone]="visibility().tone"
-          appearance="solid"
+          appearance="soft"
           size="sm"
           [attr.aria-label]="visibility().ariaLabel | t"
         >

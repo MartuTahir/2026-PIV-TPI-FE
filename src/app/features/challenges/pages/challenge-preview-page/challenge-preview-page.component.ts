@@ -142,8 +142,6 @@ import type { ChallengePreview } from '../../types/challenge-preview';
       .preview-page {
         display: grid;
         gap: var(--page-gap);
-        max-width: 72rem;
-        margin-inline: auto;
       }
 
       .preview-header,

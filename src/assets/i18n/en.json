@@ -20700,7 +20700,8 @@
           "created": "Case added",
           "saved": "Case saved"
         },
-        "up": "Up"
+        "up": "Up",
+        "backToSet": "Back to the golden set"
       },
       "goldenSetEditor": {
         "addCase": "Add case",

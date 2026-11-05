@@ -130,7 +130,7 @@
   height: 100%;
 }
 
-.space-y-4 {
+.loading-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

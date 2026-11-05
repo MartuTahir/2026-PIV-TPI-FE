@@ -131,11 +131,7 @@
 
     <footer class="tile-foot grid-foot">
       <div class="status-badge-container">
-        <generic-badge
-          [tone]="course().active ? 'success' : 'neutral'"
-          appearance="solid"
-          size="sm"
-        >
+        <generic-badge [tone]="course().active ? 'success' : 'neutral'" appearance="soft" size="sm">
           <span class="badge-content">
             <generic-icon [name]="course().active ? 'check' : 'folder'" [size]="14" />
             <span class="badge-text">

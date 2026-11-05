@@ -329,18 +329,21 @@ describe('TopbarComponent', () => {
       expect(trigger.querySelector('svg use[href="#nav-chat"]')).toBeNull();
     });
 
-    it('frames the chat trigger like the bell: the kit ghost icon button', () => {
-      const frame = chatTrigger()?.querySelector('.tpi-btn.tpi-btn-ghost.tpi-btn-icon');
+    it('frames the chat trigger like the bell, without hand-written kit button classes', () => {
+      // The kit popover owns the trigger button, so `genericButton` cannot style it: the frame is
+      // local CSS with kit tokens, never the kit's own `tpi-btn` classes.
+      const frame = chatTrigger()?.querySelector('.chat-trigger');
 
       expect(frame).not.toBeNull();
       expect(frame?.querySelector('generic-icon')).not.toBeNull();
+      expect(chatTrigger()?.querySelector('[class*="tpi-btn"]')).toBeNull();
     });
 
     it('keeps the unread badge inside the frame of the trigger', () => {
       unreadTotal.set(4);
       fixture.detectChanges();
 
-      expect(chatTrigger()?.querySelector('.tpi-btn-icon generic-badge')).not.toBeNull();
+      expect(chatTrigger()?.querySelector('.chat-trigger generic-badge')).not.toBeNull();
     });
 
     it('shows no badge when nothing is unread', () => {

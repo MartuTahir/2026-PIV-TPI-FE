@@ -111,7 +111,8 @@
       }
 
       @if (insufficientSample()) {
-        <generic-callout tone="danger" [title]="'admin.kpiDashboard.insufficientSample.title' | t">
+        <!-- Too few answers is not an error: the figures exist but say little. -->
+        <generic-callout tone="warning" [title]="'admin.kpiDashboard.insufficientSample.title' | t">
           <p>{{ 'admin.kpiDashboard.insufficientSample.body' | t }}</p>
         </generic-callout>
       }

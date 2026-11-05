@@ -7,11 +7,13 @@ import {
   GenericButton,
   GenericCard,
   GenericConfirmModal,
-  GenericInput,
   GenericIcon,
+  GenericOtpInput,
+  GenericText,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
 
 /** Presentational Google account card. It does not call the backend. */
@@ -25,7 +27,8 @@ import { GoogleButtonComponent } from '../../../../core/google/google-button.com
     GenericButton,
     GenericCard,
     GenericConfirmModal,
-    GenericInput,
+    GenericOtpInput,
+    GenericText,
     GoogleButtonComponent,
     TPipe,
   ],
@@ -57,6 +60,8 @@ export class GoogleAccountCardComponent {
   readonly replacementCancel = output<void>();
 
   protected readonly code = signal('');
+  /** The institutional code has the same length as every verification code. */
+  protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   protected readonly unlinkOpen = signal(false);
   protected readonly replacementShown = signal(false);
 
@@ -69,7 +74,7 @@ export class GoogleAccountCardComponent {
 
   protected submitCode(): void {
     const value = this.code().trim();
-    if (value.length !== 6 || this.busy()) return;
+    if (value.length !== this.codeLength || this.busy()) return;
     this.codeSubmit.emit(value);
   }
 

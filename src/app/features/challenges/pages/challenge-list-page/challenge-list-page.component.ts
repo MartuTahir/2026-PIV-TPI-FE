@@ -27,7 +27,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericSwitch,
+  GenericCheckbox,
   GenericSegmented,
   GenericSegmentedOption,
   GenericIcon,
@@ -88,7 +88,8 @@ import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Rows per catalog page; the side panel height is sized for it. */
-const CATALOG_PAGE_SIZE = 5;
+/** 10 rows per page: the list standard (decision 2 of the audit). */
+const CATALOG_PAGE_SIZE = 10;
 /** Largest page supported by the challenge service, used to search all loaded titles. */
 const CATALOG_SEARCH_SIZE = 100;
 
@@ -122,7 +123,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericSearchField,
     GenericSelect,
     GenericPagination,
-    GenericSwitch,
+    GenericCheckbox,
     GenericViewToggle,
     HelpHintComponent,
     TPipe,

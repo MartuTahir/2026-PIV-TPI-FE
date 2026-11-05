@@ -73,7 +73,7 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
                     @for (component of answer.components; track component.technology) {
                       <li>
                         <span class="name">{{ nameOf(component.technology) }}</span>
-                        <generic-badge tone="neutral" appearance="solid" size="sm">
+                        <generic-badge tone="neutral" appearance="soft" size="sm">
                           {{ roleLabel(component.role) }}
                         </generic-badge>
                         <span class="muted">{{ component.runtime }}</span>

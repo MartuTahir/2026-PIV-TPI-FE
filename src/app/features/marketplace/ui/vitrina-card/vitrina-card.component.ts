@@ -186,7 +186,7 @@ import {
           <div class="vit-tags">
             <generic-badge
               [tone]="statusInfo().tone"
-              appearance="solid"
+              appearance="soft"
               size="sm"
               [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
             >

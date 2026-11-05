@@ -20700,7 +20700,8 @@
           "created": "Caso agregado",
           "saved": "Caso guardado"
         },
-        "up": "Subir"
+        "up": "Subir",
+        "backToSet": "Volver al golden set"
       },
       "goldenSetEditor": {
         "addCase": "Agregar caso",

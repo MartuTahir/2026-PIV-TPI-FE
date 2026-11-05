@@ -1,4 +1,4 @@
-<main class="dashboards-page">
+<section class="dashboards-page">
   <header>
     <div class="title-row">
       <generic-title [level]="1">
@@ -80,7 +80,7 @@
       </div>
 
       @if (coursesLoading() || coursesState() === 'loading') {
-        <div class="space-y-4" data-testid="courses-loading">
+        <div class="loading-stack" data-testid="courses-loading">
           <generic-skeleton variant="card" />
           <generic-skeleton variant="card" />
         </div>
@@ -194,7 +194,7 @@
       </div>
 
       @if (usersLoading()) {
-        <div class="space-y-4" data-testid="users-loading">
+        <div class="loading-stack" data-testid="users-loading">
           <generic-skeleton variant="card" />
           <generic-skeleton variant="card" />
         </div>
@@ -338,7 +338,7 @@
       </div>
 
       @if (accountingLoading()) {
-        <div class="space-y-4" data-testid="accounting-loading">
+        <div class="loading-stack" data-testid="accounting-loading">
           <generic-skeleton variant="card" />
           <generic-skeleton variant="card" />
         </div>
@@ -491,7 +491,7 @@
       </div>
 
       @if (marketLoading()) {
-        <div class="space-y-4" data-testid="market-loading">
+        <div class="loading-stack" data-testid="market-loading">
           <generic-skeleton variant="card" />
           <generic-skeleton variant="card" />
         </div>
@@ -567,4 +567,4 @@
       }
     </div>
   }
-</main>
+</section>

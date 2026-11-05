@@ -91,7 +91,7 @@ const MENU_OPEN = 'open';
 
         <div class="card-meta">
           @if (isUrgent()) {
-            <generic-badge [tone]="alertTone()" appearance="solid" size="sm">
+            <generic-badge [tone]="alertTone()" appearance="soft" size="sm">
               {{ alertLabel() }}
             </generic-badge>
           }

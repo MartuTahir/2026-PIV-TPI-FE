@@ -20711,7 +20711,8 @@
           "created": "Caso adicionado",
           "saved": "Caso salvo"
         },
-        "up": "Carregar"
+        "up": "Carregar",
+        "backToSet": "Voltar ao golden set"
       },
       "goldenSetEditor": {
         "addCase": "Adicionar caso",

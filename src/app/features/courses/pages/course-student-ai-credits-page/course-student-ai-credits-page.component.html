@@ -99,8 +99,12 @@
       </generic-section-card>
 
       @if (roster.error()) {
-        <generic-callout tone="info">
+        <!-- A failed read with the amounts still on screen: a partial error, with its retry. -->
+        <generic-callout tone="danger" density="compact">
           {{ 'courseAiCredits.students.namesUnavailable' | t }}
+          <generic-button action variant="ghost" size="sm" (click)="roster.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       @if (detail.error(); as error) {

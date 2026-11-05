@@ -171,9 +171,7 @@ function httpStatus(error: unknown): number | null {
 
     .wellbeing-page {
       display: grid;
-      gap: 1.25rem;
-      max-width: 90rem;
-      margin: 0 auto;
+      gap: var(--page-gap);
     }
 
     .page-head {
