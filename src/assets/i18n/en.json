@@ -10936,7 +10936,19 @@
         "emptyBody": "There is no data for the chosen period and filters.",
         "allCourses": "All courses",
         "unnamedCourse": "Unnamed course",
-        "unknownChallenge": "Unidentified challenge"
+        "unknownChallenge": "Unidentified challenge",
+        "filters": {
+          "bar": "Results filters",
+          "searchPlaceholder": "Search the rows of the report",
+          "clearSearch": "Clear search",
+          "moreLabel": "Filter by metric values",
+          "rangeMin": "{{ metric }}: minimum",
+          "rangeMax": "{{ metric }}: maximum"
+        },
+        "truncated": {
+          "title": "Showing the first {{ shown }} of {{ total }} rows",
+          "body": "Narrow the period or group by fewer dimensions to see them all. The exported file does hold every row."
+        }
       },
       "form": {
         "label": "Report definition",
@@ -10952,6 +10964,9 @@
         "groupByLegend": "Group by",
         "riskLegend": "Filter by risk level",
         "riskHint": "With no selection, every level is included.",
+        "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
+        "surveyGroupByHint": "With survey metrics you can only group by course: each survey belongs to one course.",
+        "surveyRiskHint": "Survey metrics cannot be filtered by risk level, so answers are never crossed with subgroups of students.",
         "errorsTitle": "Review the report definition",
         "summary": "Summary:",
         "saveAsTemplate": "Save as template",
@@ -10986,11 +11001,20 @@
           "step1": "You pick the period, the metrics (the columns) and the course; an administrator can leave it on every course.",
           "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
           "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
+        },
+        "surveyMetrics": {
+          "title": "Survey metrics",
+          "step1": "A course shows its values only once its survey is closed and at least the minimum number of people answered it (PAR-18 rule). Otherwise the cell stays \"—\".",
+          "step2": "The report period does not apply: each course uses its closed survey.",
+          "step3": "When ungrouped, the total adds up only the courses that show their values, not every course."
         }
       },
       "validation": {
         "noMetrics": "Choose at least one metric.",
         "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
+        "surveyRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey metrics: one groups by risk level, the other only by course.",
+        "surveyGroupingNotAllowed": "Survey metrics can only be grouped by \"Course\" or left ungrouped.",
+        "surveyRiskFilterNotAllowed": "Survey metrics cannot be filtered by risk level.",
         "periodMissing": "Fill in the start and end dates of the period.",
         "periodReversed": "The end date cannot be earlier than the start date.",
         "periodFuture": "The period cannot include future dates.",

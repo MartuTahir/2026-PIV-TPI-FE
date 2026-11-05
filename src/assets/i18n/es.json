@@ -10936,7 +10936,19 @@
         "emptyBody": "No hay datos para el período y los filtros elegidos.",
         "allCourses": "Todos los cursos",
         "unnamedCourse": "Curso sin nombre",
-        "unknownChallenge": "Desafío sin identificar"
+        "unknownChallenge": "Desafío sin identificar",
+        "filters": {
+          "bar": "Filtros de los resultados",
+          "searchPlaceholder": "Buscar en las filas del reporte",
+          "clearSearch": "Limpiar búsqueda",
+          "moreLabel": "Filtrar por valores de las métricas",
+          "rangeMin": "{{ metric }}: mínimo",
+          "rangeMax": "{{ metric }}: máximo"
+        },
+        "truncated": {
+          "title": "Se muestran las primeras {{ shown }} filas de {{ total }}",
+          "body": "Acotá el período o agrupá por menos dimensiones para verlas todas. El archivo exportado sí trae todas las filas."
+        }
       },
       "form": {
         "label": "Definición del reporte",
@@ -10952,6 +10964,9 @@
         "groupByLegend": "Agrupar por",
         "riskLegend": "Filtrar por nivel de riesgo",
         "riskHint": "Sin selección se incluyen todos los niveles.",
+        "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
+        "surveyGroupByHint": "Con métricas de encuesta solo se puede agrupar por curso: cada encuesta pertenece a un curso.",
+        "surveyRiskHint": "Las métricas de encuesta no se pueden filtrar por nivel de riesgo, para que las respuestas no se crucen con subgrupos de alumnos.",
         "errorsTitle": "Revisá la definición del reporte",
         "summary": "Resumen:",
         "saveAsTemplate": "Guardar como plantilla",
@@ -10986,11 +11001,20 @@
           "step1": "Elegís período, métricas (las columnas) y curso; un administrador puede dejarlo en todos los cursos.",
           "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
           "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
+        },
+        "surveyMetrics": {
+          "title": "Métricas de encuesta",
+          "step1": "Un curso muestra sus valores solo si su encuesta ya cerró y la respondió al menos el mínimo de personas (regla PAR-18). Si no, la celda queda en «—».",
+          "step2": "El período del reporte no se aplica: se usa la encuesta cerrada de cada curso.",
+          "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos."
         }
       },
       "validation": {
         "noMetrics": "Elegí al menos una métrica.",
         "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
+        "surveyRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta: una agrupa por nivel de riesgo y la otra solo por curso.",
+        "surveyGroupingNotAllowed": "Las métricas de encuesta solo se pueden agrupar por «Curso» o dejar sin agrupar.",
+        "surveyRiskFilterNotAllowed": "Las métricas de encuesta no admiten filtrar por nivel de riesgo.",
         "periodMissing": "Completá la fecha de inicio y la de fin del período.",
         "periodReversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "periodFuture": "El período no puede incluir fechas futuras.",
