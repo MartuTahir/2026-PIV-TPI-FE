@@ -207,12 +207,13 @@ describe('TriggerCatalogPageComponent', () => {
     serviceStub.triggersSignal.set([]);
     fixture.detectChanges();
 
-    const createButton = compiled.querySelector(
-      'generic-empty-state generic-button[aria-label="Crear el primer disparador del sistema"]',
+    // The kit puts the accessible name on the native button, not on the host.
+    const createButton = compiled.querySelector<HTMLButtonElement>(
+      'generic-empty-state generic-button button[aria-label="Crear el primer disparador del sistema"]',
     );
     expect(createButton).not.toBeNull();
 
-    createButton!.querySelector<HTMLButtonElement>('button')!.click();
+    createButton!.click();
     expect(component.activeModal()).toBe('create');
   });
 

@@ -111,7 +111,9 @@ describe('offer coin price boundaries', () => {
     expect(element.getAttribute('aria-invalid')).toBe('true');
     expect(element.getAttribute('aria-describedby')?.split(' ')).toContain(error?.id);
     expect(host().querySelector('.note[role="status"]')?.textContent).not.toContain(rejection);
-    expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent).toContain(rejection);
+    expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent).toContain(
+      rejection,
+    );
     input('351');
     expect(genericInput?.querySelector('.tpi-err')).toBeNull();
     expect(genericInput?.textContent).toContain(hint);
@@ -160,7 +162,7 @@ describe('offer coin price boundaries', () => {
         expect(
           field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
         ).toBe(rejection);
-        expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+        expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
           rejection,
         );
       }
@@ -170,7 +172,7 @@ describe('offer coin price boundaries', () => {
       expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
         rejection,
       );
-      expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+      expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
         rejection,
       );
     });
@@ -195,7 +197,7 @@ describe('offer coin price boundaries', () => {
       expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
         'No están permitidos caracteres especiales',
       );
-      expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+      expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
         'No están permitidos caracteres especiales',
       );
     }
@@ -208,7 +210,7 @@ describe('offer coin price boundaries', () => {
     expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
       '999.999 Max',
     );
-    expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+    expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
       '999.999 Max',
     );
     expect(insert('keydown', '9').defaultPrevented).toBe(false);
@@ -342,14 +344,14 @@ describe('offer coin price boundaries', () => {
       expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
         expected,
       );
-      expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+      expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
         expected,
       );
       expect(text()).not.toContain('Llegaste al máximo');
     }
     input('999999');
     expect(field().closest('generic-input')?.querySelector('.tpi-err')).toBeNull();
-    expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe('');
+    expect(host().querySelector('.tpi-sr-only[aria-live="polite"]')?.textContent?.trim()).toBe('');
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
   });
 

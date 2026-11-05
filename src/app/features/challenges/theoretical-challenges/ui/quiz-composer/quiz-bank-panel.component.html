@@ -105,7 +105,7 @@
               [variant]="row.added ? 'ghost' : 'secondary'"
               size="sm"
               [disabled]="row.added"
-              [attr.aria-label]="'myQuiz.composer.addOne' | t"
+              [ariaLabel]="'myQuiz.composer.addOne' | t"
               (click)="add.emit(row.summary)"
             >
               {{ (row.added ? 'myQuiz.bank.added' : 'myQuiz.bank.add') | t }}

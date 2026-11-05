@@ -48,7 +48,7 @@ import { KeyHintComponent } from '../key-hint/key-hint.component';
       }
     </button>
 
-    <span class="visually-hidden" aria-live="polite">
+    <span class="tpi-sr-only" aria-live="polite">
       @if (processing()) {
         {{ 'marketplace.shop.processing' | t }}
       }

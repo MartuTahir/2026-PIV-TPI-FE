@@ -217,7 +217,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
                     @if (content.externalUrl; as url) {
                       <a [href]="url" target="_blank" rel="noopener noreferrer">
                         {{ 'courses.resourcesEditor.open' | t }}
-                        <span class="sr-only">{{ content.title }}</span>
+                        <span class="tpi-sr-only">{{ content.title }}</span>
                       </a>
                     }
                     <generic-button
@@ -351,14 +351,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
       color: var(--tpi-primary);
       text-decoration: underline;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-    }
+
     @media (max-width: 40rem) {
       li {
         align-items: flex-start;

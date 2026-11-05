@@ -38,6 +38,7 @@ import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
@@ -67,6 +68,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   selector: 'app-catalog-manage-list-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     AnnouncePaginationDirective,
     GenericButton,
     GenericButtonStyle,
@@ -123,7 +125,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
             The section is not live in this mode: each card fills its reach on its own and
             would be read card by card. This mounted region announces only the list outcome.
           -->
-          <p class="visually-hidden" role="status">{{ statusMessage() }}</p>
+          <p class="tpi-sr-only" role="status">{{ statusMessage() }}</p>
         }
 
         <!-- Not a <main>: the app shell already provides the page's main landmark. -->
@@ -141,15 +143,12 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               }
             </div>
           } @else if (error()) {
-            <generic-empty-state
-              role="status"
+            <app-error-state
               [title]="'marketplace.misc.list.loadFailedTitle' | t: { noun: noun() }"
               [description]="'marketplace.misc.list.loadFailedDescription' | t"
-            >
-              <generic-button action variant="ghost" size="sm" (click)="reload()">
-                {{ 'marketplace.misc.list.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
+              [retryLabel]="'marketplace.misc.list.retry' | t"
+              (retry)="reload()"
+            />
           } @else if (cohorts().length === 0) {
             @if (pickerMode() === 'enter') {
               <generic-empty-state

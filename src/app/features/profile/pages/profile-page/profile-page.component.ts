@@ -29,7 +29,6 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericDrawer,
-  GenericEmptyState,
   GenericIcon,
   GenericPageLoading,
   GenericSegmented,
@@ -92,6 +91,7 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /** Tabs the `?tab=` query can select. */
 const PROFILE_TAB_IDS = ['account', 'appearance', 'security'];
@@ -125,6 +125,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     LocalDayPipe,
     GenericIcon,
     OverlayFocusDirective,
@@ -134,7 +135,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericCard,
     GenericConfirmModal,
     GenericDrawer,
-    GenericEmptyState,
     GenericPageLoading,
     GenericSegmented,
     GenericSpinner,

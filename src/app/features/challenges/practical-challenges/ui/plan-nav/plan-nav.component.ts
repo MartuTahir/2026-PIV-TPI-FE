@@ -72,7 +72,7 @@ const NARROW_QUERY = '(width <= 1000px)';
         @for (group of groups(); track $index) {
           <h3 class="group">
             <span class="group-name">{{ group.label }}</span>
-            <span class="sr-only">{{ ' · ' }}</span>
+            <span class="tpi-sr-only">{{ ' · ' }}</span>
             <span class="group-sum">{{ group.weighted }} · {{ format()(group.sum) }} %</span>
           </h3>
           <ul class="list">

@@ -286,7 +286,7 @@ const COHORTS_PAGE_SIZE = 8;
         </div>
 
         <!-- Cohorts Grid & UI States -->
-        <main class="cohorts-section" aria-live="polite">
+        <section class="cohorts-section" aria-live="polite">
           @if (isLoading()) {
             <div
               class="state-container"
@@ -358,7 +358,7 @@ const COHORTS_PAGE_SIZE = 8;
               [pageLabel]="'common.pagination.page' | t"
             />
           }
-        </main>
+        </section>
       </section>
 
       @if (isCreateCohortModalOpen()) {

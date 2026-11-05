@@ -105,7 +105,8 @@ describe('CohortProfessorNavComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación del curso');
     compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link').forEach(link => {
-      expect(link.getAttribute('role')).toBe('menuitem');
+      // Links, not menu items: there is no arrow-key menu behind them.
+      expect(link.getAttribute('role')).toBeNull();
       expect(link.getAttribute('aria-label')).toBeTruthy();
       expect(link.tabIndex).toBeGreaterThanOrEqual(0);
     });

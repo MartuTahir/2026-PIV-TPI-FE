@@ -1,5 +1,5 @@
-<main class="review" [attr.aria-busy]="view() === 'loading'">
-  <p class="visually-hidden" role="status">{{ announcement() }}</p>
+<section class="review" [attr.aria-busy]="view() === 'loading'">
+  <p class="tpi-sr-only" role="status">{{ announcement() }}</p>
 
   <header class="head">
     <app-back-link [to]="backUrl()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
@@ -212,15 +212,12 @@
       </generic-empty-state>
     }
     @case ('error') {
-      <generic-empty-state
-        role="status"
+      <app-error-state
         [title]="'practicalReview.states.error.title' | t"
         [description]="'practicalReview.states.error.body' | t"
-      >
-        <generic-button action variant="secondary" (click)="reloadResult()">
-          {{ 'practicalReview.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
+        [retryLabel]="'practicalReview.retry' | t"
+        (retry)="reloadResult()"
+      />
     }
     @case ('notCorrected') {}
     @case ('hidden') {}
@@ -736,4 +733,4 @@
       <p class="muted">{{ 'practicalReview.tabs.noRun' | t }}</p>
     }
   </ng-template>
-</main>
+</section>

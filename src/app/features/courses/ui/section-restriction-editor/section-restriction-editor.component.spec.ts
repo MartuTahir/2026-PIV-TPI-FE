@@ -338,7 +338,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('[role="alert"]')).toBeNull();
-    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    const summary = host.querySelector('p.tpi-sr-only[role="status"]');
     expect(summary?.textContent).toContain('Elegí al menos un grupo.');
     expect(summary?.textContent).toContain('Elegí al menos una unidad.');
   });

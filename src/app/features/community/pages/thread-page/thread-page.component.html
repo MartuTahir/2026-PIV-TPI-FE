@@ -9,7 +9,7 @@
 >
   <div class="thread-page-container">
     <!-- One live region for the agent, always mounted so every change is announced. -->
-    <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
+    <p class="tpi-sr-only" role="status">{{ agentAnnouncement() }}</p>
     @if (isLoading()) {
       <div class="thread-skeleton-container" aria-busy="true">
         <generic-skeleton width="60%" height="32px" />
@@ -22,22 +22,12 @@
       </div>
     } @else if (hasError() || !post()) {
       <div class="thread-error-container">
-        <generic-callout tone="danger" role="alert" [title]="loadErrorKey() + '.title' | t">
-          <p>{{ loadErrorKey() + '.description' | t }}</p>
-          @if (canRetryLoad()) {
-            <div class="retry-action">
-              <button
-                genericButton
-                variant="secondary"
-                size="sm"
-                type="button"
-                (click)="loadThread()"
-              >
-                <span>{{ 'community.errorState.retry' | t }}</span>
-              </button>
-            </div>
-          }
-        </generic-callout>
+        <app-error-state
+          [title]="loadErrorKey() + '.title' | t"
+          [description]="loadErrorKey() + '.description' | t"
+          [retryLabel]="canRetryLoad() ? ('community.errorState.retry' | t) : null"
+          (retry)="loadThread()"
+        />
       </div>
     } @else {
       <!-- ui-review: Angular @let template variable declaration, not user-facing text -->

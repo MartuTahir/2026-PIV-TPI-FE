@@ -97,7 +97,7 @@ function fold(text: string): string {
         <generic-empty-state [title]="'chat.peoplePicker.noMatches' | t" />
       } @else {
         <fieldset class="people">
-          <legend class="visually-hidden">{{ 'chat.peoplePicker.legend' | t }}</legend>
+          <legend class="tpi-sr-only">{{ 'chat.peoplePicker.legend' | t }}</legend>
           <ul class="people-list" role="list">
             @for (person of visiblePeople(); track person.userId) {
               <li
@@ -238,18 +238,6 @@ function fold(text: string): string {
 
     .person-course {
       flex: 0 0 auto;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

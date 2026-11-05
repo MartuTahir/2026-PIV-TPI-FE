@@ -623,8 +623,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
-        { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
-        { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
+        { provide: GRADING_PLAN_ENABLED, useFactory: (): boolean => gradingPlanOn },
+        {
+          provide: GradingPlanService,
+          useFactory: (): { state: () => unknown } => ({ state: (): unknown => savedPlanState }),
+        },
         { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: RubricLibraryService, useValue: rubricLibraryApi },
@@ -5502,7 +5505,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
     for (const button of buttons) {
       expect(button.textContent?.trim()).toBe('');
-      expect(button.title).not.toBe('');
+      expect(button.title).toBe('');
+      expect(button.closest('generic-tooltip')).not.toBeNull();
       expect(button.querySelector('i.codicon')).not.toBeNull();
     }
   });
@@ -6254,8 +6258,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
           fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
           render(EXISTING, { type: kind.type });
 
-          expect(actionButton()?.title).toBe(i18n.t(LOAD + kind.tooltip));
-          expect(actionButton()?.title).not.toBe(LOAD + kind.tooltip);
+          const button = actionButton()!;
+          expect(button.title).toBe('');
+          button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+          fixture.detectChanges();
+          const tooltip = tooltipOf(button)?.textContent?.trim();
+          expect(tooltip).toBe(i18n.t(LOAD + kind.tooltip));
+          expect(tooltip).not.toBe(LOAD + kind.tooltip);
           expect(actionButton()?.getAttribute('aria-label')).toBe(i18n.t(LOAD + 'label'));
           fixture.destroy();
         }

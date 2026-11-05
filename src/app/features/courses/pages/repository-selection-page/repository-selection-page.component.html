@@ -118,7 +118,7 @@
               rel="noopener noreferrer"
             >
               {{ 'courses.repositorySelection.tokenLink' | t }}
-              <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+              <span class="tpi-sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
             </a>
           }
           <div class="source-actions">
@@ -140,7 +140,7 @@
         </section>
       </generic-card>
 
-      <p class="visually-hidden" role="status">
+      <p class="tpi-sr-only" role="status">
         {{ loadingPreview() ? ('courses.repositorySelection.loadingPreview' | t) : '' }}
       </p>
       @if (previewError()) {
@@ -206,7 +206,7 @@
 
           <generic-card class="pane" padding="md">
             <section class="pane-body" aria-labelledby="repository-chosen-title">
-              <h3 class="visually-hidden" id="repository-chosen-title">
+              <h3 class="tpi-sr-only" id="repository-chosen-title">
                 {{ 'courses.repositorySelection.chosenTitle' | t }}
               </h3>
               <generic-tabs

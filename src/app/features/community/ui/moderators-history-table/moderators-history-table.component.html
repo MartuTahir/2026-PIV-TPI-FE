@@ -1,7 +1,7 @@
 <!-- Skeleton only on the first load; a refresh keeps the rows (no flicker, focus kept). -->
 @if (loading() && rows().length === 0) {
   <div class="history-loading" aria-busy="true">
-    <span class="visually-hidden">{{ 'community.moderators.table.loading' | t }}</span>
+    <span class="tpi-sr-only">{{ 'community.moderators.table.loading' | t }}</span>
     <generic-skeleton variant="text" [lines]="4" />
   </div>
 } @else if (rows().length === 0) {

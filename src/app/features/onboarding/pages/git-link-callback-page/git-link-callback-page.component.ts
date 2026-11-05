@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -32,7 +32,7 @@ const PROVIDER_LABELS: Record<GitLinkProvider, string> = {
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
-  imports: [GenericButton, TPipe],
+  imports: [GenericButton, GenericCallout, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './git-link-callback-page.component.html',
   styleUrl: './git-link-callback-page.component.css',

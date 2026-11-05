@@ -36,7 +36,7 @@
       >
         <generic-card padding="md">
           <div class="hero-content">
-            <div class="hero-body" [class.sr-only]="!selectedForum()">
+            <div class="hero-body" [class.tpi-sr-only]="!selectedForum()">
               <div class="hero-text">
                 <div class="hero-heading">
                   <h2 id="selected-forum-title" class="hero-title">
@@ -151,15 +151,13 @@
                 >
                   <!-- The work waiting in the tray, so a moderator sees it without opening it. -->
                   @if (pendingReportsCount() > 0) {
-                    <generic-badge
-                      trailing
-                      tone="danger"
-                      size="sm"
-                      [attr.aria-label]="
-                        'community.management.pendingAria' | t: { count: pendingReportsCount() }
-                      "
-                    >
-                      {{ pendingReportsCount() }}
+                    <generic-badge trailing tone="danger" size="sm">
+                      <span class="tpi-sr-only">
+                        {{
+                          'community.management.pendingAria' | t: { count: pendingReportsCount() }
+                        }}
+                      </span>
+                      <span aria-hidden="true">{{ pendingReportsCount() }}</span>
                     </generic-badge>
                   }
                 </generic-list-item>

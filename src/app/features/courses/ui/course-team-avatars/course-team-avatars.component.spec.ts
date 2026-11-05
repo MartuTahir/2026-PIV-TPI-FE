@@ -37,7 +37,7 @@ describe('CourseTeamAvatarsComponent', () => {
     const summary = host.querySelector('.team-summary');
     expect(summary?.textContent?.trim()).toBe('Ana Rossi, Beto Gomez');
 
-    const hiddenAria = host.querySelector('.visually-hidden');
+    const hiddenAria = host.querySelector('.tpi-sr-only');
     expect(hiddenAria?.textContent).toContain('Ana Rossi, Beto Gomez');
   });
 
@@ -61,7 +61,7 @@ describe('CourseTeamAvatarsComponent', () => {
     expect(summary?.textContent?.trim()).toBe('Carlos Diaz, Daniela Lopez +2');
 
     // Accessibility string has full list
-    const hiddenAria = host.querySelector('.visually-hidden');
+    const hiddenAria = host.querySelector('.tpi-sr-only');
     expect(hiddenAria?.textContent).toContain(
       'Carlos Diaz, Daniela Lopez, Esteban Quito, Florencia Velez',
     );

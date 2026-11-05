@@ -117,7 +117,7 @@ describe('offer publication duration', () => {
 
   it('keeps a persistent polite duration notice empty until an insertion is rejected', () => {
     const help = host().querySelector('[data-duration-notice]');
-    expect(help?.classList.contains('sr-only')).toBe(false);
+    expect(help?.classList.contains('tpi-sr-only')).toBe(false);
     expect(help?.getAttribute('aria-live')).toBe('polite');
     expect(help?.getAttribute('role')).toBe('status');
     expect(help?.textContent?.trim()).toBe('');

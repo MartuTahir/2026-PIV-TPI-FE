@@ -18,9 +18,7 @@
       </div>
       <p class="cohort">
         {{ 'submissionTracking.cohort' | t }}:
-        <generic-tooltip [text]="data.context.cohortId">
-          <span>{{ data.cohort.courseBaseName }}</span>
-        </generic-tooltip>
+        <span>{{ data.cohort.courseBaseName }}</span>
       </p>
     }
   </header>
@@ -99,10 +97,10 @@
             <ng-template genericTableCell="student" let-value>
               <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
-              <!-- ui-review: preserving [attr.title] for raw identifier accessibility while tooltip provides visual overlay -->
-              <generic-tooltip [text]="row.studentId">
+              <!-- The internal id of the student is never shown, not even as a tooltip. -->
+              <generic-tooltip [text]="studentLabel(row)">
                 <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
-                  <span class="student-name" [attr.title]="row.studentId">
+                  <span class="student-name">
                     {{ studentLabel(row) }}
                   </span>
                 </app-user-mini-profile>

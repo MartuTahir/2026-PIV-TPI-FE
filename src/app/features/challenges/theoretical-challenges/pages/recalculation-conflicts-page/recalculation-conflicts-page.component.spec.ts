@@ -116,9 +116,8 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
 
     expect(labels).toContain('Conservar mi nota');
     expect(labels).toContain('Volver a la calculada');
-    expect(buttons.map(button => button.getAttribute('aria-label'))).toContain(
-      'Conservar mi nota del intento a-123456',
-    );
+    const names = buttons.map(button => button.querySelector('button')?.getAttribute('aria-label'));
+    expect(names).toContain('Conservar mi nota del intento a-123456');
   });
 
   it('shows the empty state when neither list has a conflict', () => {

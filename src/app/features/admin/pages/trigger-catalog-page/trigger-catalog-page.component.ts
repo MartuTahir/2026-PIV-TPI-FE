@@ -52,7 +52,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             variant="primary"
             size="md"
             (click)="onCreateTrigger()"
-            [attr.aria-label]="'admin.triggers.catalog.createAria' | t"
+            [ariaLabel]="'admin.triggers.catalog.createAria' | t"
           >
             {{ 'admin.triggers.catalog.newTrigger' | t }}
           </generic-button>
@@ -73,7 +73,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
                 variant="ghost"
                 size="sm"
                 (click)="onRetry()"
-                [attr.aria-label]="'admin.triggers.catalog.retryAria' | t"
+                [ariaLabel]="'admin.triggers.catalog.retryAria' | t"
               >
                 {{ 'admin.triggers.catalog.retry' | t }}
               </generic-button>
@@ -95,7 +95,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
                 variant="primary"
                 size="sm"
                 (click)="onCreateTrigger()"
-                [attr.aria-label]="'admin.triggers.catalog.createFirstAria' | t"
+                [ariaLabel]="'admin.triggers.catalog.createFirstAria' | t"
               >
                 {{ 'admin.triggers.catalog.newTrigger' | t }}
               </generic-button>

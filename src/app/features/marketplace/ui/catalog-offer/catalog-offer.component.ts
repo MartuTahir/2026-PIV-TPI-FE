@@ -159,25 +159,25 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
         </div>
         <dl class="facts">
           <div class="price">
-            <dt class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
               {{ offer().price }}
             </dd>
           </div>
           <div>
-            <dt class="visually-hidden">{{ 'marketplace.shop.stockTerm' | t }}</dt>
+            <dt class="tpi-sr-only">{{ 'marketplace.shop.stockTerm' | t }}</dt>
             <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
           </div>
           @if (!shop()) {
             <div>
-              <dt class="visually-hidden">{{ 'marketplace.shop.salesTerm' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.salesTerm' | t }}</dt>
               <dd>{{ offer().sold }}</dd>
             </div>
           }
           @if (offer().publicationExpiry; as expiry) {
             <div class="validity">
-              <dt class="visually-hidden">{{ 'marketplace.shop.validityTerm' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'marketplace.shop.validityTerm' | t }}</dt>
               <dd>{{ expiry }}</dd>
             </div>
           }

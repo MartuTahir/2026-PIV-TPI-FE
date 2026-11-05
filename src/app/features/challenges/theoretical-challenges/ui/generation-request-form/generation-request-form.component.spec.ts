@@ -218,7 +218,7 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('[role="alert"]')).toBeNull();
-    const summary = host().querySelector('p.visually-hidden[role="status"]');
+    const summary = host().querySelector('p.tpi-sr-only[role="status"]');
     expect(summary?.textContent).toContain('Elegí al menos un documento.');
   });
 });

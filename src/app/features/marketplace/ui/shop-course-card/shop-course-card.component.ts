@@ -60,7 +60,7 @@ import { ShopReach } from '../../data-access/shop-reach';
               <span class="muted">{{ 'marketplace.misc.vitrina.shop.empty' | t }}</span>
             } @else {
               <span aria-hidden="true">—</span>
-              <span class="visually-hidden">
+              <span class="tpi-sr-only">
                 {{ 'marketplace.misc.vitrina.shop.unavailable' | t }}
               </span>
             }
@@ -107,7 +107,7 @@ import { ShopReach } from '../../data-access/shop-reach';
               </span>
             } @else {
               <span aria-hidden="true">—</span>
-              <span class="visually-hidden">
+              <span class="tpi-sr-only">
                 {{ 'marketplace.misc.vitrina.shop.balanceUnavailable' | t }}
               </span>
             }
@@ -140,7 +140,7 @@ import { ShopReach } from '../../data-access/shop-reach';
               : 'marketplace.misc.vitrina.shop.see'
             ) | t
           }}
-          <span class="visually-hidden">
+          <span class="tpi-sr-only">
             {{ 'marketplace.misc.vitrina.shop.ofCourse' | t: { name: displayName() } }}
           </span>
           <!-- ui-kit#103: no arrow-right icon -->

@@ -220,7 +220,7 @@ interface GroupDeadline {
       }
 
       <!-- The settled grade shows as a mark in its row; screen readers hear it here. -->
-      <p class="visually-hidden" role="status">{{ notice() }}</p>
+      <p class="tpi-sr-only" role="status">{{ notice() }}</p>
       @if (expired()) {
         <div class="expired-notice" tabindex="-1" #expiredNotice>
           <generic-callout tone="danger" [title]="'manualCorrection.expiredTitle' | t">
@@ -589,7 +589,7 @@ interface GroupDeadline {
                                 </span>
                               }
                             </header>
-                            <h3 class="visually-hidden">
+                            <h3 class="tpi-sr-only">
                               {{ 'manualCorrection.focus.studentAnswer' | t }}
                             </h3>
                             @if (answer.item.answer | openAnswerText; as answerText) {
@@ -904,15 +904,6 @@ interface GroupDeadline {
 
       .expired-notice:focus {
         outline: none;
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
       }
 
       /*

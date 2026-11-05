@@ -5102,7 +5102,8 @@
       "unavailableDescription": "No significa que la cuenta no exista. Verificá tu conexión y reintentá.",
       "partialTitle": "No pudimos cargar toda la información de este perfil. Reintentá para completarla.",
       "notFoundTitle": "No encontramos este perfil.",
-      "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
+      "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla.",
+      "goHome": "Ir al inicio"
     },
     "breadcrumb": "Miga de pan",
     "banner": {
@@ -9022,7 +9023,8 @@
         "history": "Revisá la conexión y probá de nuevo.",
         "threadTitle": "No pudimos abrir la difusión",
         "thread": "No vas a poder enviar hasta que la abras de nuevo o empieces una difusión nueva."
-      }
+      },
+      "messageLabel": "Mensaje"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -17563,7 +17565,8 @@
       "chatAria": "Chat del curso: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "reservedLives": "reservadas: {{ count }}",
+      "xpProgress": "Progreso de XP hacia el próximo nivel"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -19400,7 +19403,8 @@
       "coinOne": "moneda",
       "coinOther": "monedas",
       "chat": "Chat",
-      "chatAria": "Chat del curso: {{ name }}"
+      "chatAria": "Chat del curso: {{ name }}",
+      "xp": "XP"
     },
     "attendance": {
       "title": "Asistencias",
@@ -29157,7 +29161,11 @@
         "message": "Vas a perder los cambios de tus canales que todavía no guardaste.",
         "confirm": "Salir sin guardar",
         "cancel": "Seguir editando"
-      }
+      },
+      "telegramReady": "Telegram listo",
+      "telegramPending": "Telegram pendiente",
+      "discordReady": "Discord listo",
+      "discordPending": "Discord pendiente"
     },
     "preferences": {
       "savedSuccess": "Preferencias guardadas con éxito.",

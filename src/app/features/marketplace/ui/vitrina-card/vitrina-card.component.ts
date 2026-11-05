@@ -184,13 +184,11 @@ import {
             </generic-tooltip>
           </h2>
           <div class="vit-tags">
-            <generic-badge
-              [tone]="statusInfo().tone"
-              appearance="solid"
-              size="sm"
-              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
-            >
-              <span class="badge-content">
+            <generic-badge [tone]="statusInfo().tone" appearance="solid" size="sm">
+              <span class="tpi-sr-only">
+                {{ 'courses.card.statusAria' | t: { status: statusInfo().label | t } }}
+              </span>
+              <span class="badge-content" aria-hidden="true">
                 <generic-icon [name]="statusInfo().icon" [size]="14" />
                 <span class="badge-text">{{ statusInfo().label | t }}</span>
               </span>

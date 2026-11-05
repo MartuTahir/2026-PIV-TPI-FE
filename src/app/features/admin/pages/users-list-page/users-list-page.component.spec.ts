@@ -321,11 +321,11 @@ describe('UsersListPageComponent', () => {
     });
   });
 
-  it('puts the email in its own cell, with the full address as a tooltip', async () => {
+  it('puts the whole email in its own cell, with no native tooltip to read it', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');
     expect(email?.textContent?.trim()).toBe('user24@example.com');
-    expect(email?.getAttribute('title')).toBe('user24@example.com');
+    expect(email?.hasAttribute('title')).toBe(false);
   });
 
   it('says which rows are on screen, left of the page numbers', async () => {
@@ -352,7 +352,7 @@ describe('UsersListPageComponent', () => {
     await load(buildUsers(5));
     const titles = Array.from(host().querySelectorAll('generic-title'));
     expect(titles.length).toBe(1);
-    expect(titles[0].closest('.visually-hidden')).not.toBeNull();
+    expect(titles[0].closest('.tpi-sr-only')).not.toBeNull();
   });
 
   it('offers profile and readable access without mutation actions for a user the session cannot edit', async () => {

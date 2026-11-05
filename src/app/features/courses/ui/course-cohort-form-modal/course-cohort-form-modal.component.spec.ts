@@ -627,7 +627,7 @@ describe('CourseCohortFormModalComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('[role="alert"]')).toBeNull();
-    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    const summary = host.querySelector('p.tpi-sr-only[role="status"]');
     expect(summary?.textContent).toContain('La fecha de inicio no puede ser anterior a hoy.');
     expect(summary?.textContent).toContain(component.endDateError());
   });

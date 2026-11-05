@@ -70,7 +70,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           (click)="onActionClick()"
         >
           {{ processing() ? processingLabel() : actionLabel() }}
-          <span class="visually-hidden">{{ offerName() }}</span>
+          <span class="tpi-sr-only">{{ offerName() }}</span>
         </generic-button>
       }
     </div>
@@ -79,7 +79,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       <p class="error" role="alert">{{ error() }}</p>
     }
 
-    <span class="visually-hidden" aria-live="polite">
+    <span class="tpi-sr-only" aria-live="polite">
       @if (processing()) {
         {{ processingLabel() }}
       }

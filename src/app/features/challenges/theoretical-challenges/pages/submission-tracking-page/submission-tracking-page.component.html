@@ -129,10 +129,10 @@
               <ng-template genericTableCell="student" let-value>
                 <!-- ui-review: @let declara una variable del template; no es texto visible -->
                 @let row = rowFor(value);
-                <!-- ui-review: se conserva [attr.title] como alternativa accesible al tooltip del identificador -->
-                <generic-tooltip [text]="row.studentId">
+                <!-- The internal id of the student is never shown, not even as a tooltip. -->
+                <generic-tooltip [text]="studentLabel(row)">
                   <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
-                    <span class="student-name" [attr.title]="row.studentId">
+                    <span class="student-name">
                       {{ studentLabel(row) }}
                     </span>
                   </app-user-mini-profile>

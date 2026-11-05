@@ -79,7 +79,7 @@ import {
           <generic-button
             variant="primary"
             size="sm"
-            [attr.aria-label]="'courses.sectionDetail.roadmapAria' | t"
+            [ariaLabel]="'courses.sectionDetail.roadmapAria' | t"
             (click)="openInRoadmap()"
           >
             <span class="btn-content">
@@ -112,13 +112,9 @@ import {
             <article class="section-detail">
               @if (!isStudent()) {
                 <header class="detail-header">
-                  <generic-badge
-                    [tone]="visibility().tone"
-                    appearance="soft"
-                    size="sm"
-                    [attr.aria-label]="visibility().ariaLabel | t"
-                  >
-                    <span class="badge-content">
+                  <generic-badge [tone]="visibility().tone" appearance="soft" size="sm">
+                    <span class="tpi-sr-only">{{ visibility().ariaLabel | t }}</span>
+                    <span class="badge-content" aria-hidden="true">
                       <generic-icon [name]="visibility().icon" [size]="14" />
                       <span>{{ visibility().label | t }}</span>
                     </span>

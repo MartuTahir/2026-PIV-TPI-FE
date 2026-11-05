@@ -103,15 +103,6 @@
   font-size: var(--fs-small);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 @media (prefers-reduced-motion: reduce) {
   :host([data-tone='danger']) .time {
     animation: none;

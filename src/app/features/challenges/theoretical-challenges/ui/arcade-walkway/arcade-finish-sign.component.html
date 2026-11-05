@@ -47,7 +47,7 @@
           <generic-icon name="coin" [size]="22" />
           <!-- The count changes every 50 ms: the screen reader gets only the final amount. -->
           <strong aria-hidden="true">{{ signed(shownCoins()) }}</strong>
-          <span class="visually-hidden" aria-live="polite">{{ signed(coinsWon()) }}</span>
+          <span class="tpi-sr-only" aria-live="polite">{{ signed(coinsWon()) }}</span>
           {{ 'arcadeWalkway.rewardCoins' | t }}
         </span>
       }

@@ -9,7 +9,7 @@
   (closeRequested)="requestClose()"
 >
   <div class="run" [attr.aria-busy]="running()">
-    <p class="sr-only" role="status" aria-live="polite">{{ liveText() }}</p>
+    <p class="tpi-sr-only" role="status" aria-live="polite">{{ liveText() }}</p>
 
     @if (running()) {
       <generic-callout tone="info">{{ 'courses.import.run.working' | t }}</generic-callout>

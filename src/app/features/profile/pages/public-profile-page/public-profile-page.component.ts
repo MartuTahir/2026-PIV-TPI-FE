@@ -8,16 +8,16 @@ import {
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of, startWith, switchMap } from 'rxjs';
 
 import {
   GenericAvatar,
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
-  GenericEmptyState,
   GenericPageLoading,
   GenericTitle,
   GenericIcon,
@@ -40,6 +40,7 @@ import {
   hasAccessActivity,
 } from '../../ui/profile-activity-view/profile-activity-view.component';
 import { ProfileDetailsViewComponent } from '../../ui/profile-details-view/profile-details-view.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 interface IdentityFact {
   readonly labelKey: string;
@@ -90,13 +91,15 @@ function isUnavailable(error: unknown): boolean {
   selector: 'app-public-profile-page',
   standalone: true,
   imports: [
+    RouterLink,
+    ErrorStateComponent,
     GenericIcon,
     GenericAvatar,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
-    GenericEmptyState,
     GenericPageLoading,
     GenericTitle,
     TPipe,

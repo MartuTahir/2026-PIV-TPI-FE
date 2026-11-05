@@ -66,7 +66,7 @@ describe('VitrinaCardComponent', () => {
 
     expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/courses/c-1/market');
     expect(el.querySelector('generic-badge')?.textContent).toContain('Activo');
-    expect(el.querySelector('generic-badge')?.getAttribute('aria-label')).toBe(
+    expect(el.querySelector('generic-badge .tpi-sr-only')?.textContent?.trim()).toBe(
       'Estado del curso: Activo',
     );
     // The kit normalizes the course card's `green` tone; the Courses card passes the same one.

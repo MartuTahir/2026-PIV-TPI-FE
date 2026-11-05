@@ -58,7 +58,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
   ],
   template: `
     <section class="restriction-editor" aria-labelledby="restriction-editor-title">
-      <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
+      <p class="tpi-sr-only" role="status">{{ errorSummary() }}</p>
       <header class="restriction-head">
         <div class="title-row">
           <h2 id="restriction-editor-title">
@@ -301,14 +301,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
       color: var(--text-muted);
       font-size: 0.78rem;
     }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+
     .add-actions {
       display: flex;
       flex-wrap: wrap;

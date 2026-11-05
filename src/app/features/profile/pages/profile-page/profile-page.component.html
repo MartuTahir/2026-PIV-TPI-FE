@@ -54,7 +54,7 @@
     }
 
     @if (termsPending()) {
-      <span id="profile-terms-news" class="visually-hidden">
+      <span id="profile-terms-news" class="tpi-sr-only">
         {{ 'navbar.account.termsPending' | t }}
       </span>
     }
@@ -638,12 +638,10 @@
     }
   </generic-drawer>
 } @else if (me() === null) {
-  <generic-empty-state
+  <app-error-state
     [title]="'profile.error.title' | t"
     [description]="'profile.error.description' | t"
-  >
-    <generic-button action variant="secondary" size="sm" (click)="retryMe()">
-      {{ 'profile.error.retry' | t }}
-    </generic-button>
-  </generic-empty-state>
+    [retryLabel]="'profile.error.retry' | t"
+    (retry)="retryMe()"
+  />
 }

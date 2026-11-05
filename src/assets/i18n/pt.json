@@ -5113,7 +5113,8 @@
       "unavailableDescription": "Isso não significa que a conta não exista. Verifique sua conexão e tente novamente.",
       "partialTitle": "Não foi possível carregar todas as informações deste perfil. Tente novamente para concluí-lo.",
       "notFoundTitle": "Não encontramos este perfil.",
-      "notFoundDescription": "Pode ser que a conta já não exista ou que você não tenha permissão para vê-la."
+      "notFoundDescription": "Pode ser que a conta já não exista ou que você não tenha permissão para vê-la.",
+      "goHome": "Ir para o início"
     },
     "breadcrumb": "Trilha de navegação",
     "banner": {
@@ -9033,7 +9034,8 @@
         "history": "Verifique a conexão e tente novamente.",
         "threadTitle": "Não conseguimos abrir a difusão",
         "thread": "Você não poderá enviar até reabri-la ou começar uma nova difusão."
-      }
+      },
+      "messageLabel": "Mensagem"
     },
     "newGroup": {
       "action": "Novo grupo",
@@ -17574,7 +17576,8 @@
       "chatAria": "Chat do curso: {{ name }}",
       "chat": "Bate-papo",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "reservedLives": "reservadas: {{ count }}",
+      "xpProgress": "Progresso de XP até o próximo nível"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -19411,7 +19414,8 @@
       "coinOne": "moeda",
       "coinOther": "moedas",
       "chat": "Bate-papo",
-      "chatAria": "Chat do curso: {{ name }}"
+      "chatAria": "Chat do curso: {{ name }}",
+      "xp": "XP"
     },
     "attendance": {
       "title": "Presenças",
@@ -29300,7 +29304,11 @@
         "message": "Você vai perder as alterações dos seus canais que ainda não salvou.",
         "confirm": "Sair sem salvar",
         "cancel": "Continuar editando"
-      }
+      },
+      "telegramReady": "Telegram pronto",
+      "telegramPending": "Telegram pendente",
+      "discordReady": "Discord pronto",
+      "discordPending": "Discord pendente"
     },
     "preferences": {
       "savedSuccess": "Preferências salvas com sucesso.",

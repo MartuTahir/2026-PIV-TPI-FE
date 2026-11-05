@@ -659,7 +659,7 @@
       <div class="dialog-actions" [class.review-bar]="dialog.review">
         @if (dialog.review) {
           <!-- The board already marks every option: the verdict is only said to screen readers. -->
-          <span class="review-status visually-hidden" aria-live="polite">
+          <span class="review-status tpi-sr-only" aria-live="polite">
             {{ reviewView()?.status }}
           </span>
         }

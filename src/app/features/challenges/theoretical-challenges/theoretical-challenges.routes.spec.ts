@@ -234,11 +234,11 @@ describe('theoretical challenge authorization', () => {
     expect(paths).toContain('generator/:cohortId/requests/:requestId');
   });
 
-  it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
+  it('sends the shortcut to a new quiz to the challenge form, never to a made-up challenge', () => {
     const shortcut = ROUTES.find(route => route.path === 'quizzes/new');
     const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
-    expect(shortcut?.redirectTo).toMatch(/^authoring\//);
+    expect(shortcut?.redirectTo).toBe('/challenges/new');
     expect(authoring?.canMatch?.length).toBe(1);
   });
 

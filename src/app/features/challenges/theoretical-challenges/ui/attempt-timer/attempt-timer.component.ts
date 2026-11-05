@@ -87,7 +87,7 @@ export const formatRemaining = (ms: number): string => {
       <p class="past-deadline" role="status">{{ 'theoretical.attempt.timer.pastDeadline' | t }}</p>
     }
     <!-- Only the thresholds are announced: reading every second aloud would drown the quiz. -->
-    <span class="visually-hidden" aria-live="polite">
+    <span class="tpi-sr-only" aria-live="polite">
       @switch (announcement()) {
         @case ('five') {
           {{ 'theoretical.attempt.timer.fiveMinutes' | t }}

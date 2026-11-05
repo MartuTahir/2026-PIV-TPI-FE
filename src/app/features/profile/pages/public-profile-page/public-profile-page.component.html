@@ -125,18 +125,20 @@
       }
     </div>
   } @else if (state()?.status === 'unavailable') {
-    <generic-empty-state
+    <app-error-state
       [title]="'profile.error.unavailableTitle' | t"
       [description]="'profile.error.unavailableDescription' | t"
-    >
-      <generic-button action variant="secondary" size="sm" (click)="retry()">
-        {{ 'profile.error.retry' | t }}
-      </generic-button>
-    </generic-empty-state>
+      [retryLabel]="'profile.error.retry' | t"
+      (retry)="retry()"
+    />
   } @else if (state()?.status === 'missing') {
-    <generic-empty-state
+    <app-error-state
       [title]="'profile.error.notFoundTitle' | t"
       [description]="'profile.error.notFoundDescription' | t"
-    />
+    >
+      <a stateAction genericButton variant="secondary" size="sm" routerLink="/dashboard">
+        {{ 'profile.error.goHome' | t }}
+      </a>
+    </app-error-state>
   }
 </div>

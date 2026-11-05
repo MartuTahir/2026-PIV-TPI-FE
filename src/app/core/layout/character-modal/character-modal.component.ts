@@ -83,7 +83,7 @@ import { ProfessorCharacterService } from '../../../features/roadmap/data-access
           <generic-button
             [variant]="'secondary'"
             (click)="close()"
-            [attr.aria-label]="'common.actions.cancel' | t"
+            [ariaLabel]="'common.actions.cancel' | t"
           >
             {{ 'common.actions.cancel' | t }}
           </generic-button>
@@ -91,7 +91,7 @@ import { ProfessorCharacterService } from '../../../features/roadmap/data-access
             [variant]="'primary'"
             [disabled]="!dirty()"
             (click)="save()"
-            [attr.aria-label]="'worldMenu.saveAvatar' | t"
+            [ariaLabel]="'worldMenu.saveAvatar' | t"
           >
             {{ 'worldMenu.saveAvatar' | t }}
           </generic-button>

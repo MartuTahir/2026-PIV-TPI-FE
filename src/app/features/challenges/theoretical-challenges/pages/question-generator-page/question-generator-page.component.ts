@@ -168,12 +168,12 @@ export const followedStatusMessage = (
       <app-generator-steps [current]="0" />
 
       <!-- Always in the DOM: a live region created together with its text may not be announced. -->
-      <p id="followed-status" class="visually-hidden" aria-live="polite">{{ followedMessage() }}</p>
+      <p id="followed-status" class="tpi-sr-only" aria-live="polite">{{ followedMessage() }}</p>
 
       @if (cohorts.isLoading()) {
         <div aria-busy="true">
           <generic-skeleton variant="text" [lines]="2" />
-          <p class="visually-hidden" role="status">
+          <p class="tpi-sr-only" role="status">
             {{ 'theoretical.generator.cohortsLoading' | t }}
           </p>
         </div>
@@ -315,7 +315,7 @@ export const followedStatusMessage = (
             <h2
               #requestHeading
               id="request-heading"
-              class="visually-hidden"
+              class="tpi-sr-only"
               tabindex="-1"
               [attr.aria-describedby]="adjustmentNotice() ? 'adjust-notice' : null"
             >
@@ -324,7 +324,7 @@ export const followedStatusMessage = (
             @if (material.isLoading()) {
               <div aria-busy="true">
                 <generic-skeleton variant="card" />
-                <p class="visually-hidden" role="status">
+                <p class="tpi-sr-only" role="status">
                   {{ 'theoretical.generator.materialLoading' | t }}
                 </p>
               </div>
@@ -402,7 +402,7 @@ export const followedStatusMessage = (
             @if (requests.isLoading() && !requests.hasValue()) {
               <div aria-busy="true">
                 <generic-skeleton variant="text" [lines]="3" />
-                <p class="visually-hidden" role="status">
+                <p class="tpi-sr-only" role="status">
                   {{ 'theoretical.generator.historyLoading' | t }}
                 </p>
               </div>

@@ -103,17 +103,30 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
                         {{ 'notifications.invitations.manager.paused' | t }}
                       </generic-badge>
                     } @else {
+                      <!-- The text says whether each channel is ready: color is never the only signal. -->
                       <generic-badge
                         [tone]="course.groups.telegram_join_url ? 'success' : 'neutral'"
+                        [appearance]="course.groups.telegram_join_url ? 'soft' : 'outline'"
                         size="sm"
                       >
-                        {{ 'notifications.channels.telegramShort' | t }}
+                        {{
+                          (course.groups.telegram_join_url
+                            ? 'notifications.channels.telegramReady'
+                            : 'notifications.channels.telegramPending'
+                          ) | t
+                        }}
                       </generic-badge>
                       <generic-badge
                         [tone]="course.groups.discord_join_url ? 'success' : 'neutral'"
+                        [appearance]="course.groups.discord_join_url ? 'soft' : 'outline'"
                         size="sm"
                       >
-                        {{ 'notifications.channels.discordShort' | t }}
+                        {{
+                          (course.groups.discord_join_url
+                            ? 'notifications.channels.discordReady'
+                            : 'notifications.channels.discordPending'
+                          ) | t
+                        }}
                       </generic-badge>
                     }
                   </span>

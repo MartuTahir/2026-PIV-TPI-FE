@@ -44,13 +44,9 @@ interface VisibilityAction {
           </h2>
         </div>
 
-        <generic-badge
-          [tone]="visibility().tone"
-          appearance="solid"
-          size="sm"
-          [attr.aria-label]="visibility().ariaLabel | t"
-        >
-          <span class="badge-content">
+        <generic-badge [tone]="visibility().tone" appearance="solid" size="sm">
+          <span class="tpi-sr-only">{{ visibility().ariaLabel | t }}</span>
+          <span class="badge-content" aria-hidden="true">
             <generic-icon [name]="visibility().icon" [size]="14" />
             <span class="badge-text">{{ visibility().label | t }}</span>
           </span>
@@ -90,7 +86,7 @@ interface VisibilityAction {
         <generic-button
           variant="ghost"
           size="sm"
-          [attr.aria-label]="'courses.sectionListCard.viewAria' | t: { title: section().title }"
+          [ariaLabel]="'courses.sectionListCard.viewAria' | t: { title: section().title }"
           (click)="onViewSection()"
         >
           {{ 'courses.sectionListCard.view' | t }}
@@ -100,7 +96,7 @@ interface VisibilityAction {
             variant="ghost"
             size="sm"
             [disabled]="busy()"
-            [attr.aria-label]="visibilityAction().ariaLabel | t: { title: section().title }"
+            [ariaLabel]="visibilityAction().ariaLabel | t: { title: section().title }"
             (click)="onToggleVisibility()"
           >
             {{ visibilityAction().label | t }}
@@ -109,7 +105,7 @@ interface VisibilityAction {
             variant="primary"
             size="sm"
             [disabled]="busy()"
-            [attr.aria-label]="'courses.sectionListCard.editAria' | t: { title: section().title }"
+            [ariaLabel]="'courses.sectionListCard.editAria' | t: { title: section().title }"
             (click)="onEditSection()"
           >
             {{ 'courses.sectionListCard.edit' | t }}
@@ -118,7 +114,7 @@ interface VisibilityAction {
             variant="danger"
             size="sm"
             [disabled]="busy()"
-            [attr.aria-label]="'courses.sectionListCard.deleteAria' | t: { title: section().title }"
+            [ariaLabel]="'courses.sectionListCard.deleteAria' | t: { title: section().title }"
             (click)="onDeleteSection()"
           >
             {{ 'courses.sectionCard.menu.delete' | t }}

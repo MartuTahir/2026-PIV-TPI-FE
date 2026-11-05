@@ -117,10 +117,11 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    // Angular rejects a guard next to redirectTo; the authoring route guards it.
+    // A quiz is authored for a challenge the Motor already created: a new one starts from the
+    // challenge form, never from a made-up id that would post against a missing challenge.
     path: 'quizzes/new',
     pathMatch: 'full',
-    redirectTo: 'authoring/00000000-0000-0000-0000-000000000001',
+    redirectTo: '/challenges/new',
   },
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.

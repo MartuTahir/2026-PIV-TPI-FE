@@ -98,7 +98,7 @@ describe('CommunityAboutComponent', () => {
 
       expect(helpButton()?.getAttribute('aria-label')).toBe('Ayuda: Primera respuesta');
       expect(root().querySelector('.stat:last-child .stat-value')?.textContent).toContain('—');
-      expect(root().querySelector('.stat:last-child .visually-hidden')?.textContent).toContain(
+      expect(root().querySelector('.stat:last-child .tpi-sr-only')?.textContent).toContain(
         'Todavía no hay respuestas',
       );
     });

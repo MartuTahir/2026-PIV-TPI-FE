@@ -79,15 +79,6 @@
   margin-right: auto;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* The correction: the picked option reads light blue, a wrong pick red, the right one green. */
 
 /* The correction is read-only: no hover, no pointer, nothing to press. */

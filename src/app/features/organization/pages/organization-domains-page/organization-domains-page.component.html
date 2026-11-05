@@ -1,6 +1,6 @@
 <section class="page" aria-labelledby="organization-domains-title">
   @if (!canRead()) {
-    <h1 id="organization-domains-title" class="visually-hidden">
+    <h1 id="organization-domains-title" class="tpi-sr-only">
       {{ 'organization.domains.title' | t }}
     </h1>
     <generic-empty-state
@@ -8,7 +8,7 @@
       [description]="'organization.domains.deniedDescription' | t"
     />
   } @else if (organizationDomains.error()) {
-    <h1 id="organization-domains-title" class="visually-hidden">
+    <h1 id="organization-domains-title" class="tpi-sr-only">
       {{ 'organization.domains.title' | t }}
     </h1>
     <generic-empty-state
@@ -21,7 +21,7 @@
     </generic-empty-state>
   } @else if (!organizationDomains.hasValue()) {
     <div class="loading" role="status" aria-busy="true">
-      <span class="visually-hidden">{{ 'organization.domains.loading' | t }}</span>
+      <span class="tpi-sr-only">{{ 'organization.domains.loading' | t }}</span>
       <generic-skeleton variant="title" aria-hidden="true" />
       <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
     </div>

@@ -158,7 +158,7 @@ describe('SubmissionTrackingPageComponent', () => {
           provide: SubmissionTrackingService,
           useValue: { resource: (): typeof resource => resource, annul },
         },
-        { provide: IntegrityBoardService, useValue: { board: () => boardRead } },
+        { provide: IntegrityBoardService, useValue: { board: (): typeof boardRead => boardRead } },
         { provide: ToastService, useValue: { success } },
         {
           provide: PermissionsService,
@@ -456,7 +456,7 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table generic-button')).toBeNull();
     expect(element.textContent).not.toContain('cohort-1');
     expect(element.textContent).not.toContain('s1');
-    expect(element.querySelector('.student-name')?.getAttribute('title')).toBe('s1');
+    expect(element.querySelector('.student-name')?.hasAttribute('title')).toBe(false);
   });
   it('drops the action column for a read-only professor', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });

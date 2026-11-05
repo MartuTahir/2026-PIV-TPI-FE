@@ -131,7 +131,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
                 variant="ghost"
                 size="sm"
                 (click)="onRetry()"
-                [attr.aria-label]="'iaGovernance.calibration.retryAria' | t"
+                [ariaLabel]="'iaGovernance.calibration.retryAria' | t"
               >
                 {{ 'iaGovernance.calibration.retry' | t }}
               </generic-button>
@@ -149,11 +149,11 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
               [tone]="statusView().tone"
               [appearance]="statusView().appearance"
               size="sm"
-              [attr.aria-label]="
-                'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
-              "
             >
-              {{ statusLabel() }}
+              <span class="tpi-sr-only">
+                {{ 'iaGovernance.calibration.statusAria' | t: { status: statusLabel() } }}
+              </span>
+              <span aria-hidden="true">{{ statusLabel() }}</span>
             </generic-badge>
             <span class="course-status">{{ courseStatusLabel() }}</span>
           </div>

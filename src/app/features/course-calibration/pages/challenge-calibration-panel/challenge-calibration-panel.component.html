@@ -4,11 +4,11 @@
     <p class="intro">{{ 'courses.calibration.challenge.intro' | t }}</p>
   </header>
 
-  <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+  <p class="tpi-sr-only" aria-live="polite">{{ announcement() }}</p>
 
   @if (loading()) {
     <div class="loading" aria-busy="true">
-      <span class="visually-hidden" role="status">
+      <span class="tpi-sr-only" role="status">
         {{ 'courses.calibration.challenge.loading' | t }}
       </span>
       <generic-skeleton variant="text" [lines]="3" />

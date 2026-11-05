@@ -193,7 +193,7 @@ const TAG_COLUMN_PREFIX = 'tag-';
         </ng-template>
       </generic-table>
     </div>
-    <p class="sr-only" aria-live="polite" role="status">{{ announcement() }}</p>
+    <p class="tpi-sr-only" aria-live="polite" role="status">{{ announcement() }}</p>
   `,
   styles: `
     :host {
@@ -346,18 +346,6 @@ const TAG_COLUMN_PREFIX = 'tag-';
 
     .muted {
       color: var(--tpi-text-secondary);
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
     }
   `,
 })

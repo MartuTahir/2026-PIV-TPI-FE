@@ -99,7 +99,7 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
               rel="noopener noreferrer"
             >
               {{ 'courses.repository.openOnGithub' | t }}
-              <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+              <span class="tpi-sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
             </a>
           }
         </div>

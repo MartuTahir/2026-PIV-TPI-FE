@@ -120,7 +120,7 @@
             <generic-button
               variant="primary"
               [disabled]="bulkDisabled()"
-              [attr.aria-describedby]="!selectedQuestionId() ? 'bulk-question-help' : null"
+              [ariaDescribedBy]="!selectedQuestionId() ? 'bulk-question-help' : null"
               (click)="openBulkDrawer()"
             >
               {{ 'rectifyAnswers.bulk.openButton' | t: { count: filteredItems().length } }}

@@ -66,7 +66,7 @@ function httpStatus(error: unknown): number | null {
 
       @if (initialLoading()) {
         <div class="loading" aria-busy="true">
-          <p class="visually-hidden" role="status">{{ 'wellbeing.screen.loading' | t }}</p>
+          <p class="tpi-sr-only" role="status">{{ 'wellbeing.screen.loading' | t }}</p>
           <div class="skeleton-grid" aria-hidden="true">
             <generic-skeleton variant="card" />
             <div class="skeleton-row">
@@ -274,18 +274,6 @@ function httpStatus(error: unknown): number | null {
 
     .skeleton-pillars {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
     }
 
     @media (width <= 70rem) {

@@ -114,6 +114,7 @@ import { ReportButtonComponent } from '../../ui/report-button/report-button.comp
 import { tagTone } from '../../ui/community-post-card/community-post-card.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /** Status the backend always leaves after these actions; UNLOCK restores a previous one, so it refreshes. */
 const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>> = {
@@ -136,6 +137,7 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     ThreadModerationCoordinator,
   ],
   imports: [
+    ErrorStateComponent,
     AppDateTimePipe,
     RouterLink,
     TPipe,

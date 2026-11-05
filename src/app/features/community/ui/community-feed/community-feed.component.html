@@ -50,7 +50,7 @@
     </div>
   }
 
-  <p class="results-summary visually-hidden" aria-live="polite">
+  <p class="results-summary tpi-sr-only" aria-live="polite">
     @if (!isLoading() && !hasError()) {
       {{ 'community.feed.summary' | t: range() }}
     }
@@ -58,7 +58,7 @@
 
   <div class="results" #results tabindex="-1" [attr.aria-busy]="isLoading()">
     @if (isLoading() && !hasPosts()) {
-      <p class="visually-hidden" role="status">{{ 'community.feed.loading' | t }}</p>
+      <p class="tpi-sr-only" role="status">{{ 'community.feed.loading' | t }}</p>
       <ul class="list" aria-hidden="true">
         @for (skeleton of skeletons; track skeleton) {
           <li><generic-skeleton variant="card" /></li>

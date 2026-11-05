@@ -96,7 +96,7 @@ describe('SokobanSidePanelComponent', () => {
     render(attempt({ unlockedGateIds: ['g1'], gatesResolved: 1 }));
     const counter = host().querySelector('.counter')!;
 
-    expect(counter.querySelector('.sr-only')!.textContent).toContain('1 de 2 resueltos');
+    expect(counter.querySelector('.tpi-sr-only')!.textContent).toContain('1 de 2 resueltos');
     expect(counter.textContent).toContain('1');
     expect(counter.textContent).toContain('/2');
   });

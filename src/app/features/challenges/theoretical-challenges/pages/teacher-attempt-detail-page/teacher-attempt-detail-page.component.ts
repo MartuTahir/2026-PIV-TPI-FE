@@ -240,7 +240,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             }
           }
           <section class="summary" aria-labelledby="teacher-summary">
-            <h2 id="teacher-summary" class="visually-hidden">
+            <h2 id="teacher-summary" class="tpi-sr-only">
               {{ 'teacherAttempt.summary' | t }}
             </h2>
             <p class="student">
@@ -553,15 +553,6 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       .teacher-page {
         display: grid;
         gap: var(--space-4);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
       }
 
       .summary p,

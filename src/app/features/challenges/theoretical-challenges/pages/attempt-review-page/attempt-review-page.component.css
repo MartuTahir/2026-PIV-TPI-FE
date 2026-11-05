@@ -7,15 +7,6 @@
   gap: var(--page-gap);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .summary p {
   margin: 0 0 var(--space-1);
 }

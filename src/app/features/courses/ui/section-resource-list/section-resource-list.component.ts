@@ -134,7 +134,7 @@ export interface ResourceEntry {
                       rel="noopener noreferrer"
                     >
                       {{ titleOf(row) }}
-                      <span class="sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
+                      <span class="tpi-sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
                     </a>
                   } @else {
                     <span class="resource-title">{{ titleOf(row) }}</span>
@@ -339,14 +339,7 @@ export interface ResourceEntry {
       color: var(--tpi-text-secondary);
       font-size: 0.75rem;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-    }
+
     @media (max-width: 560px) {
       li {
         grid-template-columns: auto minmax(0, 1fr);

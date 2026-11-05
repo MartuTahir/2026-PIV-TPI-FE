@@ -93,7 +93,7 @@ describe('CohortGradesTableComponent', () => {
     expect(text(firstRow)).toContain('0/1 aprobados');
     expect(text(firstRow)).toContain('1 pendiente');
     expect(firstRow.querySelectorAll('generic-badge')).toHaveLength(1);
-    const spoken = Array.from(firstRow.querySelectorAll('.visually-hidden')).map(text);
+    const spoken = Array.from(firstRow.querySelectorAll('.tpi-sr-only')).map(text);
     expect(spoken).toEqual(['Loops TP: 75,5, Aprobado', 'Extra quiz: Pendiente de corrección']);
   });
 
@@ -102,7 +102,7 @@ describe('CohortGradesTableComponent', () => {
     expect(text(secondRow)).not.toContain('Sin legajo');
     expect(text(secondRow.querySelector('.final'))).toBe('Sin empezar');
     expect(secondRow.querySelectorAll('generic-badge')).toHaveLength(0);
-    expect(Array.from(secondRow.querySelectorAll('.visually-hidden')).map(text)).toEqual([
+    expect(Array.from(secondRow.querySelectorAll('.tpi-sr-only')).map(text)).toEqual([
       'Loops TP: Sin empezar',
       'Extra quiz: Sin empezar',
     ]);

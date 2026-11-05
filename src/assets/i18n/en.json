@@ -5102,7 +5102,8 @@
       "unavailableDescription": "It doesn't mean the account doesn't exist. Check your connection and try again.",
       "partialTitle": "We couldn't load all of this profile's information. Try again to complete it.",
       "notFoundTitle": "We couldn't find this profile.",
-      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it.",
+      "goHome": "Go to home"
     },
     "breadcrumb": "Breadcrumb",
     "banner": {
@@ -9022,7 +9023,8 @@
         "history": "Check your connection and try again.",
         "threadTitle": "We could not open the broadcast",
         "thread": "You cannot send until you open it again or start a new broadcast."
-      }
+      },
+      "messageLabel": "Message"
     },
     "newGroup": {
       "action": "New group",
@@ -17563,7 +17565,8 @@
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reserved: {{ count }}"
+      "reservedLives": "reserved: {{ count }}",
+      "xpProgress": "XP progress toward the next level"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -19400,7 +19403,8 @@
       "coinOne": "coin",
       "coinOther": "coins",
       "chat": "Chat",
-      "chatAria": "Course chat: {{ name }}"
+      "chatAria": "Course chat: {{ name }}",
+      "xp": "XP"
     },
     "attendance": {
       "title": "Attendance",
@@ -29157,7 +29161,11 @@
         "message": "The changes to your channels that you did not save yet will be lost.",
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
-      }
+      },
+      "telegramReady": "Telegram ready",
+      "telegramPending": "Telegram pending",
+      "discordReady": "Discord ready",
+      "discordPending": "Discord pending"
     },
     "preferences": {
       "savedSuccess": "Preferences saved successfully.",

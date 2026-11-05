@@ -1441,7 +1441,7 @@ describe('ThreadPageComponent', () => {
     expect(compiled.querySelector('.your-answer-section')).toBeNull();
   });
 
-  it('renders danger callout when thread loading fails and allows retry', async () => {
+  it('renders the error state when thread loading fails and allows retry', async () => {
     communityService.getPostThread.mockReturnValue(throwError(() => new Error('Network error')));
 
     fixture = TestBed.createComponent(ThreadPageComponent);
@@ -1450,7 +1450,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+    expect(compiled.querySelector('app-error-state')).not.toBeNull();
 
     // Now restore mock and click retry
     communityService.getPostThread.mockReturnValue(of(mockPost));
@@ -1481,7 +1481,7 @@ describe('ThreadPageComponent', () => {
       fixture = TestBed.createComponent(ThreadPageComponent);
       fixture.detectChanges();
       await fixture.whenStable();
-      return (fixture.nativeElement as HTMLElement).querySelector('generic-callout')!.textContent;
+      return (fixture.nativeElement as HTMLElement).querySelector('app-error-state')!.textContent;
     };
 
     it('says the thread was not found on a 404, not the generic text', async () => {
@@ -2171,7 +2171,7 @@ describe('ThreadPageComponent', () => {
     it('announces in one live region that the agent is writing and then that it answered', async () => {
       const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
       const region = (): string =>
-        host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim() ?? '';
+        host.querySelector('p.tpi-sr-only[role="status"]')?.textContent?.trim() ?? '';
       expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
       fixture.detectChanges();
       expect(region()).toBe('community.agentNote.status.PENDING');
@@ -2223,7 +2223,7 @@ describe('ThreadPageComponent', () => {
 
         expect(timeoutOf(host)?.textContent).toContain('community.agentNote.timeout.message');
         expect(host.querySelector('app-agent-note generic-spinner')).toBeNull();
-        expect(host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim()).toBe(
+        expect(host.querySelector('p.tpi-sr-only[role="status"]')?.textContent?.trim()).toBe(
           'community.agentNote.timeout.message',
         );
       });

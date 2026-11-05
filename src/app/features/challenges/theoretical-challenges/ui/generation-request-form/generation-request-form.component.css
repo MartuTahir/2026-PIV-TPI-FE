@@ -91,15 +91,6 @@ legend {
   color: var(--tpi-danger);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* The three levels side by side; they stack on a narrow screen. */
 .levels {
   display: flex;

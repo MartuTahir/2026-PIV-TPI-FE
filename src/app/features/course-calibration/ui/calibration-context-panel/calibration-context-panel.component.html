@@ -23,7 +23,7 @@
     />
   } @else {
     <fieldset class="skills">
-      <legend class="visually-hidden">{{ 'courses.calibration.context.skills.title' | t }}</legend>
+      <legend class="tpi-sr-only">{{ 'courses.calibration.context.skills.title' | t }}</legend>
       @for (skill of sortedSkills(); track skill.skill_key) {
         <generic-checkbox
           [label]="skill.name"

@@ -132,47 +132,61 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
   });
 
   describe('FE-02: Navigation and Accessibility (WCAG)', () => {
-    it('provides accessible role and aria-label attributes', () => {
+    it('names the card without posing it as a control', () => {
       fixture.componentRef.setInput('item', urgentItem);
       fixture.detectChanges();
 
       const card = compiled.querySelector<HTMLElement>('.notification-card');
-      expect(card?.getAttribute('role')).toBe('article');
-      expect(card?.getAttribute('tabindex')).toBe('0');
+      expect(card?.tagName).toBe('ARTICLE');
+      expect(card?.hasAttribute('role')).toBe(false);
+      expect(card?.hasAttribute('tabindex')).toBe(false);
 
       const ariaLabel = card?.getAttribute('aria-label');
       expect(ariaLabel).toContain('Alerta urgente de conservación de datos');
       expect(ariaLabel).toContain('Preaviso');
     });
 
-    it('emits actionSelected on card click', () => {
+    it('opens it from its title, a real button whose area covers the card', () => {
       fixture.componentRef.setInput('item', urgentItem);
       fixture.detectChanges();
 
       const emitSpy = vi.fn();
       component.actionSelected.subscribe(emitSpy);
 
-      const card = compiled.querySelector<HTMLElement>('.notification-card');
-      card?.click();
+      const open = compiled.querySelector<HTMLButtonElement>('.card-title button.card-open');
+      expect(open?.type).toBe('button');
+      expect(open?.textContent?.trim()).not.toBe('');
+      open?.click();
 
       expect(emitSpy).toHaveBeenCalledWith(urgentItem);
     });
 
-    it('emits actionSelected when pressing Enter key', () => {
+    it('keeps no click handler on the article: the title button is the way in', () => {
       fixture.componentRef.setInput('item', urgentItem);
       fixture.detectChanges();
 
       const emitSpy = vi.fn();
       component.actionSelected.subscribe(emitSpy);
 
-      const card = compiled.querySelector<HTMLElement>('.notification-card');
-      const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
-      card?.dispatchEvent(enterEvent);
+      compiled.querySelector<HTMLElement>('.notification-card')?.click();
+
+      expect(emitSpy).not.toHaveBeenCalled();
+    });
+
+    it('lets keyboard users open it from the card menu', () => {
+      fixture.componentRef.setInput('item', urgentItem);
+      fixture.detectChanges();
+
+      const emitSpy = vi.fn();
+      component.actionSelected.subscribe(emitSpy);
+
+      expect(compiled.querySelector('.card-menu button')).not.toBeNull();
+      component.onMenuSelect({ id: 'open', label: 'Abrir' });
 
       expect(emitSpy).toHaveBeenCalledWith(urgentItem);
     });
 
-    it('emits actionSelected when pressing Space key', () => {
+    it('ignores Enter and Space on the card itself, which is not a control', () => {
       fixture.componentRef.setInput('item', urgentItem);
       fixture.detectChanges();
 
@@ -180,10 +194,10 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
       component.actionSelected.subscribe(emitSpy);
 
       const card = compiled.querySelector<HTMLElement>('.notification-card');
-      const spaceEvent = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
-      card?.dispatchEvent(spaceEvent);
+      card?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      card?.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', cancelable: true }));
 
-      expect(emitSpy).toHaveBeenCalledWith(urgentItem);
+      expect(emitSpy).not.toHaveBeenCalled();
     });
 
     it('emits actionSelected when clicking action button', () => {
@@ -370,7 +384,7 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
       const title = compiled.querySelector<HTMLElement>('.card-title');
       const body = compiled.querySelector<HTMLElement>('.card-body');
 
-      expect(title?.textContent).toBe('Mensaje manual de admin');
+      expect(title?.textContent?.trim()).toBe('Mensaje manual de admin');
       expect(body?.textContent).toBe('Texto personalizado que no debe traducirse');
     });
   });

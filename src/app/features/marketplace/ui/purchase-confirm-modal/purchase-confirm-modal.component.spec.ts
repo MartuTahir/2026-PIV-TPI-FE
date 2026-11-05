@@ -247,7 +247,7 @@ describe('PurchaseConfirmModalComponent', () => {
     const list = host.querySelector('dl.balance');
     expect(list?.querySelectorAll(':scope > dt').length).toBe(3);
     expect(list?.querySelectorAll(':scope > dd').length).toBe(3);
-    expect(list?.querySelector('.neg .visually-hidden')?.textContent).toContain('menos');
+    expect(list?.querySelector('.neg .tpi-sr-only')?.textContent).toContain('menos');
   });
 
   it('says how many coins are missing when the balance does not reach', () => {

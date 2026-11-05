@@ -1,5 +1,5 @@
 <div class="page">
-  <div class="visually-hidden">
+  <div class="tpi-sr-only">
     <generic-title [level]="1">{{ 'admin.usersList.title' | t }}</generic-title>
   </div>
 
@@ -57,7 +57,7 @@
     }
   </div>
 
-  <p class="visually-hidden" role="status" aria-live="polite">
+  <p class="tpi-sr-only" role="status" aria-live="polite">
     @if (users.hasValue()) {
       {{
         (filtered().length === 1 ? 'admin.usersList.countOne' : 'admin.usersList.countMany')
@@ -137,7 +137,7 @@
               </app-user-mini-profile>
             </ng-template>
             <ng-template genericTableCell="email" let-row>
-              <span class="email" [title]="row['email']">{{ row['email'] }}</span>
+              <span class="email">{{ row['email'] }}</span>
             </ng-template>
             <ng-template genericTableCell="role" let-row>
               <span class="fit">{{ userOf(row).role | roleLabel }}</span>

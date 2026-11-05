@@ -8,7 +8,7 @@
       <generic-button
         variant="primary"
         size="sm"
-        [attr.aria-label]="'courses.links.addAria' | t"
+        [ariaLabel]="'courses.links.addAria' | t"
         (click)="openAddForm()"
       >
         <span class="btn-icon-content">
@@ -103,7 +103,7 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [attr.aria-label]="'courses.links.editAria' | t: { name: link.name }"
+                [ariaLabel]="'courses.links.editAria' | t: { name: link.name }"
                 (click)="openEditForm(i)"
               >
                 {{ 'courses.links.edit' | t }}
@@ -113,7 +113,7 @@
                 destructive
                 size="sm"
                 class="btn-delete-link"
-                [attr.aria-label]="'courses.links.deleteAria' | t: { name: link.name }"
+                [ariaLabel]="'courses.links.deleteAria' | t: { name: link.name }"
                 (click)="deleteLink(i)"
               >
                 {{ 'courses.links.delete' | t }}

@@ -109,7 +109,7 @@ describe('ShopCourseCardComponent', () => {
     const stock = render({ kind: 'unavailable' }, 10).querySelector('.vit-stock');
 
     expect(stock?.querySelector('span[aria-hidden="true"]')?.textContent).toBe('—');
-    expect(stock?.querySelector('.visually-hidden')?.textContent).toContain('no disponibles');
+    expect(stock?.querySelector('.tpi-sr-only')?.textContent).toContain('no disponibles');
   });
 
   it('shows the balance with the coin art, plural and singular', () => {
@@ -126,7 +126,7 @@ describe('ShopCourseCardComponent', () => {
 
     const line = render({ kind: 'empty' }, null).querySelector('.wallet-line');
     expect(line?.querySelector('span[aria-hidden="true"]')?.textContent).toBe('—');
-    expect(line?.querySelector('.visually-hidden')?.textContent).toContain('Saldo no disponible');
+    expect(line?.querySelector('.tpi-sr-only')?.textContent).toContain('Saldo no disponible');
   });
 
   it('enters the market with a primary action when it has offers', () => {

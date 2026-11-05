@@ -160,7 +160,7 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
                 (drop)="onDropped($event)"
               >
                 <input
-                  class="sr-only"
+                  class="tpi-sr-only"
                   type="file"
                   [accept]="csvAccept"
                   [disabled]="csvSubmitting()"
@@ -250,17 +250,6 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
     .dropzone:focus-within {
       outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
-    }
-    .dropzone input.sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
     }
     .dropzone span {
       color: var(--tpi-text-secondary);

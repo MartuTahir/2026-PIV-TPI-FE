@@ -105,7 +105,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
         </div>
       </header>
 
-      <div class="sr-only" role="status" aria-live="polite">
+      <div class="tpi-sr-only" role="status" aria-live="polite">
         {{ announcement() }}
       </div>
 

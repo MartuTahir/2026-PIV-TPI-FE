@@ -5,7 +5,7 @@
     }
 
     @if (statsLoading() && !stats()) {
-      <p class="visually-hidden" role="status">{{ 'community.about.stats.loading' | t }}</p>
+      <p class="tpi-sr-only" role="status">{{ 'community.about.stats.loading' | t }}</p>
       <generic-skeleton [lines]="3" />
     } @else if (statsFailed()) {
       <generic-callout tone="warning">{{ 'community.about.stats.error' | t }}</generic-callout>
@@ -26,7 +26,7 @@
               {{ 'community.about.duration.' + duration.unit | t: { count: duration.count } }}
             } @else {
               <span aria-hidden="true">—</span>
-              <span class="visually-hidden">{{ 'community.about.stats.noMedian' | t }}</span>
+              <span class="tpi-sr-only">{{ 'community.about.stats.noMedian' | t }}</span>
             }
             <app-help-hint [topic]="help.firstResponse" />
           </dd>

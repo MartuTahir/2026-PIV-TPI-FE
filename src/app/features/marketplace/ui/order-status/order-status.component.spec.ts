@@ -87,7 +87,7 @@ describe('OrderStatusComponent', () => {
     show(CONFIRMED);
 
     expect(host.querySelector('.order-status-visual')).toBeNull();
-    expect(host.querySelector('.visually-hidden')).toBeNull();
+    expect(host.querySelector('.tpi-sr-only')).toBeNull();
     expect(host.querySelector('generic-badge')).toBeNull();
     expect(host.querySelector('generic-callout')).toBeNull();
     expect(text().trim()).toBe('');
@@ -244,7 +244,7 @@ describe('OrderStatusComponent', () => {
 
     it('still announces the title and detail through the live region', () => {
       show(CONFIRMED);
-      expect(liveRegion()?.querySelector('.visually-hidden')?.textContent).toContain(
+      expect(liveRegion()?.querySelector('.tpi-sr-only')?.textContent).toContain(
         'Compra confirmada',
       );
     });
@@ -512,7 +512,7 @@ describe('OrderStatusComponent translated rendering', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Order in progress!');
-    expect(host.querySelector('.visually-hidden')?.textContent).toContain(
+    expect(host.querySelector('.tpi-sr-only')?.textContent).toContain(
       'Your purchase is in progress.',
     );
     expect(host.textContent).not.toContain('Compra en proceso');

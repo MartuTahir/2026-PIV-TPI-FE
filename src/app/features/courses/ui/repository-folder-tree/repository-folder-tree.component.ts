@@ -31,7 +31,7 @@ import { RepositoryEntry } from '../../data-access/repository-browser.models';
       </p>
     } @else if (folder.isLoading() && entries().length === 0) {
       <div class="state" role="status">
-        <span class="visually-hidden">{{ 'courses.repository.loadingFolder' | t }}</span>
+        <span class="tpi-sr-only">{{ 'courses.repository.loadingFolder' | t }}</span>
         <generic-skeleton variant="text" [lines]="2" />
       </div>
     } @else if (entries().length === 0) {

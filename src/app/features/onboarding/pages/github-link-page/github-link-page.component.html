@@ -19,7 +19,7 @@
       <ng-container *ngTemplateOutlet="stepContent; context: { $implicit: steps()[stepIndex()] }" />
 
       @if (errorMessage()) {
-        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+        <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
       }
 
       <div class="actions">

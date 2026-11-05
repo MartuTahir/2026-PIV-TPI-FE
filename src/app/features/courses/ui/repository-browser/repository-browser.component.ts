@@ -65,7 +65,7 @@ import {
           </generic-callout>
         } @else if (folderLoading() && !folder()) {
           <div role="status">
-            <span class="visually-hidden">{{ 'courses.repository.loadingFolder' | t }}</span>
+            <span class="tpi-sr-only">{{ 'courses.repository.loadingFolder' | t }}</span>
             <generic-skeleton variant="text" [lines]="6" />
           </div>
         } @else if (entries().length === 0) {
@@ -117,7 +117,7 @@ import {
           </generic-callout>
         } @else if (fileLoading() || !file()) {
           <div role="status">
-            <span class="visually-hidden">{{ 'courses.repository.loadingFile' | t }}</span>
+            <span class="tpi-sr-only">{{ 'courses.repository.loadingFile' | t }}</span>
             <generic-skeleton variant="card" />
           </div>
         } @else if (file(); as shown) {
@@ -136,7 +136,7 @@ import {
           }
           <a class="github-link" [href]="shown.htmlUrl" target="_blank" rel="noopener noreferrer">
             {{ 'courses.repository.openFileOnGithub' | t }}
-            <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+            <span class="tpi-sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
           </a>
         }
       </section>

@@ -274,7 +274,7 @@ function errorCode(error: unknown): string | undefined {
           <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
         }
 
-        <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+        <p class="tpi-sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
         @if (canWrite() && roadmapStore.needsRecoveryNode()) {
           <generic-callout density="compact" tone="warning" [title]="'recoveryRequired.title' | t">
@@ -562,17 +562,7 @@ function errorCode(error: unknown): string | undefined {
       box-shadow: 0 4px 16px color-mix(in srgb, var(--tpi-text) 25%, transparent);
       border-radius: 9999px;
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
+
     @media (max-width: 640px) {
       .assistant-fab-container {
         bottom: 1rem;

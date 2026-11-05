@@ -91,7 +91,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Activo');
+      const name = (badge.nativeElement as HTMLElement).querySelector('.tpi-sr-only');
+      expect(name?.textContent?.trim()).toBe('Estado del curso: Activo');
       expect(es.t(component.statusInfo().label)).toBe('Activo');
       expect(component.statusInfo().icon).toBe('check');
       expect(component.statusInfo().tone).toBe('success');
@@ -102,7 +103,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Borrador');
+      const name = (badge.nativeElement as HTMLElement).querySelector('.tpi-sr-only');
+      expect(name?.textContent?.trim()).toBe('Estado del curso: Borrador');
       expect(es.t(component.statusInfo().label)).toBe('Borrador');
       expect(component.statusInfo().icon).toBe('clock');
       expect(component.statusInfo().tone).toBe('gold');
@@ -113,7 +115,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivado');
+      const name = (badge.nativeElement as HTMLElement).querySelector('.tpi-sr-only');
+      expect(name?.textContent?.trim()).toBe('Estado del curso: Archivado');
       expect(es.t(component.statusInfo().label)).toBe('Archivado');
       expect(component.statusInfo().icon).toBe('folder');
       expect(component.statusInfo().tone).toBe('neutral');

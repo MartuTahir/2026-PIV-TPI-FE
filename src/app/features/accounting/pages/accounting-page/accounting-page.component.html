@@ -120,15 +120,12 @@
                 <generic-skeleton variant="text" [lines]="5" />
               </div>
             } @else if (movementsError()) {
-              <generic-empty-state
-                role="status"
+              <app-error-state
                 [title]="'accounting.movements.loadErrorTitle' | t"
                 [description]="'accounting.movements.loadErrorDescription' | t"
-              >
-                <generic-button action variant="ghost" size="sm" (click)="reloadMovements()">
-                  {{ 'accounting.errors.retry' | t }}
-                </generic-button>
-              </generic-empty-state>
+                [retryLabel]="'accounting.errors.retry' | t"
+                (retry)="reloadMovements()"
+              />
             } @else if (rows.length === 0) {
               <!-- Plain, so it takes the height its stacked card has left. -->
               <generic-empty-state

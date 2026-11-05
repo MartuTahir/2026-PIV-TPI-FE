@@ -201,12 +201,12 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         <app-generator-steps [current]="current.status === 'APPROVED' ? 2 : 1" />
       }
 
-      <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+      <p class="tpi-sr-only" aria-live="polite">{{ announcement() }}</p>
 
       @if (draftResource.isLoading() && !draft()) {
         <div aria-busy="true">
           <generic-skeleton variant="card" />
-          <p class="visually-hidden" role="status">{{ 'theoretical.draftReview.loading' | t }}</p>
+          <p class="tpi-sr-only" role="status">{{ 'theoretical.draftReview.loading' | t }}</p>
         </div>
       } @else if (loadError(); as failure) {
         <generic-empty-state

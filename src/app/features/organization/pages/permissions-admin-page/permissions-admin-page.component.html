@@ -1,6 +1,6 @@
 <section class="page">
   @if (scope === 'organization') {
-    <h1 class="visually-hidden">{{ 'organization.permissions.title' | t }}</h1>
+    <h1 class="tpi-sr-only">{{ 'organization.permissions.title' | t }}</h1>
   }
 
   @if (!canRead()) {
@@ -19,7 +19,7 @@
     </generic-empty-state>
   } @else if (!catalogue.hasValue() || !packs.hasValue()) {
     <div class="loading" role="status" aria-busy="true">
-      <span class="visually-hidden">{{ 'organization.permissions.loading' | t }}</span>
+      <span class="tpi-sr-only">{{ 'organization.permissions.loading' | t }}</span>
       <generic-skeleton variant="text" />
       <generic-skeleton variant="card" />
     </div>
@@ -149,7 +149,7 @@
           </app-page>
         } @else {
           <section class="screen">
-            <h2 class="visually-hidden">{{ 'organization.permissions.title' | t }}</h2>
+            <h2 class="tpi-sr-only">{{ 'organization.permissions.title' | t }}</h2>
             <ng-container *ngTemplateOutlet="packsBody" />
           </section>
         }

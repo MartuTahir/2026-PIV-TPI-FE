@@ -44,15 +44,6 @@
   outline-offset: 2px;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* A box that only takes the focus to be read; the callout inside shows it. */
 .focus-target:focus {
   outline: none;

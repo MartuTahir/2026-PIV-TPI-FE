@@ -148,7 +148,7 @@ describe('AttemptReviewPageComponent', () => {
     it('is not a second main landmark, and the region it becomes has a name', () => {
       renderEmbedded(true);
 
-      const region = root().querySelector('main');
+      const region = root().querySelector('section');
       expect(region?.getAttribute('role')).toBe('region');
       expect(region?.getAttribute('aria-label')).toBeTruthy();
     });

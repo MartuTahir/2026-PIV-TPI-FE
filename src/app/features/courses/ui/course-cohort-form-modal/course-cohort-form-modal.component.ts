@@ -216,7 +216,7 @@ function cohortYear(startDate: string): number {
       }
 
       <form class="modal-form" (submit)="submit($event)" novalidate>
-        <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
+        <p class="tpi-sr-only" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
           <generic-callout
             #requestErrorCallout
@@ -1795,14 +1795,7 @@ function cohortYear(startDate: string): number {
       font-size: 0.75rem;
       color: var(--tpi-danger);
     }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+
     /* Same foot as GenericTextarea (hint on the left, count on the right); the kit styles
        .tpi-hint only inside a .tpi-field, hence the wrapper. */
     .name-foot {

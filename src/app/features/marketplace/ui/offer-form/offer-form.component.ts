@@ -241,7 +241,7 @@ function cardOf(
               />
               <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <!-- Always rendered so the notice is announced when it fills in. -->
-              <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
+              <p class="tpi-sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
                 <generic-input
                   class="tpi-full"
@@ -290,7 +290,7 @@ function cardOf(
                     (input)="onCoinPriceInput($event)"
                     [error]="coinPriceError()"
                   />
-                  <p class="sr-only" role="status" aria-live="polite">
+                  <p class="tpi-sr-only" role="status" aria-live="polite">
                     {{ coinPriceRejection() }}
                   </p>
                   <p class="note" role="status" aria-live="polite">

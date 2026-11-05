@@ -89,18 +89,6 @@ generic-callout {
   gap: 0.5rem;
 }
 
-.alert {
-  padding: 0.75rem 1rem;
-  border: var(--border-width) solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  margin-top: 0.5rem;
-}
-
-.alert-danger {
-  color: var(--tpi-danger);
-  background: color-mix(in srgb, var(--tpi-danger) 10%, var(--tpi-surface));
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

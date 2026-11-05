@@ -74,7 +74,7 @@
   <generic-button
     variant="ghost"
     size="sm"
-    [attr.aria-label]="'myQuiz.composer.editQuestion' | t: { position: current.position }"
+    [ariaLabel]="'myQuiz.composer.editQuestion' | t: { position: current.position }"
     (click)="edit.emit()"
   >
     {{ 'myQuiz.actions.edit' | t }}
@@ -83,7 +83,7 @@
     variant="ghost"
     size="sm"
     [destructive]="true"
-    [attr.aria-label]="'myQuiz.composer.removeQuestion' | t: { position: current.position }"
+    [ariaLabel]="'myQuiz.composer.removeQuestion' | t: { position: current.position }"
     (click)="remove.emit()"
   >
     {{ 'myQuiz.actions.remove' | t }}

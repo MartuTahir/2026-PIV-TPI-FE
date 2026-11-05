@@ -1,4 +1,4 @@
-<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+<p class="tpi-sr-only" aria-live="polite">{{ announcement() }}</p>
 <span class="tpi-sr-only" role="status">
   @if (
     (active.isLoading() && !active.value()) || (groups.isLoading() && sortedGroups().length === 0)

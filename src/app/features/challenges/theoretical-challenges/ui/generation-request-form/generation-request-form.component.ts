@@ -93,7 +93,7 @@ const FIELD_GROUPS: readonly {
       />
     } @else {
       <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
-        <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
+        <p class="tpi-sr-only" role="status">{{ errorSummary() }}</p>
 
         <app-generator-section
           [number]="1"
@@ -112,7 +112,7 @@ const FIELD_GROUPS: readonly {
             data-group="documents"
             [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
           >
-            <legend class="visually-hidden">{{ 'theoretical.generator.form.material' | t }}</legend>
+            <legend class="tpi-sr-only">{{ 'theoretical.generator.form.material' | t }}</legend>
             <app-generation-material-picker
               [material]="material()"
               [documents]="value().documents"
@@ -143,7 +143,7 @@ const FIELD_GROUPS: readonly {
             data-group="questions"
             [attr.aria-describedby]="questionsDescribedBy()"
           >
-            <legend class="visually-hidden">
+            <legend class="tpi-sr-only">
               {{ 'theoretical.generator.form.quantityTypeDifficulty' | t }}
             </legend>
             <app-question-type-counts
@@ -154,7 +154,7 @@ const FIELD_GROUPS: readonly {
               (plansChange)="patch({ typePlans: $event })"
               (customized)="openCustom($event)"
             />
-            <p id="type-sum" class="visually-hidden" aria-live="polite">
+            <p id="type-sum" class="tpi-sr-only" aria-live="polite">
               {{
                 (total() === 1
                   ? 'theoretical.generator.form.totalOne'
@@ -206,7 +206,7 @@ const FIELD_GROUPS: readonly {
           [badge]="'theoretical.generator.form.optionalBadge' | t"
         >
           <fieldset class="group" data-group="optional">
-            <legend class="visually-hidden">
+            <legend class="tpi-sr-only">
               {{ 'theoretical.generator.form.topicAndInstructions' | t }}
             </legend>
             <generic-input

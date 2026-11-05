@@ -24,7 +24,7 @@
     </header>
 
     @if (section.isLoading && section.cards.length === 0) {
-      <p class="visually-hidden" role="status">{{ 'community.discovery.loading' | t }}</p>
+      <p class="tpi-sr-only" role="status">{{ 'community.discovery.loading' | t }}</p>
       <ul class="rows" aria-hidden="true">
         @for (skeleton of skeletons; track skeleton) {
           <li><generic-skeleton variant="card" /></li>
@@ -77,7 +77,7 @@
       <div class="trending">
         <p class="hint">{{ 'community.discovery.trending.description' | t }}</p>
         @if (trendingLoading() && trending().length === 0) {
-          <p class="visually-hidden" role="status">{{ 'community.discovery.loading' | t }}</p>
+          <p class="tpi-sr-only" role="status">{{ 'community.discovery.loading' | t }}</p>
           <generic-skeleton [lines]="2" />
         } @else if (trendingFailed()) {
           <generic-callout tone="danger" [title]="'community.discovery.trending.error' | t" />

@@ -44,7 +44,7 @@ export interface CourseCardData {
         <div class="body">
           <dl class="stats" [class.unknown]="!course().stats">
             <div class="stat lives">
-              <dt class="sr-only">{{ 'courses.courseCard.lives' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'courses.courseCard.lives' | t }}</dt>
               <dd>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -61,7 +61,7 @@ export interface CourseCardData {
               </dd>
             </div>
             <div class="stat coins">
-              <dt class="sr-only">{{ 'courses.courseCard.coins' | t }}</dt>
+              <dt class="tpi-sr-only">{{ 'courses.courseCard.coins' | t }}</dt>
               <dd>
                 @if (course().stats; as stats) {
                   <b class="num">{{ stats.coins | number: '1.0-0' }}</b>
@@ -78,7 +78,7 @@ export interface CourseCardData {
               </dd>
             </div>
             <div class="stat xp">
-              <dt class="sr-only">XP</dt>
+              <dt class="tpi-sr-only">{{ 'courses.courseCard.xp' | t }}</dt>
               <dd>
                 @if (course().stats?.xp; as xp) {
                   <b class="num">{{ xp | number: '1.0-0' }}</b>
@@ -259,16 +259,6 @@ export interface CourseCardData {
 
     .enter {
       flex: 1 1 9rem;
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
 
     @media (prefers-reduced-motion: no-preference) {

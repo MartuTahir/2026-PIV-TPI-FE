@@ -68,7 +68,7 @@ describe('ChatPanelSearchResultsComponent', () => {
   it('renders one row per result with the name and a screen-reader role', () => {
     expect(rows()).toHaveLength(2);
     expect(rows()[0].querySelector('.search-name')?.textContent?.trim()).toBe('Ana Gómez');
-    expect(rows()[0].querySelector('.visually-hidden')?.textContent?.trim()).toBe('Alumno');
+    expect(rows()[0].querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Alumno');
     expect(rows()[1].querySelector('.search-name')?.textContent?.trim()).toBe('Luis Paz');
   });
 
@@ -76,7 +76,7 @@ describe('ChatPanelSearchResultsComponent', () => {
     const professor = rows()[1];
 
     expect(professor.querySelector('.search-name-professor')?.textContent?.trim()).toBe('Luis Paz');
-    expect(professor.querySelector('.visually-hidden')?.textContent?.trim()).toBe('Docente');
+    expect(professor.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Docente');
   });
 
   it('disables every row and ignores clicks while a conversation is being opened', () => {

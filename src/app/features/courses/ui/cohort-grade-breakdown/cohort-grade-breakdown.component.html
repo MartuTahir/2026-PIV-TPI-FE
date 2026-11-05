@@ -1,7 +1,7 @@
 @switch (state()) {
   @case ('loading') {
     <div class="loading" aria-busy="true">
-      <p class="visually-hidden" role="status">{{ 'courses.grades.breakdown.loading' | t }}</p>
+      <p class="tpi-sr-only" role="status">{{ 'courses.grades.breakdown.loading' | t }}</p>
       <generic-skeleton variant="title" aria-hidden="true" />
       <div class="loading-list" aria-hidden="true">
         @for (row of loadingRows; track row) {
@@ -126,7 +126,7 @@
                     <p class="attempt-title">
                       <span class="attempt-name">{{ attempt.title }}</span>
                       @if (attempt.counted) {
-                        <span class="visually-hidden">,</span>
+                        <span class="tpi-sr-only">,</span>
                         <generic-badge
                           tone="primary"
                           size="sm"
@@ -136,7 +136,7 @@
                         </generic-badge>
                       }
                       @if (attempt.late) {
-                        <span class="visually-hidden">,</span>
+                        <span class="tpi-sr-only">,</span>
                         <generic-badge tone="gold" size="sm">
                           {{ 'courses.grades.breakdown.late' | t }}
                         </generic-badge>
@@ -152,7 +152,7 @@
                           <span class="attempt-score-label">
                             {{ 'courses.grades.breakdown.fields.score' | t }}
                           </span>
-                          <span class="visually-hidden">&nbsp;</span>
+                          <span class="tpi-sr-only">&nbsp;</span>
                           <span class="attempt-score-value">{{ scoreLabel }}</span>
                         </p>
                       }

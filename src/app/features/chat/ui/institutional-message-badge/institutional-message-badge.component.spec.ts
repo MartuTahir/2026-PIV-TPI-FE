@@ -33,7 +33,7 @@ describe('InstitutionalMessageBadgeComponent', () => {
   it('shows the label and exposes an accessible name', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Mensaje Institucional Docente');
-    expect(element.querySelector('generic-badge')?.getAttribute('aria-label')).toBe(
+    expect(element.querySelector('generic-badge .tpi-sr-only')?.textContent?.trim()).toBe(
       'Mensaje institucional enviado por el docente',
     );
   });

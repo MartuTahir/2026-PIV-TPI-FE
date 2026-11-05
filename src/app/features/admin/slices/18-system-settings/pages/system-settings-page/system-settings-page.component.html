@@ -107,15 +107,12 @@
       </generic-confirm-modal>
     }
   } @else if (canManageSystemSettings() && hasLoadError()) {
-    <generic-empty-state
-      role="status"
+    <app-error-state
       [title]="'admin.settings.load.errorTitle' | t"
       [description]="'admin.settings.load.errorDescription' | t"
-    >
-      <generic-button action variant="ghost" size="sm" (click)="retry()">
-        {{ 'admin.settings.load.retry' | t }}
-      </generic-button>
-    </generic-empty-state>
+      [retryLabel]="'admin.settings.load.retry' | t"
+      (retry)="retry()"
+    />
   } @else if (canManageSystemSettings()) {
     <div class="loading" aria-busy="true">
       <p class="tpi-sr-only" role="status">{{ 'admin.settings.load.loading' | t }}</p>

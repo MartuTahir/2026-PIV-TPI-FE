@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { ConfidenceLabel } from '../../evidence-panel.models';
 
 /** Translation key suffixes for confidence labels (DSH-006). */
@@ -32,22 +33,20 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'success' | 'gold' | 'n
  */
 @Component({
   selector: 'app-confidence-label',
-  imports: [GenericBadge],
+  imports: [GenericBadge, HelpHintComponent],
   template: `
-    <span
-      class="confidence"
-      [class.confidence--inline]="compact()"
-      [attr.title]="explanationText()"
-    >
+    <span class="confidence" [class.confidence--inline]="compact()">
       <generic-badge [tone]="tone()" appearance="outline" size="sm">
         {{ compact() ? compactText() : labelText() }}
       </generic-badge>
-      @if (!compact()) {
+      @if (compact()) {
+        <!-- Compact: the explanation opens from a help button, reachable by keyboard and touch,
+             instead of a native tooltip only a mouse can show. -->
+        <app-help-hint [title]="labelText()" [steps]="explanationSteps()" />
+      } @else {
         <span class="confidence__hint" aria-hidden="true">ℹ</span>
+        <span class="confidence__explanation">{{ explanationText() }}</span>
       }
-      <span class="confidence__explanation" [class.tpi-sr-only]="compact()">
-        {{ explanationText() }}
-      </span>
     </span>
   `,
   styles: `
@@ -137,6 +136,9 @@ export class ConfidenceLabelComponent {
   });
 
   /** Institutional tone of the label. */
+  /** The explanation as the single step of the help of the compact label. */
+  readonly explanationSteps = computed(() => [this.explanationText()]);
+
   readonly tone = computed(() => {
     const label = this.label();
     return label ? CONFIDENCE_TONES[label] : 'neutral';

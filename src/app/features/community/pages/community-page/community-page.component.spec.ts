@@ -681,9 +681,11 @@ describe('CommunityPageComponent', () => {
       await rerender();
 
       expect(badge()).not.toBeNull();
-      expect(badge()?.textContent?.trim()).toBe('7');
+      expect(badge()?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('7');
       expect(badge()?.getAttribute('tone')).toBe('danger');
-      expect(badge()?.getAttribute('aria-label')).toBe('community.management.pendingAria');
+      expect(badge()?.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe(
+        'community.management.pendingAria',
+      );
     });
 
     it('reads the reports only when the person may moderate', () => {

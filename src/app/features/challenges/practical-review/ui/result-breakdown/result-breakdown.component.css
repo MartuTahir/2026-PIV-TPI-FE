@@ -15,15 +15,6 @@
   font-size: var(--fs-small);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* ui-kit#270: the table of the mock, drawn here until GenericTable covers it. */
 .breakdown {
   display: flex;

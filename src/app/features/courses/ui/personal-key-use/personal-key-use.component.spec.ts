@@ -206,7 +206,7 @@ describe('PersonalKeyUseComponent', () => {
     fixture.componentInstance.probe.subscribe(() => probed++);
 
     expect(inUse(host)).toEqual([]);
-    expect(host.querySelector('.state')?.classList.contains('visually-hidden')).toBe(false);
+    expect(host.querySelector('.state')?.classList.contains('tpi-sr-only')).toBe(false);
     expect(buttons(host)).toContain('Probar');
     click(host, 'Probar');
     expect(probed).toBe(1);

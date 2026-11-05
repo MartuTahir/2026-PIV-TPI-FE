@@ -75,7 +75,7 @@
     }
   } @else if (!organization.hasValue()) {
     <div class="loading" role="status" aria-busy="true">
-      <span class="visually-hidden">{{ 'organization.platform.loadingDetail' | t }}</span>
+      <span class="tpi-sr-only">{{ 'organization.platform.loadingDetail' | t }}</span>
       <generic-skeleton variant="title" aria-hidden="true" />
       <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     </div>

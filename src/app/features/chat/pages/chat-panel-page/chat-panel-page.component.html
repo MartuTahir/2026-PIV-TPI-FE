@@ -457,7 +457,7 @@
     </aside>
 
     <!-- Right panel: conversation or difusion compose or empty state -->
-    <main class="chat-expanded-main">
+    <section class="chat-expanded-main">
       @if (expandedTab() === 'difusion') {
         <div class="difusion-board">
           <header class="difusion-name-bar">
@@ -481,8 +481,9 @@
               {{ 'chat.difusion.composeTitle' | t }}
             </h3>
             <div class="difusion-compose">
+              <!-- The kit textarea has no hidden label: a short visible one names the field. -->
               <generic-textarea
-                label=""
+                [label]="'chat.difusion.messageLabel' | t"
                 [placeholder]="'chat.difusion.draftPlaceholder' | t"
                 [rows]="6"
                 [value]="difusionDraft()"
@@ -625,7 +626,7 @@
           />
         </div>
       }
-    </main>
+    </section>
 
     @if (expandedTab() === 'difusion') {
       <aside class="difusion-rail" [attr.aria-label]="'chat.difusion.mine' | t">

@@ -7,7 +7,7 @@
 
   @if (loading()) {
     <div class="loading" role="status">
-      <span class="visually-hidden">{{ 'chat.panel.loading' | t }}</span>
+      <span class="tpi-sr-only">{{ 'chat.panel.loading' | t }}</span>
       @for (row of skeletonRows; track row) {
         <div class="skeleton-row" aria-hidden="true">
           <generic-skeleton variant="avatar" />
@@ -45,7 +45,7 @@
                     {{ result.name }}
                   </span>
                   @if (roleLabelKey(result.role); as key) {
-                    <span class="visually-hidden">{{ key | t }}</span>
+                    <span class="tpi-sr-only">{{ key | t }}</span>
                   }
                 </span>
                 <span class="search-hint">{{ hintKey(result) | t }}</span>

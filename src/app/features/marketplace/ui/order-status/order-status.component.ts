@@ -67,7 +67,7 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
             }
           </div>
         }
-        <p class="visually-hidden">{{ v.title }}. {{ v.detail }}</p>
+        <p class="tpi-sr-only">{{ v.title }}. {{ v.detail }}</p>
       }
     </div>
   `,

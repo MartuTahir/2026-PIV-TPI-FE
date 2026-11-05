@@ -202,7 +202,7 @@
       <!-- The sidebar opens /ranking without a course: the user picks one of theirs first. -->
       @if (myCourses.isLoading() || choices().length === 1) {
         <div aria-busy="true">
-          <p class="visually-hidden" role="status">{{ 'ranking.picker.loading' | t }}</p>
+          <p class="tpi-sr-only" role="status">{{ 'ranking.picker.loading' | t }}</p>
           <generic-skeleton variant="card" />
         </div>
       } @else if (myCourses.error()) {

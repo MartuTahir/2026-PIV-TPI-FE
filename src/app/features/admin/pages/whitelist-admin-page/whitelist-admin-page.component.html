@@ -1,5 +1,5 @@
 <div class="page">
-  <div class="visually-hidden">
+  <div class="tpi-sr-only">
     <generic-title [level]="1">{{ 'admin.whitelist.title' | t }}</generic-title>
   </div>
 
@@ -115,9 +115,7 @@
                 (actionClick)="onEnabledAction($event.row)"
               >
                 <ng-template genericTableCell="createdAt" let-row>
-                  <span class="date" [title]="row['createdAt'] | localDateTime">
-                    {{ row['createdAt'] | localDay }}
-                  </span>
+                  <span class="date">{{ row['createdAt'] | localDateTime }}</span>
                 </ng-template>
               </generic-table>
             } @else if (searching() || roles().length) {
@@ -135,7 +133,7 @@
           }
         }
 
-        <p class="visually-hidden page-status" role="status" aria-live="polite" aria-atomic="true">
+        <p class="tpi-sr-only page-status" role="status" aria-live="polite" aria-atomic="true">
           @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
             {{
               'admin.whitelist.pageStatus'

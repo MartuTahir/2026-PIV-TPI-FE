@@ -80,10 +80,10 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
-        <ul class="nav-list" role="menubar">
+        <!-- Plain links in a list: a menubar would promise arrow-key navigation it does not have. -->
+        <ul class="nav-list">
           @for (tab of navTabs(); track tab.id) {
             <li
-              role="none"
               class="nav-item"
               routerLinkActive
               #activeLink="routerLinkActive"
@@ -91,7 +91,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
             >
               <a
                 class="nav-link"
-                role="menuitem"
                 [routerLink]="tabLink(tab)"
                 [class.active]="tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive"
                 [attr.aria-current]="

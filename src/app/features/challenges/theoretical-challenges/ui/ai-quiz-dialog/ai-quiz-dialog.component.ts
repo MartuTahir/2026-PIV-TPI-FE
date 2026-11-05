@@ -90,7 +90,7 @@ interface StepLine {
             }
           </ol>
           <p class="hint">{{ 'theoretical.aiQuiz.cancelHint' | t }}</p>
-          <p class="visually-hidden" role="status">{{ announcement() }}</p>
+          <p class="tpi-sr-only" role="status">{{ announcement() }}</p>
         }
         @case ('failed') {
           @if (failure(); as view) {
@@ -103,7 +103,7 @@ interface StepLine {
           @if (material.isLoading() && !material.hasValue()) {
             <div aria-busy="true">
               <generic-skeleton variant="text" [lines]="4" />
-              <p class="visually-hidden" role="status">
+              <p class="tpi-sr-only" role="status">
                 {{ 'theoretical.aiQuiz.loadingMaterial' | t }}
               </p>
             </div>

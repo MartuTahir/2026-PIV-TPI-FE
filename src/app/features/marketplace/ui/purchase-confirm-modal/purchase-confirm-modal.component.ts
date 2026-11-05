@@ -140,7 +140,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                 <dd>{{ money.balance }}</dd>
                 <dt>{{ 'marketplace.shop.priceTerm' | t }}</dt>
                 <dd class="neg">
-                  <span class="visually-hidden">{{ 'marketplace.shop.minus' | t }}</span>
+                  <span class="tpi-sr-only">{{ 'marketplace.shop.minus' | t }}</span>
                   <span aria-hidden="true">−</span>
                   {{ money.price }}
                 </dd>

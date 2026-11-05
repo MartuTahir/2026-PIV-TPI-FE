@@ -72,6 +72,7 @@ import {
 } from './code-syntax';
 import { HiddenGap, gapRevealed, gapTotal, hiddenGaps } from './hidden-gaps';
 import { fileTree } from './file-tree';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 
 /** `changes`: the diff against the starting template. `files`: the whole selected file. */
 export type CodeView = 'changes' | 'files';
@@ -193,6 +194,7 @@ function linesOf(content: string): PatchRow[] {
 @Component({
   selector: 'app-submission-code-viewer',
   imports: [
+    ErrorStateComponent,
     GenericAvatar,
     GenericBadge,
     GenericButton,

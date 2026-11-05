@@ -70,13 +70,9 @@
   line-height: 1.25;
 }
 
+/* The whole description is visible: a clamped line would leave the rest to a native tooltip. */
 .param-desc {
-  display: -webkit-box;
   margin: 0.125rem 0 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
   max-width: 60ch;
   font-size: 0.8125rem;
   line-height: 1.3;

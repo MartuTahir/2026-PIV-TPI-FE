@@ -1,5 +1,5 @@
 <section class="use" [attr.aria-label]="'courses.aiSettings.personal.title' | t">
-  <p class="state" role="status" [class.visually-hidden]="row().state === 'platform' || mineLive()">
+  <p class="state" role="status" [class.tpi-sr-only]="row().state === 'platform' || mineLive()">
     {{ row().summary }}
   </p>
 

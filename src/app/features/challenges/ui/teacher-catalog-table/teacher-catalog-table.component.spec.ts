@@ -113,15 +113,15 @@ describe('TeacherCatalogTableComponent', () => {
     expect(current?.querySelector('.title-toggle')?.textContent).toContain(draft.title);
   });
 
-  it('exposes the panel relationship from the row trigger', async () => {
+  it('does not pose the row title as a panel toggle, since it navigates', async () => {
     const toggle = element.querySelector<HTMLButtonElement>('.title-toggle')!;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.getAttribute('aria-controls')).toBe('challenge-side-panel');
+    expect(toggle.hasAttribute('aria-expanded')).toBe(false);
+    expect(toggle.hasAttribute('aria-controls')).toBe(false);
 
     fixture.componentRef.setInput('selectedChallengeId', draft.id);
     await fixture.whenStable();
 
-    expect(element.querySelector('.title-toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(element.querySelector('.title-toggle')?.hasAttribute('aria-expanded')).toBe(false);
   });
 
   describe('cards view', () => {
@@ -154,8 +154,8 @@ describe('TeacherCatalogTableComponent', () => {
       await fixture.whenStable();
 
       expect(element.querySelector('.is-selected-card')).not.toBeNull();
-      expect(element.querySelector('.cards .title-toggle')?.getAttribute('aria-expanded')).toBe(
-        'true',
+      expect(element.querySelector('.cards .title-toggle')?.hasAttribute('aria-expanded')).toBe(
+        false,
       );
     });
 

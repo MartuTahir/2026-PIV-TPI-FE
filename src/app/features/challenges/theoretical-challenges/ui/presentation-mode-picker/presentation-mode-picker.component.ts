@@ -55,7 +55,7 @@ const MODE_OPTIONS: readonly ModeOption[] = [
   template: `
     <fieldset class="mode-picker">
       <!-- The step already shows the name; the legend only names the group for screen readers. -->
-      <legend class="visually-hidden">{{ 'presentationMode.legend' | t }}</legend>
+      <legend class="tpi-sr-only">{{ 'presentationMode.legend' | t }}</legend>
       <div class="mode-options">
         @for (option of options; track option.mode) {
           <label

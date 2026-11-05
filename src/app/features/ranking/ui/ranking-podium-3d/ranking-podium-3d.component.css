@@ -188,15 +188,6 @@
   font-size: var(--fs-body);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /*
  * Narrow screens and 200% zoom: the three cards stay in a row, smaller, with the shared note
  * out of the way; the bottom navigation of the shell takes the last strip of the screen.

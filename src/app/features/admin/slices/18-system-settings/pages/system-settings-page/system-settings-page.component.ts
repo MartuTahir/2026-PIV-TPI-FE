@@ -18,7 +18,6 @@ import { Observable, catchError, forkJoin, map, of, tap, throwError } from 'rxjs
 import {
   GenericButton,
   GenericConfirmModal,
-  GenericEmptyState,
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
@@ -96,6 +95,7 @@ import {
   SystemSettingsFormComponent,
   TrustedDevicesField,
 } from '../../ui/system-settings-form/system-settings-form.component';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 
 /** The organization Git view plus the API detail of a start rejected with a conflict. */
 type OrganizationGitView = OrganizationGitField & { detail: string };
@@ -194,10 +194,10 @@ function isPendingInstallationConflict(error: unknown): boolean {
   selector: 'app-system-settings-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     GenericSubtitle,
     GenericButton,
     GenericConfirmModal,
-    GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,

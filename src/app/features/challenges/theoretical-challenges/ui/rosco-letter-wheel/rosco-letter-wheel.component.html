@@ -68,7 +68,7 @@
         size="sm"
         [variant]="currentDraft().enabled ? 'primary' : 'ghost'"
         (click)="enabledToggled.emit(selectedLetter())"
-        [attr.aria-label]="
+        [ariaLabel]="
           (currentDraft().enabled ? 'roscoCreator.exclude' : 'roscoCreator.activate')
             | t: { letter: selectedLetter() }
         "

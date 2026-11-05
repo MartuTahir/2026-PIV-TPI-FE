@@ -14,13 +14,9 @@ import { TPipe } from '../../../../core/i18n';
   standalone: true,
   imports: [GenericBadge, TPipe],
   template: `
-    <generic-badge
-      tone="gold"
-      appearance="outline"
-      size="sm"
-      [attr.aria-label]="'chat.teacherDirect.institutionalAria' | t"
-    >
-      {{ 'chat.teacherDirect.institutionalLabel' | t }}
+    <generic-badge tone="gold" appearance="outline" size="sm">
+      <span class="tpi-sr-only">{{ 'chat.teacherDirect.institutionalAria' | t }}</span>
+      <span aria-hidden="true">{{ 'chat.teacherDirect.institutionalLabel' | t }}</span>
     </generic-badge>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

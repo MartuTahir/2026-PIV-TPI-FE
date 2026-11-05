@@ -302,8 +302,7 @@ describe('CatalogManageListPageComponent', () => {
     });
 
     it('announces each loading outcome through one status region that stays mounted', () => {
-      const status = (): Element | null =>
-        element().querySelector('.visually-hidden[role="status"]');
+      const status = (): Element | null => element().querySelector('.tpi-sr-only[role="status"]');
 
       mockIsLoading.set(true);
       fixture.detectChanges();

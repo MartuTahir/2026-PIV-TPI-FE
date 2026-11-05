@@ -80,7 +80,7 @@ describe('SectionResourceListComponent', () => {
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.getAttribute('href')).toBe('https://example.test');
-    expect(link?.querySelector('.sr-only')?.textContent).toContain('pestaña nueva');
+    expect(link?.querySelector('.tpi-sr-only')?.textContent).toContain('pestaña nueva');
   });
 
   it('does not open a reading whose progress is still loading, and labels it', () => {

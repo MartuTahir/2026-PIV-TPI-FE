@@ -7,7 +7,7 @@
   <generic-button
     variant="ghost"
     size="sm"
-    [attr.aria-label]="'courses.card.copyCodeAria' | t: { code: code() }"
+    [ariaLabel]="'courses.card.copyCodeAria' | t: { code: code() }"
     (click)="copy()"
   >
     {{ (copied() ? 'courses.card.copied' : 'courses.card.copy') | t }}

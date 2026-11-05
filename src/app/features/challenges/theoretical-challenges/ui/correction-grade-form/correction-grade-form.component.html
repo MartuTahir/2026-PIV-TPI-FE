@@ -1,6 +1,6 @@
 <div class="grade-row">
   <!-- A form with one field: Enter submits it natively, with no key handler. -->
-  <span class="visually-hidden" [id]="hintId">{{ 'manualCorrection.gradeHint' | t }}</span>
+  <span class="tpi-sr-only" [id]="hintId">{{ 'manualCorrection.gradeHint' | t }}</span>
   <!-- The grade first, with the quick grades right under it, as wide as it. -->
   <form class="grade-field" (submit)="settleFromKeyboard($event)">
     <generic-input

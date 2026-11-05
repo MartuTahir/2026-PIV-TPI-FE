@@ -30,7 +30,7 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
             <span>{{ part }}</span>
             @if (!last) {
               <span class="gap-mark">
-                <span class="visually-hidden">
+                <span class="tpi-sr-only">
                   {{ 'theoretical.draftQuestion.gap' | t: { number: number + 1 } }}
                 </span>
                 <span aria-hidden="true">{{ number + 1 }}</span>
@@ -72,7 +72,7 @@ import { TYPED_BLANK_PATTERN } from '../../data-access/theory-bank.models';
                   [size]="16"
                   aria-hidden="true"
                 />
-                <span class="visually-hidden">{{ 'theoretical.draftQuestion.pairWith' | t }}</span>
+                <span class="tpi-sr-only">{{ 'theoretical.draftQuestion.pairWith' | t }}</span>
                 <span class="pair-right">{{ pair.right }}</span>
               </li>
             }

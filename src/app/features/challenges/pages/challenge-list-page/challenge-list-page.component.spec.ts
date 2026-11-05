@@ -326,7 +326,7 @@ describe('ChallengeListPageComponent', () => {
     expect(element.querySelector('generic-skeleton')).toBeNull();
     expect(element.querySelector('app-teacher-catalog-table')).not.toBeNull();
     expect(element.textContent).toContain(createdChallenge.title);
-    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(element.querySelector('.catalog-results')?.getAttribute('aria-busy')).toBe('true');
 
     // Next page arrives:
     value.set({
@@ -342,7 +342,7 @@ describe('ChallengeListPageComponent', () => {
     // The table now displays the new page items and aria-busy is cleared.
     expect(element.querySelector('generic-skeleton')).toBeNull();
     expect(element.textContent).toContain(publishedChallenge.title);
-    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('false');
+    expect(element.querySelector('.catalog-results')?.getAttribute('aria-busy')).toBe('false');
   });
 
   it('shows the skeleton when a filter changes and new data is loading', () => {
@@ -1671,7 +1671,7 @@ describe('ChallengeListPageComponent', () => {
     expect(page.publishFeedback()?.tone).toBe('success');
   });
 
-  it('exposes the panel relationship on the row trigger and returns focus on close', async () => {
+  it('returns focus to the row trigger when the preview panel closes', async () => {
     value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     fixture.detectChanges();
@@ -1683,8 +1683,9 @@ describe('ChallengeListPageComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const trigger = element.querySelector<HTMLElement>('[data-challenge-trigger="challenge-1"]');
-    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger?.getAttribute('aria-controls')).toBe('challenge-side-panel');
+    // The title navigates to the challenge, so it does not claim to toggle the preview panel.
+    expect(trigger?.hasAttribute('aria-expanded')).toBe(false);
+    expect(trigger?.hasAttribute('aria-controls')).toBe(false);
     expect(element.querySelector('#challenge-side-panel')).not.toBeNull();
 
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });

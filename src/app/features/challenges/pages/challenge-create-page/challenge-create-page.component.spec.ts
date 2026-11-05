@@ -674,7 +674,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(headings.length).toBe(1);
     expect(headings[0].closest('#rtEditor')).toBeNull();
     expect(headings[0].textContent).toContain('Nuevo desafío práctico');
-    expect(headings[0].classList.contains('visually-hidden')).toBe(false);
+    expect(headings[0].classList.contains('tpi-sr-only')).toBe(false);
     expect(root.querySelector('[role="tablist"]')).toBeNull();
     expect(root.querySelector('.headrow .flow, app-teaching-destination-picker')).toBeNull();
   });
@@ -1266,7 +1266,7 @@ describe('ChallengeCreatePageComponent', () => {
   it('shows the level-one page heading beneath the top bar breadcrumb', () => {
     const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
     expect(heading?.textContent).toContain('Nuevo desafío práctico');
-    expect(heading?.classList.contains('visually-hidden')).toBe(false);
+    expect(heading?.classList.contains('tpi-sr-only')).toBe(false);
   });
 
   it('puts the retry-only options on standard when the retries are changed to 0', async () => {

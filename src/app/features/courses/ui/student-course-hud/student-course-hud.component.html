@@ -35,6 +35,7 @@
       <div
         class="xp-progress"
         role="progressbar"
+        [attr.aria-label]="'courses.studentCard.xpProgress' | t"
         [attr.aria-valuenow]="stats().currentXp"
         aria-valuemin="0"
         [attr.aria-valuemax]="stats().levelXp"

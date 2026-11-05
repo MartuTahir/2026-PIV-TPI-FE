@@ -79,7 +79,7 @@
                       <generic-button
                         variant="primary"
                         [disabled]="busy()"
-                        [attr.aria-label]="
+                        [ariaLabel]="
                           'recalculationConflicts.totalGrades.keepAria'
                             | t: { id: shortId(conflict.attemptId) }
                         "
@@ -90,7 +90,7 @@
                       <generic-button
                         variant="ghost"
                         [disabled]="busy()"
-                        [attr.aria-label]="
+                        [ariaLabel]="
                           'recalculationConflicts.totalGrades.useCalculatedAria'
                             | t: { id: shortId(conflict.attemptId) }
                         "

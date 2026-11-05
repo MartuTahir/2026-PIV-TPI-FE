@@ -95,7 +95,7 @@ type FileAction = 'open' | 'download';
                 rel="noopener noreferrer"
               >
                 {{ 'courses.preview.openVideoSite' | t: { site: videoSite() } }}
-                <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+                <span class="tpi-sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
               </a>
             } @else {
               <generic-button
@@ -143,7 +143,7 @@ type FileAction = 'open' | 'download';
           />
         } @else {
           <div class="preview-loading" role="status" aria-busy="true">
-            <span class="visually-hidden">{{ 'courses.preview.loading' | t }}</span>
+            <span class="tpi-sr-only">{{ 'courses.preview.loading' | t }}</span>
             <generic-skeleton variant="card" />
           </div>
         }

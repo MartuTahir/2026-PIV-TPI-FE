@@ -15,10 +15,10 @@
       <generic-button
         variant="primary"
         [disabled]="vaultDown() || protocols.isLoading() || protocols.error()"
-        [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
         (click)="openAdd()"
       >
-        <span aria-hidden="true">+</span>
+        <!-- Why it is disabled is the visible Vault notice below, not a native tooltip. -->
+        <generic-icon name="plus" [size]="16" />
         {{ 'admin.llm.providers.add' | t }}
       </generic-button>
     }

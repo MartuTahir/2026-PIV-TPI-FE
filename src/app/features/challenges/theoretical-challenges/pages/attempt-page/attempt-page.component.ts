@@ -280,7 +280,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     >
       @if (shownArcade()) {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
-        <h1 class="visually-hidden">{{ title() }}</h1>
+        <h1 class="tpi-sr-only">{{ title() }}</h1>
       }
       <!-- The time and the save status: in the header, or over the scene in the arcade. -->
       <ng-template #status>
@@ -1077,15 +1077,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         gap: 0.75rem 1rem;
         align-items: center;
         justify-content: flex-end;
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
       }
 
       /* The eye of the time, crossed out while the time is hidden. */

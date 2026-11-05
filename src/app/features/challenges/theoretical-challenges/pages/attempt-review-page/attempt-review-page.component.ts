@@ -194,7 +194,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     TPipe,
   ],
   template: `
-    <main
+    <section
       class="review-page"
       [attr.role]="embedded() ? 'region' : null"
       [attr.aria-label]="embedded() ? ('theoretical.attempt.review.title' | t) : null"
@@ -236,7 +236,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             </generic-callout>
           }
           <section class="summary" aria-labelledby="review-summary">
-            <h2 id="review-summary" class="visually-hidden">
+            <h2 id="review-summary" class="tpi-sr-only">
               {{ 'theoretical.attempt.result.title' | t }}
             </h2>
             @if (current.grade !== null) {
@@ -379,7 +379,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
           </ol>
         }
       }
-    </main>
+    </section>
   `,
   styleUrls: ['./attempt-review-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

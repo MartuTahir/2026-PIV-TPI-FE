@@ -9,13 +9,11 @@
       <app-help-hint [topic]="isStudent() ? help.studentCohortStatus : help.cohortStatus" />
 
       <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">
-        <generic-badge
-          [tone]="statusInfo().tone"
-          appearance="soft"
-          size="sm"
-          [attr.aria-label]="'courses.header.statusAria' | t: { status: statusInfo().label | t }"
-        >
-          <span class="badge-content">
+        <generic-badge [tone]="statusInfo().tone" appearance="soft" size="sm">
+          <span class="tpi-sr-only">
+            {{ 'courses.header.statusAria' | t: { status: statusInfo().label | t } }}
+          </span>
+          <span class="badge-content" aria-hidden="true">
             <generic-icon [name]="statusInfo().icon" [size]="14" />
             <span>{{ statusInfo().label | t }}</span>
           </span>
@@ -28,7 +26,7 @@
         variant="gold"
         size="sm"
         type="button"
-        [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+        [ariaLabel]="'courses.card.roadmapAria' | t: { name: displayName() }"
         (click)="openRoadmap.emit()"
       >
         <generic-icon name="star" [size]="14" />

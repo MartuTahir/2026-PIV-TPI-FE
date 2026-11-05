@@ -289,7 +289,7 @@ export type DraftQuestionAction =
               }
               @case ('TRUE_FALSE') {
                 <p class="true-false">
-                  <span class="visually-hidden">
+                  <span class="tpi-sr-only">
                     {{ 'theoretical.draftQuestion.answerLabel' | t }}
                   </span>
                   <generic-badge tone="success" appearance="soft" size="sm">

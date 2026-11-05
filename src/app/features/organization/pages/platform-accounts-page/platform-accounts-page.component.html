@@ -15,7 +15,7 @@
     </generic-empty-state>
   } @else if (!page.hasValue()) {
     <div class="loading" role="status" aria-busy="true">
-      <span class="visually-hidden">{{ 'organization.platformAccounts.loading' | t }}</span>
+      <span class="tpi-sr-only">{{ 'organization.platformAccounts.loading' | t }}</span>
       <generic-skeleton variant="text" aria-hidden="true" />
       <generic-skeleton variant="text" aria-hidden="true" />
     </div>
@@ -121,7 +121,7 @@
                     variant="ghost"
                     size="sm"
                     [disabled]="mutatingInvitationId() !== null"
-                    [attr.aria-label]="
+                    [ariaLabel]="
                       invitationActionLabel(
                         'organization.platformAccounts.invitations.resendAria',
                         invitation
@@ -135,7 +135,7 @@
                     variant="ghost"
                     size="sm"
                     [disabled]="mutatingInvitationId() !== null"
-                    [attr.aria-label]="
+                    [ariaLabel]="
                       invitationActionLabel(
                         'organization.platformAccounts.invitations.revokeAria',
                         invitation

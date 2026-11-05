@@ -326,7 +326,7 @@ describe('SokobanPlayPageComponent', () => {
     it('is silent until something happens', () => {
       render();
 
-      expect(host().querySelector('.sr-only[role="status"]')!.textContent.trim()).toBe('');
+      expect(host().querySelector('.tpi-sr-only[role="status"]')!.textContent.trim()).toBe('');
     });
 
     it('announces the newest event, translated, in a polite live region', () => {
@@ -340,7 +340,7 @@ describe('SokobanPlayPageComponent', () => {
         { id: 1, kind: 'start', messageKey: 'sokoban.log.started' },
       ]);
       render();
-      const live = host().querySelector('.sr-only[role="status"]')!;
+      const live = host().querySelector('.tpi-sr-only[role="status"]')!;
 
       expect(live.getAttribute('aria-live')).toBe('polite');
       expect(live.textContent).toContain('Bloque de Map resuelto.');

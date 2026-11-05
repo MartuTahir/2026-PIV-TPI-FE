@@ -1016,8 +1016,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       const badge = root.querySelector('.title-row generic-badge.version-badge');
       expect(badge).not.toBeNull();
-      expect(badge?.textContent?.trim()).toBe('v1');
-      expect(badge?.getAttribute('aria-label')).toBe('Versión 1');
+      expect(badge?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('v1');
+      expect(badge?.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Versión 1');
     });
   });
 

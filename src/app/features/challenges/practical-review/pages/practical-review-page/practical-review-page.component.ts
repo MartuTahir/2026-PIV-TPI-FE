@@ -139,6 +139,7 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
@@ -235,6 +236,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
   imports: [
+    ErrorStateComponent,
     NgTemplateOutlet,
     AttemptLifeComponent,
     GenericTabs,

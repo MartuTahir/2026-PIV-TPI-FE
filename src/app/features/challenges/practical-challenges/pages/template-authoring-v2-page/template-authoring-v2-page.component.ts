@@ -33,6 +33,7 @@ import {
 
 import {
   GenericButton,
+  GenericIconButton,
   GenericButtonStyle,
   GenericCallout,
   GenericBadge,
@@ -287,6 +288,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
   imports: [
     RetestNoticeComponent,
     GenericButton,
+    GenericIconButton,
     GenericButtonStyle,
     GenericCallout,
     RouterLink,
@@ -826,76 +828,82 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 <div class="panel-heading">
                   <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
                   <div class="explorer-actions">
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
-                      [title]="'practicalAuthoringV2.newFile' | t"
-                      (click)="beginCreation('file')"
-                    >
-                      <i class="codicon codicon-new-file" aria-hidden="true"></i>
-                    </button>
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
-                      [title]="'practicalAuthoringV2.newFolder' | t"
-                      (click)="beginCreation('folder')"
-                    >
-                      <i class="codicon codicon-new-folder" aria-hidden="true"></i>
-                    </button>
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
-                      [title]="'practicalAuthoringV2.fromTemplate' | t"
-                      (click)="beginCreation('template')"
-                    >
-                      <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
-                    </button>
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [disabled]="saving() || componentAddBusy()"
-                      [attr.aria-label]="'practicalAuthoringV2.componentAdd.open' | t"
-                      [title]="'practicalAuthoringV2.componentAdd.open' | t"
-                      (click)="openComponentAdd()"
-                    >
-                      <i class="codicon codicon-package" aria-hidden="true"></i>
-                    </button>
-                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
-                    @if (sampleAvailable()) {
+                    <generic-tooltip [text]="'practicalAuthoringV2.newFile' | t">
                       <button
                         genericIconButton
                         size="sm"
                         type="button"
-                        [disabled]="saving() || sampleTemplatePending()"
-                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
-                        [title]="sampleTooltipKey() | t"
-                        (click)="requestSampleLoad()"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
+                        (click)="beginCreation('file')"
                       >
-                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                        <i class="codicon codicon-new-file" aria-hidden="true"></i>
                       </button>
+                    </generic-tooltip>
+                    <generic-tooltip [text]="'practicalAuthoringV2.newFolder' | t">
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
+                        (click)="beginCreation('folder')"
+                      >
+                        <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                      </button>
+                    </generic-tooltip>
+                    <generic-tooltip [text]="'practicalAuthoringV2.fromTemplate' | t">
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
+                        (click)="beginCreation('template')"
+                      >
+                        <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                      </button>
+                    </generic-tooltip>
+                    <generic-tooltip [text]="'practicalAuthoringV2.componentAdd.open' | t">
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving() || componentAddBusy()"
+                        [attr.aria-label]="'practicalAuthoringV2.componentAdd.open' | t"
+                        (click)="openComponentAdd()"
+                      >
+                        <i class="codicon codicon-package" aria-hidden="true"></i>
+                      </button>
+                    </generic-tooltip>
+                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
+                    @if (sampleAvailable()) {
+                      <generic-tooltip [text]="sampleTooltipKey() | t">
+                        <button
+                          genericIconButton
+                          size="sm"
+                          type="button"
+                          [disabled]="saving() || sampleTemplatePending()"
+                          [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                          (click)="requestSampleLoad()"
+                        >
+                          <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                        </button>
+                      </generic-tooltip>
                     }
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
-                      [title]="'practicalAuthoringV2.collapseExplorer' | t"
-                      aria-controls="authoring-explorer"
-                      aria-expanded="true"
-                      (click)="toggleExplorer()"
-                    >
-                      <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
-                    </button>
+                    <generic-tooltip [text]="'practicalAuthoringV2.collapseExplorer' | t">
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
+                        aria-controls="authoring-explorer"
+                        aria-expanded="true"
+                        (click)="toggleExplorer()"
+                      >
+                        <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                      </button>
+                    </generic-tooltip>
                   </div>
                 </div>
                 @if (draftFiles().length === 0) {

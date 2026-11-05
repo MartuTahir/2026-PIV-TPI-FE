@@ -9,14 +9,9 @@
             {{ challengeTitle() }}
           </generic-title>
           @if (challengeVersion(); as version) {
-            <generic-badge
-              tone="neutral"
-              appearance="outline"
-              size="sm"
-              class="version-badge"
-              [attr.aria-label]="'studentAttempts.versionAria' | t: { version }"
-            >
-              v{{ version }}
+            <generic-badge tone="neutral" appearance="outline" size="sm" class="version-badge">
+              <span class="tpi-sr-only">{{ 'studentAttempts.versionAria' | t: { version } }}</span>
+              <span aria-hidden="true">v{{ version }}</span>
             </generic-badge>
           }
           <app-help-hint [topic]="help.studentAttempts" />
@@ -71,7 +66,7 @@
         />
       </div>
     </div>
-    <div class="visually-hidden" aria-live="polite" aria-atomic="true">
+    <div class="tpi-sr-only" aria-live="polite" aria-atomic="true">
       {{ filterResultAnnouncement() }}
     </div>
   }
@@ -146,7 +141,7 @@
     </div>
   } @else if (isInitialLoading() || isLoadingTable()) {
     <div class="loading-container" aria-busy="true">
-      <span class="visually-hidden">{{ 'studentAttempts.loadingAttempts' | t }}</span>
+      <span class="tpi-sr-only">{{ 'studentAttempts.loadingAttempts' | t }}</span>
       @for (row of [1, 2, 3, 4, 5]; track row) {
         <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
       }

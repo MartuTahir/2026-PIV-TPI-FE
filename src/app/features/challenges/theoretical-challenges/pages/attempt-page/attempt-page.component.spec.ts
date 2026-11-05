@@ -3099,7 +3099,7 @@ describe('AttemptPageComponent', () => {
       service.view.mockReturnValue(of(arcadeView));
       render();
       expect(h1s().length).toBe(1);
-      expect(host().querySelector('h1')?.classList.contains('visually-hidden')).toBe(true);
+      expect(host().querySelector('h1')?.classList.contains('tpi-sr-only')).toBe(true);
       expect(host().querySelector('.titles')).toBeNull();
       expect(host().querySelector('generic-subtitle')).toBeNull();
     });
@@ -3257,7 +3257,7 @@ describe('AttemptPageComponent', () => {
       expect(eye().getAttribute('aria-pressed')).toBe('false');
       // In the classic header it only fades: it keeps its place and its text for readers.
       expect(timer()?.classList.contains('timer-off')).toBe(true);
-      expect(timer()?.classList.contains('visually-hidden')).toBe(false);
+      expect(timer()?.classList.contains('tpi-sr-only')).toBe(false);
 
       eye().click();
       fixture.detectChanges();

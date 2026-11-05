@@ -398,15 +398,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Phones: the cards give their padding back to the content, and the vote column stays slim. */
 @media (width <= 40rem) {
   .thread-page-container {

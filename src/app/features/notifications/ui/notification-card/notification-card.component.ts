@@ -12,6 +12,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDropdown,
   GenericIcon,
@@ -52,6 +53,7 @@ const MENU_OPEN = 'open';
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDropdown,
     GenericIcon,
@@ -60,17 +62,14 @@ const MENU_OPEN = 'open';
     TPipe,
   ],
   template: `
+    <!-- The article is not a control: its title is the button that opens the notice, and that
+         button's hit area covers the card, so a click anywhere on it opens the notice too. -->
     <article
       class="notification-card"
       [class.urgent]="isUrgent()"
       [class.unread]="!item().isRead"
       [style.--notice-accent]="accent()"
-      tabindex="0"
-      role="article"
       [attr.aria-label]="ariaLabel()"
-      (click)="onClick($event)"
-      (keydown.enter)="onKeyAction($event)"
-      (keydown.space)="onKeyAction($event)"
     >
       @if (isUrgent()) {
         <span class="card-icon urgent-icon-wrapper" aria-hidden="true">
@@ -82,7 +81,11 @@ const MENU_OPEN = 'open';
 
       <div class="card-content">
         <div class="card-title-row">
-          <h3 class="card-title">{{ visibleTitle() }}</h3>
+          <h3 class="card-title">
+            <button genericButton variant="link" type="button" class="card-open" (click)="open()">
+              {{ visibleTitle() }}
+            </button>
+          </h3>
           @if (item().category; as category) {
             <app-notification-mute [category]="category" />
           }
@@ -180,7 +183,7 @@ const MENU_OPEN = 'open';
         border-color: var(--notice-accent, var(--tpi-border));
       }
 
-      .notification-card:focus-visible {
+      .notification-card:has(.card-open:focus-visible) {
         outline: 2px solid var(--accent-primary);
         outline-offset: 2px;
       }
@@ -204,7 +207,7 @@ const MENU_OPEN = 'open';
         );
       }
 
-      .notification-card.urgent:focus-visible {
+      .notification-card.urgent:has(.card-open:focus-visible) {
         outline: 2px solid var(--tpi-danger);
         outline-offset: 2px;
       }
@@ -239,6 +242,41 @@ const MENU_OPEN = 'open';
         font-weight: 700;
         color: var(--tpi-text);
         overflow-wrap: anywhere;
+      }
+
+      /* The title is the card's button: its hit area stretches over the whole card, so a click
+         anywhere opens the notice through it. The card draws the focus ring, not the button. */
+      .card-open {
+        padding: 0;
+        font-size: inherit;
+        font-weight: inherit;
+        color: inherit;
+        text-align: start;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+
+      .card-open:hover,
+      .card-open:focus-visible {
+        color: inherit;
+        text-decoration: none;
+        outline: none;
+      }
+
+      .card-open::after {
+        position: absolute;
+        inset: 0;
+        content: '';
+        border-radius: var(--radius-card);
+      }
+
+      /* The menu, the mute switch and the footer action stay above that area, with their own
+         clicks. */
+      .card-menu,
+      .card-footer,
+      app-notification-mute {
+        position: relative;
+        z-index: 1;
       }
 
       .card-body {
@@ -431,20 +469,8 @@ export class NotificationCardComponent {
     }
   }
 
-  /**
-   * Click handler on the notification card. Clicks on its menu stay in the menu.
-   */
-  onClick(event?: Event): void {
-    if (isInsideMenu(event) || isInsideAction(event)) return;
-    this.handleAction();
-  }
-
-  /**
-   * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
-   */
-  onKeyAction(event: Event): void {
-    if (isInsideMenu(event) || isInsideAction(event)) return;
-    event.preventDefault();
+  /** Opens the notice from its title button, which covers the card. */
+  protected open(): void {
     this.handleAction();
   }
 
@@ -470,16 +496,4 @@ export class NotificationCardComponent {
   private handleAction(): void {
     this.actionSelected.emit(this.item());
   }
-}
-
-/** Whether an event started on the card menu, which handles its own clicks and keys. */
-function isInsideMenu(event: Event | undefined): boolean {
-  const target = event?.target;
-  return target instanceof Element && target.closest('.card-menu, app-notification-mute') !== null;
-}
-
-/** The action button lives in the footer. A click there must not also open the notice. */
-function isInsideAction(event: Event | undefined): boolean {
-  const target = event?.target;
-  return target instanceof Element && target.closest('.card-footer') !== null;
 }

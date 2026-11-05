@@ -15,7 +15,7 @@
   <div class="table-fill">
     <!-- ui-kit#270: GenericTable has no header help, footer row nor in-place detail yet. -->
     <table class="table" aria-describedby="result-breakdown-hint">
-      <caption class="visually-hidden">
+      <caption class="tpi-sr-only">
         {{ textKey() + '.caption' | t }}
       </caption>
       <colgroup>
@@ -71,7 +71,7 @@
                     {{ 'practicalReview.resultBreakdown.belowMinimum' | t }}
                   </generic-badge>
                 } @else if (item.tone === 'success') {
-                  <span class="visually-hidden">
+                  <span class="tpi-sr-only">
                     {{ 'practicalReview.resultBreakdown.meetsMinimumMarker' | t }}
                   </span>
                 }

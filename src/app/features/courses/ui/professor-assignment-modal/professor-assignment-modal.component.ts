@@ -99,8 +99,11 @@ const MANAGER_ROLE = 'GESTOR' as const;
           [emptyMessage]="'courses.professorAssignment.empty' | t"
           (rowClick)="onCandidateRowClick($event)"
         >
-          <ng-template genericTableCell="select" let-row>
+          <!-- The name is the label of its checkbox: the kit checkbox has no hidden label, and a
+               separate name column would leave the checkbox without an accessible name. -->
+          <ng-template genericTableCell="nombre" let-row>
             <generic-checkbox
+              [label]="candidateName(row)"
               [checked]="selectedUserIds().has(row['id'])"
               [disabled]="isAssigned(row['id'])"
               (click)="$event.stopPropagation()"
@@ -257,13 +260,17 @@ export class ProfessorAssignmentModalComponent {
     const header = (key: string): string =>
       this.i18n.t(`courses.professorAssignment.columns.${key}`);
     return [
-      { key: 'select', header: '', width: '48px' },
       { key: 'nombre', header: header('nombre'), sortable: true },
       { key: 'rol', header: header('rol'), sortable: true },
       { key: 'estado', header: header('estado'), sortable: true },
     ];
   });
   readonly selectedUserIds = signal<Set<string>>(new Set());
+
+  /** The candidate's name, the visible label of their checkbox. */
+  protected candidateName(row: GenericTableRow): string {
+    return String(row['nombre'] ?? '');
+  }
   /** Candidate roles the list is narrowed to; empty lists every candidate. */
   readonly roleFilter = signal<string[]>([]);
   /** The roles present among the candidates, as filter chips over the table. */

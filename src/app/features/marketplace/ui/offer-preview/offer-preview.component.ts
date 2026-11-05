@@ -97,7 +97,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
                   }
                   <dl class="pending-facts">
                     <div>
-                      <dt class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+                      <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
                       <dd class="pending-price">
                         <span class="pending-coin" aria-hidden="true">
                           <ng-container [ngTemplateOutlet]="coin" />
@@ -107,7 +107,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
                     </div>
                     @for (fact of facts(); track factText(fact)) {
                       <div>
-                        <dt class="visually-hidden">{{ 'marketplace.shop.factTerm' | t }}</dt>
+                        <dt class="tpi-sr-only">{{ 'marketplace.shop.factTerm' | t }}</dt>
                         <dd [class.urgent]="factUrgent(fact)">{{ factText(fact) }}</dd>
                       </div>
                     }

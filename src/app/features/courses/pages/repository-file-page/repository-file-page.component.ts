@@ -57,7 +57,7 @@ import { ContentPreviewComponent } from '../../ui/content-preview/content-previe
           <app-content-preview [preview]="preview(shown)" [title]="name()" [fileName]="name()" />
         } @else {
           <div class="preview-loading" role="status" aria-busy="true">
-            <span class="visually-hidden">{{ 'courses.repository.loadingFile' | t }}</span>
+            <span class="tpi-sr-only">{{ 'courses.repository.loadingFile' | t }}</span>
             <generic-skeleton variant="card" />
           </div>
         }

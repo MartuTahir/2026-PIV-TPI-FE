@@ -70,15 +70,6 @@
   display: none;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Group header: who grades what follows, with how many items and how much they weigh. */
 .group {
   display: flex;

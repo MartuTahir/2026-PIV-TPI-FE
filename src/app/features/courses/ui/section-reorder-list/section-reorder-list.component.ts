@@ -44,7 +44,7 @@ export interface SectionReorderEvent {
   standalone: true,
   imports: [CdkDropList, CdkDrag, CdkDragHandle, GenericButton, GenericIcon, TPipe],
   template: `
-    <p class="sr-only" role="status" aria-live="assertive">{{ announcement() }}</p>
+    <p class="tpi-sr-only" role="status" aria-live="assertive">{{ announcement() }}</p>
 
     <ul
       class="reorder-list"
@@ -80,7 +80,7 @@ export interface SectionReorderEvent {
               variant="ghost"
               size="sm"
               [disabled]="busy() || i === 0"
-              [attr.aria-label]="'courses.reorder.upAria' | t: { title: section.title }"
+              [ariaLabel]="'courses.reorder.upAria' | t: { title: section.title }"
               (click)="moveUp(i)"
             >
               {{ 'courses.reorder.up' | t }}
@@ -89,7 +89,7 @@ export interface SectionReorderEvent {
               variant="ghost"
               size="sm"
               [disabled]="busy() || i === sections().length - 1"
-              [attr.aria-label]="'courses.reorder.downAria' | t: { title: section.title }"
+              [ariaLabel]="'courses.reorder.downAria' | t: { title: section.title }"
               (click)="moveDown(i)"
             >
               {{ 'courses.reorder.down' | t }}
@@ -100,18 +100,6 @@ export interface SectionReorderEvent {
     </ul>
   `,
   styles: `
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
     .reorder-list {
       display: grid;
       gap: 0.5rem;

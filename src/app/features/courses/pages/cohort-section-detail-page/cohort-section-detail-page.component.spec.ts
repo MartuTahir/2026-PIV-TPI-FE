@@ -132,7 +132,10 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.textContent).toContain('Contenido inicial');
     expect(compiled.textContent).not.toContain('Orden');
     expect(compiled.textContent).not.toContain('Actividades activas');
-    expect(compiled.textContent).not.toContain('Visibilidad');
+    // No visible "Visibilidad" field: the badge says it only to screen readers.
+    const onScreen = compiled.cloneNode(true) as HTMLElement;
+    onScreen.querySelectorAll('.tpi-sr-only').forEach(node => node.remove());
+    expect(onScreen.textContent).not.toContain('Visibilidad');
     expect(compiled.textContent).toContain('Añadir a la sección');
   });
 

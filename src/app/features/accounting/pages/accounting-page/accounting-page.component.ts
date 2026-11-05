@@ -93,6 +93,7 @@ import {
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /**
  * Movements requested per page, the maximum both history endpoints accept (a larger size is a
@@ -160,6 +161,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 @Component({
   selector: 'app-accounting-page',
   imports: [
+    ErrorStateComponent,
     BackLinkComponent,
     TPipe,
     NgTemplateOutlet,

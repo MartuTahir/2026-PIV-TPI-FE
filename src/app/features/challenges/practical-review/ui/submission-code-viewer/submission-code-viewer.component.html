@@ -134,7 +134,7 @@
                         >
                           <generic-icon [name]="iconOf(status)" [size]="12" />
                         </span>
-                        <span class="visually-hidden">{{ statusKeyOf(status) | t }}</span>
+                        <span class="tpi-sr-only">{{ statusKeyOf(status) | t }}</span>
                       }
                       <span class="tree-name">{{ row.name }}</span>
                     </span>
@@ -254,11 +254,11 @@
                           }
                         </span>
                         @if (item.row.kind === 'add') {
-                          <span class="visually-hidden">
+                          <span class="tpi-sr-only">
                             {{ 'practicalReview.code.row.added' | t }}
                           </span>
                         } @else if (item.row.kind === 'del') {
-                          <span class="visually-hidden">
+                          <span class="tpi-sr-only">
                             {{ 'practicalReview.code.row.removed' | t }}
                           </span>
                         }
@@ -365,16 +365,20 @@
     </div>
   }
   @default {
-    <generic-empty-state
-      [title]="'practicalReview.code.title' | t"
-      [description]="messageKey() | t"
-    >
-      @if (state() === 'failed') {
-        <generic-button action variant="primary" (click)="retry()">
-          {{ 'practicalReview.retry' | t }}
-        </generic-button>
-      }
-    </generic-empty-state>
+    <!-- A failed read is an alert with its retry; the other states only say why there is no code. -->
+    @if (state() === 'failed') {
+      <app-error-state
+        [title]="'practicalReview.code.title' | t"
+        [description]="messageKey() | t"
+        [retryLabel]="'practicalReview.retry' | t"
+        (retry)="retry()"
+      />
+    } @else {
+      <generic-empty-state
+        [title]="'practicalReview.code.title' | t"
+        [description]="messageKey() | t"
+      />
+    }
   }
 }
 

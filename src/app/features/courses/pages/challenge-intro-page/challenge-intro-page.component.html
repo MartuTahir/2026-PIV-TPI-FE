@@ -8,7 +8,7 @@
     @switch (state()) {
       @case ('loading') {
         <div class="loading" aria-busy="true">
-          <p class="visually-hidden" role="status">{{ 'courses.challengeIntro.loading' | t }}</p>
+          <p class="tpi-sr-only" role="status">{{ 'courses.challengeIntro.loading' | t }}</p>
           <generic-skeleton variant="title" aria-hidden="true" />
           <generic-skeleton variant="card" aria-hidden="true" />
         </div>

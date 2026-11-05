@@ -41,15 +41,6 @@
   }
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .detail-item dt {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);

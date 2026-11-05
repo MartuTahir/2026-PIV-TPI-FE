@@ -439,15 +439,6 @@
   }
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 :host(.finish-sign.art[data-scene='SNOW']) {
   border-width: 48px 39px 25px;
   border-image: var(--sign-art-board) 48 39 25 39 fill / 1 round;

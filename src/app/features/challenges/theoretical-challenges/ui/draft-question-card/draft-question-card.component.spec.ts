@@ -762,7 +762,7 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
       'FIFO',
     ]);
     // The arrow is decoration: the relation between both sides is also said in words.
-    expect(rows[0].querySelector('.visually-hidden')?.textContent).toContain('se empareja con');
+    expect(rows[0].querySelector('.tpi-sr-only')?.textContent).toContain('se empareja con');
   });
 
   it('ORDERING shows the items in the right order as an ordered list', () => {
@@ -786,9 +786,7 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
     expect(passage?.textContent).toContain('son básicas.');
     expect(passage?.textContent).not.toContain('___');
     expect(passage?.querySelectorAll('.gap-mark')).toHaveLength(1);
-    expect(passage?.querySelector('.gap-mark .visually-hidden')?.textContent).toContain(
-      'Espacio 1',
-    );
+    expect(passage?.querySelector('.gap-mark .tpi-sr-only')?.textContent).toContain('Espacio 1');
     expect(host().querySelector('.gap-title')?.textContent).toContain('Espacio 1');
     expect(host().querySelectorAll('li.correct')).toHaveLength(1);
     expect(host().querySelector('li.correct')?.textContent).toContain('desapilar');
