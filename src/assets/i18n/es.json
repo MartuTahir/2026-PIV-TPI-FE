@@ -945,17 +945,6 @@
       "used": "Intentos usados: {{ count }}.",
       "left": "Intentos restantes: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "Este es el intento que cuenta",
-      "another": "Para este nodo cuenta otro intento",
-      "score": "Nota que cuenta: {{ score }}.",
-      "open": "Ver el intento que cuenta",
-      "rules": {
-        "BEST": "Cuenta tu mejor intento.",
-        "LAST": "Cuenta tu último intento cerrado.",
-        "FIRST_PASSED": "Cuenta tu primer intento aprobado."
-      }
-    },
     "technical": {
       "title": "Feedback técnico",
       "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
@@ -20543,7 +20532,7 @@
         },
         "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
-        "previousAttempts": "Intentos anteriores ({{ count }})",
+        "previousAttempts": "Otros intentos ({{ count }})",
         "delivery": "Ver entrega",
         "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
@@ -31170,8 +31159,7 @@
         "validation": "Revisá los datos del foro e intentá de nuevo.",
         "field": {
           "title": "Revisá el título: tiene que tener entre 1 y 150 caracteres y algún contenido.",
-          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar.",
-          "displayOrder": "Revisá el orden: tiene que ser un número entero igual o mayor a 0."
+          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar."
         },
         "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear, editar ni eliminar foros.",
         "forbidden": "No tenés permisos para crear, editar o eliminar foros en esta cohorte.",
@@ -31179,7 +31167,9 @@
         "deleteUnknown": "No pudimos eliminar el foro. Intentá de nuevo.",
         "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
         "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
-        "unknown": "No pudimos guardar el foro. Intentá de nuevo."
+        "unknown": "No pudimos guardar el foro. Intentá de nuevo.",
+        "limitReached": "Esta cohorte ya tiene el máximo de {{ max }} foros. Archivá o eliminá uno para crear otro.",
+        "reorderFailed": "No se pudo guardar el nuevo orden de los foros y se restauró el anterior. Si el problema continúa, recargá la página: la lista pudo haber cambiado."
       },
       "form": {
         "fields": {
@@ -31189,24 +31179,7 @@
           },
           "description": {
             "label": "Descripción (opcional)"
-          },
-          "displayOrder": {
-            "label": "Orden",
-            "hint": "Se muestran de menor a mayor. Si dos foros tienen el mismo número, van por orden alfabético."
           }
-        },
-        "order": {
-          "decrease": "Bajar el número de orden: el foro pasa antes",
-          "increase": "Subir el número de orden: el foro pasa después"
-        },
-        "preview": {
-          "title": "Así se verá la lista de foros",
-          "position": "Posición {{ position }} de {{ total }}",
-          "thisForum": "Este foro",
-          "archived": "Archivado",
-          "untitled": "Sin título",
-          "moreBefore": "… {{ count }} más antes",
-          "moreAfter": "… {{ count }} más después"
         },
         "summary": {
           "title": "Revisá estos campos para poder guardar"
@@ -31227,9 +31200,6 @@
           "description": {
             "tooLong": "La descripción puede tener hasta {{ max }} caracteres. Acortala para continuar.",
             "invalidCharacter": "La descripción tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
-          },
-          "displayOrder": {
-            "invalid": "Ingresá un número entero, 0 o mayor. Si lo dejás vacío se usa 0."
           }
         }
       },
@@ -31241,6 +31211,7 @@
         "restore": "Restaurar",
         "delete": "Eliminar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "limitHint": "Llegaste al máximo de {{ max }} foros.",
         "createShort": "+ Nuevo foro",
         "editShort": "Editar foro",
         "archiveShort": "Archivar"
@@ -31257,6 +31228,25 @@
         "archived": "Foro «{{ title }}» archivado.",
         "restored": "Foro «{{ title }}» restaurado.",
         "deleted": "Foro «{{ title }}» eliminado."
+      },
+      "reorder": {
+        "start": "Ordenar foros",
+        "upAria": "Subir «{{ title }}»",
+        "downAria": "Bajar «{{ title }}»",
+        "moved": "«{{ title }}» movido a la posición {{ position }} de {{ total }}",
+        "listAria": "Orden de los foros",
+        "handleAria": "Reordenar «{{ title }}», posición {{ position }} de {{ total }}",
+        "grabbed": "Tomado «{{ title }}», posición {{ position }} de {{ total }}. Usá flecha arriba o abajo para moverlo, Espacio o Enter para soltarlo, o Escape para cancelar.",
+        "dropped": "«{{ title }}» soltado en la posición {{ position }} de {{ total }}.",
+        "cancelled": "Reordenamiento cancelado. «{{ title }}» volvió a su posición inicial.",
+        "drawerTitle": "Ordenar foros",
+        "drawerSubtitle": "Arrastrá los foros o usá las flechas. Cada cambio se guarda al momento.",
+        "drawerClose": "Cerrar el panel para ordenar foros"
+      },
+      "list": {
+        "showMore": "Ver {{ count }} foros más",
+        "showOneMore": "Ver 1 foro más",
+        "showLess": "Ver menos"
       },
       "drawer": {
         "createTitle": "Nuevo foro",

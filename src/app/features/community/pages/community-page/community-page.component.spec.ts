@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -30,6 +30,7 @@ import { FeedCard } from '../../data-access/feed-view';
 import { CommunityDiscoveryComponent } from '../../ui/community-discovery/community-discovery.component';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { PostModerationPanelComponent } from '../../ui/post-moderation-panel/post-moderation-panel.component';
+import { CommunityForumReorderComponent } from '../../ui/community-forum-reorder/community-forum-reorder.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunitySideBlocksComponent } from '../../ui/community-side-blocks/community-side-blocks.component';
 import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
@@ -60,6 +61,7 @@ describe('CommunityPageComponent', () => {
     forums: ReturnType<typeof vi.fn>;
     loadCohortData: ReturnType<typeof vi.fn>;
     createForum: ReturnType<typeof vi.fn>;
+    reorderForums: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
     deleteForum: ReturnType<typeof vi.fn>;
     createPost: ReturnType<typeof vi.fn>;
@@ -201,6 +203,7 @@ describe('CommunityPageComponent', () => {
         }),
       ),
       createForum: vi.fn(),
+      reorderForums: vi.fn(),
       updateForum: vi.fn(),
       deleteForum: vi.fn(),
       createPost: vi.fn(),
@@ -519,19 +522,23 @@ describe('CommunityPageComponent', () => {
       expect(root().querySelectorAll('#selected-forum-title')).toHaveLength(1);
     });
 
-    it('gives teachers the menu of the selected forum, «Nuevo foro» stays with the forum list', () => {
+    it('keeps every forum menu out of the banner: they live in the rows of the forum list', () => {
       grantForumPermission();
       fixture.detectChanges();
 
-      expect(hero()?.querySelector('app-community-forum-actions generic-dropdown')).not.toBeNull();
-      expect(hero()?.querySelector('button[data-action="create"]')).toBeNull();
+      expect(hero()?.querySelector('app-community-forum-actions')).toBeNull();
+      expect(hero()?.querySelector('generic-dropdown')).toBeNull();
       const forumNav = root().querySelector('app-community-forum-selector');
       expect(forumNav?.querySelector('button[data-action="create"]')).not.toBeNull();
-      expect(forumNav?.querySelector('generic-dropdown')).toBeNull();
+      // One ⋮ menu per forum, and the icon button of the header to reorder them.
+      expect(forumNav?.querySelectorAll('generic-list-item generic-dropdown')).toHaveLength(3);
+      expect(forumNav?.querySelector('.forum-nav-head [data-action="reorder"]')).not.toBeNull();
+      expect(forumNav?.querySelector('.forum-nav-head generic-dropdown')).toBeNull();
     });
 
     it('has no forum actions for students', () => {
       expect(hero()?.querySelector('app-community-forum-actions button')).toBeNull();
+      expect(root().querySelector('app-community-forum-selector generic-dropdown')).toBeNull();
     });
   });
 
@@ -909,8 +916,96 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('forum limit', () => {
+    const manyForums = (count: number): Forum[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...mockForums[0],
+        id: `g-${index}`,
+        title: `Foro ${index}`,
+        displayOrder: index,
+      }));
+    const createButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-community-forum-actions button[data-action="create"]',
+      );
+
+    beforeEach(() => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
+    });
+
+    it('keeps «Nuevo foro» enabled with room left', () => {
+      store.setForums(manyForums(49));
+      fixture.detectChanges();
+
+      expect(component.isForumLimitReached()).toBe(false);
+      expect(createButton()?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('disables «Nuevo foro» with a hint at 50 forums, archived ones included', () => {
+      store.setForums([...manyForums(49), { ...mockForums[2], id: 'g-last' }]);
+      fixture.detectChanges();
+
+      expect(component.isForumLimitReached()).toBe(true);
+      expect(createButton()?.getAttribute('aria-disabled')).toBe('true');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'app-community-forum-actions [data-role="limit-hint"]',
+        ),
+      ).not.toBeNull();
+    });
+
+    it('does not open the create drawer at the limit', () => {
+      store.setForums(manyForums(50));
+
+      component.openCreateForm();
+
+      expect(component.isFormOpen()).toBe(false);
+    });
+
+    it('shows the limit message, with the max, in the drawer when the server refuses', () => {
+      communityService.createForum.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                type: 'https://tpi.utn.edu.ar/problems/forum-limit-reached',
+                params: { max: 50 },
+              },
+            }),
+        ),
+      );
+      component.openCreateForm();
+
+      component.submitForm({ title: 'Uno más', description: '' });
+
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.formError()).toBe('community.forums.errors.limitReached');
+      expect(component.formErrorParams()).toEqual({ max: 50 });
+    });
+
+    it('clears the message and its values when the drawer is opened again', () => {
+      communityService.createForum.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { type: 'https://tpi.utn.edu.ar/problems/forum-limit-reached' },
+            }),
+        ),
+      );
+      component.openCreateForm();
+      component.submitForm({ title: 'Uno más', description: '' });
+
+      component.openCreateForm();
+
+      expect(component.formError()).toBeNull();
+      expect(component.formErrorParams()).toEqual({});
+    });
+  });
+
   describe('create and edit', () => {
-    const value = { title: 'Nuevo', description: 'Desc', displayOrder: 3 };
+    const value = { title: 'Nuevo', description: 'Desc' };
     const created: Forum = {
       ...mockForums[0],
       id: 'f-new',
@@ -927,7 +1022,7 @@ describe('CommunityPageComponent', () => {
     });
 
     it('opens the drawer with the selected forum to edit', () => {
-      component.openEditForm();
+      component.openEditForm(mockForums[0]);
 
       expect(component.isFormOpen()).toBe(true);
       expect(component.editingForum()?.id).toBe('f-1');
@@ -955,15 +1050,14 @@ describe('CommunityPageComponent', () => {
     it('updates the edited forum and keeps the server order', () => {
       const updated: Forum = { ...mockForums[0], title: 'General 2', displayOrder: 5 };
       communityService.updateForum.mockReturnValue(of(updated));
-      component.openEditForm();
+      component.openEditForm(mockForums[0]);
 
-      component.submitForm({ title: 'General 2', description: 'Desc', displayOrder: 5 });
+      component.submitForm({ title: 'General 2', description: 'Desc' });
       answerForums([mockForums[2], mockForums[1], updated]);
 
       expect(communityService.updateForum).toHaveBeenCalledWith('f-1', {
         title: 'General 2',
         description: 'Desc',
-        displayOrder: 5,
       });
       expect(store.forums().map(f => f.id)).toEqual(['f-archived', 'f-2', 'f-1']);
       expect(component.isFormOpen()).toBe(false);
@@ -987,7 +1081,7 @@ describe('CommunityPageComponent', () => {
               status: 422,
               error: {
                 type: 'https://community/problems/validation-failed',
-                errors: [{ field: 'display_order', message: 'must be >= 0' }],
+                errors: [{ field: 'title', message: 'must not be blank' }],
               },
             }),
         ),
@@ -999,7 +1093,7 @@ describe('CommunityPageComponent', () => {
       expect(component.isFormOpen()).toBe(true);
       expect(component.isSubmitting()).toBe(false);
       expect(component.fieldErrors()).toEqual({
-        displayOrder: 'community.forums.errors.field.displayOrder',
+        title: 'community.forums.errors.field.title',
       });
     });
 
@@ -1073,6 +1167,303 @@ describe('CommunityPageComponent', () => {
       component.closeForm();
 
       expect(component.isFormOpen()).toBe(true);
+    });
+  });
+
+  describe('reorder forums', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const selector = (): CommunityForumSelectorComponent =>
+      fixture.debugElement.query(By.directive(CommunityForumSelectorComponent))
+        .componentInstance as CommunityForumSelectorComponent;
+    const grantForumPermission = (): void =>
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
+    const ids = (): string[] => store.forums().map(f => f.id);
+    const reorderButton = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>(
+        'app-community-forum-selector [data-action="reorder"]',
+      );
+    const reorderList = (): CommunityForumReorderComponent | null =>
+      (fixture.debugElement.query(By.directive(CommunityForumReorderComponent))
+        ?.componentInstance as CommunityForumReorderComponent | undefined) ?? null;
+    const openDrawer = (): void => {
+      reorderButton()?.click();
+      fixture.detectChanges();
+    };
+    const reordered = ['f-archived', 'f-1', 'f-2'];
+    const serverList: Forum[] = reordered.map((id, index) => ({
+      ...mockForums.find(f => f.id === id)!,
+      displayOrder: index,
+    }));
+
+    it('makes the selector sortable only for staff with a writable community', () => {
+      expect(selector().sortable()).toBe(false);
+
+      grantForumPermission();
+      fixture.detectChanges();
+      expect(selector().sortable()).toBe(true);
+
+      store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
+      fixture.detectChanges();
+      expect(selector().sortable()).toBe(false);
+    });
+
+    it('does not make the selector sortable for a student', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        permissions: { ...mockMe.permissions, canCreateForums: true },
+      });
+      fixture.detectChanges();
+
+      expect(selector().sortable()).toBe(false);
+    });
+
+    it('shows the new order at once, saves the full list and adopts the server list', () => {
+      grantForumPermission();
+      fixture.detectChanges();
+      openDrawer();
+      const pending = new Subject<Forum[]>();
+      communityService.reorderForums.mockReturnValue(pending);
+
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      expect(communityService.reorderForums).toHaveBeenCalledWith(mockCohortId, reordered);
+      expect(ids()).toEqual(reordered);
+      expect(component.isReordering()).toBe(true);
+      expect(reorderList()?.busy()).toBe(true);
+
+      pending.next(serverList);
+      pending.complete();
+      fixture.detectChanges();
+
+      expect(component.isReordering()).toBe(false);
+      expect(reorderList()?.busy()).toBe(false);
+      expect(store.forums()).toEqual(serverList);
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('goes back to the previous order and tells the person when saving fails', () => {
+      grantForumPermission();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      const before = store.forums();
+      communityService.reorderForums.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      component.onForumsReordered(reordered);
+      fixture.detectChanges();
+
+      expect(store.forums()).toBe(before);
+      expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
+      expect(component.isReordering()).toBe(false);
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.unavailable', { tone: 'danger' });
+    });
+
+    it('explains a rejected list (422) with the reorder message, never with a form field', () => {
+      grantForumPermission();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      communityService.reorderForums.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { type: 'https://community/problems/validation-failed' },
+            }),
+        ),
+      );
+
+      component.onForumsReordered(reordered);
+
+      expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.reorderFailed', {
+        tone: 'danger',
+      });
+    });
+
+    it('tells a read-only 409 with its own message and restores the order', () => {
+      grantForumPermission();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+      communityService.reorderForums.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { type: 'https://community/problems/community-read-only' },
+            }),
+        ),
+      );
+
+      component.onForumsReordered(reordered);
+
+      expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
+      expect(toast).toHaveBeenCalledWith('community.forums.errors.readOnly', { tone: 'danger' });
+    });
+
+    it('ignores a new drop while the previous order is being saved', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(new Observable<Forum[]>());
+
+      component.onForumsReordered(reordered);
+      component.onForumsReordered(['f-2', 'f-1', 'f-archived']);
+
+      expect(communityService.reorderForums).toHaveBeenCalledTimes(1);
+      expect(ids()).toEqual(reordered);
+    });
+
+    it('does nothing without permission or in a read-only community', () => {
+      component.onForumsReordered(reordered);
+      expect(communityService.reorderForums).not.toHaveBeenCalled();
+
+      grantForumPermission();
+      store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
+      component.onForumsReordered(reordered);
+
+      expect(communityService.reorderForums).not.toHaveBeenCalled();
+      expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
+    });
+
+    it('offers «Ordenar foros» to staff, and the drawer with the list only once it is used', () => {
+      grantForumPermission();
+      fixture.detectChanges();
+
+      expect(reorderButton()).not.toBeNull();
+      expect(component.isReorderOpen()).toBe(false);
+      expect(reorderList()).toBeNull();
+      expect(root().querySelector('generic-reorder-list')).toBeNull();
+      // The forum column keeps its plain rows whatever happens in the drawer.
+      expect(
+        root().querySelectorAll('app-community-forum-selector generic-list-item'),
+      ).toHaveLength(3);
+
+      openDrawer();
+
+      expect(component.isReorderOpen()).toBe(true);
+      expect(reorderList()).not.toBeNull();
+      expect(root().querySelector('app-community-forum-selector generic-reorder-list')).toBeNull();
+      expect(
+        root().querySelectorAll('app-community-forum-selector generic-list-item'),
+      ).toHaveLength(3);
+    });
+
+    it('titles the drawer with the dictionary and lists every forum, archived included', () => {
+      grantForumPermission();
+      fixture.detectChanges();
+
+      openDrawer();
+
+      const drawer = root().querySelector('generic-drawer [role="dialog"]');
+      expect(drawer?.textContent).toContain('community.forums.reorder.drawerTitle');
+      expect(drawer?.textContent).toContain('community.forums.reorder.drawerSubtitle');
+      expect(
+        reorderList()
+          ?.forums()
+          .map(f => f.id),
+      ).toEqual(['f-1', 'f-2', 'f-archived']);
+      expect(root().querySelectorAll('generic-drawer .tpi-reorder-item')).toHaveLength(3);
+    });
+
+    it('saves the order of a move made in the kit list of the drawer', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(new Observable<Forum[]>());
+      fixture.detectChanges();
+      openDrawer();
+
+      root()
+        .querySelectorAll<HTMLElement>('generic-drawer .tpi-reorder-item')[0]
+        .querySelectorAll<HTMLButtonElement>('.tpi-move-btn')[1]
+        .click();
+
+      expect(communityService.reorderForums).toHaveBeenCalledWith(mockCohortId, [
+        'f-2',
+        'f-1',
+        'f-archived',
+      ]);
+      expect(ids()).toEqual(['f-2', 'f-1', 'f-archived']);
+    });
+
+    it('disables the list of the drawer while the order is being saved', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(new Observable<Forum[]>());
+      fixture.detectChanges();
+      openDrawer();
+
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      expect(reorderList()?.busy()).toBe(true);
+      const handles = root().querySelectorAll<HTMLButtonElement>('generic-drawer .tpi-drag-handle');
+      expect(handles.length).toBe(3);
+      expect(Array.from(handles).every(handle => handle.disabled)).toBe(true);
+    });
+
+    it('puts the list of the drawer back to the previous order when saving fails', () => {
+      grantForumPermission();
+      communityService.reorderForums.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      fixture.detectChanges();
+      openDrawer();
+
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      expect(ids()).toEqual(['f-1', 'f-2', 'f-archived']);
+      const labels = Array.from(root().querySelectorAll('generic-drawer .tpi-item-label'), label =>
+        label.textContent?.trim(),
+      );
+      expect(labels).toEqual(['General', 'Dudas TP', 'Foro Viejo']);
+    });
+
+    it('lets the drawer be closed, even while saving, and the save goes on', () => {
+      grantForumPermission();
+      const pending = new Subject<Forum[]>();
+      communityService.reorderForums.mockReturnValue(pending);
+      fixture.detectChanges();
+      openDrawer();
+      reorderList()?.orderChanged.emit(reordered);
+      fixture.detectChanges();
+
+      component.closeReorder();
+      fixture.detectChanges();
+      expect(component.isReorderOpen()).toBe(false);
+      expect(reorderList()).toBeNull();
+      expect(component.isReordering()).toBe(true);
+
+      pending.next(serverList);
+      pending.complete();
+      expect(component.isReordering()).toBe(false);
+      expect(store.forums()).toEqual(serverList);
+    });
+
+    it('closes the drawer when reordering stops being possible', () => {
+      grantForumPermission();
+      fixture.detectChanges();
+      openDrawer();
+      expect(component.isReorderOpen()).toBe(true);
+
+      store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
+      fixture.detectChanges();
+
+      expect(component.isReorderOpen()).toBe(false);
+      expect(reorderList()).toBeNull();
+    });
+
+    it('does not open the drawer without permission or with a single forum', () => {
+      component.openReorder();
+      expect(component.isReorderOpen()).toBe(false);
+
+      grantForumPermission();
+      store.setForums([mockForums[0]]);
+      component.openReorder();
+
+      expect(component.isReorderOpen()).toBe(false);
+    });
+
+    it('offers no «Ordenar» button to people who cannot manage forums', () => {
+      expect(
+        root().querySelector('app-community-forum-selector [data-action="reorder"]'),
+      ).toBeNull();
     });
   });
 
@@ -1165,11 +1556,90 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('actions of a forum row', () => {
+    const selector = (): CommunityForumSelectorComponent =>
+      fixture.debugElement.query(By.directive(CommunityForumSelectorComponent))
+        .componentInstance as CommunityForumSelectorComponent;
+    const other = mockForums[1];
+
+    beforeEach(() => {
+      // f-1 is the selected forum; every action below is about f-2 or the archived one.
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
+      fixture.detectChanges();
+    });
+
+    it('lets the selector manage the rows only for staff of a writable community', () => {
+      expect(selector().manageable()).toBe(true);
+
+      store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
+      fixture.detectChanges();
+      expect(selector().manageable()).toBe(false);
+    });
+
+    it('opens the edit drawer on the given forum and keeps the selection', () => {
+      selector().forumAction.emit({ action: 'edit', forum: other });
+
+      expect(component.isFormOpen()).toBe(true);
+      expect(component.editingForum()?.id).toBe('f-2');
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('saving the edit of another forum keeps the current selection', () => {
+      const updated: Forum = { ...other, title: 'Dudas TP 2' };
+      communityService.updateForum.mockReturnValue(of(updated));
+      selector().forumAction.emit({ action: 'edit', forum: other });
+
+      component.submitForm({ title: 'Dudas TP 2', description: '' });
+      answerForums([mockForums[0], updated, mockForums[2]]);
+
+      expect(communityService.updateForum).toHaveBeenCalledWith('f-2', {
+        title: 'Dudas TP 2',
+        description: '',
+      });
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('asks to archive the given forum and archives it without selecting it', () => {
+      const archivedOther: Forum = { ...other, isArchived: true };
+      communityService.updateForum.mockReturnValue(of(archivedOther));
+      selector().forumAction.emit({ action: 'archive', forum: other });
+
+      expect(component.isArchiveConfirmOpen()).toBe(true);
+      expect(component.forumToArchive()?.id).toBe('f-2');
+
+      component.confirmArchive();
+
+      expect(communityService.updateForum).toHaveBeenCalledWith('f-2', { isArchived: true });
+      expect(store.forums().find(f => f.id === 'f-2')?.isArchived).toBe(true);
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('restores the given archived forum right away and keeps the selection', () => {
+      const restored: Forum = { ...mockForums[2], isArchived: false };
+      communityService.updateForum.mockReturnValue(of(restored));
+      selector().forumAction.emit({ action: 'restore', forum: mockForums[2] });
+
+      expect(communityService.updateForum).toHaveBeenCalledWith('f-archived', {
+        isArchived: false,
+      });
+      expect(store.forums().find(f => f.id === 'f-archived')?.isArchived).toBe(false);
+      expect(store.selectedForumId()).toBe('f-1');
+    });
+
+    it('asks to delete the given forum, not the selected one', () => {
+      selector().forumAction.emit({ action: 'delete', forum: other });
+
+      expect(component.isForumDeleteConfirmOpen()).toBe(true);
+      expect(component.forumToDelete()?.id).toBe('f-2');
+      expect(communityService.deleteForum).not.toHaveBeenCalled();
+    });
+  });
+
   describe('archive and restore', () => {
     const archived: Forum = { ...mockForums[0], isArchived: true };
 
     it('asks for confirmation before archiving and does not call the server yet', () => {
-      component.requestArchive();
+      component.requestArchive(mockForums[0]);
 
       expect(component.isArchiveConfirmOpen()).toBe(true);
       expect(component.forumToArchive()?.id).toBe('f-1');
@@ -1179,7 +1649,7 @@ describe('CommunityPageComponent', () => {
     it('archives after the confirmation, updates the forum in place and stays on it', () => {
       communityService.updateForum.mockReturnValue(of(archived));
       communityService.getForums.mockClear();
-      component.requestArchive();
+      component.requestArchive(mockForums[0]);
 
       component.confirmArchive();
 
@@ -1192,7 +1662,7 @@ describe('CommunityPageComponent', () => {
     });
 
     it('does nothing when the confirmation is cancelled', () => {
-      component.requestArchive();
+      component.requestArchive(mockForums[0]);
 
       component.cancelArchive();
 
@@ -1204,7 +1674,7 @@ describe('CommunityPageComponent', () => {
     it('does not offer to archive a forum that is already archived', () => {
       store.setSelectedForumId('f-archived');
 
-      component.requestArchive();
+      component.requestArchive(mockForums[2]);
 
       expect(component.isArchiveConfirmOpen()).toBe(false);
     });
@@ -1215,7 +1685,7 @@ describe('CommunityPageComponent', () => {
       communityService.getForums.mockClear();
       store.setSelectedForumId('f-archived');
 
-      component.restoreForum();
+      component.restoreForum(mockForums[2]);
 
       expect(component.isArchiveConfirmOpen()).toBe(false);
       expect(communityService.updateForum).toHaveBeenCalledWith('f-archived', {
@@ -1231,7 +1701,7 @@ describe('CommunityPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 503 })),
       );
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
-      component.requestArchive();
+      component.requestArchive(mockForums[0]);
 
       component.confirmArchive();
 
@@ -1250,7 +1720,7 @@ describe('CommunityPageComponent', () => {
       });
 
     it('asks for confirmation first and does not call the server yet', () => {
-      component.requestForumDelete();
+      component.requestForumDelete(mockForums[0]);
 
       expect(component.isForumDeleteConfirmOpen()).toBe(true);
       expect(component.forumToDelete()?.id).toBe('f-1');
@@ -1258,7 +1728,7 @@ describe('CommunityPageComponent', () => {
     });
 
     it('does nothing when the confirmation is cancelled', () => {
-      component.requestForumDelete();
+      component.requestForumDelete(mockForums[0]);
 
       component.cancelForumDelete();
 
@@ -1267,19 +1737,11 @@ describe('CommunityPageComponent', () => {
       expect(component.forumToDelete()).toBeNull();
     });
 
-    it('asks nothing without a selected forum', () => {
-      store.setSelectedForumId(null);
-
-      component.requestForumDelete();
-
-      expect(component.isForumDeleteConfirmOpen()).toBe(false);
-    });
-
     it('deletes the forum in place and sends the selection to all forums', async () => {
       communityService.deleteForum.mockReturnValue(of(undefined));
       communityService.getForums.mockClear();
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
-      component.requestForumDelete();
+      component.requestForumDelete(mockForums[0]);
 
       component.confirmForumDelete();
       await fixture.whenStable();
@@ -1295,19 +1757,21 @@ describe('CommunityPageComponent', () => {
 
     it('keeps the selection when the deleted forum was not the selected one', () => {
       communityService.deleteForum.mockReturnValue(of(undefined));
-      component.requestForumDelete();
-      store.setSelectedForumId('f-2');
+      store.setSelectedForumId('f-1');
+      component.requestForumDelete(mockForums[1]);
 
+      expect(component.forumToDelete()?.id).toBe('f-2');
       component.confirmForumDelete();
 
-      expect(store.forums().map(f => f.id)).toEqual(['f-2', 'f-archived']);
-      expect(store.selectedForumId()).toBe('f-2');
+      expect(communityService.deleteForum).toHaveBeenCalledWith('f-2');
+      expect(store.forums().map(f => f.id)).toEqual(['f-1', 'f-archived']);
+      expect(store.selectedForumId()).toBe('f-1');
     });
 
     it('explains the refusal of a forum with posts and leaves the list untouched', () => {
       communityService.deleteForum.mockReturnValue(throwError(conflict));
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
-      component.requestForumDelete();
+      component.requestForumDelete(mockForums[0]);
 
       component.confirmForumDelete();
 
@@ -1321,7 +1785,7 @@ describe('CommunityPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 418 })),
       );
       const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
-      component.requestForumDelete();
+      component.requestForumDelete(mockForums[0]);
 
       component.confirmForumDelete();
 
