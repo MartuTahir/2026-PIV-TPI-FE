@@ -34575,9 +34575,10 @@
         "search": "Buscar por email"
       },
       "emailTooLong": "Usá hasta 255 caracteres.",
-      "inviteAction": "Invitar cuenta",
+      "inviteAction": "+ Nuevo usuario",
+      "inviteSubmit": "Enviar invitación",
       "inviting": "Enviando invitación…",
-      "inviteTitle": "Invitar cuenta de plataforma",
+      "inviteTitle": "Nuevo usuario",
       "inviteDescription": "Le enviamos un mail a la persona para que se registre y elija su nombre y su contraseña.",
       "inviteError": "No pudimos enviar la invitación. Revisá los datos e intentá de nuevo.",
       "invitedToast": "Invitación enviada a {{email}}.",

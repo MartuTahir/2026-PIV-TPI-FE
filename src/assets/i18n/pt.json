@@ -35536,9 +35536,10 @@
         "search": "Buscar por e-mail"
       },
       "emailTooLong": "Use até 255 caracteres.",
-      "inviteAction": "Convidar conta",
+      "inviteAction": "+ Novo usuário",
+      "inviteSubmit": "Enviar convite",
       "inviting": "Enviando convite…",
-      "inviteTitle": "Convidar conta de plataforma",
+      "inviteTitle": "Novo usuário",
       "inviteDescription": "Enviamos um e-mail para a pessoa se registrar e escolher o próprio nome e a própria senha.",
       "inviteError": "Não conseguimos enviar o convite. Revise os dados e tente de novo.",
       "invitedToast": "Convite enviado para {{email}}.",
