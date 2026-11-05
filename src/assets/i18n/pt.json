@@ -8844,6 +8844,7 @@
         "clear": "Limpar pesquisa",
         "existing": "Você já tem um chat",
         "new": "Iniciar bate-papo",
+        "incoming": "Você tem uma solicitação",
         "pending": "Pendente",
         "declined": "Recusada",
         "count": "Resultados: {{ count }}",
