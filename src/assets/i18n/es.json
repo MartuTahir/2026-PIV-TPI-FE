@@ -30696,6 +30696,7 @@
           "REOPEN_POST": "Reabrir publicación",
           "LOCK_POST": "Bloquear publicación",
           "UNLOCK_POST": "Desbloquear publicación",
+          "DISMISS_REPORT": "Rechazar reporte",
           "unknown": "Acción desconocida"
         },
         "roles": {
