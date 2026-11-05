@@ -14,7 +14,7 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL } from '../labels';
-import { UnitNodeListComponent } from './unit-node-list.component';
+import { type NodeRow, UnitNodeListComponent } from './unit-node-list.component';
 
 describe('UnitNodeListComponent', () => {
   const fixtures = new WeakMap<HTMLElement, ComponentFixture<UnitNodeListComponent>>();
@@ -294,6 +294,23 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Bloqueado');
     expect(el.textContent).toContain(reasonText('prerequisite_pending'));
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('identifies a locked recovery challenge and explains when it becomes available', () => {
+    const recovery: UnitNodeEntry = {
+      ...locked('recovery', 'lives_available', 'practical-challenge'),
+      livesPolicy: 'RECOVERY',
+      title: 'Rescate de emergencia',
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+
+    expect(el.textContent).toContain('Rescate de emergencia');
+    expect(el.textContent).toContain(reasonText('lives_available'));
+    expect(rows[0]?.typeIcon).toBe('heart');
+    expect(rows[0]?.statusIcon).toBe('heart');
+    expect(rows[0]?.detailMeta).toContain('Recuperación de vida');
   });
 
   it('keeps a hidden blocker unnamed when its id is known from the fog', () => {

@@ -7,10 +7,6 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
-import {
-  cohortParametersMembershipGuard,
-  cohortParametersProfessorGuard,
-} from './data-access/cohort-parameters-access.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
@@ -28,6 +24,7 @@ import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 import { courseAuthoringScope } from '../course-calibration/data-access/authoring-scope';
+import { BackofficeStatusService } from '../admin/slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -136,8 +133,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortParametersMembershipGuard, pendingSurveyGuard],
-    canActivateChild: [cohortParametersMembershipGuard, pendingSurveyGuard],
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       // A tab of the course: the layout owns the header, the tabs and the guards.
@@ -310,6 +307,25 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.dashboard.title',
           description: 'courses.routes.dashboard.description',
+        },
+      },
+      // The teacher panel of the cohort (HU12), moved from the Backoffice into the course of the
+      // professor. The route asks the teaching membership of the cohort (manager, professor or
+      // read-only professor, the same staff roles the Backoffice accepts from T02) and the panel
+      // code; the Backoffice checks the T02 membership again on every read.
+      {
+        path: 'teacher-panel',
+        title: titleOf('courses.routes.teacherPanel.title'),
+        canMatch: [permissionGuard('viewTeacherPanel')],
+        canActivate: [cohortProfessorGuard],
+        providers: [BackofficeStatusService],
+        loadComponent: () =>
+          import('./pages/cohort-teacher-panel-page/cohort-teacher-panel-page.component').then(
+            m => m.CohortTeacherPanelPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.teacherPanel.title',
+          description: 'courses.routes.teacherPanel.description',
         },
       },
       {
@@ -1100,11 +1116,10 @@ export const COURSES_ROUTES: Routes = [
       // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
-        canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
-          cohortParametersProfessorGuard,
-          cohortCapabilityGuard('configureCohortStreaks', 'participants'),
+          cohortProfessorGuard,
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

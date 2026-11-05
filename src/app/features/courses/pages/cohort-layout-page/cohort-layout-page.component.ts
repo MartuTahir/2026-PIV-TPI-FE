@@ -129,6 +129,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
+          [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -141,7 +142,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
               >
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
-            } @else if (isReadOnly() && !isStudent()) {
+            } @else if (lacksWriteRole() && !isStudent()) {
               <generic-callout
                 class="cohort-banner"
                 tone="info"
@@ -301,8 +302,14 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
+  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
-  readonly isReadOnly = this.facade.isReadOnly;
+  /**
+   * The read-only notice follows the role, not `canWrite()`: that one is also false while the
+   * cohort reloads, and a reload is not a lack of access (same rule as `cohortReadOnlyReasonKey`).
+   */
+  readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
 
   /**
@@ -331,7 +338,7 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortStreaks')) hidden.push('parameters');
+    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
     return hidden;
   });
 

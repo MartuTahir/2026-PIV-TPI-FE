@@ -280,17 +280,32 @@ describe('AdminAuditTableComponent', () => {
     ]);
   });
 
-  it('columns_everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
+  it('columns_onlyTheColumnsTheBackendOrders_areSortable', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: the backend orders some of them; the rest are ordered on the page on screen
-    expect(
-      component
-        .columns()
-        .filter(column => column.sortable)
-        .map(column => column.key),
-    ).toEqual(['occurredAt', 'actor', 'action', 'resource', 'change']);
+    // THEN: a column computed on screen would order only the page on screen, so it does not sort
+    const sortable = component
+      .columns()
+      .filter(column => column.sortable)
+      .map(column => column.key);
+    expect(sortable).toEqual(['occurredAt']);
+  });
+
+  it('template_computedColumns_renderNoSortButton', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: only the date header sorts; the others are plain headers
+    const headers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
+    );
+    const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
+    expect(sortableHeaders.length).toBe(1);
+    expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
