@@ -23188,6 +23188,7 @@
       "private": "Só você vê: o aluno não vê esta sugestão.",
       "requested": "A sugestão da IA ainda está sendo preparada.",
       "unavailable": "A IA não conseguiu corrigir esta resposta. Corrija-a manualmente.",
+      "aiFailedTerms": "A IA não conseguiu corrigir esta resposta. Esta sugestão é por termos-chave: revise-a antes de dar a nota.",
       "noMaterial": "Sem material para sugerir: corrija-a manualmente.",
       "review": "A IA não conseguiu decidir: revise você.",
       "suspectTitle": "Resposta suspeita",
