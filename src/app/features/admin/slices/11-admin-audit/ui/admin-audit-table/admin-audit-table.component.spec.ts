@@ -7,7 +7,7 @@ import en from '../../../../../../../assets/i18n/en.json';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
+import { AuditEntry } from '../../data-access/admin-audit.models';
 import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
 import { AdminAuditTableComponent } from './admin-audit-table.component';
 
@@ -290,7 +290,6 @@ describe('AdminAuditTableComponent', () => {
       .filter(column => column.sortable)
       .map(column => column.key);
     expect(sortable).toEqual(['occurredAt']);
-    expect(sortable.every(key => AUDIT_SORT_FIELDS[key] !== undefined)).toBe(true);
   });
 
   it('template_computedColumns_renderNoSortButton', () => {

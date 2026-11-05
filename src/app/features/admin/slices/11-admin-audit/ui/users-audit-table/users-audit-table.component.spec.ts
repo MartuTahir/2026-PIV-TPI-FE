@@ -48,7 +48,6 @@ describe('UsersAuditTableComponent', () => {
     expect(row).toEqual(
       expect.objectContaining({
         rowId: ROLE_CHANGE.rowId,
-        changedAt: ROLE_CHANGE.changedAt,
         changedAtLabel: '27/10/2026 12:00',
         actor: 'Ana Pérez',
         action: 'Actualización de rol',

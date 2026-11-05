@@ -406,16 +406,12 @@ export class UsersListPageComponent {
   });
 
   /** The page on screen as table rows; the cells render the account itself, found by its id. */
+  /**
+   * Rows of the current page. Every cell renders from its template through `userOf`, so a row only
+   * carries the id (and the email, the one cell read straight from the row).
+   */
   protected readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.pageRows().map(user => ({
-      id: user.id,
-      name: `${user.firstNames} ${user.lastNames}`,
-      email: user.email,
-      role: user.role,
-      status: user.accountStatus,
-      createdAt: user.createdAt ?? null,
-      actions: null,
-    })),
+    this.pageRows().map(user => ({ id: user.id, email: user.email })),
   );
 
   private readonly usersById = computed(

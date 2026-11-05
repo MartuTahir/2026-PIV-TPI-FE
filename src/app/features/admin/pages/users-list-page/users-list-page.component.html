@@ -76,7 +76,7 @@
       </generic-button>
     </generic-callout>
   } @else if (!users.hasValue()) {
-    <div class="table-card table-skeleton" aria-busy="true">
+    <div class="table-card table-skeleton tpi-table-wrap" aria-busy="true">
       @for (row of skeletonRows; track row) {
         <generic-skeleton variant="text" [lines]="1" />
       }

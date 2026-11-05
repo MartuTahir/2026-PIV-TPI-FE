@@ -38,8 +38,6 @@ const ACTION_TONES: Readonly<Record<UserAuditAction, BadgeTone>> = {
 /** The texts of one entry, as the table row and the card show them. */
 interface UserAuditRowView {
   rowId: string;
-  /** ISO instant: the table sorts the date column by it. */
-  changedAt: string;
   changedAtLabel: string;
   actor: string;
   action: string;
@@ -176,8 +174,6 @@ export class UsersAuditTableComponent {
       const action = userAuditAction(entry);
       return {
         rowId: entry.rowId,
-        // The instant sorts the column (a formatted day-first date would not); the label is shown.
-        changedAt: entry.changedAt,
         changedAtLabel: this.format.dateTime(entry.changedAt) || MISSING_VALUE,
         actor: userAuditActorLabel(this.i18n, entry, naming),
         action: userAuditActionLabel(this.i18n, entry),
